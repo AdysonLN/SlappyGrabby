@@ -364,6 +364,9 @@ public sealed partial class Plugin {
         // made round the thickest; round a thinner one, the same ring of lips drawn in round its middle - still round)
         var full = open * Math.Clamp(MouthJawFor(actor) / 20f, 0f, 2f);
         var ring = 0.8f + 0.2f * thick;
+        // (...the lips' ring drawn in only as far as it's open: shut, the lips as they are - not drawn in round nothing, a
+        // fifth smaller the moment it starts and back the moment it ends)
+        var lipRing = 1f + (ring - 1f) * Math.Clamp(open, 0f, 1f);
         if(write && LoggingOn && clock.Elapsed.TotalSeconds - mouthRingLogAt > 1.0) {
             mouthRingLogAt = clock.Elapsed.TotalSeconds;
             Log.Warning(FormattableString.Invariant($"[mouth] open {open:0.##}, thick {thick:0.##}, ring {ring:0.##}"));
@@ -381,7 +384,7 @@ public sealed partial class Plugin {
         if(centreN == 0) return false;
         centre /= centreN; closed /= centreN;
         // (a smaller ring: its middle only part of the way down from where the lips meet - the upper lip stays up)
-        var ringCentre = Vector3.Lerp(closed, centre, ring);
+        var ringCentre = Vector3.Lerp(closed, centre, lipRing);
         var result = new Dictionary<int, hkQsTransformf>();
         int tongueMid = -1, tongueTip = -1;   // (licking: the tongue's middle and tip, waved - and the middle's turn for it)
         var tongueMidTurn = Quaternion.Identity;
@@ -390,7 +393,7 @@ public sealed partial class Plugin {
             var shape = MouthShape[k];
             var lip = IsLip(shape.Bone);
             var from = ToVector(s.Translation);
-            var to = lip ? ringCentre + (p - centre) * ring : from + (p - from) * ring;
+            var to = lip ? ringCentre + (p - centre) * lipRing : from + (p - from) * ring;
             var by = to - from;
             var amount = lip ? full : full * ring;
             var spin = MouthTurnHere(o, ScaleTurn(shape.Turn, amount));
