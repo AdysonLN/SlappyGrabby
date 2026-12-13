@@ -25,6 +25,9 @@ public sealed partial class Plugin {
         public DateTime DrawnAt;
         public int Retries, LookTries, FileTries;
         public bool FileChecked, Worked;
+        public DateTime VerifiedAt;   // (a cum stand-in's model looked at again - every quarter second)
+        public bool ModelOk;          // (...and it was its own)
+        public bool Dumped;           // (debug: its model's bones and skeleton written to the log once)
         public string Skin = LeashSkinClassic;   // (its look: whose Penumbra collection it has)
     }
 
@@ -132,11 +135,30 @@ public sealed partial class Plugin {
                 stream.CopyTo(output);
             }
             paths[LeashModelPath] = file;
+            if(CumType(type)) { paths[DripNormalPath] = WriteDripNormal(); paths[CumIdPath] = WriteCumId(); }
+            // (the cum model - blobs and strands in one: on the cum skeleton, the leash's own with 48 more bones,
+            // j_leash_00..63; only its look's collection gets it, the leash keeps its 16)
+            if(type == CumShotType) paths[LeashSkeletonPath] = WriteCumSkeleton();
         }
         return paths;
     }
 
-    private readonly HashSet<string> leashTypeWritten = new();   // (this session: the type's model written out)
+    private readonly HashSet<string> leashTypeWritten = new();
+    private const string LeashSkeletonPath = "chara/monster/m8146/skeleton/base/b0001/skl_m8146b0001.sklb";
+    private bool cumSkeletonWritten;
+
+    /// <summary>The 64-bone cum skeleton written out (once a session) - its file.</summary>
+    private string WriteCumSkeleton() {
+        var file = Path.Combine(Interface.GetPluginConfigDirectory(), "leash", "skl_m8146b0001_cum.sklb");
+        if(!File.Exists(file) || !cumSkeletonWritten) {
+            using var stream = typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.Leash.skl_m8146b0001_cum.sklb");
+            if(stream == null) throw new FileNotFoundException("skl_m8146b0001_cum.sklb missing from the plugin");
+            using var output = File.Create(file);
+            stream.CopyTo(output);
+            cumSkeletonWritten = true;
+        }
+        return file;
+    }   // (this session: the type's model written out)
 
     /// <summary>Which skin this leash has: yours - the carried one's, or the one on them; a pair's - as they said.</summary>
     private string LeashSkinOf(nint holder, nint leashed) {
@@ -170,6 +192,7 @@ public sealed partial class Plugin {
             Log.Warning($"[leash] the plugin's own leash is tried again in {wait}s");
         }
     }
+    private DateTime leashLastFirstDraw;
     private uint leashModelChara;
     private uint crashTestModelChara;
 
@@ -213,6 +236,46 @@ public sealed partial class Plugin {
         lock(leashActorsLock) return leashActors.TryGetValue((holder, leashed), out var a) && a.Stage == 2 ? a.Address : 0;
     }
 
+    /// <summary>A cum stand-in's model checked to be its own (one that took another's slot can come out with the other's
+    /// files - blobs drawn as strands are long thin lines across the floor): only then is it shown.</summary>
+    private bool StandInChecked(nint holder, nint leashed) {
+        lock(leashActorsLock) {
+            if(!leashActors.TryGetValue((holder, leashed), out var a) || a.Stage != 2) return false;
+            // (a cum stand-in's model looked at again and again, not just once: one checked fine and then drawn again with
+            // the other look's model - the strands' tubes on the blobs' bones - drew lines from the pieces to the folded
+            // ones at your feet. Hidden while it's wrong; the file check below put back to fix it)
+            if(!leashModAll && !config.LeashVanillaTest && CumType(TypePart(a.Skin))) {
+                var now = DateTime.UtcNow;
+                if((now - a.VerifiedAt).TotalSeconds > 0.25) {
+                    a.VerifiedAt = now;
+                    var file = LeashModelFile(a.Address);
+                    if(file != null) {
+                        var name = file.Replace('/', '\\');
+                        var slash = name.LastIndexOf('\\');
+                        a.ModelOk = string.Equals(slash >= 0 ? name[(slash + 1)..] : name, $"m8146b0001_{TypePart(a.Skin)}.mdl", StringComparison.OrdinalIgnoreCase);
+                        if(!a.ModelOk && a.FileChecked) { a.FileChecked = false; Log.Warning($"[leash] a cum stand-in is drawn with {name} now - hidden, its files given again"); }
+                    }
+                }
+                if(!a.ModelOk) return false;
+                if(!a.Dumped) { a.Dumped = true; DumpStandIn(a); }
+            }
+            // (a blob or strand stand-in drawn with the leash's 16-bone skeleton - its files mixed up with another's: its
+            // pieces past the 16th would sit where the model was built, in a heap. Hidden till it has all 64)
+            if(!leashModAll && !config.LeashVanillaTest && TypePart(a.Skin) == CumShotType) {
+                unsafe {
+                    var pose = MinionPose(a.Address, out _);
+                    if(pose == null || LeashBoneN(pose, 63) < 0) return false;
+                }
+            }
+            if(a.FileChecked || leashModAll || config.LeashVanillaTest) return true;
+            return a.FileTries == 0 && (DateTime.UtcNow - a.DrawnAt).TotalSeconds > 2.5;   // (couldn't be judged: shown after a while)
+        }
+    }
+
+    /// <summary>A stand-in that's a prop of yours, not a leash on someone (the phone, the test toy, the drips): its "leashed" half
+    /// a number of its own, not a character.</summary>
+    private static bool PropStandInSlot(nint leashed) => leashed == PhoneSlot || leashed == DpsPropSlot || leashed == DripSlot || leashed == PullRopeSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);
+
     /// <summary>Every frame (UI): leashes made for those who need one, and taken away when they don't any more.</summary>
     private unsafe void UpdateLeashActors() {
         List<(nint Holder, nint Leashed)> wanted;
@@ -224,7 +287,7 @@ public sealed partial class Plugin {
         if(com == null) return;
         foreach(var key in wanted) {
             var skin = skins[key];
-            var isPhone = key.Leashed == PhoneSlot || key.Leashed == DpsPropSlot;
+            var isPhone = PropStandInSlot(key.Leashed);
             if(isPhone && (leashSkinsFailed.Contains(skin) || leashModAll)) continue;   // (a phone's its own look, or none)
             if(leashSkinsFailed.Contains(skin)) skin = LeashSkinClassic;
             // (its skin changed: a new one in the new skin - this one's taken away)
@@ -247,7 +310,7 @@ public sealed partial class Plugin {
             var holder = key.Holder;
             // (no longer needed: gone at once - it used to linger, lying stiff where it was left)
             var gone = (now - a.WantedAt).TotalSeconds > 0.3 || a.Territory != territory || !ObjectAlive(holder) ||
-                (key.Leashed != 0 && key.Leashed != PhoneSlot && key.Leashed != DpsPropSlot && !ObjectAlive(key.Leashed));
+                (key.Leashed != 0 && !PropStandInSlot(key.Leashed) && !ObjectAlive(key.Leashed));
             var now2 = (nint)com->GetObjectByIndex(a.Index);
             if(now2 == 0) { lock(leashActorsLock) leashActors.Remove(key); continue; }
             a.Address = now2;
@@ -267,6 +330,11 @@ public sealed partial class Plugin {
                 continue;
             }
             if(a.Stage == 1) {
+                // (one stand-in drawn for the first time at a time, a moment apart: several loading their models at once
+                // got each other's files - a strand drawn with the blobs' model came out as dots, the blobs with the
+                // strands' as long ropes)
+                if((now - leashLastFirstDraw).TotalSeconds < 0.25) continue;
+                leashLastFirstDraw = now;
                 // (the look's set again just before it's drawn - the game puts back the copied one's in between: it was
                 // drawn as the NPC it was copied from)
                 SetLeashLook((CharacterStruct*)a.Address);
@@ -292,10 +360,16 @@ public sealed partial class Plugin {
                 var slash = name.LastIndexOf('\\');
                 var fileName = slash >= 0 ? name[(slash + 1)..] : name;
                 // (judged only when it's Penumbra's file - "|...|C:\...\file.mdl" - and one of ours)
-                if(!file.Contains('|') || string.Equals(fileName, expected, StringComparison.OrdinalIgnoreCase) ||
+                // (a cum stand-in judged whatever the file came from: one drawn with the leash chain from an installed
+                // leash mod - not Penumbra's temporary file - was taken as fine, and its bones drew long chain lines)
+                var strict = CumType(TypePart(a.Skin)) && fileName.StartsWith("m8146b0001", StringComparison.OrdinalIgnoreCase);
+                if((!strict && !file.Contains('|')) || string.Equals(fileName, expected, StringComparison.OrdinalIgnoreCase) ||
                    !fileName.StartsWith("m8146b0001", StringComparison.OrdinalIgnoreCase)) {
                     a.FileChecked = true;   // (right - or not one of ours to judge: left be)
+                } else if((now - leashLastFirstDraw).TotalSeconds < 0.25) {
+                    continue;   // (drawn again only once nothing else is loading - the same mix-up again, else)
                 } else if(++a.FileTries <= 2) {
+                    leashLastFirstDraw = now;
                     Log.Warning($"[leash] object {obj->ObjectIndex} drawn as {fileName}, should be {expected} - its files given again, drawn again");
                     var collection = leashSkinCollections.TryGetValue(a.Skin, out var skinned) ? skinned : leashCollection;
                     try {
@@ -438,6 +512,24 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The model file a stand-in's drawn with (as Penumbra gave it) - null: not drawn yet.</summary>
+    /// <summary>(Debug) a cum stand-in's model's bones as the game tied them to the skeleton, and which skeleton it has.</summary>
+    private static unsafe void DumpStandIn(LeashActor a) {
+        try {
+            var draw = ((GameObjectStruct*)a.Address)->DrawObject;
+            if(draw == null) return;
+            var cb = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw;
+            var model = cb->SlotCount > 0 && cb->Models != null ? cb->Models[0] : null;
+            var sk = cb->Skeleton;
+            var skFile = sk != null && sk->PartialSkeletonCount > 0 && sk->PartialSkeletons[0].SkeletonResourceHandle != null ? ((FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle*)sk->PartialSkeletons[0].SkeletonResourceHandle)->FileName.ToString() + $" (bones {sk->PartialSkeletons[0].SkeletonResourceHandle->BoneCount})" : "?";
+            var pose = MinionPose(a.Address, out _);
+            var poseBones = pose != null ? pose->Skeleton->Bones.Length : -1;
+            var list = new System.Text.StringBuilder();
+            if(model != null && model->BoneList != null)
+                for(var i = 0; i < model->BoneCount; i++) list.Append(((ushort*)model->BoneList)[i]).Append(' ');
+            Log.Warning($"[leash] cum stand-in {a.Index}: skeleton {skFile} ({poseBones} bones in its pose, {(sk != null ? sk->PartialSkeletonCount : 0)} partials); model bones {(model != null ? model->BoneCount : -1)}: {list}");
+        } catch(Exception e) { Log.Warning($"[leash] dump failed: {e.Message}"); }
+    }
+
     private static unsafe string? LeashModelFile(nint actor) {
         var draw = ((GameObjectStruct*)actor)->DrawObject;
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return null;

@@ -1,0 +1,283 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
+
+namespace GrabbySlappy;
+
+// The flood (Cum settings, /slappy flood): the hole opens and it pours out of it - a stream, heavy and slow, in a few
+// gushes, falling under its own weight to the floor, where it pools - the pool spreading as more lands - then it
+// runs dry and drips (the drip test's drips) as the hole closes again. The stream: points let out of the opening one
+// right after another, each falling on its own, drawn as one unbroken tube through them (the strands' model - two
+// stand-ins, six tubes end to end). The pool: blobs on the floor (the blobs' model - one stand-in), each growing as
+// the stream lands by it; staying, they're kept with the rest (CumKeep.cs). On your screen only.
+public sealed partial class Plugin {
+    private static readonly nint[] FloodStreamSlots = { 34, 35 };   // (6 tubes to one)
+    private static readonly nint FloodPoolSlot = 36;
+    private const double FloodOpenFor = 0.6;     // (the hole opening, before it pours)
+    private const float FloodEvery = 0.03f;      // (a point let out this often while it pours)
+
+    private sealed class FloodPoint {
+        public Vector3 At, Speed;
+        public float Width;
+        public bool Starts;                      // (the first after a pause: the stream's broken before it)
+    }
+
+    private sealed class FloodPool {
+        public Vector3 At;
+        public float Volume, Turn, Streak = 1f;
+        public double Born;
+    }
+
+    private int floodHole = -1;                  // (0 pussy, 1 anus - -1 none)
+    private double floodAt, floodLength, floodLastPoint, floodLastAt, floodDripped;
+    private float floodFloor;
+    private bool floodPaused = true;
+    private readonly List<FloodPoint> floodPoints = new();
+    private readonly List<FloodPool> floodPools = new();
+    private readonly Random floodRandom = new();
+
+    internal bool FloodOn => floodHole >= 0;
+
+    /// <summary>A flood out of a hole of yours (0 pussy, 1 anus) - false: that hole isn't set up (or it can't now).</summary>
+    /// <summary><paramref name="extreme"/>: the extreme flood - a waterfall of it; else a real amount, let out gently.</summary>
+    internal bool FloodStart(int hole, bool extreme = false) {
+        if(SelfLalafell || SelfActor() is null) return false;
+        hole = Math.Clamp(hole, 0, 1);
+        if(MyHole(hole) is not { Set: true }) return false;
+        floodExtremeNext = extreme;
+        floodRestart = hole;
+        if(hole == 1) BellyFillEmpty();   // (pushed out: the belly goes down)
+        return true;
+    }
+
+    private volatile bool floodExtremeNext;
+    private bool floodExtreme;
+
+    private volatile int floodRestart = -1;
+
+    /// <summary>How hard it pours now (0..1): opening, a few gushes, running dry.</summary>
+    private float FloodFlow(double t) {
+        var pour = t - FloodOpenFor;
+        if(pour < 0 || pour > floodLength) return 0f;
+        var rise = (float)Math.Clamp(pour / 0.35, 0, 1);
+        var fall = (float)Math.Clamp((floodLength - pour) / (floodLength * 0.45), 0, 1);
+        if(!floodExtreme) {
+            // (a real amount: a push or two, then it seeps - never more than a trickle's worth)
+            var push = 0.55f + 0.45f * MathF.Pow(MathF.Max(0f, MathF.Sin((float)pour * 2.4f)), 3);
+            return rise * fall * push * 0.45f;
+        }
+        var gush = 0.6f + 0.4f * MathF.Pow(MathF.Sin((float)pour * 3.1f), 2);
+        return rise * fall * fall * gush;
+    }
+
+    /// <summary>(The bone update, after the climax) the flood a frame on: the hole held open, the stream let out and
+    /// falling, the pool growing - all onto its stand-ins.</summary>
+    private unsafe void ApplyFlood() {
+        var now = clock.Elapsed.TotalSeconds;
+        var dt = (float)Math.Clamp(floodLastAt > 0 ? now - floodLastAt : 0, 0, 0.05);
+        floodLastAt = now;
+        if(floodRestart >= 0) {
+            floodHole = floodRestart;
+            floodRestart = -1;
+            floodAt = now;
+            floodExtreme = floodExtremeNext;
+            var amount = Math.Sqrt(Math.Clamp(config.CumAmount, 0.25f, 3f));
+            floodLength = floodExtreme ? 3.2 + 1.6 * amount : 1.4 + 0.8 * amount;
+            floodPoints.Clear();
+            KeepFloodPools();
+            floodPaused = true;
+            floodFloor = float.NaN;
+            floodDripped = 0;
+        }
+        if(floodHole < 0) return;
+        if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { EndFlood(); return; }
+        var me = self.Address;
+        var t = now - floodAt;
+        var flow = FloodFlow(t);
+        // the hole: open while it pours (more the harder), closing as it runs dry
+        var open = t < FloodOpenFor ? (float)(t / FloodOpenFor) : MathF.Max(flow, t - FloodOpenFor < floodLength ? 0.55f : 0f);
+        if(!floodExtreme) open = MathF.Min(open, 0.2f + flow);   // (a real amount: it only parts a little)
+        if(open > 0.01f) HoleNote(me, floodHole, 0.02f * open, 1f, 1.6f);
+        // where it comes out
+        Vector3 opening = default, way = default;
+        var known = MyHole(floodHole) is { Set: true } hole && DpsHoleWorld(me, floodHole, hole, out opening, out way);
+        Vector3 mouth = default, outward = -Vector3.UnitY;
+        if(known) {
+            outward = SafeNormal(-way, -Vector3.UnitY);
+            mouth = opening + outward * 0.004f;
+            if(float.IsNaN(floodFloor)) {
+                var ground = Root(me, out var rootAt, out _, out _) ? rootAt.Y : mouth.Y - 1f;
+                floodFloor = CumFloor(mouth, me);
+            }
+        }
+        // let out: a point every so often while it pours - slow, out of the hole and falling
+        var thick = Math.Clamp(config.CumThickness, 0.4f, 2.5f) * (0.85f + 0.15f * Math.Clamp(config.CumAmount, 0.25f, 3f));
+        if(known && flow > 0.06f) {
+            if(now - floodLastPoint >= FloodEvery) {
+                floodLastPoint = now;
+                var jitter = new Vector3((float)floodRandom.NextDouble() - 0.5f, 0, (float)floodRandom.NextDouble() - 0.5f) * 0.12f;
+                floodPoints.Add(new FloodPoint {
+                    // (a real amount: barely pushed - it runs out and down, more than it's shot)
+                    At = mouth, Speed = SafeNormal(outward + jitter, outward) * (floodExtreme ? 0.15f + 0.55f * flow : 0.04f + 0.12f * flow),
+                    Width = (floodExtreme ? 0.9f + 1.6f * flow : 0.6f + 1.2f * flow) * thick, Starts = floodPaused,
+                });
+                floodPaused = false;
+            }
+        } else floodPaused = true;
+        // a frame on: falling; down on the floor - into the pool there
+        for(var i = floodPoints.Count - 1; i >= 0; i--) {
+            var p = floodPoints[i];
+            p.Speed += new Vector3(0, -9.8f, 0) * dt;
+            p.Speed *= 0.995f;
+            p.At += p.Speed * dt;
+            if(!float.IsNaN(floodFloor) && p.At.Y <= floodFloor + 0.002f) {
+                Pool(new Vector3(p.At.X, floodFloor + 0.0012f, p.At.Z), p.Width, now);
+                // (the one after it now starts the stream there - nothing reaching down to where this one was)
+                floodPoints.RemoveAt(i);
+            } else if(p.At.Y < floodFloor - 1f || floodPoints.Count > 40) floodPoints.RemoveAt(i);
+        }
+        // run dry: the drips after it (the drip test's), then it's done
+        var pourDone = t > FloodOpenFor + floodLength;
+        if(pourDone && floodDripped == 0) { DripTestStart(floodHole); floodDripped = now; }
+        if(pourDone && floodPoints.Count == 0 && now - floodDripped > 1.5) {
+            KeepFloodPools();
+            if(floodPools.Count == 0) { floodHole = -1; return; }
+        }
+        DrawFlood(me, now, mouth, known);
+    }
+
+    /// <summary>The stream landing on the floor here: the pool by it grows - none near, a new one.</summary>
+    private void Pool(Vector3 at, float width, double now) {
+        FloodPool? near = null;
+        var best = float.MaxValue;
+        foreach(var pool in floodPools) {
+            var far = Vector3.Distance(pool.At, at);
+            var reach = 0.6f * PoolRadius(pool);
+            if(far < reach + 0.02f && far < best) { best = far; near = pool; }
+        }
+        if(near == null && floodPools.Count >= 16) {
+            foreach(var pool in floodPools) { var far = Vector3.Distance(pool.At, at); if(far < best) { best = far; near = pool; } }
+        }
+        if(near == null) {
+            near = new FloodPool { At = at, Born = now, Turn = (float)(floodRandom.NextDouble() * Math.PI * 2), Streak = 1f + 0.35f * (float)floodRandom.NextDouble() };
+            floodPools.Add(near);
+        }
+        near.Volume += width * width * 0.6f;
+        // (the pool creeps a little toward where it's landing - spreading that way)
+        near.At = Vector3.Lerp(near.At, at, 0.04f);
+    }
+
+    /// <summary>A pool's size (the blob model's radius times this - so 1 is half a centimetre).</summary>
+    private static float PoolRadius(FloodPool pool) => Math.Clamp(1.5f + 2.2f * MathF.Sqrt(pool.Volume), 1.5f, 34f);
+
+    /// <summary>The pools done: kept (staying) as they lie, or let go.</summary>
+    private void KeepFloodPools() {
+        if(CumStays)
+            foreach(var pool in floodPools) {
+                var w = PoolRadius(pool);
+                var b = new KeptBlob {
+                    Centre = pool.At, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, pool.Turn), Stretch = new Vector3(w, MathF.Min(w * 0.05f, 0.9f), w * pool.Streak),
+                };
+                var key = FloorKey(b.Centre);
+                KeptGroupFor(key, 0, b.Centre).Blobs.Add(b);
+                KeptAdded(key, b);
+            }
+        floodPools.Clear();
+    }
+
+    private void EndFlood() {
+        floodHole = -1;
+        floodPoints.Clear();
+        KeepFloodPools();
+    }
+
+    /// <summary>The stream onto its tubes (end to end, unbroken but where it paused), the pools onto their blobs.</summary>
+    private unsafe void DrawFlood(nint me, double now, Vector3 mouth, bool known) {
+        CameraPosition(out var camera);
+        // the stream, newest (at the hole) first: runs between the pauses
+        var runs = new List<List<Vector3>>();
+        var widths = new List<List<float>>();
+        List<Vector3>? run = null;
+        List<float>? runWidths = null;
+        for(var i = floodPoints.Count - 1; i >= 0; i--) {
+            var p = floodPoints[i];
+            if(run == null || (i + 1 < floodPoints.Count && floodPoints[i + 1].Starts) || Vector3.Distance(run[^1], p.At) > 0.2f) {
+                run = new(); runWidths = new(); runs.Add(run); widths.Add(runWidths);
+                // (the newest run still pouring: it starts right at the hole)
+                if(runs.Count == 1 && known && !floodPaused) { run.Add(mouth); runWidths.Add(p.Width); }
+            }
+            run.Add(p.At); runWidths!.Add(p.Width);
+        }
+        // (cut into tubes of five points, each starting where the one before ended)
+        var tubes = new List<(Vector3[] P, float[] W)>();
+        for(var r = 0; r < runs.Count; r++) {
+            var pts = runs[r];
+            if(pts.Count < 2) continue;
+            for(var start = 0; start < pts.Count - 1 && tubes.Count < FloodStreamSlots.Length * StrandTubes; start += StrandPoints - 1) {
+                var n = Math.Min(StrandPoints, pts.Count - start);
+                tubes.Add((pts.GetRange(start, n).ToArray(), widths[r].GetRange(start, n).ToArray()));
+            }
+        }
+        var anchor = known ? mouth : (Root(me, out var meAt, out _, out _) ? meAt : camera);
+        for(var slot = 0; slot < FloodStreamSlots.Length; slot++) {
+            var pose = FloodStandIn(me, FloodStreamSlots[slot], CumStrandLook, anchor, out var standAt, out var toModel, out var standScale);
+            if(pose == null) continue;
+            FoldBlobs(pose, 0, standAt, toModel, standScale, anchor);   // (the one cum model: its blobs not used here)
+            for(var tube = 0; tube < StrandTubes; tube++) {
+                var index = slot * StrandTubes + tube;
+                var have = index < tubes.Count ? tubes[index] : default;
+                for(var k = 0; k < StrandPoints; k++) {
+                    var bone = tube * 5 + k;
+                    if(have.P == null) { PutStrandBone(pose, bone, standAt, toModel, standScale, anchor, Quaternion.Identity, 0.0001f, k); continue; }
+                    var last = have.P.Length - 1;
+                    var n = Math.Min(k, last);
+                    var along = SafeNormal(have.P[Math.Min(n + 1, last)] - have.P[Math.Max(n - 1, 0)], -Vector3.UnitY);
+                    // (its wide side to the camera - a falling stream seen full on, not edge on)
+                    var up = camera - have.P[n];
+                    up -= along * Vector3.Dot(up, along);
+                    up = SafeNormal(up, Vector3.Cross(along, Vector3.UnitX));
+                    var across = Vector3.Cross(up, along);
+                    var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
+                    var grow = k <= last ? MathF.Max(have.W[n], 0.0001f) : 0.0001f;
+                    PutStrandBone(pose, bone, standAt, toModel, standScale, have.P[n], turn, grow, k);
+                }
+            }
+        }
+        // the pools
+        var poolAt = floodPools.Count > 0 ? floodPools[0].At : anchor;
+        var poolPose = FloodStandIn(me, FloodPoolSlot, CumShotLook, poolAt, out var pStandAt, out var pToModel, out var pStandScale);
+        if(poolPose != null) FoldTubes(poolPose, 0, pStandAt, pToModel, pStandScale, poolAt);   // (its strands not used here)
+        if(poolPose != null)
+            for(var k = 0; k < ShotPerStandIn; k++) {
+                if(k >= floodPools.Count) { PutShotBone(poolPose, k, pStandAt, pToModel, pStandScale, poolAt, Quaternion.Identity, new Vector3(0.0001f)); continue; }
+                var pool = floodPools[k];
+                var w = PoolRadius(pool) * Math.Min(1f, 0.4f + (float)(now - pool.Born) / 0.3f);
+                PutShotBone(poolPose, k, pStandAt, pToModel, pStandScale, pool.At, Quaternion.CreateFromAxisAngle(Vector3.UnitY, pool.Turn),
+                    new Vector3(w, MathF.Min(w * 0.05f, 0.9f), w * pool.Streak));
+            }
+    }
+
+    /// <summary>A flood stand-in: wanted, shown once its model's checked, faded as the others, put by the stream.</summary>
+    private unsafe FFXIVClientStructs.Havok.Animation.Rig.hkaPose* FloodStandIn(nint me, nint slot, string look, Vector3 spot, out Vector3 standAt, out Quaternion toModel, out float standScale) {
+        standAt = default; toModel = Quaternion.Identity; standScale = 1f;
+        WantLeashActor(me, slot, look);
+        var actor = LeashActorOf(me, slot);
+        if(actor == 0) return null;
+        var pose = MinionPose(actor, out var skeleton);
+        if(pose == null || skeleton == null) return null;
+        var ready = StandInChecked(me, slot);
+        if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
+            if(shown->IsVisible != ready) shown->IsVisible = ready;
+            var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
+            var fade = CumSolid;
+            if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
+        }
+        PlaceStandIn(actor, skeleton, spot, 4f);
+        var root = skeleton->Transform;
+        standAt = (Vector3)root.Position;
+        toModel = Quaternion.Inverse(root.Rotation);
+        standScale = MathF.Max(root.Scale.Y, 0.01f);
+        return pose;
+    }
+}

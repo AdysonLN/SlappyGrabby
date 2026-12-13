@@ -131,6 +131,8 @@ public sealed partial class Plugin {
         // (what would bend the shaft or the spot meanwhile: off - the DPS that'd be ended anyway)
         foreach(var old in myDps.ToArray())
             if((!bottom && !old.Bottom) || (bottom && old.Bottom && old.Hole == which) || old.Target == who) DpsStop(old, string.Empty);
+        // (yours going in: hard at once - it's lined up by its hard shape)
+        if(!bottom && me != 0) softSnapHard.Enqueue(SelfActor()?.Address ?? me);
         lineUp = new LineUpJob { Partner = who, Ident = ident, Which = which, Bottom = bottom, Started = clock.Elapsed.TotalSeconds, ReadyFrame = renderFrame + LineUpSettleFrames };
         Say($"[Slappy & Grabby] lining you up with {NameOf(who)}...");
     }

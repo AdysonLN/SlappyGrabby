@@ -323,9 +323,7 @@ public sealed partial class Plugin {
         var me = Objects.LocalPlayer?.Address ?? 0;
         // (from a hand on a pussy to a spot a shaft goes into: none to go in - the mouth licks one, Oral.cs)
         var giver = m.Bottom ? m.Target : me;
-        // (the bones alone are no shaft on a woman: IVCS has them always - a penis drawn on them is; a man's are, hidden
-        // under clothes or not)
-        if(!DpsHand(hole) && hole != 2 && (!DpsChain(giver, out _) || (DrawnFemale(giver) && PenisShown(giver) == false))) {
+        if(!DpsHand(hole) && hole != 2 && (!DpsChain(giver, out _) || PenisModeOf(giver) == PenisNone)) {
             Say(giver == me ? "[Slappy & Grabby] your body has no penis showing to put in." : $"[Slappy & Grabby] {NameOf(giver)}'s body has no penis showing to put in.");
             return;
         }

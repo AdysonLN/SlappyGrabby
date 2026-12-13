@@ -1084,6 +1084,28 @@ public sealed partial class Plugin {
         return pose;
     }
 
+    // (the stand-ins' j_leash_NN bones by number, looked up once per skeleton - by name every frame it was a string made
+    // for every bone it went past, and the cum stand-ins have 64 of them)
+    private static readonly Dictionary<nint, (int Length, int[] Index)> leashBoneCache = new();
+    private static unsafe int LeashBoneN(hkaPose* pose, int k) {
+        var key = (nint)pose->Skeleton;
+        var bones = pose->Skeleton->Bones;
+        lock(leashBoneCache) {
+        if(!leashBoneCache.TryGetValue(key, out var c) || c.Length != bones.Length) {
+            var index = new int[64];
+            Array.Fill(index, -1);
+            for(var i = 0; i < bones.Length; i++) {
+                var name = bones[i].Name.String;
+                if(name != null && name.Length == 10 && name.StartsWith("j_leash_", StringComparison.Ordinal) && int.TryParse(name.AsSpan(8), out var n) && n is >= 0 and < 64) index[n] = i;
+            }
+            if(leashBoneCache.Count > 256) leashBoneCache.Clear();
+            c = (bones.Length, index);
+            leashBoneCache[key] = c;
+        }
+        return k is >= 0 and < 64 ? c.Index[k] : -1;
+        }
+    }
+
     private static unsafe int LeashBone(hkaPose* pose, string name) {
         var bones = pose->Skeleton->Bones;
         for(var i = 0; i < bones.Length; i++)

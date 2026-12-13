@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 
 // Crouching by hand: the crouch key held, the mouse wheel takes you down a notch at a time - knees bent, then down on
 // both knees, then sat back on the heels - and back up. The same legs as a kiss's (KissLegs.cs), put where the wheel has
-// them, glided to; walked off: up again. Pairs see it (how far down you are is sent).
+// them, glided to; walked off: up again (the key held: kept down while moving). Pairs see it (how far down you are is sent).
 public sealed partial class Plugin {
     private const float CrouchMost = 1.6f;     // (past 1: folded forward, sat on the heels)
     private float crouchLevel;                 // (0: standing - 1: sat right back on the heels)
@@ -24,8 +24,8 @@ public sealed partial class Plugin {
         crouchWheelWanted = held;
         var notches = System.Threading.Interlocked.Exchange(ref crouchWheel, 0) / 120f;
         if(held && notches != 0f) crouchLevel = Math.Clamp(crouchLevel - notches * 0.1f, 0f, CrouchMost);   // (down: down)
-        // (walked off: up, and standing once they stop)
-        if(crouchLevel > 0f && kissMoves.TryGetValue(self.Address, out var move) && move.Moved > 0 && move.Moved >= renderFrame - 2) crouchLevel = 0f;
+        // (walked off: up, and standing once they stop - the key still held: kept down, moving or not)
+        if(!held && crouchLevel > 0f && kissMoves.TryGetValue(self.Address, out var move) && move.Moved > 0 && move.Moved >= renderFrame - 2) crouchLevel = 0f;
     }
 
     /// <summary>Sat down - on the ground or a chair (the game's sitting): their legs stay as they are - nothing crouches or

@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Keys;
+
+namespace GrabbySlappy;
+
+// The very end of your penis, clicked on your own model (the Penis dropdown's Tip opening): where the drips after cumming
+// come out of. Kept against the shaft's last bone - the erect one's and the flaccid one's apart - so it goes where that
+// bone goes: bent, soft, Customize+ and all. Not set: worked out from how far the skin goes past the last bone.
+public sealed partial class Plugin {
+    internal bool penisTipPicking;
+    private bool penisTipMouseWas = true;
+    private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> tipScratch = new();
+
+    private static string TipBone(int mode) => mode == PenisFlaccid ? "iv_funyachin_phy_d" : "iv_ochinko_f";
+
+    /// <summary>Your clicked tip, now (world) - false: not set for the penis you wear, or its bone's not there.</summary>
+    private unsafe bool ClickedTipWorld(nint me, out Vector3 at) {
+        at = default;
+        var mode = PenisModeOf(me);
+        var (set, local) = mode == PenisFlaccid ? (config.PenisTipSetF, config.PenisTipF) : (config.PenisTipSet, config.PenisTip);
+        if(!set || !Root(me, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        var pose = Pose(me, out _);
+        if(pose == null || pose->ModelInSync == 0) return false;
+        var bone = BoneIndex(HandBody(me), pose, TipBone(mode));
+        if(bone < 0 || !Read(pose, bone, out var boneAt, out var boneTurn)) return false;
+        var b = BoneAt(pose, bone, FFXIVClientStructs.Havok.Animation.Rig.hkaPose.PropagateOrNot.DontPropagate);
+        var grow = b != null ? new Vector3(b->Scale.X, b->Scale.Y, b->Scale.Z) : Vector3.One;
+        var model = boneAt + Vector3.Transform(local * grow, boneTurn);
+        at = rootAt + Vector3.Transform(model * rootScale, rootTurn);
+        // (the bone update's read is from before Customize+ moved the shaft: moved as it's really drawn)
+        if(OnBoneThread && tipFixes.TryGetValue(me, out var fix)) at += Vector3.Transform(fix.Delta * rootScale, rootTurn);
+        return float.IsFinite(at.X + at.Y + at.Z);
+    }
+
+    /// <summary>Picking your tip: the penis skin under the mouse marked, a click keeps it. True: the mouse is this's.</summary>
+    private unsafe bool UpdatePenisTipPick() {
+        if(!penisTipPicking) { penisTipMouseWas = true; return false; }
+        var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
+        var pressed = down && !penisTipMouseWas;
+        penisTipMouseWas = down;
+        if(SelfActor() is not { } self || KeyDown(VirtualKey.ESCAPE) || Client.IsGPosing || SelfLalafell) { penisTipPicking = false; return false; }
+        var me = self.Address;
+        var draw = ImGui.GetForegroundDrawList();
+        var mouse = ImGui.GetMousePos();
+        const string hint = "Click the very tip of your penis (Esc: cancel)";
+        draw.AddText(mouse + new Vector2(19, 9), 0xE0000000, hint);
+        draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
+        if(ImGui.GetIO().WantCaptureMouse) return true;
+        var mode = PenisModeOf(me);
+        if(mode == PenisNone) return true;
+        var pose = Pose(me, out _);
+        if(pose == null || !Root(me, out var rootAt, out var rootTurn, out var rootScale) || !CameraPosition(out var camera)) return true;
+        var bone = BoneIndex(HandBody(me), pose, TipBone(mode));
+        if(bone < 0 || !Read(pose, bone, out var boneAt, out var boneTurn)) return true;
+        Vector3 ToWorld(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
+        RequestSkin(me);
+        if(!skins.TryGetValue(me, out var cloud) || !cloud.Done || !SkinNow(me, cloud, tipScratch, ZoneKind.Penis)) return true;
+        // (the penis skin under the mouse - the layer nearest the camera, the point nearest the mouse)
+        var wide = 22 * UiScale;
+        var nearest = float.MaxValue;
+        var candidates = new List<(int Index, float Depth, float Distance)>();
+        for(var i = 0; i < tipScratch.Count; i++) {
+            var world = ToWorld(tipScratch[i].Model);
+            if(!GameGui.WorldToScreen(world, out var screen)) continue;
+            var distance = Vector2.Distance(mouse, screen);
+            if(distance >= wide) continue;
+            var depth = Vector3.Distance(camera, world);
+            nearest = MathF.Min(nearest, depth);
+            candidates.Add((i, depth, distance));
+        }
+        Vector3? pick = null;
+        var best = float.MaxValue;
+        foreach(var c in candidates)
+            if(c.Depth <= nearest + 0.02f && c.Distance < best) { best = c.Distance; pick = tipScratch[c.Index].Model; }
+        if(pick is not { } hit) return true;
+        if(GameGui.WorldToScreen(ToWorld(hit), out var dot)) {
+            draw.AddCircleFilled(dot, 4 * UiScale, 0xE0FFFFFF);
+            draw.AddCircle(dot, 4 * UiScale, 0xC0000000, 16, 1.5f);
+        }
+        if(pressed) {
+            // (kept against the shaft's last bone - its own size taken out, so it grows and shrinks with it)
+            var b = BoneAt(pose, bone, FFXIVClientStructs.Havok.Animation.Rig.hkaPose.PropagateOrNot.DontPropagate);
+            var grow = b != null ? new Vector3(MathF.Max(b->Scale.X, 1e-3f), MathF.Max(b->Scale.Y, 1e-3f), MathF.Max(b->Scale.Z, 1e-3f)) : Vector3.One;
+            var local = Vector3.Transform(hit - boneAt, Quaternion.Inverse(boneTurn)) / grow;
+            if(mode == PenisFlaccid) { config.PenisTipF = local; config.PenisTipSetF = true; }
+            else { config.PenisTip = local; config.PenisTipSet = true; }
+            Save();
+            penisTipPicking = false;
+            Say("[Slappy & Grabby] your penis tip is set - the drips come out there.");
+        }
+        return true;
+    }
+
+    /// <summary>(The Tip opening dropdown open) your clicked tip shown: a blue dot.</summary>
+    private void DrawClickedTip() {
+        if(SelfActor() is not { } self || !PenisTipWorld(self.Address, true, out var tip, out var way, skinTip: true)) return;
+        var outward = SafeNormal(way, -Vector3.UnitY);
+        var up = Root(self.Address, out _, out var turn, out _) ? Vector3.Transform(Vector3.UnitY, turn) : Vector3.UnitY;
+        up = SafeNormal(up - outward * Vector3.Dot(up, outward), Vector3.UnitY);
+        var at = tip + outward * (config.DripTipAlong / 100f) + up * (config.DripTipUp / 100f) + Vector3.Cross(outward, up) * (config.DripTipSide / 100f);
+        if(!GameGui.WorldToScreen(at, out var screen)) return;
+        var draw = ImGui.GetForegroundDrawList();
+        draw.AddCircleFilled(screen, 4f * UiScale, 0xFFFFB040, 16);
+        draw.AddCircle(screen, 6.5f * UiScale, 0xFFFFFFFF, 20, 1.2f);
+    }
+}

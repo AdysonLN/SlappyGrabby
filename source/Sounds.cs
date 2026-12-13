@@ -70,6 +70,7 @@ public sealed partial class Plugin {
         if(name.StartsWith("slap_", StringComparison.Ordinal)) return config.SoundSlaps;
         if(name.StartsWith("chain_", StringComparison.Ordinal) || name.StartsWith("clip_", StringComparison.Ordinal) || name.StartsWith("plug_", StringComparison.Ordinal)) return config.SoundLeash;
         if(name.StartsWith("kiss_", StringComparison.Ordinal)) return config.SoundKiss;
+        if(name.StartsWith("heart", StringComparison.Ordinal)) return true;   // (the climax heartbeat: its own setting)
         return config.SoundDps;
     }
 
@@ -170,6 +171,30 @@ public sealed partial class Plugin {
         } catch(Exception) { return 1; }
     }
 
+    // (a game controller's own audio - a DualSense's speaker and haptics, an Xbox pad's headset jack: the game plays
+    // there too, but it's not where its sound is - never followed)
+    private static readonly string[] ControllerWords = { "wireless controller", "dualsense", "dualshock", "controller", "xbox", "gamepad", "haptic" };
+    private static System.Collections.Generic.HashSet<string>? controllerDevices;
+    private static DateTime controllerDevicesAt;
+
+    /// <summary>The output devices that are game controllers (by their names) - looked up again a minute on at most.</summary>
+    private static System.Collections.Generic.HashSet<string> ControllerSoundDevices() {
+        if(controllerDevices != null && (DateTime.UtcNow - controllerDevicesAt).TotalSeconds < 60) return controllerDevices;
+        var found = new System.Collections.Generic.HashSet<string>();
+        try {
+            using var devices = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+            foreach(var device in devices.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.DeviceState.Active)) {
+                try {
+                    var name = (device.FriendlyName + " " + device.DeviceFriendlyName).ToLowerInvariant();
+                    foreach(var word in ControllerWords) if(name.Contains(word)) { found.Add(device.ID); break; }
+                } catch(Exception) { }
+                finally { device.Dispose(); }
+            }
+        } catch(Exception) { }
+        controllerDevicesAt = DateTime.UtcNow;
+        return controllerDevices = found;
+    }
+
     /// <summary>Every few seconds (off the game's thread): which output the game's own sound is on - our sounds go there
     /// too. Moved since (the Windows default switched, or the game set to another device in Windows' per-app settings):
     /// opened again there on the next sound.</summary>
@@ -184,9 +209,12 @@ public sealed partial class Plugin {
         var current = soundDeviceId;
         System.Threading.Tasks.Task.Run(() => {
             try {
-                var wanted = FindGameSoundDevice(current);
+                var controllers = ControllerSoundDevices();
+                var wanted = FindGameSoundDevice(current, controllers);
                 soundDeviceWanted = wanted;
-                if(soundOut != null && current.Length > 0 && wanted.Length > 0 && wanted != current) {
+                // (playing on a controller already - an older build followed the game onto it: off it)
+                if(soundOut != null && current.Length > 0 && controllers.Contains(current)) soundOutStopped = true;
+                else if(soundOut != null && current.Length > 0 && wanted.Length > 0 && wanted != current) {
                     if(LoggingOn) Log.Debug($"[sound] the game's sound moved to another device - following it");
                     soundOutStopped = true;
                 }

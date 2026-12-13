@@ -16,10 +16,14 @@ internal sealed class MdlReader {
         public string Material = string.Empty;                   // its material's name (hair meshes say so)
         public int Total;                                        // (how many vertices it has - Vertices: only those drawn, when told what's shown)
         public List<(Vector3 Position, Vector3 Normal, byte[] Indices, float[] Weights)> Vertices = new();
+        public List<uint> Parts = new();                         // (each kept vertex's piece: its submesh's attributes - when told what's shown)
+        public bool Hidden;                                      // (told what's shown: none of its pieces are - Vertices still has them all)
+        public List<uint> Pieces = new();                        // (every submesh's attributes, shown or not)
     }
 
     public readonly List<MeshData> Meshes = new();
     public string[] AllBones = Array.Empty<string>();
+    public string[] Attributes = Array.Empty<string>();        // (the model's attribute names: bit i of a piece's attributes is Attributes[i])
     public uint Version;
 
     private struct Element { public byte Stream, Offset, Type, Usage, UsageIndex; }
@@ -111,7 +115,8 @@ internal sealed class MdlReader {
             meshes.Add((vertexCount, boneTable, offsets, stride, materialIndex, indexCount, submeshIndex, submeshCountOf, startIndex));
         }
 
-        stream.Position += attributeCount * 4L;
+        result.Attributes = new string[attributeCount];
+        for(var a = 0; a < attributeCount; a++) result.Attributes[a] = ReadString(strings, r.ReadUInt32());
         stream.Position += terrainShadowMeshCount * 20L;
         var submeshes = new (uint IndexOffset, uint IndexCount, uint Attributes)[submeshCount];
         for(var s = 0; s < submeshCount; s++) {
@@ -175,6 +180,7 @@ internal sealed class MdlReader {
             if(m >= declarations.Count) break;
             var mesh = meshes[m];
             var data0 = new MeshData { Material = mesh.Material < materialNames.Length ? materialNames[mesh.Material] : string.Empty };
+            for(var s = mesh.SubmeshIndex; s < mesh.SubmeshIndex + mesh.SubmeshCount && s < submeshes.Length; s++) data0.Pieces.Add(submeshes[s].Attributes);
             if(mesh.BoneTable < tables.Count) {
                 var table = tables[mesh.BoneTable];
                 data0.Bones = new string[table.Length];
@@ -189,8 +195,9 @@ internal sealed class MdlReader {
             }
             if(position == null || (!rigidToo && (weights == null || indices == null))) { result.Meshes.Add(data0); continue; }
             data0.Total = mesh.VertexCount;
+            uint[]? parts = null;
             var used = shown is { } on ? UsedVertices(data, indexOffset[0], mesh.StartIndex, mesh.IndexCount, mesh.VertexCount, mesh.SubmeshIndex, mesh.SubmeshCount,
-                submeshes, shapes, shapeMeshes, shapeValues, on.Attributes, on.Shapes) : null;
+                submeshes, shapes, shapeMeshes, shapeValues, on.Attributes, on.Shapes, out parts, out data0.Hidden) : null;
             for(var v = 0; v < mesh.VertexCount; v++) {
                 if(used != null && !used[v]) continue;
                 var p = ReadPosition(data, VertexAt(vertexOffset[0], mesh.BufferOffset, mesh.Stride, position.Value, v), position.Value.Type);
@@ -202,6 +209,7 @@ internal sealed class MdlReader {
                 for(var k = 0; k < w.Length; k++) w[k] = wBytes[k] / 255f;
                 var n = normal is { } ne ? ReadNormal(data, VertexAt(vertexOffset[0], mesh.BufferOffset, mesh.Stride, ne, v), ne.Type) : Vector3.Zero;
                 data0.Vertices.Add((p.Value, n, iBytes, w));
+                data0.Parts.Add(parts != null && used != null ? parts[v] : 0);
             }
             result.Meshes.Add(data0);
         }
@@ -213,7 +221,9 @@ internal sealed class MdlReader {
     private static bool[]? UsedVertices(byte[] data, uint lodIndexOffset, uint startIndex, uint indexCount, int vertexCount, int submeshFirst, int submeshCount,
         (uint IndexOffset, uint IndexCount, uint Attributes)[] submeshes, (ushort Start, ushort Count)[] shapes,
         (uint MeshIndexOffset, uint ValueCount, uint ValueOffset)[] shapeMeshes, (ushort BaseIndex, ushort Replacing)[] shapeValues,
-        uint attributesOn, uint shapesOn) {
+        uint attributesOn, uint shapesOn, out uint[] parts, out bool noneShown) {
+        parts = new uint[vertexCount];   // (the piece each vertex is drawn in: the first shown submesh using it)
+        noneShown = false;
         if(indexCount == 0 || vertexCount == 0) return null;
         long IndexAt(uint i) => lodIndexOffset + i * 2L;
         if(IndexAt(startIndex + indexCount) > data.Length) return null;
@@ -243,9 +253,10 @@ internal sealed class MdlReader {
             for(var i = sub.IndexOffset; i < sub.IndexOffset + sub.IndexCount; i++) {
                 if(i < startIndex || i - startIndex >= indexCount) continue;
                 var v = index[i - startIndex];
-                if(v < vertexCount) { used[v] = true; any = true; }
+                if(v < vertexCount) { if(!used[v]) parts[v] = sub.Attributes; used[v] = true; any = true; }
             }
         }
+        noneShown = !any;
         return any ? used : null;
     }
 

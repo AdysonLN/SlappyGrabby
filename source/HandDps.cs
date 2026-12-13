@@ -34,14 +34,17 @@ public sealed partial class Plugin {
     // (whoever has fingers really in her now - her moans wait for them)
     private HashSet<nint> fingersInNow = new();
 
-    /// <summary>Whether a hand DPS on this one fingers them: drawn a woman, no penis drawn (a futa's is stroked; the shaft
-    /// bones alone are no penis - IVCS has them always), not a Lalafell, not the test toy. Null: their body isn't there to
-    /// tell, or their models are being read still.</summary>
+    /// <summary>Whether a hand DPS on this one fingers them: no penis on them (read off their skin - PenisMode.cs: no
+    /// penis is a pussy), not a Lalafell, not the test toy. Null: not known yet (their skin's being read still).</summary>
     private unsafe bool? Fingered(nint actor) {
         if(actor == 0 || PropShaftOf(actor) != null) return false;
         if(Pose(actor, out _) == null) return null;
-        if(!DrawnFemale(actor) || DrawnLalafell(actor)) return false;   // (a man: never measured for it)
-        return PenisShown(actor) is { } shown ? !shown : null;
+        if(DrawnLalafell(actor)) return false;
+        // (a pair's own, sent)
+        if(actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) is { PenisMode: { } sent }) return sent == PenisNone;
+        RequestSkin(actor);
+        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return null;
+        return PenisModeOf(actor) == PenisNone;
     }
 
     /// <summary>For the words only (asked before the models are read): fingered - or, not known yet, a woman.</summary>
@@ -201,10 +204,11 @@ public sealed partial class Plugin {
 
     /// <summary>Where along the shaft a stroke is (0 base .. 1 last joint): the top just under the tip, the bottom as
     /// far down as the amount set takes it.</summary>
-    private HandStroke HandStrokeOf(int side) {
-        if(config.HandStrokes is not { Length: 2 } || config.HandStrokes[0] == null || config.HandStrokes[1] == null)
-            config.HandStrokes = new[] { config.HandStrokes is { Length: > 0 } a && a[0] != null ? a[0] : new HandStroke(), config.HandStrokes is { Length: > 1 } b && b[1] != null ? b[1] : new HandStroke() };
-        return config.HandStrokes[side];
+    private HandStroke HandStrokeOf(int side, Settings? of = null) {
+        var c = of ?? config;   // (whose hand: yours - or a GPose actor's own settings)
+        if(c.HandStrokes is not { Length: 2 } || c.HandStrokes[0] == null || c.HandStrokes[1] == null)
+            c.HandStrokes = new[] { c.HandStrokes is { Length: > 0 } a && a[0] != null ? a[0] : new HandStroke(), c.HandStrokes is { Length: > 1 } b && b[1] != null ? b[1] : new HandStroke() };
+        return c.HandStrokes[side];
     }
 
     private static float HandStrokeGrip(double phase, float lowest, float amountSet) {
@@ -315,14 +319,18 @@ public sealed partial class Plugin {
                     if(LoggingOn) Log.Warning(finger ? $"[hand dps] {NameOf(on)}'s {SideName[side]} hand fingers {NameOf(from)}" : $"[hand dps] {NameOf(on)}'s {SideName[side]} hand takes {NameOf(from)}'s penis");
                 }
                 var going = handDps[key];
-                var stroke = HandStrokeOf(side);
+                var stroke = HandStrokeOf(side, SettingsFor(on));
                 var phase = handDpsPhase.TryGetValue(key, out var p) ? p : 0;
                 phase += dt * Math.Clamp(stroke.Speed, 10f, 240f) / 60.0 * Math.PI * 2;
                 if(phase > Math.PI * 2) phase -= Math.PI * 2;
                 handDpsPhase[key] = phase;
                 var two = both[0] != 0 && both[0] == both[1];
+                // (climaxing - your own hand on your own: down at the base, held there till it's over)
+                var climaxHold = on == me && from == me && ClimaxHoldsHand;
+                if(climaxHold) { phase = 0; handDpsPhase[key] = 0; }
                 // (fingering: how deep - 0 just in .. 1 as deep as it goes)
-                going.Hold.GripT = going.Hold.Finger ? FingerStroke(phase) : StrokeGripAt(going.Hold, phase, stroke.Amount, two, side);
+                var gripWanted = going.Hold.Finger ? FingerStroke(phase) : StrokeGripAt(going.Hold, phase, stroke.Amount, two, side);
+                going.Hold.GripT = climaxHold && !going.Hold.Finger ? going.Hold.GripT + (gripWanted - going.Hold.GripT) * MathF.Min(1f, dt * 10f) : gripWanted;
                 going.Hold.StrokeSpeed = Math.Clamp(stroke.Speed, 10f, 240f);
                 going.Hold.StrokeAmount = Math.Clamp(stroke.Amount, 0.1f, 1f);
                 going.Hold.StrokePhase = phase;
@@ -525,14 +533,27 @@ public sealed partial class Plugin {
     private static readonly string[] HandStrokeFroms = { "The side", "The top", "Underneath" };
 
     /// <summary>(The DPS window) your hand's strokes: how fast, how much of the shaft.</summary>
+    private int handsPicked;   // (the Hands dropdown: which hand's settings - 0 left, 1 right)
+
     internal bool HandDpsSettings(Settings config, float scale) {
         var changed = false;
-        for(var side = 0; side < 2; side++) {
+        // (one dropdown for both hands: Left | Right picked at its top - the ones stroking lit green)
+        var used = new bool[2];
+        foreach(var key in handDps.Keys) if(key.Side is 0 or 1) used[key.Side] = true;
+        var green = new Vector4(0.18f, 0.55f, 0.25f, 1f);
+        if(!optionsWindow.DpsSection(0, "Hands##handdpshead", used[0] || used[1], green)) return false;
+        for(var pick = 0; pick < 2; pick++) {
+            if(pick == 1) ImGui.SameLine(0, 0);
+            var on = handsPicked == pick;
+            var colour = used[pick] ? green : on ? new Vector4(0.75f, 0.25f, 0.55f, 0.85f) : new Vector4(0.25f, 0.25f, 0.28f, 1f);
+            ImGui.PushStyleColor(ImGuiCol.Button, on ? colour : colour * new Vector4(0.7f, 0.7f, 0.7f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, colour * new Vector4(1.15f, 1.15f, 1.15f, 1f));
+            if(ImGui.Button(pick == 0 ? "Left##handspick" : "Right##handspick", new Vector2(70 * scale, 0))) handsPicked = pick;
+            ImGui.PopStyleColor(2);
+        }
+        {
+            var side = handsPicked;
             var set = HandStrokeOf(side);
-            // (green while that hand of yours is stroking)
-            var inUse = false;
-            foreach(var key in handDps.Keys) if(key.Side == side) inUse = true;
-            if(!optionsWindow.DpsSection(side, (side == 0 ? "Left hand" : "Right hand") + "##handdpshead" + side, inUse, new Vector4(0.18f, 0.55f, 0.25f, 1f))) continue;
             ImGui.PushID(side == 0 ? "lefthand" : "righthand");
             var width = MathF.Min(200 * scale, ImGui.CalcItemWidth());   // (no wider than the pane it's in leaves room for the words)
             ImGui.SetNextItemWidth(width);

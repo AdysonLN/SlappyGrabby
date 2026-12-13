@@ -80,6 +80,7 @@ public sealed partial class Plugin {
         public string Signature = string.Empty;   // race + model files it was read from (changes: read again)
         public long CheckedAt;                    // when that was last compared (ms)
         public float[] ChainLength = Array.Empty<float>();   // penis chains' rest lengths
+        public bool[]? GenitalBone;               // (per bone: a penis's - erect or flaccid - or a testicle's: cum slides off them)
         public readonly float[] PalmDepth = { -1, -1 };
         // bone update: each skin bone's rest-to-now transform, cached for the frame
         public int[] FrameStamp = Array.Empty<int>();

@@ -15,8 +15,8 @@ public sealed partial class Plugin {
     private const float KnotCreep = 0.25f;        // (held: it still goes on this much of what it's pushed)
 
     private (bool On, float At, float Give) KnotSettingsOf(nint shaft) {
-        if(SelfActor() is { } me && me.Address == shaft) return (config.KnotOn, config.KnotAtCm, config.KnotGiveCm);
-        return RemoteFor(shaft)?.Knot ?? (false, 0f, 0f);
+        if(MineFor(shaft)) return (config.KnotOn, config.KnotAtCm, config.KnotGiveCm);
+        return StyleFor(shaft)?.Knot ?? (false, 0f, 0f);
     }
 
     private string KnotState() => !config.DpsOn || SelfLalafell || !config.KnotOn ? string.Empty :

@@ -1,0 +1,228 @@
+using System;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Textures;
+using Dalamud.IoC;
+using Dalamud.Plugin.Services;
+
+namespace GrabbySlappy;
+
+// The climax heart: a big glass button with a heart in it - the heart grows as you hover it, beats while it's going.
+// Click: in a DPS, everyone in it comes (then a 15 second wait, a ring round it as it passes); stroking yourself, you
+// come. The mouse wheel over it: the DPS speed. Hovering it, four little buttons slide out of it - Cum (you, alone: no
+// speeding up, just more of it in your face and voice), Settings (the DPS window), Clean up, Push out; the last two
+// greyed till there's something for them - and Clean up out by itself the moment you've cum on you. Their names show
+// as you hover each. Drag the heart to move it; its size in the Cum settings.
+public sealed partial class Plugin {
+    [PluginService] public static ITextureProvider Textures { get; private set; } = null!;
+
+    private float heartOpen;                // (the little buttons: 0 in, 1 out)
+    private bool heartArmed;                // (the heart's been hovered and the mouse hasn't left round it since: the buttons out)
+    private float heartGrow;                // (the heart itself, hovered: 0 - 1)
+    private double groupClimaxReadyAt;      // (the group climax again from then)
+    private bool sequenceWasOn;             // (the climax sequence playing last frame - its end starts the wait)
+    private readonly double[] soloBeats = new double[6];
+    private int soloBeatNext = 6;
+    private double soloAt;
+    internal readonly bool[] holeFilled = new bool[2];   // (someone came inside your pussy / anus: push out)
+    private int cleanSyncCount;              // (you cleaned yourself: counted - the others' plugins clean you too)
+
+    // (each picture made ahead at several sizes - the one nearest above what's drawn used: shrunk on the fly a lot, glass
+    // highlights turn to grit; and where each picture's drawing sits off its middle - put back in it)
+    private static readonly int[] HeartSizes = { 32, 48, 64, 96, 128, 192, 256, 384 };
+    private static readonly System.Collections.Generic.Dictionary<string, (int Most, Vector2 Off)> HeartPictures = new() {
+        ["heart_base"] = (384, new(0f, -0.01f)), ["heart"] = (384, Vector2.Zero),
+        ["cum_base"] = (192, new(0f, -0.007f)), ["cum"] = (192, new(0.012f, -0.01f)),
+        ["settings_base"] = (192, new(0f, -0.007f)), ["settings"] = (192, new(0f, -0.007f)),
+        ["clean_base"] = (192, new(0f, -0.011f)), ["clean"] = (192, new(0f, -0.004f)),
+        ["push_base"] = (192, new(0f, -0.007f)), ["push"] = (192, Vector2.Zero),
+        ["pill"] = (256, Vector2.Zero),
+    };
+
+    private static ISharedImmediateTexture HeartTexture(string name, float drawn) {
+        var most = HeartPictures.TryGetValue(name, out var p) ? p.Most : 192;
+        var pick = most;
+        foreach(var size in HeartSizes) if(size >= drawn && size <= most) { pick = size; break; }
+        return Textures.GetFromManifestResource(typeof(Plugin).Assembly, $"GrabbySlappy.Ui.{name}_{pick}.png");
+    }
+
+    /// <summary>(UI) the heart and its buttons - drawn while you stroke yourself, are in a DPS, or it's going.</summary>
+    private void DrawClimaxHeart(nint me, bool inDps) {
+        var now = clock.Elapsed.TotalSeconds;
+        var scale = UiScale * Math.Clamp(config.HeartScale, 0.5f, 2f);
+        var heart = 96f * scale;          // (the big button)
+        var small = 40f * scale;          // (the little ones)
+        var reach = heart * 0.72f;        // (how far out the little ones sit - corner to corner)
+        var pad = reach + small;          // (room round the heart for them)
+        var view = ImGui.GetMainViewport();
+        if(config.HeartAt.X < 0 || config.HeartAt.Y < 0) config.HeartAt = view.Size * new Vector2(0.62f, 0.55f);
+        config.HeartAt = Vector2.Clamp(config.HeartAt, new Vector2(pad - heart / 2), view.Size - new Vector2(pad + heart / 2));
+        var windowSize = new Vector2(pad * 2 + heart * 0.2f, pad * 2 + heart * 0.2f);
+        ImGui.SetNextWindowPos(view.Pos + config.HeartAt + new Vector2(heart / 2) - windowSize / 2, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(windowSize, ImGuiCond.Always);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, Math.Clamp(config.HeartOpacity, 0.1f, 1f));   // (the Climax UI's opacity - its pictures and words)
+        const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
+            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+        if(ImGui.Begin("##slappyclimaxheart", flags)) {
+            var origin = ImGui.GetWindowPos();
+            var centre = origin + windowSize / 2;
+            var draw = ImGui.GetWindowDrawList();
+            var mouse = ImGui.GetMousePos();
+            var dt = MathF.Min(ImGui.GetIO().DeltaTime, 0.1f);
+            // (the little buttons: out once the heart itself is hovered - and kept out while the mouse goes on from it to
+            // them; away from round the heart, they go back in. Coming at them from outside doesn't bring them out)
+            var windowHovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+            var onHeart = windowHovered && Vector2.Distance(mouse, centre) < heart * 0.45f;
+            var near = windowHovered && Vector2.Distance(mouse, centre) < pad + small * 0.2f;
+            heartArmed = onHeart || (heartArmed && near);
+            heartOpen += ((heartArmed ? 1f : 0f) - heartOpen) * (1f - MathF.Exp(-dt * 12f));
+            // the heart
+            ImGui.SetCursorScreenPos(centre - new Vector2(heart / 2));
+            ImGui.InvisibleButton("##climaxheart", new Vector2(heart));
+            var hovered = ImGui.IsItemHovered();
+            heartGrow += ((hovered ? 1f : 0f) - heartGrow) * (1f - MathF.Exp(-dt * 14f));
+            if(ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4f)) {
+                heartDragged = true;
+                config.HeartAt += ImGui.GetIO().MouseDelta;
+            }
+            // (the wait: 15 seconds from when the group climax is over - while it plays, nothing to click, nothing greyed)
+            if(sequenceWasOn && !SequenceOn) groupClimaxReadyAt = now + 15;
+            sequenceWasOn = SequenceOn;
+            var cooling = inDps && now < groupClimaxReadyAt;
+            var playing = SequenceOn || ClimaxOn;
+            if(ImGui.IsItemDeactivated()) {
+                if(heartDragged) Save();
+                else if(inDps) { if(!playing && !cooling) { SequenceStart(); climaxSyncCount++; } }
+                else ClimaxStart();
+                heartDragged = false;
+            }
+            // (the wheel over it: the DPS speed)
+            if(hovered && inDps && ImGui.GetIO().MouseWheel != 0) {
+                config.DpsSpeed = Math.Clamp(MathF.Round((config.DpsSpeed + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f, 0f, 2f);
+                Save();
+            }
+            var beating = ClimaxOn || SequenceOn;
+            var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)(now - climaxAt) * 12f)) : 1f;
+            Image(draw, "heart_base", centre, heart, 1f);
+            Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling ? 0.55f : 1f);
+            // (the wait after a group climax: a ring going round as it passes)
+            if(cooling) {
+                var left = (float)((groupClimaxReadyAt - now) / 15.0);
+                draw.PathArcTo(centre, heart * 0.52f, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * left, 48);
+                draw.PathStroke(ImGui.GetColorU32(new Vector4(1f, 0.55f, 0.8f, 0.9f)), ImDrawFlags.None, 3f * scale);
+            }
+            if(inDps && hovered) {
+                // (the speed, under it - only while the wheel's there to change it)
+                var text = $"{MathF.Round(config.DpsSpeed * 100f)}%";
+                var size = ImGui.CalcTextSize(text);
+                draw.AddText(centre + new Vector2(-size.X / 2, heart * 0.5f + 2f * scale), ImGui.GetColorU32(Vector4.One), text);
+            }
+            // the little ones - out of the heart, each to its corner
+            var dirty = KeptCount > 0 && CumOnMe(me);
+            var filled = holeFilled[0] || holeFilled[1];
+            var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(1, 1) };
+            var penis = MeHasPenis;
+            for(var b = 0; b < 4; b++) {
+                if(b == 0 && !penis) continue;   // (Cum: only with a penis on - nothing to come out of)
+                // (clean up: out by itself while you've cum on you)
+                var open = b == 2 && dirty ? 1f : heartOpen;
+                if(open < 0.02f) continue;
+                var ease = open * open * (3 - 2 * open);
+                var at = centre + corners[b] * reach / MathF.Sqrt(2f) * ease * 1.25f;
+                var usable = b switch { 2 => dirty, 3 => filled, _ => true };
+                var (name, label) = b switch { 0 => ("cum", "Cum"), 1 => ("settings", "Settings"), 2 => ("clean", "Clean up"), _ => ("push", "Push out") };
+                ImGui.SetCursorScreenPos(at - new Vector2(small / 2));
+                ImGui.InvisibleButton($"##heartbutton{b}", new Vector2(small));
+                var over = ImGui.IsItemHovered() && ease > 0.8f;
+                var size = small * (over && usable ? 1.08f : 1f) * (0.4f + 0.6f * ease);
+                var fade = ease * (usable ? 1f : 0.35f);
+                Image(draw, name + "_base", at, size, fade);
+                Image(draw, name, at, size * 0.7f, fade);
+                if(over) {
+                    // (its name, in a glass pill above it - or below, the bottom ones)
+                    var textSize = ImGui.CalcTextSize(label);
+                    var pill = new Vector2(textSize.X + 28f * scale, textSize.Y + 14f * scale);
+                    var pillAt = at + new Vector2(0, (corners[b].Y < 0 ? -1 : 1) * (small / 2 + pill.Y / 2 + 2f * scale));
+                    var wrap = HeartTexture("pill", pill.X).GetWrapOrEmpty();
+                    draw.AddImage(wrap.Handle, pillAt - pill / 2, pillAt + pill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
+                    draw.AddText(pillAt - textSize / 2, ImGui.GetColorU32(usable ? Vector4.One : new Vector4(0.69f, 0.69f, 0.69f, 1f)), label);
+                }
+                if(ImGui.IsItemClicked() && usable && ease > 0.8f) HeartButton(b, me, inDps, now);
+            }
+        }
+        ImGui.End();
+        ImGui.PopStyleVar(3);
+        // (the solo climax: its beats - faces and moans, harder)
+        while(soloBeatNext < soloBeats.Length && now >= soloAt + soloBeats[soloBeatNext]) {
+            FaceDrive(me, 1f, 1);
+            moanNow.Enqueue(me);
+            soloBeatNext++;
+        }
+    }
+
+    private void Image(ImDrawListPtr draw, string name, Vector2 centre, float size, float alpha) {
+        var wrap = HeartTexture(name, size).GetWrapOrEmpty();
+        // (its drawing put in the middle - and on whole pixels: half a pixel off, it blurs)
+        var off = HeartPictures.TryGetValue(name, out var p) ? p.Off : Vector2.Zero;
+        var min = centre - new Vector2(size / 2) - off * size;
+        min = new Vector2(MathF.Round(min.X), MathF.Round(min.Y));
+        var px = MathF.Round(size);
+        draw.AddImage(wrap.Handle, min, min + new Vector2(px), Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, alpha)));
+    }
+
+    private void HeartButton(int button, nint me, bool inDps, double now) {
+        switch(button) {
+            case 0: SoloClimax(me, now); break;
+            case 1: dpsWindow.Toggle(); break;
+            case 2: CleanSelfCum(); cleanSyncCount++; break;
+            case 3:
+                // (pushed out: the filled one - the anus first, if both)
+                var hole = holeFilled[1] ? 1 : 0;
+                if(FloodStart(hole)) holeFilled[hole] = false;
+                break;
+        }
+    }
+
+    /// <summary>You come - just you, the DPS going on as it was: in a hole, it throbs in there; taking it, your body goes;
+    /// your face and voice, harder, on each throb.</summary>
+    private void SoloClimax(nint me, double now) {
+        if(ClimaxOn) return;
+        var givingInHole = false; var giving = false; var taking = false;
+        foreach(var (from, on, which, _) in dpsNow) {
+            if(from == me) { giving = true; if(!DpsHand(which)) givingInHole = true; }
+            if(on == me && !DpsHand(which)) taking = true;
+        }
+        if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
+        if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
+        else if((taking && MeHasPenis) || (!giving && !taking)) ClimaxStart();
+        for(var i = 0; i < soloBeats.Length; i++) soloBeats[i] = ClimaxPulses[Math.Min(i, ClimaxPulses.Length - 1)];
+        soloAt = now;
+        soloBeatNext = 0;
+    }
+
+    /// <summary>Someone's fingers in you now (fingering - no penis: nothing to shoot, your body comes).</summary>
+    private bool FingeredNow(nint me) {
+        foreach(var (from, _, _, finger) in handStrokesNow) if(from == me && finger) return true;
+        return false;
+    }
+
+    /// <summary>Some of the cum is on you - kept on your body, or still settling there.</summary>
+    private bool CumOnMe(nint me) {
+        foreach(var p in shotPieces) if(p.OnActor == me && p.Stage is 4 or 5) return true;
+        return keptOnMe;
+    }
+
+    // ------------------------------------------------ cleaned up: sent, so the others clean you off their screens too
+
+    private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> cleanAsked = new();
+
+    private string CleanSyncState() => cleanSyncCount == 0 ? string.Empty : $",\"cc\":{cleanSyncCount}";
+
+    private void ReceiveCleanSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
+        var count = d.TryGetProperty("cc", out var c) && c.TryGetInt32(out var n) ? n : 0;
+        if(remote.CleanCount >= 0 && count > remote.CleanCount) cleanAsked.Enqueue(remote);
+        remote.CleanCount = count;
+    }
+}

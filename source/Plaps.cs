@@ -15,8 +15,8 @@ public sealed partial class Plugin {
 
     /// <summary>Whose impact sound: the one being entered's - yours on you, a pair's as they sent it, anyone else's yours.</summary>
     private (bool On, int Sound, float Boost, bool Echo) PlapSettingsOf(nint receiver) {
-        if(SelfActor() is { } me && me.Address == receiver) return (config.PlapOn, config.PlapSound, config.PlapBoost, config.RoomEcho);
-        return RemoteFor(receiver)?.Plap ?? (config.PlapOn, config.PlapSound, config.PlapBoost, config.RoomEcho);
+        if(MineFor(receiver)) return (config.PlapOn, config.PlapSound, config.PlapBoost, config.RoomEcho);
+        return StyleFor(receiver)?.Plap ?? (config.PlapOn, config.PlapSound, config.PlapBoost, config.RoomEcho);
     }
 
     private string PlapState() => !config.DpsOn || SelfLalafell ? string.Empty :

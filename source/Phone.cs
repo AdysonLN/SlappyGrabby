@@ -418,6 +418,7 @@ public sealed partial class Plugin {
     private unsafe Vector3 SelfieUi(GameObjectStruct* me, Quaternion toModel, bool still, float dt) {
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
         var camera = manager != null ? manager->GetActiveCamera() : null;
+        phoneAimClaim = config.PhoneAimKey;   // (in Selfie: the aim key's own - the other keys on it off)
         var aimDown = config.PhoneAimKey != 0 && CapturingKey == 0 && ComboDown(config.PhoneAimKey);
         if(!selfieStarted) {
             selfieStarted = true; selfieFar = 1; selfieTurnStarted = false;
@@ -549,6 +550,7 @@ public sealed partial class Plugin {
 
     private unsafe void EndSelfieCamera() {
         RestoreLookAtLift();
+        phoneAimClaim = 0;
         if(!selfieStarted) return;
         selfieStarted = false;
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();

@@ -629,8 +629,8 @@ public sealed partial class Plugin {
 
     private bool IsPair(nint actor) {
         if(PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
-        foreach(var remote in remotes.Values) if(remote.Owner == actor || PairCopyOf(actor) == remote.Owner && remote.Owner != 0) return true;
-        foreach(var (uid, peer) in syncPeers) if(peer.Online && peer.Ident.Length > 0 && byIdent.TryGetValue(peer.Ident, out var a) && a == actor && AutoCharacterOk(uid, a)) return true;
+        foreach(var (uid, peer) in syncPeers)
+            if(byIdent.TryGetValue(peer.Ident, out var here) && here == actor && TryGetAuthorizedOwner(uid, out _)) return true;
         return false;
     }
 

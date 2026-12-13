@@ -54,6 +54,21 @@ public sealed partial class Plugin {
     }
 
     private sealed class RemotePlayer {
+        public int CleanCount = -1;                          // (how often they cleaned themselves - a new one: cleaned here too)
+        public (float Up, float Down, float Loose)? PenisSwing;   // (soft: how far theirs swings up, down - deg - how loose; kept clear of balls and legs, by this gap - cm)
+        public (bool On, float Droop, float Most, float Lower)? Balls;   // (their balls' physics: on, droop 0..1, most deg, lower m)
+        public bool? PenisPhysicsOn;                        // (their shaft's physics on)
+        public float? PenisSoftNow;                         // (how soft theirs is going, as they have it - 0 hard, 1 soft)
+        public bool PenisHeldSoft;                          // (/slappy soft: theirs kept soft)
+        public int PenisHardCount, PenisHardSeen = -1;       // (/slappy hard: each one sent - and the last one seen here)
+        public (bool Softens, bool Shrinks)? PenisSoft;     // (after coming: their shaft softens, their balls draw in)
+        public int? PenisMode;                               // (their penis now: -1 none, 0 erect, 1 flaccid)
+        public CumStyle? CumStyle;                           // (how they come - their Cum settings)
+        public int ClimaxCount = -1;
+        public int ClimaxStarts = -1;                        // (how often they came - a new one: their shots shown here)                         // (how often they pressed the heart in a DPS - a new one: it plays here too)
+        public float DpsSpeed = 1f;                          // (the speed they set their DPS to - 1 none)
+        public int DpsSpeedSeq = -1;                         // (how many times they've changed it - -1 not sent: an older plugin)
+        public int DpsSpeedSeqSeen = -1;                     // (...the last of those taken on here)
         public string Uid = string.Empty;                    // their sync code
         public bool HairOff;                                 // (their hair can't be grabbed)
         public bool GrabTwist = true;                        // (they turn toward what they grab)
@@ -65,6 +80,7 @@ public sealed partial class Plugin {
         public bool AcceptsMe, DeniesMe;                     // hand holding: they accepted you / just denied you (HandConsent.cs)
         public bool AlwaysMe, HeardConsent;
         public bool AsksHands;                               // (their hold hands key on you, not agreed yet: you're asked)                  // (they whitelisted you; heard from them at least once)
+        public nint BoundActor;                              // actual local actor, before any display copy
         public nint Owner;                                   // their character here (0: not around)
         public readonly FightSide Fight = new();             // their side of a fight (Fight.cs)
         public readonly CarrySide Carry = new();             // whom they carry, whose carrying they accept (Carry.cs)
@@ -106,6 +122,8 @@ public sealed partial class Plugin {
         public (float From, float To)? ThroatDepth;          // (...from how deep, to how deep)
         public (bool Sucks, bool Gags, float Volume, int Suck, int Gag, float GagVolume)? Bj;   // (...and the sounds from their mouth: which)
         public (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume)? Oral;   // (...and their head bobbing / licking by itself - Oral.cs; null: not sent, none)
+        public (bool Pussy, bool Butt)? Gapes;      // (DPS: their pussy, butthole stay open a while after)
+        public float BellyFill;                     // (how full their belly is - 0..1)
         public (bool PussyOn, float Pussy, bool ButtOn, float Butt)? Holes;   // (DPS: their pussy, butthole open round it - how much)
         public (float From, float To)? BellyDepth;          // (where their belly starts to swell, and is all the way - m)
         public (bool On, float Strength)? Faces;                       // (their reactive faces - Faces.cs)
@@ -294,7 +312,7 @@ public sealed partial class Plugin {
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
         if(holdPoseAt > 0) text.Append(FormattableString.Invariant($",\"hpa\":{holdPoseAt:0.###}"));
         text.Append(HoldPosesState());   // (which way of holding hands: /slappy cpose)
-        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(MoanState()).Append(FaceMoodState()).Append('}').ToString();
+        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(MoanState()).Append(FaceMoodState()).Append(DpsSpeedState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(CleanSyncState()).Append('}').ToString();
     }
 
     /// <summary>A hand on a lock of hair: how far along it ("g"), which lock ("hb": its tip bone) and where the held spot
@@ -341,10 +359,13 @@ public sealed partial class Plugin {
 
     // ------------------------------------------------------------------ theirs
 
-    private void ReceiveState(string uid, JsonElement root) {
+    private void ReceiveState(string uid, nint owner, JsonElement root) {
         if(uid.Length == 0 || !root.TryGetProperty("d", out var d) || d.ValueKind != JsonValueKind.Object) return;
         if(!d.TryGetProperty("h", out var list) || list.ValueKind != JsonValueKind.Array) return;
+        if(remotes.TryGetValue(uid, out var previous) && previous.BoundActor != 0 && previous.BoundActor != owner)
+            DropRemote(uid);
         if(!remotes.TryGetValue(uid, out var remote)) remotes[uid] = remote = new RemotePlayer { Uid = uid };
+        remote.BoundActor = owner;
         var wanted = new WantedHold?[2];
         foreach(var h in list.EnumerateArray()) {
             if(h.ValueKind != JsonValueKind.Object) continue;
@@ -444,6 +465,12 @@ public sealed partial class Plugin {
         ReceiveKnot(remote, d);
         ReceiveMoan(remote, d);
         ReceiveFaceMood(remote, d);
+        ReceiveDpsSpeed(remote, d);
+        ReceiveClimaxSync(remote, d);
+        ReceiveCumStyle(remote, d);
+        ReceivePenisMode(remote, d);
+        ReceivePenisSoft(remote, d);
+        ReceiveCleanSync(remote, d);
         ReceiveUndress(remote, d);
         ReceiveHug(remote, d);
         try { ReceiveDps(remote, d); } catch(Exception) { }
@@ -529,6 +556,22 @@ public sealed partial class Plugin {
     /// <summary>A pair left, unpaired or went elsewhere: their hands let go.</summary>
     private void DropRemote(string uid) {
         if(!remotes.Remove(uid, out var remote)) return;
+        handsOnce.Remove(uid);
+        handsJoinedAt.Remove(uid);
+        leashOnce.Remove(uid);
+        leashOnAt.Remove(uid);
+        carryOnce.Remove(uid);
+        kissOnce.Remove(uid);
+        dpsOnce.Remove(uid);
+        undressOnce.Remove(uid);
+        leadFrom.Remove(uid);
+        if(handsAsking == uid) handsAsking = string.Empty;
+        if(leashAsking == uid) leashAsking = string.Empty;
+        if(carryAsking == uid) carryAsking = string.Empty;
+        if(kissAsking == uid) kissAsking = string.Empty;
+        if(dpsAsking == uid) dpsAsking = string.Empty;
+        if(undressAsking?.Uid == uid) undressAsking = null;
+        if(fightAsking == uid) fightAsking = string.Empty;
         foreach(var hold in remote.Hands) ReleaseRemoteHold(hold);
     }
 
@@ -548,12 +591,18 @@ public sealed partial class Plugin {
     /// <summary>Every frame (UI thread): each pair's hands onto what they hold, as they said.</summary>
     private void UpdateRemotes() {
         if(remotes.Count == 0) return;
-        RefreshIdents();
         foreach(var (uid, remote) in remotes) {
-            syncPeers.TryGetValue(uid, out var peer);
-            remote.Owner = peer != null && peer.Online && byIdent.TryGetValue(peer.Ident, out var found0) ? found0 : 0;
-            if(remote.Owner != 0 && !AutoCharacterOk(uid, remote.Owner)) remote.Owner = 0;   // (an auto pair: only the one really synced with you)
-            var owner = remote.Owner;   // (the real one - their minion's theirs)
+            if(SenderAccess(uid) == PairAccess.None) {
+                DropRemote(uid);
+                continue;
+            }
+            TryGetAuthorizedOwner(uid, out var owner);
+            if(owner != 0 && remote.BoundActor != 0 && remote.BoundActor != owner) {
+                DropRemote(uid);
+                continue;
+            }
+            if(owner != 0) remote.BoundActor = owner;
+            remote.Owner = owner;
             // (walking with you as a copy on your screen: their hands drawn on the copy)
             if(remote.Owner != 0 && PairCopyOf(remote.Owner) is var copy and not 0) remote.Owner = copy;
             // their leashes: on whom, here

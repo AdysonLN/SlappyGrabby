@@ -551,7 +551,7 @@ public sealed partial class Plugin {
             else if(!config.SyncEnabled) { status = "off"; colour = Muted; }
             else {
                 plugin.KeepOnlineCount();
-                var state = plugin.sync?.Status ?? "Waiting for your character";
+                var state = plugin.SyncStatus;
                 var connected = state == "Connected";
                 status = connected ? $"Connected  ·  {plugin.onlineText}" : state;
                 colour = connected ? Good : Wait;
@@ -620,7 +620,9 @@ public sealed partial class Plugin {
                 any = true;
                 var zone = ZoneDef.All[h.Zone];
                 var who = plugin.NameOf(h.Actor);
-                var what = h.Leash ? $"on {who}'s leash" : zone.Kind == ZoneKind.Hand ? $"holding {who}'s hand" : $"on {who}'s {zone.Name.ToLowerInvariant()}";
+                // (fingering: her vagina - there's no penis there)
+                var part = h.Finger ? "vagina" : zone.Name.ToLowerInvariant();
+                var what = h.Leash ? $"on {who}'s leash" : zone.Kind == ZoneKind.Hand ? $"holding {who}'s hand" : $"on {who}'s {part}";
                 if(NowRow(zone.Kind == ZoneKind.Hand ? FontAwesomeIcon.HandHoldingHeart : FontAwesomeIcon.HandPaper, h.Side == 0 ? "Left hand" : "Right hand", what, null, $"hand{h.Side}"))
                     plugin.EndHandFromUi(h.Side);
             }
@@ -971,12 +973,12 @@ public sealed partial class Plugin {
                     changed |= KeyRow(14, "Leash", ref config.LeashKey, true, false, ref none, "The leash menu.");
                 ImGui.EndTable();
             }
-            if(Group("Toys", "##keystoys")) {
-                    changed |= KeyRow(17, "Stop all toys", ref config.ToysStopKey, true, false, ref none, "Every toy stops at once, and toys are turned off (the cog's Toys tab).\nWorks whatever job, HUD layout or weapon the other keys are kept to - but not while you're typing in a text box (chat too).\nThe Stop button in the Toys tab and /slappy toys stop always work.");
-                ImGui.EndTable();
-            }
             if(Group("Phone", "##keysphone")) {
                     changed |= KeyRow(18, "Aim (Selfie)", ref config.PhoneAimKey, true, false, ref none, "Selfie: hold it and turn the camera - the phone stays where it's held and only its view turns\n(tip it down to look over your body). Let go: the view stays turned. A quick tap: back on your face.");
+                ImGui.EndTable();
+            }
+            if(Group("Toys", "##keystoys")) {
+                    changed |= KeyRow(17, "Stop all toys", ref config.ToysStopKey, true, false, ref none, "Every toy stops at once, and toys are turned off (the cog's Toys tab).\nWorks whatever job, HUD layout or weapon the other keys are kept to - but not while you're typing in a text box (chat too).\nThe Stop button in the Toys tab and /slappy toys stop always work.");
                 ImGui.EndTable();
             }
             return changed;
@@ -1388,6 +1390,13 @@ public sealed partial class Plugin {
                 }
                 var spotRows = (5 + across - 1) / across;
                 ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
+                // (how fast you and your partner go - right-click: back to 100%)
+                ImGui.SetNextItemWidth(width - ImGui.CalcTextSize("Speed").X - ImGui.GetStyle().ItemInnerSpacing.X);
+                var speedPercent = (int)MathF.Round(Math.Clamp(config.DpsSpeed, 0f, 2f) * 100f);
+                if(ImGui.SliderInt("Speed##dpsspeed", ref speedPercent, 0, 200, "%d%%")) { config.DpsSpeed = Math.Clamp(speedPercent / 100f, 0f, 2f); changed = true; }
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.DpsSpeed = 1f; changed = true; }
+                Tip("How fast you and your partner go (right-click: 100%)");
+                ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
             } else {
                 DpsSectionLabel("GPOSE");
                 plugin.optionsWindow.DpsPose();
@@ -1440,6 +1449,8 @@ public sealed partial class Plugin {
                     Tip(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
                     ImGui.SetCursorScreenPos(new Vector2(left, MathF.Max(presetEnd.Y, rowAt.Y + pillHeight + 4 * Scale)));
                 }
+                // (GPose: whose settings the dropdowns below show - yours, or an actor's own)
+                plugin.DrawGposeProfilePicker(Scale);
                 // (the sections: thin dropdowns, each lit while in use - scrolling in whatever height the window has left)
                 var rest = MathF.Max(ImGui.GetContentRegionAvail().Y, 60 * Scale);
                 var sectionsTop = ImGui.GetCursorPosY();
@@ -1452,7 +1463,7 @@ public sealed partial class Plugin {
                         changed |= plugin.optionsWindow.DpsToySettings(config);
                         ImGui.Unindent();
                     }
-                    changed |= plugin.optionsWindow.DpsSections(config);
+                    changed |= plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.DpsSections(c));
                     ImGui.PopItemWidth();
                     DpsHeaderStyle(false);
                     dpsWantHeight = sectionsTop + ImGui.GetCursorPosY();   // (all of what's open in there, whole)
