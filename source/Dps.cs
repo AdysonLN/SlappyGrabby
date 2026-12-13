@@ -969,6 +969,7 @@ public sealed partial class Plugin {
         dpsWeight[from] = eased;
         var weight = SmoothStep(reach) * SmoothStep(eased);
         JiggleNote(from, on, which, far * size, length * size, weight, Vector3.Transform(toEntry, rootTurn), holeAt, (Vector3.Distance(entry, between) + Vector3.Distance(between, deepest)) * size);
+        var thin = 1f;   // (the mouth: how thick it's kept in it, across, against as it is)
         {
             // (the mouth: the face goes with it - MouthFace.cs; the others: they open round it - HoleOpen.cs. How thick
             // it is: the shaft's middle as scaled, across)
@@ -978,7 +979,10 @@ public sealed partial class Plugin {
                 var sc = pose->ModelPose[mid].Scale;
                 girth = Math.Clamp((MathF.Abs(sc.X) + MathF.Abs(sc.Y) + MathF.Abs(sc.Z) - MathF.Max(MathF.Abs(sc.X), MathF.Max(MathF.Abs(sc.Y), MathF.Abs(sc.Z)))) / 2f / size, 0.3f, 4f);
             }
-            if(which == 2) MouthNote(on, (length - far) * size, weight, girth);
+            // (the mouth: it goes in thinner - a usual one a hair, a thick one by up to a quarter - and the mouth opens no
+            // wider round it than that)
+            if(which == 2) thin = MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
+            if(which == 2) MouthNote(on, (length - far) * size, weight, girth * thin);
             else HoleNote(on, which, (length - far) * size, weight, girth);
         }
         var keptAll = new float[count];
@@ -1050,6 +1054,21 @@ public sealed partial class Plugin {
             var knotSpan = Knot(end) - Knot(along[i]);
             if(end > room && knotSpan > 1e-6f) shrunk[i] = MathF.Max(Math.Clamp((Pushed(Knot(end)) - Pushed(Knot(along[i]))) / knotSpan, 0.02f, 1f), DpsSmallest);
         }
+        // (the mouth: each joint thinned across - not along - as far as its skin's in (the middle of its stretch of the
+        // shaft: the last's, of the glans): from a little before the lips, all of it just past them. Which way is along:
+        // toward the next joint, in this one's own axes. Never under what's shrunk all the way past the point)
+        Vector3[]? across = null;
+        if(thin < 0.999f && count > 1) {
+            across = new Vector3[count];
+            for(var i = 0; i < count; i++) {
+                var inside = (Placed(0.5f * (along[i] + (i < count - 1 ? along[i + 1] : along[i] + tip))) - far) * size;
+                var by = 1f + (thin - 1f) * weight * SmoothStep(Math.Clamp((inside + MouthThinBefore) / (MouthThinBefore + MouthThinPast), 0f, 1f));
+                by = MathF.Max(by, MathF.Min(1f, DpsSmallest / MathF.Max(shrunk[i], 1e-3f)));
+                var to = Vector3.Abs(Vector3.Transform(i < count - 1 ? startAt[i + 1] - startAt[i] : startAt[i] - startAt[i - 1], Quaternion.Inverse(startTurn[i])));
+                across[i] = to.X >= to.Y && to.X >= to.Z ? new Vector3(1f, by, by) : to.Y >= to.Z ? new Vector3(by, 1f, by) : new Vector3(by, by, 1f);
+                if(!float.IsFinite(across[i].X + across[i].Y + across[i].Z)) across[i] = Vector3.One;
+            }
+        }
         // as to be written: what comes after us taken back off
         var leftAt = new Vector3[count];
         var leftTurn = new Quaternion[count];
@@ -1070,6 +1089,7 @@ public sealed partial class Plugin {
                 at = leftAt[self];
                 turn = leftTurn[self];
                 result.Scale.X *= shrunk[self]; result.Scale.Y *= shrunk[self]; result.Scale.Z *= shrunk[self];
+                if(across != null) { result.Scale.X *= across[self].X; result.Scale.Y *= across[self].Y; result.Scale.Z *= across[self].Z; }
             } else {
                 var above = index;
                 var joint = -1;
@@ -1307,6 +1327,10 @@ public sealed partial class Plugin {
 
     private const float DpsPastStop = 0.08f;   // (what's past the point keeps this much of its length: bunched up just behind it)
     private const float DpsSmallest = 0.2f;    // (and a joint all the way past it shrinks to this)
+    // (in a mouth: as thick across as it's kept - a usual one, and less by this much more for each time as thick again, up
+    // to twice; thinned from this far before the lips to this far past them, m)
+    private const float MouthThinUsual = 0.95f, MouthThinThick = 0.2f;
+    private const float MouthThinBefore = 0.025f, MouthThinPast = 0.005f;
 
     /// <summary>A bone and everything hanging off it moved (model space).</summary>
     private static unsafe void DpsSlide(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched) {
