@@ -255,30 +255,60 @@ public sealed partial class Plugin {
                 var sit = sitDeg * deg;
                 var kneeZ = k == 0 ? baseKneeZ : Math.Clamp(target.X - shaped[5].X + thighSide * MathF.Sin(sit) + (b.Hip - b.Hara).X, 0f, MathF.Max(MathF.Min(KissLickKneeFar, target.X + KissLickKneePast), 0f));
                 if(k > 0 && MathF.Abs(kneeZ - baseKneeZ) < 0.01f) continue;
-                var hips = SideKneeling(b, kneeZ, sit, spread);
                 if(hand) {
                     // (1.6: getting down on the knees for a grab - a bow's the easier, till it's a deep one; folded right over
                     // on the knees: dear - sat back is how a low reach is made)
-                    var out_ = SideReachHand(b, hips, target, within, KissKneelMost, ang);
+                    var out_ = SideReachHand(b, SideKneeling(b, kneeZ, sit, spread), target, within, KissKneelMost, ang);
                     var price = 1.6f + SideBowed(ang, KissKneelMost, out var bowed) + 0.5f * (sitDeg / 68f) * (sitDeg / 68f) + 0.6f * MathF.Max(0f, kneeZ - 0.15f) + 40f * out_
                         + 1.5f * MathF.Max(0f, bowed - 55f * deg) / (30f * deg);
                     if(price < least) { least = price; best = new KissLegs { Ok = true, Kneel = true, Sit = sit, KneeZ = kneeZ, Hinge = ang[0], Miss = out_, Spot = target }; }
                     continue;
                 }
-                Vector2 headAt, lipsAt;
-                var miss = lick ? SideReachLick(b, hips, target, ang, out headAt, out lipsAt) : SideReach(b, hips, target, facing, KissKneelMost, ang, out headAt, out lipsAt);
-                // (0.8: getting down on the knees at all; sat back, the knees a long way forward: a little each; the face through the floor: no.
-                // Licking: sat low on the heels is how it's done - the further from that, the dearer; the knees slid in: next to free;
-                // licked from above: no)
-                var sitCost = lick ? 0.5f * ((sitDeg - 58f) / 30f) * ((sitDeg - 58f) / 30f) : 0.5f * (sitDeg / 68f) * (sitDeg / 68f);
-                var cost = 0.8f + (lick ? SideLickStrain(ang) : SideStrain(ang, KissKneelMost)) + sitCost + (lick ? 0.1f : 0.6f) * MathF.Max(0f, kneeZ - 0.15f) + 40f * miss;
-                if(headAt.Y < 0.07f || lipsAt.Y < 0.015f) cost += 5f;
-                if(lick && headAt.Y > target.Y) cost += 5f;
+                var cost = SideKneelCost(b, target, facing, sitDeg, kneeZ, spread, lick, ang, out var miss);
                 // (a lick's hips aren't tipped by the legs: its shape has the bottom of the back's bow - KissLickLean)
                 if(cost < least) { least = cost; best = new KissLegs { Ok = true, Kneel = true, Sit = sit, KneeZ = kneeZ, Hinge = lick ? 0f : ang[0], Miss = miss, Spot = target, Spread = spread }; }
             }
+        // (on the knees: sat back as far as is least dear to a fraction of a degree, not only as far as the ones tried, 12
+        // apart - two of those near enough the same price went one way or the other on a hair's difference in where the head
+        // started: the hips 2-3 cm higher or lower from one go to the next. Looked for either side of the best of those, as far
+        // as the ones next to it)
+        if(best.Ok && best.Kneel && !hand && !lick && bend) {
+            var kneeZ = best.KneeZ;
+            var bestDeg = best.Sit / deg;
+            float low = MathF.Max(bestDeg - KissSitStep, KissSits[0]), high = MathF.Min(bestDeg + KissSitStep, KissSits[^1]);
+            const float golden = 0.618034f;
+            float x1 = high - golden * (high - low), x2 = low + golden * (high - low);
+            float Try(float sitDeg, Span<float> angles, ref float least, ref KissLegs best, in KissSide body) {
+                var cost = SideKneelCost(body, target, facing, sitDeg, kneeZ, 0f, false, angles, out var miss);
+                if(cost < least) { least = cost; best = new KissLegs { Ok = true, Kneel = true, Sit = sitDeg * deg, KneeZ = kneeZ, Hinge = angles[0], Miss = miss, Spot = target }; }
+                return cost;
+            }
+            float f1 = Try(x1, ang, ref least, ref best, b), f2 = Try(x2, ang, ref least, ref best, b);
+            for(var pass = 0; pass < 10; pass++) {
+                if(f1 <= f2) { high = x2; x2 = x1; f2 = f1; x1 = high - golden * (high - low); f1 = Try(x1, ang, ref least, ref best, b); }
+                else { low = x1; x1 = x2; f1 = f2; x2 = low + golden * (high - low); f2 = Try(x2, ang, ref least, ref best, b); }
+            }
+        }
         best.Cost = least;
         return best;
+    }
+
+    private const float KissSitStep = 12f;   // (how far apart the sits first tried are, degrees - KissSits)
+
+    /// <summary>On the knees (side on, size 1), sat back so far (degrees) with the knees so far forward: what reaching the
+    /// spot costs - and how far short the lips stay (<paramref name="ang"/>: the back's and the neck's bends for it).</summary>
+    private static float SideKneelCost(in KissSide b, Vector2 target, Vector2 facing, float sitDeg, float kneeZ, float spread, bool lick, Span<float> ang, out float miss) {
+        var hips = SideKneeling(b, kneeZ, sitDeg * MathF.PI / 180f, spread);
+        Vector2 headAt, lipsAt;
+        miss = lick ? SideReachLick(b, hips, target, ang, out headAt, out lipsAt) : SideReach(b, hips, target, facing, KissKneelMost, ang, out headAt, out lipsAt);
+        // (0.8: getting down on the knees at all; sat back, the knees a long way forward: a little each; the face through the floor: no.
+        // Licking: sat low on the heels is how it's done - the further from that, the dearer; the knees slid in: next to free;
+        // licked from above: no)
+        var sitCost = lick ? 0.5f * ((sitDeg - 58f) / 30f) * ((sitDeg - 58f) / 30f) : 0.5f * (sitDeg / 68f) * (sitDeg / 68f);
+        var cost = 0.8f + (lick ? SideLickStrain(ang) : SideStrain(ang, KissKneelMost)) + sitCost + (lick ? 0.1f : 0.6f) * MathF.Max(0f, kneeZ - 0.15f) + 40f * miss;
+        if(headAt.Y < 0.07f || lipsAt.Y < 0.015f) cost += 5f;
+        if(lick && headAt.Y > target.Y) cost += 5f;
+        return cost;
     }
 
     private const float KissTiptoe = 0.055f;   // (heels off the floor: the body that much higher, at size 1)
