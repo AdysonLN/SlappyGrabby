@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-public enum ZoneKind { Butt, Breasts, Belly, Thighs, Penis, Balls, Body, Skin, Hand, Ears, Tail }
+public enum ZoneKind { Butt, Breasts, Belly, Thighs, Penis, Balls, Body, Skin, Hand, Ears, Tail, Hair }
 // Body: the torso's skin (for the arm not to go through it; touchable too). Skin: the rest of the body's skin (arms, legs,
 // neck...) - a hand can rest anywhere on it, it just doesn't pull anything.
 
@@ -77,6 +77,11 @@ public sealed record ZoneDef(
         new("Tail", ZoneKind.Tail, "n_sippo_a", 0.04f, 1.8f, 0.45f, 0f, 240f, 0f, 1.0f, 0f, 35f, 0f, 0f, Array.Empty<string>(),
             Chains: new[] { new[] { "n_sippo_a", "n_sippo_b", "n_sippo_c", "n_sippo_d", "n_sippo_e" },
                 new[] { "j_sippo_a", "j_sippo_b", "j_sippo_c", "j_sippo_d", "j_sippo_e" } }),
+        // hair: a lock pulled bends like an ear, softer and calmer. Its chains aren't fixed - each character's hair bones
+        // are found as it's drawn (LooseChains: HairChains) and one lock at a time is pulled. Last, so the others keep
+        // their numbers (sync sends them)
+        new("Hair", ZoneKind.Hair, "j_kao", 0.035f, 2.2f, 0.45f, 0f, 70f, 0f, 1.0f, 0f, 20f, 0f, 0f, Array.Empty<string>(),
+            Chains: Array.Empty<string[]>()),
     };
 
     /// <summary>The zone of someone's left (0) / right (1) hand; which hand a hand zone is.</summary>
@@ -135,7 +140,7 @@ public sealed class BoneSpring {
         var steps = Math.Clamp((int)MathF.Ceiling(dt / (1f / 240)), 1, 16);
         var h = dt / steps;
         // (a chain's bend has its own up / down / side limits instead)
-        var maxTurn = (Zone.Kind is ZoneKind.Ears or ZoneKind.Tail ? Zone.MaxAngle / 1.6f : Zone.Chains != null ? 179f / 1.6f : Zone.MaxAngle) * MathF.PI / 180;
+        var maxTurn = (Zone.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair ? Zone.MaxAngle / 1.6f : Zone.Chains != null ? 179f / 1.6f : Zone.MaxAngle) * MathF.PI / 180;
         for(var i = 0; i < steps; i++) {
             Velocity += (-w * w * (Offset - OffsetTarget) - c * Velocity) * h;
             Offset += Velocity * h;
@@ -193,7 +198,7 @@ public static class GrabRules {
             return (offset, axis * limit * MathF.Tanh(angle / MathF.Max(limit, 1e-4f)));
         }
         var tilt = Vector3.Cross(outward, pull) / lever * zone.TiltShare;
-        if(zone.Kind is ZoneKind.Ears or ZoneKind.Tail) return (offset, BoneSpring.Limit(tilt, zone.MaxAngle * MathF.PI / 180));
+        if(zone.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) return (offset, BoneSpring.Limit(tilt, zone.MaxAngle * MathF.PI / 180));
         if(zone.Chains != null) return (offset, BoneSpring.Limit(tilt, 179f * MathF.PI / 180));   // limited by ClampBend
         var maxTurn = zone.MaxAngle * MathF.PI / 180 * strength;
         return (offset, BoneSpring.SoftLimit(tilt, maxTurn));

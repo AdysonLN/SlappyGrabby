@@ -424,6 +424,8 @@ public sealed partial class Plugin {
             changed |= ImGui.Checkbox("Penis", ref config.Penis);
             ImGui.SameLine();
             changed |= ImGui.Checkbox("Balls", ref config.Balls);
+            ImGui.SameLine();
+            changed |= ImGui.Checkbox("Hair", ref config.Hair);
             if(Settings.LooseGrabOn) {
                 changed |= ImGui.Checkbox("Ears", ref config.Ears);
                 changed |= ImGui.Checkbox("Tail", ref config.Tail);

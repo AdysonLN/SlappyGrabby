@@ -122,7 +122,16 @@ public sealed partial class Plugin {
     /// <summary>Their hair (or yours) set not to be grabbed: no hand lands on it.</summary>
     private bool HairRefused(nint actor) {
         var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
-        if(Objects.LocalPlayer is { } self && self.Address == real) return config.HairOff;
+        if(Objects.LocalPlayer is { } self) {
+            if(self.Address == real) return config.HairOff;
+            // (your GPose actor: you too - as FindTargets tells it)
+            if(Client.IsGPosing)
+                foreach(var obj in Objects)
+                    if(obj.Address == real) {
+                        if(obj.ObjectIndex >= 200 && obj.Name.TextValue == self.Name.TextValue) return config.HairOff;
+                        break;
+                    }
+        }
         return RemoteFor(real) is { HairOff: true };
     }
 
@@ -142,14 +151,15 @@ public sealed partial class Plugin {
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } who && remote.TouchDenies.Count < 16) remote.TouchDenies.Add(who);
     }
 
-    /// <summary>A hand of yours on someone who's turned it off meanwhile: let go.</summary>
+    /// <summary>A hand of yours on someone who's turned it off meanwhile (or their hair, set not to be grabbed): let go.</summary>
     private void UpdateTouchRefused() {
+        bool Refused(nint actor, int zone) => TouchRefused(actor) || (ZoneDef.All[zone].Kind == ZoneKind.Hair && HairRefused(actor));
         foreach(var hold in hands) {
-            if(hold is not { Releasing: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || !TouchRefused(hold.Actor)) continue;
+            if(hold is not { Releasing: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || !Refused(hold.Actor, hold.Zone)) continue;
             LetPartGo(hold);
             hold.Releasing = true;
         }
-        if(press is { } pressed && ZoneDef.All[pressed.Target.Zone].Kind != ZoneKind.Hand && TouchRefused(pressed.Target.Actor)) Release(clock.Elapsed.TotalSeconds);
+        if(press is { } pressed && ZoneDef.All[pressed.Target.Zone].Kind != ZoneKind.Hand && Refused(pressed.Target.Actor, pressed.Target.Zone)) Release(clock.Elapsed.TotalSeconds);
     }
 
     private void ReleaseHandsOn(nint actor) {

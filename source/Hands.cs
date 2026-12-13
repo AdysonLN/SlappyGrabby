@@ -308,12 +308,12 @@ public sealed partial class Plugin {
             for(var other = 0; other < 2; other++)
                 if(hands[other] is { Releasing: false } held && held.Actor == pick[0].Actor && ZoneDef.All[held.Zone].Kind == ZoneKind.Hand &&
                    held.Zone != pick[0].Zone) { sides[0] = 1 - other; break; }
-        // an ear / the tail: the hand takes the bit of it nearest its shoulder (your own tail: near the base)
+        // an ear / the tail / a lock of hair: the hand takes the bit of it nearest its shoulder (your own tail: near the base)
         var looseAt = new float[pick.Count];
         for(var i = 0; i < pick.Count; i++) {
             looseAt[i] = float.NaN;
             var zoneDef = ZoneDef.All[pick[i].Zone];
-            if(zoneDef.Kind is not (ZoneKind.Ears or ZoneKind.Tail)) continue;
+            if(zoneDef.Kind is not (ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair)) continue;
             var handBody = HandBody(self.Address);
             if(!ModelPoint(self.Address, handBody, $"j_ude_a_{SideName[sides[i]]}", out var shoulderModel) ||
                 !Root(self.Address, out var selfAt, out var selfTurn, out var selfScale)) continue;
@@ -713,7 +713,7 @@ public sealed partial class Plugin {
                 hold.StartT = hold.GripT;
             }
             if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Penis) { GripFromPose(hold); SlapShaftSide(hold); }
-            else if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail) LooseGripFromPose(hold);
+            else if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) LooseGripFromPose(hold);
             if(config.SnapToSkin) RequestSkin(hold.Actor);
         }
     }
@@ -739,9 +739,9 @@ public sealed partial class Plugin {
     /// <summary>A new hold: on the penis, the hand starts where it was grabbed (the circle's spot along the shaft).</summary>
     private void StartGrip(HandHold hold, Vector3 grabbedAt) {
         if(hold.Finger) return;   // (fingering her: no shaft to find or measure)
-        if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail) {
-            // an ear / the tail: held a bit past its middle, like a rope
-            hold.GripT = ZoneDef.All[hold.Zone].Kind == ZoneKind.Tail ? 0.5f : 0.55f;
+        if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) {
+            // an ear / the tail / a lock of hair: held a bit past its middle, like a rope
+            hold.GripT = ZoneDef.All[hold.Zone].Kind is ZoneKind.Tail or ZoneKind.Hair ? 0.5f : 0.55f;
             LooseGripFromPose(hold);
             if(SelfActor() is { } self && config.SnapToSkin) RequestSkin(self.Address);
             return;
@@ -1496,7 +1496,7 @@ public sealed partial class Plugin {
     private bool AdaptiveGrip(HandHold hold) => config.PenisAdaptiveGrip || hold.Stroking;
 
     private static bool HandsGrab(ZoneDef def) => def.Kind is ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Skin or ZoneKind.Hand or ZoneKind.Penis
-        or ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Balls;
+        or ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair or ZoneKind.Balls;
 
     /// <summary>A part's bone and its body's frame (world): left, up, forward, and the width the grip is measured in.</summary>
     private bool PartFrame(nint actor, ZoneDef def, out Vector3 anchor, out Vector3 left, out Vector3 up, out Vector3 forward, out float width) {
@@ -1812,10 +1812,15 @@ public sealed partial class Plugin {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             touched.Add(index);
+            var was = *bone;
             var at = pivot + Vector3.Transform(ToVector(bone->Translation) - pivot, turn);
             bone->Translation.X = at.X; bone->Translation.Y = at.Y; bone->Translation.Z = at.Z;
             var rotation = Quaternion.Normalize(turn * new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W));
             bone->Rotation.X = rotation.X; bone->Rotation.Y = rotation.Y; bone->Rotation.Z = rotation.Z; bone->Rotation.W = rotation.W;
+            // (a lock of hair on the body's j_kami bones, bent before this turned it: noted as it is now - not taken for
+            // new animation next frame, and bent again on top, if the pose stays frozen)
+            if(looseWritten.Count > 0 && looseWritten.TryGetValue(((nint)pose, index), out var loose) && loose.Valid && Same(was, loose.Result))
+                looseWritten[((nint)pose, index)] = loose with { Result = *bone };
         }
     }
 
@@ -2320,8 +2325,9 @@ public sealed partial class Plugin {
                 palmFace = -radial;
                 surface = gripPoint;
             }
-            // an ear / the tail: held like a rope - the palm on it from your side, the fingers wrapped round it
-            var looseGrip = !grip && def.Kind is ZoneKind.Ears or ZoneKind.Tail && hold.Loose;
+            // an ear / the tail / a lock of hair (as thick as an ear): held like a rope - the palm on it from your side, the
+            // fingers wrapped round it
+            var looseGrip = !grip && def.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair && hold.Loose;
             if(looseGrip && Read(pose, upper, out var looseShoulder, out _)) {
                 var gripPoint = Vector3.Transform(hold.GripPointWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
                 var z = SafeNormal(Vector3.Transform(hold.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitY);
