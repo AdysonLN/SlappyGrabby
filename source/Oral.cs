@@ -106,6 +106,9 @@ public sealed partial class Plugin {
 
     private const float OralEase = 0.4f;     // (s to ease in, and out)
     private const float OralLickEase = 1.0f; // (...a lick: its lean's a whole body's - on knees already down it's that alone that paces it, in and out)
+    // (a lick's clit: drawn up her and down this much either way - for a lick this long, m of hers, at most so far - this far
+    // behind the lips, radians; and pressed in at most so far, m of hers)
+    private const float OralClitDragPerMetre = 0.075f, OralClitDragMost = 0.005f, OralClitLag = 0.5f, OralClitPress = 0.0015f;
 
     /// <summary>(Render, in the kiss's place - before the shafts are bent: they bend to where the mouth's gone.) Each
     /// mouth's bob or lick, leant to.</summary>
@@ -153,10 +156,11 @@ public sealed partial class Plugin {
                 // (a sine: 0 the bottom, 1 the top), a quarter of the lick's length from end to end, centred on it; the
                 // body rocks a little with it - KissLickLean)
                 var nod = Vector3.Zero;
+                var along = Vector3.Zero;
                 var sway = 0f;
                 if(run.Lick) {
                     var s = 0.5f - 0.5f * MathF.Cos(run.Phase);
-                    found = OralLickGoal(from, run, out goal, out facing, out var along);
+                    found = OralLickGoal(from, run, out goal, out facing, out along);
                     nod = along * ((s - 0.5f) * 0.25f * run.Set.LickLength);
                     sway = (2f * s - 1f) * MathF.Min(KissLickSwayPerMetre * run.Set.LickLength, KissLickSwayMost);
                 } else found = OralBobGoal(from, on, run, out goal, out inReach);
@@ -202,6 +206,12 @@ public sealed partial class Plugin {
                 m.Girth = 0f;     // (...nor its lips' ring left as wide as a thick one had it)
                 m.LastIn = -1f;
                 m.Seen = clock.Elapsed.TotalSeconds;
+                // her clit: drawn a little up her and back down with each lick, a beat behind the lips, and pressed in a
+                // little each time the tongue goes over it (HoleOpen.cs: ApplyClits)
+                var lagged = run.Phase - OralClitLag;
+                var drag = -MathF.Cos(lagged) * MathF.Min(OralClitDragPerMetre * run.Set.LickLength, OralClitDragMost);
+                var press = MathF.Sin(lagged);
+                ClitNote(from, (along * drag - SafeNormal(facing, Vector3.UnitZ) * (press * press * OralClitPress * along.Length())) * w);
                 // (inside NaN: a lick - MouthFace.cs)
                 if(topped && w > 0.5f) mouthStrokes.Enqueue((from, on, Math.Clamp(run.Set.LickSpeed / 100f, 0.2f, 1.5f), float.NaN));
             } catch(Exception ex) { Log.Warning($"[oral] {ex.Message}"); }

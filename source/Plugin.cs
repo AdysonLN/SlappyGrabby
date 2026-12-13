@@ -1071,7 +1071,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("dps")) { ApplyDps(); ApplyDpsProp(); }   // (in your hands: again - its bones written last, as before)
             using(Time("jiggle")) ApplyJiggle();
             using(Time("faces")) ApplyFaceMoods();
-            using(Time("mouth")) { ApplyMouths(); ApplyHoles(); }
+            using(Time("mouth")) { ApplyMouths(); ApplyHoles(); ApplyClits(); }
             GposeExportFrame();
             WatchSnaps();
             LegTrace("dps");
