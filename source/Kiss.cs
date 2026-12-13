@@ -553,6 +553,7 @@ public sealed partial class Plugin {
     private float kissLickSway;    // (...and how far its body rocks with it: degrees, + drawn back at the top of a lick, - in at the bottom)
     private const float KissLickSwayPerMetre = 37.5f, KissLickSwayMost = 2f;   // (...as long as the lick is: 1.5 for 4 cm, at most 2)
     private bool kissLickFresh;    // (...and it's eased in again from nothing: its reach for her eased in again from none - KissLean)
+    private bool kissLegsPaced;    // (the lean asked for next - a lick, a bob knelt down to it: no further on than the knees are down - KissLean)
     private const float KissLickReachTime = 0.8f;            // (how long the back's reach for her takes to ease in, getting down to lick, seconds)
 
     /// <summary>How far a turn is pitched about an axis (radians, the twist part of it: a positive one as
@@ -878,25 +879,26 @@ public sealed partial class Plugin {
     private unsafe bool KissLean(nint actor, Vector3 worldSpot, Vector3 worldFacing, float w, Vector2 tilt, float amount, bool legs) {
         if(Seated(actor)) legs = false;   // (sat down: only the upper body leans to it)
         var pose = Pose(actor, out _);
-        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        kissLeanMiss = "";
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) { kissLeanMiss = "not posed"; return false; }
         var toMine = Quaternion.Inverse(rootTurn);
         var goal = Vector3.Transform(worldSpot - rootAt, toMine) / rootScale;   // (the spot, in this one's own axes)
         var facing = worldFacing == Vector3.Zero ? Vector3.Zero : Vector3.Transform(worldFacing, toMine);
-        if(!float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) return false;
+        if(!float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) { kissLeanMiss = "the spot not finite"; return false; }
         kissAmount = Math.Clamp(amount, 0f, 1f);
 
         var body = HandBody(actor);
         BoneIndex(body, pose, "j_kao");   // (first: a new skeleton forgets what was written on the old one)
         for(var j = 0; j < KissChain.Length; j++) {
             kissJoint[j] = BoneIndex(body, pose, KissChain[j]);
-            if(kissJoint[j] < 0) return false;
+            if(kissJoint[j] < 0) { kissLeanMiss = "no " + KissChain[j]; return false; }
             kissUsed[j] = 0f;
         }
         var head = kissJoint[^1];
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));
-        if(count <= 0 || count > 4096 || head >= count) return false;
+        if(count <= 0 || count > 4096 || head >= count) { kissLeanMiss = "bad bone count"; return false; }
         var unit = KissUnit(body, pose, count);
-        if(unit <= 0f) return false;
+        if(unit <= 0f) { kissLeanMiss = "no body size"; return false; }
         var restHead = RestTransform(pose, head).Turn;
         var lips = KissLipsOf(actor, pose, head, restHead, unit);
 
@@ -904,7 +906,7 @@ public sealed partial class Plugin {
         kissBefore.Clear();
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) return false;
+            if(bone == null) { kissLeanMiss = "a bone not readable"; return false; }
             kissBefore[i] = StartOf(body, i, *bone);
         }
         kissTouched.Clear();
@@ -954,11 +956,12 @@ public sealed partial class Plugin {
             if(kissStances.TryGetValue(actor, out var down)) kissFirstMost = KissMost[0] + 13f * down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f));
             // (a lick: its shape no further on than the hips have got down to the knees - not the face up into nothing, half
             // stood, while they get there; on the way out the lick's own ease takes it off as ever)
-            if(kissLegsLick && down != null && down.To.Kneel) {
+            // (...a bob knelt down to it too: its lean no further on than the knees are down)
+            if((kissLegsLick || kissLegsPaced) && down != null && down.To.Kneel) {
                 var gotDown = down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f));
                 w = MathF.Min(w, gotDown);
                 // (...and its reach for her none of it till 70% of the way down, all of it once there)
-                lickReach = Math.Clamp((gotDown - 0.7f) / 0.3f, 0f, 1f);
+                if(kissLegsLick) lickReach = Math.Clamp((gotDown - 0.7f) / 0.3f, 0f, 1f);
             }
             // (...and never more of it than it's had time to ease into: over KissLickReachTime, slow at both ends - not
             // lunged at her as the knees land. A few frames without a lick (her spot not found): on from where it was,
@@ -984,11 +987,15 @@ public sealed partial class Plugin {
                 // doesn't bend on further to make up for hips still sinking, then give it back as they land)
                 if(down.DoneFrame == renderFrame) hipsToGo = down.HipsToGo;
             }
+            // (a bob knelt down to it: likewise reached for from where the hips will be - not the neck bent down to the
+            // shaft while they're still high, then back up as they land)
+            else if(kissLegsPaced && down != null && down.DoneFrame == renderFrame) hipsToGo = down.HipsToGo;
         }
-        if(!KissMouth(pose, head, restHead, lips, out var from, out _)) { if(onLegs) KissDone(actor, body, pose, count); return false; }
+        if(!KissMouth(pose, head, restHead, lips, out var from, out _)) { kissLeanMiss = "no mouth"; if(onLegs) KissDone(actor, body, pose, count); return false; }
         // (too far to lean to: left alone - never bent double at something out of reach)
         // (with the legs in it, they've been worked out to reach: the lean's on from the start - it doesn't wait till the body's got near)
         if(!onLegs && Vector3.Distance(from, goal) > 0.75f * unit) {
+            kissLeanMiss = LoggingOn ? $"too far: {Vector3.Distance(from, goal) / unit:0.00} of a body away (0.75 at most), legs {legs}" : "too far";
             if(LoggingOn && (DateTime.UtcNow - kissFarLogged).TotalSeconds > 1) { kissFarLogged = DateTime.UtcNow; Log.Warning($"[kiss] too far to lean to: {Vector3.Distance(from, goal) / unit:0.00} of a body away (0.75 at most), legs {legs}"); }
             return false;
         }
