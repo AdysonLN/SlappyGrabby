@@ -199,27 +199,36 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand on an ear / the tail (UI thread): where it holds it (that far along it, as it's drawn now -
-    /// bent and swinging) and which way it runs there.</summary>
+    /// bent and swinging) and which way it runs there. (Also from the bone update, once it's bent: see ApplyHandSet.)
+    /// Not found for a moment: the last one kept (half a second) - not the hand's other frame for a frame (it flipped).</summary>
     private void LooseGripFromPose(HandHold hold) {
-        hold.Loose = false;
         var zone = ZoneDef.All[hold.Zone];
         var line = new List<Vector3>();
         if(!LooseLine(hold.Actor, zone, line) || !AlongLine(line, hold.GripT, out var at, out var dir, out var total) ||
-            !Root(hold.Actor, out var rootAt, out var rootTurn, out var rootScale)) return;
+            !Root(hold.Actor, out var rootAt, out var rootTurn, out var rootScale)) {
+            if((DateTime.UtcNow - hold.LooseAt).TotalSeconds > 0.5) hold.Loose = false;
+            return;
+        }
         hold.GripPointWorld = rootAt + Vector3.Transform(at * rootScale, rootTurn);
         hold.ShaftDirWorld = SafeNormal(Vector3.Transform(dir, rootTurn), Vector3.UnitY);
         hold.ShaftLength = total * rootScale.Y;
         hold.Loose = true;
+        hold.LooseAt = DateTime.UtcNow;
     }
 
     /// <summary>The first of a zone's chains this character has (its links, in whichever skeleton holds them) - hair: the
-    /// lock being pulled (see PickHair; none taken: the first).</summary>
+    /// lock being pulled (see PickHair; none taken: the one a hand has, out of reach for now - else the first).</summary>
     private unsafe bool LooseChain(nint actor, ZoneDef zone, out hkaPose* pose, out List<int> links, out string[]? names) {
         pose = null; links = new List<int>(); names = null;
         if(zone.Kind == ZoneKind.Hair) {
             var locks = HairChains(actor);
             if(locks.Count == 0) return false;
-            var chosen = hairPicked.TryGetValue(actor, out var picked) ? locks.Find(c => c.Key == picked) ?? locks[0] : locks[0];
+            var chosen = hairPicked.TryGetValue(actor, out var picked) ? locks.Find(c => c.Key == picked) : null;
+            if(chosen == null && HeldHairLock(actor) is { } held && locks.Find(c => c.Key == held) is { } heldChain) {
+                chosen = heldChain;
+                hairPicked[actor] = held;
+            }
+            chosen ??= locks[0];
             pose = (hkaPose*)chosen.Pose;
             links.AddRange(chosen.Links);
             names = chosen.Names;
@@ -469,8 +478,9 @@ public sealed partial class Plugin {
         }
         if(settled) {
             looseSims.Remove(key);
-            // (hair: the lock's forgotten - the next pull takes whichever's nearest)
-            if(driver.Zone.Kind == ZoneKind.Hair && AnyHandOn(actor, HairZone) == null) hairPicked.TryRemove(actor, out _);
+            // (hair: the lock's forgotten - the next pull takes whichever's nearest. Not while a hand has it, out of reach for
+            // now included: it's that one it takes again)
+            if(driver.Zone.Kind == ZoneKind.Hair && !HandOnHairBut(actor, null)) hairPicked.TryRemove(actor, out _);
         }
         return !settled;
     }
@@ -615,15 +625,34 @@ public sealed partial class Plugin {
         return true;
     }
 
-    /// <summary>A hand on their hair (yours, a pair's, GPose's) other than <paramref name="but"/>.</summary>
+    /// <summary>A hand on their hair (yours, a pair's, GPose's - out of reach for now too) other than <paramref name="but"/>.</summary>
     private bool HandOnHairBut(nint actor, HandHold? but) {
-        bool On(HandHold? h) => h != null && h != but && !h.Releasing && !h.Away && h.Actor == actor && h.Zone == HairZone;
+        bool On(HandHold? h) => h != null && h != but && !h.Releasing && h.Actor == actor && h.Zone == HairZone;
         foreach(var h in hands) if(On(h)) return true;
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) if(On(h)) return true;
         try {
             foreach(var set in gposeHands.Values) foreach(var h in set) if(On(h)) return true;
         } catch(InvalidOperationException) { }   // (changed under us this frame)
         return false;
+    }
+
+    /// <summary>The lock a hand on their hair has (yours, a pair's, GPose's - out of reach for now too; not one letting go),
+    /// by its tip bone; null: none.</summary>
+    private string? HeldHairLock(nint actor) {
+        static string? On(HandHold? h, nint actor) => h is { Releasing: false } && h.Actor == actor && h.Zone == HairZone ? h.HairLock : null;
+        foreach(var h in hands) if(On(h, actor) is { } mine) return mine;
+        foreach(var remote in remotes.Values) foreach(var h in remote.Hands) if(On(h, actor) is { } theirs) return theirs;
+        try {
+            foreach(var set in gposeHands.Values) foreach(var h in set) if(On(h, actor) is { } posed) return posed;
+        } catch(InvalidOperationException) { }   // (changed under us this frame)
+        return null;
+    }
+
+    /// <summary>A hand on their hair gone: the lock forgotten, if no other hand has it and it isn't still swinging back (then
+    /// its settling forgets it - see BendLooseChain). Settled while the hand was out of reach, nothing else would.</summary>
+    private void ForgetHairIfFree(nint actor) {
+        if(HairZone < 0 || HandOnHairBut(actor, null) || looseSims.ContainsKey((actor, ZoneDef.All[HairZone].Name))) return;
+        hairPicked.TryRemove(actor, out _);
     }
 
     /// <summary>A pair's hand on this part.</summary>
@@ -679,7 +708,7 @@ public sealed partial class Plugin {
             lever = length * along;
             return true;
         }
-        var only = picked != null && AnyHandOn(actor, HairZone) != null ? picked : null;
+        var only = picked != null && HandOnHairBut(actor, null) ? picked : null;
         var mouse = ImGui.GetMousePos();
         var found = new List<(HairChain Chain, float Along, Vector3 At, Vector3 Dir, float Lever, float Score, float Depth)>();
         foreach(var chain in chains) {

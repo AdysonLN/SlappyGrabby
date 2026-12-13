@@ -301,7 +301,9 @@ public sealed partial class Plugin {
     /// is as you see it ("hd": against the head it hangs from - see HairHead) - their screen bends that lock there too.</summary>
     private string HairHoldState(HandHold hold) {
         var text = new StringBuilder(",\"g\":").Append(F(MathF.Round(hold.GripT * 50) / 50));
-        if(hairPicked.TryGetValue(hold.Actor, out var hairLock) && hairLock.Length <= 64 && hairLock.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))
+        // (the hand's own lock - out of reach for now too; else the one being pulled)
+        var hairLock = hold.HairLock ?? (hairPicked.TryGetValue(hold.Actor, out var pulled) ? pulled : null);
+        if(hairLock != null && hairLock.Length <= 64 && hairLock.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))
             text.Append(",\"hb\":\"").Append(hairLock).Append('"');
         if(hold.Loose && Root(hold.Actor, out var at, out var turn, out var scale) && HairHead(hold.Actor, out var headAt, out var headTurn)) {
             var model = Vector3.Transform(hold.GripPointWorld - at, Quaternion.Inverse(turn)) / scale;
@@ -658,7 +660,7 @@ public sealed partial class Plugin {
                 if(w.Stroking) hold.Stroking = true;   // (stroking on their screen: stroking here too - not left to whether this DPS is known here)
                 hold.GripTilt = w.Tilt;
                 // (a lock of hair: their hand gone over to another lock - that one's pulled now, unless another hand has this one)
-                if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0) PickHair(target, w.HairLock, hold);
+                if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0 && PickHair(target, w.HairLock, hold)) hold.HairLock = w.HairLock;
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
                 if(w.Clicked != hold.ClickedRest) { hold.ClickedRest = w.Clicked; hold.ClickedCloud = null; hold.ClickedVertex = -1; }
                 if(hold.ClickedRest is { } rest && hold.ClickedCloud == null && skins.TryGetValue(target, out var cloud) && cloud.Done) {
