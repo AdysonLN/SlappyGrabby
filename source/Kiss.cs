@@ -549,7 +549,9 @@ public sealed partial class Plugin {
     private const float KissLickNeck = 16f, KissLickHead = 46f;
     private static readonly float[] KissLickSlack = { 25f, 5f, 5f };
     private Vector3 kissLickNod;   // (the lean asked for next is a lick: how far its nod moves the lips off the spot, world - Oral.cs)
-    private const float KissLickNodMost = 25f;                  // (...the neck's and the head's turn for it at most, degrees, each)
+    private const float KissLickNodMost = 15f;                  // (...the neck's and the head's turn for it at most, degrees, each)
+    private float kissLickSway;    // (...and how far its body rocks with it: degrees, + drawn back at the top of a lick, - in at the bottom)
+    private const float KissLickSwayPerMetre = 37.5f, KissLickSwayMost = 2f;   // (...as long as the lick is: 1.5 for 4 cm, at most 2)
     private const float KissLickReachRate = 1.5f;               // (how much of the back's slack is let in a second, getting down to lick: all of it in two thirds of one)
     private readonly float[] kissLickSlackNow = new float[3];   // (the slack as far as the lick's let reach yet: KissLickLean)
 
@@ -563,9 +565,10 @@ public sealed partial class Plugin {
     /// <summary>A lick's lean (KissLean, with kissLegsLick): the body put in the lick's shape - the back bowed forward,
     /// the neck and the head bent back - then the back alone, a little either way of that, puts the lips on the spot; last
     /// the lick itself: the neck and the head nodded, the lips slid by <paramref name="nod"/> (this one's own axes) along
-    /// her skin, kept as far off it as the spot is - the body held still under it. <paramref name="reach"/>: how much of
-    /// the back's slack it may use yet (0..1 - none till they're nearly down on their knees, eased in).</summary>
-    private unsafe void KissLickLean(nint actor, Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, Vector3 aim, float w, Vector3 nod, float reach) {
+    /// her skin, kept as far off it as the spot is - the body rocked a little under it by <paramref name="sway"/> (degrees).
+    /// <paramref name="reach"/>: how much of the back's slack it may use yet (0..1 - none till they're nearly down on
+    /// their knees, eased in).</summary>
+    private unsafe void KissLickLean(nint actor, Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, Vector3 aim, float w, Vector3 nod, float sway, float reach) {
         const float deg = MathF.PI / 180f;
         // (pitched about the body's own left - hip to hip: not turned or rolled with it; a positive turn tips the top of the
         // body toward its front, as the legs' hinge does)
@@ -599,11 +602,21 @@ public sealed partial class Plugin {
         for(var j = 0; j < 3; j++) kissLickSlackNow[j] = KissLickSlack[j] * Math.Clamp(reach, 0f, 1f);
         for(var pass = 0; pass < 4; pass++) KissReach(body, pose, head, restHead, lips, aim, w, 1, pass < 3 ? 0.5f : 1f, 0f, kissLickSlackNow);
         for(var pass = 0; pass < 3; pass++) KissReach(body, pose, head, restHead, lips, aim, w, 3, pass < 2 ? 0.5f : 1f, 0f, kissLickSlackNow);
+        // a little of the lick in the body, as the reference rocks: the bottom of the back tipped back toward the top of each
+        // lick and in toward the bottom of it, the middle and the top of the back half that each the other way - the chest
+        // moved, not tipped; the lips a little off her at the top, a little in at the bottom. Getting down: none of it yet
+        var rock = sway * w * Math.Clamp(reach, 0f, 1f);
+        if(MathF.Abs(rock) > 0.001f)
+            for(var j = 0; j < 3; j++) {
+                if(kissJoint[j] < 0 || !Read(pose, kissJoint[j], out var rockAt, out _)) continue;
+                var turn = Quaternion.CreateFromAxisAngle(left, (j == 0 ? -rock : 0.5f * rock) * deg);
+                if(float.IsFinite(turn.W) && float.IsFinite(turn.X)) RotateSubtree(body, pose, kissJoint[j], rockAt, turn, kissTouched);
+            }
         // the lick: the neck and the head pitched about the head's own left-right, together - as near as two turns can get
         // the lips slid up her or down by the nod and nowhere else (not into her, not off her, not across her: least squares
         // over all three ways, exact while her up lies in the plane they nod in - square on to her - and less far, never
         // wild, as she's turned from it); then once more for what's left. The head may turn against the neck: the head
-        // turning as the lips slide over her. The body holds still under it
+        // turning as the lips slide over her. The back holds as rocked under it
         if(nod == Vector3.Zero || !Read(pose, head, out _, out var headTurn) || !KissMouth(pose, head, restHead, lips, out var start, out _)) return;
         var axis = SafeNormal(Vector3.Transform(Vector3.UnitX, Quaternion.Normalize(headTurn * Quaternion.Inverse(restHead))), Vector3.UnitX);
         var wanted = nod * w;
@@ -968,7 +981,7 @@ public sealed partial class Plugin {
 
         // (a lick - kissLegsLick, Oral.cs: a lean of its own instead, its nod (kissLickNod) in this one's own axes)
         var lick = kissLegsLick;
-        if(lick) KissLickLean(actor, body, pose, head, restHead, lips, aim, w,Vector3.Transform(kissLickNod, toMine) / rootScale, lickReach);
+        if(lick) KissLickLean(actor, body, pose, head, restHead, lips, aim, w,Vector3.Transform(kissLickNod, toMine) / rootScale, kissLickSway, lickReach);
         if(!lick) for(var pass = 0; pass < 4; pass++) KissReach(body, pose, head, restHead, lips, aim, w, KissChain.Length, pass < 3 ? 0.4f : 1f, 0f);
         // the head turned so the mouth faces the skin - never round by more than 35 degrees - then the back and the
         // neck take the lips back onto the spot

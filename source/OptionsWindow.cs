@@ -438,7 +438,7 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(160 * Scale);
                 var lickLength = Math.Clamp(config.OralLickLength, 0.01f, 0.1f) * 100f;
                 if(ImGui.SliderFloat("Length##orallicklength", ref lickLength, 1f, 10f, "%.0f cm")) { config.OralLickLength = Math.Clamp(lickLength / 100f, 0.01f, 0.1f); changed = true; }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How long each lick is. The head nods, so the lips move up and down across the clit by half of this.");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How long each lick is. The head nods and the body rocks a little, so the lips move up and down across the clit by a quarter of this.");
                 changed |= ImGui.Checkbox("Tongue out##oraltongue", ref config.OralTongue);
                 ImGui.SameLine(130 * Scale);
                 ImGui.SetNextItemWidth(160 * Scale);

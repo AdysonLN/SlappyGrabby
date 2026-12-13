@@ -148,12 +148,15 @@ public sealed partial class Plugin {
                 Vector3 goal, facing = Vector3.Zero;
                 bool found, inReach = true;
                 // (licking: the lips held on her clit - the head's nod moves them, a flick up her and back down each lick
-                // (a sine: 0 the bottom, 1 the top), half the lick's length from end to end, centred on it)
+                // (a sine: 0 the bottom, 1 the top), a quarter of the lick's length from end to end, centred on it; the
+                // body rocks a little with it - KissLickLean)
                 var nod = Vector3.Zero;
+                var sway = 0f;
                 if(run.Lick) {
                     var s = 0.5f - 0.5f * MathF.Cos(run.Phase);
                     found = OralLickGoal(from, run, out goal, out facing, out var along);
-                    nod = along * ((s - 0.5f) * 0.5f * run.Set.LickLength);
+                    nod = along * ((s - 0.5f) * 0.25f * run.Set.LickLength);
+                    sway = (2f * s - 1f) * MathF.Min(KissLickSwayPerMetre * run.Set.LickLength, KissLickSwayMost);
                 } else found = OralBobGoal(from, on, run, out goal, out inReach);
                 // (eased in while it's going and in reach - out once it's over, or out of reach)
                 var want = going && found && inReach;
@@ -172,8 +175,9 @@ public sealed partial class Plugin {
                     kissLegsLick = run.Lick;   // (a lick: the knees slid in, the body leant in the lick's shape - KissLickLean)
                     kissLegsAt = run.Lick ? goal : null;
                     kissLickNod = nod;
+                    kissLickSway = sway;
                     leant = KissLean(on, goal, facing, w, Vector2.Zero, 1f, legs);
-                } finally { kissLegsLick = false; kissLegsAt = null; kissLickNod = Vector3.Zero; }
+                } finally { kissLegsLick = false; kissLegsAt = null; kissLickNod = Vector3.Zero; kissLickSway = 0f; }
                 if(!leant) { run.Weight = 0f; continue; }
                 if(legs) {
                     if(oralLegs.Count > 64) oralLegs.Clear();
