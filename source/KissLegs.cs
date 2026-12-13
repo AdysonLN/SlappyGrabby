@@ -39,9 +39,10 @@ public sealed partial class Plugin {
         public float BowShown;
         public float YawShown, HingeShown, KneelShown;   // (KneelShown: how far down on the knees - 0 to 1, glided to like the rest)
         public float HingeDone;                          // (how far the hips were tipped forward with it this frame, radians - a lick's lean takes it off its own: KissLickLean)
-        public float LickReach;                          // (a lick: how much of the back's slack its lean's been let reach with - eased in: KissLean)
+        public float LickReach;                          // (a lick: how far its lean's reach for her has got easing in, 0..1 before smoothing - KissLean)
         public int LickReachFrame = -1;                  // (...the frame it was last eased: once a frame, -1: never - from none)
         public Vector3 HaraShown;
+        public Vector3 HaraToShown, HipsToGo;            // (where the hips are going, glided to as they are; how far they've still to go this frame - KissLean)
         public readonly Vector3[] KneeShown = new Vector3[2], AnkleShown = new Vector3[2], FootShown = new Vector3[2];
     }
 
@@ -392,7 +393,7 @@ public sealed partial class Plugin {
         var glide = 1f - MathF.Exp(-dt * 3f);   // (how much of the way to where they're wanted the legs go, a frame)
         w = Math.Clamp(w, 0f, 1f);
 
-        if(!Read(pose, hara, out var haraAt, out _)) return true;
+        if(!Read(pose, hara, out var haraAt, out _)) { stance.HipsToGo = Vector3.Zero; return true; }
         if(!stance.Shown) { stance.YawShown = 0f; stance.HingeShown = 0f; stance.KneelShown = 0f; stance.BowShown = 0f; stance.HaraShown = haraAt; }
         stance.BowShown += ((stance.To.Kneel ? stance.To.Bow : 0f) - stance.BowShown) * glide;
         stance.YawShown += (stance.To.Yaw - stance.YawShown) * glide;
@@ -423,6 +424,10 @@ public sealed partial class Plugin {
         var hipsTo = stance.To.Kneel ? SideKneeling(b, stance.To.KneeZ, stance.To.Sit, stance.To.Spread) : SideStanding(b, stance.To.Drop, stance.To.Lean, stance.To.Step, out _);
         var haraTo = forward * (hipsTo.X * unit) + Vector3.UnitY * (hipsTo.Y * unit);
         stance.HaraShown += (haraTo - stance.HaraShown) * glide;
+        // (...and where they're going: taken as it is till a lick's reach for her has begun - a lick started on legs a kiss
+        // left down plans for the hips' whole way too; then glided to as they are: a new way of kneeling worked out
+        // mid-lick moves what the lick reaches for no faster than the hips go - HipsToGo)
+        stance.HaraToShown = stance.Shown && stance.LickReachFrame >= 0 && stance.LickReach > 0f ? stance.HaraToShown + (haraTo - stance.HaraToShown) * glide : haraTo;
 
         for(var side = 0; side < 2; side++) {
             if(!Read(pose, thigh[side], out var hipNow, out _) || !Read(pose, knee[side], out var kneeNow, out _) || !Read(pose, ankle[side], out var ankleNow, out _) ||
@@ -467,6 +472,8 @@ public sealed partial class Plugin {
         }
         stance.Shown = true;
         MoveSubtree(body, pose, hara, (stance.HaraShown - haraAt) * all, kissTouched);
+        // (how far the hips have still to go: a lick's lean reaches from where they'll be - KissLean)
+        stance.HipsToGo = stance.HaraToShown - (haraAt + (stance.HaraShown - haraAt) * all);
         for(var side = 0; side < 2; side++) {
             if(!Read(pose, thigh[side], out var hipNow, out _) || !Read(pose, knee[side], out var kneeNow, out _)) continue;
             var first = FromTo(kneeNow - hipNow, kissLegKnee[side] - hipNow);
