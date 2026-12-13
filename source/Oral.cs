@@ -98,6 +98,12 @@ public sealed partial class Plugin {
         public OralSet Set;
         public int Frame;             // (the last frame it was going)
         public bool Kneel;            // (a bob that got the one bobbing down on their knees to it - OralBobGoal: the whole bob long)
+        // (a bob: where the mouth's meant to be now on the line, and which way the line goes (world); how far the lean's
+        // middle is moved along the line to put right what the lean leaves it off by, m; how long it's been all the way
+        // in, s; and how crouched and whether sat that was learnt for)
+        public Vector3 Wanted, Along;
+        public float DepthFix, Settled, FixLevel;
+        public bool FixSat;
     }
     private readonly Dictionary<(nint From, nint On), OralRun> oralRuns = new();
     private readonly List<(nint From, nint On)> oralScratch = new();
@@ -117,6 +123,9 @@ public sealed partial class Plugin {
     // (a bob starting with the mouth further off the shaft's base than this many of its lengths, and this far above it (m,
     // of their size): knelt down to it - stood no further off it than this (m, along the floor, of their size))
     private const float OralBobKneelFar = 1.5f, OralBobKneelAbove = 0.3f, OralBobKneelReach = 0.8f;
+    // (a bob's depth put right: from this long after it's all the way in, s; at this pace (s to make up most of it); at most
+    // this far either way, m)
+    private const float OralBobFixAfter = 0.5f, OralBobFixTime = 2f, OralBobFixMost = 0.03f;
 
     /// <summary>A mouth that bobs, down by hand (the crouch key, yours or a pair's): crouched now, before the bob measures
     /// it against the shaft - not at standing height, out of reach, with the crouch laid only after (ApplyCrouch).</summary>
@@ -188,6 +197,7 @@ public sealed partial class Plugin {
                     nod = along * ((s - 0.5f) * 0.25f * run.Set.LickLength);
                     sway = (2f * s - 1f) * MathF.Min(KissLickSwayPerMetre * run.Set.LickLength, KissLickSwayMost);
                 } else {
+                    if(fresh) { run.DepthFix = 0f; run.Settled = 0f; }
                     OralCrouchFirst(on);
                     found = OralBobGoal(from, on, run, fresh, out goal, out inReach, out legsAt, out stroke, out facing);
                 }
@@ -225,7 +235,24 @@ public sealed partial class Plugin {
                     if(oralLegs.Count > 64) oralLegs.Clear();
                     oralLegs[on] = (renderFrame, w);
                 }
-                if(!run.Lick) continue;
+                if(!run.Lick) {
+                    // (a bob: as deep as it's meant to be - the lean to its middle, the face turned down the shaft, leaves
+                    // the mouth a centimetre or so off it along the line: measured once it's been all the way in a moment,
+                    // and the middle moved along the line a little each frame to put it right - slowly: the stroke's own
+                    // wobble about the line evens out)
+                    // (measured where the shaft's bend will find it - not while the knees are still on the way down, and
+                    // from nothing again once crouched or sat otherwise: what was put right was for the body as it was)
+                    var level = CrouchLevelOf(on);
+                    var sat = Seated(on);
+                    if(MathF.Abs(level - run.FixLevel) > 0.01f || sat != run.FixSat) { run.DepthFix = 0f; run.Settled = 0f; run.FixLevel = level; run.FixSat = sat; }
+                    var landed = !kissStances.TryGetValue(on, out var stance) || !stance.To.Kneel || stance.KneelShown * SmoothStep(Math.Clamp(stance.W, 0f, 1f)) >= 0.99f;
+                    run.Settled = run.Weight >= 1f && landed ? run.Settled + dt : 0f;
+                    if(run.Settled > OralBobFixAfter && DpsHoleWorld(on, 2, run.MouthHole, out var entryNow, out _)) {
+                        var off = Vector3.Dot(entryNow - run.Wanted, run.Along);
+                        if(float.IsFinite(off)) run.DepthFix = Math.Clamp(run.DepthFix - off * MathF.Min(1f, dt / OralBobFixTime), -OralBobFixMost, OralBobFixMost);
+                    }
+                    continue;
+                }
                 // the mouth: ajar, the tongue out the whole lick - waved down and up with each (MouthFace.cs)
                 if(!mouthStates.TryGetValue(on, out var m)) {
                     if(mouthStates.Count > 16) mouthStates.Clear();
@@ -304,7 +331,11 @@ public sealed partial class Plugin {
         goal = lips + (baseAt + along * (length - middle) - entry);
         stroke = -along * (depth - middle);
         facing = along;
-        if(run.Kneel) legsAt = goal;
+        if(run.Kneel) legsAt = goal;   // (the knees: for the middle as worked out - not moved with what the lean's put right by)
+        // (...where it's meant to be now, to measure the lean against after - and the middle moved by what that's found)
+        run.Wanted = baseAt + along * (length - depth);
+        run.Along = along;
+        goal += along * run.DepthFix;
         if(!float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z) || !float.IsFinite(stroke.X) || !float.IsFinite(stroke.Y) || !float.IsFinite(stroke.Z)) {
             oralBobMiss = "the goal not finite";
             return false;
