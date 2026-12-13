@@ -31,9 +31,17 @@ public sealed partial class Plugin {
     /// typing (the chat box, or any text field): the keys are the text's then.</summary>
     private static bool keysOff;   // (the wrong job, the wrong HUD layout, the weapon out: no key of ours - KeyConditions.cs)
 
+    /// <summary>(The phone in Selfie) its aim key: every other key of ours on the same modifier / key off till it's put
+    /// away - Shift for the aim, Shift for a kiss: only the aim. 0: none.</summary>
+    internal static int phoneAimClaim;
+
     internal static bool ComboDown(int combo) {
         if(combo == 0 || typingNow || keysOff) return false;
         var (mods, key) = SplitCombo(combo);
+        if(phoneAimClaim != 0 && combo != phoneAimClaim) {
+            var (aimMods, aimKey) = SplitCombo(phoneAimClaim);
+            if((mods & aimMods) != 0 || (aimKey != 0 && key == aimKey)) return false;
+        }
         var down = ModsDown();
         if((down & mods) != mods) return false;
         if(key == 0 ? mods == 0 : !ComboKeyDown(key, mods)) return false;
@@ -75,7 +83,7 @@ public sealed partial class Plugin {
 
     private void NoteCombos() {
         var all = new[] { config.Key, config.GroupKey, config.HandLockKey, config.UpDownMirrorKey, config.HoldHandsKey, config.LetGoKey, config.UndressKey,
-                          config.KissKey, config.LipKissKey, config.CrouchKey, config.LeftHandKey, config.RightHandKey, config.SlideKey, config.CarryKey, config.LeashKey, config.HugKey };
+                          config.KissKey, config.LipKissKey, config.CrouchKey, config.LeftHandKey, config.RightHandKey, config.SlideKey, config.CarryKey, config.LeashKey, config.HugKey, config.PhoneAimKey, config.ToysStopKey };
         var set = new List<int>(all.Length);
         foreach(var one in all) if(one != 0 && !set.Contains(one)) set.Add(one);
         combosSet = set.ToArray();

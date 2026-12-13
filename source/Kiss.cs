@@ -34,7 +34,7 @@ public sealed partial class Plugin {
 
     private void DrawKissWindow() {
         // (the target lip kiss key, held: the same as the window's button - kissing mode on or not; or the short kiss going)
-        var lipKey = (CapturingKey == 0 && config.LipKissKey != 0 && config.Enabled && ComboDown(config.LipKissKey)) || KissTimedHeld();
+        var lipKey = LipKissKeyHeld() || KissTimedHeld();
         if(!kissMode) { KissButton(lipKey); return; }
         var open = true;
         ImGui.SetNextWindowPos(ImGuiHelpers.MainViewport.Pos + new Vector2(60, 240) * UiScale, ImGuiCond.FirstUseEver);
@@ -59,6 +59,28 @@ public sealed partial class Plugin {
     }
 
     private bool kissByButton;
+    private bool lipKissKeyWas, lipKissOn;   // (the target lip kiss key set to toggle: pressed once on, once off)
+
+    /// <summary>The target lip kiss key: held - or, set to toggle, pressed once on and once off.</summary>
+    private bool LipKissKeyHeld() {
+        var down = CapturingKey == 0 && config.LipKissKey != 0 && config.Enabled && ComboDown(config.LipKissKey);
+        var pressed = down && !lipKissKeyWas;
+        lipKissKeyWas = down;
+        if(!config.LipKissToggle || !config.Enabled) { lipKissOn = false; return down; }
+        if(pressed) lipKissOn = !lipKissOn;
+        // (the kiss ended some other way - they're gone, GPose's let go: the toggle's off too)
+        else if(lipKissOn && kissByButton && kissMine == null) lipKissOn = false;
+        return lipKissOn;
+    }
+
+    // (the kiss key set to toggle: a kiss stays after the mouse lets go - the key pressed again ends it)
+    private bool kissKeyWas;
+    private bool KissLockOn => handLock || (config.KissToggle && config.KissKey != 0);
+
+    private void KissKeyPress(bool down) {
+        if(down && !kissKeyWas && config.KissToggle && kissLocked) { kissMine = null; kissLocked = false; kissTilt = default; }
+        kissKeyWas = down;
+    }
 
     // (/slappy kiss target: a short kiss on your target - from when it lands (a pair saying yes first, unless they always
     // allow you), a couple of seconds, then over)
@@ -122,6 +144,7 @@ public sealed partial class Plugin {
     private void KissButton(bool held) {
         if(!held || Objects.LocalPlayer is not { } self || SelfLalafell) {
             if(kissByButton) { kissByButton = false; kissMine = null; kissTilt = default; }
+            lipKissOn = false;
             return;
         }
         if(kissByButton && kissMine is { } on && ObjectAlive(on.Actor)) {
@@ -141,7 +164,7 @@ public sealed partial class Plugin {
                 if(far < nearest) { nearest = far; whom = obj.Address; }
             }
         }
-        if(whom == 0) return;
+        if(whom == 0) { lipKissOn = false; return; }   // (nobody to kiss: the toggle doesn't stay on, waiting)
         kissMine = (whom, KissLipsVertex);
         kissTilt = default;
         kissPressMouse = ImGui.GetMousePos();
@@ -163,11 +186,12 @@ public sealed partial class Plugin {
 
     private void UpdateKissInput(bool held) {
         if(kissByButton) return;   // (the window's button is held: the lips are on theirs)
-        // (the hand lock - its key: the lips stay where they are, mouse or not, till it's pressed again)
-        if(!handLock) { if(kissLocked && !kissHeldDown) { kissMine = null; kissTilt = default; } kissLocked = false; }
+        // (the hand lock - its key: the lips stay where they are, mouse or not, till it's pressed again; the kiss key set
+        // to toggle: the same, till the kiss key's pressed again)
+        if(!KissLockOn) { if(kissLocked && !kissHeldDown) { kissMine = null; kissTilt = default; } kissLocked = false; }
         if(!held || Objects.LocalPlayer is not { } self || !CameraPosition(out var camera)) {
             kissHeldDown = false;
-            if(handLock && kissMine != null) kissLocked = true; else { kissMine = null; kissTilt = default; }
+            if(KissLockOn && kissMine != null) kissLocked = true; else { kissMine = null; kissTilt = default; }
             return;
         }
         // a see-through window over the whole screen, so clicks go to us and not to the game
@@ -179,18 +203,18 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
             ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav);
         ImGui.PopStyleVar();
-        if(!open) { ImGui.End(); kissHeldDown = false; if(!handLock) kissMine = null; return; }
+        if(!open) { ImGui.End(); kissHeldDown = false; if(!KissLockOn) kissMine = null; return; }
         var mouse = ImGui.GetMousePos();
         var over = ImGui.IsWindowHovered();
         // (the right button, the hand lock on: the kiss is let go of)
-        if(over && handClicked[1] && (handLock || kissLocked)) { kissMine = null; kissLocked = false; kissTilt = default; }
+        if(over && handClicked[1] && (KissLockOn || kissLocked)) { kissMine = null; kissLocked = false; kissTilt = default; }
         // the left button: down on a spot, the lips go there and stay; the middle one: they follow the mouse over the skin
         var left = handDown[0] && (kissHeldDown || over);
         var slide = slideDown && (kissHeldDown || over);
         var down = left || slide;
         var pressed = down && !kissHeldDown;
         if(!down) {
-            if(kissHeldDown && handLock && kissMine != null) kissLocked = true;
+            if(kissHeldDown && KissLockOn && kissMine != null) kissLocked = true;
             else if(!kissLocked) { kissMine = null; kissTilt = default; }
         } else {
             var now = DateTime.UtcNow;
@@ -249,7 +273,7 @@ public sealed partial class Plugin {
 
     /// <summary>The main window's x on the kiss: it's over.</summary>
     internal void EndKissFromUi() {
-        kissMine = null; kissLocked = false; kissByButton = false; kissTilt = default; kissTimedOn = 0;
+        kissMine = null; kissLocked = false; kissByButton = false; kissTilt = default; kissTimedOn = 0; lipKissOn = false;
     }
 
     /// <summary>Every frame (UI): who kisses whom where - you, and your pairs.</summary>
@@ -273,7 +297,7 @@ public sealed partial class Plugin {
             if(RemoteFor(mineNow.Actor) is not { } theirs) (all ??= new()).Add((kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
             else if(theirs.KissDenies.Contains(mine)) {
                 kissNoFrom[theirs.Uid] = now.AddSeconds(20);
-                kissMine = null; kissLocked = false; kissByButton = false; kissTilt = default; kissTimedOn = 0;
+                kissMine = null; kissLocked = false; kissByButton = false; kissTilt = default; kissTimedOn = 0; lipKissOn = false;
                 Say($"[Slappy & Grabby] {NameOf(mineNow.Actor)} said no to the kiss.");
             } else if(theirs.KissAccepts.Contains(mine)) (all ??= new()).Add((kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
         }

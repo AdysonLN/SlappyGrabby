@@ -18,6 +18,9 @@ public sealed partial class Plugin {
         public float Arousal, Show, Strength = 1f, KissHide;   // (KissHide: kissing - the pucker's face, ours eased off)
         public bool Giver, Mouth, In, GiveNow, TakeNow, MouthNow;
         public FaceDelta[]? Flash; public float FlashPeak; public double FlashAt, FlashHold, FlashFade;
+        // (the reaction it's replacing: faded out from where it was, not dropped - a new one used to cut the last off dead)
+        public FaceDelta[]? Prev; public float PrevWeight; public double PrevAt;
+        public float ArousalShown = 0.15f;   // (how far gone, as the face shows it: eased - each thrust's jump in it was a jump in the face)
         public double NextIdle, NextBlink, BlinkAt = -10, LastImpact = -10, EndedAt = -10;
     }
     private sealed class FaceWrite { public hkQsTransformf[] Base = Array.Empty<hkQsTransformf>(), Result = Array.Empty<hkQsTransformf>(); }
@@ -25,6 +28,10 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, FaceMood> faceMoods = new();
     private readonly Dictionary<nint, FaceWrite> faceWrites = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, float Speed)> faceImpacts = new();
+    // (the timeline's sequence driving a face: how far gone at least (a minus: set to that - calming down), and a face to
+    // show now - 1 coming, 2 the glow after, 3 about to)
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, float Arousal, int Show)> faceDrive = new();
+    internal void FaceDrive(nint actor, float arousal, int show = 0) { if(actor != 0) faceDrive.Enqueue((actor, arousal, show)); }
     private readonly Random faceRandom = new();
     private static HashSet<string>? mouthBones;
 
@@ -37,8 +44,8 @@ public sealed partial class Plugin {
     private void FaceImpact(nint actor, float speed) => faceImpacts.Enqueue((actor, speed));
 
     private (bool On, float Strength) FaceSettingsOf(nint actor) {
-        if(SelfActor() is { } me && me.Address == actor) return (config.FacesOn, Math.Clamp(config.FaceStrength, 0f, 1.5f));
-        if(RemoteFor(actor) is { } remote) return remote.Faces ?? (false, 0f);
+        if(MineFor(actor)) return (config.FacesOn, Math.Clamp(config.FaceStrength, 0f, 1.5f));
+        if(StyleFor(actor) is { } remote) return remote.Faces ?? (false, 0f);
         return (config.FacesOn, config.FaceStrength);
     }
 
@@ -60,10 +67,11 @@ public sealed partial class Plugin {
         if(config.Enabled)
             foreach(var (from, on, which, _) in dpsNow) {
                 if(!DpsHand(which)) Mood(on, false, which == 2);   // (a hand's owner: no face for it)
-                Mood(from, true, false);
+                // (a hand on a pussy: she's the one taking it - whether or not the fingers are in her yet)
+                Mood(from, !(DpsHand(which) && Fingered(from) == true), false);
             }
-        // (strokes this game wasn't told the DPS of - a pair on themselves: their face too)
-        if(config.Enabled) foreach(var (from, _, _) in handStrokesNow) Mood(from, true, false);
+        // (strokes this game wasn't told the DPS of - a pair on themselves: their face too; fingered: hers is the taking face)
+        if(config.Enabled) foreach(var (from, _, _, finger) in handStrokesNow) Mood(from, !finger, false);
         // (the test prop in one of your spots: your face as for a pair's)
         if(config.Enabled && DpsPropWorking() is >= 0 and <= 2 and var propSpot && SelfActor() is { } propOn) Mood(propOn.Address, false, propSpot == 2);
         // (taking it - from anyone - wins over giving it: that's the face)
@@ -84,11 +92,28 @@ public sealed partial class Plugin {
                 Flash(m, pose, 0.55f + 0.45f * hard, 0.12 + 0.25 * hard, 0.5 + 0.4 * m.Arousal, now);
             }
         }
+        while(faceDrive.TryDequeue(out var drive)) {
+            if(!faceMoods.TryGetValue(drive.Actor, out var m) || !m.In) continue;
+            m.Arousal = drive.Arousal >= 0 ? MathF.Max(m.Arousal, drive.Arousal) : MathF.Min(m.Arousal, -drive.Arousal);
+            if(drive.Show == 0) continue;
+            m.LastImpact = now;
+            if(drive.Show == 1) {
+                // (coming: the strongest face there is, held through the wave)
+                var pose = m.Giver ? (faceRandom.NextDouble() < 0.5 ? FaceGiverStrain : FaceGiverMoan) : (faceRandom.NextDouble() < 0.55 ? FaceGasp : FaceMoan);
+                Flash(m, pose, 1f, 0.45, 0.55, now);
+            } else if(drive.Show == 2) {
+                Flash(m, m.Giver ? FaceGiverLidded : (faceRandom.NextDouble() < 0.5 ? FaceRelaxed : FaceSmile), 0.8f, 2.6, 2.2, now);
+                m.NextIdle = now + 5 + faceRandom.NextDouble() * 4;
+            } else if(drive.Show == 3 && now - m.FlashAt > 0.3) {
+                Flash(m, m.Giver ? FaceGiverStrain : FaceWince, 0.85f, 0.25, 0.35, now);
+            }
+        }
         List<nint>? gone = null;
         foreach(var (actor, m) in faceMoods) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor)) { (gone ??= new()).Add(actor); continue; }
             var (enabled, strength) = FaceSettingsOf(actor);
             m.Strength = enabled ? Math.Clamp(strength, 0f, 1.5f) : 0f;
+            m.ArousalShown += (m.Arousal - m.ArousalShown) * (1f - MathF.Exp(-dt / 0.7f));
             if(m.In) {
                 m.Show = MathF.Min(1f, m.Show + dt / 1.2f);
                 m.Arousal = MathF.Max(0.15f, m.Arousal - dt / 18f);
@@ -128,7 +153,27 @@ public sealed partial class Plugin {
     }
 
     private static void Flash(FaceMood m, FaceDelta[] pose, float peak, double hold, double fade, double now) {
+        // (the one showing now: kept, fading from as strong as it is)
+        var showing = m.Flash != null ? FlashEnvelope(m, now) * m.FlashPeak : 0f;
+        var prevLeft = m.Prev != null ? m.PrevWeight * PrevFade(m, now) : 0f;
+        if(showing >= prevLeft) { m.Prev = m.Flash; m.PrevWeight = showing; m.PrevAt = now; }
         m.Flash = pose; m.FlashPeak = peak; m.FlashAt = now; m.FlashHold = hold; m.FlashFade = fade;
+    }
+
+    private const double FlashRise = 0.2;
+
+    /// <summary>A reaction's strength now (0..1): eased in, held, eased out - smooth at both ends.</summary>
+    private static float FlashEnvelope(FaceMood m, double now) {
+        var t = now - m.FlashAt;
+        double e = t < FlashRise ? t / FlashRise : t < FlashRise + m.FlashHold ? 1.0 : Math.Max(0.0, 1.0 - (t - FlashRise - m.FlashHold) / m.FlashFade);
+        e = Math.Clamp(e, 0, 1);
+        return (float)(e * e * (3 - 2 * e));
+    }
+
+    /// <summary>How much of the replaced reaction is left (over a third of a second, eased).</summary>
+    private static float PrevFade(FaceMood m, double now) {
+        var x = Math.Clamp(1.0 - (now - m.PrevAt) / 0.35, 0, 1);
+        return (float)(x * x * (3 - 2 * x));
     }
 
     /// <summary>The face as its mood has it: the steady face for how far gone, the reaction, the blink - each blended onto
@@ -165,20 +210,25 @@ public sealed partial class Plugin {
         }
         // the steady face: calm to strained, by how far gone
         if(m.Giver) {
-            Blend(FaceGiverSmile, amount * 0.8f * (1f - m.Arousal));
-            Blend(FaceGiverFocus, amount * 0.85f * Math.Clamp((m.Arousal - 0.2f) / 0.5f, 0f, 1f));
-            Blend(FaceGiverStrain, amount * 0.6f * Math.Clamp((m.Arousal - 0.75f) / 0.25f, 0f, 1f));
+            Blend(FaceGiverSmile, amount * 0.8f * (1f - m.ArousalShown));
+            Blend(FaceGiverFocus, amount * 0.85f * Math.Clamp((m.ArousalShown - 0.2f) / 0.5f, 0f, 1f));
+            Blend(FaceGiverStrain, amount * 0.6f * Math.Clamp((m.ArousalShown - 0.75f) / 0.25f, 0f, 1f));
         } else {
             Blend(FaceCalm, amount * 0.85f);
-            Blend(FaceWorried, amount * 0.85f * Math.Clamp((m.Arousal - 0.15f) / 0.45f, 0f, 1f));
-            Blend(FaceWince, amount * 0.7f * Math.Clamp((m.Arousal - 0.7f) / 0.3f, 0f, 1f));
+            Blend(FaceWorried, amount * 0.85f * Math.Clamp((m.ArousalShown - 0.15f) / 0.45f, 0f, 1f));
+            Blend(FaceWince, amount * 0.7f * Math.Clamp((m.ArousalShown - 0.7f) / 0.3f, 0f, 1f));
         }
         // the reaction on top: up quick, held, eased off
+        var faceOn = MathF.Max(m.Show, m.In ? 0f : 1f) * (1f - m.KissHide) * MathF.Min(m.Strength, 1f);
+        if(m.Prev is { } prev) {
+            var left = PrevFade(m, now);
+            if(left <= 0f) m.Prev = null;
+            else Blend(prev, m.PrevWeight * left * faceOn);
+        }
         if(m.Flash is { } flash) {
-            var t = now - m.FlashAt;
-            var env = t < 0.1 ? t / 0.1 : t < 0.1 + m.FlashHold ? 1.0 : Math.Max(0.0, 1.0 - (t - 0.1 - m.FlashHold) / m.FlashFade);
-            if(env <= 0 && t > 0.1) m.Flash = null;
-            else Blend(flash, (float)(env * m.FlashPeak) * MathF.Max(m.Show, m.In ? 0f : 1f) * (1f - m.KissHide) * MathF.Min(m.Strength, 1f));
+            var env = FlashEnvelope(m, now);
+            if(env <= 0 && now - m.FlashAt > FlashRise) m.Flash = null;
+            else Blend(flash, env * m.FlashPeak * faceOn);
         }
         // a blink: shut and open again in a fifth of a second
         var b = now - m.BlinkAt;

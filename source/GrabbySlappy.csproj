@@ -5,7 +5,7 @@
 		<Authors>CandyApple</Authors>
 		<Product>Slappy &amp; Grabby</Product>
 		<Title>Slappy &amp; Grabby</Title>
-		<Version>0.1.1035</Version>
+		<Version>0.1.1190</Version>
 		<VersionComponents>3</VersionComponents>
 
 		<TargetFramework>net10.0-windows</TargetFramework>
@@ -34,6 +34,7 @@
 		<PackageReference Include="NAudio.WinMM" Version="2.2.1"/>
 		<PackageReference Include="NAudio.Wasapi" Version="2.2.1"/>
 		<PackageReference Include="NVorbis" Version="0.10.5"/>
+		<PackageReference Include="Buttplug" Version="5.0.1"/>
 		<Reference Include="Dalamud">
 			<HintPath>$(DalamudLibPath)Dalamud.dll</HintPath>
 			<Private>false</Private>
@@ -61,7 +62,8 @@
 	</ItemGroup>
 	<ItemGroup>
 		<EmbeddedResource Include="Sounds\*.wav" LogicalName="GrabbySlappy.Sounds.%(Filename).wav"/>
-		<EmbeddedResource Include="Sounds\*.ogg" LogicalName="GrabbySlappy.Sounds.%(Filename).ogg"/>
+		<EmbeddedResource Include="Sounds\*.ogg" Exclude="Sounds\heart*.ogg" LogicalName="GrabbySlappy.Sounds.%(Filename).ogg"/>
 		<EmbeddedResource Include="LeashFiles\*" LogicalName="GrabbySlappy.Leash.%(Filename)%(Extension)"/>
+		<EmbeddedResource Include="HeartUi\*.png" LogicalName="GrabbySlappy.Ui.%(Filename).png"/>
 	</ItemGroup>
 </Project>

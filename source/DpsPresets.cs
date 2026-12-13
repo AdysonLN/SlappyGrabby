@@ -27,9 +27,10 @@ public sealed partial class Plugin {
     private static readonly string[] DpsPresetFields = {
         "AutoAlign", "PlapOn", "PlapBoost", "PlapSound", "RoomEcho", "JiggleOn", "JiggleStrength", "JigglePartStyle", "ReactOn", "ReactStrength",
         "BellyDepthFrom", "BellyDepthTo", "MouthOpens", "MouthJaw", "ThroatOn", "ThroatStrength", "ThroatDepthFrom", "ThroatDepthTo",
-        "BjSucks", "BjGags", "BjVolume", "BjGagVolume", "BjSuckSound", "BjGagSound", "ButtholeOpens", "ButtholeStrength", "PussyOpens", "PussyStrength",
+        "BjSucks", "BjGags", "BjVolume", "BjGagVolume", "BjSuckSound", "BjGagSound", "ButtholeOpens", "ButtholeStrength", "PussyOpens", "PussyStrength", "PussyGapes", "ButtholeGapes", "BellyFills", "PenisSoftens", "PenisRests", "PenisPhysicsOn", "BallPhysics", "BallDroop", "BallDroopMost", "BallLower", "PenisStaysHard", "PenisSoftAfterCums", "BallsShrink", "PenisSwingUp", "PenisSwingDown",
         "FacesOn", "FaceStrength", "MoanOn", "MoanVoice", "MoanVoiceMale", "MoanGender", "MoanVolume", "MoanRate",
         "KnotOn", "KnotAtCm", "KnotGiveCm", "DangleParts", "DangleStrength", "HandStrokes", "DpsHoles",
+        "CumColor", "CumGlow", "CumThickness", "CumRopeThickMin", "CumRopeThickMax", "CumDistanceMin", "CumDistanceMax", "CumEyeClose", "CumDroplets", "CumAmount", "CumSpread", "DpsSpeed",
     };
     private static readonly JsonSerializerOptions DpsPresetJson = new() { IncludeFields = true };
 
@@ -41,19 +42,21 @@ public sealed partial class Plugin {
     private string DpsPresetSave() {
         var values = new Dictionary<string, object?>();
         foreach(var name in DpsPresetFields)
-            if(typeof(Settings).GetField(name, BindingFlags.Public | BindingFlags.Instance) is { } field) values[name] = field.GetValue(config);
+            if(typeof(Settings).GetField(name, BindingFlags.Public | BindingFlags.Instance) is { } field) values[name] = field.GetValue(EditingSettings);
         return JsonSerializer.Serialize(values, DpsPresetJson);
     }
 
     private void DpsPresetLoad(DpsPreset preset) {
+        var target = EditingSettings;   // (GPose: the actor picked's own - else yours)
         try {
             using var doc = JsonDocument.Parse(preset.Settings);
             foreach(var property in doc.RootElement.EnumerateObject()) {
                 if(Array.IndexOf(DpsPresetFields, property.Name) < 0) continue;
                 if(typeof(Settings).GetField(property.Name, BindingFlags.Public | BindingFlags.Instance) is not { } field) continue;
-                try { field.SetValue(config, property.Value.Deserialize(field.FieldType, DpsPresetJson)); } catch(Exception) { }
+                try { field.SetValue(target, property.Value.Deserialize(field.FieldType, DpsPresetJson)); } catch(Exception) { }
             }
         } catch(Exception ex) { Log.Warning($"[dps presets] {preset.Name} couldn't be read: {ex.Message}"); }
+        if(target != mainConfig && gposeEditing != 0) RebuildStyle(gposeEditing);
         // (in GPose: its pairs, found again by name among the actors here)
         if(Client.IsGPosing && preset.Pairs.Count > 0) {
             var actors = DpsPoseActors();
@@ -74,8 +77,9 @@ public sealed partial class Plugin {
 
     /// <summary>(The DPS window, above its dropdowns) pick a preset to load it, save the settings as one, delete one.</summary>
     internal bool DpsPresetsBar(float scale, float width = 220f, bool big = false) {
-        config.DpsPresets ??= new List<DpsPreset>();
-        var presets = config.DpsPresets;
+        // (yours - kept in your settings even while a GPose actor's are being edited)
+        mainConfig.DpsPresets ??= new List<DpsPreset>();
+        var presets = mainConfig.DpsPresets;
         if(dpsPresetPicked >= presets.Count) dpsPresetPicked = -1;
         var changed = false;
         ImGui.SetNextItemWidth(width * scale);

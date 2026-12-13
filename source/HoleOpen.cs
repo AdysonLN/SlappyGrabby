@@ -45,12 +45,24 @@ public sealed partial class Plugin {
         public float Inside;         // (how far in, as of the last bend - m)
         public float Girth = 1f;     // (how thick it is, against a usual one)
         public double Seen;
+        public bool WasIn, Filled;   // (in it as of the last we knew - come in, this time)
+        public float Used;           // (s it's been used, this time)
+        public double GapeAt = -1;   // (left open after: since when - -1 not)
+        public float GapeSize, GapeClose, GapeSeed;
     }
+    private const float GapeAfterUse = 120f;    // (s used: it stays open a while after)
+    private const float GapeFlutter = 8f;       // (s: open, clenching now and then - then it closes, slowly)
+    // (someone came - inside whatever they're in: it stays open after)
+    private readonly System.Collections.Concurrent.ConcurrentQueue<nint> holeCameIn = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint, int)> holeGapeTest = new();
+
+    /// <summary>/slappy test gape: your pussy (0) or butthole (1) left open as after being used.</summary>
+    internal void HoleGapeTest(int which) { if(SelfActor() is { } me) holeGapeTest.Enqueue((me.Address, which)); }
     private readonly Dictionary<(nint Actor, int Which), HoleState> holeStates = new();
     // (a skeleton: the hip bone's directions as the shapes have them, against its own - and how big)
     private readonly Dictionary<nint, (double[,] Turn, float Big)?> holeFits = new();
 
-    /// <summary>(From the shaft's bend) how far into a butthole (0) or pussy (1) it is now.</summary>
+    /// <summary>(From the shaft's bend) how far into a pussy (0) or butthole (1) it is now.</summary>
     private void HoleNote(nint on, int which, float inside, float weight, float girth) {
         if(which is not (0 or 1) || !float.IsFinite(inside)) return;
         if(!holeStates.TryGetValue((on, which), out var h)) {
@@ -65,9 +77,31 @@ public sealed partial class Plugin {
     }
 
     private (bool On, float Strength) HoleSettingsOf(nint actor, int which) {
-        if(SelfActor() is { } me && me.Address == actor) return which == 0 ? (config.PussyOpens, config.PussyStrength) : (config.ButtholeOpens, config.ButtholeStrength);
-        if(RemoteFor(actor)?.Holes is { } theirs) return which == 0 ? (theirs.PussyOn, theirs.Pussy) : (theirs.ButtOn, theirs.Butt);
+        if(MineFor(actor)) return which == 0 ? (config.PussyOpens, config.PussyStrength) : (config.ButtholeOpens, config.ButtholeStrength);
+        if(StyleFor(actor)?.Holes is { } theirs) return which == 0 ? (theirs.PussyOn, theirs.Pussy) : (theirs.ButtOn, theirs.Butt);
+        if(PairSentNone(actor)) return (false, 0f);
         return which == 0 ? (config.PussyOpens, config.PussyStrength) : (config.ButtholeOpens, config.ButtholeStrength);
+    }
+
+    /// <summary>Whether that hole of theirs stays open a while after (their own setting).</summary>
+    private bool HoleGapesOf(nint actor, int which) {
+        if(MineFor(actor)) return which == 0 ? config.PussyGapes : config.ButtholeGapes;
+        if(StyleFor(actor)?.Gapes is { } theirs) return which == 0 ? theirs.Pussy : theirs.Butt;
+        if(PairSentNone(actor)) return false;
+        return which == 0 ? config.PussyGapes : config.ButtholeGapes;
+    }
+
+    /// <summary>How open it's left, t s after it came out: open (clenching now and then), then closing slowly.</summary>
+    private static float GapeOpen(HoleState h, float t) {
+        if(t < 0f) return 0f;
+        if(t < GapeFlutter) {
+            // (clenches: a few, uneven, fading - each one a quick squeeze and let go)
+            var beat = MathF.Sin(t * (5.2f + 1.3f * MathF.Sin(t * 0.9f + h.GapeSeed)) + h.GapeSeed * 3f);
+            var squeeze = MathF.Pow(MathF.Max(beat, 0f), 6f) * (1f - t / GapeFlutter * 0.6f);
+            return h.GapeSize * (1f - 0.55f * squeeze);
+        }
+        var c = Math.Clamp((t - GapeFlutter) / MathF.Max(h.GapeClose, 1f), 0f, 1f);
+        return h.GapeSize * (1f - c * c * (3f - 2f * c)) * (1f - 0.1f * MathF.Pow(MathF.Max(MathF.Sin(t * 1.7f + h.GapeSeed), 0f), 8f) * (1f - c));
     }
 
     /// <summary>Whether yours is in someone's spot of that sort right now (0 pussy, 1 butthole, 2 mouth).</summary>
@@ -83,10 +117,49 @@ public sealed partial class Plugin {
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         var now = clock.Elapsed.TotalSeconds;
         List<(nint, int)>? gone = null;
+        // (someone came: the hole they're in now is filled - it'll stay open after)
+        // (/slappy test gape: yours left open as if it was just used - came in, pulled out)
+        while(holeGapeTest.TryDequeue(out var test)) {
+            if(!holeStates.TryGetValue(test, out var t)) {
+                if(holeStates.Count > 32) holeStates.Clear();
+                holeStates[test] = t = new HoleState();
+            }
+            t.WasIn = false; t.Want = 0f; t.Seen = now - 1;
+            t.Open = MathF.Max(t.Open, 0.9f);
+            t.GapeAt = now;
+            t.GapeSize = 0.6f;
+            t.GapeClose = 40f + random.NextSingle() * 20f;
+            t.GapeSeed = random.NextSingle() * 6.283f;
+        }
+        while(holeCameIn.TryDequeue(out var came))
+            foreach(var (from, on, which, _) in dpsNow)
+                if(from == came && which is 0 or 1 && holeStates.TryGetValue((on, which), out var filled) && now - filled.Seen < 1.0) filled.Filled = true;
         foreach(var (key, h) in holeStates) {
-            var want = now - h.Seen < 0.2 ? h.Want : 0f;
-            h.Open += (want - h.Open) * (1 - MathF.Exp(-dt * (want > h.Open ? 10f : 4f)));
-            if(want <= 0f && h.Open < 0.003f) { (gone ??= new()).Add(key); continue; }
+            var inUse = now - h.Seen < 0.2;
+            var want = inUse ? h.Want : 0f;
+            if(inUse) {
+                if(h.Want > 0.2f) { h.Used += dt; h.WasIn = true; h.GapeAt = -1; }
+            } else if(h.WasIn) {
+                // (just out: used long enough, or come in - it stays open a while)
+                h.WasIn = false;
+                if((h.Filled || h.Used >= GapeAfterUse) && HoleGapesOf(key.Actor, key.Which)) {
+                    h.GapeAt = now;
+                    h.GapeSize = Math.Clamp(0.45f + 0.15f * Math.Clamp((h.Girth - 1f) / 0.8f, 0f, 1f) + (h.Filled && h.Used >= GapeAfterUse ? 0.1f : 0f), 0.4f, 0.75f);
+                    h.GapeClose = 40f + random.NextSingle() * 20f;
+                    h.GapeSeed = random.NextSingle() * 6.283f;
+                    if(LoggingOn) Log.Debug($"[hole] {(key.Which == 0 ? "pussy" : "anus")} left open ({(h.Filled ? "came in" : "used")} {h.Used:0} s) - closes over {GapeFlutter + h.GapeClose:0} s");
+                    h.Used = 0f;
+                    h.Filled = false;
+                }
+            }
+            var gaping = false;
+            if(h.GapeAt >= 0) {
+                var g = GapeOpen(h, (float)(now - h.GapeAt));
+                if(now - h.GapeAt > GapeFlutter + h.GapeClose || !HoleGapesOf(key.Actor, key.Which)) h.GapeAt = -1;
+                else if(g > want) { want = g; gaping = true; }
+            }
+            h.Open += (want - h.Open) * (1 - MathF.Exp(-dt * (want > h.Open ? 10f : gaping ? 9f : 4f)));
+            if(!inUse && want <= 0f && h.Open < 0.003f) { (gone ??= new()).Add(key); continue; }
             if(!ObjectAlive(key.Actor)) { (gone ??= new()).Add(key); continue; }
             var (on, strength) = HoleSettingsOf(key.Actor, key.Which);
             if(!on || strength <= 0.001f || FarFromCamera(key.Actor)) continue;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Text;
 
@@ -16,6 +17,7 @@ public sealed partial class Plugin {
         public float MetalRough, Metalness = 1, Shine = 1, Glow;
         public Vector3 Leather;
         public float LeatherRough = 0.65f;
+        public Vector3 LeatherGlow;
 
         public LeashSkinLook Copy() => (LeashSkinLook)MemberwiseClone();
     }
@@ -51,7 +53,75 @@ public sealed partial class Plugin {
         if(HandlePart(id) is { } handle) look.Leather = new Vector3(MathF.Pow(handle.X, 2.2f), MathF.Pow(handle.Y, 2.2f), MathF.Pow(handle.Z, 2.2f));
         var phone = TypePart(id) == PhoneType || TypePart(id) == DpsPropType;
         if(phone) look.LeatherRough = 0.38f;   // (a phone case: a little shiny)
-        File.WriteAllBytes(file, BuildSkinMaterial(look, phone));
+        if(CumType(TypePart(id))) {
+            look.LeatherRough = 0.08f;   // (the drips: wet - very shiny - and glowing in their colour as set)
+            look.LeatherGlow = look.Leather * CumGlow * 2f;
+        }
+        File.WriteAllBytes(file, BuildSkinMaterial(look, phone, CumType(TypePart(id))));
+        return file;
+    }
+
+    internal const string DripNormalPath = "chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_drip_n.tex";
+    internal const byte DripAlpha = 170;
+    internal const string CumIdPath = "chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_cum_id.tex";
+
+    /// <summary>The cum's colour map: all of it the first pair of the colour table, cloudy between its two rows - the cum's
+    /// colour and a darker, thinner one (which the fade shows more through) - in soft blotches that tile.</summary>
+    private string WriteCumId() {
+        var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "cum_id_2.tex");
+        if(File.Exists(file)) return file;
+        const int size = 64;
+        using var stream = new MemoryStream();
+        var w = new BinaryWriter(stream);
+        w.Write(0x00800000u); w.Write(0x1450u);
+        w.Write((ushort)size); w.Write((ushort)size); w.Write((ushort)1);
+        w.Write((byte)1); w.Write((byte)1);
+        w.Write(0u); w.Write(0u); w.Write(0u);
+        w.Write(80u);
+        for(var i = 1; i < 13; i++) w.Write(0u);
+        // (waves of whole turns across it - so it tiles - a few sizes on top of each other, then pushed to blotches)
+        var random = new Random(7);
+        var waves = new List<(int Kx, int Ky, double Phase, double Weight)>();
+        foreach(var (k, weight) in new[] { (1, 1.0), (2, 0.7), (3, 0.4) })   // (big, soft - a milky cloudiness, not camouflage)
+            for(var n = 0; n < 3; n++) waves.Add((random.Next(-k, k + 1), random.Next(-k, k + 1) | 1, random.NextDouble() * Math.PI * 2, weight));
+        var total = waves.Sum(x => x.Weight);
+        for(var y = 0; y < size; y++)
+            for(var x = 0; x < size; x++) {
+                var v = 0.0;
+                foreach(var (kx, ky, phase, weight) in waves) v += weight * Math.Sin(2 * Math.PI * (kx * x + ky * y) / size + phase);
+                v = 0.5 + 0.5 * v / total * 1.8;
+                var cloud = Math.Clamp((v - 0.3) / 0.5, 0, 1);
+                cloud = cloud * cloud * (3 - 2 * cloud) * 0.75;
+                w.Write((byte)0);                            // (B)
+                w.Write((byte)Math.Round(cloud * 255));      // (G: between the pair's two rows)
+                w.Write((byte)0);                            // (R: the first pair)
+                w.Write((byte)255);
+            }
+        File.WriteAllBytes(file, stream.ToArray());
+        return file;
+    }   // (how much of a drip shows: 0 none, 255 solid)
+
+    /// <summary>The drips' normal map: flat, its alpha how see-through they are - a small uncompressed texture, written out.</summary>
+    private string WriteDripNormal() {
+        var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, $"drip_n_{DripAlpha}.tex");
+        if(File.Exists(file)) return file;
+        const int size = 8;
+        using var stream = new MemoryStream();
+        var w = new BinaryWriter(stream);
+        w.Write(0x00800000u);          // (a 2D texture)
+        w.Write(0x1450u);              // (B8G8R8A8)
+        w.Write((ushort)size); w.Write((ushort)size); w.Write((ushort)1);
+        w.Write((byte)1); w.Write((byte)1);   // (one mip, one layer)
+        w.Write(0u); w.Write(0u); w.Write(0u);
+        w.Write(80u);
+        for(var i = 1; i < 13; i++) w.Write(0u);
+        // (B, G, R, A: straight out - how solid in both the blue and the alpha, whichever the shader reads it from)
+        for(var i = 0; i < size * size; i++) { w.Write(DripAlpha); w.Write((byte)128); w.Write((byte)128); w.Write(DripAlpha); }
+        File.WriteAllBytes(file, stream.ToArray());
         return file;
     }
 
@@ -92,9 +162,10 @@ public sealed partial class Plugin {
         return r;
     }
 
-    internal static byte[] BuildSkinMaterial(LeashSkinLook look, bool phone = false) {
+    internal static byte[] BuildSkinMaterial(LeashSkinLook look, bool phone = false, bool seeThrough = false) {
         const string tex = "chara/monster/m8146/obj/body/b0001/texture/";
-        var textures = new[] { tex + "v01_m8146b0001_n.tex", tex + "v01_m8146b0001_m.tex", tex + "v01_m8146b0001_id.tex" };
+        // (see-through - the drips: a normal map of its own, its alpha how much shows; the material's transparency on)
+        var textures = new[] { seeThrough ? DripNormalPath : tex + "v01_m8146b0001_n.tex", tex + "v01_m8146b0001_m.tex", seeThrough ? CumIdPath : tex + "v01_m8146b0001_id.tex" };
         // the strings
         var strings = new MemoryStream();
         var textureOffsets = new List<ushort>();
@@ -105,7 +176,7 @@ public sealed partial class Plugin {
         var shaderOffset = (ushort)strings.Length; Add("character.shpk");
         while(strings.Length % 4 != 0) strings.WriteByte(0);
         // the colour table: 32 rows of 32 halves (+ an unused dye table)
-        var leather = SkinRow(look.Leather, Math.Clamp(look.LeatherRough, 0.02f, 1), 0, 1, Vector3.Zero);
+        var leather = SkinRow(look.Leather, Math.Clamp(look.LeatherRough, 0.02f, 1), 0, 1, look.LeatherGlow);
         var metal = SkinRow(look.Metal, Math.Clamp(look.MetalRough, 0.02f, 1), Math.Clamp(look.Metalness, 0, 1), Math.Max(look.Shine, 0), look.Metal * Math.Max(look.Glow, 0));
         // (pair 2, rows 4-5: the dark plastic - the retractable's case and its tape)
         var plastic = SkinRow(new Vector3(0.015f, 0.015f, 0.017f), 0.45f, 0, 1, Vector3.Zero);
@@ -115,7 +186,9 @@ public sealed partial class Plugin {
                            : SkinRow(new Vector3(0.30f, 0.16f, 0.065f), 0.85f, 0, 0.6f, Vector3.Zero);
         var table = new MemoryStream();
         var w = new BinaryWriter(table);
-        for(var row = 0; row < 32; row++) foreach(var f in row switch { 2 or 3 => metal, 4 or 5 => plastic, 6 or 7 => lining, _ => leather }) w.Write((Half)f);
+        // (the cum: its second row the thinner patches - darker, glowing less, so the fade shows more through them)
+        var thinner = SkinRow(look.Leather * 0.72f, Math.Clamp(look.LeatherRough, 0.02f, 1), 0, 0.9f, look.LeatherGlow * 0.7f);
+        for(var row = 0; row < 32; row++) foreach(var f in row switch { 1 when seeThrough => thinner, 2 or 3 => metal, 4 or 5 => plastic, 6 or 7 => lining, _ => leather }) w.Write((Half)f);
         w.Write(new byte[128]);
         var dataSet = table.ToArray();
         // the body after the header
@@ -129,11 +202,11 @@ public sealed partial class Plugin {
         b.Write(additional);
         b.Write(dataSet);
         b.Write((ushort)(SkinConstants.Length * 4)); b.Write((ushort)SkinKeys.Length); b.Write((ushort)SkinConstants.Length);
-        b.Write((ushort)SkinSamplers.Length); b.Write((ushort)13); b.Write((ushort)0);
+        b.Write((ushort)SkinSamplers.Length); b.Write((ushort)(seeThrough ? 13 | 0x10 : 13)); b.Write((ushort)0);
         foreach(var (key, value) in SkinKeys) { b.Write(key); b.Write(value); }
         for(var i = 0; i < SkinConstants.Length; i++) { b.Write(SkinConstants[i].Id); b.Write((ushort)(i * 4)); b.Write((ushort)4); }
         foreach(var (id, flags, texture) in SkinSamplers) { b.Write(id); b.Write(flags); b.Write(texture); b.Write((byte)0); b.Write((byte)0); b.Write((byte)0); }
-        foreach(var (_, value) in SkinConstants) b.Write(value);
+        foreach(var (id, value) in SkinConstants) b.Write(seeThrough && id == 0x29AC0223 ? 0f : value);   // (see-through: no alpha cut-off)
         var bodyBytes = body.ToArray();
         var file = new MemoryStream();
         var h = new BinaryWriter(file);

@@ -69,7 +69,28 @@ public sealed partial class Plugin {
         if(name.StartsWith("slap_", StringComparison.Ordinal)) return config.SoundSlaps;
         if(name.StartsWith("chain_", StringComparison.Ordinal) || name.StartsWith("clip_", StringComparison.Ordinal) || name.StartsWith("plug_", StringComparison.Ordinal)) return config.SoundLeash;
         if(name.StartsWith("kiss_", StringComparison.Ordinal)) return config.SoundKiss;
+        if(name.StartsWith("heart", StringComparison.Ordinal)) return true;   // (the climax heartbeat: its own setting)
         return config.SoundDps;
+    }
+
+    /// <summary>A DPS sound of this one's (their moan, the impact or the sucks on them) heard: other people's turned off
+    /// (Settings, Sound) - only those of the scene you're in: you, the ones in a DPS with you, the ones in a DPS with
+    /// them, and so on. GPose: all (only you pose those). (The bone update too: the arrays as they are now, read once.)</summary>
+    private bool DpsSoundHeard(nint owner) {
+        if(config.SoundDpsOthers || Client.IsGPosing) return true;
+        if(SelfActor() is not { } self) return false;
+        if(owner == self.Address) return true;
+        var dps = dpsNow;
+        var strokes = handStrokesNow;
+        var scene = new HashSet<nint> { self.Address };
+        // (from you out, one DPS at a time - till nobody more joins)
+        for(var grew = true; grew;) {
+            grew = false;
+            foreach(var (from, on, _, _) in dps) grew |= Joins(scene, from, on);
+            foreach(var (from, on, _, _) in strokes) grew |= Joins(scene, from, on);
+        }
+        return scene.Contains(owner);
+        static bool Joins(HashSet<nint> scene, nint a, nint b) => scene.Contains(a) ? scene.Add(b) : scene.Contains(b) && scene.Add(a);
     }
 
     /// <summary>One of several takes, at random (e.g. "chain_soft" -> chain_soft_1 .. _5).</summary>
@@ -80,6 +101,7 @@ public sealed partial class Plugin {
     private void UpdateSounds() {
         UpdateSoundReverb();
         SoundDeviceWatch();
+        UpdateSoundHush();
         while(soundQueue.TryDequeue(out var s)) {
             try { StartSound(s.Name, s.At, s.Volume, s.Offset, s.Fx, s.Voice); }
             catch(Exception ex) { soundBroken = true; Log.Error(ex, "Sound playback failed - sounds are off till the plugin's reloaded."); }
@@ -87,7 +109,7 @@ public sealed partial class Plugin {
     }
 
     private void StartSound(string name, Vector3? at, float volume, float offset, bool fx, bool voice) {
-        if(config.SoundsMutedTabbedOut && !GameInFront()) return;   // (tabbed out: not played at all - see WalkWithPair.cs)
+        if(voice ? soundHush.Voice : soundHush.Se) return;   // (tabbed out, and the game's quiet there too: not played at all)
         var clip = SoundClip(name);
         if(clip == null) return;
         EnsureSoundOut();
@@ -109,8 +131,30 @@ public sealed partial class Plugin {
         if(gain <= 0.001f) return;
         // (the room: duller and more reverb further off - the DPS impacts, or every sound)
         var (smooth, send) = fx || (config.SfxAll && config.RoomEcho) ? SoundRoom(heard) : (1f, 0f);
-        soundMixer!.AddMixerInput(new SoundVoice(clip, (int)(offset * SoundRate), gain, pan, smooth));
-        if(send > 0f && soundReverb is { } reverb && reverb.Wet > 0f) reverb.Input.AddMixerInput(new SoundSend(clip, (int)(offset * SoundRate), gain * send, smooth));
+        soundMixer!.AddMixerInput(new SoundVoice(clip, (int)(offset * SoundRate), gain, pan, soundHush, voice, smooth));
+        if(send > 0f && soundReverb is { } reverb && reverb.Wet > 0f) reverb.Input.AddMixerInput(new SoundSend(clip, (int)(offset * SoundRate), gain * send, smooth, soundHush, voice));
+    }
+
+    // ---- tabbed out: as the game's own sound does (System Configuration, Sound: play sounds while window is inactive)
+    private readonly SoundHush soundHush = new();
+
+    /// <summary>Which sounds are silent right now - read by the sounds already playing too (on the output's thread).</summary>
+    private sealed class SoundHush {
+        public volatile bool Se, Voice;
+    }
+
+    /// <summary>Every frame (UI): the game not in front, and it keeps its master or this kind of sound quiet when it isn't
+    /// (its own boxes, ticked: played in the background) - ours quiet too, the ones already playing as well.</summary>
+    private void UpdateSoundHush() {
+        if(GameInFront()) { soundHush.Se = soundHush.Voice = false; return; }
+        var master = GameSoundsAlways("IsSoundAlways");
+        soundHush.Se = !master || !GameSoundsAlways("IsSoundSeAlways");
+        soundHush.Voice = !master || !GameSoundsAlways("IsSoundVoiceAlways");
+    }
+
+    /// <summary>One of the game's "play while inactive" boxes ticked - yes if it can't be read.</summary>
+    private static bool GameSoundsAlways(string option) {
+        try { return !GameConfig.System.TryGet(option, out bool always) || always; } catch(Exception) { return true; }
     }
 
     /// <summary>The game's own loudness (master x sound effects - or x voice, for the moans; 0..1, and nothing if either's
@@ -124,6 +168,30 @@ public sealed partial class Plugin {
             if(GameConfig.System.TryGet(voice ? "IsSndVoice" : "IsSndSe", out bool partOff) && partOff) return 0;
             return Math.Clamp(v, 0, 1);
         } catch(Exception) { return 1; }
+    }
+
+    // (a game controller's own audio - a DualSense's speaker and haptics, an Xbox pad's headset jack: the game plays
+    // there too, but it's not where its sound is - never followed)
+    private static readonly string[] ControllerWords = { "wireless controller", "dualsense", "dualshock", "controller", "xbox", "gamepad", "haptic" };
+    private static System.Collections.Generic.HashSet<string>? controllerDevices;
+    private static DateTime controllerDevicesAt;
+
+    /// <summary>The output devices that are game controllers (by their names) - looked up again a minute on at most.</summary>
+    private static System.Collections.Generic.HashSet<string> ControllerSoundDevices() {
+        if(controllerDevices != null && (DateTime.UtcNow - controllerDevicesAt).TotalSeconds < 60) return controllerDevices;
+        var found = new System.Collections.Generic.HashSet<string>();
+        try {
+            using var devices = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+            foreach(var device in devices.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.DeviceState.Active)) {
+                try {
+                    var name = (device.FriendlyName + " " + device.DeviceFriendlyName).ToLowerInvariant();
+                    foreach(var word in ControllerWords) if(name.Contains(word)) { found.Add(device.ID); break; }
+                } catch(Exception) { }
+                finally { device.Dispose(); }
+            }
+        } catch(Exception) { }
+        controllerDevicesAt = DateTime.UtcNow;
+        return controllerDevices = found;
     }
 
     /// <summary>Every few seconds (off the game's thread): which output the game's own sound is on - our sounds go there
@@ -140,9 +208,12 @@ public sealed partial class Plugin {
         var current = soundDeviceId;
         System.Threading.Tasks.Task.Run(() => {
             try {
-                var wanted = FindGameSoundDevice(current);
+                var controllers = ControllerSoundDevices();
+                var wanted = FindGameSoundDevice(current, controllers);
                 soundDeviceWanted = wanted;
-                if(soundOut != null && current.Length > 0 && wanted.Length > 0 && wanted != current) {
+                // (playing on a controller already - an older build followed the game onto it: off it)
+                if(soundOut != null && current.Length > 0 && controllers.Contains(current)) soundOutStopped = true;
+                else if(soundOut != null && current.Length > 0 && wanted.Length > 0 && wanted != current) {
                     if(LoggingOn) Log.Debug($"[sound] the game's sound moved to another device - following it");
                     soundOutStopped = true;
                 }
@@ -268,12 +339,16 @@ public sealed partial class Plugin {
         private readonly float[] clip;
         private int at;
         private readonly float left, right, smooth;
+        private readonly SoundHush hush;
+        private readonly bool voice;
         private float low;
         public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(SoundRate, 2);
 
-        public SoundVoice(float[] clip, int start, float gain, float pan, float smooth = 1f) {
+        public SoundVoice(float[] clip, int start, float gain, float pan, SoundHush hush, bool voice, float smooth = 1f) {
             this.clip = clip;
             this.smooth = smooth;
+            this.hush = hush;
+            this.voice = voice;
             at = Math.Clamp(start, 0, clip.Length);
             // (equal power pan)
             var angle = (pan + 1) * MathF.PI / 4;
@@ -283,10 +358,12 @@ public sealed partial class Plugin {
 
         public int Read(float[] buffer, int offset, int count) {
             var frames = Math.Min(count / 2, clip.Length - at);
+            // (hushed: still running on, silent - back where it would be once it's heard again)
+            var on = (voice ? hush.Voice : hush.Se) ? 0f : 1f;
             for(var i = 0; i < frames; i++) {
                 var s = smooth >= 1f ? clip[at + i] : (low += (clip[at + i] - low) * smooth);
-                buffer[offset + i * 2] = s * left;
-                buffer[offset + i * 2 + 1] = s * right;
+                buffer[offset + i * 2] = s * left * on;
+                buffer[offset + i * 2 + 1] = s * right * on;
             }
             at += frames;
             return frames * 2;   // (0 once done: the mixer drops it)

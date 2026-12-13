@@ -130,9 +130,12 @@ public sealed partial class Plugin {
     /// <summary>(GPose) That giver's shaft into that receiver's spot - instead of wherever it went before.</summary>
     internal void DpsPoseAdd(nint giver, nint receiver, int hole) {
         if(giver == 0 || receiver == 0 || hole is < 0 or > 4 || (giver == receiver && !DpsHand(hole))) return;
+        // (put there again: not the other plugin's any more - its IPC add marks it again after this, Ipc.cs)
+        dpsPoseByIpc.Remove((giver, receiver));
         // (a giver's one shaft goes one place - but both of someone's hands may be on it at once)
         dpsPose.RemoveAll(p => p.Giver == giver && !(DpsHand(hole) && DpsHand(p.Hole) && p.Receiver == receiver && p.Hole != hole));
         if(dpsPose.Count < 16) dpsPose.Add((giver, receiver, hole));
+        DpsPoseByIpcPrune();
     }
 
     /// <summary>Whose spot that is: yours on your own character (and its GPose copy), a pair's as they've set theirs up,
@@ -230,7 +233,8 @@ public sealed partial class Plugin {
         // (a hand: on yourself too - nobody targeted, or yourself)
         if(DpsHand(which) && (Targets.Target == null || Targets.Target.Address == self.Address)) {
             if(myDps.FirstOrDefault(m => m.Target == self.Address && m.Hole == which) is { } own) { DpsStop(own, "stopped."); return; }
-            if(!DpsChain(self.Address, out _)) { Say("[Slappy & Grabby] your body has no shaft bones (it needs a body mod with them)."); return; }
+            // (no shaft, but a pussy: fingered - HandDps.cs)
+            if(!DpsChain(self.Address, out _) && Fingered(self.Address) != true) { Say("[Slappy & Grabby] your body has no shaft bones (it needs a body mod with them)."); return; }
             DpsBegin(self.Address, string.Empty, which, false);
             return;
         }
@@ -239,8 +243,9 @@ public sealed partial class Plugin {
         // (the same again with them: that one stops - the rest go on)
         if(myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && m.Bottom == bottom) is { } again) { DpsStop(again, "stopped."); return; }
         if(DrawnLalafell(who)) return;
-        if(!bottom && !DpsChain(self.Address, out _)) { Say("[Slappy & Grabby] your body has no shaft bones to bend (it needs a body mod with them) - /slappy bot is theirs into yours."); return; }
-        if(bottom && !DpsChain(who, out _)) { Say($"[Slappy & Grabby] {NameOf(who)}'s body has no shaft bones to bend - /slappy top is yours into theirs."); return; }
+        // (a hand on a woman with no shaft: fingering her - HandDps.cs)
+        if(!bottom && !DpsChain(self.Address, out _) && !(DpsHand(which) && Fingered(self.Address) == true)) { Say("[Slappy & Grabby] your body has no shaft bones to bend (it needs a body mod with them) - /slappy bot is theirs into yours."); return; }
+        if(bottom && !DpsChain(who, out _) && !(DpsHand(which) && Fingered(who) == true)) { Say($"[Slappy & Grabby] {NameOf(who)}'s body has no shaft bones to bend - /slappy top is yours into theirs."); return; }
         string ident;
         if(who == testClone && testClone != 0) ident = string.Empty;
         else {
@@ -260,6 +265,10 @@ public sealed partial class Plugin {
     /// <summary>The DPS itself, once you're lined up (or as you are).</summary>
     private void DpsBegin(nint who, string ident, int which, bool bottom) {
         var what = bottom ? $"{NameOf(who)}'s into your {DpsNames[which]}" : $"yours into {NameOf(who)}'s {DpsNames[which]}";
+        var me = Objects.LocalPlayer?.Address ?? 0;
+        // (a hand on a pussy: fingering)
+        var fingers = DpsHand(which) && FingeredInWords(bottom ? who : me);
+        if(fingers) what = bottom ? $"you finger {NameOf(who)} with your {DpsNames[which]}" : $"{NameOf(who)} fingers you with their {DpsNames[which]}";
         // (your one shaft: in one place - a new top ends the one before; one of yours taken by one at a time - a new
         // bottom in the same spot ends the one before)
         foreach(var old in myDps.ToArray()) {
@@ -269,7 +278,7 @@ public sealed partial class Plugin {
         }
         if(myDps.Count >= 6) DpsStop(myDps[0], string.Empty);
         myDps.Add(new MyDps { Target = who, To = ident, Hole = which, Bottom = bottom, AskedAt = clock.Elapsed.TotalSeconds });
-        if(who == (Objects.LocalPlayer?.Address ?? 0)) what = $"your own in your {DpsNames[which]}";
+        if(who == me) what = fingers ? $"you finger yourself with your {DpsNames[which]}" : $"your own in your {DpsNames[which]}";
         Say(ident.Length == 0 ? $"[Slappy & Grabby] DPS: {what}{(who == testClone ? " (your copy)" : string.Empty)}. /slappy stop ends it."
             : $"[Slappy & Grabby] DPS: {what} - they're asked first, unless they ticked DPS for you. /slappy stop ends it.");
         if(config.DpsAutoOpen) dpsWindow.IsOpen = true;
@@ -289,6 +298,13 @@ public sealed partial class Plugin {
         if(hole is < 0 or > 4 || hole == which || MyDpsOf(from, on, which) is not { } m) return;
         if(!m.Bottom && m.Target != testClone && (RemoteFor(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
             Say($"[Slappy & Grabby] {NameOf(m.Target)} has no {DpsNames[hole]} set up for DPS.");
+            return;
+        }
+        var me = Objects.LocalPlayer?.Address ?? 0;
+        // (from a hand on a pussy to a spot a shaft goes into: none to go in)
+        var giver = m.Bottom ? m.Target : me;
+        if(!DpsHand(hole) && hole != 2 && (!DpsChain(giver, out _) || PenisModeOf(giver) == PenisNone)) {
+            Say(giver == me ? "[Slappy & Grabby] your body has no penis showing to put in." : $"[Slappy & Grabby] {NameOf(giver)}'s body has no penis showing to put in.");
             return;
         }
         // (one of yours taken by one at a time: whoever was in that one already - out)
@@ -429,7 +445,11 @@ public sealed partial class Plugin {
                         else if(TheirHole(remote, hole) is { Set: true } into) active.Add((self.Address, remote.Owner, hole, into));
                         else continue;
                         if(d.Said.Add($"{hole}{(bottom ? 'b' : 't')}"))
-                            Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} has yours going into their {DpsNames[hole]}. /slappy stop ends it."
+                            // (a hand on a pussy: fingering - you, or them)
+                            if(DpsHand(hole) && FingeredInWords(bottom ? self.Address : remote.Owner))
+                                Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} is fingering you with their {DpsNames[hole]}. /slappy stop ends it."
+                                    : $"[Slappy & Grabby] DPS: you're fingering {NameOf(remote.Owner)} with your {DpsNames[hole]}. /slappy stop ends it.");
+                            else Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} has yours going into their {DpsNames[hole]}. /slappy stop ends it."
                                 : $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)}'s is going into your {DpsNames[hole]}. /slappy stop ends it.");
                         continue;
                     }
@@ -450,6 +470,7 @@ public sealed partial class Plugin {
                 if(DrawnLalafell(giver) || DrawnLalafell(receiver)) continue;
                 active.Add((giver, receiver, spot, DpsHoleFor(receiver, spot)));
             }
+        DpsPoseByIpcPrune();   // (whatever's left GPose's list - gone, taken off, cleared: no longer the other plugin's)
         // (the same one twice - both sides started it: once)
         dpsNow = active.Distinct().ToArray();
         DpsWindowFollow(self.Address);
@@ -490,7 +511,10 @@ public sealed partial class Plugin {
         ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
         ImGui.SameLine(0, 4);
         var spotName = DpsNames[Math.Clamp(dpsAskingHole, 0, DpsNames.Length - 1)];
-        ImGui.TextUnformatted(dpsAskingBottom ? $"wants yours in their {spotName} (DPS)." : $"wants to put theirs in your {spotName} (DPS).");
+        // (a hand on a pussy: fingering - you, or them)
+        if(DpsHand(dpsAskingHole) && FingeredInWords(dpsAskingBottom ? (SelfActor()?.Address ?? 0) : remote.Owner))
+            ImGui.TextUnformatted(dpsAskingBottom ? $"wants to finger you with their {spotName} (DPS)." : $"wants you to finger them with your {spotName} (DPS).");
+        else ImGui.TextUnformatted(dpsAskingBottom ? $"wants yours in their {spotName} (DPS)." : $"wants to put theirs in your {spotName} (DPS).");
         ImGui.Spacing();
         var width = 120 * UiScale;
         var row = width * 3 + ImGui.GetStyle().ItemSpacing.X * 2;

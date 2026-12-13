@@ -59,10 +59,10 @@ public sealed partial class Plugin {
         m.Seen = clock.Elapsed.TotalSeconds;
     }
 
-    private bool MouthOpensFor(nint actor) => SelfActor() is { } me && me.Address == actor ? config.MouthOpens : RemoteFor(actor)?.MouthOpens ?? config.MouthOpens;
+    private bool MouthOpensFor(nint actor) => MineFor(actor) ? config.MouthOpens : StyleFor(actor)?.MouthOpens ?? (!PairSentNone(actor) && config.MouthOpens);
     private float ThroatFor(nint actor) {
-        if(SelfActor() is { } me && me.Address == actor) return config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f;
-        return RemoteFor(actor) is { Throat: { } theirs } ? theirs : config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f;
+        if(MineFor(actor)) return config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f;
+        return StyleFor(actor) is { Throat: { } theirs } ? theirs : !PairSentNone(actor) && config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f;
     }
 
     internal const float ThroatDeepest = 0.4f;
@@ -71,13 +71,13 @@ public sealed partial class Plugin {
     internal bool ReceivingMouth() => SelfActor() is { } me && dpsNow.Any(a => a.On == me.Address && a.Which == 2);   // (m: as deep as the throat's depth settings go)
 
     private (float From, float To) ThroatDepthsFor(nint actor) {
-        var (from, to) = SelfActor() is { } me && me.Address == actor ? (config.ThroatDepthFrom, config.ThroatDepthTo) : RemoteFor(actor)?.ThroatDepth ?? (config.ThroatDepthFrom, config.ThroatDepthTo);
+        var (from, to) = MineFor(actor) ? (config.ThroatDepthFrom, config.ThroatDepthTo) : StyleFor(actor)?.ThroatDepth ?? (config.ThroatDepthFrom, config.ThroatDepthTo);
         from = Math.Clamp(from, 0f, ThroatDeepest);
         return (from, MathF.Max(Math.Clamp(to, 0f, ThroatDeepest), from + 0.01f));
     }
 
     private (bool Sucks, bool Gags, float Volume, int Suck, int Gag, float GagVolume) BjSettingsOf(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? (config.BjSucks, config.BjGags, config.BjVolume, config.BjSuckSound, config.BjGagSound, config.BjGagVolume) : RemoteFor(actor)?.Bj ?? (false, false, 0f, 0, 0, 0f);
+        MineFor(actor) ? (config.BjSucks, config.BjGags, config.BjVolume, config.BjSuckSound, config.BjGagSound, config.BjGagVolume) : StyleFor(actor)?.Bj ?? (false, false, 0f, 0, 0, 0f);
 
     // (the mouth's sounds to pick from - the first: picked by each stroke, as fast as it comes and the voice's sort)
     internal static readonly string[] BjSuckNames = { "Match the stroke", "Succ", "Wet Suck", "Suck", "Male Gag Suck #1", "Male Gag Suck #2" };
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
             var (sucks, gags, suckVolume, suckPick, gagPick, gagVolume) = BjSettingsOf(s.On);
             sucks &= suckVolume > 0.001f;
             gags &= gagVolume > 0.001f;
-            if(!sucks && !gags) continue;
+            if((!sucks && !gags) || !DpsSoundHeard(s.On)) continue;
             if(mouthSounds.TryGetValue(s.On, out var was) && now < was.BusyUntil) continue;
             var deep = s.Inside >= ThroatDepthsFor(s.On).From;
             var gag = gags && deep && (!sucks || random.NextDouble() < 0.75);
@@ -134,7 +134,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private float MouthJawFor(nint actor) => SelfActor() is { } me && me.Address == actor ? config.MouthJaw : RemoteFor(actor)?.MouthJaw ?? config.MouthJaw;
+    private float MouthJawFor(nint actor) => MineFor(actor) ? config.MouthJaw : StyleFor(actor)?.MouthJaw ?? config.MouthJaw;
 
     /// <summary>(Render, after the shafts are bent.) Each mouth with something in it - or just out - posed.</summary>
     private unsafe void ApplyMouths() {

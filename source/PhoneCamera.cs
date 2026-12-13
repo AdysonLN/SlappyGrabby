@@ -73,6 +73,8 @@ public sealed partial class Plugin {
             var pivot = (Vector3)obj->Position + Vector3.Transform(phonePivotLocal, turn) + phonePivotShift;
             // (back camera: what it orbits is out in front, the way it looks now - so it sits on the phone, looking away from you)
             if(phoneCameraMode == 1 && CameraOrbit(out var way, out _)) pivot -= way * phoneBackZoom;
+            // (selfie, aimed: moved so the camera's still on the lens - out the way the phone's held - looking along its own way)
+            if(phoneCameraMode == 0 && SelfieAimed && myBodyYawKnown && CameraOrbit(out var selfieWay, out _)) pivot += (SelfieHoldWorld(selfieWay) - selfieWay) * phoneSelfieZoom;
             pivot.Y -= phoneLift;
             if(float.IsFinite(pivot.X) && float.IsFinite(pivot.Y) && float.IsFinite(pivot.Z)) { *position = pivot; phoneSentY = pivot.Y; }
         } catch(Exception ex) {
@@ -160,9 +162,12 @@ public sealed partial class Plugin {
             var right = Vector3.Cross(toward, up);
             phonePivotLocal = Local(myFaceAt);
             phonePivotShift = (up * config.PhoneCamUp + right * (config.PhoneCamSide + raceNudge.X) * MyPhoneMirror) * scale + sitShift;
-            // (as far out as the phone is on the arm's reach, along the camera's line from your face)
-            var along = myArmKnown ? RayToBall(myFaceAt, GameCameraWay, myShoulderAt, myArmReach) : SelfieReach * scale;
-            HoldPhoneCamera(Math.Clamp(along - config.PhoneCamToward * scale, 0.08f, 3f));
+            // (as far out as the phone is on the arm's reach, along the camera's line from your face - aimed: along the way
+            // the phone's held, the camera turned off it)
+            var holdWay = SelfieAimed && myBodyYawKnown ? SelfieHoldWorld(GameCameraWay) : GameCameraWay;
+            var along = myArmKnown ? RayToBall(myFaceAt, holdWay, myShoulderAt, myArmReach) : SelfieReach * scale;
+            phoneSelfieZoom = Math.Clamp(along - config.PhoneCamToward * scale, 0.08f, 3f);
+            HoldPhoneCamera(phoneSelfieZoom);
         } else {
             // the selfie camera turned round: out in front of your face (tipped the way you look), looking away from you. It
             // orbits a point out in front of it (the detour puts that the way it looks this frame), so turning the camera

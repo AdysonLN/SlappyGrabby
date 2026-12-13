@@ -50,10 +50,13 @@ public sealed partial class Plugin {
             if(me == 0 || (from != me && on != me)) continue;
             if(!now.Add((from, on))) continue;
             if(dpsWereOn.Contains((from, on))) continue;
-            if(lineUp == null && config.AutoAlign) {
+            // (a GPose pair another plugin put there - IPC: its timing is that plugin's, not started over here)
+            if(lineUp == null && config.AutoAlign && !dpsPoseByIpc.Contains((from, on))) {
                 // (you and everyone in a DPS with you started over together - nobody else's)
-                animSyncs.Enqueue((me, 0));
+                // (you in a pair the other plugin put there too: your timing is its, so only the new partner starts over)
+                if(!dpsPoseByIpc.Any(k => k.Giver == me || k.Receiver == me)) animSyncs.Enqueue((me, 0));
                 foreach(var (a, b, _, _) in dpsNow) {
+                    if(dpsPoseByIpc.Contains((a, b))) continue;   // (nor the other plugin's partners)
                     if(a == me && b != me) animSyncs.Enqueue((b, 0));
                     else if(b == me && a != me) animSyncs.Enqueue((a, 0));
                 }
@@ -127,6 +130,8 @@ public sealed partial class Plugin {
         // (what would bend the shaft or the spot meanwhile: off - the DPS that'd be ended anyway)
         foreach(var old in myDps.ToArray())
             if((!bottom && !old.Bottom) || (bottom && old.Bottom && old.Hole == which) || old.Target == who) DpsStop(old, string.Empty);
+        // (yours going in: hard at once - it's lined up by its hard shape)
+        if(!bottom && me != 0) softSnapHard.Enqueue(SelfActor()?.Address ?? me);
         lineUp = new LineUpJob { Partner = who, Ident = ident, Which = which, Bottom = bottom, Started = clock.Elapsed.TotalSeconds, ReadyFrame = renderFrame + LineUpSettleFrames };
         Say($"[Slappy & Grabby] lining you up with {NameOf(who)}...");
     }

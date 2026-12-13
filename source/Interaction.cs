@@ -110,6 +110,7 @@ public sealed partial class Plugin {
         var group = CapturingKey == 0 && ComboDown(config.GroupKey);
         var grabOn = ComboDown(config.Key);
         var kissKey = CapturingKey == 0 && config.KissKey != 0 && ComboDown(config.KissKey);
+        KissKeyPress(kissKey);
         var held = config.Enabled && renderHook != null && renderHook.IsEnabled && CapturingKey == 0 &&
             Client.IsLoggedIn && (grabOn || group || kissKey) && !(SelfLalafell && kissKey) &&
             !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !Client.IsPvP &&   // never in combat / PvP
@@ -637,6 +638,7 @@ public sealed partial class Plugin {
     private void RemoteSlapHit(RemotePlayer remote, HandHold hold) {
         if(!ObjectAlive(hold.Actor) || !TargetFor(hold.Actor, hold.Zone, out var t)) return;
         if(Objects.LocalPlayer is { } slapped && slapped.Address == hold.Actor) Count(ref config.StatSlapsTaken);
+        ToyHitNote(ToyHit.Slap, hold.Slapper, hold.Actor, config.Strength * HandSlapBoost);   // (your toy: if it's you slapped)
         var spring = SpringFor(BodyFor(hold.Actor), hold.Zone);
         var into = t.SlapWay != Vector3.Zero ? t.SlapWay
             : ToModel(SafeNormal(t.Centre - (ActorAt(hold.Slapper) + Vector3.UnitY * 1.2f), -Vector3.Transform(t.Outward, t.RootRotation)), t);
@@ -668,6 +670,7 @@ public sealed partial class Plugin {
 
     private void SlapBoth(Target t, Target both, double now, float boost = 1f) {
         Count(ref config.StatSlapsGiven);
+        ToyHitNote(ToyHit.Slap, SelfActor()?.Address ?? 0, t.Actor, config.Strength * boost);
         foreach(var one in new[] { t, both }) {
             GrabRules.Slap(SpringFor(BodyFor(one.Actor), one.Zone), SlapInto(one), one.Outward, one.SpinAxis, one.Size, Strength * boost, random);
             if(config.ShowCircles) slapRings.Add((one.Screen, one.Pixels, now));
@@ -678,6 +681,7 @@ public sealed partial class Plugin {
     /// <summary>A slap: into the body from the camera's side (the cheek next to it feels it too, a bit).</summary>
     private void SlapOne(Target t, double now, float boost = 1f) {
         Count(ref config.StatSlapsGiven);
+        ToyHitNote(ToyHit.Slap, SelfActor()?.Address ?? 0, t.Actor, config.Strength * boost);
         var spring = SpringFor(BodyFor(t.Actor), t.Zone);
         var into = SlapInto(t);
         if(spring.Zone.Chains != null) { spring.BendDir = t.Outward; spring.BendUp = t.BodyUp; }   // its limits for the swing

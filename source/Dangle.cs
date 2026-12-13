@@ -265,9 +265,13 @@ public sealed partial class Plugin {
         if(!config.Enabled) { runs.Clear(); return; }
         var now = clock.Elapsed.TotalSeconds;
         var only = penis ? LoosePenis : LooseAll & ~LoosePenis;
-        if(SelfActor() is { } self) DangleOne(self.Address, Client.IsPvP ? 0 : config.DangleParts & only, DangleStrengths(config), now, runs);
+        if(SelfActor() is { } self && MineFor(self.Address)) DangleOne(self.Address, Client.IsPvP ? 0 : config.DangleParts & only, DangleStrengths(config), now, runs);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && (remote.Dangle & only) != 0 && ObjectAlive(remote.Owner)) DangleOne(remote.Owner, remote.Dangle & only, remote.DangleStrength, now, runs);
+        // (GPose: actors with their own settings - their dangling as they're set)
+        if(Client.IsGPosing && !Client.IsPvP)
+            foreach(var style in gposeStyles.Values)
+                if(style.Owner != 0 && (style.Dangle & only) != 0 && ObjectAlive(style.Owner)) DangleOne(style.Owner, style.Dangle & only, style.DangleStrength, now, runs);
         // (on the NPCs nearby too, as you have it set - and the actors in a cutscene: the nearest few to the camera)
         if(config.DangleNpcs && !Client.IsPvP && (config.DangleParts & only) != 0) {
             var cutscene = InCutscene && !Client.IsGPosing;

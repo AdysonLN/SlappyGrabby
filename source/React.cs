@@ -82,8 +82,8 @@ public sealed partial class Plugin {
     private static float ReactSetting(Settings config) => config.ReactOn ? Math.Clamp(config.ReactStrength, 0f, 3f) : 0f;
 
     private float ReactSettingOf(nint actor) {
-        if(SelfActor() is { } me && me.Address == actor) return ReactSetting(config);
-        return RemoteFor(actor)?.React ?? ReactSetting(config);
+        if(MineFor(actor)) return ReactSetting(config);
+        return StyleFor(actor)?.React ?? ReactSetting(config);
     }
 
     private static void ReceiveReact(RemotePlayer remote, JsonElement d) =>

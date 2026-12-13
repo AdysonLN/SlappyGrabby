@@ -24,7 +24,6 @@ public sealed partial class Plugin {
         ("PlayerSync", "PlayerSync.GetHandledAddresses"),
     };
 
-    private readonly HashSet<nint> autoHandled = new();          // the characters around you some sync plugin syncs
     private readonly HashSet<string> autoPairUids = new();       // auto pairs now (the server says)
     private readonly List<string> autoFound = new();             // which sync plugins answered
     private readonly Dictionary<string, (nint Address, string Name)> autoNearby = new();   // synced around you: hash -> who
@@ -77,7 +76,10 @@ public sealed partial class Plugin {
                 }
             autoHandledFound = found;
             autoFoundNow = names;
-        } catch(Exception ex) { Log.Warning($"[auto] asking the sync plugins failed ({ex.Message})"); }
+        } catch(Exception ex) {
+            autoHandledFound = new();
+            Log.Warning($"[auto] asking the sync plugins failed ({ex.Message})");
+        }
     }
 
     /// <summary>Every couple of seconds: who the other sync plugins sync around you - sent to the server (their hashes).</summary>
@@ -85,7 +87,6 @@ public sealed partial class Plugin {
         if(sync == null || syncUid.Length == 0) return;
         if((DateTime.UtcNow - autoAskedAt).TotalSeconds < 2) return;
         autoAskedAt = DateTime.UtcNow;
-        autoHandled.Clear();
         autoFound.Clear();
         var fresh = new HashSet<nint>();
         if(config.AutoPair) {
@@ -108,7 +109,6 @@ public sealed partial class Plugin {
                 if(fresh.Contains(obj.Address)) autoSeen[obj.Address] = (ident, seenNow);
                 else if(autoSeen.TryGetValue(obj.Address, out var seen) && (seen.Ident != ident || (seenNow - seen.At).TotalSeconds > AutoKeepSeconds)) autoSeen.Remove(obj.Address);
                 if(!autoSeen.ContainsKey(obj.Address)) continue;
-                autoHandled.Add(obj.Address);
                 if(idents.Count >= 100) continue;
                 autoNearby[ident] = (obj.Address, pc.Name.TextValue);
                 if(!paused.Contains(ident)) idents.Add(ident);   // (paused: not this way either)
@@ -124,25 +124,39 @@ public sealed partial class Plugin {
     }
 
     private void ReceiveAutoPairs(JsonElement root) {
+        var next = new HashSet<string>(StringComparer.Ordinal);
+        if(config.AutoPair && syncUid.Length > 0 && root.TryGetProperty("uids", out var uids) && uids.ValueKind == JsonValueKind.Array)
+            foreach(var u in uids.EnumerateArray()) {
+                if(u.ValueKind != JsonValueKind.String || u.GetString() is not { } uid || !ValidSyncUid(uid) || uid == syncUid) continue;
+                if(!config.SyncPairs.Any(p => p.Uid == uid)) next.Add(uid);
+            }
+        // Each roster replaces the last. Revoke before handling the next queued message.
+        foreach(var uid in autoPairUids)
+            if(!next.Contains(uid) && !config.SyncPairs.Any(p => p.Uid == uid)) ForgetPeer(uid);
         autoPairUids.Clear();
-        if(root.TryGetProperty("uids", out var uids) && uids.ValueKind == JsonValueKind.Array)
-            foreach(var u in uids.EnumerateArray())
-                if(u.ValueKind == JsonValueKind.String && u.GetString() is { Length: 10 } uid) {
-                    autoPairUids.Add(uid);
-                    Peer(uid).Online = true;
-                }
+        autoPairUids.UnionWith(next);
         Log.Warning($"[auto] {autoPairUids.Count} auto pair(s) now");
     }
 
-    /// <summary>Only an auto pair (not in your pairs list).</summary>
-    private bool AutoOnly(string uid) => autoPairUids.Contains(uid) && !config.SyncPairs.Any(p => p.Uid == uid);
+    private bool AutoOnly(string uid) => SenderAccess(uid) == PairAccess.Auto;
 
-    /// <summary>An auto pair's character counts only if a sync plugin of yours really syncs it right now (not just
-    /// anyone saying they're them).</summary>
-    private bool AutoCharacterOk(string uid, nint owner) => !AutoOnly(uid) || autoHandled.Contains(owner);
+    // The redraw grace period is for discovery only. Permission needs the latest local IPC result.
+    private bool IsLocalAutoPair(string ident, nint actor) {
+        if(actor == 0 || !autoHandledFound.Contains(actor) || !autoNearby.TryGetValue(ident, out var near) ||
+           near.Address != actor) return false;
+        foreach(var pref in config.AutoPairPrefs)
+            if(pref.Paused && pref.Ident == ident) return false;
+        return true;
+    }
 
     private void SayAutoOff() {
+        foreach(var uid in autoPairUids)
+            if(!config.SyncPairs.Any(p => p.Uid == uid)) ForgetPeer(uid);
         autoPairUids.Clear();
+        autoNearby.Clear();
+        autoSeen.Clear();
+        autoHandledFound = new();
+        autoQueriedAt = default;
         autoSent = string.Empty;
         autoAskedAt = default;
     }
@@ -279,6 +293,10 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(IconButton("pause", paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause)) {
                 AutoPrefMake(ident, name).Paused = !paused;
+                if(!paused) {
+                    foreach(var uid in autoPairUids)
+                        if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == ident) ForgetPeer(uid);
+                }
                 changed = true;
                 autoAskedAt = default;   // (the server told straight away)
             }

@@ -230,7 +230,7 @@ public sealed partial class Plugin {
         // (and a right click there swaps the phone's hand - not over the plugin's own windows, nor with the grab keys
         // held: that's a grab with your right hand)
         var rightClicks = System.Threading.Interlocked.Exchange(ref phoneRightClicks, 0);
-        if(rightClicks > 0 && phoneUp && phoneCam == 0 && !ImGui.GetIO().WantCaptureMouse && !ComboDown(config.Key) && !ComboDown(config.GroupKey)) {
+        if(rightClicks > 0 && phoneUp && phoneCam == 0 && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !ComboDown(config.Key) && !ComboDown(config.GroupKey)) {
             config.PhoneRightHand = !config.PhoneRightHand;
             Save();
         }
@@ -374,6 +374,40 @@ public sealed partial class Plugin {
         return new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
     }
 
+    // aiming the selfie (the aim key held): the phone stays where it's held, only its view turns - down over your body,
+    // off to a side. Let go: the view kept that far off, the phone goes round as before. A tap: the view swings back onto
+    // your face, the phone staying where it is
+    private volatile bool selfieAiming;
+    private float selfieAimYaw, selfieAimPitch;           // (the view turned off the phone's way out from your face - radians, the body's frame)
+    private float selfieAimHoldYaw, selfieAimHoldPitch;   // (aiming: the way the phone's held - frozen)
+    private DateTime selfieAimPressedAt, selfieAimReturnAt;
+    private float selfieAimYawAtPress, selfieAimPitchAtPress;
+    private bool selfieAimReturning;                      // (tapped: the view swinging back onto your face, the phone still held where it was)
+    private bool selfieAimKeyWas, selfieAimOtherKey;      // (the key last frame - only a press starts aiming; another key down meanwhile: not a tap)
+    private volatile float phoneSelfieZoom;               // (the selfie camera's distance out from what it orbits)
+    private const float SelfieAimMost = 80f * MathF.PI / 180, CameraPitchMost = 89f * MathF.PI / 180;
+    private bool SelfieAimed => selfieAiming || selfieAimYaw != 0 || selfieAimPitch != 0;
+
+    private static Vector3 FromYawPitch(float yaw, float pitch) {
+        pitch = Math.Clamp(pitch, -CameraPitchMost, CameraPitchMost);
+        return new(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
+    }
+
+    /// <summary>The way out from your face the phone's held (body frame), for the camera's way round you (body frame): that
+    /// way less the aim, kept where an arm reaches - aiming: where it was when the key went down.</summary>
+    private Vector3 SelfieHoldWay(Vector3 cameraWay) {
+        if(selfieAiming) return FromYawPitch(selfieAimHoldYaw, selfieAimHoldPitch);
+        if(selfieAimYaw == 0 && selfieAimPitch == 0) return KeptInReach(cameraWay);   // (no aim: as it always was)
+        var way = SafeNormal(cameraWay, Vector3.UnitZ);
+        return KeptInReach(FromYawPitch(MathF.Atan2(way.X, way.Z) - selfieAimYaw, MathF.Asin(Math.Clamp(way.Y, -1, 1)) - selfieAimPitch));
+    }
+
+    /// <summary>(World) the same: the game camera's way round you -> the way the phone's held.</summary>
+    private Vector3 SelfieHoldWorld(Vector3 cameraWay) {
+        var bodyTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, myBodyYaw);
+        return Vector3.Transform(SelfieHoldWay(Vector3.Transform(cameraWay, Quaternion.Inverse(bodyTurn))), bodyTurn);
+    }
+
     // the selfie camera turns with your body (you turning, a dance spinning you): the body's turn since last frame is put
     // on the game camera's own turn - it stays where it was round you, the phone with it. Which way round the game's turn
     // goes is learned from your own turning of it (its turn vs where it went), till then the usual way
@@ -384,22 +418,75 @@ public sealed partial class Plugin {
     private unsafe Vector3 SelfieUi(GameObjectStruct* me, Quaternion toModel, bool still, float dt) {
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
         var camera = manager != null ? manager->GetActiveCamera() : null;
+        phoneAimClaim = config.PhoneAimKey;   // (in Selfie: the aim key's own - the other keys on it off)
+        var aimDown = config.PhoneAimKey != 0 && CapturingKey == 0 && ComboDown(config.PhoneAimKey);
         if(!selfieStarted) {
             selfieStarted = true; selfieFar = 1; selfieTurnStarted = false;
+            selfieAiming = selfieAimReturning = false; selfieAimYaw = selfieAimPitch = 0;   // (each selfie starts on your face)
+            selfieAimKeyWas = aimDown;   // (the key already held as it opens - Shift for something else: not a press)
             if(camera != null) {
                 selfieVMinWas = camera->DirVMin; selfieVMaxWas = camera->DirVMax; selfieLimitCamera = (nint)camera;
                 selfieUpSet = -selfieVMinWas; selfieDownSet = selfieVMaxWas;   // (nothing of ours on it yet)
             }
         }
+        // the aim key: pressed - the phone's way out frozen where it's held now; let go - the view kept as turned (a quick
+        // tap, the view not turned: the view swings back onto your face, the phone where it is)
+        var aimPressed = aimDown && !selfieAimKeyWas;
+        selfieAimKeyWas = aimDown;
+        if(aimPressed && selfieAimReturning) {
+            // (pressed again while it swings back: aiming on from there, the phone still where it was held)
+            selfieAimReturning = false;
+            selfieAimPressedAt = DateTime.UtcNow;
+            selfieAimYawAtPress = selfieAimYaw; selfieAimPitchAtPress = selfieAimPitch;
+            selfieAimOtherKey = false;
+        } else if(aimPressed && !selfieAiming && myBodyYawKnown && CameraOrbit(out var aimWay, out _)) {
+            var bodyWay = Vector3.Transform(aimWay, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -myBodyYaw));
+            var hold = SelfieHoldWay(bodyWay);   // (while not aiming yet: the way it's held now)
+            selfieAimHoldYaw = MathF.Atan2(hold.X, hold.Z);
+            selfieAimHoldPitch = MathF.Asin(Math.Clamp(hold.Y, -1, 1));
+            selfieAimPressedAt = DateTime.UtcNow;
+            // (the aim as it is from here on - the camera's way less the hold: a hold kept in reach doesn't read as a turn)
+            selfieAimYawAtPress = WrapAngle(MathF.Atan2(bodyWay.X, bodyWay.Z) - selfieAimHoldYaw);
+            selfieAimPitchAtPress = MathF.Asin(Math.Clamp(bodyWay.Y, -1, 1)) - selfieAimHoldPitch;
+            selfieAimOtherKey = false;
+            selfieAiming = true;
+        } else if(aimDown && selfieAiming && !selfieAimReturning && !selfieAimOtherKey) {
+            // (another key pressed with it - Shift + 1 on a hotbar: letting go isn't a tap)
+            var ownKey = SplitCombo(config.PhoneAimKey).Key;
+            foreach(var key in Keys.GetValidVirtualKeys())
+                if(key != ownKey && ModFlag(key) == 0 && !MouseKey(key) && Keys[key]) { selfieAimOtherKey = true; break; }
+        } else if(!aimDown && selfieAiming && !selfieAimReturning) {
+            var tap = !selfieAimOtherKey && (DateTime.UtcNow - selfieAimPressedAt).TotalSeconds < 0.3 &&
+                MathF.Abs(WrapAngle(selfieAimYaw - selfieAimYawAtPress)) < 0.02f && MathF.Abs(selfieAimPitch - selfieAimPitchAtPress) < 0.02f;
+            if(!tap || MathF.Abs(selfieAimYaw) < 0.01f && MathF.Abs(selfieAimPitch) < 0.01f) {
+                // (let go - or tapped already on your face: as the return ends, less than that is none)
+                selfieAiming = false;
+                if(tap) selfieAimYaw = selfieAimPitch = 0;
+            } else {
+                // tapped: the phone kept where it's held, the camera turned back by the aim (DirV is minus the height turn) -
+                // it ends once the camera's there (below)
+                selfieAimReturning = true;
+                selfieAimReturnAt = DateTime.UtcNow;
+                if(camera != null) {
+                    var back = WrapAngle(cameraTurnSign * -selfieAimYaw);
+                    camera->DirH = WrapAngle(camera->DirH + back);
+                    lastDirH = WrapAngle(lastDirH + back);   // (not your turn: nothing learnt from it)
+                    camera->DirV = Math.Clamp(camera->DirV + selfieAimPitch, camera->DirVMin, camera->DirVMax);
+                }
+            }
+        }
         // up / down: the camera's own limits (its height turn: less is higher up) - so far above your face, so far below
+        // (aiming: so far either side of the way it's held; aimed: the usual, turned by the aim)
         if(camera != null && (nint)camera == selfieLimitCamera) {
             // (changed by something else meanwhile - a camera profile: that's what's put back after)
             if(camera->DirVMin != -selfieUpSet) selfieVMinWas = camera->DirVMin;
             if(camera->DirVMax != selfieDownSet) selfieVMaxWas = camera->DirVMax;
-            camera->DirVMin = -SelfieMostUp;
-            camera->DirVMax = SelfieMostDown;
+            var most = selfieAiming ? selfieAimHoldPitch + SelfieAimMost : SelfieMostUp + selfieAimPitch;
+            var least = selfieAiming ? selfieAimHoldPitch - SelfieAimMost : -SelfieMostDown + selfieAimPitch;
+            camera->DirVMin = -Math.Clamp(most, -CameraPitchMost, CameraPitchMost);
+            camera->DirVMax = -Math.Clamp(least, -CameraPitchMost, CameraPitchMost);
             selfieUpSet = -camera->DirVMin; selfieDownSet = camera->DirVMax;
-            camera->DirV = Math.Clamp(camera->DirV, -SelfieMostUp, SelfieMostDown);
+            camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);
         }
         var io = ImGui.GetIO();
         // (the wheel zooms the phone's view now - HoldPhoneCamera - not the arm)
@@ -420,17 +507,41 @@ public sealed partial class Plugin {
                 if(MathF.Abs(bodyTurned) > 1e-5f && MathF.Abs(bodyTurned) < 1.5f) camera->DirH = WrapAngle(camera->DirH + cameraTurnSign * bodyTurned);
                 // left / right: kept so far round each side of your face (from the way your body faces)
                 var round = WrapAngle(orbitYaw + bodyTurned - myBodyYaw);
-                // (+: round to your left - the phone hand's side; in the right hand: the limits swapped too)
-                var kept = config.PhoneRightHand ? Math.Clamp(round, -SelfieMostLeft, SelfieMostRight) : Math.Clamp(round, -SelfieMostRight, SelfieMostLeft);
-                if(kept != round) camera->DirH = WrapAngle(camera->DirH + cameraTurnSign * (kept - round));
+                if(!SelfieAimed) {
+                    // (+: round to your left - the phone hand's side; in the right hand: the limits swapped too)
+                    var kept = config.PhoneRightHand ? Math.Clamp(round, -SelfieMostLeft, SelfieMostRight) : Math.Clamp(round, -SelfieMostRight, SelfieMostLeft);
+                    if(kept != round) camera->DirH = WrapAngle(camera->DirH + cameraTurnSign * (kept - round));
+                } else {
+                    // (aiming: so far either side of the way it's held; aimed: the usual, turned by the aim - kept from their
+                    // middle, so a limit past half a turn doesn't wrap the wrong way)
+                    var (lo, hi) = selfieAiming ? (selfieAimHoldYaw - SelfieAimMost, selfieAimHoldYaw + SelfieAimMost)
+                        : config.PhoneRightHand ? (-SelfieMostLeft + selfieAimYaw, SelfieMostRight + selfieAimYaw) : (-SelfieMostRight + selfieAimYaw, SelfieMostLeft + selfieAimYaw);
+                    var middle = (lo + hi) / 2;
+                    var rel = WrapAngle(round - middle);
+                    var relKept = Math.Clamp(rel, lo - middle, hi - middle);
+                    if(relKept != rel) camera->DirH = WrapAngle(camera->DirH + cameraTurnSign * (relKept - rel));
+                }
+            }
+            // (aiming: the view's turn off the way the phone's held - from the camera as it is, as the camera's hook and the
+            // arm read it: let go, nothing jumps. Kept to the stops - read before this frame's clamp, it can be a little past)
+            if(selfieAiming) {
+                selfieAimYaw = Math.Clamp(WrapAngle(orbitYaw - myBodyYaw - selfieAimHoldYaw), -SelfieAimMost, SelfieAimMost);
+                selfieAimPitch = Math.Clamp(MathF.Asin(Math.Clamp(worldWay.Y, -1, 1)) - selfieAimHoldPitch,
+                    MathF.Max(-SelfieAimMost, -CameraPitchMost - selfieAimHoldPitch), MathF.Min(SelfieAimMost, CameraPitchMost - selfieAimHoldPitch));
             }
             lastBodyYaw = myBodyYaw;
             lastDirH = camera->DirH;
             lastOrbitYaw = orbitYaw;
             selfieTurnStarted = true;
         }
+        // (tapped: done once the camera's back on your face - or after half a second, whatever it got to: within a couple of
+        // degrees that's on your face, further off it's kept as an aim - nothing jumps)
+        if(selfieAimReturning && (MathF.Abs(selfieAimYaw) < 0.01f && MathF.Abs(selfieAimPitch) < 0.01f || (DateTime.UtcNow - selfieAimReturnAt).TotalSeconds >= 0.5)) {
+            selfieAiming = selfieAimReturning = false;
+            if(MathF.Abs(selfieAimYaw) < 2f * MathF.PI / 180 && MathF.Abs(selfieAimPitch) < 2f * MathF.PI / 180) selfieAimYaw = selfieAimPitch = 0;
+        }
         var way = SafeNormal(Vector3.Transform(GameCameraWay, toModel), Vector3.UnitZ);
-        var held = KeptInReach(way);
+        var held = SelfieHoldWay(way);
         return myArmKnown ? myLiveOffset : SelfieHold + held * SelfieReachAt(held);
     }
 
@@ -439,6 +550,7 @@ public sealed partial class Plugin {
 
     private unsafe void EndSelfieCamera() {
         RestoreLookAtLift();
+        phoneAimClaim = 0;
         if(!selfieStarted) return;
         selfieStarted = false;
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
@@ -690,7 +802,7 @@ public sealed partial class Plugin {
             var holdAt = Body(SelfieHold);
             if(phoneCam == 0) {
                 var way = Vector3.Transform(SafeNormal(Vector3.Transform(GameCameraWay, Quaternion.Inverse(rootTurn)), Vector3.UnitZ), Quaternion.Inverse(yawHeading));
-                var kept = Body(KeptInReach(way));
+                var kept = Body(SelfieHoldWay(way));
                 // (the phone goes round as an arm does - round the shoulder, the arm stretched as set - and the camera on
                 // it looks back at your face: so it's put where the camera's line out from your face meets the arm's reach)
                 var faceAt = head + holdAt;
@@ -1087,6 +1199,8 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
             }
             Mode("Selfie", 0);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The camera on the phone, looking at you - turn the camera to move the phone round your face." +
+                (config.PhoneAimKey != 0 ? $"\nHold {ComboLabel(config.PhoneAimKey)} and turn: the phone stays put, only its view turns (down over your body). Tap it: back on your face." : ""));
             Mode("Back", 1);
             Mode("Me", 2);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("The camera back to normal - see yourself holding the phone.");

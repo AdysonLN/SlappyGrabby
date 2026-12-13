@@ -15,8 +15,8 @@ public sealed partial class Plugin {
 
     /// <summary>Whose impact sound: the one being entered's - yours on you, a pair's as they sent it, anyone else's yours.</summary>
     private (bool On, int Sound, float Boost, bool Echo) PlapSettingsOf(nint receiver) {
-        if(SelfActor() is { } me && me.Address == receiver) return (config.PlapOn, config.PlapSound, config.PlapBoost, config.RoomEcho);
-        return RemoteFor(receiver)?.Plap ?? (config.PlapOn, config.PlapSound, config.PlapBoost, config.RoomEcho);
+        if(MineFor(receiver)) return (config.PlapOn, config.PlapSound, config.PlapBoost, config.RoomEcho);
+        return StyleFor(receiver)?.Plap ?? (config.PlapOn, config.PlapSound, config.PlapBoost, config.RoomEcho);
     }
 
     private string PlapState() => !config.DpsOn || SelfLalafell ? string.Empty :
@@ -44,7 +44,7 @@ public sealed partial class Plugin {
     /// <summary>An impact's sound, as loud as the two came together (a take other than the last one).</summary>
     private void PlayPlap(nint receiver, Vector3 at, float speed) {
         var (on, sound, boost, echo) = PlapSettingsOf(receiver);
-        if(!on) return;
+        if(!on || !DpsSoundHeard(receiver)) return;
         var pick = Math.Clamp(sound, 0, PlapFamilies.Length - 1);
         var family = PlapFamilies[pick];
         var takes = PlapTakes(family);

@@ -222,15 +222,17 @@ public sealed partial class Plugin {
         public GposeWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - GPose###GrabbySlappyGpose", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         }
 
+        private nint dpsActorSeen = -1;   // (the actor picked when the DPS tab last showed theirs)
+
         protected override void DrawBody() {
-            if(!Client.IsGPosing) { ImGui.TextDisabled("Only in GPose."); return; }
+            if(!Client.IsGPosing) { ImGui.TextDisabled("Only in GPose."); dpsActorSeen = -1; return; }
             // which actor: picked here, they're your GPose target (who grabs and kisses)
             var current = Targets.GPoseTarget is ICharacter t && t.ObjectIndex >= 200 ? t : null;
             ImGui.SetNextItemWidth(240 * UiScale);
-            if(ImGui.BeginCombo("Actor##gposeactor", current != null ? plugin.NameOf(current.Address) : "-")) {
+            if(ImGui.BeginCombo("Actor##gposeactor", current != null ? plugin.GposeActorName(current.Address) : "-")) {
                 foreach(var obj in Objects) {
                     if(obj.ObjectIndex < 200 || obj is not ICharacter) continue;
-                    var label = $"{plugin.NameOf(obj.Address)}##gposeactor{obj.ObjectIndex}";
+                    var label = $"{plugin.GposeActorName(obj.Address)}##gposeactor{obj.ObjectIndex}";
                     if(ImGui.Selectable(label, current != null && current.Address == obj.Address)) {
                         try { Targets.GPoseTarget = obj; } catch(Exception) { }
                     }
@@ -241,7 +243,11 @@ public sealed partial class Plugin {
             if(ImGui.BeginTabItem("Grab & Kiss")) { GrabKiss(); ImGui.EndTabItem(); }
             if(ImGui.BeginTabItem("DPS")) {
                 // (the DPS settings - the target buttons left out in GPose - and who gives / receives here)
-                if(plugin.optionsWindow.Dps(plugin.config)) plugin.Save();   // (who gives / receives at its end)
+                // (the actor picked above: its own settings - you, or nobody picked: yours. GPose's only, all of it)
+                var picked = current?.Address ?? 0;
+                if(picked != dpsActorSeen) { dpsActorSeen = picked; plugin.GposeEditActor(picked); }   // (picked another: theirs shown)
+                ImGui.TextDisabled(plugin.gposeEditing == 0 ? "Your settings (GPose only - put back when it ends)" : $"{plugin.GposeActorName(plugin.gposeEditing)}'s own settings (GPose only)");
+                if(plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.Dps(c))) plugin.Save();   // (who gives / receives at its end)
                 ImGui.EndTabItem();
             }
             ImGui.EndTabBar();

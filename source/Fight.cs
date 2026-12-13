@@ -172,7 +172,7 @@ public sealed partial class Plugin {
         if(!config.SyncEnabled || sync == null || syncUid.Length == 0) { why = "you aren't connected to sync (the settings' Sync section)."; return null; }
         var online = 0;
         foreach(var (uid, peer) in syncPeers) {
-            if(!peer.Online) continue;
+            if(!TryGetAuthorizedOwner(uid, out _)) continue;
             online++;
             if(peer.Ident == ident) return uid;
         }

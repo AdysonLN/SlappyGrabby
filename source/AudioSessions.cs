@@ -69,7 +69,7 @@ public sealed partial class Plugin {
     /// Ours counts too, on the device we play on - so another device with sound of this process going is where the game
     /// went; none: where we are already (or, nothing open yet, the Windows default). Its id, or empty: the default.
     /// Throws (caught by the one asking) only if the devices can't be read at all.</summary>
-    private static string FindGameSoundDevice(string ours) {
+    private static string FindGameSoundDevice(string ours, System.Collections.Generic.HashSet<string> skip) {
         var pid = (uint)Environment.ProcessId;
         object? made = null;
         IDeviceCollection? devices = null;
@@ -89,6 +89,8 @@ public sealed partial class Plugin {
                 try {
                     if(devices.Item(d, out device) != 0 || device == null) continue;
                     if(device.GetId(out var id) != 0 || string.IsNullOrEmpty(id)) continue;
+                    // (a controller's own speaker / haptics - the DualSense's: the game plays its rumble there, not its sound)
+                    if(skip.Contains(id)) continue;
                     var iid = IidSessionManager2;
                     if(device.Activate(ref iid, ClsctxAll, 0, out managerObject) != 0 || managerObject is not ISessionManager2 manager) continue;
                     if(manager.GetSessionEnumerator(out sessions) != 0 || sessions == null) continue;

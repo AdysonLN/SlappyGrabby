@@ -45,7 +45,12 @@ public sealed partial class Plugin {
         if(last == null) { Say("[Slappy & Grabby] put a hand where the clothes should come off first."); return; }
         var who = PairOfCopy(last.Actor) is var real and not 0 ? real : last.Actor;
         if(!UndressSlotOf(last, out var slot)) return;
-        if(who == self.Address) { TakeOff(slot, "you"); return; }
+        if(who == self.Address) {
+            if(partialSelf is { Done: false }) { Say("[Slappy & Grabby] still finding the piece under your hand - a moment."); return; }
+            partialSelf = StartPartial(slot, last);   // (partial undressing: the piece under the hand looked up first - PartialUndress.cs)
+            if(partialSelf == null) TakeOff(slot, "you");
+            return;
+        }
         if(RemoteFor(who) is not { } pair || IdentOf(who) is not { Length: > 0 } ident) {
             Say("[Slappy & Grabby] only yourself and your pairs can be undressed.");
             return;
@@ -208,7 +213,8 @@ public sealed partial class Plugin {
     /// <summary>/slappy redress: what you wore before the first piece came off, back on.</summary>
     private void RedressCommand() {
         if(Objects.LocalPlayer is not { } self) return;
-        if(dressedState == null) { Say("[Slappy & Grabby] nothing was taken off - nothing to put back."); return; }
+        var partsBack = PutPartsBack();   // (partial undressing: our mod options back)
+        if(dressedState == null) { Say(partsBack ? "[Slappy & Grabby] dressed again." : "[Slappy & Grabby] nothing was taken off - nothing to put back."); return; }
         try {
             // (flags: once + equipment only - your looks aren't touched)
             var result = Interface.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState").InvokeFunc(dressedState, (int)self.ObjectIndex, 0u, 0x01UL | 0x02UL);
@@ -238,7 +244,7 @@ public sealed partial class Plugin {
         var isNew = remote.UndressCount >= 0 && count > remote.UndressCount;
         remote.UndressCount = count;   // (the first heard: only remembered - what was asked before you met isn't asked now)
         if(!isNew || !(UndressSlotKnown(slot) || slot == UndressRedress) || to.Length == 0 || to != MyIdent()) return;
-        if(slot == UndressRedress && dressedState == null) return;   // (nothing was taken off)
+        if(slot == UndressRedress && dressedState == null && partialSwitches.Count == 0) return;   // (nothing was taken off)
         if(!config.Enabled || SelfLalafell || Client.IsPvP) return;
         if((DateTime.UtcNow - remote.UndressAskedAt).TotalSeconds < 1) return;   // (not a stream of them)
         remote.UndressAskedAt = DateTime.UtcNow;
@@ -247,6 +253,7 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame: a pair's ask waiting - answered by their tick / "once", or the prompt.</summary>
     private void UpdateUndressConsent() {
+        UpdatePartialUndress();
         if(Objects.LocalPlayer is not { } self) { undressAsking = null; return; }
         var now = DateTime.UtcNow;
         foreach(var remote in remotes.Values) {
@@ -254,18 +261,23 @@ public sealed partial class Plugin {
             // (over: they went, their hand's off you, or it's been a while)
             var handOnMe = remote.UndressWanted == UndressRedress;   // (dressing again: no hand needed)
             foreach(var h in remote.Hands) if(h is { Releasing: false } && h.Actor == self.Address) handOnMe = true;
+            handOnMe |= PartialAgreed(remote);   // (partial undressing: agreed to, its piece still being looked up)
             if(remote.Owner == 0 || !handOnMe || (now - remote.UndressAskedAt).TotalSeconds > 30) {
                 if(undressAsking is { } was && was.Uid == remote.Uid) undressAsking = null;
                 remote.UndressWanted = 0;
                 continue;
             }
             if(undressDenied.TryGetValue(remote.Uid, out var until) && until > now) { remote.UndressWanted = 0; continue; }
+            if(PartialWaiting(remote, self.Address)) {   // (partial undressing: which piece their hand is on, looked up first - their earlier ask's prompt gone meanwhile)
+                if(undressAsking is { } shown && shown.Uid == remote.Uid) undressAsking = null;
+                continue;
+            }
             if(UndressWhitelisted(remote.Uid) || undressOnce.Remove(remote.Uid)) {
                 var slot = remote.UndressWanted;
                 remote.UndressWanted = 0;
                 if(undressAsking is { } done && done.Uid == remote.Uid) undressAsking = null;
                 if(slot == UndressRedress) RedressCommand();
-                else TakeOff(slot, NameOf(remote.Owner));
+                else if(!TakePartOff(remote, NameOf(remote.Owner))) TakeOff(slot, NameOf(remote.Owner));
                 continue;
             }
             undressAsking ??= (remote.Uid, remote.UndressWanted);
@@ -298,6 +310,7 @@ public sealed partial class Plugin {
         ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
         ImGui.SameLine(0, 4);
         ImGui.TextUnformatted(asking.Slot == UndressRedress ? "wants to put your clothes back on (what you wore before they came off)."
+            : PartialFor(remote) is { } part ? $"wants to take off PART OF your {UndressName(part.Slot)} (your mod's options - /slappy redress puts it back)."
             : $"wants to take off your {UndressName(asking.Slot)} (Glamourer - /slappy redress puts it back).");
         ImGui.Spacing();
         var width = 120 * UiScale;

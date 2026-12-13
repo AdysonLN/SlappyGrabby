@@ -551,7 +551,7 @@ public sealed partial class Plugin {
             else if(!config.SyncEnabled) { status = "off"; colour = Muted; }
             else {
                 plugin.KeepOnlineCount();
-                var state = plugin.sync?.Status ?? "Waiting for your character";
+                var state = plugin.SyncStatus;
                 var connected = state == "Connected";
                 status = connected ? $"Connected  ·  {plugin.onlineText}" : state;
                 colour = connected ? Good : Wait;
@@ -589,7 +589,7 @@ public sealed partial class Plugin {
                 var changed = key switch {
                     5 => KeyRow(5, "Keybind", ref config.HoldHandsKey, true, false, ref none, "Your target: their hand taken - again: let go."),
                     13 => KeyRow(13, "Keybind", ref config.CarryKey, true, false, ref none, "Your target: picked up - or put down."),
-                    15 => KeyRow(15, "Keybind", ref config.LipKissKey, true, false, ref none, "Hold it: you kiss your target on the lips."),
+                    15 => KeyRow(15, "Keybind", ref config.LipKissKey, true, false, ref none, config.LipKissToggle ? "Press it: you kiss your target on the lips - again: the kiss ends." : "Hold it: you kiss your target on the lips."),
                     16 => KeyRow(16, "Keybind", ref config.HugKey, true, false, ref none, "Your arms round your target - again: let go."),
                     14 => KeyRow(14, "Keybind", ref config.LeashKey, true, false, ref none, "The leash menu."),
                     _ => false,
@@ -620,7 +620,9 @@ public sealed partial class Plugin {
                 any = true;
                 var zone = ZoneDef.All[h.Zone];
                 var who = plugin.NameOf(h.Actor);
-                var what = h.Leash ? $"on {who}'s leash" : zone.Kind == ZoneKind.Hand ? $"holding {who}'s hand" : $"on {who}'s {zone.Name.ToLowerInvariant()}";
+                // (fingering: her vagina - there's no penis there)
+                var part = h.Finger ? "vagina" : zone.Name.ToLowerInvariant();
+                var what = h.Leash ? $"on {who}'s leash" : zone.Kind == ZoneKind.Hand ? $"holding {who}'s hand" : $"on {who}'s {part}";
                 if(NowRow(zone.Kind == ZoneKind.Hand ? FontAwesomeIcon.HandHoldingHeart : FontAwesomeIcon.HandPaper, h.Side == 0 ? "Left hand" : "Right hand", what, null, $"hand{h.Side}"))
                     plugin.EndHandFromUi(h.Side);
             }
@@ -958,8 +960,8 @@ public sealed partial class Plugin {
                 ImGui.EndTable();
             }
             if(Group("Body", "##keysbody")) {
-                    changed |= KeyRow(8, "Kiss", ref config.KissKey, true, false, ref none, "Hold it and hold the left mouse button on someone's skin: your lips go there (on their mouth: a kiss on the lips).\nThe middle button slides them; the hand lock keeps them there. Kissing mode on or not.");
-                    changed |= KeyRow(15, "Target lip kiss", ref config.LipKissKey, true, false, ref none, "Hold it: you kiss your target on the lips - no click (nobody targeted: whoever's nearest). Let go: the kiss ends.\nKissing mode on or not.");
+                    changed |= KeyRow(8, "Kiss", ref config.KissKey, true, true, ref config.KissToggle, "Hold it and hold the left mouse button on someone's skin: your lips go there (on their mouth: a kiss on the lips).\nThe middle button slides them; the hand lock keeps them there. Kissing mode on or not.\nToggle: the kiss stays after you let go of the mouse - press the key again to end it.");
+                    changed |= KeyRow(15, "Target lip kiss", ref config.LipKissKey, true, true, ref config.LipKissToggle, "Hold it: you kiss your target on the lips - no click (nobody targeted: whoever's nearest). Let go: the kiss ends.\nToggle: press once to kiss, again to end it. Kissing mode on or not.");
                     changed |= KeyRow(16, "Hug", ref config.HugKey, true, false, ref none, "Your arms round your target, from wherever you stand by them. Press again: let go.  (/slappy hug)");
                     changed |= KeyRow(9, "Crouch", ref config.CrouchKey, true, false, ref none, "Hold it and turn the mouse wheel: down you go, a notch at a time - and back up.");
                     changed |= KeyRow(7, "Undress", ref config.UndressKey, true, false, ref none, "With a hand on someone: what they wear where your last-placed hand is comes off\n(head, top, gloves, legs, shoes) - through Glamourer; what it becomes is in the cog's Undress tab. A pair is asked first, and it's their game that does it.\nYourself: at once. /slappy redress puts everything back.");
@@ -969,6 +971,14 @@ public sealed partial class Plugin {
                     changed |= KeyRow(5, "Hold hands", ref config.HoldHandsKey, true, false, ref none, "Your target (within 5 m): their hand taken. On someone whose hand you hold: let go.\nCarrying a leash: clips it on them instead.");
                     changed |= KeyRow(13, "Carry", ref config.CarryKey, true, false, ref none, "Your target: picked up - or put down.");
                     changed |= KeyRow(14, "Leash", ref config.LeashKey, true, false, ref none, "The leash menu.");
+                ImGui.EndTable();
+            }
+            if(Group("Phone", "##keysphone")) {
+                    changed |= KeyRow(18, "Aim (Selfie)", ref config.PhoneAimKey, true, false, ref none, "Selfie: hold it and turn the camera - the phone stays where it's held and only its view turns\n(tip it down to look over your body). Let go: the view stays turned. A quick tap: back on your face.");
+                ImGui.EndTable();
+            }
+            if(Group("Toys", "##keystoys")) {
+                    changed |= KeyRow(17, "Stop all toys", ref config.ToysStopKey, true, false, ref none, "Every toy stops at once, and toys are turned off (the cog's Toys tab).\nWorks whatever job, HUD layout or weapon the other keys are kept to - but not while you're typing in a text box (chat too).\nThe Stop button in the Toys tab and /slappy toys stop always work.");
                 ImGui.EndTable();
             }
             return changed;
@@ -1020,7 +1030,9 @@ public sealed partial class Plugin {
             ImGui.TableNextColumn();
             // held down only while held, or pressed once on / once off
             if(hasMode && ImGui.Button((toggle ? "Toggle" : "Hold") + $"###Mode{which}", new Vector2(-1, 0))) { toggle = !toggle; changed = true; }
-            if(hasMode && ImGui.IsItemHovered()) ImGui.SetTooltip("Hold: on while the key's held. Toggle: press once on, once off. Click to switch.");
+            if(hasMode && ImGui.IsItemHovered()) ImGui.SetTooltip(which == 8
+                ? "Hold: the kiss ends as you let go of the mouse. Toggle: it stays - press the key again to end it. Click to switch."
+                : "Hold: on while the key's held. Toggle: press once on, once off. Click to switch.");
             ImGui.TableNextColumn();
             if(clearable && key != 0 && ImGui.SmallButton($"Clear##clear{which}")) { key = 0; changed = true; }
             // (the ones that can't be unset: back to what they start as)
@@ -1057,6 +1069,8 @@ public sealed partial class Plugin {
             else if(which == 13) config.CarryKey = combo;
             else if(which == 14) config.LeashKey = combo;
             else if(which == 16) config.HugKey = combo;
+            else if(which == 17) config.ToysStopKey = combo;
+            else if(which == 18) config.PhoneAimKey = combo;
             else config.Key = combo;
             plugin.Save();
         }
@@ -1241,15 +1255,19 @@ public sealed partial class Plugin {
             if(SelfActor() is { } me) {
                 foreach(var (from, on, which, _) in plugin.dpsNow) {
                     if(from != me.Address && on != me.Address) continue;
-                    var giving = from == me.Address;
-                    var who = from == on ? "You, on yourself" : giving ? $"You  →  {plugin.NameOf(on)}" : $"{plugin.NameOf(from)}  →  You";
+                    // (fingering her: the hand's the one giving, she's taking - the other way round from a shaft)
+                    var fingers = DpsHand(which) && plugin.FingeringNow(from, on, which);
+                    var giving = fingers ? on == me.Address : from == me.Address;
+                    var other = giving ? (fingers ? from : on) : (fingers ? on : from);
+                    var who = from == on ? "You, on yourself" : giving ? $"You  →  {plugin.NameOf(other)}" : $"{plugin.NameOf(other)}  →  You";
                     Action<int>? sw = plugin.CanSwitchDps(from, on, which) ? hole => plugin.SwitchDps(from, on, which, hole) : null;
                     var (f, o, w) = (from, on, which);
                     if(DpsHand(which)) {
                         var hand = which - DpsLeftHand;
                         var speed = on == me.Address ? (config.HandStrokes is { Length: 2 } strokes ? strokes[hand].Speed : 0f)
                             : plugin.RemoteFor(on)?.Hands[hand] is { Stroking: true } held ? held.StrokeSpeed : 0f;
-                        rows.Add((who, giving ? Amber : DpsPink, which, sw, speed > 0 ? $"{speed:0} / min" : "stroking", null, () => plugin.DpsEnd(f, o, w)));
+                        // (fingering her, not stroking: said so)
+                        rows.Add((who, giving ? Amber : DpsPink, which, sw, fingers ? (speed > 0 ? $"fingering {speed:0} / min" : "fingering") : speed > 0 ? $"{speed:0} / min" : "stroking", null, () => plugin.DpsEnd(f, o, w)));
                     } else rows.Add((who, giving ? Amber : DpsPink, which, sw, null, plugin.DpsInsideNow(from, on, which) ?? 0f, () => plugin.DpsEnd(f, o, w)));
                 }
                 if(plugin.dpsPropOn && plugin.dpsPropShown is >= 0 and <= 2 and var propAt)
@@ -1372,6 +1390,13 @@ public sealed partial class Plugin {
                 }
                 var spotRows = (5 + across - 1) / across;
                 ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
+                // (how fast you and your partner go - right-click: back to 100%)
+                ImGui.SetNextItemWidth(width - ImGui.CalcTextSize("Speed").X - ImGui.GetStyle().ItemInnerSpacing.X);
+                var speedPercent = (int)MathF.Round(Math.Clamp(config.DpsSpeed, 0f, 2f) * 100f);
+                if(ImGui.SliderInt("Speed##dpsspeed", ref speedPercent, 0, 200, "%d%%")) { config.DpsSpeed = Math.Clamp(speedPercent / 100f, 0f, 2f); changed = true; }
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.DpsSpeed = 1f; changed = true; }
+                Tip("How fast you and your partner go (right-click: 100%)");
+                ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
             } else {
                 DpsSectionLabel("GPOSE");
                 plugin.optionsWindow.DpsPose();
@@ -1424,6 +1449,8 @@ public sealed partial class Plugin {
                     Tip(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
                     ImGui.SetCursorScreenPos(new Vector2(left, MathF.Max(presetEnd.Y, rowAt.Y + pillHeight + 4 * Scale)));
                 }
+                // (GPose: whose settings the dropdowns below show - yours, or an actor's own)
+                plugin.DrawGposeProfilePicker(Scale);
                 // (the sections: thin dropdowns, each lit while in use - scrolling in whatever height the window has left)
                 var rest = MathF.Max(ImGui.GetContentRegionAvail().Y, 60 * Scale);
                 var sectionsTop = ImGui.GetCursorPosY();
@@ -1436,7 +1463,7 @@ public sealed partial class Plugin {
                         changed |= plugin.optionsWindow.DpsToySettings(config);
                         ImGui.Unindent();
                     }
-                    changed |= plugin.optionsWindow.DpsSections(config);
+                    changed |= plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.DpsSections(c));
                     ImGui.PopItemWidth();
                     DpsHeaderStyle(false);
                     dpsWantHeight = sectionsTop + ImGui.GetCursorPosY();   // (all of what's open in there, whole)

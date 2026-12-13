@@ -21,29 +21,40 @@ public sealed partial class Plugin {
     /// <summary>The measured radius for that character, if it has been measured (0 = not yet / nothing found).</summary>
     private float MeasuredRadius(nint actor) => measuredRadius.TryGetValue(actor, out var r) ? r : 0;
 
-    internal void ForgetMeasurements() { measuredRadius.Clear(); measureNote = string.Empty; }
+    internal void ForgetMeasurements() { measuredRadius.Clear(); penisShown.Clear(); penisAskedAt.Clear(); measureNote = string.Empty; }
+
+    // by character: whether a penis is drawn - a mesh on the shaft bones, shown (IVCS skeletons carry the bones always,
+    // a woman's body too)
+    private readonly ConcurrentDictionary<nint, bool> penisShown = new();
+    private readonly ConcurrentDictionary<nint, long> penisAskedAt = new();
+
+    /// <summary>Whether this one has a penis drawn: false with no shaft bones (or scaled away), else as their models have
+    /// it. Null: being measured still.</summary>
+    private bool? PenisShown(nint actor) {
+        if(actor == 0 || !DpsChain(actor, out _)) return false;
+        // (asked often - a second apart is enough to see an outfit change: the signature goes over every model)
+        var now = Environment.TickCount64;
+        if(!penisAskedAt.TryGetValue(actor, out var at) || now - at >= 1000) { penisAskedAt[actor] = now; RequestMeasure(actor); }
+        return penisShown.TryGetValue(actor, out var shown) ? shown : null;
+    }
 
     /// <summary>Starts measuring a character's penis (once). Collects what's needed here, reads the models in the background.</summary>
     private readonly ConcurrentDictionary<nint, string> measuredFrom = new();   // what it was measured from (changes: again)
 
     private unsafe void RequestMeasure(nint actor) {
         var signature = Signature(actor);
-        if(measuredRadius.ContainsKey(actor) && measuredFrom.TryGetValue(actor, out var was) && was != signature) measuredRadius.TryRemove(actor, out _);
+        if(measuredRadius.ContainsKey(actor) && measuredFrom.TryGetValue(actor, out var was) && was != signature) {
+            measuredRadius.TryRemove(actor, out _);
+            penisShown.TryRemove(actor, out _);
+        }
         if(measuredRadius.ContainsKey(actor) || !measuring.TryAdd(actor, 0)) return;
         measuredFrom[actor] = signature;
         try {
             var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
             if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) { measuring.TryRemove(actor, out _); return; }
-            var characterBase = (CharacterBase*)draw;
-            var files = new List<string>();
-            for(var i = 0; i < characterBase->SlotCount; i++) {
-                var model = characterBase->Models[i];
-                if(model == null || model->ModelResourceHandle == null) continue;
-                var name = FixPath(model->ModelResourceHandle->ResourceHandle.FileName.ToString());
-                var bar = name.LastIndexOf('|');
-                if(bar >= 0) name = name[(bar + 1)..];
-                if(name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)) files.Add(name);
-            }
+            // (each with its attributes and shape keys as drawn: a hidden part counts for nothing)
+            var masks = new Dictionary<string, (uint Attributes, uint Shapes)>();
+            var files = ModelFiles(actor, masks);
             // the shaft bones' rest positions (the models are in the rest pose)
             var pose = Pose(actor, out _);
             var chains = new List<(string[] Names, Vector3[] Points)>();
@@ -62,7 +73,7 @@ public sealed partial class Plugin {
                 }
             }
             if(files.Count == 0 || chains.Count == 0) { measuring.TryRemove(actor, out _); return; }
-            Task.Run(() => Measure(actor, files, chains));
+            Task.Run(() => Measure(actor, files, masks, chains));
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start measuring.");
             measuring.TryRemove(actor, out _);
@@ -93,7 +104,7 @@ public sealed partial class Plugin {
         return at;
     }
 
-    private void Measure(nint actor, List<string> files, List<(string[] Names, Vector3[] Points)> chains) {
+    private void Measure(nint actor, List<string> files, Dictionary<string, (uint Attributes, uint Shapes)> masks, List<(string[] Names, Vector3[] Points)> chains) {
         try {
             var distances = new List<float>();
             var groups = new Dictionary<string, List<Vector3>>();
@@ -116,7 +127,7 @@ public sealed partial class Plugin {
                         if(firstProblem.Length == 0) firstProblem = $"not found: {file}";
                         continue;
                     }
-                    mdl = MdlReader.Read(bytes);
+                    mdl = MdlReader.Read(bytes, shown: masks.TryGetValue(file, out var mask) ? mask : null);
                 } catch(Exception ex) {
                     Log.Warning($"[measure] couldn't read {file}: {ex.GetType().Name}: {ex.Message}");
                     if(firstProblem.Length == 0) firstProblem = $"{Path.GetFileName(file)}: {ex.GetType().Name}: {ex.Message}";
@@ -164,7 +175,11 @@ public sealed partial class Plugin {
                     distances.Add((d - along * Vector3.Dot(d, along)).Length());
                 }
             }
-            Log.Information($"[measure] files {files.Count}, loaded {loaded}, with shaft bones {withBones} ({string.Join(",", seenShaftNames)}), meshes using them {meshesUsing}, their vertices {vertexCount}, on the shaft {distances.Count}");
+            // a penis drawn: enough shown vertices that follow the shaft bones (nothing read at all: taken as one, as before)
+            var onShaft = 0;
+            foreach(var group in groups.Values) onShaft += group.Count;
+            penisShown[actor] = onShaft >= 20 || loaded == 0;
+            Log.Information($"[measure] files {files.Count}, loaded {loaded}, with shaft bones {withBones} ({string.Join(",", seenShaftNames)}), meshes using them {meshesUsing}, their vertices {vertexCount}, on the shaft bones {onShaft}, on the shaft {distances.Count} - penis shown: {penisShown[actor]}");
             if(distances.Count < 20) {
                 measureNote = $"No penis found: {files.Count} models, {loaded} read, {withBones} with shaft bones, {meshesUsing} meshes on them, {distances.Count} points - using the thickness setting." + (firstProblem.Length > 0 ? $"\nFirst problem: {firstProblem}" : string.Empty);
                 measuredRadius[actor] = 0;
@@ -184,6 +199,7 @@ public sealed partial class Plugin {
             Log.Information($"Penis measured for {actor:X}: radius {radius:0.000} from {distances.Count} vertices.");
         } catch(Exception ex) {
             Log.Warning(ex, "Measuring the penis failed.");
+            penisShown[actor] = true;
             measuredRadius[actor] = 0;
             measureNote = "Couldn't read the model - using the thickness setting.";
         } finally {

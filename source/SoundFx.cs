@@ -39,16 +39,19 @@ public sealed partial class Plugin {
         private readonly float[] clip;
         private int at;
         private readonly float gain, smooth;
+        private readonly SoundHush hush;
+        private readonly bool voice;
         private float low;
         public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(SoundRate, 1);
 
-        public SoundSend(float[] clip, int start, float gain, float smooth) {
-            this.clip = clip; at = Math.Clamp(start, 0, clip.Length); this.gain = gain; this.smooth = smooth;
+        public SoundSend(float[] clip, int start, float gain, float smooth, SoundHush hush, bool voice) {
+            this.clip = clip; at = Math.Clamp(start, 0, clip.Length); this.gain = gain; this.smooth = smooth; this.hush = hush; this.voice = voice;
         }
 
         public int Read(float[] buffer, int offset, int count) {
             var n = Math.Min(count, clip.Length - at);
-            for(var i = 0; i < n; i++) { low += (clip[at + i] - low) * smooth; buffer[offset + i] = low * gain; }
+            var g = (voice ? hush.Voice : hush.Se) ? 0f : gain;   // (hushed: nothing more into the room - its tail fades out)
+            for(var i = 0; i < n; i++) { low += (clip[at + i] - low) * smooth; buffer[offset + i] = low * g; }
             at += n;
             return n;
         }

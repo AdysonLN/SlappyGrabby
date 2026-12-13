@@ -18,6 +18,29 @@ public sealed partial class Plugin {
     internal float TestCloneDistance = 0.6f;
     internal int TestCloneSpot;   // 0 in front facing you, 1 in front facing away, 2 on your left facing you, 3 on your right facing you
     internal static readonly string[] TestCloneSpots = { "In front, facing you", "In front, back to you", "On your left, facing you", "On your right, facing you" };
+    internal int TestCloneLying;   // 0 standing, 1 on its back, 2 on its stomach
+    internal static readonly string[] TestCloneLyings = { "Standing", "On its back", "On its stomach" };
+
+    /// <summary>(The bone update, first) the copy laid down as set: its whole model tipped over round its feet and raised
+    /// off the floor by its body's thickness - head away from you. Everything else (hands, the skin, the shots) goes by
+    /// this, so it's all as it's drawn.</summary>
+    private unsafe void LayTestClone() {
+        if(testClone == 0 || TestCloneLying == 0 || !testCloneDrawn) return;
+        var copy = (GameObjectStruct*)testClone;
+        var draw = copy->DrawObject;
+        if(draw == null) return;
+        var pose = Pose(testClone, out var skeleton);
+        if(pose == null || skeleton == null) return;
+        var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, copy->Rotation);
+        var tip = Quaternion.CreateFromAxisAngle(Vector3.UnitX, TestCloneLying == 1 ? -MathF.PI / 2 : MathF.PI / 2);
+        var turn = Quaternion.Normalize(yaw * tip);
+        var size = MathF.Max(skeleton->Transform.Scale.Y, 0.3f);
+        var at = (Vector3)copy->Position + Vector3.UnitY * ((TestCloneLying == 1 ? 0.11f : 0.13f) * size);
+        draw->Object.Position = at;
+        draw->Object.Rotation = turn;
+        skeleton->Transform.Position = at;
+        skeleton->Transform.Rotation = turn;
+    }
 
     internal unsafe void SpawnTestClone() {
         RemoveTestClone();
