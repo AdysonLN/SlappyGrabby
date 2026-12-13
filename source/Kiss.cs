@@ -552,7 +552,8 @@ public sealed partial class Plugin {
     private const float KissLickNodMost = 15f;                  // (...the neck's and the head's turn for it at most, degrees, each)
     private float kissLickSway;    // (...and how far its body rocks with it: degrees, + drawn back at the top of a lick, - in at the bottom)
     private const float KissLickSwayPerMetre = 37.5f, KissLickSwayMost = 2f;   // (...as long as the lick is: 1.5 for 4 cm, at most 2)
-    private const float KissLickReachTime = 0.8f;               // (how long the back's reach for her takes to ease in, getting down to lick, seconds)
+    private bool kissLickFresh;    // (...and it's eased in again from nothing: its reach for her eased in again from none - KissLean)
+    private const float KissLickReachTime = 0.8f;            // (how long the back's reach for her takes to ease in, getting down to lick, seconds)
 
     /// <summary>How far a turn is pitched about an axis (radians, the twist part of it: a positive one as
     /// CreateFromAxisAngle(axis, +) turns).</summary>
@@ -963,7 +964,16 @@ public sealed partial class Plugin {
             // lunged at her as the knees land. A few frames without a lick (her spot not found): on from where it was,
             // not from none again - kept on the stance: new legs start from none)
             if(kissLegsLick && down != null) {
-                var had = down.LickReachFrame >= 0 ? down.LickReach : 0f;
+                // (a lick eased in again from nothing - a new one on knees an earlier lick left down: its reach eased in
+                // again from none too, planned for the hips' whole way from here, as on fresh legs)
+                if(kissLickFresh) {
+                    if(down.DoneFrame == renderFrame) {
+                        down.HipsToGo += down.HaraTo - down.HaraToShown;
+                        down.HaraToShown = down.HaraTo;
+                    }
+                    down.LickPlanFrom = renderFrame;   // (...and next frame's legs too: a hand's hold may have had them first this one)
+                }
+                var had = down.LickReachFrame >= 0 && !kissLickFresh ? down.LickReach : 0f;
                 if(down.LickReachFrame != renderFrame) {
                     lickReach = MathF.Min(lickReach, had + Math.Clamp(lastDt, 0.001f, 0.1f) / KissLickReachTime);
                     down.LickReach = lickReach;

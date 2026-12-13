@@ -42,7 +42,8 @@ public sealed partial class Plugin {
         public float LickReach;                          // (a lick: how far its lean's reach for her has got easing in, 0..1 before smoothing - KissLean)
         public int LickReachFrame = -1;                  // (...the frame it was last eased: once a frame, -1: never - from none)
         public Vector3 HaraShown;
-        public Vector3 HaraToShown, HipsToGo;            // (where the hips are going, glided to as they are; how far they've still to go this frame - KissLean)
+        public Vector3 HaraTo, HaraToShown, HipsToGo;    // (where the hips are going - as worked out, and glided to as they are; how far they've still to go this frame - KissLean)
+        public int LickPlanFrom = -10;                   // (the frame a lick began anew on these legs: where the hips go taken as it is, that frame and the next)
         public readonly Vector3[] KneeShown = new Vector3[2], AnkleShown = new Vector3[2], FootShown = new Vector3[2];
     }
 
@@ -427,7 +428,9 @@ public sealed partial class Plugin {
         // (...and where they're going: taken as it is till a lick's reach for her has begun - a lick started on legs a kiss
         // left down plans for the hips' whole way too; then glided to as they are: a new way of kneeling worked out
         // mid-lick moves what the lick reaches for no faster than the hips go - HipsToGo)
-        stance.HaraToShown = stance.Shown && stance.LickReachFrame >= 0 && stance.LickReach > 0f ? stance.HaraToShown + (haraTo - stance.HaraToShown) * glide : haraTo;
+        stance.HaraTo = haraTo;
+        var glideTo = stance.Shown && stance.LickReachFrame >= 0 && stance.LickReach > 0f && stance.LickPlanFrom < renderFrame - 1;
+        stance.HaraToShown = glideTo ? stance.HaraToShown + (haraTo - stance.HaraToShown) * glide : haraTo;
 
         for(var side = 0; side < 2; side++) {
             if(!Read(pose, thigh[side], out var hipNow, out _) || !Read(pose, knee[side], out var kneeNow, out _) || !Read(pose, ankle[side], out var ankleNow, out _) ||

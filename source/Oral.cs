@@ -105,6 +105,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (int Frame, float W)> oralLegs = new();
 
     private const float OralEase = 0.4f;     // (s to ease in, and out)
+    private const float OralLickEase = 1.0f; // (...a lick: its lean's a whole body's - on knees already down it's that alone that paces it, in and out)
 
     /// <summary>(Render, in the kiss's place - before the shafts are bent: they bend to where the mouth's gone.) Each
     /// mouth's bob or lick, leant to.</summary>
@@ -131,8 +132,9 @@ public sealed partial class Plugin {
             if(!ObjectAlive(from) || !ObjectAlive(on)) { oralRuns.Remove(key); continue; }
             // (kissing: the kiss has the head; a Lalafell: none of it; one mouth, one at a time - the first)
             if(kissWeight.ContainsKey(on) || DrawnLalafell(on) || DrawnLalafell(from) || oralPosedOn.Contains(on)) {
-                // (let go meanwhile: eased back in after, not snapped back at full)
-                run.Weight = MathF.Max(0f, run.Weight - dt / OralEase);
+                // (let go meanwhile: eased back in after, not snapped back at full - a lick from nothing again, its lean's
+                // reach for her and all: it isn't posed meanwhile anyway)
+                run.Weight = run.Lick ? 0f : MathF.Max(0f, run.Weight - dt / OralEase);
                 if(!going) oralRuns.Remove(key);
                 continue;
             }
@@ -160,7 +162,8 @@ public sealed partial class Plugin {
                 } else found = OralBobGoal(from, on, run, out goal, out inReach);
                 // (eased in while it's going and in reach - out once it's over, or out of reach)
                 var want = going && found && inReach;
-                run.Weight = Math.Clamp(run.Weight + (want ? 1f : -1f) * dt / OralEase, 0f, 1f);
+                var fresh = run.Weight <= 0f;   // (eased in again from nothing - a lick's reach for her too: KissLean)
+                run.Weight = Math.Clamp(run.Weight + (want ? 1f : -1f) * dt / (run.Lick ? OralLickEase : OralEase), 0f, 1f);
                 if(run.Weight <= 0f && !going) { oralRuns.Remove(key); continue; }
                 if(!found || run.Weight <= 0.001f) continue;
                 var w = SmoothStep(run.Weight);
@@ -176,8 +179,9 @@ public sealed partial class Plugin {
                     kissLegsAt = run.Lick ? goal : null;
                     kissLickNod = nod;
                     kissLickSway = sway;
+                    kissLickFresh = run.Lick && fresh;
                     leant = KissLean(on, goal, facing, w, Vector2.Zero, 1f, legs);
-                } finally { kissLegsLick = false; kissLegsAt = null; kissLickNod = Vector3.Zero; kissLickSway = 0f; }
+                } finally { kissLegsLick = false; kissLegsAt = null; kissLickNod = Vector3.Zero; kissLickSway = 0f; kissLickFresh = false; }
                 if(!leant) { run.Weight = 0f; continue; }
                 if(legs) {
                     if(oralLegs.Count > 64) oralLegs.Clear();
