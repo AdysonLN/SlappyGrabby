@@ -973,11 +973,20 @@ public sealed partial class Plugin {
         {
             // (the mouth: the face goes with it - MouthFace.cs; the others: they open round it - HoleOpen.cs. How thick
             // it is: the shaft's middle as scaled, across)
+            // (against the body's own hips, as HoleOpen sizes a body: a body's size (Root's scale) isn't in its bones'
+            // scales - against that, a scaled-up one read thinner than it is)
             var mid = chain[chain.Length / 2];
             var girth = 1f;
             if(mid >= 0 && mid < pose->ModelPose.Length) {
                 var sc = pose->ModelPose[mid].Scale;
-                girth = Math.Clamp((MathF.Abs(sc.X) + MathF.Abs(sc.Y) + MathF.Abs(sc.Z) - MathF.Max(MathF.Abs(sc.X), MathF.Max(MathF.Abs(sc.Y), MathF.Abs(sc.Z)))) / 2f / size, 0.3f, 4f);
+                var hips = BoneIndex(body, pose, "j_kosi");
+                var against = 1f;
+                if(hips >= 0 && hips < pose->ModelPose.Length) {
+                    var hs = pose->ModelPose[hips].Scale;
+                    var mean = (MathF.Abs(hs.X) + MathF.Abs(hs.Y) + MathF.Abs(hs.Z)) / 3f;
+                    if(mean > 0.05f && float.IsFinite(mean)) against = mean;
+                }
+                girth = Math.Clamp((MathF.Abs(sc.X) + MathF.Abs(sc.Y) + MathF.Abs(sc.Z) - MathF.Max(MathF.Abs(sc.X), MathF.Max(MathF.Abs(sc.Y), MathF.Abs(sc.Z)))) / 2f / against, 0.3f, 4f);
             }
             // (the mouth: it goes in thinner - a usual one a hair, a thick one by up to a quarter - and the mouth opens no
             // wider round it than that)
