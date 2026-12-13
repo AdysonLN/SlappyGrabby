@@ -556,6 +556,7 @@ public sealed partial class Plugin {
     private bool kissLegsPaced;    // (the lean asked for next - a lick, a bob knelt down to it: no further on than the knees are down - KissLean)
     private Vector3 kissBobStroke; // (the lean asked for next is a bob: how far this moment of it takes the lips off its middle, world - KissBobRock)
     private const float KissBobBendShare = 0.5f, KissBobBendMost = 12f;   // (...how much of the bend a straight line needs the top of the back takes, and at most either way of the middle, degrees)
+    private const float KissBobKnee = 0.04f;   // (...how near all the way straight (m short of it) it starts easing toward straight instead)
 
     /// <summary>A bob's stroke (KissLean, after the lips are on its middle): the body rocked forward or back from the bottom
     /// of the back, and the top of the back bent a little with it, till the lips have moved <paramref name="by"/> (this
@@ -581,12 +582,23 @@ public sealed partial class Plugin {
         if(now < 0f) now += 2f * MathF.PI;
         var toTarget = target - low;
         toTarget -= axis * Vector3.Dot(toTarget, axis);
-        var reach = Math.Clamp(toTarget.Length(), MathF.Abs(lower - upper), lower + upper);
-        var want = MathF.Acos(Math.Clamp((lower * lower + upper * upper - reach * reach) / (2f * lower * upper), -1f, 1f));
-        if(now > MathF.PI) want = 2f * MathF.PI - want;
+        var toHead = headAt - low;
+        toHead -= axis * Vector3.Dot(toHead, axis);
+        // (how far open the back is for a reach - near all the way straight, eased toward it and never quite: the last of
+        // straightening takes a big turn for a little reach, which jumped with every wobble at the deep end of a stroke)
+        float longest = lower + upper, shortest = MathF.Abs(lower - upper), knee = MathF.Min(KissBobKnee, 0.25f * longest);
+        float OpenFor(float reach) {
+            if(reach > longest - knee) reach = longest - knee * MathF.Exp(-(reach - (longest - knee)) / knee);
+            reach = MathF.Max(reach, shortest);
+            return MathF.Acos(Math.Clamp((lower * lower + upper * upper - reach * reach) / (2f * lower * upper), -1f, 1f));
+        }
+        // (opened by as much more as the spot's further off than the head is now - none in the bob's middle; arched back: the
+        // other way round)
+        var want = OpenFor(toTarget.Length()) - OpenFor(toHead.Length());
+        if(now > MathF.PI) want = -want;
         // (...only a share of it, smoothly through the stroke, and never more than a little either way of how the lean left
         // it: the back not curled and arched for it - what's left, the shaft bends to)
-        var change = Math.Clamp((want - now) * KissBobBendShare, -KissBobBendMost * MathF.PI / 180f, KissBobBendMost * MathF.PI / 180f);
+        var change = Math.Clamp(want * KissBobBendShare, -KissBobBendMost * MathF.PI / 180f, KissBobBendMost * MathF.PI / 180f);
         if(MathF.Abs(change) > 1e-5f && float.IsFinite(change)) {
             var bend = Quaternion.CreateFromAxisAngle(axis, change);
             if(float.IsFinite(bend.W) && float.IsFinite(bend.X)) RotateSubtree(body, pose, top, high, bend, kissTouched);
