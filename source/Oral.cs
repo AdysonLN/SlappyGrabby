@@ -179,6 +179,7 @@ public sealed partial class Plugin {
                 var nod = Vector3.Zero;
                 var along = Vector3.Zero;
                 var legsAt = Vector3.Zero;
+                var stroke = Vector3.Zero;
                 var sway = 0f;
                 var fresh = run.Weight <= 0f;   // (eased in again from nothing - a lick's reach for her too: KissLean)
                 if(run.Lick) {
@@ -188,7 +189,7 @@ public sealed partial class Plugin {
                     sway = (2f * s - 1f) * MathF.Min(KissLickSwayPerMetre * run.Set.LickLength, KissLickSwayMost);
                 } else {
                     OralCrouchFirst(on);
-                    found = OralBobGoal(from, on, run, fresh, out goal, out inReach, out legsAt);
+                    found = OralBobGoal(from, on, run, fresh, out goal, out inReach, out legsAt, out stroke, out facing);
                 }
                 // (eased in while it's going and in reach - out once it's over, or out of reach)
                 var want = going && found && inReach;
@@ -209,11 +210,12 @@ public sealed partial class Plugin {
                     kissLegsLick = run.Lick;   // (a lick: the knees slid in, the body leant in the lick's shape - KissLickLean)
                     kissLegsAt = run.Lick ? goal : run.Kneel ? legsAt : null;
                     kissLegsPaced = run.Lick || run.Kneel;
+                    kissBobStroke = stroke;   // (a bob: leant to its middle, the face down the shaft - the body rocked for the stroke, the head not nodded)
                     kissLickNod = nod;
                     kissLickSway = sway;
                     kissLickFresh = run.Lick && fresh;
                     leant = KissLean(on, goal, facing, w, Vector2.Zero, 1f, legs);
-                } finally { kissLegsLick = false; kissLegsPaced = false; kissLegsAt = null; kissLickNod = Vector3.Zero; kissLickSway = 0f; kissLickFresh = false; }
+                } finally { kissLegsLick = false; kissLegsPaced = false; kissBobStroke = Vector3.Zero; kissLegsAt = null; kissLickNod = Vector3.Zero; kissLickSway = 0f; kissLickFresh = false; }
                 if(!leant) {
                     if(!run.Lick && LoggingOn) OralBobLog($"the lean failed: {kissLeanMiss}");
                     run.Weight = 0f;
@@ -250,11 +252,12 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>Bobbing: where the lips go for the mouth to be as far down the shaft as the bob has it now - along the
-    /// line from the shaft's base to the mouth. <paramref name="inReach"/>: the mouth near enough the shaft (as the bend
-    /// has it).</summary>
-    private unsafe bool OralBobGoal(nint from, nint on, OralRun run, bool fresh, out Vector3 goal, out bool inReach, out Vector3 legsAt) {
-        goal = legsAt = default;
+    /// <summary>Bobbing: where the lips go for the mouth to be halfway down the shaft between the bob's two depths - along
+    /// the line from the shaft's base to the mouth; <paramref name="stroke"/>: how far off that the bob has them now (the
+    /// body rocks for it, the head isn't nodded - KissBobRock); <paramref name="facing"/>: back up that line, for the face to
+    /// look down it. <paramref name="inReach"/>: the mouth near enough the shaft (as the bend has it).</summary>
+    private unsafe bool OralBobGoal(nint from, nint on, OralRun run, bool fresh, out Vector3 goal, out bool inReach, out Vector3 legsAt, out Vector3 stroke, out Vector3 facing) {
+        goal = legsAt = stroke = facing = default;
         inReach = false;
         // (how long it is: as the bend last measured it - not bent yet, not known)
         if(!dpsShaftMetres.TryGetValue(from, out var length) || !(length > 0.01f) || !float.IsFinite(length)) { oralBobMiss = "the shaft not measured yet"; return false; }
@@ -289,19 +292,20 @@ public sealed partial class Plugin {
             var ahead = Vector3.Transform(Vector3.UnitZ, rootTurn);
             ahead.Y = 0f;
             along = off > 0.05f ? toThem / off : SafeNormal(ahead, Vector3.UnitZ);
-            // (the legs: for the middle of the bob - the knees set once, the bob the back's and the head's)
-            var middle = 1f - 0.5f * (run.Set.BobFrom + run.Set.BobTo);
-            legsAt = lips + (baseAt + along * (length * middle) - entry);
         } else {
             inReach = far <= 2.2f * length;   // (as far as the bend reaches)
             if(!inReach) oralBobMiss = LoggingOn ? $"out of reach: the mouth {far * 100f:0} cm from the shaft's base, {2.2f * length * 100f:0} at most" : "out of reach";
             along = far > 0.02f ? toEntry / far : SafeNormal(way, Vector3.UnitZ);
         }
-        // (as deep as it is now: between the two depths, eased at each end)
+        // (the middle of it: halfway between the two depths - the lean's, and the knees' when knelt for it. As deep as it
+        // is now: between the two, eased at each end - the stroke, off that middle)
+        var middle = length * 0.5f * (run.Set.BobFrom + run.Set.BobTo);
         var depth = length * (run.Set.BobFrom + (run.Set.BobTo - run.Set.BobFrom) * (0.5f - 0.5f * MathF.Cos(run.Phase)));
-        var wanted = baseAt + along * (length - depth);
-        goal = lips + (wanted - entry);
-        if(!float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z) || !float.IsFinite(legsAt.X) || !float.IsFinite(legsAt.Y) || !float.IsFinite(legsAt.Z)) {
+        goal = lips + (baseAt + along * (length - middle) - entry);
+        stroke = -along * (depth - middle);
+        facing = along;
+        if(run.Kneel) legsAt = goal;
+        if(!float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z) || !float.IsFinite(stroke.X) || !float.IsFinite(stroke.Y) || !float.IsFinite(stroke.Z)) {
             oralBobMiss = "the goal not finite";
             return false;
         }

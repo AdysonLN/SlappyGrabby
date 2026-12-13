@@ -554,6 +554,53 @@ public sealed partial class Plugin {
     private const float KissLickSwayPerMetre = 37.5f, KissLickSwayMost = 2f;   // (...as long as the lick is: 1.5 for 4 cm, at most 2)
     private bool kissLickFresh;    // (...and it's eased in again from nothing: its reach for her eased in again from none - KissLean)
     private bool kissLegsPaced;    // (the lean asked for next - a lick, a bob knelt down to it: no further on than the knees are down - KissLean)
+    private Vector3 kissBobStroke; // (the lean asked for next is a bob: how far this moment of it takes the lips off its middle, world - KissBobRock)
+    private const float KissBobBendShare = 0.5f, KissBobBendMost = 12f;   // (...how much of the bend a straight line needs the top of the back takes, and at most either way of the middle, degrees)
+
+    /// <summary>A bob's stroke (KissLean, after the lips are on its middle): the body rocked forward or back from the bottom
+    /// of the back, and the top of the back bent a little with it, till the lips have moved <paramref name="by"/> (this
+    /// one's own axes) - in a straight line, the head turned back each time as it was: slid along the shaft, not nodded.</summary>
+    private unsafe void KissBobRock(Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, Vector3 by) {
+        if(by.LengthSquared() < 1e-8f) return;
+        int bottom = kissJoint[0], top = kissJoint[2];
+        if(!Read(pose, bottom, out var low, out _) || !Read(pose, top, out var high, out _) || !Read(pose, head, out var headAt, out var headWas)) return;
+        // (the head's turned back as it was after: the lips go as its pivot does - so it's the pivot that's moved by it)
+        var target = headAt + by;
+        // (a turn at the bottom of the back alone swings the head round it - on an arc, off the line: the top of the back
+        // bent first, as much as puts the head as far from the bottom as the spot is, then the bottom turned to it)
+        // (bent about the body's own left - hip to hip: forward and back only, never sideways, and the same way round
+        // through straight; the bend as an angle all the way round it: under 180 curled forward, over it arched back)
+        if(!Read(pose, BoneIndex(body, pose, "j_asi_a_l"), out var hipLeft, out _) || !Read(pose, BoneIndex(body, pose, "j_asi_a_r"), out var hipRight, out _)) return;
+        var axis = -SafeNormal(hipLeft - hipRight, Vector3.UnitX);
+        Vector3 down = low - high, up = headAt - high;
+        down -= axis * Vector3.Dot(down, axis);
+        up -= axis * Vector3.Dot(up, axis);
+        float lower = down.Length(), upper = up.Length();
+        if(lower < 1e-3f || upper < 1e-3f) return;
+        var now = MathF.Atan2(Vector3.Dot(axis, Vector3.Cross(down, up)), Vector3.Dot(down, up));
+        if(now < 0f) now += 2f * MathF.PI;
+        var toTarget = target - low;
+        toTarget -= axis * Vector3.Dot(toTarget, axis);
+        var reach = Math.Clamp(toTarget.Length(), MathF.Abs(lower - upper), lower + upper);
+        var want = MathF.Acos(Math.Clamp((lower * lower + upper * upper - reach * reach) / (2f * lower * upper), -1f, 1f));
+        if(now > MathF.PI) want = 2f * MathF.PI - want;
+        // (...only a share of it, smoothly through the stroke, and never more than a little either way of how the lean left
+        // it: the back not curled and arched for it - what's left, the shaft bends to)
+        var change = Math.Clamp((want - now) * KissBobBendShare, -KissBobBendMost * MathF.PI / 180f, KissBobBendMost * MathF.PI / 180f);
+        if(MathF.Abs(change) > 1e-5f && float.IsFinite(change)) {
+            var bend = Quaternion.CreateFromAxisAngle(axis, change);
+            if(float.IsFinite(bend.W) && float.IsFinite(bend.X)) RotateSubtree(body, pose, top, high, bend, kissTouched);
+        }
+        if(!Read(pose, head, out headAt, out _)) return;
+        Vector3 from = headAt - low, to = target - low;
+        if(from.LengthSquared() > 1e-6f && to.LengthSquared() > 1e-6f) {
+            var swing = FromTo(from, to);
+            if(float.IsFinite(swing.W) && float.IsFinite(swing.X)) RotateSubtree(body, pose, bottom, low, swing, kissTouched);
+        }
+        if(!Read(pose, head, out headAt, out var headNow)) return;
+        var back = Quaternion.Normalize(headWas * Quaternion.Inverse(headNow));
+        if(float.IsFinite(back.W) && float.IsFinite(back.X)) RotateSubtree(body, pose, head, headAt, back, kissTouched);
+    }
     private const float KissLickReachTime = 0.8f;            // (how long the back's reach for her takes to ease in, getting down to lick, seconds)
 
     /// <summary>How far a turn is pitched about an axis (radians, the twist part of it: a positive one as
@@ -1030,6 +1077,8 @@ public sealed partial class Plugin {
                 for(var pass = 0; pass < 3; pass++) KissReach(body, pose, head, restHead, lips, aim, w, KissChain.Length - 1, pass < 2 ? 0.5f : 1f, 10f);
             }
         }
+        // (a bob: all of the above for the middle of it, the face down the shaft - then the body rocked for where it is now)
+        if(!lick && kissBobStroke != Vector3.Zero) KissBobRock(body, pose, head, restHead, lips, Vector3.Transform(kissBobStroke, toMine) / rootScale * w);
 
         if(hasLeft && !holding[0] && Read(pose, armLeft, out var leftAt, out var leftNow)) RotateSubtree(body, pose, armLeft, leftAt, Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(armLeftWas * Quaternion.Inverse(leftNow)), armsKissHang), kissTouched);
         if(hasRight && !holding[1] && Read(pose, armRight, out var rightAt, out var rightNow)) RotateSubtree(body, pose, armRight, rightAt, Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(armRightWas * Quaternion.Inverse(rightNow)), armsKissHang), kissTouched);
