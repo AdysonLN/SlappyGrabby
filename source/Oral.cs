@@ -36,13 +36,26 @@ public sealed partial class Plugin {
 
     /// <summary>The mouth on this one is on a pussy, not a shaft: no shaft bones at all - or a woman with no penis drawn
     /// (the bones alone aren't one - IVCS has them always; not known yet: a pussy still). A man with the bones: a shaft,
-    /// shown or not (dressed, it's hidden).</summary>
-    private bool OralLickOf(nint from) => from != 0 && (!DpsChain(from, out _) || (DrawnFemale(from) && PenisShown(from) != true));
+    /// shown or not (dressed, it's hidden). Being measured again (a second or so after an outfit change): as last measured.</summary>
+    private bool OralLickOf(nint from) {
+        if(from == 0) return false;
+        if(!DpsChain(from, out _)) return true;
+        var shown = PenisShown(from);
+        if(shown is { } now) { if(oralPenisWas.Count > 64) oralPenisWas.Clear(); oralPenisWas[from] = now; }
+        else if(oralPenisWas.TryGetValue(from, out var was)) shown = was;
+        return DrawnFemale(from) && shown != true;
+    }
+
+    // (each one's last measure, kept through a re-measure - a futa's shaft doesn't drop out of the mouth meanwhile; only
+    // ever on the UI's side - UpdateOral, lining up, the wording - so a plain Dictionary)
+    private readonly Dictionary<nint, bool> oralPenisWas = new();
 
     // ---- every frame (UI): who's bobbing, who's licking - and how, as the mouth's owner has it
 
     // (made on the UI's side, read by the bone update - never changed once made)
-    internal (nint From, nint On, bool Lick, DpsHole MouthHole, DpsHole? Pussy, OralSet Set)[] oralNow = Array.Empty<(nint, nint, bool, DpsHole, DpsHole?, OralSet)>();
+    internal (nint From, nint On, bool Lick, DpsHole MouthHole, OralSet Set)[] oralNow = Array.Empty<(nint, nint, bool, DpsHole, OralSet)>();
+    // (every mouth on a pussy, licking or not: no shaft bent into it - IVCS has the bones always; Dps.cs)
+    private (nint From, nint On)[] oralOnPussy = Array.Empty<(nint, nint)>();
     private bool oralLickingMe;
 
     /// <summary>Your mouth's on a pussy right now (the settings' lit dropdown) - whether it licks or not.</summary>
@@ -50,19 +63,29 @@ public sealed partial class Plugin {
 
     private void UpdateOral() {
         var self = SelfActor()?.Address ?? 0;
-        List<(nint, nint, bool, DpsHole, DpsHole?, OralSet)>? now = null;
+        List<(nint, nint, bool, DpsHole, OralSet)>? now = null;
+        List<(nint, nint)>? onPussy = null;
         var licking = false;
         foreach(var (from, on, which, hole) in dpsNow) {
             if(which != 2 || from == 0 || on == 0 || from == on) continue;
             var lick = OralLickOf(from);
+            if(lick) (onPussy ??= new()).Add((from, on));
             if(lick && on == self && self != 0) licking = true;
             var set = OralSetOf(on);
             if(lick ? !set.Lick : !set.Bob) continue;   // (that one's off)
-            (now ??= new()).Add((from, on, lick, hole, lick ? DpsHoleFor(from, 0) : null, set));
+            (now ??= new()).Add((from, on, lick, hole, set));
         }
         oralLickingMe = licking;
         if(now != null) oralNow = now.ToArray();
-        else if(oralNow.Length > 0) oralNow = Array.Empty<(nint, nint, bool, DpsHole, DpsHole?, OralSet)>();
+        else if(oralNow.Length > 0) oralNow = Array.Empty<(nint, nint, bool, DpsHole, OralSet)>();
+        if(onPussy != null) oralOnPussy = onPussy.ToArray();
+        else if(oralOnPussy.Length > 0) oralOnPussy = Array.Empty<(nint, nint)>();
+    }
+
+    /// <summary>(Render) this mouth is on her pussy, not a shaft: as last made on the UI's side.</summary>
+    private bool OralOnPussy(nint from, nint on) {
+        foreach(var p in oralOnPussy) if(p.From == from && p.On == on) return true;
+        return false;
     }
 
     // ---- the bone update
@@ -72,13 +95,14 @@ public sealed partial class Plugin {
         public float Weight;          // (how far into it: eased in, and out once it's over)
         public bool Lick;
         public DpsHole MouthHole = null!;
-        public DpsHole? Pussy;
         public OralSet Set;
         public int Frame;             // (the last frame it was going)
     }
     private readonly Dictionary<(nint From, nint On), OralRun> oralRuns = new();
     private readonly List<(nint From, nint On)> oralScratch = new();
     private readonly HashSet<nint> oralPosedOn = new();
+    // (whose legs a bob or lick has - the frame, and how far into it: the hands, earlier in the frame, leave them to it - HandsLegs)
+    private readonly Dictionary<nint, (int Frame, float W)> oralLegs = new();
 
     private const float OralEase = 0.4f;     // (s to ease in, and out)
     private const float OralLickTop = 0.65f; // (of each lick: the way up - the rest back down)
@@ -96,7 +120,7 @@ public sealed partial class Plugin {
                 if(oralRuns.Count > 32) oralRuns.Clear();
                 oralRuns[(o.From, o.On)] = run = new OralRun();
             }
-            run.Lick = o.Lick; run.MouthHole = o.MouthHole; run.Pussy = o.Pussy; run.Set = o.Set; run.Frame = renderFrame;
+            run.Lick = o.Lick; run.MouthHole = o.MouthHole; run.Set = o.Set; run.Frame = renderFrame;
         }
         oralScratch.Clear();
         foreach(var key in oralRuns.Keys) oralScratch.Add(key);
@@ -123,14 +147,14 @@ public sealed partial class Plugin {
                 run.Phase = float.IsFinite(after) ? after * 2f * MathF.PI : 0f;
                 var u = run.Phase / (2f * MathF.PI);
                 // where the mouth goes
-                Vector3 goal, facing = Vector3.Zero;
+                Vector3 goal, facing = Vector3.Zero, legsAt = default;
                 var tilt = Vector2.Zero;
                 var s = 0f;
                 bool found, inReach = true;
                 if(run.Lick) {
                     s = u < OralLickTop ? SmoothStep(Math.Clamp(u / OralLickTop, 0f, 1f)) : 1f - SmoothStep(Math.Clamp((u - OralLickTop) / (1f - OralLickTop), 0f, 1f));
-                    found = OralLickGoal(from, run, s, out goal, out facing);
-                    tilt = new Vector2(0f, (s - 0.5f) * 16f);   // (a small nod with each lick)
+                    found = OralLickGoal(from, run, s, out goal, out facing) && OralLickGoal(from, run, 0.5f, out legsAt, out _);
+                    tilt = new Vector2(0f, (s - 0.5f) * 6f);   // (a small nod with each lick - the hips carry it)
                 } else found = OralBobGoal(from, on, run, out goal, out inReach);
                 // (eased in while it's going and in reach - out once it's over, or out of reach)
                 var want = going && found && inReach;
@@ -139,22 +163,35 @@ public sealed partial class Plugin {
                 if(!found || run.Weight <= 0.001f) continue;
                 var w = SmoothStep(run.Weight);
                 oralPosedOn.Add(on);
-                // (the legs: licking, down to it as a kiss gets down - their own "crouch and kneel to kiss"; still down on
-                // the knees from a kiss: kept there and leant from, not knelt again on top of the lean after)
-                var legs = kissStances.ContainsKey(on) || (run.Lick && KissCrouchOf(on));
+                // (the legs: licking, always down to it as a kiss gets down - standing, she can't be licked without
+                // kneeling; still down on the knees from a kiss: kept there and leant from, not knelt again on top of the
+                // lean after)
+                var legs = run.Lick || kissStances.ContainsKey(on);
                 // (too far to lean to: nothing this frame - no tongue, no licks heard; eased in again from nothing once near)
-                if(!KissLean(on, goal, facing, w, tilt, 1f, legs)) { run.Weight = 0f; continue; }
+                bool leant;
+                try {
+                    kissLegsLick = run.Lick;   // (a lick: the knees slid in, the body leant in the lick's shape - KissLickLean)
+                    kissLegsAt = run.Lick ? legsAt : null;
+                    leant = KissLean(on, goal, facing, w, tilt, 1f, legs);
+                } finally { kissLegsLick = false; kissLegsAt = null; }
+                if(!leant) { run.Weight = 0f; continue; }
+                if(legs) {
+                    if(oralLegs.Count > 64) oralLegs.Clear();
+                    oralLegs[on] = (renderFrame, w);
+                }
                 if(!run.Lick) continue;
-                // the mouth: ajar, the tongue out as far as the lick's up
+                // the mouth: ajar, the tongue out the whole lick - waved down and up with each (MouthFace.cs)
                 if(!mouthStates.TryGetValue(on, out var m)) {
                     if(mouthStates.Count > 16) mouthStates.Clear();
                     mouthStates[on] = m = new MouthState();
                 }
-                m.Want = 0.3f * w;
+                m.Want = 0.4f * w;   // (the lips about 2.4 cm apart, as a lick animation has them)
                 m.Deep = 0f;
                 m.Throat = 0f;
-                m.Tongue = (run.Set.Tongue ? 0.6f + 0.4f * s : 0f) * w;
+                m.Tongue = (run.Set.Tongue ? 1f : 0f) * w;
+                m.TonguePhase = run.Phase;
                 m.Pull = 0f;      // (nothing pulled out of it: no cheeks drawn in from a shaft before)
+                m.Girth = 0f;     // (...nor its lips' ring left as wide as a thick one had it)
                 m.LastIn = -1f;
                 m.Seen = clock.Elapsed.TotalSeconds;
                 // (inside NaN: a lick - MouthFace.cs)
@@ -191,29 +228,40 @@ public sealed partial class Plugin {
         return float.IsFinite(goal.X) && float.IsFinite(goal.Y) && float.IsFinite(goal.Z);
     }
 
-    /// <summary>Licking: where the lips go - on the pussy, along its slit as far as the lick's got (back to front between
-    /// the legs), held off the skin about as far as the tongue reaches; and which way the skin there faces.</summary>
+    // (the skin over her pussy faces her front, tipped this far down her legs - degrees; as the clit rub's palm has it)
+    private const float OralLickTilt = 24.8f;
+    // (the lips off her skin at the bottom of a lick, cm - the tongue out: a little up her too, as a lick animation has
+    // them; and how far out each lick goes for how far up)
+    private const float OralLickNear = 1.7f, OralLickNearBare = 0.4f, OralLickUp = 1f, OralLickOut = 1.3f;
+
+    /// <summary>Licking: where the lips go - on her pussy as it's drawn (in her hips' own frame, j_kosi, as fingering
+    /// places the hand: where the clit rub's fingertip is), up along her slit as far as the lick's got and out from her
+    /// with it (closest at the bottom), held off the skin about as far as the tongue reaches; and which way the skin there
+    /// faces (the lean's own shape turns the face - this only presses the lips in).</summary>
     private unsafe bool OralLickGoal(nint from, OralRun run, float s, out Vector3 goal, out Vector3 facing) {
         goal = facing = default;
-        if(run.Pussy == null || !DpsHoleWorld(from, 0, run.Pussy, out var at, out var way)) return false;
         var pose = Pose(from, out _);
-        if(pose == null || pose->ModelInSync == 0 || !Root(from, out _, out var rootTurn, out _)) return false;
-        // (the body's own directions there: the hips turned as they are from how they rest - lying down, bent over)
-        var rootUp = Vector3.Transform(Vector3.UnitY, rootTurn);
-        var lean = Quaternion.Identity;
-        var hips = BoneIndex(HandBody(from), pose, "j_kosi");
-        if(Read(pose, hips, out _, out var hipsTurn) && ReferenceModelTurn(pose, hips, out var rest)) {
-            lean = Quaternion.Normalize(hipsTurn * Quaternion.Inverse(rest));
-            if(!float.IsFinite(lean.W)) lean = Quaternion.Identity;
-        }
-        Vector3 Body(Vector3 v) => Vector3.Transform(Vector3.Transform(v, lean), rootTurn);
-        // (the slit: across the way in, in the body's middle plane - the way in heads up inside the body, so "up the
-        // body" itself would be nearly along it; toward the front, where a lick ends)
-        var slit = Vector3.Cross(way, Body(Vector3.UnitX));
-        if(Vector3.Dot(slit, Body(Vector3.UnitZ) + Body(Vector3.UnitY)) < 0f) slit = -slit;
-        slit = slit.LengthSquared() > 1e-6f && float.IsFinite(slit.X) ? Vector3.Normalize(slit) : rootUp;
-        goal = at + slit * ((s - 0.5f) * run.Set.LickLength) - way * (run.Set.Tongue ? 0.012f : 0.004f);
-        facing = -way;
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(from, out var herAt, out var herTurn, out var herScale)) return false;
+        var body = HandBody(from);
+        if(!Read(pose, BoneIndex(body, pose, "j_kosi"), out var kosiAt, out var kosiTurn)) return false;
+        // her race's size against the body the rub was posed on
+        var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));
+        var herUnit = KissUnit(body, pose, count);
+        var raceScale = herUnit > 0 && FingerShapeUnit > 0 ? herUnit / FingerShapeUnit : 1f;
+        // (her kosi frame - cm, hers: x down her legs, -y her front, z her left. The middle: the rub's fingertip, on her
+        // middle line; the skin's way out; the lick, from its bottom to its top: up her, across that)
+        var tip = FingerRubbing.Tip;
+        var middle = new Vector3(tip.X, tip.Y, 0f);
+        const float tilt = OralLickTilt * MathF.PI / 180f;
+        var outward = new Vector3(MathF.Sin(tilt), -MathF.Cos(tilt), 0f);
+        var up = new Vector3(outward.Y, -outward.X, 0f);
+        if(up.X > 0f) up = -up;
+        var cm = middle + (run.Set.Tongue ? outward * OralLickNear + up * OralLickUp : outward * OralLickNearBare);
+        // (the lick's length: metres, her height's - not her race's, as fingering's nudge)
+        var lick = up * ((s - 0.5f) * run.Set.LickLength) + outward * (s * OralLickOut * run.Set.LickLength);
+        var hers = kosiAt + Vector3.Transform(cm * (raceScale / 100f) + lick, kosiTurn);
+        goal = herAt + Vector3.Transform(hers * herScale, herTurn);
+        facing = Vector3.Transform(Vector3.Transform(outward, kosiTurn), herTurn);
         return float.IsFinite(goal.X) && float.IsFinite(goal.Y) && float.IsFinite(goal.Z) && float.IsFinite(facing.X) && facing.LengthSquared() > 1e-6f;
     }
 }

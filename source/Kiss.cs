@@ -524,14 +524,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One pass up the back to the head: each joint turned a share of what would put the lips on the spot -
-    /// as far as it's still got room to bend.</summary>
-    private unsafe void KissReach(Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, Vector3 aim, float w, int joints, float share, float extra) {
+    /// as far as it's still got room to bend (<paramref name="most"/>: how far each may, degrees - else as a kiss has it).</summary>
+    private unsafe void KissReach(Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, Vector3 aim, float w, int joints, float share, float extra, float[]? most = null) {
         for(var j = 0; j < joints; j++) {
             if(!Read(pose, kissJoint[j], out var pivot, out _) || !KissMouth(pose, head, restHead, lips, out var mouth, out _)) return;
             Vector3 a = mouth - pivot, b = aim - pivot;
             if(a.LengthSquared() < 1e-8f || b.LengthSquared() < 1e-8f) continue;
             var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(a), Vector3.Normalize(b)), -1f, 1f));
-            var room = ((j == 0 ? kissFirstMost : KissMost[j]) + extra) * kissAmount * w * MathF.PI / 180f - kissUsed[j];
+            var room = ((most != null ? most[j] : j == 0 ? kissFirstMost : KissMost[j]) + extra) * kissAmount * w * MathF.PI / 180f - kissUsed[j];
             var step = MathF.Min(angle * share, room);
             if(!(step > 0.0005f) || !float.IsFinite(angle) || angle < 1e-5f) continue;
             var turn = Quaternion.Slerp(Quaternion.Identity, FromTo(a, b), step / angle);
@@ -539,6 +539,46 @@ public sealed partial class Plugin {
             RotateSubtree(body, pose, kissJoint[j], pivot, turn, kissTouched);
             kissUsed[j] += step;
         }
+    }
+
+    // (licking: the body's shape for it, as a lick animation has it - degrees, each joint against the one below: the bottom
+    // of the back forward, the middle back, the top forward again, the body near upright; the neck and the head bent back,
+    // the face about 45 up into her; and how far the reach may move each joint of the back off that shape to put the lips on
+    // her - the bottom of the back most: the lick's carried from the hips)
+    private static readonly float[] KissLickBow = { 14f, -16f, 19f };
+    private const float KissLickNeck = 16f, KissLickHead = 46f;
+    private static readonly float[] KissLickSlack = { 25f, 5f, 5f };
+
+    /// <summary>A lick's lean (KissLean, with kissLegsLick): the body put in the lick's shape - the back bowed forward,
+    /// the neck and the head bent back - then the back alone, a little either way of that, puts the lips on the spot; the
+    /// lick's nod on the head last.</summary>
+    private unsafe void KissLickLean(nint actor, Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, Vector3 aim, float w, Vector2 tilt) {
+        const float deg = MathF.PI / 180f;
+        // (pitched about the body's own left - hip to hip: not turned or rolled with it; a positive turn tips the top of the
+        // body toward its front, as the legs' hinge does)
+        if(!Read(pose, BoneIndex(body, pose, "j_asi_a_l"), out var hipLeft, out _) || !Read(pose, BoneIndex(body, pose, "j_asi_a_r"), out var hipRight, out _)) return;
+        var left = SafeNormal(hipLeft - hipRight, Vector3.UnitX);
+        // the shape - the hips' share less what the legs' hinge has tipped them already (that's eased in by itself)
+        var hinged = kissStances.TryGetValue(actor, out var down) && down.DoneFrame == renderFrame ? down.HingeDone / deg : 0f;
+        for(var j = 0; j < KissChain.Length; j++) {
+            var by = (j < 3 ? KissLickBow[j] : j == 3 ? -KissLickNeck : -KissLickHead) * w;
+            if(j == 0) by = MathF.Max(by - hinged, 0f);
+            if(MathF.Abs(by) < 0.01f || !Read(pose, kissJoint[j], out var pivot, out _)) continue;
+            var turn = Quaternion.CreateFromAxisAngle(left, by * deg);
+            if(float.IsFinite(turn.W) && float.IsFinite(turn.X)) RotateSubtree(body, pose, kissJoint[j], pivot, turn, kissTouched);
+        }
+        // the lips onto the spot: the back alone, each joint at most the slack off its shape (kissUsed: none of it yet) -
+        // the bottom of it first, the face kept up: the hips carry the lick (as KissLegs.cs plans it: SideReachLick)
+        for(var pass = 0; pass < 4; pass++) KissReach(body, pose, head, restHead, lips, aim, w, 1, pass < 3 ? 0.5f : 1f, 0f, KissLickSlack);
+        // the lick's nod, on the spot - the back puts the lips back on it after
+        if(tilt != Vector2.Zero && KissMouth(pose, head, restHead, lips, out _, out var looksNow) && Read(pose, head, out var headPivot, out _)) {
+            var forward = SafeNormal(looksNow, Vector3.UnitZ);
+            var right = SafeNormal(Vector3.Cross(Vector3.UnitY, forward), Vector3.UnitX);
+            var about = Quaternion.CreateFromAxisAngle(forward, tilt.X * w * deg) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, tilt.X * 0.35f * w * deg) *
+                Quaternion.CreateFromAxisAngle(right, tilt.Y * w * deg);
+            if(float.IsFinite(about.W) && float.IsFinite(about.X)) RotateSubtree(body, pose, head, headPivot, Quaternion.Normalize(about), kissTouched);
+        }
+        for(var pass = 0; pass < 3; pass++) KissReach(body, pose, head, restHead, lips, aim, w, 3, pass < 2 ? 0.5f : 1f, 0f, KissLickSlack);
     }
 
     /// <summary>One body leant in till its mouth is on a spot of another's skin: the back, the neck and the head each
@@ -758,7 +798,8 @@ public sealed partial class Plugin {
 
     /// <summary>One body leant in till its mouth is on a spot (world; which way the skin there faces - zero: not
     /// known): the back, the neck and the head each bent a share of the way (none past what it may), the head turned to
-    /// face the skin, turned about on the spot by <paramref name="tilt"/>.</summary>
+    /// face the skin, turned about on the spot by <paramref name="tilt"/>. <see cref="kissLegsLick"/> set: the lean is a
+    /// lick (Oral.cs) - leant by KissLickLean: a shape of its own, the back bowed, the neck and the head bent back.</summary>
     private unsafe bool KissLean(nint actor, Vector3 worldSpot, Vector3 worldFacing, float w, Vector2 tilt, float amount, bool legs) {
         if(Seated(actor)) legs = false;   // (sat down: only the upper body leans to it)
         var pose = Pose(actor, out _);
@@ -828,11 +869,15 @@ public sealed partial class Plugin {
             if(byHand > 0.001f) kissLegsManual = CrouchLegs(byHand);
             // (out of reach whatever the legs do - they go up and down only: nothing of theirs touched, and the lean alone
             // goes as far as a lean does)
-            try { onLegs = KissLegsApply(actor, body, pose, count, unit, lips, goal, facing, w, true, out _); }
+            var legsGoal = kissLegsAt is { } legsAt ? Vector3.Transform(legsAt - rootAt, toMine) / rootScale : goal;
+            try { onLegs = KissLegsApply(actor, body, pose, count, unit, lips, legsGoal, facing, w, true, out _); }
             finally { kissLegsManual = null; }
             armsKissHang = armsHang; armsHang = 1f;
             // (down on the knees the bottom of the back may bend further - that much more as they get down, not all at once)
             if(kissStances.TryGetValue(actor, out var down)) kissFirstMost = KissMost[0] + 13f * down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f));
+            // (a lick: its shape no further on than the hips have got down to the knees - not the face up into nothing, half
+            // stood, while they get there; on the way out the lick's own ease takes it off as ever)
+            if(kissLegsLick && down != null && down.To.Kneel) w = MathF.Min(w, down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f)));
         }
         if(!KissMouth(pose, head, restHead, lips, out var from, out _)) { if(onLegs) KissDone(actor, body, pose, count); return false; }
         // (too far to lean to: left alone - never bent double at something out of reach)
@@ -843,10 +888,13 @@ public sealed partial class Plugin {
         }
         var aim = Vector3.Lerp(from, goal - facing * (0.003f * unit), w);   // (the lips on the skin, pressed in a hair - eased there)
 
-        for(var pass = 0; pass < 4; pass++) KissReach(body, pose, head, restHead, lips, aim, w, KissChain.Length, pass < 3 ? 0.4f : 1f, 0f);
+        // (a lick - kissLegsLick, Oral.cs: a lean of its own instead)
+        var lick = kissLegsLick;
+        if(lick) KissLickLean(actor, body, pose, head, restHead, lips, aim, w, tilt);
+        if(!lick) for(var pass = 0; pass < 4; pass++) KissReach(body, pose, head, restHead, lips, aim, w, KissChain.Length, pass < 3 ? 0.4f : 1f, 0f);
         // the head turned so the mouth faces the skin - never round by more than 35 degrees - then the back and the
         // neck take the lips back onto the spot
-        if(KissMouth(pose, head, restHead, lips, out _, out var looks) && Read(pose, head, out var headPivot, out _)) {
+        if(!lick && KissMouth(pose, head, restHead, lips, out _, out var looks) && Read(pose, head, out var headPivot, out _)) {
             var turn = Quaternion.Identity;
             if(facing != Vector3.Zero) {
                 var onto = -Vector3.Normalize(facing);

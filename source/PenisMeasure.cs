@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     /// <summary>The measured radius for that character, if it has been measured (0 = not yet / nothing found).</summary>
     private float MeasuredRadius(nint actor) => measuredRadius.TryGetValue(actor, out var r) ? r : 0;
 
-    internal void ForgetMeasurements() { measuredRadius.Clear(); penisShown.Clear(); penisAskedAt.Clear(); measureNote = string.Empty; }
+    internal void ForgetMeasurements() { measuredRadius.Clear(); penisShown.Clear(); penisAskedAt.Clear(); oralPenisWas.Clear(); measureNote = string.Empty; }
 
     // by character: whether a penis is drawn - a mesh on the shaft bones, shown (IVCS skeletons carry the bones always,
     // a woman's body too)
