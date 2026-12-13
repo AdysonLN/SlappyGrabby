@@ -39,6 +39,8 @@ public sealed partial class Plugin {
         public float BowShown;
         public float YawShown, HingeShown, KneelShown;   // (KneelShown: how far down on the knees - 0 to 1, glided to like the rest)
         public float HingeDone;                          // (how far the hips were tipped forward with it this frame, radians - a lick's lean takes it off its own: KissLickLean)
+        public float LickReach;                          // (a lick: how much of the back's slack its lean's been let reach with - eased in: KissLean)
+        public int LickReachFrame = -1;                  // (...the frame it was last eased: once a frame, -1: never - from none)
         public Vector3 HaraShown;
         public readonly Vector3[] KneeShown = new Vector3[2], AnkleShown = new Vector3[2], FootShown = new Vector3[2];
     }
@@ -50,6 +52,7 @@ public sealed partial class Plugin {
     private const float KissKneeUp = 0.055f, KissAnkleUp = 0.045f;   // (a knee / an ankle joint above the floor it rests on)
     private static readonly float[] KissStandMost = { 38f, 26f, 26f, 34f, 30f }, KissKneelMost = { 95f, 30f, 30f, 38f, 34f }, KissBackMost = { 12f, 6f, 6f, 20f, 25f };
     private static readonly float[] KissSits = { -12f, 0f, 12f, 24f, 36f, 48f, 58f, 68f };
+    private static readonly float[] KissLickSits = { 50f, 52f, 54f, 56f };   // (licking: tried too - sat low on the heels, finer: the knees at their furthest, a sit or two either way of the right one left the lips short)
     // (licking: the knees wide apart, her feet between them - each this far out, size 1 (57 cm apart on a Midlander woman);
     // slid in as far as this past the lips - level with her pussy, beside her feet; and at most 70 from where they stand
     // (a kiss's 60: from a step further off, the face came down onto her))
@@ -149,8 +152,8 @@ public sealed partial class Plugin {
     private static float SideLickShape(int j) => j < 3 ? KissLickBow[j] : j == 3 ? -KissLickNeck : -KissLickHead;
 
     /// <summary>Licking: the body in the lick's shape (KissLickLean), the back alone reaching - each joint at most the
-    /// slack off its shape, the bottom of it first (the face kept up: the hips carry the lick); the neck and the head held
-    /// as the shape has them. Returns how far short the lips end up.</summary>
+    /// slack off its shape, the bottom of it first (the face kept up); the neck and the head held as the shape has them
+    /// (the lick's own nod on them, about that, isn't planned for). Returns how far short the lips end up.</summary>
     private static float SideReachLick(in KissSide b, Vector2 hips, Vector2 target, Span<float> ang, out Vector2 headAt, out Vector2 lipsAt) {
         Span<Vector2> p = stackalloc Vector2[6];
         const float deg = MathF.PI / 180f;
@@ -242,9 +245,10 @@ public sealed partial class Plugin {
         // (licking: sat back as far as puts the lick's own shape at the spot's height too - tried along with the rest)
         var heights = (target.Y - shaped[5].Y - KissKneeUp + (b.Hip - b.Hara).Y) / thighSide;
         var exactSit = lick && heights > -1f && heights < 1f ? MathF.Acos(heights) / deg : float.NaN;
-        for(var si = 0; si <= KissSits.Length; si++)
+        var lickSits = lick ? KissLickSits.Length : 0;
+        for(var si = 0; si <= KissSits.Length + lickSits; si++)
             for(var k = 0; k < (!bend ? 0 : lick ? 2 : 1); k++) {
-                var sitDeg = si < KissSits.Length ? KissSits[si] : exactSit;
+                var sitDeg = si < KissSits.Length ? KissSits[si] : si < KissSits.Length + lickSits ? KissLickSits[si - KissSits.Length] : exactSit;
                 if(!(sitDeg >= KissSits[0] && sitDeg <= KissSits[^1])) break;
                 var sit = sitDeg * deg;
                 var kneeZ = k == 0 ? baseKneeZ : Math.Clamp(target.X - shaped[5].X + thighSide * MathF.Sin(sit) + (b.Hip - b.Hara).X, 0f, MathF.Max(MathF.Min(KissLickKneeFar, target.X + KissLickKneePast), 0f));
@@ -278,7 +282,7 @@ public sealed partial class Plugin {
     private const float KissTiptoe = 0.055f;   // (heels off the floor: the body that much higher, at size 1)
     private bool kissLegsTiptoe;               // (the legs asked for next may go up on tiptoes: the shorter of two, mouth to mouth)
     private bool kissLegsLick;                 // (the lean asked for next is a lick: the knees spread and slide in, the neck bends back - KissLean)
-    private Vector3? kissLegsAt;               // (...and where its legs go by, world: the middle of the lick - not knelt again with each one)
+    private Vector3? kissLegsAt;               // (...and where its legs go by, world: the lips' spot on her - the head's nod moves them, not the legs)
 
     private static unsafe Vector2 KissFlat(hkaPose* pose, float unit, int index) { var at = RestTransform(pose, index).At; return new Vector2(at.Z, at.Y) / unit; }
 
