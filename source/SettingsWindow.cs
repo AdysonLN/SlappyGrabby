@@ -243,6 +243,7 @@ public sealed partial class Plugin {
                     ("fight", FontAwesomeIcon.FistRaised, "Fight", plugin.fightOn, () => plugin.FightCommand(string.Empty), "A fight with your target - or the fight's menu.  (/slappy fight)"),
                     ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.phoneUp, plugin.PhoneCommand, "A phone in your hand - selfies, the back camera, or watch yourself hold it. Very unfinished!  (/slappy phone)"),
                     ("dangle", FontAwesomeIcon.Feather, "Dangle", (config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "Which of your limbs hang loose.  (/slappy dangle)"),
+                    ("balloon", BalloonIcon, "Balloon", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)"),
                 };
                 // (both unfolded: side by side, each as wide as its tiles; one: it across, the other a row of small buttons;
                 // folded: rows)
@@ -946,7 +947,35 @@ public sealed partial class Plugin {
         }
 
         /// <summary>An icon drawn centred on a point.</summary>
+        // (no balloon among the icons: one drawn by hand - this stands for it wherever an icon goes)
+        internal const FontAwesomeIcon BalloonIcon = (FontAwesomeIcon)1;
+
+        /// <summary>A balloon, drawn: an oval, its knot, a curly string, a shine - as big as an icon at this scale.</summary>
+        private static void DrawBalloonIcon(ImDrawListPtr draw, Vector2 centre, Vector4 colour, float scale) {
+            var size = ImGui.GetFontSize() * scale;
+            var col = ImGui.GetColorU32(colour);
+            var body = centre - new Vector2(0, size * 0.14f);
+            float rx = size * 0.32f, ry = size * 0.38f;
+            draw.PathClear();
+            for(var i = 0; i < 28; i++) {
+                var a = i / 28f * MathF.PI * 2;
+                // (a little narrower at the bottom - a balloon, not an egg on its side)
+                var squeeze = MathF.Sin(a) > 0 ? 1f - 0.18f * MathF.Sin(a) : 1f;
+                draw.PathLineTo(body + new Vector2(MathF.Cos(a) * rx * squeeze, MathF.Sin(a) * ry));
+            }
+            draw.PathFillConvex(col);
+            // (the knot)
+            var bottom = body + new Vector2(0, ry);
+            draw.AddTriangleFilled(bottom + new Vector2(-size * 0.07f, size * 0.07f), bottom + new Vector2(size * 0.07f, size * 0.07f), bottom - new Vector2(0, size * 0.03f), col);
+            // (the string, curling down)
+            var top = bottom + new Vector2(0, size * 0.07f);
+            draw.AddBezierCubic(top, top + new Vector2(size * 0.12f, size * 0.12f), top + new Vector2(-size * 0.12f, size * 0.2f), top + new Vector2(size * 0.04f, size * 0.33f), col, MathF.Max(1f, size * 0.055f));
+            // (a shine on it)
+            draw.AddCircleFilled(body + new Vector2(-rx * 0.4f, -ry * 0.42f), size * 0.065f, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.55f * colour.W)), 10);
+        }
+
         internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
+            if(icon == BalloonIcon) { DrawBalloonIcon(draw, centre, colour, scale); return; }
             SharpFonts.PushIcon();
             var text = icon.ToIconString();
             var fontSize = ImGui.GetFontSize() * scale;
@@ -1023,8 +1052,8 @@ public sealed partial class Plugin {
             width = MathF.Max(width, 560 * Scale);
             // (seven tiles across the two cards, each wide enough for its name)
             var tileWidth = 0f;
-            foreach(var name in new[] { "Hold Hands", "Carry", "Kiss Target", "Hug", "Leash", "Fight", "Phone", "Dangle" }) tileWidth = MathF.Max(tileWidth, Text(name) * 1.05f + 14 * Scale);
-            width = MathF.Max(width, tileWidth * 7 + 6 * Scale * 5 + CardInset * 4 + 8 * Scale);
+            foreach(var name in new[] { "Hold Hands", "Carry", "Kiss Target", "Hug", "Leash", "Fight", "Phone", "Dangle", "Balloon" }) tileWidth = MathF.Max(tileWidth, Text(name) * 1.05f + 14 * Scale);
+            width = MathF.Max(width, tileWidth * 8 + 6 * Scale * 6 + CardInset * 4 + 8 * Scale);
             width = MathF.Max(width, 60 * Scale + 44 * Scale + 24 * Scale + Text("Discord") + 30 * Scale + (plugin.IsDev() ? 4 : 3) * 38 * Scale);
             return width;
         }
