@@ -30,7 +30,7 @@ public sealed partial class Plugin {
         "BjSucks", "BjGags", "BjVolume", "BjGagVolume", "BjSuckSound", "BjGagSound", "ButtholeOpens", "ButtholeStrength", "PussyOpens", "PussyStrength", "PussyGapes", "ButtholeGapes", "BellyFills", "PenisSoftens", "PenisRests", "PenisPhysicsOn", "BallPhysics", "BallDroop", "BallDroopMost", "BallLower", "PenisStaysHard", "PenisSoftAfterCums", "BallsShrink", "PenisSwingUp", "PenisSwingDown",
         "OralBob", "OralBobSpeed", "OralBobFrom", "OralBobTo", "OralLick", "OralLickSpeed", "OralLickLength", "OralTongue", "OralLickVolume",
         "FacesOn", "FaceStrength", "MoanOn", "MoanVoice", "MoanVoiceMale", "MoanGender", "MoanVolume", "MoanRate",
-        "KnotOn", "KnotAtCm", "KnotGiveCm", "DangleParts", "DangleStrength", "HandStrokes", "DpsHoles",
+        "KnotOn", "KnotAtCm", "KnotGiveCm", "DangleParts", "DangleStrength", "DangleStyle", "HandStrokes", "DpsHoles",
         "CumColor", "CumGlow", "CumThickness", "CumRopeThickMin", "CumRopeThickMax", "CumDistanceMin", "CumDistanceMax", "CumEyeClose", "CumDroplets", "CumAmount", "CumSpread", "DpsSpeed",
     };
     private static readonly JsonSerializerOptions DpsPresetJson = new() { IncludeFields = true };

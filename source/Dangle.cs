@@ -122,13 +122,28 @@ public sealed partial class Plugin {
         public readonly Limp[] Parts = new Limp[LooseSpecs.Length];
     }
 
+    /// <summary>A way the loose parts move (picked at the top of Loose Limbs, sent to pairs): each against Default -
+    /// gravity, how thick the air is (damping), how far a joint may swing, how hard a back / head slumps, how stiffly a
+    /// short part (hands, fingers, feet, penis) springs back, how much the body's jolts swing it, its top speed (m/s).</summary>
+    internal readonly record struct LooseStyle(string Name, string Tip, float Gravity, float Damp, float Reach, float Slump, float Stiff, float Shove, float MaxSpeed);
+    internal static readonly LooseStyle[] LooseStyles = {
+        new("Default", "As it's always been.", 1f, 1f, 1f, 1f, 1f, 1f, 3f),
+        new("Ragdoll", "Heavy and floppy - swings wide and slumps hard.", 1.3f, 0.55f, 1.25f, 1.5f, 0.6f, 1.2f, 4f),
+        new("Heavy", "Sags fast and barely bounces.", 1.7f, 1.6f, 0.9f, 1.6f, 1.3f, 0.6f, 2f),
+        new("Floaty", "Slow drifting, as if underwater.", 0.35f, 2.4f, 1.1f, 0.6f, 0.5f, 0.5f, 1.2f),
+        new("Bouncy", "Springy - keeps swinging after you stop.", 1f, 0.35f, 1f, 1f, 0.7f, 1.8f, 5f),
+        new("Subtle", "Small, stiff movement - barely off the animation.", 1f, 2f, 0.55f, 0.7f, 2.5f, 0.5f, 2f),
+        new("Jelly", "Very wobbly, the short parts most of all.", 0.9f, 0.5f, 1.15f, 1f, 0.35f, 2.2f, 5f),
+    };
+    private static LooseStyle LooseStyleOf(int index) => LooseStyles[Math.Clamp(index, 0, LooseStyles.Length - 1)];
+
     private const float LimpGravity = 9.8f;
     private const float LimpHeldDamp = 22f;   // (at none of its strength: this much thicker - moving barely swings it)
 
     /// <summary>One limp part, a frame on: a weight on a rod from what it hangs on - only gravity (and its lean) pull it.
     /// Its strength: how much moving about swings it - at full, it flails; less, the air holds it thicker, it's carried
     /// along with what it hangs on and only sinks down. Where its end is now (world).</summary>
-    private static Vector3 LimpStep(ref Limp part, in LooseSpec spec, Vector3 pivot, Vector3 posedEnd, float length, Vector3 forward, float strength, float dt) {
+    private static Vector3 LimpStep(ref Limp part, in LooseSpec spec, Vector3 pivot, Vector3 posedEnd, float length, Vector3 forward, float strength, float dt, in LooseStyle style) {
         if(!part.On || Vector3.Distance(part.At, pivot) > length * 2.5f + 0.3f || Vector3.Distance(part.PivotWas, pivot) > 1f ||
            !float.IsFinite(part.At.X) || !float.IsFinite(part.Speed.X)) {
             part = new Limp { At = posedEnd, PivotWas = pivot, On = true };
@@ -137,8 +152,8 @@ public sealed partial class Plugin {
         var pivotSpeed = (pivot - part.PivotWas) / dt;
         part.PivotWas = pivot;
         // (past full: the air thinner still - it swings longer and freer)
-        var damp = (spec.Damp + LimpHeldDamp * (1f - MathF.Min(strength, 1f))) / MathF.Max(strength, 1f);
-        var gravity = new Vector3(0, -LimpGravity, 0);
+        var damp = (spec.Damp + LimpHeldDamp * (1f - MathF.Min(strength, 1f))) / MathF.Max(strength, 1f) * style.Damp;
+        var gravity = new Vector3(0, -LimpGravity * style.Gravity, 0);
         var slumped = Vector3.Zero;
         if(spec.Slump > 0f) {
             // (where it slumps to: the animation's way, tipped forward most of its reach)
@@ -151,7 +166,7 @@ public sealed partial class Plugin {
         const int steps = 3;
         var h = dt / steps;
         for(var n = 0; n < steps; n++) {
-            var pull = (spec.Slump > 0f ? (slumped - part.At) * spec.Slump : gravity) - (part.Speed - pivotSpeed) * damp;
+            var pull = (spec.Slump > 0f ? (slumped - part.At) * spec.Slump * style.Slump : gravity) - (part.Speed - pivotSpeed) * damp;
             part.Speed += pull * h;
             var was = part.At;
             part.At += part.Speed * h;
@@ -159,6 +174,8 @@ public sealed partial class Plugin {
             var far = arm.Length();
             if(far > 1e-4f) part.At = pivot + arm / far * length;
             part.Speed = (part.At - was) / h;
+            var fast = part.Speed.Length();
+            if(style.MaxSpeed != 3f && fast > style.MaxSpeed * 4f) part.Speed *= style.MaxSpeed * 4f / fast;   // (Default: no cap here, as ever)
         }
         return part.At;
     }
@@ -167,7 +184,7 @@ public sealed partial class Plugin {
     /// running along doesn't drag it behind (a rod that short would only be flung round and round); only the body's
     /// jolts - speeding up, stopping, the bounce of each step - and gravity swing it, and a spring draws it back toward
     /// how the animation has it (the weaker it's set, the stronger). Where its end is now (world).</summary>
-    private static Vector3 LimpStepShort(ref Limp part, Vector3 pivotWorld, Vector3 posedWorld, float length, Vector3 rootAt, Quaternion rootTurn, float strength, float dt, bool held = false) {
+    private static Vector3 LimpStepShort(ref Limp part, Vector3 pivotWorld, Vector3 posedWorld, float length, Vector3 rootAt, Quaternion rootTurn, float strength, float dt, in LooseStyle style, bool held = false) {
         var toBody = Quaternion.Inverse(rootTurn);
         var pivot = Vector3.Transform(pivotWorld - rootAt, toBody);
         var posed = Vector3.Transform(posedWorld - rootAt, toBody);
@@ -195,11 +212,11 @@ public sealed partial class Plugin {
             if(heldArm.LengthSquared() > 1e-10f) part.At = pivot + Vector3.Normalize(heldArm) * length;
             return rootAt + Vector3.Transform(part.At, rootTurn);
         }
-        var gravity = Vector3.Transform(new Vector3(0, -LimpGravity, 0), toBody);
-        var push = gravity - Vector3.Transform(shove, toBody) * 0.6f * MathF.Max(strength, 1f);
+        var gravity = Vector3.Transform(new Vector3(0, -LimpGravity * style.Gravity, 0), toBody);
+        var push = gravity - Vector3.Transform(shove, toBody) * 0.6f * MathF.Max(strength, 1f) * style.Shove;
         // (past full: the spring weaker still - floppier)
-        var stiff = strength <= 1f ? 30f + (1f - strength) * 300f : 30f / (strength * strength);
-        var damp = 2f * MathF.Sqrt(stiff) * 0.6f;
+        var stiff = (strength <= 1f ? 30f + (1f - strength) * 300f : 30f / (strength * strength)) * style.Stiff;
+        var damp = 2f * MathF.Sqrt(stiff) * 0.6f * MathF.Sqrt(style.Damp);
         const int steps = 4;
         var h = dt / steps;
         for(var n = 0; n < steps; n++) {
@@ -212,7 +229,7 @@ public sealed partial class Plugin {
             if(far > 1e-5f) part.At = pivot + arm / far * length;
             part.Speed = (part.At - was) / h;
             var fast = part.Speed.Length();
-            if(fast > 3f) part.Speed *= 3f / fast;
+            if(fast > style.MaxSpeed) part.Speed *= style.MaxSpeed / fast;
         }
         return rootAt + Vector3.Transform(part.At, rootTurn);
     }
@@ -228,7 +245,8 @@ public sealed partial class Plugin {
     private string DangleState() {
         if((config.DangleParts & LooseAll) == 0 || !config.Enabled) return string.Empty;
         var s = DangleStrengths(config);
-        return FormattableString.Invariant($",\"dg\":{config.DangleParts & LooseAll},\"dgs\":[{string.Join(",", Array.ConvertAll(s, v => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)))}]");
+        return FormattableString.Invariant($",\"dg\":{config.DangleParts & LooseAll},\"dgs\":[{string.Join(",", Array.ConvertAll(s, v => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)))}]") +
+            (config.DangleStyle > 0 ? $",\"dgy\":{Math.Clamp(config.DangleStyle, 0, LooseStyles.Length - 1)}" : string.Empty);
     }
 
     /// <summary>How limp each part is (0 to 2), one per bit: arms, legs, (unused), torso, hips, penis, head, hands, fingers, feet, tail.</summary>
@@ -254,6 +272,7 @@ public sealed partial class Plugin {
             }
         }
         remote.DangleStrength = strength;
+        remote.DangleStyle = d.TryGetProperty("dgy", out var st) && st.ValueKind == JsonValueKind.Number && st.TryGetInt32(out var styleAt) ? Math.Clamp(styleAt, 0, LooseStyles.Length - 1) : 0;
     }
 
     private readonly Dictionary<nint, LooseRun> looseRunsPenis = new();
@@ -265,17 +284,17 @@ public sealed partial class Plugin {
         if(!config.Enabled) { runs.Clear(); return; }
         var now = clock.Elapsed.TotalSeconds;
         var only = penis ? LoosePenis : LooseAll & ~LoosePenis;
-        if(SelfActor() is { } self && MineFor(self.Address)) DangleOne(self.Address, Client.IsPvP ? 0 : config.DangleParts & only, DangleStrengths(config), now, runs);
+        if(SelfActor() is { } self && MineFor(self.Address)) DangleOne(self.Address, Client.IsPvP ? 0 : config.DangleParts & only, DangleStrengths(config), now, runs, config.DangleStyle);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Dangle & only) != 0 && ObjectAlive(remote.Owner)) DangleOne(remote.Owner, remote.Dangle & only, remote.DangleStrength, now, runs);
+            if(remote.Owner != 0 && (remote.Dangle & only) != 0 && ObjectAlive(remote.Owner)) DangleOne(remote.Owner, remote.Dangle & only, remote.DangleStrength, now, runs, remote.DangleStyle);
         // (GPose: actors with their own settings - their dangling as they're set)
         if(Client.IsGPosing && !Client.IsPvP)
             foreach(var style in gposeStyles.Values)
-                if(style.Owner != 0 && (style.Dangle & only) != 0 && ObjectAlive(style.Owner)) DangleOne(style.Owner, style.Dangle & only, style.DangleStrength, now, runs);
+                if(style.Owner != 0 && (style.Dangle & only) != 0 && ObjectAlive(style.Owner)) DangleOne(style.Owner, style.Dangle & only, style.DangleStrength, now, runs, style.DangleStyle);
         // (on the NPCs nearby too, as you have it set - and the actors in a cutscene: the nearest few to the camera)
         if(config.DangleNpcs && !Client.IsPvP && (config.DangleParts & only) != 0) {
             var cutscene = InCutscene && !Client.IsGPosing;
-            foreach(var (npc, _) in DangleNpcsNear(cutscene)) DangleOne(npc, config.DangleParts & only, DangleStrengths(config), now, runs, cutscene);
+            foreach(var (npc, _) in DangleNpcsNear(cutscene)) DangleOne(npc, config.DangleParts & only, DangleStrengths(config), now, runs, config.DangleStyle, cutscene);
         }
         if(runs.Count > 0) {
             List<nint>? gone = null;
@@ -313,7 +332,8 @@ public sealed partial class Plugin {
         return dangleNpcs;
     }
 
-    private unsafe void DangleOne(nint actor, int mask, float[] strengths, double now, Dictionary<nint, LooseRun> looseRuns, bool anyDistance = false) {
+    private unsafe void DangleOne(nint actor, int mask, float[] strengths, double now, Dictionary<nint, LooseRun> looseRuns, int styleAt, bool anyDistance = false) {
+        var style = LooseStyleOf(styleAt);
         // (no penis on a Lalafell; and not while it's a DPS giver's - the DPS has it then)
         if(DrawnLalafell(actor) || SelfLalafell) mask &= ~LoosePenis;
         else if((mask & LoosePenis) != 0) {
@@ -393,8 +413,8 @@ public sealed partial class Plugin {
             var strength = slot < strengths.Length ? Math.Clamp(strengths[slot], 0f, 2f) : 1f;
             var shortOne = l.Part == LoosePenis || l.Short;
             var hangs = shortOne
-                ? LimpStepShort(ref run.Parts[k], pivotWorld, goalWorld, length, rootAt, rootTurn, strength, dt, l.Part == LoosePenis && penisHeld)
-                : LimpStep(ref run.Parts[k], l, pivotWorld, goalWorld, length, forward, strength, dt);
+                ? LimpStepShort(ref run.Parts[k], pivotWorld, goalWorld, length, rootAt, rootTurn, strength, dt, style, l.Part == LoosePenis && penisHeld)
+                : LimpStep(ref run.Parts[k], l, pivotWorld, goalWorld, length, forward, strength, dt, style);
             var swung = Vector3.Transform(hangs - pivotWorld, Quaternion.Inverse(rootTurn));
             if(swung.LengthSquared() < 1e-8f || posed.LengthSquared() < 1e-8f) continue;
             if(l.Hinge.Length > 0 && KneeHinge(body, pose, l.Hinge, count, pivot, posed, swung) is { } bent) {
@@ -409,7 +429,7 @@ public sealed partial class Plugin {
             }
             var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(posed), Vector3.Normalize(swung)), -1f, 1f));
             if(!(angle > 0.002f) || !float.IsFinite(angle)) continue;
-            var most = MathF.Min(l.Most * (1f + MathF.Max(strength - 1f, 0f) * 0.5f), 180f) * MathF.PI / 180;
+            var most = MathF.Min(l.Most * style.Reach * (1f + MathF.Max(strength - 1f, 0f) * 0.5f), 180f) * MathF.PI / 180;
             var swing = Quaternion.Slerp(Quaternion.Identity, FromTo(posed, swung), MathF.Min(1f, most / angle));
             if(angle > most) {
                 // (as far as the joint goes: the weight stopped there, what it had going that way gone)
@@ -521,6 +541,22 @@ public sealed partial class Plugin {
     /// <summary>The loose parts, each ticked or not with how limp - in their window, and in the DPS one. Changed: true.</summary>
     internal bool DrawDangleParts(float column = 90f) {
         var changed = false;
+        // (the way they move: Default, or one of the others to try)
+        {
+            var at = Math.Clamp(config.DangleStyle, 0, LooseStyles.Length - 1);
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("Style");
+            ImGui.SameLine(column * UiScale);
+            ImGui.SetNextItemWidth(160 * UiScale);
+            if(ImGui.BeginCombo("##danglestyle", LooseStyles[at].Name)) {
+                for(var i = 0; i < LooseStyles.Length; i++) {
+                    if(ImGui.Selectable(LooseStyles[i].Name + "##danglestyle" + i, i == at)) { config.DangleStyle = i; changed = true; }
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip(LooseStyles[i].Tip);
+                }
+                ImGui.EndCombo();
+            }
+            ImGui.Spacing();
+        }
         changed |= Part("Head", LooseHead);
         changed |= Part("Torso", LooseTorso);
         changed |= Part("Hips", LooseHips);

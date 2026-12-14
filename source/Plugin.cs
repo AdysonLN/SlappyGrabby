@@ -129,6 +129,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool HideLockNote, HideMirrorNote;   // the "Hands locked" / "up / down mirrored" note at the top left: not shown
     public int CarryKey, LeashKey;              // pressed: /slappy carry on your target - the leash menu (0 = not set)
     public float[] DangleStrength = { 0.5f, 0.6f, 1f, 1f, 1f, 0.7f, 0.7f, 0.6f, 0.6f, 0.5f, 0.8f };   // ...how limp each one is (arms, legs, -, torso, hips, penis, head, hands, fingers, feet, tail: 0 to 2)
+    public int DangleStyle;                     // loose limbs: how they move (Dangle.cs LooseStyles - 0 Default)
     public int DangleParts;                     // loose limbs on yourself (/slappy dangle): arms 1, legs 2, torso 8, hips 16, penis 32, head 64, hands 128, fingers 256, feet 512, tail 1024
     public bool DangleNpcs;                     // ...and on the NPCs near the camera - cutscene actors too
     public int HugKey;                          // press: your arms round your target (/slappy hug) - again: let go. 0 = not set
