@@ -361,7 +361,7 @@ public sealed partial class Plugin {
             LeashLine? takeOff = null;
             // (as wide as its two columns: the window sizes itself to it - nothing above was wide enough in the balloons')
             var tableWidth = width * 2 + ImGui.GetStyle().CellPadding.X * 4 + ImGui.GetStyle().ItemSpacing.X;
-            if(ImGui.BeginTable("##leashhands", 2, ImGuiTableFlags.SizingFixedFit, new Vector2(tableWidth, 0))) {
+            if(ImGui.BeginTable("##leashhands", 2, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoHostExtendX, new Vector2(tableWidth, 0))) {
                 ImGui.TableSetupColumn("Left hand", ImGuiTableColumnFlags.WidthFixed, width);
                 ImGui.TableSetupColumn("Right hand", ImGuiTableColumnFlags.WidthFixed, width);
                 ImGui.TableHeadersRow();

@@ -326,7 +326,9 @@ public sealed partial class Plugin {
             var width = 170 * scale;
             var height = 26 * scale;
             CarryOne? down = null;
-            if(ImGui.BeginTable("##carried", 2, ImGuiTableFlags.SizingFixedFit)) {
+            // (as wide as its columns, whatever the window is now: as wide as the window, it was cut off when it grew - and
+            // the window, sized to what's drawn, never grew to fit)
+            if(ImGui.BeginTable("##carried", 2, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoHostExtendX, new Vector2(width * 2 + ImGui.GetStyle().CellPadding.X * 4, 0))) {
                 ImGui.TableSetupColumn("##a", ImGuiTableColumnFlags.WidthFixed, width);
                 ImGui.TableSetupColumn("##b", ImGuiTableColumnFlags.WidthFixed, width);
                 for(var slot = 0; slot < CarryMost; slot++) {

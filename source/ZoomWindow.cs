@@ -87,7 +87,7 @@ public sealed partial class Plugin {
     /// <summary>One window's resizing (inside its Begin): what's in it drawn as big as the window's been dragged.</summary>
     internal sealed class Zoom {
         private readonly string key;
-        private const float Least = 0.6f, Most = 2.5f;
+        private const float Least = 0.8f, Most = 2.5f;   // (smaller than 0.8: too small to use)
         private float kept = -1f;
         private int lastFrame = -10;
         private Vector2 natural, chrome, lastSize;
@@ -115,8 +115,11 @@ public sealed partial class Plugin {
             var padding = ImGui.GetStyle().WindowPadding;
             var start = ImGui.GetCursorStartPos();
             var size = ImGui.GetWindowSize();
-            // (dragged bigger or smaller: from the side that moved most - how much bigger it's all drawn)
-            if(natural.X > 1f && lastSize != default) {
+            // (dragged bigger or smaller: from the side that moved most - how much bigger it's all drawn. Only while it's
+            // really being dragged - the mouse held on this window: its size changing any other way (opened again, put
+            // back on the screen, what's in it changing) isn't a new zoom - taken for one, it shrank windows away)
+            var resizing = ImGui.IsMouseDown(ImGuiMouseButton.Left) && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
+            if(natural.X > 1f && lastSize != default && (resizing || dragged)) {
                 var dx = MathF.Abs(size.X - lastSize.X);
                 var dy = MathF.Abs(size.Y - lastSize.Y);
                 if(dx > 0.5f || dy > 0.5f) {

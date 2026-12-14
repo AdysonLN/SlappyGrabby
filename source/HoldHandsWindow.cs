@@ -319,7 +319,8 @@ public sealed partial class Plugin {
             var facing = plugin.FacingPair(self.Address, partner);
             var keep = false;
             var swapWidth = plugin.IconButtonWidth(Dalamud.Interface.FontAwesomeIcon.ArrowsAltH);
-            if(ImGui.BeginTable("##holdslots", 3, ImGuiTableFlags.SizingFixedFit)) {
+            // (as wide as its columns, whatever the window is now - see the carry window's)
+            if(ImGui.BeginTable("##holdslots", 3, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoHostExtendX, new Vector2(width * 2 + swapWidth + ImGui.GetStyle().CellPadding.X * 6, 0))) {
                 ImGui.TableSetupColumn("##l", ImGuiTableColumnFlags.WidthFixed, width);
                 ImGui.TableSetupColumn("##m", ImGuiTableColumnFlags.WidthFixed, swapWidth);
                 ImGui.TableSetupColumn("##r", ImGuiTableColumnFlags.WidthFixed, width);
