@@ -830,6 +830,11 @@ public sealed partial class Plugin {
                 if(ImGui.SmallButton($"x##dpsposex{i}")) remove = i;
                 ImGui.SameLine();
                 ImGui.TextUnformatted($"{NameOfActor(giver)}  ->  {NameOfActor(receiver)}'s {DpsNames[spot]}");
+                // (how deep it is now: a bar and the centimetres)
+                if(!DpsHand(spot) && plugin.DpsInsideNow(giver, receiver, spot) is { } inside) {
+                    ImGui.SameLine();
+                    ImGui.ProgressBar(Math.Clamp(inside / 0.25f, 0f, 1f), new Vector2(110 * Scale, ImGui.GetTextLineHeight()), $"{inside * 100f:0.0} cm");
+                }
             }
             if(remove >= 0) plugin.dpsPose.RemoveAt(remove);
         }

@@ -224,33 +224,6 @@ public sealed partial class Plugin {
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(380, 100), MaximumSize = new Vector2(520, 4000) };
         }
 
-        /// <summary>(The DPS tab) every DPS posed here: who into whom, where, how deep - and an x to end it.</summary>
-        private void DpsGoing() {
-            var going = plugin.dpsNow;
-            if(going.Length == 0) return;
-            var scale = UiScale;
-            var remove = -1;
-            for(var i = 0; i < going.Length; i++) {
-                var (from, on, which, _) = going[i];
-                ImGui.PushID($"dpsgoing{i}");
-                if(ImGui.SmallButton("x")) remove = i;
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("End this one");
-                ImGui.SameLine();
-                ImGui.TextUnformatted($"{plugin.GposeActorName(from)} -> {plugin.GposeActorName(on)}");
-                ImGui.SameLine();
-                ImGui.TextDisabled(DpsNames[Math.Clamp(which, 0, DpsNames.Length - 1)]);
-                if(!DpsHand(which) && plugin.DpsInsideNow(from, on, which) is { } inside) {
-                    ImGui.SameLine();
-                    ImGui.ProgressBar(Math.Clamp(inside / 0.25f, 0f, 1f), new Vector2(120 * scale, ImGui.GetTextLineHeight()), $"{inside * 100f:0.0} cm");
-                }
-                ImGui.PopID();
-            }
-            if(remove >= 0) {
-                var (from, on, which, _) = going[remove];
-                if(plugin.dpsPose.RemoveAll(p => p.Giver == from && p.Receiver == on && p.Hole == which) == 0) plugin.DpsEnd(from, on, which);
-            }
-            ImGui.Spacing();
-        }
 
 
         protected override void DrawBody() {
@@ -273,7 +246,6 @@ public sealed partial class Plugin {
             var showDps = plugin.gposeShowDps;
             plugin.gposeShowDps = false;
             if(ImGui.BeginTabItem("DPS", showDps ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None)) {
-                DpsGoing();
                 // (the DPS settings - the target buttons left out in GPose - and who gives / receives here)
                 // (the actor picked above: its own settings - you, or nobody picked: yours. GPose's only, all of it)
                 plugin.FollowGposeTarget();   // (targeted another: theirs shown)
