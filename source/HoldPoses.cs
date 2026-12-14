@@ -111,7 +111,7 @@ public sealed partial class Plugin {
         // (both hands: only with your other hand free - else straight round to the first way)
         var bothFree = MyHandOn(partner) is var on and >= 0 && (HoldSlotOf(1 - on) is var otherHand && (otherHand == 0 || otherHand == partner));
         if(at == list.Length - 1 && MyHandOn(partner) >= 0 && (facing || bothFree)) {
-            if(!facing) { if(SetBothHands(partner, true)) Say("[Slappy & Grabby] holding hands: both hands."); return true; }
+            if(!facing) { if(SetBothHands(partner, true)) { SetHoldPose(partner, 0, true); Say("[Slappy & Grabby] holding hands: both hands."); } return true; }
             if(SetBothHands(partner, false)) { SetHoldPose(partner, 0, false); Say($"[Slappy & Grabby] holding hands: {HoldName(SideKinds[0], false).ToLowerInvariant()}."); }
             return true;
         }

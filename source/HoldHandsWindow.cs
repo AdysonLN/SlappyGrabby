@@ -343,7 +343,7 @@ public sealed partial class Plugin {
                     var side = column == 0 ? 0 : 1;
                     var who = people[side];
                     // (over each: the way you hold that one's hand)
-                    if(who != 0) ImGui.TextUnformatted(plugin.FacingPair(self.Address, who) ? "Both hands" : HoldName(plugin.HoldKindFor(self.Address, who, false), false));
+                    if(who != 0) ImGui.TextUnformatted(plugin.FacingPair(self.Address, who) ? HoldName(plugin.HoldKindFor(self.Address, who, true), true) : HoldName(plugin.HoldKindFor(self.Address, who, false), false));
                     else ImGui.TextDisabled(" ");
                     var label = $"{(who != 0 ? plugin.NameOf(who) : "-")}##holdslot{side}";
                     if(who == 0) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.2f, 0.35f));
