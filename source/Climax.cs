@@ -238,7 +238,7 @@ public sealed partial class Plugin {
         // (the shaft it wears: flaccid - its own chain first; erect (or not known) - the erect one's)
         var mode = PenisModeOf(actor);
         var order = mode == PenisFlaccid && chains.Length > 1 ? new[] { chains[1], chains[0] } : chains;
-        var mine = actor == (SelfActor()?.Address ?? 0);
+        var setUp = bare ? null : TipSettingsOf(actor);   // (as its owner set it up: yours, a pair's - none known, the shaft's own)
         foreach(var chain in order) {
             var points = new List<Vector3>();
             foreach(var name in chain) {
@@ -261,8 +261,8 @@ public sealed partial class Plugin {
             dir = way;
             if(bare) { at = end; return float.IsFinite(at.X + at.Y + at.Z); }   // (the shaft's own end - no tip offsets)
             if(skinTip) {
-                // (yours, clicked: right there)
-                if(mine && ClickedTipWorld(actor, out at)) return true;
+                // (clicked by its owner: right there)
+                if(setUp != null && ClickedTipWorld(actor, setUp, out at)) return true;
                 // (the very end of its skin: as far past the last joint as its model goes - against the shaft as it rests,
                 // so a soft, shorter one's tip is still where its skin ends)
                 var past = dpsTips.TryGetValue(actor, out var tips) ? tips[chain == chains[0] ? 0 : 1] : 0f;
@@ -277,12 +277,12 @@ public sealed partial class Plugin {
             var up = Vector3.Transform(Vector3.UnitY, rootTurn);
             up = SafeNormal(up - dir * Vector3.Dot(up, dir), Vector3.UnitY);
             var side = Vector3.Cross(dir, up);
-            // (your own opening, as you set it for the shaft you wear - anyone else's, the shaft's tip)
-            var (along, upBy, sideBy) = !mine ? (0f, 0f, 0f) : chain == chains[0] ? (config.CumTipAlong, config.CumTipUp, config.CumTipSide) : (config.CumTipAlongF, config.CumTipUpF, config.CumTipSideF);
+            // (the opening as its owner set it for the shaft worn - not known, the shaft's tip)
+            var (along, upBy, sideBy) = setUp == null ? (0f, 0f, 0f) : chain == chains[0] ? (setUp.Along, setUp.Up, setUp.Side) : (setUp.AlongF, setUp.UpF, setUp.SideF);
             at = end + dir * (length * 0.1f + along / 100f) + up * (upBy / 100f) + side * (sideBy / 100f);
             // (the way it shoots turned as set - the flaccid one's own way off its bones)
-            if(mine) {
-                var (pitch, yaw) = chain == chains[0] ? (config.CumTipPitch, config.CumTipYaw) : (config.CumTipPitchF, config.CumTipYawF);
+            if(setUp != null) {
+                var (pitch, yaw) = chain == chains[0] ? (setUp.Pitch, setUp.Yaw) : (setUp.PitchF, setUp.YawF);
                 if(pitch != 0 || yaw != 0)
                     dir = SafeNormal(Vector3.Transform(dir, Quaternion.CreateFromAxisAngle(up, yaw * MathF.PI / 180f) * Quaternion.CreateFromAxisAngle(side, pitch * MathF.PI / 180f)), dir);
             }
@@ -414,13 +414,14 @@ public sealed partial class Plugin {
     /// <summary>Whose a piece is: its shooter - none set, yours.</summary>
     private nint ShooterOf(nint from) => from != 0 ? from : SelfActor()?.Address ?? 0;
 
-    /// <summary>A shooter's tip this frame (worked out once a frame each): yours as set up - anyone else's, the shaft's end.</summary>
+    /// <summary>A shooter's tip this frame (worked out once a frame each): as its owner set it up - not known, the shaft's end.</summary>
     private bool ShooterTip(nint from, nint me, out Vector3 at, out Vector3 dir) {
         if(from == 0) from = me;
         if(shooterTips.TryGetValue(from, out var known)) { at = known.At; dir = known.Dir; return known.Known; }
         bool ok;
         at = default; dir = Vector3.UnitZ;
         if(from == me) ok = EmitterWorld(me, out at, out dir);
+        else if(ObjectAlive(from) && TipSettingsOf(from) != null) ok = PenisTipWorld(from, true, out at, out dir);   // (theirs, as they set it up)
         else {
             ok = ObjectAlive(from) && PenisTipWorld(from, true, out at, out dir, bare: true);
             if(ok) at += dir * 0.012f;   // (just past the shaft's last joint: the tip)

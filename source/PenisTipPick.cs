@@ -17,10 +17,10 @@ public sealed partial class Plugin {
     private static string TipBone(int mode) => mode == PenisFlaccid ? "iv_funyachin_phy_d" : "iv_ochinko_f";
 
     /// <summary>Your clicked tip, now (world) - false: not set for the penis you wear, or its bone's not there.</summary>
-    private unsafe bool ClickedTipWorld(nint me, out Vector3 at) {
+    private unsafe bool ClickedTipWorld(nint me, TipSettings tips, out Vector3 at) {
         at = default;
         var mode = PenisModeOf(me);
-        var (set, local) = mode == PenisFlaccid ? (config.PenisTipSetF, config.PenisTipF) : (config.PenisTipSet, config.PenisTip);
+        var (set, local) = mode == PenisFlaccid ? (tips.SetF, tips.TipF) : (tips.Set, tips.Tip);
         if(!set || !Root(me, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var pose = Pose(me, out _);
         if(pose == null || pose->ModelInSync == 0) return false;

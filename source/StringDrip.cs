@@ -77,8 +77,8 @@ public sealed partial class Plugin {
             var tipUp = Root(me, out _, out var tipTurn, out _) ? Vector3.Transform(Vector3.UnitY, tipTurn) : Vector3.UnitY;
             tipUp = SafeNormal(tipUp - outward * Vector3.Dot(tipUp, outward), Vector3.UnitY);
             var tipSide = Vector3.Cross(outward, tipUp);
-            // (a pair's: their tip as drawn - your own moves are yours alone)
-            mouth = stringActor != 0 ? tipAt : tipAt + outward * (config.DripTipAlong / 100f) + tipUp * (config.DripTipUp / 100f) + tipSide * (config.DripTipSide / 100f);
+            // (moved as its owner set it - not known, right at the tip)
+            mouth = TipSettingsOf(me) is { } tips ? tipAt + outward * (tips.DripAlong / 100f) + tipUp * (tips.DripUp / 100f) + tipSide * (tips.DripSide / 100f) : tipAt;
         } else {
             if((stringActor != 0 ? DpsHoleFor(me, stringSpot) : MyHole(stringSpot)) is not { Set: true } hole || !DpsHoleWorld(me, stringSpot, hole, out var opening, out var way)) return;
             outward = SafeNormal(-way, -Vector3.UnitY);
