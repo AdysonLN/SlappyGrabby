@@ -104,10 +104,10 @@ public sealed partial class Plugin {
     /// <summary>The ones held with them: them, and whoever's in a DPS with them (the partner - so the two stay together).</summary>
     private List<nint> TimelineGroup(nint who) {
         var group = new List<nint> { who };
-        if(timelineWithPartner) {
+        if(timelineWithPartner || (SequenceWatching && who == seqLead)) {
             // (the whole chain - everyone in a DPS with them, and on through those: a climax speeds them all up together)
             foreach(var a in DpsChainOf(who, withSelf: true)) if(!group.Contains(a)) group.Add(a);
-            if(testClone != 0 && !group.Contains(testClone)) group.Add(testClone);
+            if(testClone != 0 && !group.Contains(testClone) && !(SequenceWatching && who == seqLead)) group.Add(testClone);
         }
         return group;
     }

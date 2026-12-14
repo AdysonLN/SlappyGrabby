@@ -45,13 +45,20 @@ public sealed partial class Plugin {
     private readonly double[] seqThrobs = { 0.15, 0.85, 1.6, 2.4, 3.3, 4.3 };
 
     internal bool SequenceOn => seqAt >= 0;
+    // (watching: a DPS near you that you're not in - a pair in it pressed the heart. Played here as they play it - its
+    // speeding up, held deep and pumping - nobody here coming with it: theirs come from their own plugins)
+    private nint seqLead;
+    private bool SequenceWatching => seqLead != 0;
+    /// <summary>Whose chain the sequence plays: theirs you're watching - else yours (or your timeline target's).</summary>
+    private nint SequenceLead() => seqLead != 0 ? seqLead : TimelineWho();
     internal string SequencePartName => seqPart >= 0 && seqPart < TestSequence.Length ? TestSequence[seqPart].Name : string.Empty;
 
-    internal void SequenceStart() {
+    internal void SequenceStart(nint watch = 0) {
         if(SequenceOn) SequenceStop();
-        CountClimax();   // (the big heart's climax - yours, or a pair's press: one for the stats)
+        seqLead = watch;
+        if(watch == 0) CountClimax();   // (the big heart's climax - yours, or a pair's press: one for the stats)
         if(TimelinePausedNow) TimelinePause(false);
-        seqBase = SequenceBase();
+        seqBase = watch == 0 ? SequenceBase() : WatchedSpeed(watch);
         seqAt = clock.Elapsed.TotalSeconds;
         seqPart = -1;
         seqSpeeds.Clear();
@@ -68,7 +75,8 @@ public sealed partial class Plugin {
         moanPaced.Clear();
         // (each played on at its own speed again - only what's still playing)
         var live = new HashSet<nint>();
-        foreach(var actor in TimelineGroup(TimelineWho())) live.UnionWith(AnimationControls(actor));
+        foreach(var actor in TimelineGroup(SequenceLead())) live.UnionWith(AnimationControls(actor));
+        seqLead = 0;
         foreach(var (pointer, speed) in seqSpeeds)
             if(live.Contains(pointer)) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = speed;
         seqSpeeds.Clear();
@@ -112,8 +120,8 @@ public sealed partial class Plugin {
     /// <summary>(Every frame, UI) the sequence a frame on: the speed set - or, held, the frame.</summary>
     private unsafe void UpdateSequence() {
         if(!SequenceOn) return;
-        var who = TimelineWho();
-        if(who == 0 || TimelineBase(who, out var time, out var length) == null || length <= 0) { SequenceStop(); return; }
+        var who = SequenceLead();
+        if(who == 0 || (SequenceWatching && !ObjectAlive(who)) || TimelineBase(who, out var time, out var length) == null || length <= 0) { SequenceStop(); return; }
         var now = clock.Elapsed.TotalSeconds;
         var t = now - seqAt;
         // which part
@@ -159,6 +167,10 @@ public sealed partial class Plugin {
                     // (a mouth on her pussy: the licker's the one giving it, she's taking it)
                     foreach(var (from, on, which, _) in dpsNow) if(from == me0 || on == me0 || (testClone != 0 && (from == testClone || on == testClone))) { (seqGiver, seqTaker) = OralLicked(from, on, which) ? (on, from) : (from, on); break; }
                     // (the climax with it: the shots if it's yours going in, the spasms if it's in you)
+                    if(SequenceWatching) {   // (watched: the giver and taker of theirs - nobody here comes)
+                        foreach(var (from, on, which, _) in dpsNow) if(from == who || on == who) { (seqGiver, seqTaker) = OralLicked(from, on, which) ? (on, from) : (from, on); break; }
+                        goto held;
+                    }
                     var me = SelfActor()?.Address ?? 0;
                     var giving = false; var givingInHole = false; var taking = false;
                     foreach(var (from, on, which, _) in dpsNow) {
@@ -176,6 +188,7 @@ public sealed partial class Plugin {
                         foreach(var (from, on, which, _) in dpsNow)
                             if(from == testClone && (on == me || on == testClone) && !OralLicked(from, on, which)) { OtherClimaxStart(testClone, !DpsHand(which)); break; }   // (licked: no shaft of its own to come with)
                     GposeGroupClimax(me);   // (GPose: the posed actors come too)
+                    held: ;
                 }
             }
         }

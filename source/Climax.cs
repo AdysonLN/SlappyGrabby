@@ -360,6 +360,12 @@ public sealed partial class Plugin {
                 SequenceStart();
                 climaxSyncCount++;   // (passed on: whoever's in the chain with you but not paired with them starts too - already going, it's not taken again)
             }
+            // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
+            else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && DpsSpeedGroup().Count == 0 && DpsChainOf(asker.Owner, withSelf: false).Count > 0
+                    && !FarFromCamera(asker.Owner, KissShownWithin * 2)) {
+                if(LoggingOn) Log.Warning($"[climax] {NameOf(asker.Owner)} pressed the heart near you - their sequence played here");
+                SequenceStart(asker.Owner);
+            }
         var inDps = DpsSpeedGroup().Count > 0;
         var going = stroking || inDps || (ClimaxOn && cumSource == 0) || SequenceOn;
         // (GPose with any fluid about: the heart out - its Clean up there for all of it)

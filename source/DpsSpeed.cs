@@ -81,27 +81,43 @@ public sealed partial class Plugin {
                 r.DpsSpeedSeqSeen = r.DpsSpeedSeq;
                 if(MathF.Abs(config.DpsSpeed - r.DpsSpeed) > 0.0001f) { config.DpsSpeed = r.DpsSpeed; dpsSpeedSeen = r.DpsSpeed; }
             }
-        if(SequenceOn) return;   // (the sequence has the speed - it starts from this one)
-        var speed = group.Count > 0 ? DpsSpeedNow(group) : 1f;
-        var controls = new HashSet<nint>();
-        foreach(var actor in group) {
-            var lead = TimelineBase(actor, out _, out var leadLength);
-            if(lead == null) continue;
-            foreach(var pointer in AnimationControls(actor)) {
-                var c = (hkaDefaultAnimationControl*)pointer;
-                if(MathF.Abs(c->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration - leadLength) < 0.05f) controls.Add(pointer);
+        // each DPS chain on your screen at its speed: yours - and, near you, others' (pairs': the speed they're going at,
+        // as they see it). One the sequence has: left to it
+        var wanted = new Dictionary<nint, float>();
+        var live = new HashSet<nint>();
+        var done = new HashSet<nint>();
+        var sequenced = SequenceOn ? new HashSet<nint>(TimelineGroup(SequenceLead())) : null;
+        void Chain(List<nint> chain, float speed) {
+            foreach(var actor in chain) { done.Add(actor); live.UnionWith(AnimationControls(actor)); }
+            if(sequenced != null && chain.Exists(sequenced.Contains)) return;
+            foreach(var actor in chain) {
+                var lead = TimelineBase(actor, out _, out var leadLength);
+                if(lead == null) continue;
+                foreach(var pointer in AnimationControls(actor)) {
+                    var c = (hkaDefaultAnimationControl*)pointer;
+                    if(MathF.Abs(c->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration - leadLength) < 0.05f) wanted[pointer] = speed;
+                }
             }
         }
-        // (the ones no longer playing - or the speed back to 100%: their own speed back)
-        var live = new HashSet<nint>();
-        foreach(var actor in group) live.UnionWith(AnimationControls(actor));
+        if(group.Count > 0) Chain(group, DpsSpeedNow(group));
+        if(config.Enabled && !Client.IsGPosing)
+            foreach(var (from, _, _, _) in dpsNow) {
+                if(done.Contains(from)) continue;
+                var chain = DpsChainOf(from, withSelf: true);
+                var speed = 1f;
+                foreach(var actor in chain)
+                    if(RemoteFor(actor) is { } r && MathF.Abs(r.DpsSpeed - 1f) > 0.005f) { speed = r.DpsSpeed; break; }
+                Chain(chain, speed);
+            }
+        // (the ones no longer playing - or back to 100%: their own speed back)
         foreach(var pointer in new List<nint>(dpsSpeedOwn.Keys)) {
-            if(controls.Contains(pointer) && MathF.Abs(speed - 1f) > 0.005f) continue;
+            if(wanted.TryGetValue(pointer, out var keep) && MathF.Abs(keep - 1f) > 0.005f) continue;
+            if(sequenced != null && seqSpeeds.ContainsKey(pointer)) continue;   // (the sequence's now - it puts them back)
             if(live.Contains(pointer)) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = dpsSpeedOwn[pointer];
             dpsSpeedOwn.Remove(pointer);
         }
-        if(MathF.Abs(speed - 1f) <= 0.005f) return;
-        foreach(var pointer in controls) {
+        foreach(var (pointer, speed) in wanted) {
+            if(MathF.Abs(speed - 1f) <= 0.005f) continue;
             var c = (hkaDefaultAnimationControl*)pointer;
             if(!dpsSpeedOwn.TryGetValue(pointer, out var own)) {
                 own = float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed > 0 ? c->PlaybackSpeed : 1f;
@@ -109,6 +125,13 @@ public sealed partial class Plugin {
             }
             c->PlaybackSpeed = own * speed;
         }
+    }
+
+    /// <summary>A DPS chain near you that you're not in: the speed a pair in it goes at.</summary>
+    private float WatchedSpeed(nint who) {
+        foreach(var actor in DpsChainOf(who, withSelf: true))
+            if(RemoteFor(actor) is { } r && MathF.Abs(r.DpsSpeed - 1f) > 0.005f) return r.DpsSpeed;
+        return 1f;
     }
 
     /// <summary>An animation's own speed - not ours on top of it (the sequence goes from this).</summary>
