@@ -18,6 +18,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal Window gposeWindow = null!;
     private static nint gposePuppet;                                // (who your hands are, in GPose: 0 - your GPose copy)
+    private static bool GposePuppetOn => gposePuppet != 0 && Client.IsGPosing;   // (GPose: someone targeted is "you" there)
     private readonly Dictionary<nint, HandHold?[]> gposeHands = new();   // (the others' grabs, kept while you work on someone else)
     private bool wasGposing;
 
@@ -28,7 +29,7 @@ public sealed partial class Plugin {
         if(gposing != wasGposing) {
             wasGposing = gposing;
             // (going in: the window, and the hand lock on - grabs stay where they're put)
-            if(gposing) { gposeWindow.IsOpen = true; handLock = true; GposeSaveHands(); }
+            if(gposing) { if(config.GposeAutoOpen) gposeWindow.IsOpen = true; handLock = true; GposeSaveHands(); }
             else { gposeWindow.IsOpen = false; GposeClear(); handLock = false; GposeGiveHandsBack(); }
         }
         if(!gposing) return;
@@ -269,6 +270,8 @@ public sealed partial class Plugin {
             if(plugin.config.HandLockKey != 0) { ImGui.SameLine(); ImGui.TextDisabled($"({ComboLabel(plugin.config.HandLockKey)})"); }
             // (GPose only: the legs take them down to a grab or a kiss - off, anyone down gets back up)
             ImGui.Checkbox("Crouch to reach##gposecrouch", ref plugin.gposeCrouch);
+            // (off: this window stays shut going into GPose - /slappy dps still brings it up)
+            if(ImGui.Checkbox("Auto Open in GPose##gposeautoopen", ref plugin.config.GposeAutoOpen)) plugin.Save();
             // letting go: each hand, the kiss, or all of it
             var hands = plugin.hands;
             if(ImGui.Button("Let go: left hand##gposeletl") && hands[0] != null) hands[0]!.Releasing = true;

@@ -108,7 +108,7 @@ public sealed partial class Plugin {
             }
             // (first seen: soft - firms up once touched)
             softStates[actor] = s = new SoftState { TouchedAt = now };
-            if(actor == (SelfActor()?.Address ?? 0)) mySoft = s;
+            if(actor == (SelfActor()?.Address ?? 0) && !GposePuppetOn) mySoft = s;
         }
         return s;
     }
@@ -125,7 +125,8 @@ public sealed partial class Plugin {
             softStates.Clear();
             softHands.Clear();
         }
-        if(me != 0 && mySoft != null && (!softStates.TryGetValue(me, out var mine) || mine != mySoft)) {
+        // (GPose with someone targeted: "you" is whoever's targeted - yours not handed on to each of them in turn)
+        if(me != 0 && mySoft != null && !GposePuppetOn && (!softStates.TryGetValue(me, out var mine) || mine != mySoft)) {
             mySoft.ChainOn = false; mySoft.HipsOn = false;
             softStates[me] = mySoft;
         }
