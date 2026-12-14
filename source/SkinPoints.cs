@@ -208,7 +208,7 @@ public sealed partial class Plugin {
             old.CheckedAt = now;
             var signature = Signature(actor);
             if(signature == old.Signature) return;
-            if(LoggingOn && actor == (SelfActor()?.Address ?? 0)) Log.Debug($"[skin] yours read again - what's worn changed:\n  was {old.Signature}\n  now {signature}");
+            if(LoggingOn && actor == (SelfActor()?.Address ?? 0)) Log.Warning($"[skin] yours read again - what's worn changed:\n  was {old.Signature}\n  now {signature}");
             skins.TryRemove(actor, out _);
         }
         var cloud = new SkinCloud { Signature = Signature(actor), CheckedAt = Environment.TickCount64 };

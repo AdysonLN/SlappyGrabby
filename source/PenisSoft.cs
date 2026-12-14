@@ -145,7 +145,7 @@ public sealed partial class Plugin {
         while(softHard.TryDequeue(out var firm)) {
             var f = SoftStateOf(firm, now);
             f.Hard = 1f; f.Spent = false; f.TouchedAt = now; f.Held = false;
-            if(LoggingOn) Log.Debug("[soft] /slappy hard: hard");
+            if(LoggingOn) Log.Warning("[soft] /slappy hard: hard");
         }
         while(softSet.TryDequeue(out var setTo)) {
             var f = SoftStateOf(setTo.Actor, now);
@@ -154,7 +154,7 @@ public sealed partial class Plugin {
         while(softSoft.TryDequeue(out var limp)) {
             var f = SoftStateOf(limp, now);
             f.Hard = 0f; f.Spent = false; f.Held = false; f.Cums = 0;
-            if(LoggingOn) Log.Debug($"[soft] /slappy soft: held soft (dynamic penis {(SettingsFor(limp).PenisRests ? "on" : "off")}, shaft {PenisModeOf(limp)} - 0 erect, 1 flaccid, -1 none)");
+            if(LoggingOn) Log.Warning($"[soft] /slappy soft: held soft (dynamic penis {(SettingsFor(limp).PenisRests ? "on" : "off")}, shaft {PenisModeOf(limp)} - 0 erect, 1 flaccid, -1 none)");
         }
         // (yours and your pairs': always kept track of - the rest once touched or come)
         if(me != 0) SoftStateOf(me, now).Held = penisHeldSoft;
@@ -210,12 +210,12 @@ public sealed partial class Plugin {
             // (/slappy soft: kept soft - till /slappy hard, or a hand on it / it going in somewhere; being turned on isn't enough)
             if(actor == me && s.Held && direct > 0f) {
                 penisHeldSoft = false; s.Held = false; if(!inUse) s.Hard = 0f;
-                if(LoggingOn) Log.Debug($"[soft] yours let go of soft: {(inUse ? "it went in somewhere" : "a hand on it")}");
+                if(LoggingOn) Log.Warning($"[soft] yours let go of soft: {(inUse ? "it went in somewhere" : "a hand on it")}");
             }
             // (yours, now and then: how hard, and why)
             if(actor == me && LoggingOn && now - softLoggedAt > 2) {
                 softLoggedAt = now;
-                Log.Debug($"[soft] yours: hard {s.Hard:0.00}, shown soft {s.Soft:0.00}, held soft {s.Held}, spent {s.Spent}, touched {direct / dt:0.000}/s, turned on {(touch - direct) / dt:0.000}/s, in use {inUse}, dynamic {SettingsFor(actor).PenisRests}, shaft {PenisModeOf(actor)}");
+                Log.Warning($"[soft] yours: hard {s.Hard:0.00}, shown soft {s.Soft:0.00}, held soft {s.Held}, spent {s.Spent}, touched {direct / dt:0.000}/s, turned on {(touch - direct) / dt:0.000}/s, in use {inUse}, dynamic {SettingsFor(actor).PenisRests}, shaft {PenisModeOf(actor)}");
             }
             if(s.Spent && !softens) s.Spent = false;
             if(s.Spent) {
