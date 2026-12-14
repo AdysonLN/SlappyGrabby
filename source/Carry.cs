@@ -914,6 +914,8 @@ public sealed partial class Plugin {
         // on the left arm, on the right arm: the lower legs swing a little over the front, the tail hangs
         Join(Both("j_asi_b", "j_asi_d", 60f, 4f, 20f), DangleTail),
         Join(Both("j_asi_b", "j_asi_d", 60f, 4f, 20f), DangleTail),
+        // on the shoulders, hands free: only the tail hangs
+        DangleTail,
     };
 
     // What of the carried one's body each way of carrying leaves to the game (bone names starting so): the head where
@@ -925,6 +927,7 @@ public sealed partial class Plugin {
         new[] { "j_kao", "j_kubi", "j_sako_", "j_ude_", "j_te_", "n_hkata_", "n_hhiji_", "n_hte_" },
         Array.Empty<string>(),
         FreeHeadNeck, FreeHeadNeck,
+        new[] { "j_kao", "j_kubi", "j_sako_", "j_ude_", "j_te_", "n_hkata_", "n_hhiji_", "n_hte_" },
     };
 
     /// <summary>Which bones this way of carrying leaves alone on the carried one (by bone).</summary>
@@ -1192,7 +1195,7 @@ public sealed partial class Plugin {
                 }
                 hipsWorld = kAt + Vector3.Transform(hipsModel * kScale, kTurn);
                 turnWorld = kTurn * turnModel;
-                if(c.Kind == CarryData.Astride && chest >= 0 && k.PureOk && kInfo.Named.TryGetValue("j_kubi", out var kNeck) && kNeck < kCount && kPose->Skeleton->ParentIndices[kNeck] == chest) {
+                if(c.Kind is CarryData.Astride or CarryData.AstrideFree && chest >= 0 && k.PureOk && kInfo.Named.TryGetValue("j_kubi", out var kNeck) && kNeck < kCount && kPose->Skeleton->ParentIndices[kNeck] == chest) {
                     var along = Vector3.Transform(ToVector(k.Starts[kNeck].Translation) - ToVector(k.Starts[chest].Translation), Quaternion.Inverse(k.StartTurn[chest]));
                     astrideNeck = k.PureAt[chest] + Vector3.Transform(along, Quaternion.Normalize(k.PureDelta[chest] * k.Rest[chest]));
                     astrideHips = hipsPose;
