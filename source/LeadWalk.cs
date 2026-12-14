@@ -1096,7 +1096,12 @@ public sealed partial class Plugin {
 
     private unsafe void StartClone(nint original, bool pair = false) {
         if(original == testClone && original != 0) return;   // (your test copy: no copy of a copy)
-        foreach(var c in npcClones) if(c.Original == original) return;
+        foreach(var c in npcClones)
+            if(c.Original == original) {
+                // (its copy floated off as a balloon let go of - taken in hand again: that one goes, a new one's made)
+                if(!c.Pair && !led.ContainsKey(c.Clone) && BalloonFloatsOff(c.Clone)) { CloneSay($"copy #{c.Index} was floating off - a new one"); ForgetClone(c, true); break; }
+                return;
+            }
         if(!cloneTried.Add(original)) return;
         var com = ClientObjectManager.Instance();
         if(com == null) { CloneSay("no client object manager"); return; }
