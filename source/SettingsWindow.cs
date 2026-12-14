@@ -161,13 +161,8 @@ public sealed partial class Plugin {
             else {
                 var top = ImGui.GetCursorScreenPos();
                 var badge = 42 * Scale;   // (the header's height)
-                // (the name and the version, in the middle of the header's height - whether you're connected: the Sync row)
-                ImGui.SetCursorScreenPos(top + new Vector2(2 * Scale, (badge - ImGui.GetTextLineHeight() * 1.3f) / 2));
-                SharpFonts.Begin(1.3f * zoom);
-                ImGui.TextColored(White, "Slappy & Grabby");
-                SharpFonts.End();
-                // (the plugin's on / off switch beside it - as in the small window)
-                changed |= OnOffSwitch(top + new Vector2(2 * Scale + ImGui.CalcTextSize("Slappy & Grabby").X * 1.3f + 12 * Scale, (badge - 20 * Scale) / 2));
+                // (the plugin's on / off switch at the left - its name's in the title bar already)
+                changed |= OnOffSwitch(top + new Vector2(2 * Scale, (badge - 20 * Scale) / 2));
                 // (the round buttons: stats, keybinds, settings - Dev with the dev key - and Discord)
                 var round = 32 * Scale;
                 var discordWidth = MathF.Max(ImGui.CalcTextSize("Discord").X, ImGui.CalcTextSize("Ko-Fi").X) + 22 * Scale;
@@ -447,10 +442,8 @@ public sealed partial class Plugin {
             var draw = ImGui.GetWindowDrawList();
             var top = ImGui.GetCursorScreenPos();
             var height = 28 * Scale;
-            var title = ImGui.GetFontSize() * 1.15f;
-            BigText(draw, top + new Vector2(2 * Scale, (height - title) / 2), "Slappy & Grabby", White, 1.15f);
-            // (on / off: the whole plugin)
-            changed |= OnOffSwitch(top + new Vector2(ImGui.CalcTextSize("Slappy & Grabby").X * 1.15f + 12 * Scale, (height - 20 * Scale) / 2));
+            // (on / off: the whole plugin - at the left, its name's in the title bar already)
+            changed |= OnOffSwitch(top + new Vector2(2 * Scale, (height - 20 * Scale) / 2));
             // (the round buttons and the split link at the right)
             var round = 24 * Scale;
             var linkWidth = 64 * Scale;
@@ -1011,7 +1004,7 @@ public sealed partial class Plugin {
             {
                 // (the compact window: its header, the DPS row - the widest of the rows of small buttons)
                 var round = 30 * Scale;
-                var header = Text("Slappy & Grabby") * 1.15f + 56 * Scale + (plugin.IsDev() ? 4 : 3) * 30 * Scale + 70 * Scale + 30 * Scale;
+                var header = 56 * Scale + (plugin.IsDev() ? 4 : 3) * 30 * Scale + 70 * Scale + 30 * Scale;
                 var dps = CardInset + Text("DPS (18+)") * 1.05f + 36 * Scale + Text("TOP") + 26 * Scale + 5 * (round + 6 * Scale) + 40 * Scale;
                 var together = CardInset + Text("TOGETHER") * 1.05f + 20 * Scale + 5 * (round + 6 * Scale) + 40 * Scale;
                 return MathF.Max(MathF.Max(header, dps), MathF.Max(together, 330 * Scale));
@@ -1031,7 +1024,7 @@ public sealed partial class Plugin {
             var tileWidth = 0f;
             foreach(var name in new[] { "Hold Hands", "Carry", "Kiss Target", "Hug", "Leash", "Fight", "Phone", "Dangle" }) tileWidth = MathF.Max(tileWidth, Text(name) * 1.05f + 14 * Scale);
             width = MathF.Max(width, tileWidth * 7 + 6 * Scale * 5 + CardInset * 4 + 8 * Scale);
-            width = MathF.Max(width, 60 * Scale + Text("Slappy & Grabby") * 1.3f + 44 * Scale + 24 * Scale + Text("Discord") + 30 * Scale + (plugin.IsDev() ? 4 : 3) * 38 * Scale);
+            width = MathF.Max(width, 60 * Scale + 44 * Scale + 24 * Scale + Text("Discord") + 30 * Scale + (plugin.IsDev() ? 4 : 3) * 38 * Scale);
             return width;
         }
 
