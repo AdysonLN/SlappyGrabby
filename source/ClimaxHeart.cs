@@ -128,12 +128,14 @@ public sealed partial class Plugin {
             }
             // the little ones - out of the heart, each to its corner
             var dirty = Client.IsGPosing ? GposeFluid : KeptCount > 0 && CumOnMe(me);   // (GPose: any fluid at all - all of it cleaned up)
-            var filled = holeFilled[0] || holeFilled[1];
+            // (GPose, an actor targeted: its Push out and Cum are theirs)
+            var actor = HeartGposeActor();
+            var filled = actor != 0 ? GposeActorFilled(actor) : holeFilled[0] || holeFilled[1];
             var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(1, 1) };
-            var penis = MeHasPenis;
+            var penis = actor != 0 ? GposeActorHasPenis(actor) : MeHasPenis;
             for(var b = 0; b < 4; b++) {
                 if(b == 0 && !penis) continue;   // (Cum: only with a penis on - nothing to come out of)
-                if(idle && b is 1 or 3) continue;   // (greyed: Cum and Clean up only)
+                if(idle && (b == 1 || (b == 3 && !filled))) continue;   // (greyed: Cum and Clean up only - Push out too while full)
                 // (clean up: out by itself while you've cum on you)
                 var open = b == 2 && dirty ? 1f : heartOpen;
                 if(open < 0.02f) continue;
@@ -182,10 +184,11 @@ public sealed partial class Plugin {
 
     private void HeartButton(int button, nint me, bool inDps, double now) {
         switch(button) {
-            case 0: SoloClimax(me, now); break;
+            case 0: if(HeartGposeActor() is var actor and not 0) GposeActorClimax(actor); else SoloClimax(me, now); break;
             case 1: OpenDps(true); break;
             case 2: if(Client.IsGPosing) CleanUpCum(); else { CleanSelfCum(); cleanSyncCount++; } break;   // (GPose: every bit of it, everywhere)
             case 3:
+                if(HeartGposeActor() is var pushed and not 0) { GposeActorPushOut(pushed); break; }
                 // (pushed out: the filled one - the anus first, if both)
                 var hole = holeFilled[1] ? 1 : 0;
                 if(FloodStart(hole)) holeFilled[hole] = false;

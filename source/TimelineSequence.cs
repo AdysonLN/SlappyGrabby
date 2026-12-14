@@ -175,6 +175,7 @@ public sealed partial class Plugin {
                     if(testClone != 0)
                         foreach(var (from, on, which, _) in dpsNow)
                             if(from == testClone && (on == me || on == testClone) && !OralLicked(from, on, which)) { OtherClimaxStart(testClone, !DpsHand(which)); break; }   // (licked: no shaft of its own to come with)
+                    GposeGroupClimax(me);   // (GPose: the posed actors come too)
                 }
             }
         }
