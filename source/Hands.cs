@@ -2188,7 +2188,7 @@ public sealed partial class Plugin {
         if(handsAfterKiss.Count == 0) return;
         var followed = new List<nint>();
         foreach(var (who, set, local) in handsAfterKiss)
-            if(ObjectAlive(who)) using(Time("hands: after the kiss")) ApplyHandSet(who, set, local, followed);
+            if(ObjectAlive(who)) using(Time("hands: after the kiss")) ApplyHandSet(who, set, local, followed, false, true);
         handsAfterKiss.Clear();
         foreach(var who in followed) kissDone.Add(who);   // (noted with the kiss's: KissRecord)
     }
@@ -2237,7 +2237,7 @@ public sealed partial class Plugin {
 
     /// <summary>Poses one character's arms and hands onto what they hold. <paramref name="local"/>: yours (the debug
     /// overlay is drawn for these).</summary>
-    private unsafe void ApplyHandSet(nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs = false) {
+    private unsafe void ApplyHandSet(nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs = false, bool afterKiss = false) {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
         var body = HandBody(actor);
@@ -2260,6 +2260,13 @@ public sealed partial class Plugin {
             foreach(var index in Subtree(body, pose, ArmTop(body, pose, side, upper))) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;
+                // (after the kiss: the arm from where the kiss bent it - put back to what the kiss noted as the game's, it
+                // came off the bent shoulder; the game's under it stays what the kiss noted)
+                if(afterKiss) {
+                    starts[index] = *bone;
+                    (crouchBases ??= new())[index] = body.Last.TryGetValue(index, out var kissWrote) && kissWrote.Valid && Same(*bone, kissWrote.Result) ? kissWrote.Base : *bone;
+                    continue;
+                }
                 if(crouchedNow != null) {
                     starts[index] = *bone;
                     (crouchBases ??= new())[index] = crouchedNow.Contains(index) && body.Last.TryGetValue(index, out var crouchWrote) && crouchWrote.Valid ? crouchWrote.Base : *bone;
@@ -3211,7 +3218,7 @@ public sealed partial class Plugin {
             // (crouched before us: the game's pose under both - the crouch's record kept where we didn't change it)
             var under = crouchBases != null && crouchBases.TryGetValue(index, out var crouchBase) ? crouchBase : start;
             if(touched.Contains(index)) body.Last[index] = new Written { Valid = true, Base = under, Result = *bone };
-            else if(crouchedNow?.Contains(index) != true) body.Last.Remove(index);
+            else if(!afterKiss && crouchedNow?.Contains(index) != true) body.Last.Remove(index);
         }
         // (what the hands posed this frame: the leash's bends and the phone, later in the frame, carry on from it - they
         // used to put the whole upper body back as the game had it first, wiping a grab with the other hand)
