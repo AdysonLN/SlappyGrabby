@@ -26,6 +26,7 @@ public sealed partial class Plugin {
     private sealed class LegTrack {
         public readonly Vector3[] Last = new Vector3[4], Move = new Vector3[4];
         public readonly bool[] Known = new bool[4];
+        public readonly int[] FlipsOf = new int[4];
         public int Frames, Flips, Frozen, Walking;
         public float Size;
         public string Posed = string.Empty;
@@ -49,10 +50,12 @@ public sealed partial class Plugin {
         if(pose == null) return;
         var body = HandBody(legTraceWho);
         int hara = BoneIndex(body, pose, "n_hara"), kosi = BoneIndex(body, pose, "j_kosi"), knee = BoneIndex(body, pose, "j_asi_b_l"), ankle = BoneIndex(body, pose, "j_asi_d_l");
+        int kneeR = BoneIndex(body, pose, "j_asi_b_r"), ankleR = BoneIndex(body, pose, "j_asi_d_r"), handL = BoneIndex(body, pose, "j_te_l"), handR = BoneIndex(body, pose, "j_te_r");
         if(!Read(pose, hara, out var hAt, out var hTurn) || !Read(pose, kosi, out _, out var kTurn) || !Read(pose, knee, out var kAt, out _) || !Read(pose, ankle, out var aAt, out _)) return;
+        Read(pose, kneeR, out var krAt, out _); Read(pose, ankleR, out var arAt, out _); Read(pose, handL, out var hlAt, out _); Read(pose, handR, out var hrAt, out _);
         string Kept(int index) => body.Last.TryGetValue(index, out var last) && last.Valid ? "*" : "";
         legTraceLine.Append(FormattableString.Invariant(
-            $" | {stage}: hips {hAt.X:0.000},{hAt.Y:0.000},{hAt.Z:0.000} q {hTurn.X:0.000},{hTurn.Y:0.000},{hTurn.Z:0.000},{hTurn.W:0.000}{Kept(hara)} kosi q {kTurn.X:0.000},{kTurn.Y:0.000},{kTurn.Z:0.000},{kTurn.W:0.000}{Kept(kosi)} knee {kAt.X:0.000},{kAt.Y:0.000},{kAt.Z:0.000}{Kept(knee)} ankle {aAt.X:0.000},{aAt.Y:0.000},{aAt.Z:0.000}{Kept(ankle)}"));
+            $" | {stage}: hips {hAt.X:0.000},{hAt.Y:0.000},{hAt.Z:0.000} q {hTurn.X:0.000},{hTurn.Y:0.000},{hTurn.Z:0.000},{hTurn.W:0.000}{Kept(hara)} kosi q {kTurn.X:0.000},{kTurn.Y:0.000},{kTurn.Z:0.000},{kTurn.W:0.000}{Kept(kosi)} knee {kAt.X:0.000},{kAt.Y:0.000},{kAt.Z:0.000}{Kept(knee)} ankle {aAt.X:0.000},{aAt.Y:0.000},{aAt.Z:0.000}{Kept(ankle)} kneeR {krAt.X:0.000},{krAt.Y:0.000},{krAt.Z:0.000} ankleR {arAt.X:0.000},{arAt.Y:0.000},{arAt.Z:0.000} handL {hlAt.X:0.000},{hlAt.Y:0.000},{hlAt.Z:0.000} handR {hrAt.X:0.000},{hrAt.Y:0.000},{hrAt.Z:0.000}"));
     }
 
     private void LegTraceEnd() {
@@ -86,7 +89,7 @@ public sealed partial class Plugin {
                 var local = Vector3.Transform(at - hips, undo);
                 if(track.Known[k]) {
                     var move = local - track.Last[k];
-                    if(move.Length() > 0.001f && track.Move[k].Length() > 0.001f && Vector3.Dot(move, track.Move[k]) < 0) { track.Flips++; track.Size += move.Length(); }
+                    if(move.Length() > 0.001f && track.Move[k].Length() > 0.001f && Vector3.Dot(move, track.Move[k]) < 0) { track.Flips++; track.FlipsOf[k]++; track.Size += move.Length(); }
                     track.Move[k] = move;
                 }
                 track.Last[k] = local;
@@ -98,7 +101,7 @@ public sealed partial class Plugin {
         foreach(var (actor, track) in legTracks)
             if(track.Frames > 30 && track.Flips > track.Frames / 2) {
                 if(legTraceLeft <= 0) { legTraceWho = actor; legTraceLeft = 6; }
-                Log.Warning($"[legs] shaking: {track.Flips} reversals in {track.Frames} frames, {track.Size / Math.Max(track.Flips, 1) * 1000:0.0} mm each - {track.Posed.Trim()}; moving in {track.Walking} of them; frames with a frozen start {track.Frozen}; you {(SelfActor() is { } me && me.Address == actor)}");
+                Log.Warning($"[legs] shaking: {track.Flips} reversals in {track.Frames} frames, {track.Size / Math.Max(track.Flips, 1) * 1000:0.0} mm each - {track.Posed.Trim()}; moving in {track.Walking} of them; frames with a frozen start {track.Frozen}; by bone {WatchedLegs[0]} {track.FlipsOf[0]} {WatchedLegs[1]} {track.FlipsOf[1]} {WatchedLegs[2]} {track.FlipsOf[2]} {WatchedLegs[3]} {track.FlipsOf[3]}; you {(SelfActor() is { } me && me.Address == actor)}");
             }
         legTracks.Clear();
     }

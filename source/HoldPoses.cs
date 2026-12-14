@@ -205,9 +205,12 @@ public sealed partial class Plugin {
         var pose = Pose(on, out _);
         if(pose == null || !Root(on, out var at, out var turn, out var scale)) return false;
         var jointBone = BoneIndex(BodyFor(on), pose, joint);
-        if(!Read(pose, jointBone, out var jointAt, out var jointTurn)) return false;
-        // (Exact: kept on the part as it moves - in that joint's own turned axes, not the body's)
-        var partTurn = kind.Exact ? Quaternion.Normalize(jointTurn * Quaternion.Inverse(RestTurn(pose, jointBone))) : Quaternion.Identity;
+        if(!Read(pose, jointBone, out var jointAt, out _)) return false;
+        // (Exact: kept on the part as it moves - in that joint's own turned axes, not the body's; an arm's joint by the
+        // chest's turn - the arm's posed by its own hold, and following it, each one's hands chased the other's)
+        var turnBone = joint.StartsWith("j_ude_") || joint.StartsWith("j_sako_") || joint.StartsWith("j_te_") ? BoneIndex(BodyFor(on), pose, "j_sebo_c") : jointBone;
+        var partTurn = Quaternion.Identity;
+        if(kind.Exact && Read(pose, turnBone, out _, out var jointTurn)) partTurn = Quaternion.Normalize(jointTurn * Quaternion.Inverse(RestTurn(pose, turnBone)));
         var from = Vector3.Lerp(lead ? same.APalm : same.BPalm, lead ? tall.APalm : tall.BPalm, t);
         if(flip) from.X = -from.X;   // (model +X: a character's left)
         palm = at + Vector3.Transform(jointAt * scale, turn) + Vector3.Transform(Vector3.Transform(from * (lead || same.BOwn ? armB : armA), partTurn), turn);
