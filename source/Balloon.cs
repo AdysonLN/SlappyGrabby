@@ -60,6 +60,14 @@ public sealed partial class Plugin {
     }
     private readonly List<(nint Floating, nint Holder, int Side, float Length)> balloonScratch = new();
 
+    // (floating: arms, hands, legs, feet and head hang loose - the Ragdoll style, whatever their own loose limbs are)
+    private const int BalloonLoose = LooseArms | LooseHands | LooseLegs | LooseFeet | LooseHead;
+    private static readonly float[] BalloonLooseStrength = { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
+    private static readonly int BalloonLooseStyle = Array.FindIndex(LooseStyles, s => s.Name == "Ragdoll");
+
+    /// <summary>Up in the air (well off the floor): their limbs the balloon's - not their own loose limbs.</summary>
+    private bool BalloonDangles(nint actor) => balloons.TryGetValue(actor, out var b) && b.Weight > 0.25f;
+
     /// <summary>(The bone update, first of all) the balloons drawn where they float: the whole body moved and turned -
     /// only as it's drawn - before anything else is posed on it, so the leash, hands, the rest go where it's drawn.</summary>
     private unsafe void ApplyBalloons() {
@@ -76,8 +84,10 @@ public sealed partial class Plugin {
             var pose = Pose(actor, out var skeleton);
             var draw = ((GameObjectStruct*)actor)->DrawObject;
             if(pose == null || skeleton == null || draw == null) continue;
-            var standAt = (Vector3)skeleton->Transform.Position;
-            Quaternion standTurn = skeleton->Transform.Rotation;
+            // (where they really are - not the drawn spot, which is ours now: up and down slopes, stairs, it goes with them)
+            var obj = (GameObjectStruct*)actor;
+            var standAt = (Vector3)obj->Position;
+            var standTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, obj->Rotation);
             var size = MathF.Max(((Vector3)skeleton->Transform.Scale).Y, 0.3f);
             var neckUp = BalloonNeck * size;
             if(!balloons.TryGetValue(actor, out var b)) {
