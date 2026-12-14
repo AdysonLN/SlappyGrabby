@@ -230,7 +230,8 @@ public sealed partial class Plugin {
         }
         // an NPC: just picked up (nobody to ask) - on your screen only, like one led by the hand
         if(!IsPlayer(who)) {
-            if(IsCompanion(who) || !CarryBodyOk(who)) { Say("[Slappy & Grabby] that one can't be carried (it needs a person's body)."); return; }
+            // (a minion drawn as a person: carried - Humanized.cs)
+            if((IsCompanion(who) && !IsHumanizedPet(who)) || !CarryBodyOk(who)) { Say("[Slappy & Grabby] that one can't be carried (it needs a person's body)."); return; }
             var npc = CarryStart(who, string.Empty, wantSlot);
             Say($"[Slappy & Grabby] carrying {npc.Name}: {CarryData.Names[npc.Kind]}. /slappy cpose: another way. /slappy carry on them: put down.");
             return;
@@ -797,6 +798,7 @@ public sealed partial class Plugin {
         public int[] Data = Array.Empty<int>(), Finger = Array.Empty<int>(), Hand = Array.Empty<int>();
         public byte[] Side = Array.Empty<byte>();
         public bool[] Rest = Array.Empty<bool>(), Upper = Array.Empty<bool>(), Head = Array.Empty<bool>(), Spine = Array.Empty<bool>(), Chain = Array.Empty<bool>();
+        public bool[] Tail = Array.Empty<bool>();   // (n_sippo_ / j_sippo_: never posed on the one who carries)
     }
 
     private readonly Dictionary<nint, CarrySkeleton> carrySkeletons = new();
@@ -806,7 +808,7 @@ public sealed partial class Plugin {
         if(carrySkeletons.TryGetValue(key, out var known) && known.Count == count) return known;
         if(carrySkeletons.Count > 32) carrySkeletons.Clear();
         var made = new CarrySkeleton { Count = count, Data = new int[count], Finger = new int[count], Hand = new int[count], Side = new byte[count],
-            Rest = new bool[count], Upper = new bool[count], Head = new bool[count], Spine = new bool[count], Chain = new bool[count] };
+            Rest = new bool[count], Upper = new bool[count], Head = new bool[count], Spine = new bool[count], Chain = new bool[count], Tail = new bool[count] };
         var bones = pose->Skeleton->Bones;
         var parents = pose->Skeleton->ParentIndices;
         var wrists = new[] { -1, -1 };
@@ -826,6 +828,7 @@ public sealed partial class Plugin {
             made.Head[i] = name is "j_kubi" or "j_kao";
             made.Spine[i] = name is "j_sebo_a" or "j_sebo_b" or "j_sebo_c";
             made.Chain[i] = made.Spine[i] || name is "n_hara" or "j_kosi";
+            made.Tail[i] = name.StartsWith("n_sippo_", StringComparison.Ordinal) || name.StartsWith("j_sippo_", StringComparison.Ordinal);
             if(name == "j_sebo_c") made.Chest = i;
         }
         for(var i = 0; i < count; i++) made.Hand[i] = made.Finger[i] >= 0 ? wrists[made.Side[i]] : -1;
@@ -1611,6 +1614,8 @@ public sealed partial class Plugin {
                     s.PureAt[i] = s.PureAt[parent] + Vector3.Transform(along, Quaternion.Normalize(s.PureDelta[parent] * s.Rest[parent]));
                 } else s.PureOk = false;
             }
+            // (the carrier's tail: the game's alone - posed against a carried body the game animates itself, it shook)
+            if(carrier && i < info.Tail.Length && info.Tail[i]) continue;
             if(measureOnly && !(only != null && i < only.Length && only[i])) continue;   // (posed already: only where things are - but for the one arm that's still to hold someone)
             // (the arm with the phone: as it is against what it hangs on - carried along, nothing more)
             if(s.Kept != null && i < s.Kept.Length && s.Kept[i]) {
