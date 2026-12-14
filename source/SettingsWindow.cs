@@ -263,12 +263,13 @@ public sealed partial class Plugin {
                 // (give or receive - one switch - and the DPS window's button at the right)
                 var round = 28 * Scale;
                 var rowTop = ImGui.GetCursorScreenPos();
-                // (the heart first - its buttons out - then the switch)
-                HeartRound("card", round);
+                // (the heart first - its buttons out - then the switch; the heart centred on the switch's row once it's drawn)
                 ImGui.SetCursorScreenPos(rowTop + new Vector2(round + gap, 0));
                 changed |= DpsRoleSwitch(inner - round * 2 - gap * 2, out _);
                 var bottom = config.CompactBottom;
                 var afterSwitch = ImGui.GetCursorScreenPos();
+                ImGui.SetCursorScreenPos(new Vector2(rowLeft, rowTop.Y + (afterSwitch.Y - rowTop.Y - round) / 2));
+                HeartRound("card", round);
                 ImGui.SetCursorScreenPos(new Vector2(rowLeft + inner - round, rowTop.Y + (afterSwitch.Y - rowTop.Y - round) / 2));
                 if(RoundIcon("dpssettings", FontAwesomeIcon.SlidersH, round)) plugin.dpsWindow.Toggle();
                 Tip("The DPS window - what's going on, the test toy, jiggle, sounds, moans, your spots");
@@ -287,7 +288,7 @@ public sealed partial class Plugin {
                     if(which == DpsLeftHand) {
                         var litL = bottom ? plugin.ReceivingIn(DpsLeftHand) : plugin.GivingIn(DpsLeftHand);
                         var litR = bottom ? plugin.ReceivingIn(DpsRightHand) : plugin.GivingIn(DpsRightHand);
-                        var side = SplitTextTile($"{(bottom ? "r" : "g")}hands", "Left", "Right", tile, tileHeight, litL, litR, bottom ? DpsPinkLit : AmberLit);
+                        var side = SplitTextTile($"{(bottom ? "r" : "g")}hands", "L Hand", "R Hand", tile, tileHeight, litL, litR, bottom ? DpsPinkLit : AmberLit);
                         if(side >= 0) plugin.DpsCommand(side == 0 ? DpsLeftHand : DpsRightHand, bottom);
                         continue;
                     }
@@ -1163,6 +1164,7 @@ public sealed partial class Plugin {
         // height's left). Every piece drawn the same way: rounded, the window's own colours, no raw widgets among them.
 
         private static readonly string[] DpsWindowSpots = { "Pussy", "Anus", "Oral", "Left hand", "Right hand" };
+        private static readonly string[] DpsShortSpots = { "Pussy", "Anus", "Oral", "L Hand", "R Hand" };
         private static readonly Vector4 DpsPink = new(1f, 0.55f, 0.78f, 1f);
         private static readonly Vector4 DpsPinkLit = new(0.72f, 0.28f, 0.52f, 1f);
 
@@ -1436,39 +1438,41 @@ public sealed partial class Plugin {
                 // (give or receive on the left - Auto align on the right, the same line)
                 var bottom = config.CompactBottom;
                 var segAt = ImGui.GetCursorScreenPos();
-                changed |= DpsRoleSwitch(width, out var segmentWidth);
+                // (the heart at the right, as tall as the two rows beside it - its buttons out; the rows narrower by it)
+                var tileHeight = ImGui.GetFrameHeight() + 2 * Scale;
+                var segHeight = ImGui.GetFrameHeight() + 2 * Scale;
+                var heartSize = segHeight + gap + tileHeight;
+                var inner = width - heartSize - gap * 1.5f;
+                changed |= DpsRoleSwitch(inner, out var segmentWidth);
                 bottom = config.CompactBottom;
-                var segment = new Vector2(segmentWidth / 2 - 2 * Scale, ImGui.GetFrameHeight() + 2 * Scale);
+                var segment = new Vector2(segmentWidth / 2 - 2 * Scale, segHeight);
                 var afterSwitch = ImGui.GetCursorScreenPos();
-                // (the heart at the far right - its buttons out; Auto align just left of it)
-                var heartSize = segment.Y;
                 ImGui.SetCursorScreenPos(new Vector2(left + width - heartSize, segAt.Y));
                 HeartRound("dpswindow", heartSize);
-                changed |= DpsSwitch("dpsautoalign", "Auto align", ref config.AutoAlign, new Vector2(left + width - heartSize - 10 * Scale, segAt.Y + (segment.Y - 18 * Scale) / 2));
+                changed |= DpsSwitch("dpsautoalign", "Auto align", ref config.AutoAlign, new Vector2(left + inner, segAt.Y + (segment.Y - 18 * Scale) / 2));
                 Tip("Lined up on your partner before it starts - SimpleHeels moves you; animations synced with them.");
                 if(rows.Count > 0) {
                     // (Stop all: between the switch and Auto align - only while something's going on)
                     var stopSize = new Vector2(ImGui.CalcTextSize("Stop all").X + 20 * Scale, ImGui.GetTextLineHeight() + 4 * Scale);
                     var alignWidth = ImGui.CalcTextSize("Auto align").X + 8 * Scale + 36 * Scale;
-                    var stopX = MathF.Max(segAt.X + segmentWidth + 8 * Scale, left + width - segment.Y - 10 * Scale - alignWidth - 14 * Scale - stopSize.X);
+                    var stopX = MathF.Max(segAt.X + segmentWidth + 8 * Scale, left + inner - alignWidth - 14 * Scale - stopSize.X);
                     ImGui.SetCursorScreenPos(new Vector2(stopX, segAt.Y + (segment.Y - stopSize.Y) / 2));
                     if(DpsPill("dpsstopall", "Stop all", stopSize, Stop)) { plugin.DpsStopAll(); plugin.dpsPropOn = false; }
                     Tip("Ends every one going on with you - yours, and anyone's");
                 }
                 ImGui.SetCursorScreenPos(afterSwitch);
                 ImGui.SetCursorScreenPos(new Vector2(left, segAt.Y + segment.Y + gap));
-                // (the spots: words, as many across as fit - the rest wrap)
-                var least = 74 * Scale;
-                var across = Math.Clamp((int)MathF.Floor((width + gap) / (least + gap)), 1, 5);
-                var tile = (width - gap * (across - 1)) / across;
-                var tileHeight = ImGui.GetFrameHeight() + 8 * Scale;
+                // (the spots: short words, as many across as fit - the rest wrap)
+                var least = 58 * Scale;
+                var across = Math.Clamp((int)MathF.Floor((inner + gap) / (least + gap)), 1, 5);
+                var tile = (inner - gap * (across - 1)) / across;
                 var spotsAt = ImGui.GetCursorScreenPos();
                 for(var which = 0; which < 5; which++) {
                     var column = which % across;
                     var row = which / across;
                     ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
                     var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
-                    if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) plugin.DpsCommand(which, bottom);
+                    if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsShortSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) plugin.DpsCommand(which, bottom);
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
                 var spotRows = (5 + across - 1) / across;
