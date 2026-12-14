@@ -441,7 +441,7 @@ public sealed partial class Plugin {
 
     private unsafe void ApplyKiss() {
         var pairs = kissNow;
-        if(pairs.Length == 0 && kissWeight.Count == 0) { ApplyOral(); ApplyCrouch(); HandsBowsLeft(); KissStancesHold(); CarryHandsAfterKiss(kissDone); HoldHandsAfterKiss(kissDone); KissRecord(); return; }
+        if(pairs.Length == 0 && kissWeight.Count == 0) { ApplyOral(); ApplyCrouch(); HandsBowsLeft(); KissStancesHold(); CarryHandsAfterKiss(kissDone); KissRecord(); return; }
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         kissSeen.Clear();
         foreach(var k in pairs) {
@@ -497,32 +497,7 @@ public sealed partial class Plugin {
         HandsBowsLeft();
         KissStancesHold();
         CarryHandsAfterKiss(kissDone);
-        HoldHandsAfterKiss(kissDone);
         KissRecord();
-    }
-
-    /// <summary>After a kiss bent either of two holding hands: each one's arms reach again for the other, as the bodies
-    /// are now - posed before the kiss, the hands were left where the other's shoulders had been, and snapped back
-    /// each frame.</summary>
-    private void HoldHandsAfterKiss(HashSet<nint> moved) {
-        if(moved.Count == 0 || SelfActor() is not { } self) return;
-        static bool Holding(HandHold?[] set) => set[0] is { Releasing: false } a && ZoneDef.All[a.Zone].Kind == ZoneKind.Hand || set[1] is { Releasing: false } b && ZoneDef.All[b.Zone].Kind == ZoneKind.Hand;
-        var mine = Holding(hands);
-        var theirs = new List<(nint Who, HandHold?[] Set)>();
-        foreach(var (who, set) in partners) if(Holding(set)) theirs.Add((who, set));
-        if(!mine && theirs.Count == 0) return;
-        var any = moved.Contains(self.Address);
-        foreach(var (who, _) in theirs) any |= moved.Contains(who);
-        if(!any) return;
-        // (again this frame: nothing eased on - the reach and let go as they were)
-        var dt = lastDt;
-        lastDt = 0;
-        var followed = new List<nint>();
-        try {
-            if(mine) ApplyHandSet(self.Address, hands, true, followed);
-            foreach(var (who, set) in theirs) if(ObjectAlive(who)) ApplyHandSet(who, set, false, followed);
-        } finally { lastDt = dt; }
-        foreach(var who in followed) moved.Add(who);
     }
 
     private readonly HashSet<nint> kissDone = new();   // (whose bones a kiss - or its legs - changed this frame)
