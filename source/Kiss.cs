@@ -806,7 +806,7 @@ public sealed partial class Plugin {
         SelfActor() is { } me && me.Address == actor ? config.KissCrouch : RemoteFor(actor) is { } remote ? remote.KissCrouch : config.KissCrouch);
 
     /// <summary>(The GPose window's Grab & Kiss) the legs take them down to reach - off: nobody crouches or kneels there.</summary>
-    internal bool gposeCrouch = true;
+    internal bool gposeCrouch;
     private bool GposeNoCrouch => !gposeCrouch && Client.IsGPosing;
 
     private unsafe bool KissSideOf(nint actor, out KissSide b, out float size, out Vector3 rootAt, out bool upright) {
