@@ -277,6 +277,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Every frame (UI): who kisses whom where - you, and your pairs.</summary>
+    private const float KissShownWithin = 16f;   // (others' kisses: shown this far from the camera, m)
+
     private void UpdateKiss() {
         DrawKissWindow();
         if(Objects.LocalPlayer is not { } self || !config.Enabled || Client.IsPvP) {
@@ -318,6 +320,8 @@ public sealed partial class Plugin {
                 // (someone else kissed: only if that one's said yes - a pair of yours; anyone else: not known, not shown)
                 if(RemoteFor(whom) is not { } other || IdentOf(remote.Owner) is not { Length: > 0 } from || !other.KissAccepts.Contains(from)) continue;
             }
+            // (both far off - past 16 m from the camera, not you nor anyone near you: not shown, eased off)
+            if(whom != self.Address && FarFromCamera(remote.Owner, KissShownWithin) && FarFromCamera(whom, KissShownWithin)) continue;
             (all ??= new()).Add((remote.Owner, whom, remote.KissVertex, remote.KissTilt, remote.KissSounds));
         }
         // (the question stays up a little after their lips have gone - a quick peck is still asked about)

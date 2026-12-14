@@ -38,13 +38,16 @@ public sealed partial class Plugin {
     /// <summary>Further than 16 m from the camera: faces, the mouth, the holes and the shaft aren't posed (too small to see).
     /// Never you, nor anyone within 5 m of you.</summary>
     private const float PosedWithin = 16f, PosedRoundYou = 5f;
-    private bool FarFromCamera(nint actor) {
+    private bool FarFromCamera(nint actor) => FarFromCamera(actor, PosedWithin);
+
+    /// <summary>The same, this far from the camera (never you, nor anyone within 5 m of you).</summary>
+    private bool FarFromCamera(nint actor, float within) {
         if(!Root(actor, out var at, out _, out _)) return false;
         if(SelfActor() is { } self) {
             if(self.Address == actor) return false;
             if(Root(self.Address, out var mine, out _, out _) && Vector3.Distance(mine, at) <= PosedRoundYou) return false;
         }
-        return CameraPosition(out var camera) && Vector3.Distance(camera, at) > PosedWithin;
+        return CameraPosition(out var camera) && Vector3.Distance(camera, at) > within;
     }
 
     /// <summary>(A thrust, a stroke) their face reacts.</summary>
