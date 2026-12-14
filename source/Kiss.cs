@@ -441,7 +441,7 @@ public sealed partial class Plugin {
 
     private unsafe void ApplyKiss() {
         var pairs = kissNow;
-        if(pairs.Length == 0 && kissWeight.Count == 0) { ApplyOral(); ApplyCrouch(); HandsBowsLeft(); KissStancesHold(); CarryHandsAfterKiss(kissDone); KissRecord(); return; }
+        if(pairs.Length == 0 && kissWeight.Count == 0) { ApplyOral(); ApplyCrouch(); HandsBowsLeft(); KissStancesHold(); CarryHandsAfterKiss(kissDone); HandsAfterKiss(); KissRecord(); return; }
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         kissSeen.Clear();
         foreach(var k in pairs) {
@@ -497,6 +497,7 @@ public sealed partial class Plugin {
         HandsBowsLeft();
         KissStancesHold();
         CarryHandsAfterKiss(kissDone);
+        HandsAfterKiss();
         KissRecord();
     }
 

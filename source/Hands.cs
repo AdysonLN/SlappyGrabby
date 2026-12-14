@@ -2173,34 +2173,60 @@ public sealed partial class Plugin {
         return nearest > HandsFullWithin ? 1 : 0;
     }
 
+    // holding hands while kissing: those arms posed after the kiss instead (Kiss.cs) - onto the other as the kiss has bent
+    // them both. Posed before it, the kiss bent the arms off the other's hands (and they snapped back as it let go)
+    private readonly List<(nint Who, HandHold?[] Set, bool Local)> handsAfterKiss = new();
+
+    private bool HandsAfterKissFor(nint actor, HandHold?[] set) {
+        if(!kissWeight.ContainsKey(actor) && !kissStances.ContainsKey(actor)) return false;
+        foreach(var h in set) if(h is { Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != actor) return true;
+        return false;
+    }
+
+    /// <summary>The hand holding put off till after the kiss (see above): posed now, the bodies as the kiss left them.</summary>
+    private void HandsAfterKiss() {
+        if(handsAfterKiss.Count == 0) return;
+        var followed = new List<nint>();
+        foreach(var (who, set, local) in handsAfterKiss)
+            if(ObjectAlive(who)) using(Time("hands: after the kiss")) ApplyHandSet(who, set, local, followed);
+        handsAfterKiss.Clear();
+        foreach(var who in followed) kissDone.Add(who);   // (noted with the kiss's: KissRecord)
+    }
+
     private unsafe void ApplyHands() {
+        handsAfterKiss.Clear();
         for(var i = 0; i < 2; i++) handDebug[i].Valid = false;
         handsPosedNow.Clear();
         var followed = new List<nint>();
         if(AnyHand) {
             var self = SelfActor();
             if(self == null) hands[0] = hands[1] = null;
+            else if(HandsAfterKissFor(self.Address, hands)) handsAfterKiss.Add((self.Address, hands, true));
             else using(Time("hands: yours")) ApplyHandSet(self.Address, hands, true, followed, true);
         }
         // paired players' hands (sync): the same, on their characters
         // (off the screen or far from the camera: not posed at all; some way off: posed, without the fine work - the
         // fingers wrapped, the hand stuck to the skin's own points. Anything with you in it: always in full)
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null) && HandsDetail(remote.Owner, remote.Hands) is var detail and < 2)
+            if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null) && HandsDetail(remote.Owner, remote.Hands) is var detail and < 2) {
+                if(HandsAfterKissFor(remote.Owner, remote.Hands)) { handsAfterKiss.Add((remote.Owner, remote.Hands, false)); continue; }
                 using(Time("hands: pairs'")) {
                     handsCheapNow = detail == 1;
                     try { ApplyHandSet(remote.Owner, remote.Hands, false, followed, true); } finally { handsCheapNow = false; }
                 }
+            }
         // (GPose: the other actors' grabs, kept)
         using(Time("hands: gpose")) ApplyGposeHands(followed);
         // hands being held: their arms come to meet the hand holding them
         using(Time("hands: partners find")) UpdatePartners();
         foreach(var (who, set) in partners)
-            if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail and < 2)
+            if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail and < 2) {
+                if(HandsAfterKissFor(who, set)) { handsAfterKiss.Add((who, set, false)); continue; }
                 using(Time("hands: held ones' arms")) {
                     handsCheapNow = detail == 1;
                     try { ApplyHandSet(who, set, false, followed); } finally { handsCheapNow = false; }
                 }
+            }
         // ...and look at you (off for now - to be picked up again: see HeadLook.cs)
         if(HeadLookOn) UpdateHeadLooks();
         if(followed.Count == 0) return;
