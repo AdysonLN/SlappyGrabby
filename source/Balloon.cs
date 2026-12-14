@@ -63,7 +63,7 @@ public sealed partial class Plugin {
     // (floating: arms, hands, legs, feet and head hang loose - the Ragdoll style, whatever their own loose limbs are)
     private const int BalloonLoose = LooseArms | LooseHands | LooseLegs | LooseFeet | LooseHead;
     private static readonly float[] BalloonLooseStrength = { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
-    private static readonly int BalloonLooseStyle = Array.FindIndex(LooseStyles, s => s.Name == "Ragdoll");
+    private static int BalloonLooseStyle => Array.FindIndex(LooseStyles, s => s.Name == "Ragdoll");   // (asked when used: the styles are set up after this file's own)
 
     /// <summary>Up in the air (well off the floor): their limbs the balloon's - not their own loose limbs.</summary>
     private bool BalloonDangles(nint actor) => balloons.TryGetValue(actor, out var b) && b.Weight > 0.25f;
