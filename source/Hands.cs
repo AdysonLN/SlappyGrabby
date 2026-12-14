@@ -1322,6 +1322,7 @@ public sealed partial class Plugin {
             // every frame regardless)
             var fresh = seen && (float.IsNaN(hold.CurlGoal[i]) || (renderFrame + side) % 2 == 0);
             if(useSkin && fresh) {
+                using var handSkin = Time("wrap: hand skin");
                 // (posed once, sorted by which joint each hangs off - not twice over)
                 singleBone.Clear();
                 foreach(var k in Subtree(body, pose, a)) singleBone.Add(k);
@@ -1342,6 +1343,7 @@ public sealed partial class Plugin {
             float target;
             if(!fresh) target = float.IsNaN(hold.CurlGoal[i]) ? 0 : hold.CurlGoal[i];
             else {
+            using var search = Time("wrap: touch search");
             // only the part of the digit that curling moves counts: the skin right at its knuckle sits where the palm is
             // (on the skin) whatever the curl - counting it, every curl looks "in" and the finger flew wide open
             var digitLength = 0f;
@@ -1595,6 +1597,7 @@ public sealed partial class Plugin {
     /// grabbing someone and turning round, the body twists to keep them, not just the arm. Done after the legs (a crouch),
     /// before the arms are posed. True: turned some.</summary>
     private unsafe bool HandsTwist(nint actor, Body body, hkaPose* pose, HandHold?[] hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local) {
+        using var timing = Time("hands: twist");
         var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : RemoteFor(actor)?.GrabTwist ?? true;
         if(carryPosed.Contains(actor) || carryCarriers.Contains(actor) || kissWeight.ContainsKey(actor)) on = false;
         var chest = BoneIndex(body, pose, "j_sebo_c");
@@ -1693,6 +1696,7 @@ public sealed partial class Plugin {
     /// different, let up only once well in reach; eased, and on only as much as the fingering hand is. After the legs and
     /// the turn, before the arms are posed; the bones moved go in <paramref name="touched"/>. True: bent some.</summary>
     private unsafe bool FingerReachBend(nint actor, Body body, hkaPose* pose, HandHold?[] hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, HashSet<int> touched) {
+        using var timing = Time("hands: reach bend");
         var on = !Seated(actor) && !carryPosed.Contains(actor) && !carryCarriers.Contains(actor) && !kissWeight.ContainsKey(actor);
         var spine = new int[3];
         for(var j = 0; j < 3; j++) { spine[j] = BoneIndex(body, pose, TwistJoints[j]); if(spine[j] < 0) on = false; }
@@ -1912,6 +1916,7 @@ public sealed partial class Plugin {
     /// after it near last frame's, or crossing over (<see cref="NaturalArm.Follow"/>).</summary>
     private unsafe void PickArmSwing(hkaPose* pose, int side, ArmRest rest, Vector3 dir, float d, float upperLength, float foreLength, Vector3 pole,
         Quaternion handGoal, HandHold hold, float dt, bool you) {
+        using var timing = Time("hands: arm swing");
         if(!NaturalArmNow(pose, rest, out var shoulder, out var parent, out _, out var upperOffset, out var foreOffset)) return;
         // (the first frame: all the way round; after it, only as far from last frame's as the elbow moves in a frame - the
         // elbow speed setting: 40 degrees a second for each, 240 at the default)
@@ -1937,6 +1942,7 @@ public sealed partial class Plugin {
     /// forearm's roll and the hand's angles noted for the next frame.</summary>
     private unsafe bool PoseNaturalArm(Body body, hkaPose* pose, int side, ArmRest rest, Vector3 dir, float d, float upperLength, float foreLength,
         Vector3 pole, Quaternion handGoal, HandHold hold, bool keepTwist, float dt, HashSet<int> touched) {
+        using var timing = Time("hands: natural arm");
         if(!NaturalArmNow(pose, rest, out var shoulder, out var parent, out var upperNow, out var upperOffset, out var foreOffset)) return false;
         var arm = NaturalArm.Pose(rest, side, parent, shoulder, dir, d, upperLength, foreLength, pole, handGoal, hold.HasNaturalTwist ? hold.NaturalTwist : null,
             upperOffset, foreOffset, hold.NaturalRoll, hold.NaturalAngles, 720 * Math.Clamp(dt, 0, 0.1f));
@@ -2753,13 +2759,18 @@ public sealed partial class Plugin {
                 hold.Shoulder = Quaternion.Normalize(Quaternion.Slerp(hold.Shoulder, shoulderWanted, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)));
                 RotateSubtree(body, pose, collar, collarAt, hold.Shoulder, touched);
             }
-            var torsoOn = config.SnapToSkin && BuildTorso(actor);
+            // (only the elbow's way round the body reads the torso: with that off - the default - it isn't made, but its
+            // skin bones are still read here, as making it did - see ReadTorsoBones)
+            var torsoOn = config.SnapToSkin && (config.AvoidBody ? BuildTorso(actor) : ReadTorsoBones(actor));
             // (someone else held - a hug, a hand on their back: their body too, for your arm to go round)
             // (the penis grip made for the arm: theirs too - reaching round from beside / behind them, the arm went
             // through their hip)
             // (fingering someone: round them too)
             var gripRound = (grip && AdaptiveGrip(hold) || fingering) && hold.Actor != actor;
-            if(torsoOn && hold.Actor != actor && def.Kind != ZoneKind.Hand && (!grip || gripRound)) AddTorsoOf(hold.Actor, rootAt, rootTurn, rootScale);
+            if(torsoOn && hold.Actor != actor && def.Kind != ZoneKind.Hand && (!grip || gripRound)) {
+                if(config.AvoidBody) AddTorsoOf(hold.Actor, rootAt, rootTurn, rootScale);
+                else ReadTorsoBonesOf(hold.Actor);
+            }
             // holding hands: the elbow back and a little out, like an arm hanging relaxed (not wherever the walk / idle
             // animation had it - near straight, that can be forward, and the arm looks broken)
             if(def.Kind == ZoneKind.Hand) elbowWay = (side == 0 ? Vector3.UnitX : -Vector3.UnitX) * 0.35f - Vector3.UnitZ - Vector3.UnitY * 0.25f;
