@@ -106,13 +106,26 @@ public sealed partial class Plugin {
         var seen = new Dictionary<string, int>();
         foreach(var obj in Objects) {
             if(obj.ObjectIndex < 200 || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) continue;
-            if(Pose(obj.Address, out _) == null || DrawnLalafell(obj.Address)) continue;   // (people only - not our own stand-ins, minions, props)
+            if(Pose(obj.Address, out _) == null || DrawnLalafell(obj.Address) || IsStandIn(obj.Address)) continue;   // (people only - not our own stand-ins (fluid, leashes...), minions, props)
             var name = obj.Name.TextValue;
             if(name.Length == 0) name = $"Actor {obj.ObjectIndex}";
             seen[name] = seen.TryGetValue(name, out var n) ? n + 1 : 1;
             list.Add((obj.Address, seen[name] > 1 ? $"{name} ({seen[name]})" : name));
         }
         return list;
+    }
+
+    internal bool gposeShowDps;   // (the GPose window: open at its DPS tab, next frame)
+
+    /// <summary>The DPS settings opened: the DPS window - in GPose, the GPose window at its DPS tab.</summary>
+    internal void OpenDps(bool toggle = false) {
+        if(Client.IsGPosing) {
+            if(toggle && gposeWindow.IsOpen) { gposeWindow.IsOpen = false; return; }
+            gposeWindow.IsOpen = true;
+            gposeShowDps = true;
+            return;
+        }
+        if(toggle) dpsWindow.Toggle(); else dpsWindow.IsOpen = true;
     }
 
     /// <summary>(GPose) That one made the GPose target.</summary>
@@ -217,7 +230,7 @@ public sealed partial class Plugin {
             DpsLogStart(parts.Length >= 3 && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds) ? seconds : 3f);
             return true;
         }
-        if(arg.Equals("dps", StringComparison.OrdinalIgnoreCase)) { dpsWindow.IsOpen = true; return true; }   // (its window)
+        if(arg.Equals("dps", StringComparison.OrdinalIgnoreCase)) { OpenDps(); return true; }   // (its window - GPose: the GPose window's)
         return false;
     }
 

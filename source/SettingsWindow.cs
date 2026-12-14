@@ -295,7 +295,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorScreenPos(new Vector2(rowLeft, rowTop.Y + (afterSwitch.Y - rowTop.Y - round) / 2));
                 HeartRound("card", round);
                 ImGui.SetCursorScreenPos(new Vector2(rowLeft + inner - round, rowTop.Y + (afterSwitch.Y - rowTop.Y - round) / 2));
-                if(RoundIcon("dpssettings", FontAwesomeIcon.SlidersH, round)) plugin.dpsWindow.Toggle();
+                if(RoundIcon("dpssettings", FontAwesomeIcon.SlidersH, round)) plugin.OpenDps(true);
                 Tip("The DPS window - what's going on, the test toy, jiggle, sounds, moans, your spots");
                 ImGui.SetCursorScreenPos(new Vector2(rowLeft, afterSwitch.Y + gap));
                 // (the spots: words, as many across as fit - the rest wrap)

@@ -181,7 +181,7 @@ public sealed partial class Plugin {
     private void HeartButton(int button, nint me, bool inDps, double now) {
         switch(button) {
             case 0: SoloClimax(me, now); break;
-            case 1: dpsWindow.Toggle(); break;
+            case 1: OpenDps(true); break;
             case 2: CleanSelfCum(); cleanSyncCount++; break;
             case 3:
                 // (pushed out: the filled one - the anus first, if both)
