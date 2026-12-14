@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // that grows heavy, sags, and draws out into a string as its weight pulls on it: thinning in the middle, the blob at its
 // end swinging as the body moves; long enough, it snaps - the end falls (to the floor, a puddle there - kept if it
 // stays) and what's left springs back up to the opening to start again. A rope of nine points, the first held at the
-// opening, drawn as two of the strands' tubes end to end; the falling piece a third. On your screen only.
+// opening, drawn as two of the strands' tubes end to end; the falling piece a third. Yours - and a pair's tip after they came.
 public sealed partial class Plugin {
     private static readonly nint StringDripSlot = 37;
     private const int StringPoints = 9;
@@ -31,7 +31,11 @@ public sealed partial class Plugin {
     private static StringBit[] MakeStringBits(int n) { var a = new StringBit[n]; for(var i = 0; i < n; i++) a[i] = new StringBit(); return a; }
 
     internal bool StringDripOn => stringSpot >= 0;
-    internal void StringDripStart(int spot) => stringAsk = Math.Clamp(spot, 0, 2);   // (2: your penis's tip)
+    internal void StringDripStart(int spot) { stringActorAsk = 0; stringAsk = Math.Clamp(spot, 0, 2); }   // (2: your penis's tip)
+    // (a pair's: after they came, not inside - their tip drips on your screen too, as yours does on theirs)
+    private nint stringActor, stringActorAsk, remoteTipDripWho;
+    internal double remoteTipDripAt = -1;
+    internal void RemoteTipDripAfter(nint actor, double at) { remoteTipDripWho = actor; remoteTipDripAt = at; }
     internal double tipDripAt = -1;   // (after you come, not inside: the tip drips stringy - from then)
     internal void StringDripStop() { stringLoop = false; stringAsk = -2; }
 
@@ -40,12 +44,18 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(stringLastAt > 0 ? now - stringLastAt : 0, 0, 0.033);
         stringLastAt = now;
-        if(tipDripAt > 0 && now >= tipDripAt) { tipDripAt = -1; if(stringSpot < 0 && stringAsk == -1) stringAsk = 2; }
+        if(tipDripAt > 0 && now >= tipDripAt) { tipDripAt = -1; if(stringSpot < 0 && stringAsk == -1) { stringActorAsk = 0; stringAsk = 2; } }
+        if(remoteTipDripAt > 0 && now >= remoteTipDripAt) {
+            remoteTipDripAt = -1;
+            if(stringSpot < 0 && stringAsk == -1 && remoteTipDripWho != 0) { stringActorAsk = remoteTipDripWho; stringAsk = 2; }
+        }
         var ask = stringAsk;
         if(ask == -2) { stringAsk = -1; stringSpot = -1; return; }
         if(ask >= 0) {
             stringAsk = -1;
             stringSpot = ask;
+            stringActor = stringActorAsk;
+            stringActorAsk = 0;
             stringUntil = now + (ask == 2 ? 30 + stringRandom.NextDouble() * 30 : 14);
             stringFloor = float.NaN;
             stringFalling = false;
@@ -54,8 +64,10 @@ public sealed partial class Plugin {
         if(stringSpot < 0) return;
         if(stringLoop) stringUntil = now + 10;
         if(now > stringUntil && !stringFalling) { stringSpot = -1; return; }
-        if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { stringSpot = -1; return; }
-        var me = self.Address;
+        if(!config.Enabled || SelfActor() is not { } self) { stringSpot = -1; return; }
+        // (whose: yours - or a pair's tip, shown here)
+        if(stringActor == 0 ? SelfLalafell : !ObjectAlive(stringActor) || DrawnLalafell(stringActor)) { stringSpot = -1; return; }
+        var me = stringActor != 0 ? stringActor : self.Address;
         Vector3 outward, mouth;
         if(stringSpot == 2) {
             // (the tip: hanging off it as it points)
@@ -65,9 +77,10 @@ public sealed partial class Plugin {
             var tipUp = Root(me, out _, out var tipTurn, out _) ? Vector3.Transform(Vector3.UnitY, tipTurn) : Vector3.UnitY;
             tipUp = SafeNormal(tipUp - outward * Vector3.Dot(tipUp, outward), Vector3.UnitY);
             var tipSide = Vector3.Cross(outward, tipUp);
-            mouth = tipAt + outward * (config.DripTipAlong / 100f) + tipUp * (config.DripTipUp / 100f) + tipSide * (config.DripTipSide / 100f);
+            // (a pair's: their tip as drawn - your own moves are yours alone)
+            mouth = stringActor != 0 ? tipAt : tipAt + outward * (config.DripTipAlong / 100f) + tipUp * (config.DripTipUp / 100f) + tipSide * (config.DripTipSide / 100f);
         } else {
-            if(MyHole(stringSpot) is not { Set: true } hole || !DpsHoleWorld(me, stringSpot, hole, out var opening, out var way)) return;
+            if((stringActor != 0 ? DpsHoleFor(me, stringSpot) : MyHole(stringSpot)) is not { Set: true } hole || !DpsHoleWorld(me, stringSpot, hole, out var opening, out var way)) return;
             outward = SafeNormal(-way, -Vector3.UnitY);
             mouth = opening + outward * 0.003f;
         }

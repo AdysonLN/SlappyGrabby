@@ -342,7 +342,9 @@ public sealed partial class Plugin {
         var stroking = StrokingYourself();
         if(testClone != 0) RequestSkin(testClone);
         if(stroking || ClimaxOn) RequestSkin(self.Address);
-        if(tipDripAt > 0 || stringSpot == 2) DpsLearnTip(self.Address);   // (the drip off the tip: where its skin ends)
+        if(tipDripAt > 0 || (stringSpot == 2 && stringActor == 0)) DpsLearnTip(self.Address);   // (the drip off the tip: where its skin ends)
+        if(remoteTipDripAt > 0 && remoteTipDripWho != 0) DpsLearnTip(remoteTipDripWho);   // (a pair's, to come: theirs)
+        else if(stringSpot == 2 && stringActor != 0) DpsLearnTip(stringActor);
         // (in a DPS: yours and theirs read - and read again as gear changes - which penis each wears)
         foreach(var a in DpsSpeedGroup()) RequestSkin(a);
         // (in a DPS - giving or taking: the heart plays the climax sequence for the pair - and theirs, a pair pressing it)
@@ -400,6 +402,7 @@ public sealed partial class Plugin {
             if(filledMe) Count(ref config.StatFilled);   // (a pair came in you - your stats)
         }
         if(inside) holeCameIn.Enqueue(actor);   // (whoever's it's in: it stays open a while after - HoleOpen.cs)
+        else RemoteTipDripAfter(actor, clock.Elapsed.TotalSeconds + ClimaxLength);   // (not inside: their tip drips after, as yours does)
         PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
         RequestSkin(actor);
         foreach(var target in ShotTargets()) if(target != 0) RequestSkin(target);
