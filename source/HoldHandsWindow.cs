@@ -422,7 +422,13 @@ public sealed partial class Plugin {
                     if(!facing || plugin.SetBothHands(who, false)) plugin.SetHoldPose(who, i, false);
             // (both hands: only with nobody in your other hand)
             var one = people[0] == 0 || people[1] == 0 || people[0] == people[1];
-            if(one && ImGui.Selectable("Both hands##holdboth", facing) && !facing) plugin.SetBothHands(who, true);
+            // (and each way of holding both - face to face)
+            if(one) {
+                var currentFacing = facing ? plugin.HoldKindFor(me, who, true) : -2;
+                for(var i = 0; i < FaceKinds.Length; i++)
+                    if(ImGui.Selectable($"{HoldName(FaceKinds[i], true)}##holdface{i}", facing && FaceKinds[i] == currentFacing) && (!facing || FaceKinds[i] != currentFacing))
+                        if(facing || plugin.SetBothHands(who, true)) plugin.SetHoldPose(who, i, true);
+            }
         }
     }
 }
