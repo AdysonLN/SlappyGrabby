@@ -26,12 +26,13 @@ public sealed partial class Plugin {
             o.Lick, In(o.LickSpeed, 10f, 150f, 50f), In(o.LickLength, 0.01f, 0.1f, 0.04f), o.Tongue, In(o.LickVolume, 0f, 2f, 1f));
     }
 
-    /// <summary>Whose settings move a mouth: yours for yours; a pair's as they sent them (an older version sends none:
-    /// none of it for them); anyone else's (an NPC, your test copy, a GPose actor) as you have it.</summary>
+    /// <summary>Whose settings move a mouth: yours for yours; a GPose actor with settings of its own, those (yours there
+    /// too, if you gave yourself some); a pair's as they sent them (an older version sends none: none of it for them);
+    /// anyone else's (an NPC, your test copy, a GPose actor with none) as you have it.</summary>
     private OralSet OralSetOf(nint actor) {
-        if(SelfActor() is { } me && me.Address == actor) return OralSettingsOf(config);
-        if(RemoteFor(actor) is { } remote) return remote.Oral ?? default;
-        return OralSettingsOf(config);
+        if(MineFor(actor)) return OralSettingsOf(config);
+        if(StyleFor(actor)?.Oral is { } theirs) return theirs;
+        return PairSentNone(actor) ? default : OralSettingsOf(config);
     }
 
     /// <summary>The mouth on this one is on a pussy, not a shaft: no shaft bones at all - or a woman with no penis drawn
