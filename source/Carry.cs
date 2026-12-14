@@ -90,7 +90,12 @@ public sealed partial class Plugin {
     /// <summary>Your carry's hands, fitted (again when the way of carrying, the sizes or the bodies change - and till both
     /// skins have been read).</summary>
     private void CarryFitUpdate(CarryOne one, CarryEase e) {
-        if(!CarryData.ByGrab[one.Kind]) { one.Fit = null; return; }
+        // (a way with no hands on the other: nothing to fit - kept only for where the carried one's moved to, the sliders)
+        if(!CarryData.ByGrab[one.Kind]) {
+            if(one.Fit == null || one.Fit.Kind != one.Kind || one.Fit.Carrier != e.Carrier || one.Fit.Carried != e.Carried)
+                one.Fit = new CarryFit { Kind = one.Kind, Near = e.T < 0.5f, T = e.T, Carrier = e.Carrier, Carried = e.Carried, TriedAt = Environment.TickCount64, Snapped = true };
+            return;
+        }
         var fit = one.Fit;
         var now = Environment.TickCount64;
         var stale = fit == null || fit.Kind != one.Kind || fit.Carrier != e.Carrier || fit.Carried != e.Carried || MathF.Abs(fit.T - e.T) > 0.12f;
@@ -1306,8 +1311,8 @@ public sealed partial class Plugin {
                     neckWorld += push;
                 }
             }
-            if(!c.Drag && fit != null && fit.Nudge != default) {
-                var nudge = Vector3.Transform(fit.Nudge, kTurn);
+            if(!c.Drag && c.Fit != null && c.Fit.Kind == c.Kind && c.Fit.Nudge != default) {
+                var nudge = Vector3.Transform(c.Fit.Nudge, kTurn);
                 hipsWorld += nudge;
                 neckWorld += nudge;
             }
