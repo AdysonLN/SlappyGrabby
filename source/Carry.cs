@@ -1167,7 +1167,7 @@ public sealed partial class Plugin {
                     CarryArmSide(firstKind) is >= 0 and var firstArm && CarryArmSide(c.Kind) is >= 0 and var thisArm && firstArm != thisArm && carryBothArms.Add(c.Carrier);
                 var kPhone = CarryPhoneSide(c.Carrier);
                 if(otherArm && kPhone == CarryArmSide(c.Kind)) otherArm = false;   // (that arm's got the phone)
-                if(!CarryPrepare(c.Carrier, k, out kPose, out kBody, out kCount, out kInfo, again || more, kPhone)) continue;
+                if(!CarryPrepare(c.Carrier, k, out kPose, out kBody, out kCount, out kInfo, again || more, kPhone, true)) continue;
                 kFirst = !again && !more;
                 if(kInfo.Hara < 0 || kInfo.Kosi < 0) continue;
                 CarryApply(kPose, k, kInfo, kCount, true, same, tall, t, c.Weight, default, Quaternion.Identity, null, more, CarryCarrierFreeOf(kPose, kInfo, c.Kind, kCount),
@@ -1587,7 +1587,7 @@ public sealed partial class Plugin {
 
     /// <summary>A body about to be posed: every bone back as the game has it (not as we left it last frame), and each
     /// one's turn from its rest worked out.</summary>
-    private unsafe bool CarryPrepare(nint actor, CarryScratch s, out hkaPose* pose, out Body body, out int count, out CarrySkeleton info, bool again = false, int keepSide = -1) {
+    private unsafe bool CarryPrepare(nint actor, CarryScratch s, out hkaPose* pose, out Body body, out int count, out CarrySkeleton info, bool again = false, int keepSide = -1, bool carrier = false) {
         body = null!; count = 0; info = null!;
         s.Kept = null; s.KeptHand = -1;
         pose = Pose(actor, out _);
@@ -1599,12 +1599,16 @@ public sealed partial class Plugin {
         s.Ensure(count);
         s.Before.Clear();
         s.Touched.Clear();
+        // (the carrier's hips and legs - never posed by the carry: as they are, not put back to what something else
+        // posed them from - that, every other frame, moved the hips under the legs and shook them)
+        var ownLegs = carrier ? CarrySkeletonOf(pose, count) : null;
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return false;
             // (posed once already this frame - carried, and now carrying: from that pose, as it is)
             s.Was[i] = *bone;
-            s.Starts[i] = again ? *bone : StartOf(body, i, *bone);
+            var leftAlone = ownLegs != null && i < ownLegs.Upper.Length && !ownLegs.Upper[i] && i != ownLegs.Kosi;
+            s.Starts[i] = again || leftAlone ? *bone : StartOf(body, i, *bone);
             *bone = s.Starts[i];
             // (what the game had - posed once already: still that, not the first pose. The face's and hair's skeletons are
             // moved from there to where the bone ends up; from the first pose, they were left behind by it)
@@ -1711,6 +1715,8 @@ public sealed partial class Plugin {
                 // (the carrier's spine: still moving as it's animated - breathing, the sway of a walk - the pose's lean on top)
                 if(carrier && info.Spine[i]) to = Quaternion.Normalize(from * to);
             }
+            // (NaN in the pose: the game's, as animated - not the rest pose the joints the poses don't list go to)
+            else if(at >= 0 && at < data0.Length && float.IsNaN(data0[at].W)) to = from;
             else to = info.Rest[i] && info.Finger[i] < 0 ? Quaternion.Identity : from;
             var delta = Quaternion.Normalize(s.NewDelta[parent] * Quaternion.Slerp(from, to, w));
             // (the fingers of a hand that holds on: as the pose has them against that hand)
