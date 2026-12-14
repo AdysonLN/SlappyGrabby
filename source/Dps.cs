@@ -261,6 +261,7 @@ public sealed partial class Plugin {
         if(which != 2 && bottom && !DpsChain(who, out _) && !(DpsHand(which) && Fingered(who) == true)) { Say($"[Slappy & Grabby] {NameOf(who)}'s body has no shaft bones to bend - /slappy top is yours into theirs."); return; }
         string ident;
         if(who == testClone && testClone != 0) ident = string.Empty;
+        else if(IsHumanizedPet(who)) ident = string.Empty;   // (a pet drawn as a person: nobody to ask - on your screen only)
         else {
             if(IdentOf(who) is not { Length: > 0 } id) { Say("[Slappy & Grabby] only your pairs (and your test copy)."); return; }
             ident = id;

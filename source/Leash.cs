@@ -979,7 +979,7 @@ public sealed partial class Plugin {
         foreach(var obj in Objects) {
             // (event NPCs are the game's own client-side objects - their indices are past 200, so no index limit here)
             if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || LeashLineOf(obj.Address) != null) continue;
-            if(obj.ObjectKind is not (ObjectKind.Pc or ObjectKind.EventNpc or ObjectKind.BattleNpc)) continue;
+            if(obj.ObjectKind is not (ObjectKind.Pc or ObjectKind.EventNpc or ObjectKind.BattleNpc) && !IsHumanizedPet(obj.Address)) continue;
             if(Vector3.Distance(obj.Position, self.Position) > LeashClickRange || !Allowed(obj) || !Leashable(obj)) continue;   // (players: pairs only - LeashConsent.cs)
             if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach) continue;   // (only someone close enough to reach)
             // anywhere on them: over their body (its bones, as thick as the body / the limbs are) - or round the throat

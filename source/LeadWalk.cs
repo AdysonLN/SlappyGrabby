@@ -243,7 +243,7 @@ public sealed partial class Plugin {
                 // face you)
                 // (an NPC still without its copy: taken in hand now - the copy made at once, not only once you walk off: till
                 // then it was the real one held, carried, on the leash, and the copy taking over later left it behind)
-                var copyNow = config.KeepNpcsInView && obj->ObjectKind != ObjectKind.Pc && !IsPair(who) && CloneOf(who) == null && !cloneTried.Contains(who);
+                var copyNow = config.KeepNpcsInView && obj->ObjectKind != ObjectKind.Pc && !IsPair(who) && !IsPetKind(who) && CloneOf(who) == null && !cloneTried.Contains(who);
                 if(!copyNow && !moving && !(onLeash && (LeashPlaceNowOn || LeashLineOf(who) is { Relocating: true })) && closer >= Horizontal(real - at).Length() - 0.05f &&
                    (onLeash || carriedNow || (HoldNudgeFor(who, faceToFace) == Vector3.Zero && !HoldSwapping && !bothFaceNow.Contains(who)))) continue;
                 var startYaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
@@ -262,7 +262,10 @@ public sealed partial class Plugin {
                 if(carriedNow) l.BaseApart = l.Apart = 0.75f;
                 // an NPC: a copy of it on your screen takes over, so it can't vanish when you take it out of range
                 CloneSay($"leading object {obj->ObjectIndex} (kind {obj->ObjectKind}, moved on screen {l.UsePosition}, setting {config.KeepNpcsInView})");
-                if(config.KeepNpcsInView && l.UsePosition && obj->ObjectKind != ObjectKind.Pc && CloneOf(who) == null) StartClone(who);
+                // (a pet drawn as a person: no copy - the real one held and placed by us, the game's own moving of it,
+                // after its owner, swallowed: both writing each frame, it shook on the spot)
+                if(IsHumanizedPet(who) && CloneOf(who) == null && HoldReal(who)) l.UsePosition = true;
+                else if(config.KeepNpcsInView && l.UsePosition && obj->ObjectKind != ObjectKind.Pc && !IsPetKind(who) && CloneOf(who) == null) StartClone(who);
                 // a synced pair: a copy of them walks with you on your screen (their mods on it too) - the real one, hidden,
                 // really walks along underneath (what everyone else sees)
                 // (or - real pairs - their real character, held on your screen and placed by us: no copy at all)
@@ -614,7 +617,7 @@ public sealed partial class Plugin {
         if(!st.Locked) return;   // (in a state that can't be locked: left alone)
         if(st.Anim != want) {
             character->Timeline.BaseOverride = want;
-            if(((GameObjectStruct*)who)->ObjectKind == ObjectKind.Pc) character->Timeline.TimelineSequencer.PlayTimeline(want);
+            if(DrivesOwnTimeline(who)) character->Timeline.TimelineSequencer.PlayTimeline(want);
             st.Anim = want;
         }
     }
@@ -629,7 +632,7 @@ public sealed partial class Plugin {
 
     /// <summary>A paired player (sync) - they follow you for real.</summary>
     /// <summary>Walked along with your own walking animation: a pair - or (test) a player who isn't, held by us.</summary>
-    private bool WalksLikePair(nint actor) => IsPair(actor) || (StrangersTest && held.ContainsKey(actor));
+    private bool WalksLikePair(nint actor) => IsPair(actor) || (StrangersTest && held.ContainsKey(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
 
     private bool IsPair(nint actor) {
         if(PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
@@ -969,7 +972,8 @@ public sealed partial class Plugin {
         if(l.Locked) return;
         l.WasMode = character->Mode;
         l.WasParam = character->ModeParam;
-        if(l.WasMode is not (CharacterModes.Normal or CharacterModes.EmoteLoop or CharacterModes.InPositionLoop or CharacterModes.AnimLock)) return;
+        // (a pet drawn as a person is mostly following or fighting: locked anyway, or its own animations play over ours)
+        if(l.WasMode is not (CharacterModes.Normal or CharacterModes.EmoteLoop or CharacterModes.InPositionLoop or CharacterModes.AnimLock) && !IsHumanizedPet((nint)character)) return;
         character->SetMode(CharacterModes.AnimLock, 0);
         l.Locked = true;
     }
@@ -1096,6 +1100,7 @@ public sealed partial class Plugin {
 
     private unsafe void StartClone(nint original, bool pair = false) {
         if(original == testClone && original != 0) return;   // (your test copy: no copy of a copy)
+        if(IsPetKind(original)) return;   // (a pet's data laid over a new battle character writes past its end - Humanized.cs)
         foreach(var c in npcClones)
             if(c.Original == original) {
                 // (its copy floated off as a balloon let go of - taken in hand again: that one goes, a new one's made)

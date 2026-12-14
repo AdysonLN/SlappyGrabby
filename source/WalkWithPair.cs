@@ -739,7 +739,8 @@ public sealed partial class Plugin {
                 StartRotation = obj->Rotation, Facing = obj->Rotation, UsePosition = false,
             };
             led[owner] = l;
-            if(config.RealPairs && HoldReal(realLeader)) { l.UsePosition = true; CloneSay($"being led by object {obj->ObjectIndex} - their real character walks with you"); }
+            if((IsHumanizedPet(realLeader) || config.RealPairs) && HoldReal(realLeader)) { l.UsePosition = true; CloneSay($"being led by object {obj->ObjectIndex} - their real character walks with you"); }
+            else if(IsPetKind(realLeader)) { }   // (a pet: never a copy)
             else { CloneSay($"being led by object {obj->ObjectIndex} - a copy of them walks with you"); StartClone(realLeader, true); }
         }
         l.External = true;
@@ -750,7 +751,8 @@ public sealed partial class Plugin {
         if(!hasCopy && DateTime.UtcNow > copyRetryAt) {
             copyRetryAt = DateTime.UtcNow.AddSeconds(1);
             cloneTried.Remove(realLeader);
-            if(config.RealPairs && HoldReal(realLeader)) l.UsePosition = true;
+            if((IsHumanizedPet(realLeader) || config.RealPairs) && HoldReal(realLeader)) l.UsePosition = true;
+            else if(IsPetKind(realLeader)) { }   // (a pet: never a copy)
             else {
                 CloneSay($"being led by object {((GameObjectStruct*)realLeader)->ObjectIndex} - their copy was missing, making it again");
                 StartClone(realLeader, true);

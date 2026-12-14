@@ -326,7 +326,7 @@ public sealed partial class Plugin {
             if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == 0 || obj.Address == self) continue;
             var kind = obj.ObjectKind;
             var cutsceneActor = obj.ObjectIndex >= 200;
-            if(!cutsceneActor && kind is not (Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc or Dalamud.Game.ClientState.Objects.Enums.ObjectKind.BattleNpc)) continue;
+            if(!cutsceneActor && !IsHumanizedPet(obj.Address) && kind is not (Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc or Dalamud.Game.ClientState.Objects.Enums.ObjectKind.BattleNpc)) continue;
             if(Client.IsGPosing && cutsceneActor) continue;   // (GPose's own copies: as you've posed them)
             var far = Vector3.Distance(camera, obj.Position);
             if(far >= CarryLooseWithin && !cutscene) continue;
