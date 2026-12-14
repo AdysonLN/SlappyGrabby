@@ -137,6 +137,7 @@ public sealed class Settings : IPluginConfiguration {
     public int LipKissKey;                      // held: you kiss your target on the lips (nobody targeted: whoever's nearest) - no click. 0 = not set
     public int KissKey;                         // held: the mouse kisses (lips on a spot of skin) - whether kissing mode's on or not. 0 = not set
     public bool KissToggle, LipKissToggle;      // the kiss key: a kiss stays after the mouse lets go (pressed again: it ends) - the target lip kiss key: pressed once on / once off (else held)
+    public bool GposeAutoOpen = true;           // the GPose window opens by itself on going into GPose
     public bool KissCrouch = true;              // a kiss too low for a lean: crouched, down on the knees to it
     public bool GrabCrouchOn;                   // (experimental - off unless ticked) a grab out of the arms' reach: the legs take the body to it; was GrabCrouch
     public int KissSounds = 1;                  // (which kisses are heard: 0 none, 1 regular, 2 wet, 3 suckles)
