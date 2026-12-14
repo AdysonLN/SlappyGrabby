@@ -358,10 +358,27 @@ public sealed partial class Plugin {
                 if(ImGui.SliderFloat("Depth##bellyto", ref depthTo, 0f, BellyDeepest * 100f, "%.0f cm")) { config.BellyDepthTo = Math.Clamp(depthTo / 100f, 0f, BellyDeepest); if(config.BellyDepthFrom > config.BellyDepthTo - 0.01f) config.BellyDepthFrom = MathF.Max(config.BellyDepthTo - 0.01f, 0f); changed = true; }
                 ImGui.Unindent();
             }
-            // (the mouth's own: lit while something's in yours)
-            var mouthBusy = TakingIn(2);
+            // (the mouth's own: lit while something's in yours - not while it's on a pussy)
+            var mouthBusy = TakingIn(2) && !plugin.LickingNow();
             if(DpsSection(5, "Blowjob###dpsblowjob", mouthBusy)) {
                 ImGui.Indent();
+                // (the head bobbing on it by itself: how fast, from how far in to how far)
+                changed |= ImGui.Checkbox("Head bobbing##oralbob", ref config.OralBob);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your head bobs back and forth on it by itself - on a penis. Your setting: pairs see your head bob as you set it.");
+                if(!config.OralBob) ImGui.BeginDisabled();
+                ImGui.SameLine(130 * Scale);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var bobSpeed = Math.Clamp(config.OralBobSpeed, 10f, 120f);
+                if(ImGui.SliderFloat("##oralbobspeed", ref bobSpeed, 10f, 120f, "%.0f a minute")) { config.OralBobSpeed = Math.Clamp(bobSpeed, 10f, 120f); changed = true; }
+                var bobFrom = config.OralBobFrom * 100f;
+                var bobTo = config.OralBobTo * 100f;
+                ImGui.SetCursorPosX(130 * Scale);
+                ImGui.SetNextItemWidth(78 * Scale);
+                if(ImGui.SliderFloat("##oralbobfrom", ref bobFrom, 2f, 95f, "%.0f%%")) { config.OralBobFrom = Math.Clamp(bobFrom / 100f, 0.02f, 0.93f); if(config.OralBobTo < config.OralBobFrom + 0.02f) config.OralBobTo = MathF.Min(config.OralBobFrom + 0.02f, 0.95f); changed = true; }
+                ImGui.SameLine(0, 4 * Scale);
+                ImGui.SetNextItemWidth(78 * Scale);
+                if(ImGui.SliderFloat("Depth##oralbobto", ref bobTo, 2f, 95f, "%.0f%%")) { config.OralBobTo = Math.Clamp(bobTo / 100f, 0.04f, 0.95f); if(config.OralBobFrom > config.OralBobTo - 0.02f) config.OralBobFrom = MathF.Max(config.OralBobTo - 0.02f, 0.02f); changed = true; }
+                if(!config.OralBob) ImGui.EndDisabled();
                 // (the mouth: the face goes with it)
                 changed |= ImGui.Checkbox("Mouth opens##mouthopens", ref config.MouthOpens);
                 ImGui.SameLine(130 * Scale);
@@ -404,6 +421,31 @@ public sealed partial class Plugin {
                 var gagPercent = Math.Clamp(config.BjGagVolume, 0f, 2f) * 100f;
                 if(ImGui.SliderFloat("##bjgagvolume", ref gagPercent, 0f, 200f, "%.0f%%")) { config.BjGagVolume = Math.Clamp(gagPercent / 100f, 0f, 2f); changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How loud it is. Higher = louder, Lower = quieter.");
+                ImGui.Unindent();
+            }
+            // (your mouth on a pussy: the head licks by itself - lit while it's on one)
+            if(DpsSection(15, "Pussy licking###dpslicking", plugin.LickingNow())) {
+                ImGui.Indent();
+                changed |= ImGui.Checkbox("Licks##orallick", ref config.OralLick);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your head licks up and down by itself on a pussy (no penis showing).");
+                if(!config.OralLick) ImGui.BeginDisabled();
+                ImGui.SameLine(130 * Scale);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var lickSpeed = Math.Clamp(config.OralLickSpeed, 10f, 150f);
+                if(ImGui.SliderFloat("##orallickspeed", ref lickSpeed, 10f, 150f, "%.0f a minute")) { config.OralLickSpeed = Math.Clamp(lickSpeed, 10f, 150f); changed = true; }
+                // (each lick this long: kept in m - the lips sweep half of it, the head nodding)
+                ImGui.SetCursorPosX(130 * Scale);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var lickLength = Math.Clamp(config.OralLickLength, 0.01f, 0.1f) * 100f;
+                if(ImGui.SliderFloat("Length##orallicklength", ref lickLength, 1f, 10f, "%.0f cm")) { config.OralLickLength = Math.Clamp(lickLength / 100f, 0.01f, 0.1f); changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How long each lick is. The head nods and the body rocks a little, so the lips move up and down across the clit by a quarter of this.");
+                changed |= ImGui.Checkbox("Tongue out##oraltongue", ref config.OralTongue);
+                ImGui.SameLine(130 * Scale);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var lickPercent = Math.Clamp(config.OralLickVolume, 0f, 2f) * 100f;
+                if(ImGui.SliderFloat("Lick sounds##orallickvolume", ref lickPercent, 0f, 200f, "%.0f%%")) { config.OralLickVolume = Math.Clamp(lickPercent / 100f, 0f, 2f); changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How loud the licks are. Higher = louder, Lower = quieter.");
+                if(!config.OralLick) ImGui.EndDisabled();
                 ImGui.Unindent();
             }
             // (the butthole, the pussy: they open round it - each lit while something's in it)
@@ -459,13 +501,13 @@ public sealed partial class Plugin {
         // (the DPS window's settings as a list on the left and the one picked on the right: just that one's settings drawn,
         // no bars - and each one's "in use" kept for the list)
         internal int dpsDetail = -1;
-        internal static readonly string[] DpsSectionNames = { "Hands", "", "Impact sounds", "Jiggle", "Bulge", "Blowjob", "Anus", "Pussy", "Faces", "Moans", "Knot", "Dangling limbs", "Cum", "Penis", "Climax" };
-        internal readonly bool[] dpsSectionLit = new bool[15];
+        internal static readonly string[] DpsSectionNames = { "Hands", "", "Impact sounds", "Jiggle", "Bulge", "Blowjob", "Anus", "Pussy", "Faces", "Moans", "Knot", "Dangling limbs", "Cum", "Penis", "Climax", "Licking" };
+        internal readonly bool[] dpsSectionLit = new bool[16];
 
         /// <summary>One of the DPS settings' sections: its bar (lit while in use) - or, the window showing one at a time,
         /// whether it's the one picked.</summary>
         internal bool DpsSection(int index, string label, bool lit, Vector4? litColour = null, bool isNew = false) {
-            if(index is >= 0 and < 15) dpsSectionLit[index] = lit;
+            if(index is >= 0 and < 16) dpsSectionLit[index] = lit;
             if(dpsDetail >= 0) return index == dpsDetail;
             var colour = litColour ?? new Vector4(0.75f, 0.25f, 0.55f, 0.85f);
             if(lit) {

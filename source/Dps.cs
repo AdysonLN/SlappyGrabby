@@ -179,6 +179,7 @@ public sealed partial class Plugin {
     // (this frame: whose shaft goes where - worked out on the UI side, posed on the render side)
     private (nint From, nint On, int Which, DpsHole Hole)[] dpsNow = Array.Empty<(nint, nint, int, DpsHole)>();
     private readonly Dictionary<nint, float> dpsWeight = new();
+    private readonly Dictionary<nint, float> dpsShaftMetres = new();   // (render: each shaft's length as last bent, m)
     // setting a spot up
     internal int dpsPicking = -1;
     private bool dpsMouseWas;
@@ -243,9 +244,9 @@ public sealed partial class Plugin {
         // (the same again with them: that one stops - the rest go on)
         if(myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && m.Bottom == bottom) is { } again) { DpsStop(again, "stopped."); return; }
         if(DrawnLalafell(who)) return;
-        // (a hand on a woman with no shaft: fingering her - HandDps.cs)
-        if(!bottom && !DpsChain(self.Address, out _) && !(DpsHand(which) && Fingered(self.Address) == true)) { Say("[Slappy & Grabby] your body has no shaft bones to bend (it needs a body mod with them) - /slappy bot is theirs into yours."); return; }
-        if(bottom && !DpsChain(who, out _) && !(DpsHand(which) && Fingered(who) == true)) { Say($"[Slappy & Grabby] {NameOf(who)}'s body has no shaft bones to bend - /slappy top is yours into theirs."); return; }
+        // (a hand on a woman with no shaft: fingering her - HandDps.cs; the mouth: no shaft there is a pussy to lick - Oral.cs)
+        if(which != 2 && !bottom && !DpsChain(self.Address, out _) && !(DpsHand(which) && Fingered(self.Address) == true)) { Say("[Slappy & Grabby] your body has no shaft bones to bend (it needs a body mod with them) - /slappy bot is theirs into yours."); return; }
+        if(which != 2 && bottom && !DpsChain(who, out _) && !(DpsHand(which) && Fingered(who) == true)) { Say($"[Slappy & Grabby] {NameOf(who)}'s body has no shaft bones to bend - /slappy top is yours into theirs."); return; }
         string ident;
         if(who == testClone && testClone != 0) ident = string.Empty;
         else {
@@ -266,6 +267,8 @@ public sealed partial class Plugin {
     private void DpsBegin(nint who, string ident, int which, bool bottom) {
         var what = bottom ? $"{NameOf(who)}'s into your {DpsNames[which]}" : $"yours into {NameOf(who)}'s {DpsNames[which]}";
         var me = Objects.LocalPlayer?.Address ?? 0;
+        // (the mouth on one with no shaft: on their pussy)
+        if(which == 2 && OralLickOf(bottom ? who : me)) what = bottom ? $"your mouth on {NameOf(who)}'s pussy" : $"{NameOf(who)}'s mouth on your pussy";
         // (a hand on a pussy: fingering)
         var fingers = DpsHand(which) && FingeredInWords(bottom ? who : me);
         if(fingers) what = bottom ? $"you finger {NameOf(who)} with your {DpsNames[which]}" : $"{NameOf(who)} fingers you with their {DpsNames[which]}";
@@ -444,13 +447,18 @@ public sealed partial class Plugin {
                         if(!bottom) active.Add((remote.Owner, self.Address, hole, MyHole(hole)));
                         else if(TheirHole(remote, hole) is { Set: true } into) active.Add((self.Address, remote.Owner, hole, into));
                         else continue;
-                        if(d.Said.Add($"{hole}{(bottom ? 'b' : 't')}"))
+                        if(d.Said.Add($"{hole}{(bottom ? 'b' : 't')}")) {
+                            // (the mouth, and the shaft's side has none: on a pussy)
+                            if(hole == 2 && OralLickOf(bottom ? self.Address : remote.Owner))
+                                Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} has their mouth on your pussy. /slappy stop ends it."
+                                    : $"[Slappy & Grabby] DPS: your mouth is on {NameOf(remote.Owner)}'s pussy. /slappy stop ends it.");
                             // (a hand on a pussy: fingering - you, or them)
-                            if(DpsHand(hole) && FingeredInWords(bottom ? self.Address : remote.Owner))
+                            else if(DpsHand(hole) && FingeredInWords(bottom ? self.Address : remote.Owner))
                                 Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} is fingering you with their {DpsNames[hole]}. /slappy stop ends it."
                                     : $"[Slappy & Grabby] DPS: you're fingering {NameOf(remote.Owner)} with your {DpsNames[hole]}. /slappy stop ends it.");
                             else Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} has yours going into their {DpsNames[hole]}. /slappy stop ends it."
                                 : $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)}'s is going into your {DpsNames[hole]}. /slappy stop ends it.");
+                        }
                         continue;
                     }
                     if(!byIdent.TryGetValue(to, out var onWhom) || onWhom == 0 || DrawnLalafell(onWhom)) continue;
@@ -511,8 +519,11 @@ public sealed partial class Plugin {
         ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
         ImGui.SameLine(0, 4);
         var spotName = DpsNames[Math.Clamp(dpsAskingHole, 0, DpsNames.Length - 1)];
+        // (the mouth, and the shaft's side has none: a pussy - yours if they want yours, theirs if they want theirs in)
+        if(dpsAskingHole == 2 && OralLickOf(dpsAskingBottom ? Objects.LocalPlayer?.Address ?? 0 : remote.Owner))
+            ImGui.TextUnformatted(dpsAskingBottom ? "wants to go down on you (DPS)." : "wants your mouth on their pussy (DPS).");
         // (a hand on a pussy: fingering - you, or them)
-        if(DpsHand(dpsAskingHole) && FingeredInWords(dpsAskingBottom ? (SelfActor()?.Address ?? 0) : remote.Owner))
+        else if(DpsHand(dpsAskingHole) && FingeredInWords(dpsAskingBottom ? (SelfActor()?.Address ?? 0) : remote.Owner))
             ImGui.TextUnformatted(dpsAskingBottom ? $"wants to finger you with their {spotName} (DPS)." : $"wants you to finger them with your {spotName} (DPS).");
         else ImGui.TextUnformatted(dpsAskingBottom ? $"wants yours in their {spotName} (DPS)." : $"wants to put theirs in your {spotName} (DPS).");
         ImGui.Spacing();
@@ -719,6 +730,8 @@ public sealed partial class Plugin {
         if(list.Length == 0) return;
         foreach(var (from, on, which, hole) in list) {
             if(from == 0 || on == 0 || DpsHand(which)) continue;   // (a hand: held and stroked - HandDps.cs)
+            // (a mouth on her pussy: no shaft to bend into it - Oral.cs; its ease starts from nothing if it turns to a bob)
+            if(which == 2 && OralOnPussy(from, on)) { dpsWeight.Remove(from); continue; }
             try { DpsBend(from, on, which, hole); }
             catch(Exception ex) { Log.Warning($"[dps] {ex.Message}"); }
         }
@@ -779,6 +792,9 @@ public sealed partial class Plugin {
         if(dpsTips.TryGetValue(from, out var past) && whichChain < past.Length && past[whichChain] > 0) tip = MathF.Max(tip, past[whichChain] * along[count - 1]);
         var length = along[count - 1] + tip;
         if(length < 0.01f || !float.IsFinite(length)) return;
+        // (how long it is, m - for the head bobbing on it: Oral.cs)
+        if(dpsShaftMetres.Count > 64) dpsShaftMetres.Clear();
+        dpsShaftMetres[from] = length * size;
         var baseAt = places[0];
         var toEntry = entry - baseAt;
         var far = toEntry.Length();
@@ -790,16 +806,29 @@ public sealed partial class Plugin {
         dpsWeight[from] = eased;
         var weight = SmoothStep(reach) * SmoothStep(eased);
         JiggleNote(from, on, which, far * size, length * size, weight, Vector3.Transform(toEntry, rootTurn), holeAt, (Vector3.Distance(entry, between) + Vector3.Distance(between, deepest)) * size);
+        var thin = 1f;   // (the mouth: how thick it's kept in it, across, against as it is)
         {
             // (the mouth: the face goes with it - MouthFace.cs; the others: they open round it - HoleOpen.cs. How thick
             // it is: the shaft's middle as scaled, across)
+            // (against the body's own hips, as HoleOpen sizes a body: a body's size (Root's scale) isn't in its bones'
+            // scales - against that, a scaled-up one read thinner than it is)
             var mid = chain[chain.Length / 2];
             var girth = 1f;
             if(mid >= 0 && mid < pose->ModelPose.Length) {
                 var sc = pose->ModelPose[mid].Scale;
-                girth = Math.Clamp((MathF.Abs(sc.X) + MathF.Abs(sc.Y) + MathF.Abs(sc.Z) - MathF.Max(MathF.Abs(sc.X), MathF.Max(MathF.Abs(sc.Y), MathF.Abs(sc.Z)))) / 2f / size, 0.3f, 4f);
+                var hips = BoneIndex(body, pose, "j_kosi");
+                var against = 1f;
+                if(hips >= 0 && hips < pose->ModelPose.Length) {
+                    var hs = pose->ModelPose[hips].Scale;
+                    var mean = (MathF.Abs(hs.X) + MathF.Abs(hs.Y) + MathF.Abs(hs.Z)) / 3f;
+                    if(mean > 0.05f && float.IsFinite(mean)) against = mean;
+                }
+                girth = Math.Clamp((MathF.Abs(sc.X) + MathF.Abs(sc.Y) + MathF.Abs(sc.Z) - MathF.Max(MathF.Abs(sc.X), MathF.Max(MathF.Abs(sc.Y), MathF.Abs(sc.Z)))) / 2f / against, 0.3f, 4f);
             }
-            if(which == 2) MouthNote(on, (length - far) * size, weight, girth);
+            // (the mouth: it goes in thinner - a usual one a hair, a thick one by up to a quarter - and the mouth opens no
+            // wider round it than that)
+            if(which == 2) thin = MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
+            if(which == 2) MouthNote(on, (length - far) * size, weight, girth * thin);
             else HoleNote(on, which, (length - far) * size, weight, girth);
         }
         var keptAll = new float[count];
@@ -871,6 +900,21 @@ public sealed partial class Plugin {
             var knotSpan = Knot(end) - Knot(along[i]);
             if(end > room && knotSpan > 1e-6f) shrunk[i] = MathF.Max(Math.Clamp((Pushed(Knot(end)) - Pushed(Knot(along[i]))) / knotSpan, 0.02f, 1f), DpsSmallest);
         }
+        // (the mouth: each joint thinned across - not along - as far as its skin's in (the middle of its stretch of the
+        // shaft: the last's, of the glans): from a little before the lips, all of it just past them. Which way is along:
+        // toward the next joint, in this one's own axes. Never under what's shrunk all the way past the point)
+        Vector3[]? across = null;
+        if(thin < 0.999f && count > 1) {
+            across = new Vector3[count];
+            for(var i = 0; i < count; i++) {
+                var inside = (Placed(0.5f * (along[i] + (i < count - 1 ? along[i + 1] : along[i] + tip))) - far) * size;
+                var by = 1f + (thin - 1f) * weight * SmoothStep(Math.Clamp((inside + MouthThinBefore) / (MouthThinBefore + MouthThinPast), 0f, 1f));
+                by = MathF.Max(by, MathF.Min(1f, DpsSmallest / MathF.Max(shrunk[i], 1e-3f)));
+                var to = Vector3.Abs(Vector3.Transform(i < count - 1 ? startAt[i + 1] - startAt[i] : startAt[i] - startAt[i - 1], Quaternion.Inverse(startTurn[i])));
+                across[i] = to.X >= to.Y && to.X >= to.Z ? new Vector3(1f, by, by) : to.Y >= to.Z ? new Vector3(by, 1f, by) : new Vector3(by, by, 1f);
+                if(!float.IsFinite(across[i].X + across[i].Y + across[i].Z)) across[i] = Vector3.One;
+            }
+        }
         // as to be written: what comes after us taken back off
         var leftAt = new Vector3[count];
         var leftTurn = new Quaternion[count];
@@ -891,6 +935,7 @@ public sealed partial class Plugin {
                 at = leftAt[self];
                 turn = leftTurn[self];
                 result.Scale.X *= shrunk[self]; result.Scale.Y *= shrunk[self]; result.Scale.Z *= shrunk[self];
+                if(across != null) { result.Scale.X *= across[self].X; result.Scale.Y *= across[self].Y; result.Scale.Z *= across[self].Z; }
             } else {
                 var above = index;
                 var joint = -1;
@@ -1128,6 +1173,10 @@ public sealed partial class Plugin {
 
     private const float DpsPastStop = 0.08f;   // (what's past the point keeps this much of its length: bunched up just behind it)
     private const float DpsSmallest = 0.2f;    // (and a joint all the way past it shrinks to this)
+    // (in a mouth: as thick across as it's kept - a usual one, and less by this much more for each time as thick again, up
+    // to twice; thinned from this far before the lips to this far past them, m)
+    private const float MouthThinUsual = 0.95f, MouthThinThick = 0.2f;
+    private const float MouthThinBefore = 0.025f, MouthThinPast = 0.005f;
 
     /// <summary>A bone and everything hanging off it moved (model space).</summary>
     private static unsafe void DpsSlide(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched) {

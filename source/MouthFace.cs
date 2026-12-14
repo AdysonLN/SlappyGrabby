@@ -25,6 +25,8 @@ public sealed partial class Plugin {
         public float ThroatShown;    // (the throat's swell as shown, eased)
         public float Pull;           // (how fast it's pulling back, m/s, smoothed)
         public double Seen;          // (the last bend)
+        public float Tongue, TongueShown;   // (the tongue out, licking - Oral.cs: how far, and as shown, eased)
+        public float TonguePhase;    // (...where in its wave it is, radians: the lick's own)
     }
     private readonly Dictionary<nint, MouthState> mouthStates = new();
     private readonly Dictionary<(nint Pose, int Bone), (hkQsTransformf Base, hkQsTransformf Result)> mouthWritten = new();
@@ -56,6 +58,7 @@ public sealed partial class Plugin {
             m.Pull += (pull - m.Pull) * (1 - MathF.Exp(-dt * 12f));
         }
         m.LastIn = inside;
+        m.Tongue = 0f;   // (a shaft in it: no tongue out)
         m.Seen = clock.Elapsed.TotalSeconds;
     }
 
@@ -92,6 +95,7 @@ public sealed partial class Plugin {
     /// giving maybe moans, and the mouth sucks - or, past where the throat starts, gags (the one with it in their mouth:
     /// their sounds, their voice's sort).</summary>
     private void MouthStroke(nint from, nint on, float speed, float inside) => mouthStrokes.Enqueue((from, on, speed, inside));
+    // (inside NaN: a lick - Oral.cs)
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint From, nint On, float Speed, float Inside)> mouthStrokes = new();
 
     /// <summary>(UI, every frame) the strokes since: their sounds.</summary>
@@ -99,6 +103,23 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         while(mouthStrokes.TryDequeue(out var s)) {
             var prop = s.From != 0 && s.From == dpsPropActor;   // (the test prop: no moans from it, not counted)
+            if(float.IsNaN(s.Inside)) {
+                // (a lick: the one licked moans, the licker's face goes with it - a wet sound now and then, as loud as the
+                // licker set it; nothing counted)
+                if(!prop) MoanImpact(s.From, s.Speed);
+                FaceImpact(s.On, s.Speed * 0.5f);
+                if(!ObjectAlive(s.On) || DrawnLalafell(s.On)) continue;
+                var lickVolume = OralSetOf(s.On).LickVolume;
+                if(lickVolume <= 0.001f || !DpsSoundHeard(s.On) || (mouthSounds.TryGetValue(s.On, out var licked) && now < licked.BusyUntil) || random.NextDouble() > 0.7) continue;
+                var (lickFamily, lickTakes) = (KissPacks[1].Family, KissPacks[1].Takes);
+                var lickName = $"{lickFamily}_{random.Next(1, lickTakes + 1)}";
+                if(lickName == licked.Last && lickTakes > 1) lickName = $"{lickFamily}_{random.Next(1, lickTakes + 1)}";
+                var lickLength = SoundClip(lickName) is { Length: > 0 } lickClip ? lickClip.Length / (double)SoundRate : 0.5;
+                mouthSounds[s.On] = (now + Math.Min(lickLength, 0.9) + 0.05, lickName);
+                if(mouthSounds.Count > 32) mouthSounds.Clear();
+                PlaySound(lickName, HeadWorld(s.On), Math.Clamp(lickVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, dps: true);
+                continue;
+            }
             if(!prop) MoanImpact(s.From, s.Speed);
             FaceImpact(s.On, s.Speed * 0.7f);
             if(!prop && SelfActor() is { } counting) {   // (sucks: given - your mouth; received - into theirs)
@@ -150,11 +171,17 @@ public sealed partial class Plugin {
             var throatWant = fresh ? m.Throat : 0f;
             m.ThroatShown += (throatWant - m.ThroatShown) * (1 - MathF.Exp(-dt * (throatWant > m.ThroatShown ? 10f : 5f)));
             m.Hollow += (hollowWant - m.Hollow) * (1 - MathF.Exp(-dt * (hollowWant > m.Hollow ? 10f : 4f)));
-            if(!fresh && m.Open < 0.003f && m.Hollow < 0.003f && m.ThroatShown < 0.003f) { (gone ??= new()).Add(who); continue; }
+            var tongueWant = fresh ? m.Tongue : 0f;
+            m.TongueShown += (tongueWant - m.TongueShown) * (1 - MathF.Exp(-dt * (tongueWant > m.TongueShown ? 10f : 5f)));
+            if(!fresh && m.Open < 0.003f && m.Hollow < 0.003f && m.ThroatShown < 0.003f && m.TongueShown < 0.003f) { (gone ??= new()).Add(who); continue; }
             if(!ObjectAlive(who)) { (gone ??= new()).Add(who); continue; }
             try {
                 var thick = Math.Clamp((m.Girth - 1.2f) / 0.8f, 0f, 1f);
-                if(MouthOpensFor(who) && !FarFromCamera(who)) MouthPose(who, SmoothStep(Math.Clamp(m.Open, 0f, 1f)), SmoothStep(Math.Clamp(m.Hollow, 0f, 1f)), thick);
+                // (the tongue out with the mouth's own face off: the jaw only ajar for it)
+                var opens = MouthOpensFor(who);
+                var tongue = Math.Clamp(m.TongueShown, 0f, 1f);
+                if((opens || tongue > 0.003f) && !FarFromCamera(who))
+                    MouthPose(who, opens ? SmoothStep(Math.Clamp(m.Open, 0f, 1f)) : 0.3f * tongue, SmoothStep(Math.Clamp(m.Hollow, 0f, 1f)), thick, tongue, m.TonguePhase);
                 if(ThroatFor(who) > 0f) ThroatPose(who, SmoothStep(Math.Clamp(m.ThroatShown, 0f, 1f)) * ThroatFor(who) * (1f + 0.5f * thick));
             } catch(Exception ex) { Log.Warning($"[mouth] {ex.Message}"); }
         }
@@ -237,6 +264,17 @@ public sealed partial class Plugin {
         ("j_f_uslip_r", new(-0.0159f, -0.0020f, 0.0029f), new(0.0555f, -0.2757f, 0.5263f, 0.8024f), new(-0.0230f, 1.1333f, -0.0821f), new(0.9338f, -0.2919f, -0.3628f)),
     };
 
+    // The tongue out, licking: each of its bones moved this far (m, the shape's left / up / out) - all the way out: the
+    // whole tongue slid out together, as a lick animation has it (up a little: the shape, ajar for a lick, has it lower).
+    private static readonly (string Bone, Vector3 By)[] TongueOut = {
+        ("j_f_bero_01", new(0f, 0.0045f, 0.027f)),
+        ("j_f_bero_02", new(0f, 0.0042f, 0.0265f)),
+        ("j_f_bero_03", new(0f, 0.0042f, 0.0265f)),
+    };
+    // (licking: the tongue's middle and tip turned down from the face this far, degrees - waved this far either way with
+    // each lick, the tip that far behind the middle; as a lick animation has them)
+    private const float TongueDown = 19f, TongueWaveMid = 13f, TongueWaveTip = 22f, TongueTipLag = 35f;
+
     /// <summary>The throat swelled (the neck bone widened across - more front to back than side to side, as the animation
     /// has it), the skin there pushed out round what's in it.</summary>
     private unsafe void ThroatPose(nint actor, float swell) {
@@ -267,7 +305,7 @@ public sealed partial class Plugin {
     private readonly HashSet<nint> mouthLogged = new();
     private double mouthRingLogAt;
 
-    private unsafe void MouthPose(nint actor, float open, float hollow, float thick = 0f) => MouthPose(actor, open, hollow, thick, true, out _);
+    private unsafe void MouthPose(nint actor, float open, float hollow, float thick = 0f, float tongue = 0f, float phase = float.NaN) => MouthPose(actor, open, hollow, thick, true, out _, tongue, phase);
 
     /// <summary>The middle of the mouth, opened as wide as it'll go round this one (model space) - where the shaft goes in.</summary>
     private bool MouthMiddle(nint actor, out Vector3 middle) {
@@ -276,8 +314,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The mouth posed (<paramref name="write"/>: false - only worked out); <paramref name="middle"/>: the middle
-    /// of the lips as they'd be.</summary>
-    private unsafe bool MouthPose(nint actor, float open, float hollow, float thick, bool write, out Vector3 middle) {
+    /// of the lips as they'd be; <paramref name="tongue"/>: how far the tongue's out (licking, 0..1); <paramref name="phase"/>:
+    /// where in its wave it is (radians - NaN: not waved).</summary>
+    private unsafe bool MouthPose(nint actor, float open, float hollow, float thick, bool write, out Vector3 middle, float tongue = 0f, float phase = float.NaN) {
         middle = default;
         var pose = FacePose(actor);
         if(pose == null) return false;
@@ -325,6 +364,9 @@ public sealed partial class Plugin {
         // made round the thickest; round a thinner one, the same ring of lips drawn in round its middle - still round)
         var full = open * Math.Clamp(MouthJawFor(actor) / 20f, 0f, 2f);
         var ring = 0.8f + 0.2f * thick;
+        // (...the lips' ring drawn in only as far as it's open: shut, the lips as they are - not drawn in round nothing, a
+        // fifth smaller the moment it starts and back the moment it ends)
+        var lipRing = 1f + (ring - 1f) * Math.Clamp(open, 0f, 1f);
         if(write && LoggingOn && clock.Elapsed.TotalSeconds - mouthRingLogAt > 1.0) {
             mouthRingLogAt = clock.Elapsed.TotalSeconds;
             Log.Warning(FormattableString.Invariant($"[mouth] open {open:0.##}, thick {thick:0.##}, ring {ring:0.##}"));
@@ -342,14 +384,16 @@ public sealed partial class Plugin {
         if(centreN == 0) return false;
         centre /= centreN; closed /= centreN;
         // (a smaller ring: its middle only part of the way down from where the lips meet - the upper lip stays up)
-        var ringCentre = Vector3.Lerp(closed, centre, ring);
+        var ringCentre = Vector3.Lerp(closed, centre, lipRing);
         var result = new Dictionary<int, hkQsTransformf>();
+        int tongueMid = -1, tongueTip = -1;   // (licking: the tongue's middle and tip, waved - and the middle's turn for it)
+        var tongueMidTurn = Quaternion.Identity;
         foreach(var (i, k) in row) {
             if(!start.TryGetValue(i, out var s) || !atFull.TryGetValue(i, out var p)) continue;
             var shape = MouthShape[k];
             var lip = IsLip(shape.Bone);
             var from = ToVector(s.Translation);
-            var to = lip ? ringCentre + (p - centre) * ring : from + (p - from) * ring;
+            var to = lip ? ringCentre + (p - centre) * lipRing : from + (p - from) * ring;
             var by = to - from;
             var amount = lip ? full : full * ring;
             var spin = MouthTurnHere(o, ScaleTurn(shape.Turn, amount));
@@ -369,7 +413,33 @@ public sealed partial class Plugin {
                 return Math.Clamp((g + dg * stretchBy).Length(), 0.25f, 4f);
             }
             r.Scale.X = s.Scale.X * Along(Vector3.UnitX); r.Scale.Y = s.Scale.Y * Along(Vector3.UnitY); r.Scale.Z = s.Scale.Z * Along(Vector3.UnitZ);
+            // (licking: the tongue out past the lips - in the shape's own directions, as big as this face)
+            if(tongue > 0.001f) {
+                foreach(var (tongueBone, tongueBy) in TongueOut)
+                    if(tongueBone == shape.Bone) {
+                        var push = Map(tongueBy) * (size * tongue);
+                        if(float.IsFinite(push.X) && float.IsFinite(push.Y) && float.IsFinite(push.Z)) { r.Translation.X += push.X; r.Translation.Y += push.Y; r.Translation.Z += push.Z; }
+                    }
+                // (waved: turned down about the face's own left, as the shape turns it (a positive turn drops it with the
+                // jaw) - all of it from the face, so less what the shape's own turn has done already)
+                var down = !float.IsFinite(phase) ? float.NaN : shape.Bone == "j_f_bero_02" ? TongueDown + TongueWaveMid * MathF.Cos(phase) :
+                    shape.Bone == "j_f_bero_03" ? TongueDown + TongueWaveTip * MathF.Cos(phase - TongueTipLag * MathF.PI / 180f) : float.NaN;
+                if(float.IsFinite(down)) {
+                    var own = 2f * MathF.Atan2(shape.Turn.X, shape.Turn.W) * amount;
+                    var wave = MouthTurnHere(o, Quaternion.CreateFromAxisAngle(Vector3.UnitX, (down * MathF.PI / 180f - own) * tongue));
+                    var bent = Quaternion.Normalize(wave * new Quaternion(r.Rotation.X, r.Rotation.Y, r.Rotation.Z, r.Rotation.W));
+                    if(float.IsFinite(bent.W) && float.IsFinite(bent.X)) { r.Rotation.X = bent.X; r.Rotation.Y = bent.Y; r.Rotation.Z = bent.Z; r.Rotation.W = bent.W; }
+                    if(shape.Bone == "j_f_bero_02") { tongueMid = i; tongueMidTurn = wave; }
+                    else tongueTip = i;
+                }
+            }
             result[i] = r;
+        }
+        // (the tip hangs off the middle: swung down or up with it)
+        if(tongueMid >= 0 && tongueTip >= 0 && result.TryGetValue(tongueMid, out var mid) && result.TryGetValue(tongueTip, out var tip)) {
+            var pivot = ToVector(mid.Translation);
+            var swung = pivot + Vector3.Transform(ToVector(tip.Translation) - pivot, tongueMidTurn);
+            if(float.IsFinite(swung.X) && float.IsFinite(swung.Y) && float.IsFinite(swung.Z)) { tip.Translation.X = swung.X; tip.Translation.Y = swung.Y; tip.Translation.Z = swung.Z; result[tongueTip] = tip; }
         }
         // the cheeks: drawn in as it pulls back
         void Shift(int i, Vector3 by) {

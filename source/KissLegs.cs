@@ -16,6 +16,7 @@ public sealed partial class Plugin {
     private struct KissLegs {
         public bool Ok, Kneel;
         public float Step, Lean, Drop, Sit, KneeZ, Hinge, Miss;   // (lengths: of the body's size 1; Drop below 0: up on tiptoes by that much)
+        public float Spread;                                      // (licking: each knee this far out to its side - size 1; 0: as ever)
         public float Bow;                                         // (down by hand, past sat on the heels: folded forward over the knees - radians at the hips)
         public float Cost;                                        // (how hard it is on the body: the least of the ways tried)
         public Vector2 Spot;                                      // (what it was worked out for)
@@ -37,7 +38,12 @@ public sealed partial class Plugin {
         public bool Shown;
         public float BowShown;
         public float YawShown, HingeShown, KneelShown;   // (KneelShown: how far down on the knees - 0 to 1, glided to like the rest)
+        public float HingeDone;                          // (how far the hips were tipped forward with it this frame, radians - a lick's lean takes it off its own: KissLickLean)
+        public float LickReach;                          // (a lick: how far its lean's reach for her has got easing in, 0..1 before smoothing - KissLean)
+        public int LickReachFrame = -1;                  // (...the frame it was last eased: once a frame, -1: never - from none)
         public Vector3 HaraShown;
+        public Vector3 HaraTo, HaraToShown, HipsToGo;    // (where the hips are going - as worked out, and glided to as they are; how far they've still to go this frame - KissLean)
+        public int LickPlanFrom = -10;                   // (the frame a lick began anew on these legs: where the hips go taken as it is, that frame and the next)
         public readonly Vector3[] KneeShown = new Vector3[2], AnkleShown = new Vector3[2], FootShown = new Vector3[2];
     }
 
@@ -48,12 +54,18 @@ public sealed partial class Plugin {
     private const float KissKneeUp = 0.055f, KissAnkleUp = 0.045f;   // (a knee / an ankle joint above the floor it rests on)
     private static readonly float[] KissStandMost = { 38f, 26f, 26f, 34f, 30f }, KissKneelMost = { 95f, 30f, 30f, 38f, 34f }, KissBackMost = { 12f, 6f, 6f, 20f, 25f };
     private static readonly float[] KissSits = { -12f, 0f, 12f, 24f, 36f, 48f, 58f, 68f };
+    private static readonly float[] KissLickSits = { 50f, 52f, 54f, 56f };   // (licking: tried too - sat low on the heels, finer: the knees at their furthest, a sit or two either way of the right one left the lips short)
+    // (licking: the knees wide apart, her feet between them - each this far out, size 1 (57 cm apart on a Midlander woman);
+    // slid in as far as this past the lips - level with her pussy, beside her feet; and at most 70 from where they stand
+    // (a kiss's 60: from a step further off, the face came down onto her))
+    private const float KissLickSpread = 0.27f, KissLickKneePast = 0.11f, KissLickKneeFar = 0.7f;
 
     // (the body side on, at rest - size 1: x forward, y up)
     private struct KissSide {
         public Vector2 Hara, Hip, Knee, Ankle;
         public Vector2 S0, S1, S2, S3, S4;   // (up the back: hips' joint -> lower back -> upper back -> neck -> head -> lips)
         public float Thigh, Shin;
+        public float Aside;                  // (how far to its side the hip's joint is)
     }
 
     private static Vector2 Pitch(float angle, Vector2 v) {   // (a positive angle: forward and down)
@@ -137,6 +149,40 @@ public sealed partial class Plugin {
         return cost;
     }
 
+    /// <summary>The lick's shape, side on (positive: forward and down - the neck and the head back): the back bowed, the
+    /// neck and the head bent back - as KissLickLean has it in the round.</summary>
+    private static float SideLickShape(int j) => j < 3 ? KissLickBow[j] : j == 3 ? -KissLickNeck : -KissLickHead;
+
+    /// <summary>Licking: the body in the lick's shape (KissLickLean), the back alone reaching - each joint at most the
+    /// slack off its shape, the bottom of it first (the face kept up); the neck and the head held as the shape has them
+    /// (the lick's own nod on them, about that, isn't planned for). Returns how far short the lips end up.</summary>
+    private static float SideReachLick(in KissSide b, Vector2 hips, Vector2 target, Span<float> ang, out Vector2 headAt, out Vector2 lipsAt) {
+        Span<Vector2> p = stackalloc Vector2[6];
+        const float deg = MathF.PI / 180f;
+        for(var j = 0; j < 5; j++) ang[j] = SideLickShape(j) * deg;
+        for(var pass = 0; pass < 8; pass++)
+            for(var j = 0; j < (pass < 4 ? 1 : 3); j++) {
+                SideBody(b, hips, ang, p, out _);
+                Vector2 a = p[5] - p[j], c = target - p[j];
+                if(a.LengthSquared() < 1e-10f || c.LengthSquared() < 1e-10f) continue;
+                var d = Wrap(MathF.Atan2(a.Y, a.X) - MathF.Atan2(c.Y, c.X));
+                var shape = SideLickShape(j) * deg;
+                ang[j] = Math.Clamp(ang[j] + d * (pass is 3 or 7 ? 1f : 0.5f), shape - KissLickSlack[j] * deg, shape + KissLickSlack[j] * deg);
+            }
+        SideBody(b, hips, ang, p, out _);
+        headAt = p[4];
+        lipsAt = p[5];
+        return Vector2.Distance(p[5], target);
+    }
+
+    /// <summary>Licking: how far the back's been moved off the lick's shape.</summary>
+    private static float SideLickStrain(ReadOnlySpan<float> ang) {
+        const float deg = MathF.PI / 180f;
+        var sum = 0f;
+        for(var j = 0; j < 3; j++) { var part = (ang[j] - SideLickShape(j) * deg) / (KissLickSlack[j] * deg); sum += part * part; }
+        return sum;
+    }
+
     private static float SideStrain(ReadOnlySpan<float> ang, float[] most) {
         const float deg = MathF.PI / 180f;
         var sum = 0f;
@@ -157,16 +203,21 @@ public sealed partial class Plugin {
         return hip - (b.Hip - b.Hara);
     }
 
-    private static Vector2 SideKneeling(in KissSide b, float kneeZ, float sit) =>
-        new Vector2(kneeZ, KissKneeUp) + b.Thigh * new Vector2(-MathF.Sin(sit), MathF.Cos(sit)) - (b.Hip - b.Hara);
+    // (the knees spread wide: side on, the thigh's that much shorter)
+    private static float SideThigh(in KissSide b, float spread) =>
+        spread > b.Aside ? MathF.Sqrt(MathF.Max(b.Thigh * b.Thigh - (spread - b.Aside) * (spread - b.Aside), 0.0001f)) : b.Thigh;
+
+    private static Vector2 SideKneeling(in KissSide b, float kneeZ, float sit, float spread = 0f) =>
+        new Vector2(kneeZ, KissKneeUp) + SideThigh(b, spread) * new Vector2(-MathF.Sin(sit), MathF.Cos(sit)) - (b.Hip - b.Hara);
 
     /// <summary>The legs for a spot (side on, size 1): standing if that's the easier - else on the knees.</summary>
-    private static KissLegs SideSolve(in KissSide b, Vector2 target, Vector2 facing, float stop, float within = 0f, bool tiptoe = false, bool bend = true) {
+    private static KissLegs SideSolve(in KissSide b, Vector2 target, Vector2 facing, float stop, float within = 0f, bool tiptoe = false, bool bend = true, bool lick = false) {
         var hand = within > 0f;   // (for a hand: the shoulder within that far of the spot - the back bent no more than that takes)
         const float deg = MathF.PI / 180f;
         Span<float> ang = stackalloc float[5];
         var best = new KissLegs { Spot = target };
         var least = float.MaxValue;
+        lick &= !hand;
         // (up and down only: nobody's slid forward or back to a spot - not stepped in, not leant from the ankles; the knees go
         // down where they'd drop, a hand's width ahead of the feet)
         for(var step = 0f; step <= 0.001f; step += 0.1f) {
@@ -175,38 +226,95 @@ public sealed partial class Plugin {
                     // (below 0: up on tiptoes - for the shorter of two whose mouths meet; dearer than a bent knee, by the height)
                     var drop = d switch { -2 => -KissTiptoe, -1 => -KissTiptoe * 0.5f, 0 => 0f, 1 => 0.06f, 2 => 0.12f, 3 => 0.2f, _ => 0.28f };
                     var hips = SideStanding(b, drop, lean * deg, step, out var knee);
-                    var miss = hand ? SideReachHand(b, hips, target, within, KissStandMost, ang) : SideReach(b, hips, target, facing, KissStandMost, ang, out _, out _);
-                    var cost = (hand ? SideBowed(ang, KissStandMost, out _) : SideStrain(ang, KissStandMost)) + (drop < 0f ? -6f * drop : 3.5f * drop) + 0.5f * (lean / 10f) * (lean / 10f) + 0.5f * (step / 0.3f) * (step / 0.3f) + 40f * miss
-                        + 30f * MathF.Max(0f, knee.X - (stop - 0.10f));   // (bent knees never pushed into the other one's legs)
+                    var over = Vector2.Zero;
+                    var miss = hand ? SideReachHand(b, hips, target, within, KissStandMost, ang) : lick ? SideReachLick(b, hips, target, ang, out over, out _) : SideReach(b, hips, target, facing, KissStandMost, ang, out _, out _);
+                    var cost = (hand ? SideBowed(ang, KissStandMost, out _) : lick ? SideLickStrain(ang) : SideStrain(ang, KissStandMost)) + (drop < 0f ? -6f * drop : 3.5f * drop) + 0.5f * (lean / 10f) * (lean / 10f) + 0.5f * (step / 0.3f) * (step / 0.3f) + 40f * miss
+                        + 30f * MathF.Max(0f, knee.X - (stop - 0.10f))   // (bent knees never pushed into the other one's legs)
+                        + (lick && over.Y > target.Y ? 5f : 0f);          // (licked from above: no)
                     if(cost < least) { least = cost; best = new KissLegs { Ok = true, Kneel = false, Step = step, Lean = lean * deg, Drop = drop, Hinge = ang[0], Miss = miss, Spot = target }; }
                 }
         }
-        foreach(var sitDeg in KissSits)
-            for(var k = 0; k < (bend ? 1 : 0); k++) {
-                var kneeZ = MathF.Min(0.12f, MathF.Max(stop, 0f));
+        // (licking her: the knees spread wide and slid in too - as far as puts the lick's own shape on the spot, level with
+        // her pussy at most: beside her feet, hers between them - so a step further off is shuffled in on the knees)
+        var baseKneeZ = MathF.Min(0.12f, MathF.Max(stop, 0f));
+        Span<Vector2> shaped = stackalloc Vector2[6];
+        if(lick) {
+            for(var j = 0; j < 5; j++) ang[j] = SideLickShape(j) * deg;
+            SideBody(b, Vector2.Zero, ang, shaped, out _);   // (shaped[5]: the lips from the hips' joint, in the lick's shape)
+        }
+        var spread = lick ? KissLickSpread : 0f;
+        var thighSide = SideThigh(b, spread);
+        // (licking: sat back as far as puts the lick's own shape at the spot's height too - tried along with the rest)
+        var heights = (target.Y - shaped[5].Y - KissKneeUp + (b.Hip - b.Hara).Y) / thighSide;
+        var exactSit = lick && heights > -1f && heights < 1f ? MathF.Acos(heights) / deg : float.NaN;
+        var lickSits = lick ? KissLickSits.Length : 0;
+        for(var si = 0; si <= KissSits.Length + lickSits; si++)
+            for(var k = 0; k < (!bend ? 0 : lick ? 2 : 1); k++) {
+                var sitDeg = si < KissSits.Length ? KissSits[si] : si < KissSits.Length + lickSits ? KissLickSits[si - KissSits.Length] : exactSit;
+                if(!(sitDeg >= KissSits[0] && sitDeg <= KissSits[^1])) break;
                 var sit = sitDeg * deg;
-                var hips = SideKneeling(b, kneeZ, sit);
+                var kneeZ = k == 0 ? baseKneeZ : Math.Clamp(target.X - shaped[5].X + thighSide * MathF.Sin(sit) + (b.Hip - b.Hara).X, 0f, MathF.Max(MathF.Min(KissLickKneeFar, target.X + KissLickKneePast), 0f));
+                if(k > 0 && MathF.Abs(kneeZ - baseKneeZ) < 0.01f) continue;
                 if(hand) {
                     // (1.6: getting down on the knees for a grab - a bow's the easier, till it's a deep one; folded right over
                     // on the knees: dear - sat back is how a low reach is made)
-                    var out_ = SideReachHand(b, hips, target, within, KissKneelMost, ang);
+                    var out_ = SideReachHand(b, SideKneeling(b, kneeZ, sit, spread), target, within, KissKneelMost, ang);
                     var price = 1.6f + SideBowed(ang, KissKneelMost, out var bowed) + 0.5f * (sitDeg / 68f) * (sitDeg / 68f) + 0.6f * MathF.Max(0f, kneeZ - 0.15f) + 40f * out_
                         + 1.5f * MathF.Max(0f, bowed - 55f * deg) / (30f * deg);
                     if(price < least) { least = price; best = new KissLegs { Ok = true, Kneel = true, Sit = sit, KneeZ = kneeZ, Hinge = ang[0], Miss = out_, Spot = target }; }
                     continue;
                 }
-                var miss = SideReach(b, hips, target, facing, KissKneelMost, ang, out var headAt, out var lipsAt);
-                // (0.8: getting down on the knees at all; sat back, the knees a long way forward: a little each; the face through the floor: no)
-                var cost = 0.8f + SideStrain(ang, KissKneelMost) + 0.5f * (sitDeg / 68f) * (sitDeg / 68f) + 0.6f * MathF.Max(0f, kneeZ - 0.15f) + 40f * miss;
-                if(headAt.Y < 0.07f || lipsAt.Y < 0.015f) cost += 5f;
-                if(cost < least) { least = cost; best = new KissLegs { Ok = true, Kneel = true, Sit = sit, KneeZ = kneeZ, Hinge = ang[0], Miss = miss, Spot = target }; }
+                var cost = SideKneelCost(b, target, facing, sitDeg, kneeZ, spread, lick, ang, out var miss);
+                // (a lick's hips aren't tipped by the legs: its shape has the bottom of the back's bow - KissLickLean)
+                if(cost < least) { least = cost; best = new KissLegs { Ok = true, Kneel = true, Sit = sit, KneeZ = kneeZ, Hinge = lick ? 0f : ang[0], Miss = miss, Spot = target, Spread = spread }; }
             }
+        // (on the knees: sat back as far as is least dear to a fraction of a degree, not only as far as the ones tried, 12
+        // apart - two of those near enough the same price went one way or the other on a hair's difference in where the head
+        // started: the hips 2-3 cm higher or lower from one go to the next. Looked for either side of the best of those, as far
+        // as the ones next to it)
+        if(best.Ok && best.Kneel && !hand && !lick && bend) {
+            var kneeZ = best.KneeZ;
+            var bestDeg = best.Sit / deg;
+            float low = MathF.Max(bestDeg - KissSitStep, KissSits[0]), high = MathF.Min(bestDeg + KissSitStep, KissSits[^1]);
+            const float golden = 0.618034f;
+            float x1 = high - golden * (high - low), x2 = low + golden * (high - low);
+            float Try(float sitDeg, Span<float> angles, ref float least, ref KissLegs best, in KissSide body) {
+                var cost = SideKneelCost(body, target, facing, sitDeg, kneeZ, 0f, false, angles, out var miss);
+                if(cost < least) { least = cost; best = new KissLegs { Ok = true, Kneel = true, Sit = sitDeg * deg, KneeZ = kneeZ, Hinge = angles[0], Miss = miss, Spot = target }; }
+                return cost;
+            }
+            float f1 = Try(x1, ang, ref least, ref best, b), f2 = Try(x2, ang, ref least, ref best, b);
+            for(var pass = 0; pass < 10; pass++) {
+                if(f1 <= f2) { high = x2; x2 = x1; f2 = f1; x1 = high - golden * (high - low); f1 = Try(x1, ang, ref least, ref best, b); }
+                else { low = x1; x1 = x2; f1 = f2; x2 = low + golden * (high - low); f2 = Try(x2, ang, ref least, ref best, b); }
+            }
+        }
         best.Cost = least;
         return best;
     }
 
+    private const float KissSitStep = 12f;   // (how far apart the sits first tried are, degrees - KissSits)
+
+    /// <summary>On the knees (side on, size 1), sat back so far (degrees) with the knees so far forward: what reaching the
+    /// spot costs - and how far short the lips stay (<paramref name="ang"/>: the back's and the neck's bends for it).</summary>
+    private static float SideKneelCost(in KissSide b, Vector2 target, Vector2 facing, float sitDeg, float kneeZ, float spread, bool lick, Span<float> ang, out float miss) {
+        var hips = SideKneeling(b, kneeZ, sitDeg * MathF.PI / 180f, spread);
+        Vector2 headAt, lipsAt;
+        miss = lick ? SideReachLick(b, hips, target, ang, out headAt, out lipsAt) : SideReach(b, hips, target, facing, KissKneelMost, ang, out headAt, out lipsAt);
+        // (0.8: getting down on the knees at all; sat back, the knees a long way forward: a little each; the face through the floor: no.
+        // Licking: sat low on the heels is how it's done - the further from that, the dearer; the knees slid in: next to free;
+        // licked from above: no)
+        var sitCost = lick ? 0.5f * ((sitDeg - 58f) / 30f) * ((sitDeg - 58f) / 30f) : 0.5f * (sitDeg / 68f) * (sitDeg / 68f);
+        var cost = 0.8f + (lick ? SideLickStrain(ang) : SideStrain(ang, KissKneelMost)) + sitCost + (lick ? 0.1f : 0.6f) * MathF.Max(0f, kneeZ - 0.15f) + 40f * miss;
+        if(headAt.Y < 0.07f || lipsAt.Y < 0.015f) cost += 5f;
+        if(lick && headAt.Y > target.Y) cost += 5f;
+        return cost;
+    }
+
     private const float KissTiptoe = 0.055f;   // (heels off the floor: the body that much higher, at size 1)
     private bool kissLegsTiptoe;               // (the legs asked for next may go up on tiptoes: the shorter of two, mouth to mouth)
+    private bool kissLegsLick;                 // (the lean asked for next is a lick: the knees spread and slide in, the neck bends back - KissLean)
+    private Vector3? kissLegsAt;               // (...and where its legs go by, world: the lips' spot on her - the head's nod moves them, not the legs)
 
     private static unsafe Vector2 KissFlat(hkaPose* pose, float unit, int index) { var at = RestTransform(pose, index).At; return new Vector2(at.Z, at.Y) / unit; }
 
@@ -263,6 +371,7 @@ public sealed partial class Plugin {
             b.S3 = b.S4 = Vector2.Zero;
         }
         b.Thigh = Vector2.Distance(b.Hip, b.Knee); b.Shin = Vector2.Distance(b.Knee, b.Ankle);
+        b.Aside = MathF.Abs(RestTransform(pose, thigh[0]).At.X) / unit;
         if(b.Thigh < 0.05f || b.Shin < 0.05f || !float.IsFinite(b.Thigh) || !float.IsFinite(b.Shin)) return kissing;
 
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
@@ -286,7 +395,7 @@ public sealed partial class Plugin {
             if(stance == null || !stance.To.Ok || stance.KissedFrame < renderFrame - 2 || Vector2.Distance(stance.To.Spot, target) > 0.06f) {
                 var faces = new Vector2(Vector3.Dot(facing, ahead), facing.Y);
                 faces = faces.LengthSquared() > 0.04f ? Vector2.Normalize(faces) : Vector2.Zero;
-                var found = SideSolve(b, target, faces, MathF.Min(target.X - 0.02f, 0.6f), armsWithin / unit, kissLegsTiptoe && armsWithin <= 0f);   // (the knees never slid further than 60 cm from where they stand)
+                var found = SideSolve(b, target, faces, MathF.Min(target.X - 0.02f, 0.6f), armsWithin / unit, kissLegsTiptoe && armsWithin <= 0f, lick: kissLegsLick && armsWithin <= 0f);   // (the knees never slid further than 60 cm from where they stand - a lick's 70)
                 found.Yaw = yawTo;
                 if(!found.Ok || found.Miss > 0.25f) {
                     if(stance == null) return false;   // (out of reach, and no legs of theirs to keep as they are)
@@ -315,7 +424,7 @@ public sealed partial class Plugin {
         var glide = 1f - MathF.Exp(-dt * 3f);   // (how much of the way to where they're wanted the legs go, a frame)
         w = Math.Clamp(w, 0f, 1f);
 
-        if(!Read(pose, hara, out var haraAt, out _)) return true;
+        if(!Read(pose, hara, out var haraAt, out _)) { stance.HipsToGo = Vector3.Zero; return true; }
         if(!stance.Shown) { stance.YawShown = 0f; stance.HingeShown = 0f; stance.KneelShown = 0f; stance.BowShown = 0f; stance.HaraShown = haraAt; }
         stance.BowShown += ((stance.To.Kneel ? stance.To.Bow : 0f) - stance.BowShown) * glide;
         stance.YawShown += (stance.To.Yaw - stance.YawShown) * glide;
@@ -327,7 +436,8 @@ public sealed partial class Plugin {
         // turned to the spot; down on the knees: the hips tipped forward with the bow (most of the hinge is theirs - it
         // comes back up with the kiss, the legs don't)
         RotateSubtree(body, pose, hara, haraAt, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * all), kissTouched);
-        if(stance.HingeShown > 0.02f && w > 0f) RotateSubtree(body, pose, hara, haraAt, Quaternion.CreateFromAxisAngle(left, 0.6f * stance.HingeShown * w * all), kissTouched);
+        stance.HingeDone = stance.HingeShown > 0.02f && w > 0f ? 0.6f * stance.HingeShown * w * all : 0f;
+        if(stance.HingeDone > 0f) RotateSubtree(body, pose, hara, haraAt, Quaternion.CreateFromAxisAngle(left, stance.HingeDone), kissTouched);
         // folded forward (the crouch key, all the way down): over at the hips, the back and the neck curled on a little more -
         // whatever else is going on; the arms go with it (hung straight down, they'd be through the floor)
         armsHang = 1f;
@@ -342,9 +452,15 @@ public sealed partial class Plugin {
         }
 
         // the hips: where this way of standing / kneeling has them
-        var hipsTo = stance.To.Kneel ? SideKneeling(b, stance.To.KneeZ, stance.To.Sit) : SideStanding(b, stance.To.Drop, stance.To.Lean, stance.To.Step, out _);
+        var hipsTo = stance.To.Kneel ? SideKneeling(b, stance.To.KneeZ, stance.To.Sit, stance.To.Spread) : SideStanding(b, stance.To.Drop, stance.To.Lean, stance.To.Step, out _);
         var haraTo = forward * (hipsTo.X * unit) + Vector3.UnitY * (hipsTo.Y * unit);
         stance.HaraShown += (haraTo - stance.HaraShown) * glide;
+        // (...and where they're going: taken as it is till a lick's reach for her has begun - a lick started on legs a kiss
+        // left down plans for the hips' whole way too; then glided to as they are: a new way of kneeling worked out
+        // mid-lick moves what the lick reaches for no faster than the hips go - HipsToGo)
+        stance.HaraTo = haraTo;
+        var glideTo = stance.Shown && stance.LickReachFrame >= 0 && stance.LickReach > 0f && stance.LickPlanFrom < renderFrame - 1;
+        stance.HaraToShown = glideTo ? stance.HaraToShown + (haraTo - stance.HaraToShown) * glide : haraTo;
 
         for(var side = 0; side < 2; side++) {
             if(!Read(pose, thigh[side], out var hipNow, out _) || !Read(pose, knee[side], out var kneeNow, out _) || !Read(pose, ankle[side], out var ankleNow, out _) ||
@@ -356,11 +472,13 @@ public sealed partial class Plugin {
             var legs = stance.To;
             Vector3 kneeAt, ankleAt, footAt;
             if(legs.Kneel) {
-                // (sat back: the knees a little apart - the other one's feet go between them)
-                var apart = aside * (1f + 0.5f * Math.Clamp(legs.Sit / (68f * MathF.PI / 180f), 0f, 1f));
+                // (sat back: the knees a little apart - the other one's feet go between them; licking: spread wide, the
+                // feet a little in behind them)
+                var apart = legs.Spread > 0f ? MathF.CopySign(legs.Spread * unit, aside) : aside * (1f + 0.5f * Math.Clamp(legs.Sit / (68f * MathF.PI / 180f), 0f, 1f));
+                var inward = legs.Spread > 0f ? 0.2f * apart / unit : 0f;
                 kneeAt = left * apart + forward * (legs.KneeZ * unit) + Vector3.UnitY * (KissKneeUp * unit);
-                var flat = MathF.Sqrt(MathF.Max(b.Shin * b.Shin - (KissKneeUp - KissAnkleUp) * (KissKneeUp - KissAnkleUp), 0f)) * unit;
-                ankleAt = kneeAt - forward * flat + Vector3.UnitY * ((KissAnkleUp - KissKneeUp) * unit);
+                var flat = MathF.Sqrt(MathF.Max(b.Shin * b.Shin - (KissKneeUp - KissAnkleUp) * (KissKneeUp - KissAnkleUp) - inward * inward, 0f)) * unit;
+                ankleAt = kneeAt - forward * flat - left * (inward * unit) + Vector3.UnitY * ((KissAnkleUp - KissKneeUp) * unit);
                 footAt = SafeNormal(-forward * 0.11f - Vector3.UnitY * 0.03f, -forward);
             } else {
                 // (the foot stays where it stands - stepped in: that much further on; the knee: forward of the line from the hip to it)
@@ -387,6 +505,8 @@ public sealed partial class Plugin {
         }
         stance.Shown = true;
         MoveSubtree(body, pose, hara, (stance.HaraShown - haraAt) * all, kissTouched);
+        // (how far the hips have still to go: a lick's lean reaches from where they'll be - KissLean)
+        stance.HipsToGo = stance.HaraToShown - (haraAt + (stance.HaraShown - haraAt) * all);
         for(var side = 0; side < 2; side++) {
             if(!Read(pose, thigh[side], out var hipNow, out _) || !Read(pose, knee[side], out var kneeNow, out _)) continue;
             var first = FromTo(kneeNow - hipNow, kissLegKnee[side] - hipNow);
@@ -569,8 +689,10 @@ public sealed partial class Plugin {
         var unit = KissUnit(body, pose, count);
         if(unit <= 0f) return;
         // kissing too: the legs are the kiss's - put where it has them now, before the arms are posed (so the hands land
-        // from the body as it'll be), and nothing more asked of them here
-        if(stance != null && stance.KissedFrame >= renderFrame - 1 && (kissWeight.ContainsKey(actor) || (kissLegTargets.TryGetValue(actor, out var kissedOn) && kissedOn >= renderFrame - 1))) {
+        // from the body as it'll be), and nothing more asked of them here (licking, bobbing: theirs - Oral.cs, later in
+        // the frame, so last frame's)
+        var oralOn = oralLegs.TryGetValue(actor, out var oral) && oral.Frame >= renderFrame - 1;
+        if(stance != null && stance.KissedFrame >= renderFrame - 1 && (kissWeight.ContainsKey(actor) || oralOn || (kissLegTargets.TryGetValue(actor, out var kissedOn) && kissedOn >= renderFrame - 1))) {
             kissBefore.Clear();
             for(var i = 0; i < count; i++) {
                 var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
@@ -581,11 +703,14 @@ public sealed partial class Plugin {
             ArmsNote(body, pose, count);
             var kissHead = BoneIndex(body, pose, "j_kao");
             Quaternion? kissHeadWas = kissHead >= 0 && kissHead < count && Read(pose, kissHead, out _, out var kissHeadTurn) ? kissHeadTurn : null;
-            KissLegsApply(actor, body, pose, count, unit, Vector3.Zero, new Vector3(float.NaN), Vector3.Zero, 1f, true, out _);
+            // (as far into it as the kiss or the bob / lick is - the hips' tip eased out with it; the one kissed, knelt by the
+            // kiss: not known here, all of it)
+            var legsW = kissWeight.TryGetValue(actor, out var kissing) ? SmoothStep(Math.Clamp(kissing, 0f, 1f)) : oralOn ? oral.W : 1f;
+            KissLegsApply(actor, body, pose, count, unit, Vector3.Zero, new Vector3(float.NaN), Vector3.Zero, legsW, true, out _);
             // (the bow to what the hands hold: let out as the kiss takes the body over - not dropped at once, and not
             // snapped back to once the kiss is done: HandsBack)
             // (as much of it as the kiss isn't on: going as the lips go in, coming back as they come away)
-            var bowTo = 1f - Math.Clamp(kissWeight.TryGetValue(actor, out var kissed) ? kissed : 0f, 0f, 1f);
+            var bowTo = 1f - Math.Clamp(MathF.Max(kissWeight.TryGetValue(actor, out var kissed) ? kissed : 0f, oralOn ? oral.W : 0f), 0f, 1f);
             var bowed = handsBow.TryGetValue(actor, out var bowHad) ? bowHad : 1f;
             var bowStep = Math.Clamp(lastDt, 0.001f, 0.1f) / 0.3f;
             var out_ = handsBow[actor] = bowed + Math.Clamp(bowTo - bowed, -bowStep, bowStep);

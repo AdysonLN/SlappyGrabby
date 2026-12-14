@@ -109,7 +109,8 @@ public sealed partial class Plugin {
         if(!config.DpsOn || SelfLalafell) return string.Empty;
         var s = JiggleSettings(config);
         var (from, to) = BellyDepths(config);
-        return FormattableString.Invariant($",\"jg\":[{s[0]:0.##},{s[1]:0.##},{s[2]:0.##},{s[3]:0.##}],\"jgd\":[{from:0.###},{to:0.###}],\"jgs\":[{string.Join(",", JigglePartStyles(config))}],\"mo\":[{(config.MouthOpens ? 1 : 0)},{Math.Clamp(config.MouthJaw, 0f, 40f):0.#},{(config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f):0.##},{Math.Clamp(config.ThroatDepthFrom, 0f, ThroatDeepest):0.###},{Math.Clamp(config.ThroatDepthTo, 0f, ThroatDeepest):0.###},{(config.BjSucks ? 1 : 0)},{(config.BjGags ? 1 : 0)},{Math.Clamp(config.BjVolume, 0f, 2f):0.##},{Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1)},{Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1)},{Math.Clamp(config.BjGagVolume, 0f, 2f):0.##}],\"ho\":[{(config.PussyOpens ? 1 : 0)},{Math.Clamp(config.PussyStrength, 0f, 2f):0.##},{(config.ButtholeOpens ? 1 : 0)},{Math.Clamp(config.ButtholeStrength, 0f, 2f):0.##}],\"hg\":[{(config.PussyGapes ? 1 : 0)},{(config.ButtholeGapes ? 1 : 0)}],\"bf\":{BellyFillSent:0.##}");
+        var o = OralSettingsOf(config);
+        return FormattableString.Invariant($",\"jg\":[{s[0]:0.##},{s[1]:0.##},{s[2]:0.##},{s[3]:0.##}],\"jgd\":[{from:0.###},{to:0.###}],\"jgs\":[{string.Join(",", JigglePartStyles(config))}],\"mo\":[{(config.MouthOpens ? 1 : 0)},{Math.Clamp(config.MouthJaw, 0f, 40f):0.#},{(config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f):0.##},{Math.Clamp(config.ThroatDepthFrom, 0f, ThroatDeepest):0.###},{Math.Clamp(config.ThroatDepthTo, 0f, ThroatDeepest):0.###},{(config.BjSucks ? 1 : 0)},{(config.BjGags ? 1 : 0)},{Math.Clamp(config.BjVolume, 0f, 2f):0.##},{Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1)},{Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1)},{Math.Clamp(config.BjGagVolume, 0f, 2f):0.##},{(o.Bob ? 1 : 0)},{o.BobSpeed:0.#},{o.BobFrom:0.###},{o.BobTo:0.###},{(o.Lick ? 1 : 0)},{o.LickSpeed:0.#},{o.LickLength:0.###},{(o.Tongue ? 1 : 0)},{o.LickVolume:0.##}],\"ho\":[{(config.PussyOpens ? 1 : 0)},{Math.Clamp(config.PussyStrength, 0f, 2f):0.##},{(config.ButtholeOpens ? 1 : 0)},{Math.Clamp(config.ButtholeStrength, 0f, 2f):0.##}],\"hg\":[{(config.PussyGapes ? 1 : 0)},{(config.ButtholeGapes ? 1 : 0)}],\"bf\":{BellyFillSent:0.##}");
     }
 
     private static void ReceiveJiggle(RemotePlayer remote, JsonElement d) {
@@ -131,7 +132,7 @@ public sealed partial class Plugin {
                 remote.JiggleStyle = each;
             }
         }
-        remote.MouthOpens = null; remote.MouthJaw = null; remote.Throat = null; remote.ThroatDepth = null; remote.Bj = null;
+        remote.MouthOpens = null; remote.MouthJaw = null; remote.Throat = null; remote.ThroatDepth = null; remote.Bj = null; remote.Oral = null;
         if(d.TryGetProperty("mo", out var mouth) && mouth.ValueKind == JsonValueKind.Array && mouth.GetArrayLength() >= 2 &&
            mouth[0].ValueKind == JsonValueKind.Number && mouth[1].ValueKind == JsonValueKind.Number &&
            mouth[0].TryGetInt32(out var mouthOn) && mouth[1].TryGetSingle(out var mouthJaw) && float.IsFinite(mouthJaw)) {
@@ -144,6 +145,10 @@ public sealed partial class Plugin {
             if(At(5) is { } sucks && At(6) is { } gags && At(7) is { } bjVolume)
                 remote.Bj = (sucks != 0, gags != 0, Math.Clamp(bjVolume, 0f, 2f), At(8) is { } suck ? Math.Clamp((int)suck, 0, BjSuckNames.Length - 1) : 0, At(9) is { } gag ? Math.Clamp((int)gag, 0, BjGagNames.Length - 1) : 0,
                     At(10) is { } gagVolume ? Math.Clamp(gagVolume, 0f, 2f) : Math.Clamp(bjVolume, 0f, 2f));
+            // (their head bobbing / licking by itself - Oral.cs: all nine, or none)
+            if(At(11) is { } bob && At(12) is { } bobSpeed && At(13) is { } bobFrom && At(14) is { } bobTo && At(15) is { } lick &&
+               At(16) is { } lickSpeed && At(17) is { } lickLength && At(18) is { } tongue && At(19) is { } lickVolume)
+                remote.Oral = OralClamped((bob != 0, bobSpeed, bobFrom, bobTo, lick != 0, lickSpeed, lickLength, tongue != 0, lickVolume));
         }
         remote.Holes = null;
         remote.Gapes = null;

@@ -122,6 +122,7 @@ public sealed partial class Plugin {
         public float? Throat;                                // (...and their throat's swell: 0 off)
         public (float From, float To)? ThroatDepth;          // (...from how deep, to how deep)
         public (bool Sucks, bool Gags, float Volume, int Suck, int Gag, float GagVolume)? Bj;   // (...and the sounds from their mouth: which)
+        public (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume)? Oral;   // (...and their head bobbing / licking by itself - Oral.cs; null: not sent, none)
         public (bool Pussy, bool Butt)? Gapes;      // (DPS: their pussy, butthole stay open a while after)
         public float BellyFill;                     // (how full their belly is - 0..1)
         public (bool PussyOn, float Pussy, bool ButtOn, float Butt)? Holes;   // (DPS: their pussy, butthole open round it - how much)

@@ -197,6 +197,7 @@ public sealed partial class Plugin {
         if(ClimaxOn) return;
         var givingInHole = false; var giving = false; var taking = false;
         foreach(var (from, on, which, _) in dpsNow) {
+            if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
             if(from == me) { giving = true; if(!DpsHand(which)) givingInHole = true; }
             if(on == me && !DpsHand(which)) taking = true;
         }
@@ -207,6 +208,9 @@ public sealed partial class Plugin {
         soloAt = now;
         soloBeatNext = 0;
     }
+
+    /// <summary>A mouth on her pussy (Oral.cs): she's the one taking it - the licker gives, with no shaft in anything.</summary>
+    private bool OralLicked(nint from, nint on, int which) => which == 2 && OralOnPussy(from, on);
 
     /// <summary>Someone's fingers in you now (fingering - no penis: nothing to shoot, your body comes).</summary>
     private bool FingeredNow(nint me) {

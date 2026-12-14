@@ -57,9 +57,10 @@ public sealed partial class Plugin {
 
     /// <summary>Play a sound (by file name, no extension) - at a spot in the world (null: as if in your ears), from
     /// <paramref name="offset"/> seconds into it.
-    /// <paramref name="voice"/>: as loud as the game's voices are set (the moans) - anything else, its sound effects.</summary>
-    private void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false) {
-        if(soundBroken || !SoundKindOn(name)) return;
+    /// <paramref name="voice"/>: as loud as the game's voices are set (the moans) - anything else, its sound effects.
+    /// <paramref name="dps"/>: a DPS sound whatever its name says (the licks: kisses' wet ones).</summary>
+    private void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false, bool dps = false) {
+        if(soundBroken || !(dps ? config.SoundDps : SoundKindOn(name))) return;
         soundQueue.Enqueue((name, at, volume, offset, fx, voice));
     }
 

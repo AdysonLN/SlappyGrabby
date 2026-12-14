@@ -318,6 +318,15 @@ public sealed class Settings : IPluginConfiguration {
     public bool BjGags = true;                  // ...and the gagging ones (yours, as the one with it in their mouth)...
     public float BjVolume = 1f;                 // ...the sucks this loud (up to 2)...
     public float BjGagVolume = 1f;              // ...and the gags this loud
+    public bool OralBob = true;                 // DPS mouth on a penis: the head bobs back and forth along it by itself...
+    public float OralBobSpeed = 40f;            // ...bobs a minute (10-120)...
+    public float OralBobFrom = 0.15f;           // ...from this much of the shaft in (share of its length)...
+    public float OralBobTo = 0.6f;              // ...to this much
+    public bool OralLick = true;                // DPS mouth on a pussy (no penis showing): the head licks up and down by itself...
+    public float OralLickSpeed = 50f;           // ...licks a minute (10-150)...
+    public float OralLickLength = 0.04f;        // ...each this long (m, 0.01-0.10: the lips sweep a quarter of it, across the clit)...
+    public bool OralTongue = true;              // ...the tongue out
+    public float OralLickVolume = 1f;           // ...the licks this loud (0-2)
     public float BellyDepthFrom = 0.02f;        // DPS belly: starts to swell with this much of the shaft in (m)...
     public float BellyDepthTo = 0.15f;          // ...and is all the way out with this much
     public bool DpsDefaults4;                   // (the spots and the test prop's places as they now come: put in once)
@@ -1121,6 +1130,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("fight", UpdateFight);
         Step("lineup", UpdateLineUp);
         Step("dps", UpdateDps);
+        Step("oral", UpdateOral);
         Step("hand dps", UpdateHandDps);
         Step("gpose settings", UpdateGposeProfiles);
         Step("climax", UpdateClimax);
@@ -1235,7 +1245,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyDripTest(); }   // (in your hands: again - its bones written last, as before)
             using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); }
             using(Time("faces")) ApplyFaceMoods();
-            using(Time("mouth")) { ApplyMouths(); ApplyHoles(); }
+            using(Time("mouth")) { ApplyMouths(); ApplyHoles(); ApplyClits(); }
             using(Time("climax")) { ApplyClimax(); ApplyFlood(); ApplyStringDrip(); ApplyPullOut(); TidyDripPools(); ApplyKeptCum(); ApplyCumEyes(); ApplyReceiverClimax(); CaptureFrame(); }   // (last: the bodies as drawn - jiggle and all - for the shots to land on)
             GposeExportFrame();
             WatchSnaps();

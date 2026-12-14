@@ -196,6 +196,11 @@ public sealed partial class Plugin {
             var local = new Vector3((float)(o[0, 0] * move.X + o[0, 1] * move.Y + o[0, 2] * move.Z), (float)(o[1, 0] * move.X + o[1, 1] * move.Y + o[1, 2] * move.Z),
                 (float)(o[2, 0] * move.X + o[2, 1] * move.Y + o[2, 2] * move.Z)) * fit.Big;
             var by = Vector3.Transform(local * hipScale, hipTurn);
+            // (licked meanwhile: her clit drawn along with the lick too, on top of its opening - ApplyClits leaves it be)
+            if(which == 0 && name == "iv_kuritto") {
+                if(clitNudges.TryGetValue(actor, out var nudge) && nudge.Frame == renderFrame) by += nudge.By;
+                clitPosed.Add(actor);
+            }
             var r = s;
             r.Translation.X += by.X; r.Translation.Y += by.Y; r.Translation.Z += by.Z;
             r.Scale.X *= grow; r.Scale.Y *= grow; r.Scale.Z *= grow;
@@ -210,6 +215,64 @@ public sealed partial class Plugin {
                 MouthWrite(pose, c, cs, cr);
             }
         }
+    }
+
+    // (licking: each one's clit drawn along with the lick - how far, model space, and the frame it's for: Oral.cs; and
+    // whose was moved with her pussy's opening already this frame: HolePose)
+    private readonly Dictionary<nint, (Vector3 By, int Frame)> clitNudges = new();
+    private readonly HashSet<nint> clitPosed = new();
+
+    /// <summary>(From a lick) how far her clit is drawn this frame - world, metres. Part of the lick, whatever her
+    /// pussy's opening is set to (that's for something in it).</summary>
+    private void ClitNote(nint actor, Vector3 byWorld) {
+        if(!Root(actor, out _, out var turn, out var scale) || !(MathF.Min(scale.X, MathF.Min(scale.Y, scale.Z)) > 1e-4f)) return;
+        var by = Vector3.Transform(byWorld, Quaternion.Inverse(turn)) / scale;
+        if(!float.IsFinite(by.X) || !float.IsFinite(by.Y) || !float.IsFinite(by.Z)) return;
+        // (licked by two at once - one easing out as another comes in: the bigger)
+        if(clitNudges.TryGetValue(actor, out var had) && had.Frame == renderFrame && had.By.LengthSquared() >= by.LengthSquared()) return;
+        if(clitNudges.Count > 16 && !clitNudges.ContainsKey(actor)) clitNudges.Clear();
+        clitNudges[actor] = (by, renderFrame);
+    }
+
+    private readonly List<nint> clitGone = new();
+
+    /// <summary>(Render, after the holes.) Each one being licked: her clit drawn along with the lick - what hangs on it
+    /// carried with it.</summary>
+    private unsafe void ApplyClits() {
+        if(clitNudges.Count == 0) { clitPosed.Clear(); return; }
+        clitGone.Clear();
+        foreach(var (actor, nudge) in clitNudges) {
+            // (no lick on it this frame - stopped at once, not eased out: put back where it was, once - a paused pose
+            // isn't redrawn by the game; her pussy's opening had it this frame: that put it back itself)
+            var stale = nudge.Frame != renderFrame;
+            if(stale) clitGone.Add(actor);
+            if((!stale && FarFromCamera(actor)) || clitPosed.Contains(actor)) continue;
+            try {
+                var pose = Pose(actor, out _);
+                if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) continue;
+                var i = BoneIndex(HandBody(actor), pose, "iv_kuritto");
+                var parents = pose->Skeleton->ParentIndices;
+                var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
+                if(stale) {
+                    if(i < 0 || i >= count) continue;
+                    MouthStart(pose, i, out _);
+                    for(var c = 0; c < count; c++) if(c < parents.Length && parents[c] == i) MouthStart(pose, c, out _);
+                    continue;
+                }
+                if(i < 0 || i >= count || !MouthStart(pose, i, out var s)) continue;
+                var r = s;
+                r.Translation.X += nudge.By.X; r.Translation.Y += nudge.By.Y; r.Translation.Z += nudge.By.Z;
+                MouthWrite(pose, i, s, r);
+                for(var c = 0; c < count; c++) {
+                    if(c >= parents.Length || parents[c] != i || !MouthStart(pose, c, out var cs)) continue;
+                    var cr = cs;
+                    cr.Translation.X += nudge.By.X; cr.Translation.Y += nudge.By.Y; cr.Translation.Z += nudge.By.Z;
+                    MouthWrite(pose, c, cs, cr);
+                }
+            } catch(Exception ex) { Log.Warning($"[clit] {ex.Message}"); }
+        }
+        foreach(var actor in clitGone) clitNudges.Remove(actor);
+        clitPosed.Clear();
     }
 
     /// <summary>The hip bone's directions as the shapes were made, against this skeleton's own (from where its
