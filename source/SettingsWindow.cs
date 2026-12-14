@@ -956,8 +956,17 @@ public sealed partial class Plugin {
             SharpFonts.PushIcon();
             var text = icon.ToIconString();
             var fontSize = ImGui.GetFontSize() * scale;
-            var size = ImGui.CalcTextSize(text) * scale;
-            draw.AddText(SharpFonts.For(fontSize, true), fontSize, centre - size / 2, ImGui.GetColorU32(colour), text);
+            var font = SharpFonts.For(fontSize, true);
+            // (centred on the shape itself - its drawn box - not on the character's box: a heart's sits off to one side)
+            var at = centre - ImGui.CalcTextSize(text) * scale / 2;
+            unsafe {
+                var glyph = font.FindGlyph(text[0]);
+                if(glyph != null && font.FontSize > 0) {
+                    var k = fontSize / font.FontSize;
+                    at = centre - new Vector2(glyph->X0 + glyph->X1, glyph->Y0 + glyph->Y1) * (k / 2);
+                }
+            }
+            draw.AddText(font, fontSize, at, ImGui.GetColorU32(colour), text);
             ImGui.PopFont();
         }
 
