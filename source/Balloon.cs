@@ -13,6 +13,7 @@ public sealed partial class Plugin {
     private sealed class BalloonFloat {
         public Vector3 At, Speed;          // (their neck - where the leash is on - world, and how it's drifting)
         public float Yaw, Spin, Weight;    // (turned this far round, this fast; eased in and out 0..1)
+        public float Pitch, PitchSpeed;    // (tumbling head over heels - onto the back, the belly, round and round)
         public float Phase;                // (its own breeze)
         public Vector3 LastRoot;
         public Quaternion LastTurn = Quaternion.Identity;
@@ -74,10 +75,10 @@ public sealed partial class Plugin {
     }
     private readonly List<(nint Floating, nint Holder, int Side, float Length)> balloonScratch = new();
 
-    // (floating: arms, hands, legs, feet and head hang loose - the Ragdoll style, whatever their own loose limbs are)
+    // (floating: arms, hands, legs, feet and head hang loose - the Floaty style, whatever their own loose limbs are)
     private const int BalloonLoose = LooseArms | LooseHands | LooseLegs | LooseFeet | LooseHead;
     private static readonly float[] BalloonLooseStrength = { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
-    private static int BalloonLooseStyle => Array.FindIndex(LooseStyles, s => s.Name == "Ragdoll");   // (asked when used: the styles are set up after this file's own)
+    private static int BalloonLooseStyle => Array.FindIndex(LooseStyles, s => s.Name == "Floaty");   // (asked when used: the styles are set up after this file's own)
 
     /// <summary>Up in the air (well off the floor): their limbs the balloon's - not their own loose limbs.</summary>
     private bool BalloonDangles(nint actor) => balloons.TryGetValue(actor, out var b) && b.Weight > 0.25f;
@@ -142,13 +143,19 @@ public sealed partial class Plugin {
                 // (turning slowly round, now one way, now the other)
                 b.Spin += (0.35f * MathF.Sin(t * 0.21f) - b.Spin) * MathF.Min(1f, dt * 0.6f);
                 b.Yaw += b.Spin * dt;
+                // (and tumbling: slowly over onto the back, round onto the belly - now one way, now the other)
+                b.PitchSpeed += (0.9f * MathF.Sin(t * 0.13f + 1.7f) - b.PitchSpeed) * MathF.Min(1f, dt * 0.5f);
+                b.Pitch += b.PitchSpeed * dt;
             }
             // the body: hung from the neck, leaning a little the way the leash pulls; eased up off the floor
             var ropeWay = held ? SafeNormal(b.At - hand, Vector3.UnitY) : Vector3.UnitY;
             var bodyUp = SafeNormal(Vector3.UnitY * 2.4f + ropeWay, Vector3.UnitY);
             var lean = FromTo(Vector3.UnitY, bodyUp);
-            var turn = Quaternion.Normalize(lean * Quaternion.CreateFromAxisAngle(Vector3.UnitY, b.Yaw) * standTurn);
-            var root = held ? b.At - Vector3.Transform(Vector3.UnitY * neckUp, lean) : b.LastRoot;
+            // (tumbling and rolling about their own side and front - round the neck, where the leash holds them)
+            var roll = 0.6f * MathF.Sin((now + b.Phase) * 0.37f);
+            var tumble = Quaternion.CreateFromAxisAngle(Vector3.UnitX, b.Pitch) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll);
+            var turn = Quaternion.Normalize(lean * Quaternion.CreateFromAxisAngle(Vector3.UnitY, b.Yaw) * standTurn * tumble);
+            var root = held ? b.At - Vector3.Transform(Vector3.UnitY * neckUp, turn) : b.LastRoot;
             if(held) { b.LastRoot = root; b.LastTurn = turn; } else turn = b.LastTurn;
             var w = b.Weight * b.Weight * (3f - 2f * b.Weight);
             var at = Vector3.Lerp(standAt, root, w);
