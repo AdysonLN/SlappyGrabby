@@ -943,6 +943,14 @@ public sealed partial class Plugin {
 
     private static readonly string[] LeftArm = { "j_sako_l", "j_ude_a_l", "j_ude_b_l", "j_te_l", "n_hkata_l", "n_hhiji_l", "n_hte_l" };
 
+    /// <summary>The one arm a way of carrying uses (0 left, 1 right) - one under each arm, or sat on each, or one of
+    /// each, go together: the second takes the arm the first leaves free. -1: both arms, or none.</summary>
+    private static int CarryArmSide(int kind) => kind switch {
+        CarryData.UnderArm or CarryData.ShoulderSitRight => 1,
+        CarryData.UnderArmLeft or CarryData.ShoulderSit => 0,
+        _ => -1,
+    };
+
     /// <summary>The carrier's bones a way of carrying leaves to the game: under the arm, the left arm - it holds nothing.</summary>
     private unsafe bool[]? CarryCarrierFreeOf(hkaPose* pose, CarrySkeleton info, int kind, int count) {
         if(kind is not (CarryData.UnderArm or CarryData.UnderArmLeft or CarryData.ShoulderSit or CarryData.ShoulderSitRight)) return null;
@@ -1140,14 +1148,14 @@ public sealed partial class Plugin {
                 if(!more) carryFirstKinds[c.Carrier] = c.Kind;
                 // (someone under one arm already, and this one goes under the other: that arm - free till now - holds them)
                 var otherArm = more && carryFirstKinds.TryGetValue(c.Carrier, out var firstKind) &&
-                    ((firstKind == CarryData.UnderArm && c.Kind == CarryData.UnderArmLeft) || (firstKind == CarryData.UnderArmLeft && c.Kind == CarryData.UnderArm)) && carryBothArms.Add(c.Carrier);
+                    CarryArmSide(firstKind) is >= 0 and var firstArm && CarryArmSide(c.Kind) is >= 0 and var thisArm && firstArm != thisArm && carryBothArms.Add(c.Carrier);
                 var kPhone = CarryPhoneSide(c.Carrier);
-                if(otherArm && kPhone == (c.Kind == CarryData.UnderArmLeft ? 0 : 1)) otherArm = false;   // (that arm's got the phone)
+                if(otherArm && kPhone == CarryArmSide(c.Kind)) otherArm = false;   // (that arm's got the phone)
                 if(!CarryPrepare(c.Carrier, k, out kPose, out kBody, out kCount, out kInfo, again || more, kPhone)) continue;
                 kFirst = !again && !more;
                 if(kInfo.Hara < 0 || kInfo.Kosi < 0) continue;
                 CarryApply(kPose, k, kInfo, kCount, true, same, tall, t, c.Weight, default, Quaternion.Identity, null, more, CarryCarrierFreeOf(kPose, kInfo, c.Kind, kCount),
-                    otherArm ? CarryArmOf(kPose, kInfo, c.Kind == CarryData.UnderArmLeft ? 0 : 1, kCount) : null);
+                    otherArm ? CarryArmOf(kPose, kInfo, CarryArmSide(c.Kind), kCount) : null);
                 if(!more) CarryFinish(c.Carrier, kPose, kBody, k, kCount, again);
                 else if(otherArm) CarryFinish(c.Carrier, kPose, kBody, k, kCount, true);
                 kMore = more;
