@@ -98,7 +98,13 @@ public sealed partial class Plugin {
 
     private SoftState SoftStateOf(nint actor, double now) {
         if(!softStates.TryGetValue(actor, out var s)) {
-            if(softStates.Count > 32) softStates.Clear();
+            // (too many kept: the ones that are neither you nor a pair let go of - never all at once: with a crowd of pairs
+            // around, clearing the lot every frame dropped yours too, and it showed as its model has it - hard)
+            if(softStates.Count > 96) {
+                var keep = SelfActor()?.Address ?? 0;
+                foreach(var key in softStates.Keys.ToList())
+                    if(key != keep && key != actor && RemoteFor(key) == null) softStates.Remove(key);
+            }
             // (first seen: soft - firms up once touched)
             softStates[actor] = s = new SoftState { TouchedAt = now };
             if(actor == (SelfActor()?.Address ?? 0)) mySoft = s;
