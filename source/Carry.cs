@@ -282,6 +282,13 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>(The carry window's right click) straight to this way of carrying.</summary>
+    private void CarrySetKind(CarryOne one, int kind) {
+        if(kind < 0 || kind >= CarryData.Poses.Length || kind == one.Kind) return;
+        one.Kind = kind;
+        Say($"[Slappy & Grabby] {one.Name}: {CarryData.Names[one.Kind]}.");
+    }
+
     private void CarryNext(CarryOne one) {
         var place = Array.IndexOf(CarryData.Order, one.Kind);
         one.Kind = CarryData.Order[(place + 1) % CarryData.Order.Length];
@@ -347,8 +354,15 @@ public sealed partial class Plugin {
                         ImGui.TextDisabled(" ");
                         continue;
                     }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip($"{CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)]}\nA click: the next way of carrying them (the same as /slappy cpose with them targeted).");
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip($"{CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)]}\nA click: the next way of carrying them (the same as /slappy cpose with them targeted). Right-click: pick one.");
                     if(clicked) plugin.CarryNext(one);
+                    // (a right click: every way of carrying, to pick one straight off)
+                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup($"##carrykinds{slot}");
+                    if(ImGui.BeginPopup($"##carrykinds{slot}")) {
+                        foreach(var kind in CarryData.Order)
+                            if(ImGui.Selectable($"{CarryData.Names[kind]}##carrykind{slot}_{kind}", kind == one.Kind)) plugin.CarrySetKind(one, kind);
+                        ImGui.EndPopup();
+                    }
                     ImGui.SameLine(0, 3 * scale);
                     ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.12f, 0.12f, 0.9f));
                     ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.82f, 0.18f, 0.18f, 1f));
@@ -897,18 +911,20 @@ public sealed partial class Plugin {
         DangleTail,
         // under the left arm: as under the right
         Join(Both("j_ude_a", "j_ude_b", 26f, 2.2f, 45f), Both("j_ude_b", "j_te", 34f, 2.6f, 40f), DangleHead, Both("j_asi_a", "j_asi_b", 55f, 3.5f, 22f), Both("j_asi_b", "j_asi_d", 34f, 2.5f, 35f), DangleTail),
-        // on one shoulder: the lower legs swing a little over the front, the tail hangs
+        // on the left arm, on the right arm: the lower legs swing a little over the front, the tail hangs
+        Join(Both("j_asi_b", "j_asi_d", 60f, 4f, 20f), DangleTail),
         Join(Both("j_asi_b", "j_asi_d", 60f, 4f, 20f), DangleTail),
     };
 
     // What of the carried one's body each way of carrying leaves to the game (bone names starting so): the head where
     // it should still turn to look at a target; sat on the shoulders, the neck, arms and hands too.
     private static readonly string[] FreeHead = { "j_kao" };
+    private static readonly string[] FreeHeadNeck = { "j_kao", "j_kubi" };   // (sat on an arm: head and neck the game's)
     private static readonly string[][] CarryFree = {
         FreeHead, FreeHead, FreeHead, Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(),
         new[] { "j_kao", "j_kubi", "j_sako_", "j_ude_", "j_te_", "n_hkata_", "n_hhiji_", "n_hte_" },
         Array.Empty<string>(),
-        FreeHead,
+        FreeHeadNeck, FreeHeadNeck,
     };
 
     /// <summary>Which bones this way of carrying leaves alone on the carried one (by bone).</summary>
@@ -929,8 +945,9 @@ public sealed partial class Plugin {
 
     /// <summary>The carrier's bones a way of carrying leaves to the game: under the arm, the left arm - it holds nothing.</summary>
     private unsafe bool[]? CarryCarrierFreeOf(hkaPose* pose, CarrySkeleton info, int kind, int count) {
-        if(kind != CarryData.UnderArm && kind != CarryData.UnderArmLeft) return null;
-        var right = kind == CarryData.UnderArmLeft;   // (held under the left: the right arm's the free one)
+        if(kind is not (CarryData.UnderArm or CarryData.UnderArmLeft or CarryData.ShoulderSit or CarryData.ShoulderSitRight)) return null;
+        // (held under the left, or sat on the left arm: the right arm's the free one - to hold someone's hand with, say)
+        var right = kind is CarryData.UnderArmLeft or CarryData.ShoulderSit;
         var free = right ? info.FreeRightArm : info.FreeLeftArm;
         if(free != null && free.Length == count) return free;
         free = new bool[count];
@@ -1109,6 +1126,9 @@ public sealed partial class Plugin {
             var astride = false;
             Vector3 astrideNeck = default, astrideHips = default;
             var astrideChest = -1;
+            var seated = false;
+            Vector3 seatOn = default;
+            var seatTurn = Quaternion.Identity;
             if(c.Drag) {
                 // (dragged: the carrier strides on as animated - the carried one lies where they've been pulled to)
                 hipsWorld = c.DragAt;
@@ -1151,7 +1171,7 @@ public sealed partial class Plugin {
                 }
                 hipsWorld = kAt + Vector3.Transform(hipsModel * kScale, kTurn);
                 turnWorld = kTurn * turnModel;
-                if(c.Kind is CarryData.Astride or CarryData.ShoulderSit && chest >= 0 && k.PureOk && kInfo.Named.TryGetValue("j_kubi", out var kNeck) && kNeck < kCount && kPose->Skeleton->ParentIndices[kNeck] == chest) {
+                if(c.Kind == CarryData.Astride && chest >= 0 && k.PureOk && kInfo.Named.TryGetValue("j_kubi", out var kNeck) && kNeck < kCount && kPose->Skeleton->ParentIndices[kNeck] == chest) {
                     var along = Vector3.Transform(ToVector(k.Starts[kNeck].Translation) - ToVector(k.Starts[chest].Translation), Quaternion.Inverse(k.StartTurn[chest]));
                     astrideNeck = k.PureAt[chest] + Vector3.Transform(along, Quaternion.Normalize(k.PureDelta[chest] * k.Rest[chest]));
                     astrideHips = hipsPose;
@@ -1163,6 +1183,12 @@ public sealed partial class Plugin {
                     trunkFrom = kAt + Vector3.Transform(k.NewAt[kInfo.Kosi] * kScale, kTurn);
                     trunkTo = kAt + Vector3.Transform(k.NewAt[kHead] * kScale, kTurn);
                     seatTo = kAt + Vector3.Transform((k.NewAt[kInfo.Kosi] - Vector3.UnitY * 0.45f * c.Size) * kScale, kTurn);
+                }
+                // (sat on the carrier's arm: that upper arm as it's posed now - where the hips go, below)
+                if(same.SeatJoint.Length > 0 && kInfo.Named.TryGetValue(same.SeatJoint, out var seatBone) && seatBone < kCount) {
+                    seatOn = k.NewAt[seatBone];
+                    seatTurn = k.NewDelta[seatBone];
+                    seated = true;
                 }
                 if(!more && CarryData.ByContact[c.Kind]) {   // (kMore, a line up)
                     for(var side = 0; side < 2; side++) {
@@ -1186,6 +1212,13 @@ public sealed partial class Plugin {
                 var mix = kWide > 0.01f ? Math.Clamp((0.3f * kWide + 0.7f * dWide) / kWide, 0.4f, 1.6f) : 1f;
                 var back = Quaternion.Inverse(k.PureDelta[astrideChest]);
                 var model = k.NewAt[astrideChest] + Vector3.Transform(Vector3.Transform(astrideNeck + (astrideHips - astrideNeck) * mix - k.PureAt[astrideChest], back), k.NewDelta[astrideChest]);
+                if(float.IsFinite(model.X) && float.IsFinite(model.Y) && float.IsFinite(model.Z)) hipsWorld = kAt + Vector3.Transform(model * kScale, kTurn);
+            }
+            // sat on the carrier's arm: on that upper arm, as it is now - how far off it, mostly the rider's own seat
+            if(seated) {
+                var kWide = c.Size * kScale.Y;
+                var mix = kWide > 0.01f ? Math.Clamp((0.3f * kWide + 0.7f * dWide) / kWide, 0.4f, 1.6f) : 1f;
+                var model = seatOn + Vector3.Transform(Vector3.Lerp(same.SeatAt, tall.SeatAt, t) * c.Size * mix, seatTurn);
                 if(float.IsFinite(model.X) && float.IsFinite(model.Y) && float.IsFinite(model.Z)) hipsWorld = kAt + Vector3.Transform(model * kScale, kTurn);
             }
             // by where they're held: put so the spots the carrier's hands hold are on those hands - the carrier's part
