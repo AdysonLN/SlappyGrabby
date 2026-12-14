@@ -824,6 +824,8 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("The giver's goes into the receiver's spot. A receiver can take several givers, and a giver can be\nsomeone else's receiver too - a giver's own goes to one place at a time (adding again moves it).");
             ImGui.SameLine();
             if(ImGui.Button("Clear all##dpspose")) plugin.dpsPose.Clear();
+            // (every DPS posed here at this speed - under Add, over the list)
+            if(plugin.settingsWindow.DpsSpeedSlider(ImGui.GetContentRegionAvail().X, "How fast every DPS posed here goes (right-click: 100%)")) plugin.Save();
             var remove = -1;
             for(var i = 0; i < plugin.dpsPose.Count; i++) {
                 var (giver, receiver, spot) = plugin.dpsPose[i];

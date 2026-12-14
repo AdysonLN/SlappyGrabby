@@ -948,7 +948,7 @@ public sealed partial class Plugin {
 
         /// <summary>An icon drawn centred on a point.</summary>
         /// <summary>The DPS's speed: 0 to 200% (right-click: 100%).</summary>
-        private bool DpsSpeedSlider(float width, string tip) {
+        internal bool DpsSpeedSlider(float width, string tip) {
             var config = plugin.config;
             var changed = false;
             ImGui.SetNextItemWidth(width - ImGui.CalcTextSize("Speed").X - ImGui.GetStyle().ItemInnerSpacing.X);
@@ -1571,8 +1571,6 @@ public sealed partial class Plugin {
                 ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
             } else {
                 DpsSectionLabel("GPOSE");
-                // (GPose: every DPS posed there at this speed)
-                changed |= DpsSpeedSlider(width, "How fast every DPS posed here goes (right-click: 100%)");
                 plugin.optionsWindow.DpsPose();
                 ImGui.Dummy(new Vector2(1, 8 * Scale));
             }

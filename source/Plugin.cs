@@ -474,7 +474,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private Settings mainConfig = null!;   // (yours, always)
     private readonly WindowSystem windows = new("GrabbySlappy");
     private readonly WindowSystem devWindows = new("GrabbySlappyDev");   // (the dev window: stays with the game's UI hidden)
-    private readonly SettingsWindow settingsWindow;
+    internal readonly SettingsWindow settingsWindow;
     private readonly OptionsWindow optionsWindow;
     internal readonly Window tuningWindow;
     private Hook<RenderDelegate>? renderHook;
