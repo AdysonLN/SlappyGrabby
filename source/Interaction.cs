@@ -18,7 +18,8 @@ public sealed partial class Plugin {
         Vector3 SlapWay,    // model space: which way a slap pushes it (zero: away from the camera)
         Vector3 BodyUp,     // model space: the body's up (for the penis's up / down limits)
         float Along = float.NaN,   // an ear / the tail: how far along it this circle is (0 base .. 1 tip) - a hand holds it there
-        float Lever = 0);          // an ear / the tail: how far out from its base (model units) - a pull there turns it that much
+        float Lever = 0,           // an ear / the tail: how far out from its base (model units) - a pull there turns it that much
+        string? Lock = null);      // hair: which lock (its tip bone) - the one taken when this is pressed
 
     private sealed class Press {
         public Target Target;
@@ -165,8 +166,17 @@ public sealed partial class Plugin {
         }
         // on the body itself: the part whose real skin is under the mouse (its circle only where the skin isn't known)
         var meshVertex = -1;
-        // ears / tail (no skin dots of their own yet): their circle under the mouse wins over the skin round them (hair, butt)
+        // a lock of hair: an ear / the tail under the mouse nearer the camera wins over it
+        if(haveCamera && hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hair) {
+            var front = Vector3.Distance(circleCamera, targets[hovered].Centre);
+            for(var i = 0; i < targets.Count; i++)
+                if(ZoneDef.All[targets[i].Zone].Kind is ZoneKind.Ears or ZoneKind.Tail && Vector2.Distance(mouse, targets[i].Screen) <= targets[i].Pixels &&
+                   Vector3.Distance(circleCamera, targets[i].Centre) < front) { front = Vector3.Distance(circleCamera, targets[i].Centre); hovered = i; }
+        }
+        // ears / tail (no skin dots of their own yet): their circle under the mouse wins over the skin round them (hair,
+        // butt). A lock of hair's circle only where the skin in front under the mouse is the hair itself, or there's none
         var looseHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind is ZoneKind.Ears or ZoneKind.Tail;
+        var hairHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hair;
         if(config.MeshPick && !looseHovered && CameraPosition(out var pickCamera)) {
             // (anyone in reach - not only those with a circle: a Lalafell has few of them, the skin's what's picked)
             var actors = new List<nint>(pickActors);
@@ -195,6 +205,10 @@ public sealed partial class Plugin {
                 pickedVertex = wristAt;
             }
             if(picked && TouchRefused(pickedActor)) picked = false;   // (their Touch off for you: nothing of theirs to grab)
+            // (the lock of hair's circle: kept over that same one's hair - the skin's pick left; over the face, a breast,
+            // someone else in front...: the skin's)
+            if(picked && hairHovered && pickedActor == targets[hovered].Actor && skins.TryGetValue(pickedActor, out var hairCloud) && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
+               hairCloud.Vertices[pickedVertex].Area == TouchArea.Hair) picked = false;
             if(picked) {
                 meshVertex = pickedVertex;
                 // middle mouse held: the hand already on that part slides to this spot (the group key: both, mirrored)
@@ -235,13 +249,16 @@ public sealed partial class Plugin {
             var other = PartnerZone(targets[hovered].Zone);
             pair = targets.FindIndex(t => t.Actor == targets[hovered].Actor && t.Zone == other);
         }
-        if((handClicked[0] || handClicked[1]) && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered >= 0 && press == null)
+        if((handClicked[0] || handClicked[1]) && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered >= 0 && press == null) {
             press = new Press {
                 Target = targets[hovered], StartMouse = mouse, StartTime = now, Pair = pair >= 0 ? targets[pair] : null,
                 Button = handClicked[1] || (handDown[1] && !handDown[0])   // (which hand - kept as the mouse button it's by default)
                     ? ImGuiMouseButton.Right : ImGuiMouseButton.Left,
                 Vertex = meshVertex,
             };
+            // (hair: the lock under the mouse is the one slapped / pulled)
+            if(press.Target.Lock is { } pressedLock) PickHair(press.Target.Actor, pressedLock);
+        }
         // nobody under the mouse: a hand on the world there (a wall, a table, the floor - the game's collision), if it reaches
         if((handClicked[0] || handClicked[1]) && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered < 0 && press == null &&
            worldGrabSide < 0 && config.UseHands && grabOn && config.WorldGrabTest && IsDev())
@@ -335,9 +352,9 @@ public sealed partial class Plugin {
                         config.PenisFit = Math.Clamp(config.PenisFit - wheelTurn * 0.03f, 0.5f, 2f);
                     else config.PenisRadius = Math.Clamp(config.PenisRadius - wheelTurn * 0.001f, 0.006f, 0.06f);
                 }
-                // an ear / the tail: the wheel sets how thick it is (the fingers wrap round it)
+                // an ear / the tail / a lock of hair (as thick as an ear): the wheel sets how thick it is (the fingers wrap round it)
                 else if(ZoneDef.All[focus.Zone].Kind == ZoneKind.Tail) config.TailRadius = Math.Clamp(config.TailRadius - wheelTurn * 0.002f, 0.005f, 0.1f);
-                else if(ZoneDef.All[focus.Zone].Kind == ZoneKind.Ears) config.EarRadius = Math.Clamp(config.EarRadius - wheelTurn * 0.001f, 0.003f, 0.05f);
+                else if(ZoneDef.All[focus.Zone].Kind is ZoneKind.Ears or ZoneKind.Hair) config.EarRadius = Math.Clamp(config.EarRadius - wheelTurn * 0.001f, 0.003f, 0.05f);
                 // otherwise: the elbow turned round (to correct the arm) - the hand stays where it is
                 else {
                     focus.ElbowTwist = Math.Clamp(focus.ElbowTwist + wheelTurn * 6f, -150f, 150f);
@@ -420,7 +437,7 @@ public sealed partial class Plugin {
             var chestForward = forward;
             if(ModelPoint(actor, body, "j_mune_l", out var muneL) && ModelPoint(actor, body, "j_mune_r", out var muneR))
                 chestForward = SafeNormal(Vector3.Cross(SafeNormal(muneL - muneR, left), chestUp), forward);
-            void AddCircle(int z, ZoneDef zone, Vector3 centre, Vector3 outward, Vector3 spin, Vector3 slapWay, float alongAt = float.NaN, float lever = 0) {
+            void AddCircle(int z, ZoneDef zone, Vector3 centre, Vector3 outward, Vector3 spin, Vector3 slapWay, float alongAt = float.NaN, float lever = 0, string? hairLock = null) {
                 var world = rootAt + Vector3.Transform(centre * rootScale, rootTurn);
                 if(!everything && Vector3.Distance(camera, world) > config.MaxDistance * Math.Max(0.6f, size)) return;
                 if(!GameGui.WorldToScreen(world, out var screen)) return;
@@ -429,13 +446,20 @@ public sealed partial class Plugin {
                 var side = SafeNormal(Vector3.Cross(view, Vector3.UnitY), Vector3.UnitX);
                 if(!GameGui.WorldToScreen(world + side * zone.Radius * size, out var edge)) return;
                 var pixels = Math.Clamp(Vector2.Distance(screen, edge), 6f, 400f);
-                into.Add(new Target(actor, z, world, screen, pixels, outward, spin, size, rootTurn, rootScale, slapWay, up, alongAt, lever));
+                into.Add(new Target(actor, z, world, screen, pixels, outward, spin, size, rootTurn, rootScale, slapWay, up, alongAt, lever, hairLock));
             }
             for(var z = 0; z < ZoneDef.All.Length; z++) {
                 var zone = ZoneDef.All[z];
                 if(!everything && !config.ZoneOn(zone.Kind)) continue;
                 if(LalaOff(zone.Kind) && LalaGuard(actor)) continue;
                 if(zone.Kind is ZoneKind.Skin or ZoneKind.Hand) continue;   // (by the skin itself, no circle)
+                if(zone.Kind == ZoneKind.Hair) {
+                    // hair: one circle, on the lock nearest the mouse where it's nearest (everything: on the lock being
+                    // pulled - where a hand on it is looked for). Their hair set not to be grabbed: none
+                    if(!HairRefused(actor) && HairSpot(actor, camera, zone.Radius * size, everything, out var hairLock, out var hairAlong, out var hairAt, out var hairDir, out var hairLever))
+                        AddCircle(z, zone, hairAt, hairDir, hairDir, Vector3.Zero, hairAlong, hairLever, hairLock);
+                    continue;
+                }
                 if(zone.Chains != null) {
                     // one circle, near the tip of the first chain the skeleton has (the erect one; the flaccid one if
                     // there's no erect one) - the other chain's bones sit somewhere you can't see; grabbing bends both
@@ -548,11 +572,11 @@ public sealed partial class Plugin {
             !GameGui.WorldToScreen(t.Centre + Vector3.UnitZ * step, out var z)) return;
         var move = GrabRules.ScreenToWorldMove((x - at) / step, (y - at) / step, (z - at) / step, mouse - grab.StartMouse);
         var spring = SpringFor(BodyFor(t.Actor), t.Zone);
-        // an ear / the tail: the spot you took goes where you drag it (it bends there - as far as it can reach)
-        if(spring.Zone.Kind is ZoneKind.Ears or ZoneKind.Tail && !float.IsNaN(t.Along) && !mirror &&
+        // an ear / the tail / a lock of hair: the spot you took goes where you drag it (it bends there - as far as it can reach)
+        if(spring.Zone.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair && !float.IsNaN(t.Along) && !mirror &&
             Root(t.Actor, out var partAt, out var partTurn, out var partScale)) {
             var to = Vector3.Transform(t.Centre + move - partAt, Quaternion.Inverse(partTurn)) / partScale;
-            looseDrag[(t.Actor, spring.Zone.Name)] = (t.Along, to);
+            looseDrag[(t.Actor, spring.Zone.Name)] = (t.Along, to, false);
             spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
             return;
         }

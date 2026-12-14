@@ -216,7 +216,7 @@ public sealed partial class Plugin {
             changed |= ImGui.Checkbox("Walk over to grab someone out of reach##grabapproach", ref config.GrabApproach);
             changed |= ImGui.Checkbox("Turn toward what you're grabbing##grabtwist", ref config.GrabTwist);
             changed |= ImGui.Checkbox("Ignore my hair##hairoff", ref config.HairOff);
-            ImGui.TextDisabled("No one can grab your hair - hands go to the head under it.");
+            ImGui.TextDisabled("No one can grab or pull your hair - hands go to the head under it.");
             return changed;
         }
 

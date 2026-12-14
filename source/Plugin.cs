@@ -46,7 +46,7 @@ public sealed class Settings : IPluginConfiguration {
     public float Strength = 1f;                 // slap and grab size
     public float PullLimit = 1f;                // how far a grab may drag (times each part's limit)
     public float Bounce = 1f;                   // spring speed, 100% at most (lower = slower, heavier wobble)
-    public bool Butt = true, Breasts = true, Belly = true, Thighs = true, Penis = true, Balls = true, Ears = true, Tail = true;
+    public bool Butt = true, Breasts = true, Belly = true, Thighs = true, Penis = true, Balls = true, Ears = true, Tail = true, Hair = true;
     public bool Self = true, Others = true;
     public bool RueBelly;                      // belly: the iv_fukubu_phys soft bones instead of j_sebo_a
     public bool ThighJiggleBones;              // thighs: the iv_daitai_phys soft bones instead of j_asi_a
@@ -415,7 +415,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ZoneOn(ZoneKind kind) => kind switch {
         // (the belly isn't one of the zones any more)
         ZoneKind.Butt => Butt, ZoneKind.Breasts => Breasts, ZoneKind.Belly => false, ZoneKind.Thighs => Thighs || ThighJiggleBones,
-        ZoneKind.Penis => Penis, ZoneKind.Skin or ZoneKind.Hand => UseHands, ZoneKind.Ears => Ears && LooseGrabOn, ZoneKind.Tail => Tail && LooseGrabOn, _ => Balls,
+        ZoneKind.Penis => Penis, ZoneKind.Skin or ZoneKind.Hand => UseHands, ZoneKind.Ears => Ears && LooseGrabOn, ZoneKind.Tail => Tail && LooseGrabOn, ZoneKind.Hair => Hair, _ => Balls,
     };
 }
 
