@@ -100,8 +100,21 @@ public sealed partial class Plugin {
             if(on != 0 && !list.Contains(on)) list.Add(on);
         }
         foreach(var o in otherClimaxes) if(!list.Contains(o.Actor)) list.Add(o.Actor);
+        // (a hand stroking you, or yours stroking them: them too)
+        foreach(var (from, on, _, _) in handStrokesNow) {
+            if(from != me && on != me) continue;
+            if(from != 0 && !list.Contains(from)) list.Add(from);
+            if(on != 0 && !list.Contains(on)) list.Add(on);
+        }
+        // (and your pairs standing within 4 m of you - never anyone else: they've agreed to nothing)
+        if(me != 0 && Root(me, out var mine, out _, out _))
+            foreach(var remote in remotes.Values)
+                if(remote.Owner != 0 && !list.Contains(remote.Owner) && Root(remote.Owner, out var theirs, out _, out _) && Vector3.Distance(mine, theirs) <= CumPairsWithin)
+                    list.Add(remote.Owner);
         return list.ToArray();
     }
+
+    private const float CumPairsWithin = 4f;   // (m from you: pairs this near get cum on them)
 
     /// <summary>A piece's path this frame against someone's skin: the skin point it hits (the nearest to the path, facing
     /// it, near enough) - its world spot and facing. Only the skin's patches near the path are looked through.</summary>
@@ -435,8 +448,9 @@ public sealed partial class Plugin {
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
         var me = self.Address;
         var t = now - climaxAt;
+        var shotTargets = ShotTargets();   // (this frame's - worked out once)
         // (the skin worked out again for this frame - the jiggle and the rest have moved the bodies since the hands looked)
-        foreach(var target in ShotTargets())
+        foreach(var target in shotTargets)
             if(target != 0 && skins.TryGetValue(target, out var targetCloud) && targetCloud.FrameStamp.Length > 0) Array.Fill(targetCloud.FrameStamp, -1);
         // the throbs: the shaft tipped up a little at each, the stronger ones more (yours - and anyone else's coming)
         if(cumSource == 0 && t < ClimaxLength) ThrobShaft(me, t);
@@ -501,7 +515,7 @@ public sealed partial class Plugin {
                     p.At += p.Speed * dt;
                     // (onto someone's skin on the way: it sticks there - yours only once it's clear of the tip)
                     var stuck = false;
-                    foreach(var target in ShotTargets()) {
+                    foreach(var target in shotTargets) {
                         var selfShot = target == (p.From != 0 ? p.From : me);
                         if(selfShot && ShooterTip(target, me, out var ownTip, out _) && Vector3.Distance(p.At, ownTip) < 0.035f) continue;   // (just out of the tip: not yet - by distance, not time: pressed against you, it lands at once)
                         if(ShotHitSkin(target, was, p.At, 0.012f + 0.004f * p.Size, selfShot, out var vertex, out var hitAt, out var hitNormal)) {
@@ -565,7 +579,7 @@ public sealed partial class Plugin {
         // where their profile puts it, the copy's too, not just whoever a hand's on)
         {
             var followedNow = new List<nint>(deltaActors);
-            foreach(var target in ShotTargets()) {
+            foreach(var target in shotTargets) {
                 if(target == 0) continue;
                 RecordPre(target);
                 if(!followedNow.Contains(target)) followedNow.Add(target);
