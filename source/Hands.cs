@@ -84,6 +84,7 @@ public sealed partial class Plugin {
         public Vector3? ClickedRest;        // a paired player's hand: the spot they clicked (rest pose, the part's model space)
         public TouchPreset? Preset;         // resting on the skin: the hand shape for that area (from the example poses)
         public int PresetSide, PresetVertex = -2;
+        public Vector3? MeetElbow;   // (a further way, exact: the elbow as posed - own model axes)
         public (string Joint, Quaternion K)[]? MeetShape;   // holding hands one of the further ways (/slappy cpose): its fingers
         public bool MeetOnBody;             // ...an arm round them: the hand on their body (round behind them is where it belongs)
         public bool MeetLead;               // holding hands: this hand leads (the example's smaller character), else it follows (the taller one)
@@ -2276,6 +2277,9 @@ public sealed partial class Plugin {
                 hold.SlapT += dt;
                 hold.Weight = SmoothStep(Math.Clamp(hold.SlapT / SlapWindTime, 0, 1));
             } else hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -dt / (hold.Slap ? SlapBackTime : ReleaseTime) : dt / ReachTime), 0, 1);   // (eased: see the blend)
+            // (held by the neck: the one held does nothing with that hand - left as the game has it)
+            if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
+               HoldHandLeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) continue;
             if(hold.Slap && !hold.SlapHit && hold.SlapT >= SlapWindTime + SlapSwingTime) {
                 hold.SlapHit = true;
                 hold.Releasing = true;
@@ -2547,12 +2551,14 @@ public sealed partial class Plugin {
             var meetFacing = def.Kind == ZoneKind.Hand && FacingPair(actor, hold.Actor);
             var meetKind = def.Kind == ZoneKind.Hand ? HoldKindFor(actor, hold.Actor, meetFacing) : -1;
             (string Joint, Quaternion K)[]? meetShape = null;
+            Vector3? meetElbow = null;
             Vector3 meetPalm = default, meetFace = default, meetFingers = default;
             bool met = false, meetLead = false;
             if(def.Kind == ZoneKind.Hand) {
-                if(meetKind >= 0) met = PoseMeet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape);
+                if(meetKind >= 0) met = PoseMeet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape, out meetElbow);
                 if(!met) {
                     meetShape = null;
+                    meetElbow = null;
                     met = meetFacing
                         ? FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead)
                         : HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead);
@@ -2567,6 +2573,7 @@ public sealed partial class Plugin {
                 onSkin = true;
                 hold.MeetLead = meetLead;
                 hold.MeetShape = meetShape;
+                hold.MeetElbow = meetElbow;
                 hold.MeetOnBody = meetShape != null && meetKind >= 0 && HoldKinds[meetKind].OnBody;
             }
             if(config.SnapToSkin && !hold.World && (grip || partGrip != null || touch) && skins.TryGetValue(hold.Actor, out var skinCloud) && skinCloud.Done &&
@@ -2823,7 +2830,8 @@ public sealed partial class Plugin {
             }
             // holding hands: the elbow back and a little out, like an arm hanging relaxed (not wherever the walk / idle
             // animation had it - near straight, that can be forward, and the arm looks broken)
-            if(def.Kind == ZoneKind.Hand) elbowWay = (side == 0 ? Vector3.UnitX : -Vector3.UnitX) * 0.35f - Vector3.UnitZ - Vector3.UnitY * 0.25f;
+            if(def.Kind == ZoneKind.Hand && hold.MeetElbow is { } posedElbow) elbowWay = posedElbow;
+            else if(def.Kind == ZoneKind.Hand) elbowWay = (side == 0 ? Vector3.UnitX : -Vector3.UnitX) * 0.35f - Vector3.UnitZ - Vector3.UnitY * 0.25f;
             // steady elbows: how your upper body is turned from its rest (the animation's lean / twist) - the elbow's way
             // is kept against that, so it goes with you as you lean, but an emote's arm swing doesn't drag it about
             var chestTurn = Quaternion.Identity;

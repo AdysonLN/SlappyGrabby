@@ -232,6 +232,8 @@ public sealed partial class Plugin {
             // drag, no falling back and catching up (the walking sliders are for a hand held at arm's length)
             var tight = !onLeash && !faceToFace && natural < float.MaxValue && !FacingPair(self.Address, who) && HoldKindOnBody(self.Address, who);
             if(tight) closer = MathF.Min(closer, natural);
+            // (the further ways - by the neck, round the neck, on the shoulders: no trailing or drag either, face to face too)
+            var noDrag = tight || HoldKindExact(self.Address, who, FacingPair(self.Address, who));
             if(faceToFace && hands[0] is { } leftHold && hands[1] is { } rightHold &&
                (leftHold.Zone != ZoneDef.HandZone(1) || rightHold.Zone != ZoneDef.HandZone(0))) {
                 leftHold.Zone = ZoneDef.HandZone(1);
@@ -411,8 +413,8 @@ public sealed partial class Plugin {
             settle = settle * settle * (3 - 2 * settle);
             float Wanted(float cruise) => walkingOn ? cruise + (config.LeadStart - cruise) * (1 - settle) : MathF.Min(0.05f, cruise);
             float Ease(float now, float wanted) => now + (wanted - now) * (1 - MathF.Exp(-dt * (wanted > now ? 8f : walkingOn ? 1.2f : 1.5f)));
-            l.TrailNow = tight ? 0 : Ease(l.TrailNow, Wanted(config.LeadTrail));
-            l.DragNow = tight ? 0 : Ease(l.DragNow, Wanted(config.LeadDrag));
+            l.TrailNow = noDrag ? 0 : Ease(l.TrailNow, Wanted(config.LeadTrail));
+            l.DragNow = noDrag ? 0 : Ease(l.DragNow, Wanted(config.LeadDrag));
             // (how fast: up at once, down slowly - stopping, the trail fades as they come level)
             var goingNow = selfVelocity.Length();
             l.TrailSpeed += (goingNow - l.TrailSpeed) * (1 - MathF.Exp(-dt * (goingNow > l.TrailSpeed ? 8f : 1.2f)));
