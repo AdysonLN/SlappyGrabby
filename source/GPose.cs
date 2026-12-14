@@ -222,10 +222,9 @@ public sealed partial class Plugin {
         public GposeWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - GPose###GrabbySlappyGpose", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
         }
 
-        private nint dpsActorSeen = -1;   // (the actor picked when the DPS tab last showed theirs)
 
         protected override void DrawBody() {
-            if(!Client.IsGPosing) { ImGui.TextDisabled("Only in GPose."); dpsActorSeen = -1; return; }
+            if(!Client.IsGPosing) { ImGui.TextDisabled("Only in GPose."); return; }
             // which actor: picked here, they're your GPose target (who grabs and kisses)
             var current = Targets.GPoseTarget is ICharacter t && t.ObjectIndex >= 200 ? t : null;
             ImGui.SetNextItemWidth(240 * UiScale);
@@ -244,8 +243,7 @@ public sealed partial class Plugin {
             if(ImGui.BeginTabItem("DPS")) {
                 // (the DPS settings - the target buttons left out in GPose - and who gives / receives here)
                 // (the actor picked above: its own settings - you, or nobody picked: yours. GPose's only, all of it)
-                var picked = current?.Address ?? 0;
-                if(picked != dpsActorSeen) { dpsActorSeen = picked; plugin.GposeEditActor(picked); }   // (picked another: theirs shown)
+                plugin.FollowGposeTarget();   // (targeted another: theirs shown)
                 ImGui.TextDisabled(plugin.gposeEditing == 0 ? "Your settings (GPose only - put back when it ends)" : $"{plugin.GposeActorName(plugin.gposeEditing)}'s own settings (GPose only)");
                 // (their spots: a hole preset - and Configure Holes to set them up by clicking on them)
                 plugin.HolePresetsBar(UiScale);

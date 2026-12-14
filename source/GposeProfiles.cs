@@ -80,6 +80,18 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The GPose window) whose DPS settings it shows: the actor picked there - your own character, or none: yours.</summary>
+    private nint gposeTargetSeen = -1;   // (the GPose target when whose settings are edited last followed it)
+
+    /// <summary>(GPose: the DPS tab, Configure Holes) whose settings are edited follows the actor you target - picked
+    /// by hand in the meantime: kept till the target changes.</summary>
+    internal void FollowGposeTarget() {
+        if(!Client.IsGPosing) { gposeTargetSeen = -1; return; }
+        var picked = Targets.GPoseTarget is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.ObjectIndex >= 200 ? t.Address : 0;
+        if(picked == gposeTargetSeen) return;
+        gposeTargetSeen = picked;
+        GposeEditActor(picked);
+    }
+
     internal void GposeEditActor(nint actor) {
         if(actor == 0) { gposeEditing = 0; return; }   // (every actor picked has its own - the one you pose as too)
         gposeEditing = actor;
