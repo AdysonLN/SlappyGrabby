@@ -359,6 +359,8 @@ public sealed partial class Plugin {
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>
     internal void ClimaxStart(bool inside = false) {
         if(ClimaxOn || SelfLalafell || !MeHasPenis) return;   // (no penis on: nothing to shoot)
+        Count(ref config.StatCame);
+        CountClimax();
         cumSource = 0;
         climaxInside = inside;
         climaxStartCount++;
@@ -387,8 +389,15 @@ public sealed partial class Plugin {
     internal void OtherClimaxStart(nint actor, bool inside) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;
         // (coming inside your pussy or anus: it's full - push out)
-        if(inside && SelfActor() is { } me)
-            foreach(var (from, on, which, _) in dpsNow) if(from == actor && on == me.Address && which is 0 or 1) { holeFilled[which] = true; if(which == 1) BellyFillAdd(); }
+        if(inside && SelfActor() is { } me) {
+            var filledMe = false;
+            foreach(var (from, on, which, _) in dpsNow) {
+                if(from != actor || on != me.Address || which is not (0 or 1 or 2)) continue;
+                filledMe = true;
+                if(which is 0 or 1) { holeFilled[which] = true; if(which == 1) BellyFillAdd(); }
+            }
+            if(filledMe) Count(ref config.StatFilled);   // (a pair came in you - your stats)
+        }
         if(inside) holeCameIn.Enqueue(actor);   // (whoever's it's in: it stays open a while after - HoleOpen.cs)
         PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
         RequestSkin(actor);

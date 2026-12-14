@@ -29,6 +29,8 @@ public sealed partial class Plugin {
                 (FontAwesomeIcon.FistRaised, "Fights", T.Teal, config.StatKills, "kills", config.StatDeaths, "deaths"),
                 (FontAwesomeIcon.Users, "Hugs", T.Coral, config.StatHugsGiven, "given", config.StatHugsTaken, "received"),
                 (FontAwesomeIcon.HandRock, "Strokes", T.Amber, config.StatStrokesGiven, "given", config.StatStrokesTaken, "received"),
+                (FontAwesomeIcon.Tint, "Cum", T.Coral, config.StatFilled, "filled", config.StatCame, "came"),
+                (FontAwesomeIcon.HeartBroken, "Climax", T.Coral, config.StatClimaxes, "times", -1, string.Empty),
             };
             var width = 380 * s;
             var height = 58 * s;

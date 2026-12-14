@@ -660,6 +660,14 @@ public sealed partial class Plugin {
     private bool statsDirty;
     private DateTime statsSavedAt = DateTime.UtcNow;
     private void Count(ref int stat) { stat++; statsDirty = true; }
+    private double climaxCountedAt = -100;
+    /// <summary>A climax for the stats - shooting and the body's waves at the same time: one.</summary>
+    private void CountClimax() {
+        var now = clock.Elapsed.TotalSeconds;
+        if(now - climaxCountedAt < 8) return;
+        climaxCountedAt = now;
+        Count(ref config.StatClimaxes);
+    }
     /// <summary>Every frame: the counts saved now and then (not on every slap).</summary>
     private void SaveStats(bool now = false) {
         if(!statsDirty || (!now && (DateTime.UtcNow - statsSavedAt).TotalSeconds < 60)) return;
