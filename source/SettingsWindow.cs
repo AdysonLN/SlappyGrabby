@@ -280,15 +280,18 @@ public sealed partial class Plugin {
                 var tile = (inner - gap * (across - 1)) / across;
                 var tileHeight = ImGui.GetFrameHeight() + 8 * Scale;
                 var spotsAt = ImGui.GetCursorScreenPos();
-                // (four across at most: the hands are one tile, split - Left | Right)
+                // (four across at most: the hands are one tile, split - L Hand | R Hand - as wide as two of the others, the
+                // short words narrower. Too narrow for that: as many across as fit, all the same)
                 across = Math.Min(across, 4);
-                tile = (inner - gap * (across - 1)) / across;
+                var oneRow = across == 4;
+                tile = oneRow ? (inner - gap * 4) / 5 : (inner - gap * (across - 1)) / across;
                 for(var which = 0; which < 4; which++) {
-                    ImGui.SetCursorScreenPos(spotsAt + new Vector2(which % across * (tile + gap), which / across * (tileHeight + gap)));
+                    ImGui.SetCursorScreenPos(spotsAt + (oneRow ? new Vector2(which * (tile + gap), 0) : new Vector2(which % across * (tile + gap), which / across * (tileHeight + gap))));
                     if(which == DpsLeftHand) {
+                        var handsWidth = oneRow ? tile * 2 + gap : tile;
                         var litL = bottom ? plugin.ReceivingIn(DpsLeftHand) : plugin.GivingIn(DpsLeftHand);
                         var litR = bottom ? plugin.ReceivingIn(DpsRightHand) : plugin.GivingIn(DpsRightHand);
-                        var side = SplitTextTile($"{(bottom ? "r" : "g")}hands", "L Hand", "R Hand", tile, tileHeight, litL, litR, bottom ? DpsPinkLit : AmberLit);
+                        var side = SplitTextTile($"{(bottom ? "r" : "g")}hands", "L Hand", "R Hand", handsWidth, tileHeight, litL, litR, bottom ? DpsPinkLit : AmberLit);
                         if(side >= 0) plugin.DpsCommand(side == 0 ? DpsLeftHand : DpsRightHand, bottom);
                         continue;
                     }
