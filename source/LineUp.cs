@@ -41,6 +41,10 @@ public sealed partial class Plugin {
     // (a DPS with you that's just kicked in: both your animations started over together, on your screen - theirs does the same)
     // (each DPS pair, when last seen: gone a moment - redrawn, a frame unresolved - isn't new when it's back)
     private readonly Dictionary<(nint From, nint On), double> dpsWereOn = new();
+    // (each one in a DPS: their model, last seen - a new one is a redraw (Mare, Glamourer: on your screen only), their
+    // animation started again with it; their chain started over together a moment later, once it's drawn)
+    private readonly Dictionary<nint, (nint Draw, double Seen)> dpsDraws = new();
+    private readonly Dictionary<nint, double> dpsRedrawSyncAt = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint A, nint B)> animSyncs = new();
 
     // Every DPS chain on your screen kept in step: a chain started, someone new in it, or one come into view - all of it
@@ -61,6 +65,22 @@ public sealed partial class Plugin {
             if(which == 2 && on == me && Objects.LocalPlayer?.Address == me) Targets.Target = null;
         }
         foreach(var gone in dpsWereOn.Where(e => at - e.Value >= 2).Select(e => e.Key).ToList()) dpsWereOn.Remove(gone);
+        // (redrawn: their chain started over half a second on - the new model playing by then)
+        foreach(var (from, on) in now)
+            foreach(var actor in new[] { from, on }) {
+                var draw = DrawOf(actor);
+                if(draw == 0) continue;   // (mid redraw: the old one kept till the new one's there)
+                if(dpsDraws.TryGetValue(actor, out var was) && was.Draw != draw && at - was.Seen < 2) {
+                    dpsRedrawSyncAt[actor] = at + 0.5;
+                    if(LoggingOn) Log.Warning($"[animsync] {NameOf(actor)} redrawn - their DPS chain started over in a moment");
+                }
+                dpsDraws[actor] = (draw, at);
+            }
+        foreach(var actor in dpsRedrawSyncAt.Where(e => at >= e.Value).Select(e => e.Key).ToList()) {
+            dpsRedrawSyncAt.Remove(actor);
+            if(ObjectAlive(actor)) fresh.Add(actor);
+        }
+        foreach(var gone in dpsDraws.Where(e => at - e.Value.Seen >= 2).Select(e => e.Key).ToList()) dpsDraws.Remove(gone);
         if(fresh.Count == 0 || lineUp != null || !config.AutoAlign) return;
         // (a chain the climax sequence is playing: left to it)
         var sequenced = SequenceOn ? new HashSet<nint>(TimelineGroup(SequenceLead())) : null;
@@ -80,6 +100,9 @@ public sealed partial class Plugin {
             if(LoggingOn && started > 0) Log.Warning($"[animsync] a DPS chain of {chain.Count} started over together");
         }
     }
+
+    /// <summary>Their model drawn now (0: none).</summary>
+    private static unsafe nint DrawOf(nint actor) => actor == 0 ? 0 : (nint)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->DrawObject;
 
     /// <summary>(/slappy sync) everyone in a DPS around you: their animations started over together - on your screen.</summary>
     internal void AnimSyncCommand() {
