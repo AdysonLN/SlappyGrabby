@@ -20,7 +20,7 @@ public sealed partial class Plugin {
     /// <summary>The speed the DPS goes at now: yours - or, left at 100%, a partner's who set one.</summary>
     private float DpsSpeedNow(List<nint> group) {
         var mine = Math.Clamp(config.DpsSpeed, 0f, 2f);
-        if(MathF.Abs(mine - 1f) > 0.005f) return mine;
+        if(MathF.Abs(mine - 1f) > 0.005f || Client.IsGPosing) return mine;   // (GPose: the slider's, for every DPS posed there)
         foreach(var actor in group)
             if(StyleFor(actor) is { } remote && MathF.Abs(remote.DpsSpeed - 1f) > 0.005f) return remote.DpsSpeed;
         return 1f;
@@ -32,7 +32,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         if(me == 0) return group;
         foreach(var (from, on, _, _) in dpsNow) {
-            if(from != me && on != me) continue;
+            if(from != me && on != me && !Client.IsGPosing) continue;   // (GPose: every DPS posed there - yours or not)
             if(!group.Contains(from)) group.Add(from);
             if(!group.Contains(on)) group.Add(on);
         }
