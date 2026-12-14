@@ -263,7 +263,10 @@ public sealed partial class Plugin {
                 // (give or receive - one switch - and the DPS window's button at the right)
                 var round = 28 * Scale;
                 var rowTop = ImGui.GetCursorScreenPos();
-                changed |= DpsRoleSwitch(inner - round - gap, out _);
+                // (the heart first - its buttons out - then the switch)
+                HeartRound("card", round);
+                ImGui.SetCursorScreenPos(rowTop + new Vector2(round + gap, 0));
+                changed |= DpsRoleSwitch(inner - round * 2 - gap * 2, out _);
                 var bottom = config.CompactBottom;
                 var afterSwitch = ImGui.GetCursorScreenPos();
                 ImGui.SetCursorScreenPos(new Vector2(rowLeft + inner - round, rowTop.Y + (afterSwitch.Y - rowTop.Y - round) / 2));
@@ -276,14 +279,24 @@ public sealed partial class Plugin {
                 var tile = (inner - gap * (across - 1)) / across;
                 var tileHeight = ImGui.GetFrameHeight() + 8 * Scale;
                 var spotsAt = ImGui.GetCursorScreenPos();
-                for(var which = 0; which < 5; which++) {
+                // (four across at most: the hands are one tile, split - Left | Right)
+                across = Math.Min(across, 4);
+                tile = (inner - gap * (across - 1)) / across;
+                for(var which = 0; which < 4; which++) {
                     ImGui.SetCursorScreenPos(spotsAt + new Vector2(which % across * (tile + gap), which / across * (tileHeight + gap)));
+                    if(which == DpsLeftHand) {
+                        var litL = bottom ? plugin.ReceivingIn(DpsLeftHand) : plugin.GivingIn(DpsLeftHand);
+                        var litR = bottom ? plugin.ReceivingIn(DpsRightHand) : plugin.GivingIn(DpsRightHand);
+                        var side = SplitTextTile($"{(bottom ? "r" : "g")}hands", "Left", "Right", tile, tileHeight, litL, litR, bottom ? DpsPinkLit : AmberLit);
+                        if(side >= 0) plugin.DpsCommand(side == 0 ? DpsLeftHand : DpsRightHand, bottom);
+                        continue;
+                    }
                     var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
                     if(TextTile($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) plugin.DpsCommand(which, bottom);
                     Tip(bottom ? $"/slappy bot: your target's into your {DpsNames[which]}" : $"/slappy top: yours into your target's {DpsNames[which]}");
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
-                ImGui.SetCursorScreenPos(new Vector2(rowLeft, spotsAt.Y + (4 / across + 1) * (tileHeight + gap)));
+                ImGui.SetCursorScreenPos(new Vector2(rowLeft, spotsAt.Y + (3 / across + 1) * (tileHeight + gap)));
             }
             EndCard(layout);
             }
@@ -494,6 +507,57 @@ public sealed partial class Plugin {
             return pressed;
         }
 
+        /// <summary>One round button split down the middle - two buttons, a letter each (L | R). Which half was clicked out
+        /// (-1 none); which half's hovered too, for its tip.</summary>
+        private static int SplitRoundTile(string id, string left, string right, float size, bool litLeft, bool litRight, Vector4 litColour, out int hovered) {
+            var at = ImGui.GetCursorScreenPos();
+            var draw = ImGui.GetWindowDrawList();
+            var centre = at + new Vector2(size / 2, size / 2);
+            var clicked = -1;
+            hovered = -1;
+            for(var side = 0; side < 2; side++) {
+                ImGui.SetCursorScreenPos(at + new Vector2(side * size / 2, 0));
+                if(ImGui.InvisibleButton($"##rsplit{id}{side}", new Vector2(size / 2, size))) clicked = side;
+                var over = ImGui.IsItemHovered();
+                if(over) hovered = side;
+                var lit = side == 0 ? litLeft : litRight;
+                var bg = lit ? (over ? litColour * new Vector4(1.15f, 1.15f, 1.15f, 1f) : litColour) : over ? TileHover : TileBg;
+                // (its half of the circle)
+                var from = side == 0 ? MathF.PI / 2 : -MathF.PI / 2;
+                draw.PathLineTo(centre);
+                draw.PathArcTo(centre, size / 2, from, from + MathF.PI, 16);
+                draw.PathFillConvex(ImGui.GetColorU32(bg));
+                var letter = side == 0 ? left : right;
+                var text = ImGui.CalcTextSize(letter) * 0.95f;
+                BigText(draw, centre + new Vector2((side == 0 ? -1 : 1) * size / 4.2f, 0) - text / 2, letter, lit ? White : Soft, 0.95f);
+            }
+            draw.AddLine(centre - new Vector2(0, size / 2 - 3 * Scale), centre + new Vector2(0, size / 2 - 3 * Scale), ImGui.GetColorU32(new Vector4(0, 0, 0, 0.35f)), 1.5f * Scale);
+            ImGui.SetCursorScreenPos(at + new Vector2(size, 0));
+            ImGui.Dummy(Vector2.Zero);
+            return clicked;
+        }
+
+        /// <summary>The heart's button: its buttons out (Cum, Clean up) - or away again. Lit while it's out.</summary>
+        private bool HeartRound(string id, float size) {
+            var lit = plugin.heartForced;
+            var pressed = RoundTile("heart" + id, FontAwesomeIcon.Heart, null, size, lit, DpsPink, DpsPinkLit);
+            Tip(lit ? "The heart: away again (/slappy climax)" : "The heart, with its buttons - Cum, Clean up (/slappy climax)");
+            if(pressed) plugin.HeartToggle();
+            return pressed;
+        }
+
+        /// <summary>A wide tile split down the middle - two buttons, words each (Left | Right). Which half was clicked out.</summary>
+        private static int SplitTextTile(string id, string left, string right, float width, float height, bool litLeft, bool litRight, Vector4 litColour) {
+            var at = ImGui.GetCursorScreenPos();
+            var clicked = -1;
+            var half = (width - 2 * Scale) / 2;
+            ImGui.SetCursorScreenPos(at);
+            if(TextTile(id + "l", left, half, height, litLeft, litColour)) clicked = 0;
+            ImGui.SetCursorScreenPos(at + new Vector2(half + 2 * Scale, 0));
+            if(TextTile(id + "r", right, half, height, litRight, litColour)) clicked = 1;
+            return clicked;
+        }
+
         /// <summary>A folded Together / Fun card: its tiles as small round buttons, their names on hover.</summary>
         private bool CompactTiles(string id, string title, Vector4 accent, Vector4 lit, (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] tiles, ref bool open, float width) {
             var changed = false;
@@ -519,13 +583,28 @@ public sealed partial class Plugin {
             var round = 30 * Scale;
             var bottom = config.CompactBottom;
             var word = bottom ? "BOT" : "TOP";
-            var pill = new Vector2(ImGui.CalcTextSize("TOP").X * 1.05f + 26 * Scale, round);
+            // (the heart first - its buttons out)
             ImGui.SetCursorScreenPos(start + new Vector2(0, (height - round) / 2));
+            HeartRound("compact", round);
+            var pillX = round + 8 * Scale;
+            var pill = new Vector2(ImGui.CalcTextSize("TOP").X * 1.05f + 26 * Scale, round);
+            ImGui.SetCursorScreenPos(start + new Vector2(pillX, (height - round) / 2));
             if(TextTile("dpsflip", word, pill.X, pill.Y, false, AmberLit)) { config.CompactBottom = !bottom; changed = true; }
             Tip(bottom ? "Bot: theirs into yours. Click: Top." : "Top: yours into theirs. Click: Bot.");
-            var x = pill.X + 14 * Scale;
+            var x = pillX + pill.X + 14 * Scale;
             foreach(var (which, letter, name) in CompactSpots) {
                 ImGui.SetCursorScreenPos(start + new Vector2(x, (height - round) / 2));
+                if(which == DpsRightHand) continue;   // (drawn with the left: one button, split)
+                if(which == DpsLeftHand) {
+                    // (the hands: one round button split down the middle - L | R)
+                    var litL = bottom ? plugin.ReceivingIn(DpsLeftHand) : plugin.GivingIn(DpsLeftHand);
+                    var litR = bottom ? plugin.ReceivingIn(DpsRightHand) : plugin.GivingIn(DpsRightHand);
+                    var side = SplitRoundTile($"dpshands{(bottom ? "r" : "g")}", "L", "R", round, litL, litR, AmberLit, out var over);
+                    if(side >= 0) plugin.DpsCommand(side == 0 ? DpsLeftHand : DpsRightHand, bottom);
+                    if(over >= 0 && ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) ImGui.SetTooltip(over == 0 ? "Left hand" : "Right hand");
+                    x += round + 6 * Scale;
+                    continue;
+                }
                 var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
                 if(RoundTile($"dps{(bottom ? "r" : "g")}{which}", null, letter, round, lit, Amber, AmberLit)) plugin.DpsCommand(which, bottom);
                 Tip(name);
@@ -1361,13 +1440,17 @@ public sealed partial class Plugin {
                 bottom = config.CompactBottom;
                 var segment = new Vector2(segmentWidth / 2 - 2 * Scale, ImGui.GetFrameHeight() + 2 * Scale);
                 var afterSwitch = ImGui.GetCursorScreenPos();
-                changed |= DpsSwitch("dpsautoalign", "Auto align", ref config.AutoAlign, new Vector2(left + width, segAt.Y + (segment.Y - 18 * Scale) / 2));
+                // (the heart at the far right - its buttons out; Auto align just left of it)
+                var heartSize = segment.Y;
+                ImGui.SetCursorScreenPos(new Vector2(left + width - heartSize, segAt.Y));
+                HeartRound("dpswindow", heartSize);
+                changed |= DpsSwitch("dpsautoalign", "Auto align", ref config.AutoAlign, new Vector2(left + width - heartSize - 10 * Scale, segAt.Y + (segment.Y - 18 * Scale) / 2));
                 Tip("Lined up on your partner before it starts - SimpleHeels moves you; animations synced with them.");
                 if(rows.Count > 0) {
                     // (Stop all: between the switch and Auto align - only while something's going on)
                     var stopSize = new Vector2(ImGui.CalcTextSize("Stop all").X + 20 * Scale, ImGui.GetTextLineHeight() + 4 * Scale);
                     var alignWidth = ImGui.CalcTextSize("Auto align").X + 8 * Scale + 36 * Scale;
-                    var stopX = MathF.Max(segAt.X + segmentWidth + 8 * Scale, left + width - alignWidth - 14 * Scale - stopSize.X);
+                    var stopX = MathF.Max(segAt.X + segmentWidth + 8 * Scale, left + width - segment.Y - 10 * Scale - alignWidth - 14 * Scale - stopSize.X);
                     ImGui.SetCursorScreenPos(new Vector2(stopX, segAt.Y + (segment.Y - stopSize.Y) / 2));
                     if(DpsPill("dpsstopall", "Stop all", stopSize, Stop)) { plugin.DpsStopAll(); plugin.dpsPropOn = false; }
                     Tip("Ends every one going on with you - yours, and anyone's");
