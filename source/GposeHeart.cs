@@ -24,14 +24,52 @@ public sealed partial class Plugin {
 
     private bool GposeActorFilled(nint actor) => actor != 0 && gposeFilled.TryGetValue(actor, out var f) && (f[0] || f[1]);
 
-    /// <summary>(GPose) whoever this one's in now - their pussy or anus filled.</summary>
+    /// <summary>Whoever this one's in now - their pussy or anus filled, and dripping from it a while (yours: done where
+    /// you're filled; a pair's: their own plugin drips theirs and sends it - GPose, or no plugin of their own: here).</summary>
     private void MarkGposeFilled(nint giver) {
-        if(!Client.IsGPosing || giver == 0) return;
+        if(giver == 0) return;
         var me = SelfActor()?.Address ?? 0;
         foreach(var (from, on, which, _) in dpsNow) {
             if(from != giver || on == me || on == giver || which is not (0 or 1)) continue;
-            gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;
-            if(LoggingOn) Log.Warning($"[gpose] {NameOf(on)}: hole {which} filled");
+            if(Client.IsGPosing) gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;
+            else if(RemoteFor(on) != null) continue;
+            FillDripStart(on, which);
+            if(LoggingOn) Log.Warning($"[fill] {NameOf(on)}: hole {which} filled");
+        }
+    }
+
+    // ---------------------------------------------------------------- filled: it drips out a while after
+
+    private const double FillDripFor = 60;
+    private readonly ConcurrentDictionary<(nint Actor, int Hole), (double Until, double Next)> fillDrips = new();
+    private readonly Random fillRandom = new();
+
+    /// <summary>A hole just filled: it drips - now, and every few seconds for a minute (till it's pushed out).</summary>
+    private void FillDripStart(nint actor, int hole) {
+        if(actor == 0) return;
+        var now = clock.Elapsed.TotalSeconds;
+        fillDrips[(actor, hole)] = (now + FillDripFor, now + 1.5);
+    }
+
+    private void FillDripStop(nint actor, int hole) => fillDrips.TryRemove((actor, hole), out _);
+
+    /// <summary>(The bone update) the filled holes dripping - one drip going at a time, so one started a frame.</summary>
+    private void StepFillDrips(double now) {
+        if(fillDrips.IsEmpty) return;
+        var me = SelfActor()?.Address ?? 0;
+        foreach(var (key, (until, next)) in fillDrips) {
+            if(now > until || !config.Enabled || (key.Actor != me && !ObjectAlive(key.Actor))) { fillDrips.TryRemove(key, out _); continue; }
+            if(now < next || DripTestBusy || StringDripOn || FloodOn || (key.Actor == me && pullHole == key.Hole)) continue;
+            if(key.Actor == me) {
+                if(SelfLalafell || MyHole(key.Hole) is not { Set: true }) { fillDrips.TryRemove(key, out _); continue; }
+                DripTestStart(key.Hole);
+                HoleDripSent(key.Hole, false);   // (sent: your pairs see yours)
+            } else {
+                if(DrawnLalafell(key.Actor) || DpsHoleFor(key.Actor, key.Hole) is not { Set: true }) { fillDrips.TryRemove(key, out _); continue; }
+                DripStartFor(key.Actor, key.Hole);
+            }
+            fillDrips[key] = (until, now + 4 + fillRandom.NextDouble() * 4);
+            break;
         }
     }
 
@@ -51,6 +89,7 @@ public sealed partial class Plugin {
         pendingFloodActor = actor;
         floodRestart = hole;
         f[hole] = false;
+        FillDripStop(actor, hole);
     }
 
     /// <summary>(The GPose group climax) every posed actor giving comes with it - not you (yours is your own), not your copy.</summary>

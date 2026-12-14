@@ -191,7 +191,7 @@ public sealed partial class Plugin {
                 if(HeartGposeActor() is var pushed and not 0) { GposeActorPushOut(pushed); break; }
                 // (pushed out: the filled one - the anus first, if both)
                 var hole = holeFilled[1] ? 1 : 0;
-                if(FloodStart(hole)) holeFilled[hole] = false;
+                if(FloodStart(hole)) { holeFilled[hole] = false; FillDripStop(SelfActor()?.Address ?? 0, hole); }
                 break;
         }
     }

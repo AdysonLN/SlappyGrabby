@@ -402,7 +402,7 @@ public sealed partial class Plugin {
             foreach(var (from, on, which, _) in dpsNow) {
                 if(from != actor || on != me.Address || which is not (0 or 1 or 2)) continue;
                 filledMe = true;
-                if(which is 0 or 1) { holeFilled[which] = true; if(which == 1) BellyFillAdd(); }
+                if(which is 0 or 1) { holeFilled[which] = true; FillDripStart(me.Address, which); if(which == 1) BellyFillAdd(); }   // (and it drips out a while)
             }
             if(filledMe) Count(ref config.StatFilled);   // (a pair came in you - your stats)
         }

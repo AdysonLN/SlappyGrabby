@@ -41,6 +41,7 @@ public sealed partial class Plugin {
         var dt = (float)Math.Clamp(pullLastAt > 0 ? now - pullLastAt : 0, 0, 0.05);
         pullLastAt = now;
         PlayRemoteHoleDrips();
+        StepFillDrips(now);   // (a hole just filled - yours, or one here with no plugin of its own: dripping)
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { pullHole = -1; return; }
         var me = self.Address;
         // which of your holes something's in now - and whose: paired in a DPS, and its tip past the opening (paired isn't
