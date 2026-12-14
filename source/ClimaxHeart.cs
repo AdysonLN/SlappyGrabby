@@ -108,8 +108,7 @@ public sealed partial class Plugin {
             }
             // (the wheel over it: the DPS speed)
             if(hovered && inDps && ImGui.GetIO().MouseWheel != 0) {
-                config.DpsSpeed = Math.Clamp(MathF.Round((config.DpsSpeed + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f, 0f, 2f);
-                Save();
+                DpsSpeedSet = MathF.Round((DpsSpeedSet + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f;
             }
             var beating = ClimaxOn || SequenceOn;
             var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)(now - climaxAt) * 12f)) : 1f;
