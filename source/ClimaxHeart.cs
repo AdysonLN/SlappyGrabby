@@ -47,7 +47,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(UI) the heart and its buttons - drawn while you stroke yourself, are in a DPS, or it's going.</summary>
-    private void DrawClimaxHeart(nint me, bool inDps) {
+    // (/slappy climax, the heart buttons: the heart out even with nothing going - greyed, just Cum and Clean up on it)
+    internal bool heartForced;
+    internal void HeartToggle() => heartForced = !heartForced;
+
+    private void DrawClimaxHeart(nint me, bool inDps, bool idle = false) {
         var now = clock.Elapsed.TotalSeconds;
         var scale = UiScale * Math.Clamp(config.HeartScale, 0.5f, 2f);
         var heart = 96f * scale;          // (the big button)
@@ -94,6 +98,7 @@ public sealed partial class Plugin {
             var playing = SequenceOn || ClimaxOn;
             if(ImGui.IsItemDeactivated()) {
                 if(heartDragged) Save();
+                else if(idle) { }   // (nothing going: greyed - its buttons only)
                 else if(inDps) { if(!playing && !cooling) { SequenceStart(); climaxSyncCount++; } }
                 else ClimaxStart();
                 heartDragged = false;
@@ -106,7 +111,7 @@ public sealed partial class Plugin {
             var beating = ClimaxOn || SequenceOn;
             var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)(now - climaxAt) * 12f)) : 1f;
             Image(draw, "heart_base", centre, heart, 1f);
-            Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling ? 0.55f : 1f);
+            Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling || idle ? 0.55f : 1f);
             // (the wait after a group climax: a ring going round as it passes)
             if(cooling) {
                 var left = (float)((groupClimaxReadyAt - now) / 15.0);
@@ -126,6 +131,7 @@ public sealed partial class Plugin {
             var penis = MeHasPenis;
             for(var b = 0; b < 4; b++) {
                 if(b == 0 && !penis) continue;   // (Cum: only with a penis on - nothing to come out of)
+                if(idle && b is 1 or 3) continue;   // (greyed: Cum and Clean up only)
                 // (clean up: out by itself while you've cum on you)
                 var open = b == 2 && dirty ? 1f : heartOpen;
                 if(open < 0.02f) continue;
