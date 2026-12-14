@@ -360,12 +360,13 @@ public sealed partial class Plugin {
             zoom = 1f;
         }
 
-        /// <summary>STOP ALL: everything lets go - DPS, the phone, dangling limbs (not the penis), a fight too.</summary>
+        /// <summary>STOP ALL: everything lets go - DPS, the phone, dangling limbs (the penis's too - the dynamic penis has
+        /// it now), a fight too.</summary>
         private void StopAll() {
             plugin.LetGoOfEverything("settings button");
             if(plugin.phoneUp) plugin.PutPhoneAway();
-            // (the limbs stop hanging loose - the penis's dangle stays as it's set)
-            if((plugin.config.DangleParts & LooseAll & ~LoosePenis) != 0) { plugin.config.DangleParts &= LoosePenis; plugin.Save(); }
+            // (the limbs stop hanging loose - all of them)
+            if((plugin.config.DangleParts & LooseAll) != 0) { plugin.config.DangleParts = 0; plugin.Save(); }
             if(plugin.fightOn) plugin.FightCommand("leave");
             Say("[Slappy & Grabby] stopped everything.");
         }
