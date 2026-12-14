@@ -18,6 +18,15 @@ public sealed partial class Plugin {
     }
 
     private readonly Dictionary<int, DripPool> dripPools = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<Vector3> devPuddleAsk = new();
+    private const int DevPuddleKey = 99;
+
+    /// <summary>(Dev) A full-size puddle on the floor under you.</summary>
+    internal void DevPuddle() {
+        if(SelfActor() is not { } self) return;
+        var at = self.Position;
+        devPuddleAsk.Enqueue(new Vector3(at.X, CumFloor(at + new Vector3(0, 0.3f, 0), self.Address) + 0.0012f, at.Z));
+    }
     private const float DripPoolMost = 36f;
     private double dripPoolsLastAt;   // (its widest: the blob model's radius times this - about 18 cm across each way)
 
@@ -46,6 +55,16 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update) staying off: a puddle let go a while after its dripping stopped.</summary>
     private void TidyDripPools() {
+        // (the Dev tab's: a full-size puddle under you, at once)
+        while(devPuddleAsk.TryDequeue(out var at)) {
+            DripIntoPool(DevPuddleKey, at, 400f);
+            if(dripPools.TryGetValue(DevPuddleKey, out var made)) {
+                made.Width = made.Wants;
+                made.Blob.Centre = made.Centre;
+                made.Blob.Stretch = new Vector3(made.Width, MathF.Min(0.25f + made.Width * 0.03f, 0.9f), made.Width * 1.12f);
+            }
+            dripPools.Remove(DevPuddleKey);   // (let go of: it stays where it lies, as a puddle left behind)
+        }
         if(dripPools.Count == 0) return;
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(now - dripPoolsLastAt, 0, 0.1);

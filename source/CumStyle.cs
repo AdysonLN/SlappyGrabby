@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     private const float CumGlow = 0.10f, CumSolid = 0.60f;
     // (the same for everyone too: the puddle's biggest (cm); how long a hole's used before it drips (s); it always stays -
     // who sees it how long: the keep rules)
-    private const float CumPuddleMost = 60f, CumDripAfter = 120f;
+    private const float CumPuddleMost = 120f, CumDripAfter = 120f;
     private const bool CumStays = true;
 
     /// <summary>How this one comes: yours as you set it - a pair's as they sent it (not sent: as you set yours).</summary>
