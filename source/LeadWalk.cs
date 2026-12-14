@@ -241,7 +241,10 @@ public sealed partial class Plugin {
             if(!led.TryGetValue(who, out var l)) {
                 // (it starts when you move off - standing, they stay where they are; unless they should come closer, or
                 // face you)
-                if(!moving && !(onLeash && (LeashPlaceNowOn || LeashLineOf(who) is { Relocating: true })) && closer >= Horizontal(real - at).Length() - 0.05f &&
+                // (an NPC still without its copy: taken in hand now - the copy made at once, not only once you walk off: till
+                // then it was the real one held, carried, on the leash, and the copy taking over later left it behind)
+                var copyNow = config.KeepNpcsInView && obj->ObjectKind != ObjectKind.Pc && !IsPair(who) && CloneOf(who) == null && !cloneTried.Contains(who);
+                if(!copyNow && !moving && !(onLeash && (LeashPlaceNowOn || LeashLineOf(who) is { Relocating: true })) && closer >= Horizontal(real - at).Length() - 0.05f &&
                    (onLeash || carriedNow || (HoldNudgeFor(who, faceToFace) == Vector3.Zero && !HoldSwapping && !bothFaceNow.Contains(who)))) continue;
                 var startYaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
                 var startSide = Vector3.Dot(Horizontal(real - at), Vector3.Transform(Vector3.UnitX, startYaw)) >= 0 ? 1f : -1f;
@@ -1438,6 +1441,8 @@ public sealed partial class Plugin {
         if(partners.Remove(from, out var set)) partners[to] = set;
         // (your leashes on them too - the copy's on the leash now, or the real one again)
         foreach(var line in leashLines) if(line.Actor == from) line.Actor = to;
+        // (a balloon: the copy floats on where the real one was - the real one isn't let go of, floating off)
+        BalloonRetarget(from, to);
     }
 
     /// <summary>(UI) A balloon NPC that's floated off: its copy gone - and the real one not shown again (it floated away).</summary>

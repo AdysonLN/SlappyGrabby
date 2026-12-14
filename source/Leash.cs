@@ -941,7 +941,7 @@ public sealed partial class Plugin {
         foreach(var h in hands) if(h is { Releasing: false }) h.Releasing = true;
         balloon |= leashCarry && leashCarryBalloon;   // (a balloon's string in your hand: clipped on, they float)
         var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = skin ?? (leashCarry ? leashCarrySkin : PickedLook()), Balloon = balloon };
-        if(balloon) { added.Skin = BalloonCord(added.Skin); balloonAway.Remove(who); balloonGone.TryRemove(who, out _); }   // (-1: the hand's first free spot)
+        if(balloon) { added.Skin = BalloonCord(added.Skin); balloonMoves.Enqueue((who, who)); balloonGone.TryRemove(who, out _); }   // (-1: the hand's first free spot)
         // (a nipple chain whose clamps' spot was picked before clipping it on: there)
         if(nipplePicked is { } picked && picked.Actor == who && TypePart(added.Skin) == "nipple") added.NippleRest = picked.Spot;
         nipplePicked = null;

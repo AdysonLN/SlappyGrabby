@@ -104,6 +104,10 @@ public sealed partial class Plugin {
     private const float BalloonAwayFor = 40f;
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> balloonDespawnAsk = new();   // (NPCs floated off: gone - on the UI side)
 
+    /// <summary>(UI) An NPC's copy taken over from it (or the real one back): its balloon goes with it, as it floats now.</summary>
+    private void BalloonRetarget(nint from, nint to) { if(from != 0 && to != 0) balloonMoves.Enqueue((from, to)); }
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint From, nint To)> balloonMoves = new();   // (moved over in the bone update - its lists are its own)
+
     /// <summary>(UI, let go of) still up in the air - off it floats.</summary>
     private bool BalloonFloatsOff(nint actor) => balloons.TryGetValue(actor, out var b) && b.Weight > 0.25f && !OnAnyLeash(actor);
 
@@ -127,6 +131,10 @@ public sealed partial class Plugin {
                 if(!ObjectAlive(gone)) { balloonGone.TryRemove(gone, out _); continue; }
                 if(((GameObjectStruct*)gone)->DrawObject is var hidden && hidden != null && hidden->IsVisible) hidden->IsVisible = false;
             }
+        while(balloonMoves.TryDequeue(out var move)) {
+            if(balloons.Remove(move.From, out var moved)) balloons[move.To] = moved;
+            balloonAway.Remove(move.From);
+        }
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
         var now = (float)clock.Elapsed.TotalSeconds;
         // (who floats now - and who's still coming back down)
