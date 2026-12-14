@@ -1151,6 +1151,9 @@ public sealed partial class Plugin {
             Vector3 astrideNeck = default, astrideHips = default;
             var astrideChest = -1;
             var seated = false;
+            // (stood on the shoulders: between the carrier's two shoulders, as they are now)
+            var standing = false;
+            Vector3 standOn = default;
             Vector3 seatOn = default;
             var seatTurn = Quaternion.Identity;
             if(c.Drag) {
@@ -1195,7 +1198,7 @@ public sealed partial class Plugin {
                 }
                 hipsWorld = kAt + Vector3.Transform(hipsModel * kScale, kTurn);
                 turnWorld = kTurn * turnModel;
-                if(c.Kind is CarryData.Astride or CarryData.AstrideFree && chest >= 0 && k.PureOk && kInfo.Named.TryGetValue("j_kubi", out var kNeck) && kNeck < kCount && kPose->Skeleton->ParentIndices[kNeck] == chest) {
+                if(c.Kind == CarryData.Astride && chest >= 0 && k.PureOk && kInfo.Named.TryGetValue("j_kubi", out var kNeck) && kNeck < kCount && kPose->Skeleton->ParentIndices[kNeck] == chest) {
                     var along = Vector3.Transform(ToVector(k.Starts[kNeck].Translation) - ToVector(k.Starts[chest].Translation), Quaternion.Inverse(k.StartTurn[chest]));
                     astrideNeck = k.PureAt[chest] + Vector3.Transform(along, Quaternion.Normalize(k.PureDelta[chest] * k.Rest[chest]));
                     astrideHips = hipsPose;
@@ -1207,6 +1210,10 @@ public sealed partial class Plugin {
                     trunkFrom = kAt + Vector3.Transform(k.NewAt[kInfo.Kosi] * kScale, kTurn);
                     trunkTo = kAt + Vector3.Transform(k.NewAt[kHead] * kScale, kTurn);
                     seatTo = kAt + Vector3.Transform((k.NewAt[kInfo.Kosi] - Vector3.UnitY * 0.45f * c.Size) * kScale, kTurn);
+                }
+                if(c.Kind == CarryData.StandOn && kInfo.Named.TryGetValue("j_ude_a_l", out var kShoulderL) && kInfo.Named.TryGetValue("j_ude_a_r", out var kShoulderR) && kShoulderL < kCount && kShoulderR < kCount) {
+                    standOn = (k.NewAt[kShoulderL] + k.NewAt[kShoulderR]) * 0.5f;
+                    standing = true;
                 }
                 // (sat on the carrier's arm: that upper arm as it's posed now - where the hips go, below)
                 if(same.SeatJoint.Length > 0 && kInfo.Named.TryGetValue(same.SeatJoint, out var seatBone) && seatBone < kCount) {
@@ -1237,6 +1244,14 @@ public sealed partial class Plugin {
                 var back = Quaternion.Inverse(k.PureDelta[astrideChest]);
                 var model = k.NewAt[astrideChest] + Vector3.Transform(Vector3.Transform(astrideNeck + (astrideHips - astrideNeck) * mix - k.PureAt[astrideChest], back), k.NewDelta[astrideChest]);
                 if(float.IsFinite(model.X) && float.IsFinite(model.Y) && float.IsFinite(model.Z)) hipsWorld = kAt + Vector3.Transform(model * kScale, kTurn);
+            }
+            // stood on the shoulders: the soles on the top of them - the hips the rider's own standing height above, upright,
+            // facing the way the carrier does
+            if(standing) {
+                var model = standOn + Vector3.UnitY * 0.04f * c.Size;   // (the shoulder joints: a little under the top of the shoulders)
+                var feetUp = dPose->Skeleton->ReferencePose[dInfo.Hara].Translation.Y * cScale.Y;
+                var world = kAt + Vector3.Transform(model * kScale, kTurn) + Vector3.UnitY * feetUp;
+                if(float.IsFinite(world.X) && float.IsFinite(world.Y) && float.IsFinite(world.Z)) { hipsWorld = world; turnWorld = kTurn; hipsTurn = Quaternion.Normalize(toModel * turnWorld); }
             }
             // sat on the carrier's arm: on that upper arm, as it is now - how far off it, mostly the rider's own seat
             if(seated) {
