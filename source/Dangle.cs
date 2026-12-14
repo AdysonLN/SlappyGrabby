@@ -28,7 +28,7 @@ public sealed partial class Plugin {
     private static readonly LooseSpec[] LooseSpecs = {
         new(LooseTorso, "j_sebo_a", "j_kubi", 5f, 40f, 30f),
         // (the head: it sits up on the neck - drawn slumped forward, as the back is)
-        new(LooseHead, "j_kubi", "j_kao", 4f, 50f, 20f),
+        new(LooseHead, "j_kubi", "j_kao", 4f, 50f, 20f, Short: true),   // (worked out on the body, as the hands are: in the world, each jolt of the neck threw it about)
         new(LooseHips, "j_kosi", "j_asi_b_l", 4f, 45f, 0f, "j_asi_b_r"),
         // (the tail: link by link, hanging)
         new(LooseTail, "n_sippo_a", "n_sippo_b", 3.5f, 70f),
@@ -187,10 +187,12 @@ public sealed partial class Plugin {
     /// running along doesn't drag it behind (a rod that short would only be flung round and round); only the body's
     /// jolts - speeding up, stopping, the bounce of each step - and gravity swing it, and a spring draws it back toward
     /// how the animation has it (the weaker it's set, the stronger). Where its end is now (world).</summary>
-    private static Vector3 LimpStepShort(ref Limp part, Vector3 pivotWorld, Vector3 posedWorld, float length, Vector3 rootAt, Quaternion rootTurn, float strength, float dt, in LooseStyle style, bool held = false) {
+    private static Vector3 LimpStepShort(ref Limp part, Vector3 pivotWorld, Vector3 posedWorld, float length, Vector3 rootAt, Quaternion rootTurn, float strength, float dt, in LooseStyle style, bool held = false, float slump = 0f) {
         var toBody = Quaternion.Inverse(rootTurn);
         var pivot = Vector3.Transform(pivotWorld - rootAt, toBody);
         var posed = Vector3.Transform(posedWorld - rootAt, toBody);
+        // (a head: drawn to slumped forward this far - turned about the body's own side - rather than to as it's animated)
+        if(slump > 0f) posed = pivot + Vector3.Transform(posed - pivot, Quaternion.CreateFromAxisAngle(Vector3.UnitX, slump * style.Slump));
         if(!part.On || Vector3.Distance(part.PivotWas, pivot) > 0.25f || Vector3.Distance(part.WorldWas, pivotWorld) > 1f ||
            !float.IsFinite(part.At.X) || !float.IsFinite(part.Speed.X) || !float.IsFinite(part.Shove.X)) {
             part = new Limp { At = posed, PivotWas = pivot, WorldWas = pivotWorld, On = true };
@@ -215,7 +217,7 @@ public sealed partial class Plugin {
             if(heldArm.LengthSquared() > 1e-10f) part.At = pivot + Vector3.Normalize(heldArm) * length;
             return rootAt + Vector3.Transform(part.At, rootTurn);
         }
-        var gravity = Vector3.Transform(new Vector3(0, -LimpGravity * style.Gravity, 0), toBody);
+        var gravity = Vector3.Transform(new Vector3(0, -LimpGravity * style.Gravity * (slump > 0f ? 0.35f : 1f), 0), toBody);
         var push = gravity - Vector3.Transform(shove, toBody) * 0.6f * MathF.Max(strength, 1f) * style.Shove;
         // (past full: the spring weaker still - floppier)
         var stiff = (strength <= 1f ? 30f + (1f - strength) * 300f : 30f / (strength * strength)) * style.Stiff;
@@ -419,7 +421,7 @@ public sealed partial class Plugin {
             var strength = slot < strengths.Length ? Math.Clamp(strengths[slot], 0f, 2f) : 1f;
             var shortOne = l.Part == LoosePenis || l.Short;
             var hangs = shortOne
-                ? LimpStepShort(ref run.Parts[k], pivotWorld, goalWorld, length, rootAt, rootTurn, strength, dt, style, l.Part == LoosePenis && penisHeld)
+                ? LimpStepShort(ref run.Parts[k], pivotWorld, goalWorld, length, rootAt, rootTurn, strength, dt, style, l.Part == LoosePenis && penisHeld, l.Slump > 0f ? MathF.Min(l.Most * 0.6f, 30f) * MathF.PI / 180f : 0f)
                 : LimpStep(ref run.Parts[k], l, pivotWorld, goalWorld, length, forward, strength, dt, style);
             var swung = Vector3.Transform(hangs - pivotWorld, Quaternion.Inverse(rootTurn));
             if(swung.LengthSquared() < 1e-8f || posed.LengthSquared() < 1e-8f) continue;
