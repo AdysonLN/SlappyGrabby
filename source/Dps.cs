@@ -1223,19 +1223,23 @@ public sealed partial class Plugin {
         for(var i = 0; i < 3; i++) {
             if((which & (1 << i)) == 0) continue;
             if(MyHole(i) is not { Set: true } hole || !DpsHoleWorld(self, i, hole, out var at, out _, out var mid, out var inside)) continue;
-            if(!GameGui.WorldToScreen(at, out var a) || !GameGui.WorldToScreen(inside, out var b) || !GameGui.WorldToScreen(mid, out var m)) continue;
+            // (each point on its own: in front of the camera is enough - zoomed in close, one off the edge of the screen
+            // or behind the camera leaves the others drawn)
+            bool Seen(Vector3 world, out Vector2 screen) => GameGui.WorldToScreen(world, out screen, out _) && float.IsFinite(screen.X + screen.Y);
+            var aSeen = Seen(at, out var a);
+            var mSeen = Seen(mid, out var m);
+            var bSeen = Seen(inside, out var b);
             // (the spot, the line in by the point between - a small dot - and, a ring, where inside the body it heads for)
-            draw.AddLine(a, m, colours[i], 2f);
-            draw.AddLine(m, b, colours[i], 2f);
-            draw.AddCircleFilled(m, 4.5f * UiScale, colours[i]);
-            draw.AddCircle(m, 4.5f * UiScale, 0xFF000000, 12, 1.5f);
-            draw.AddCircle(b, 5 * UiScale, colours[i], 16, 2f);
-            draw.AddCircleFilled(a, 4 * UiScale, colours[i]);
+            if(aSeen && mSeen) draw.AddLine(a, m, colours[i], 2f);
+            if(mSeen && bSeen) draw.AddLine(m, b, colours[i], 2f);
+            if(mSeen) { draw.AddCircleFilled(m, 4.5f * UiScale, colours[i]); draw.AddCircle(m, 4.5f * UiScale, 0xFF000000, 12, 1.5f); }
+            if(bSeen) draw.AddCircle(b, 5 * UiScale, colours[i], 16, 2f);
+            if(aSeen) draw.AddCircleFilled(a, 4 * UiScale, colours[i]);
             // (named: the start - the opening; the middle - as deep as it goes; the end - where it heads for)
             void Name(Vector2 p, string text) { draw.AddText(p + new Vector2(8, -7) + new Vector2(1, 1), 0xE0000000, text); draw.AddText(p + new Vector2(8, -7), colours[i], text); }
-            Name(a, $"{DpsNames[i]}: start");
-            Name(m, "middle");
-            Name(b, "end");
+            if(aSeen) Name(a, $"{DpsNames[i]}: start");
+            if(mSeen) Name(m, "middle");
+            if(bSeen) Name(b, "end");
         }
     }
 }
