@@ -293,15 +293,15 @@ public sealed partial class Plugin {
         // (a balloon: its arms, legs, head hang loose as a ragdoll - not as its own are set)
         foreach(var (floating, b) in balloons)
             if(b.Weight > 0.25f && ObjectAlive(floating)) DangleOne(floating, BalloonLoose & only, BalloonLooseStrength, now, runs, Math.Max(BalloonLooseStyle, 0));
-        if(SelfActor() is { } self && MineFor(self.Address) && !BalloonDangles(self.Address)) DangleOne(self.Address, Client.IsPvP ? 0 : config.DangleParts & only, DangleStrengths(config), now, runs, config.DangleStyle);
+        if(SelfActor() is { } self && MineFor(self.Address) && !BalloonDangles(self.Address)) DangleOne(self.Address, InPvPMatch ? 0 : config.DangleParts & only, DangleStrengths(config), now, runs, config.DangleStyle);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && (remote.Dangle & only) != 0 && !BalloonDangles(remote.Owner) && ObjectAlive(remote.Owner)) DangleOne(remote.Owner, remote.Dangle & only, remote.DangleStrength, now, runs, remote.DangleStyle);
         // (GPose: actors with their own settings - their dangling as they're set)
-        if(Client.IsGPosing && !Client.IsPvP)
+        if(Client.IsGPosing && !InPvPMatch)
             foreach(var style in gposeStyles.Values)
                 if(style.Owner != 0 && (style.Dangle & only) != 0 && ObjectAlive(style.Owner)) DangleOne(style.Owner, style.Dangle & only, style.DangleStrength, now, runs, style.DangleStyle);
         // (on the NPCs nearby too, as you have it set - and the actors in a cutscene: the nearest few to the camera)
-        if(config.DangleNpcs && !Client.IsPvP && (config.DangleParts & only) != 0) {
+        if(config.DangleNpcs && !InPvPMatch && (config.DangleParts & only) != 0) {
             var cutscene = InCutscene && !Client.IsGPosing;
             foreach(var (npc, _) in DangleNpcsNear(cutscene)) if(!BalloonDangles(npc)) DangleOne(npc, config.DangleParts & only, DangleStrengths(config), now, runs, config.DangleStyle, cutscene);
         }

@@ -281,7 +281,7 @@ public sealed partial class Plugin {
 
     private void UpdateKiss() {
         DrawKissWindow();
-        if(Objects.LocalPlayer is not { } self || !config.Enabled || Client.IsPvP) {
+        if(Objects.LocalPlayer is not { } self || !config.Enabled || InPvPMatch) {
             kissMine = null;
             if(kissNow.Length > 0) kissNow = Array.Empty<(nint, nint, int, Vector2, int)>();
             return;

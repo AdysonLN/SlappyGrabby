@@ -70,7 +70,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>In a duty or PvP: nobody moves you there - no following, no leash holding your keys, no /follow, no hops.</summary>
-    private static bool NoFollowHere => InDuty || Client.IsPvP;
+    private static bool NoFollowHere => InDuty;   // (a PvP match is a duty - the PvP lobby, the Wolves' Den, isn't)
+
+    /// <summary>In a PvP match - a duty. Not the PvP areas outside one (the Wolves' Den): the game calls those PvP too.</summary>
+    private static bool InPvPMatch => Client.IsPvP && InDuty;
 
     private static bool InDuty =>
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty] ||
@@ -114,7 +117,7 @@ public sealed partial class Plugin {
         KissKeyPress(kissKey);
         var held = config.Enabled && renderHook != null && renderHook.IsEnabled && CapturingKey == 0 &&
             Client.IsLoggedIn && (grabOn || group || kissKey) && !(SelfLalafell && kissKey) &&
-            !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !Client.IsPvP &&   // never in combat / PvP
+            !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
             (config.InGpose || !Client.IsGPosing) && (config.InDuty || !InDuty || InCutscene);
         // (the kiss key held - or, kissing on, the group key: the mouse is the lips'; the grab key still grabs)
         {

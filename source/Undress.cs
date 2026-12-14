@@ -37,7 +37,7 @@ public sealed partial class Plugin {
         var down = config.UndressKey != 0 && CapturingKey == 0 && ComboDown(config.UndressKey);
         var pressed = down && !undressKeyWas;
         undressKeyWas = down;
-        if(!pressed || !config.Enabled || Client.IsPvP || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
+        if(!pressed || !config.Enabled || InPvPMatch || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
         if(Objects.LocalPlayer is not { } self) return;
         // the hand placed last
         HandHold? last = null;
@@ -245,7 +245,7 @@ public sealed partial class Plugin {
         remote.UndressCount = count;   // (the first heard: only remembered - what was asked before you met isn't asked now)
         if(!isNew || !(UndressSlotKnown(slot) || slot == UndressRedress) || to.Length == 0 || to != MyIdent()) return;
         if(slot == UndressRedress && dressedState == null && partialSwitches.Count == 0) return;   // (nothing was taken off)
-        if(!config.Enabled || SelfLalafell || Client.IsPvP) return;
+        if(!config.Enabled || SelfLalafell || InPvPMatch) return;
         if((DateTime.UtcNow - remote.UndressAskedAt).TotalSeconds < 1) return;   // (not a stream of them)
         remote.UndressAskedAt = DateTime.UtcNow;
         remote.UndressWanted = slot;
