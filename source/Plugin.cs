@@ -1122,6 +1122,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("sync", UpdateSync);
         Step("hand consent", UpdateHandConsent);
         Step("leash consent", UpdateLeashConsent);
+        Step("balloons off", DespawnFloatedOff);
         Step("lead", () => {
             heldWriting = true;
             try { UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); }

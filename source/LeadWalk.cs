@@ -832,7 +832,8 @@ public sealed partial class Plugin {
         if(done != null)
             foreach(var who in done) {
                 led.Remove(who);
-                if(CloneOf(who) is { Original: not 0 } c) ForgetClone(c);   // (one from a teleport stays, standing)
+                // (a balloon let go of: its copy stays - floating off - and goes when that's over; else it goes now)
+                if(CloneOf(who) is { Original: not 0 } c && !(!c.Pair && BalloonFloatsOff(who))) ForgetClone(c);   // (one from a teleport stays, standing)
             }
     }
 
@@ -1437,6 +1438,17 @@ public sealed partial class Plugin {
         if(partners.Remove(from, out var set)) partners[to] = set;
         // (your leashes on them too - the copy's on the leash now, or the real one again)
         foreach(var line in leashLines) if(line.Actor == from) line.Actor = to;
+    }
+
+    /// <summary>(UI) A balloon NPC that's floated off: its copy gone - and the real one not shown again (it floated away).</summary>
+    private unsafe void DespawnFloatedOff() {
+        while(balloonDespawnAsk.TryDequeue(out var who)) {
+            if(CloneOf(who) is { } c && !c.Pair) {
+                var original = c.Original;
+                ForgetClone(c, true);
+                if(original != 0 && OriginalAlive(c)) { ((GameObjectStruct*)original)->DisableDraw(); balloonGone[original] = 0; }
+            } else balloonGone[who] = 0;
+        }
     }
 
     /// <summary>A copy goes: nothing may keep pointing at it; the real one shows again (if it's still there).</summary>

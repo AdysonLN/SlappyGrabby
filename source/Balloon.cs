@@ -100,8 +100,12 @@ public sealed partial class Plugin {
     // (let go of - the string unclipped, the holder gone: off they float, up and away. A player: till they move, or
     // 40 s; an NPC: 40 s - then gone from your screen)
     private readonly Dictionary<nint, (float Since, Vector3 RealAt, bool Npc)> balloonAway = new();
-    private readonly HashSet<nint> balloonGone = new();   // (NPCs floated off: not drawn any more)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, byte> balloonGone = new();   // (NPCs floated off: not drawn any more)
     private const float BalloonAwayFor = 40f;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<nint> balloonDespawnAsk = new();   // (NPCs floated off: gone - on the UI side)
+
+    /// <summary>(UI, let go of) still up in the air - off it floats.</summary>
+    private bool BalloonFloatsOff(nint actor) => balloons.TryGetValue(actor, out var b) && b.Weight > 0.25f && !OnAnyLeash(actor);
 
     /// <summary>On someone's leash - a balloon's or not (one brought back down: still on it).</summary>
     private bool OnAnyLeash(nint actor) {
@@ -113,14 +117,14 @@ public sealed partial class Plugin {
     private unsafe void ApplyBalloons() {
         if(Client.IsGPosing || !config.Enabled) {
             balloons.Clear(); balloonAway.Clear();
-            foreach(var gone in balloonGone) if(ObjectAlive(gone) && ((GameObjectStruct*)gone)->DrawObject is var shown && shown != null) shown->IsVisible = true;
+            foreach(var gone in balloonGone.Keys) if(ObjectAlive(gone) && ((GameObjectStruct*)gone)->DrawObject is var shown && shown != null) shown->IsVisible = true;
             balloonGone.Clear();
             return;
         }
         // (the NPCs that floated off: kept out of sight - till they're gone from here)
-        if(balloonGone.Count > 0)
-            foreach(var gone in new List<nint>(balloonGone)) {
-                if(!ObjectAlive(gone)) { balloonGone.Remove(gone); continue; }
+        if(!balloonGone.IsEmpty)
+            foreach(var gone in balloonGone.Keys) {
+                if(!ObjectAlive(gone)) { balloonGone.TryRemove(gone, out _); continue; }
                 if(((GameObjectStruct*)gone)->DrawObject is var hidden && hidden != null && hidden->IsVisible) hidden->IsVisible = false;
             }
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
@@ -163,7 +167,7 @@ public sealed partial class Plugin {
                 var timeUp = now - aw.Since > BalloonAwayFor;
                 var moved = !aw.Npc && Vector3.Distance(standAt, aw.RealAt) > 0.3f;   // (a player who walks off: back to where they really are)
                 if(timeUp || moved) {
-                    if(aw.Npc && timeUp) balloonGone.Add(actor);   // (an NPC: gone)
+                    if(aw.Npc && timeUp) balloonDespawnAsk.Enqueue(actor);   // (an NPC: gone - its copy, the real one with it)
                     balloons.Remove(actor); balloonAway.Remove(actor);
                     continue;
                 }
