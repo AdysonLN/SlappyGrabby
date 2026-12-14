@@ -49,6 +49,7 @@ public sealed partial class Plugin {
 
     internal void SequenceStart() {
         if(SequenceOn) SequenceStop();
+        CountClimax();   // (the big heart's climax - yours, or a pair's press: one for the stats)
         if(TimelinePausedNow) TimelinePause(false);
         seqBase = SequenceBase();
         seqAt = clock.Elapsed.TotalSeconds;

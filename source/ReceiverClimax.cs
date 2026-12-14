@@ -30,7 +30,6 @@ public sealed partial class Plugin {
     internal bool ReceiverClimaxStart() {
         if(SelfLalafell || SelfActor() is null) return false;
         receiverClimaxAsked = true;
-        CountClimax();
         return true;
     }
 

@@ -100,7 +100,7 @@ public sealed partial class Plugin {
                 if(heartDragged) Save();
                 else if(idle) { }   // (nothing going: greyed - its buttons only)
                 else if(inDps) { if(!playing && !cooling) { SequenceStart(); climaxSyncCount++; } }
-                else ClimaxStart();
+                else if(!ClimaxOn) { ClimaxStart(); if(ClimaxOn) CountClimax(); }   // (the big heart: a climax for the stats)
                 heartDragged = false;
             }
             // (the wheel over it: the DPS speed)

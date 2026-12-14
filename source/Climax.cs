@@ -360,7 +360,6 @@ public sealed partial class Plugin {
     internal void ClimaxStart(bool inside = false) {
         if(ClimaxOn || SelfLalafell || !MeHasPenis) return;   // (no penis on: nothing to shoot)
         Count(ref config.StatCame);
-        CountClimax();
         cumSource = 0;
         climaxInside = inside;
         climaxStartCount++;
