@@ -1668,7 +1668,8 @@ public sealed partial class Plugin {
                 if(i == info.Hara) { s.PureDelta[i] = lean; s.PureAt[i] = startAt; }
                 else if(info.Chain[parent]) {
                     var own = info.Data[i];
-                    var poseTurn = info.Spine[i] && own >= 0 && own < data0.Length && own < data1.Length ? Quaternion.Slerp(data0[own], data1[own], t) : Quaternion.Identity;
+                    // (a spine joint the pose leaves to the game - NaN: as it stands, not bent)
+                    var poseTurn = info.Spine[i] && own >= 0 && own < data0.Length && own < data1.Length && !float.IsNaN(data0[own].W) && !float.IsNaN(data1[own].W) ? Quaternion.Slerp(data0[own], data1[own], t) : Quaternion.Identity;
                     s.PureDelta[i] = Quaternion.Normalize(s.PureDelta[parent] * poseTurn);
                     var along = Vector3.Transform(startAt - ToVector(s.Starts[parent].Translation), Quaternion.Inverse(s.StartTurn[parent]));
                     s.PureAt[i] = s.PureAt[parent] + Vector3.Transform(along, Quaternion.Normalize(s.PureDelta[parent] * s.Rest[parent]));
