@@ -464,7 +464,7 @@ public sealed partial class Plugin {
             }
             if(!kissLast.TryGetValue(who, out var to)) continue;
             kissPosed = false;
-            KissPose(who, to.Target, to.Vertex, SmoothStep(Math.Clamp(kissWeight[who], 0f, 1f)), to.Shown, (to.Sounds & 16) == 0);
+            KissPose(who, to.Target, to.Vertex, SmoothStep(Math.Clamp(kissWeight[who], 0f, 1f)), to.Shown, (to.Sounds & 16) == 0 && !GposeNoCrouch);
             // heard: once, as the lips come off (a kiss that landed)
             kissSound.TryGetValue(who, out var heard);
             if(kissSeen.Contains(who)) {
@@ -802,8 +802,12 @@ public sealed partial class Plugin {
 
     /// <summary>Their legs take part in a kiss on their lips: their own setting - yours for yourself, a pair's as sent;
     /// anyone else (an NPC): as you have it.</summary>
-    private bool KissCrouchOf(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? config.KissCrouch : RemoteFor(actor) is { } remote ? remote.KissCrouch : config.KissCrouch;
+    private bool KissCrouchOf(nint actor) => !GposeNoCrouch && (
+        SelfActor() is { } me && me.Address == actor ? config.KissCrouch : RemoteFor(actor) is { } remote ? remote.KissCrouch : config.KissCrouch);
+
+    /// <summary>(The GPose window's Grab & Kiss) the legs take them down to reach - off: nobody crouches or kneels there.</summary>
+    internal bool gposeCrouch = true;
+    private bool GposeNoCrouch => !gposeCrouch && Client.IsGPosing;
 
     private unsafe bool KissSideOf(nint actor, out KissSide b, out float size, out Vector3 rootAt, out bool upright) {
         b = default; size = 0f; rootAt = default; upright = false;

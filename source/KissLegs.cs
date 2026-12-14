@@ -348,6 +348,11 @@ public sealed partial class Plugin {
                 kissing = false; stance.Held = false; stance.KissedFrame = -100;
             }
         }
+        // (GPose, Crouch to reach off: no legs for it - anyone down gets back up; down by hand, the crouch key: left be)
+        if(GposeNoCrouch && CrouchLevelOf(actor) <= 0.001f) {
+            if(stance == null) return kissing;
+            kissing = false; stance.Held = false; stance.KissedFrame = -100;
+        }
         int hara = BoneIndex(body, pose, "n_hara"), back1 = BoneIndex(body, pose, "j_sebo_b"), back2 = BoneIndex(body, pose, "j_sebo_c"),
             neck = BoneIndex(body, pose, "j_kubi"), head = BoneIndex(body, pose, "j_kao");
         Span<int> thigh = stackalloc int[2], knee = stackalloc int[2], ankle = stackalloc int[2], toe = stackalloc int[2];
@@ -645,7 +650,7 @@ public sealed partial class Plugin {
         if(pose->Skeleton == null || carryPosed.Contains(actor) || carryCarriers.Contains(actor)) return;
         // (whether they crouch and kneel to a grab: each one's own setting - yours here, a pair's as they sent it)
         var crouches = SelfActor() is { } me && me.Address == actor ? config.GrabCrouchOn : RemoteFor(actor)?.GrabCrouch ?? false;
-        if(CrouchLevelOf(actor) > 0.001f || Seated(actor)) crouches = false;   // (down by hand - the crouch key: the legs are where the wheel has them, nothing worked out for a grab)
+        if(CrouchLevelOf(actor) > 0.001f || Seated(actor) || GposeNoCrouch) crouches = false;   // (down by hand - the crouch key: the legs are where the wheel has them, nothing worked out for a grab)
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));
         var neck = BoneIndex(body, pose, "j_kubi");
         if(count <= 0 || count > 4096 || neck < 0 || neck >= count || !Read(pose, neck, out var neckAt, out _)) return;

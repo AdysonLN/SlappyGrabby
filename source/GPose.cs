@@ -267,6 +267,8 @@ public sealed partial class Plugin {
                 if(locked) plugin.handLock = true; else plugin.UnlockGrabs();
             }
             if(plugin.config.HandLockKey != 0) { ImGui.SameLine(); ImGui.TextDisabled($"({ComboLabel(plugin.config.HandLockKey)})"); }
+            // (GPose only: the legs take them down to a grab or a kiss - off, anyone down gets back up)
+            ImGui.Checkbox("Crouch to reach##gposecrouch", ref plugin.gposeCrouch);
             // letting go: each hand, the kiss, or all of it
             var hands = plugin.hands;
             if(ImGui.Button("Let go: left hand##gposeletl") && hands[0] != null) hands[0]!.Releasing = true;
