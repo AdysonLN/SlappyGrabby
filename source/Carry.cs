@@ -1068,6 +1068,8 @@ public sealed partial class Plugin {
     private readonly HashSet<nint> carryCarriers = new();   // (posed as a carrier already this frame: their arms hold the first one they carry)
 
     private readonly Dictionary<nint, int> carryFirstKinds = new();   // (how each carrier carries the first one - the one their pose is for)
+    private readonly HashSet<nint> carryTwoArmed = new();
+    private readonly Dictionary<nint, int> carryArmsUsed = new();
     private readonly HashSet<nint> carryBothArms = new();             // (one under each arm: the second arm's taken too)
 
     /// <summary>One arm of a body, shoulder to fingertips (by bone).</summary>
@@ -1107,12 +1109,23 @@ public sealed partial class Plugin {
         carryCarriers.Clear();
         carryFirstKinds.Clear();
         carryBothArms.Clear();
+        // (carrying with both arms - one on or under each: stood straight, not leant to whichever came first)
+        carryTwoArmed.Clear();
+        carryArmsUsed.Clear();
+        foreach(var c in pairs) {
+            var side = CarryArmSide(c.Kind);
+            if(c.Drag || c.Weight <= 0.001f || side < 0) continue;
+            carryArmsUsed.TryGetValue(c.Carrier, out var used);
+            carryArmsUsed[c.Carrier] = used | (1 << side);
+            if((used | (1 << side)) == 3) carryTwoArmed.Add(c.Carrier);
+        }
         foreach(var c in pairs) {
             if(c.Weight <= 0.001f || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried) continue;
             if(!Root(c.Carrier, out var kAt, out var kTurn, out var kScale) || !Root(c.Carried, out var cAt, out var cTurn, out var cScale)) continue;
             if(Vector3.Distance(kAt, cAt) > 15f) continue;   // (never drawn stretched far off their own spot)
-            var same = CarryData.Poses[c.Kind][0];
-            var tall = CarryData.Poses[c.Kind][1];
+            var poses = carryTwoArmed.Contains(c.Carrier) ? CarryData.Straight : CarryData.Poses;
+            var same = poses[c.Kind][0];
+            var tall = poses[c.Kind][1];
             var t = c.T;
             Vector3 hipsWorld;
             Quaternion turnWorld;

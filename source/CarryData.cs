@@ -19,7 +19,8 @@ internal static class CarryData {
         public float HipsHigh;             // (dragged: how high the carried one's hips are off the floor, metres at their size 1...
         public string SeatJoint = string.Empty;   // (sat on the carrier's arm: the carrier's joint the hips are placed by...
         public Vector3 SeatAt;                    // ...and the hips from it, in that joint's own turned axes, metres at carrier size 1 - the rider's own build grown in as on the shoulders)
-        public Vector3 Grip;               // ...and from those hips to where their hand grips the carrier's ankle - carrier axes, metres at the carried one's size 1)
+        public Vector3 Grip;
+        public Pose Copy() => (Pose)MemberwiseClone();               // ...and from those hips to where their hand grips the carrier's ankle - carrier axes, metres at the carried one's size 1)
         public string[] HoldJoint = System.Array.Empty<string>();   // (the carried one's joint each of the carrier's hands holds by - left, right; "": that hand holds nothing...
         public Vector3[] HoldAt = System.Array.Empty<Vector3>();       // ...and each palm from it, in that joint's own turned axes, metres at the carried one's size 1)
         public string[] RestJoint = System.Array.Empty<string>();   // (the carrier's joint each of the carried one's hands rests by - left, right; "": that hand rests on nothing...
@@ -217,6 +218,27 @@ new Pose {
                 CarrierFingers = new Quaternion[]?[] { new Quaternion[] { new(-0.0142f, -0.1100f, -0.3580f, 0.9271f), new(0.0746f, -0.0821f, -0.9381f, 0.3280f), new(0.0746f, -0.0821f, -0.9381f, 0.3280f), new(0.0315f, 0.0033f, -0.4631f, 0.8857f), new(0.0179f, 0.0261f, -0.9747f, 0.2211f), new(0.0179f, 0.0261f, -0.9747f, 0.2211f), new(0.0079f, 0.0737f, -0.5602f, 0.8250f), new(-0.0536f, 0.0512f, -0.9955f, 0.0591f), new(-0.0536f, 0.0512f, -0.9955f, 0.0591f), new(-0.0012f, 0.1254f, -0.5591f, 0.8196f), new(-0.0999f, 0.0758f, -0.9903f, 0.0597f), new(-0.0999f, 0.0758f, -0.9903f, 0.0597f), new(0.1071f, 0.0355f, 0.0844f, 0.9900f), new(0.2170f, 0.0760f, 0.0843f, 0.9696f) }, null } };
 
     internal static readonly Pose[][] Poses = WithMirrored();
+
+    /// <summary>The same, the carrier stood straight - no lean at the hips, the spine as animated: one on each arm, the
+    /// first one's lean to one side would tip the carrier toward it.</summary>
+    internal static readonly Pose[][] Straight = Straightened();
+
+    private static Pose[][] Straightened() {
+        var all = new Pose[Poses.Length][];
+        for(var k = 0; k < Poses.Length; k++) {
+            all[k] = new Pose[Poses[k].Length];
+            for(var i = 0; i < Poses[k].Length; i++) {
+                var p = Poses[k][i].Copy();
+                p.CarrierHips = Quaternion.Identity;
+                var body = (Quaternion[])p.Carrier.Clone();
+                for(var b = 0; b < body.Length && b < Bones.Length; b++)
+                    if(Bones[b] is "n_hara" or "j_kosi" or "j_sebo_a" or "j_sebo_b" or "j_sebo_c" or "j_kubi" or "j_kao") body[b] = Quaternion.Identity;
+                p.Carrier = body;
+                all[k][i] = p;
+            }
+        }
+        return all;
+    }
 
     private static Pose[][] WithMirrored() {
         var all = new Pose[Solved.Length + 3][];
