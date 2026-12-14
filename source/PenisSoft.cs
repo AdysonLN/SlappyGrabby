@@ -133,7 +133,7 @@ public sealed partial class Plugin {
         // (a hole's DPS - mouth, anus, pussy - starting with theirs, or lining up for one: hard at once, as it'll be
         // lined up and go in by its hard shape. A hand's starts as it is)
         var inHoleNow = new HashSet<nint>();
-        foreach(var (from, _, which, _) in dpsNow) if(!DpsHand(which)) inHoleNow.Add(from);
+        foreach(var (from, on, which, _) in dpsNow) if(!DpsHand(which) && !OralLicked(from, on, which)) inHoleNow.Add(from);   // (licked: no shaft there)
         foreach(var a in inHoleNow) if(!softInHoleWas.Contains(a)) softSnapHard.Enqueue(a);
         softInHoleWas.Clear(); softInHoleWas.UnionWith(inHoleNow);
         while(softSnapHard.TryDequeue(out var snap)) {
