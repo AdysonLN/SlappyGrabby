@@ -341,7 +341,9 @@ public sealed partial class Plugin {
         // (the skin to land on: read ahead of time - your copy's, and yours while you stroke - so the first shot can stick)
         var stroking = StrokingYourself();
         if(testClone != 0) RequestSkin(testClone);
-        if(stroking || ClimaxOn) RequestSkin(self.Address);
+        // (yours kept read - looked at twice a second, read again only when what's worn changes: a penis put on or taken
+        // off shows at once, not at the next DPS)
+        if(config.DpsOn || stroking || ClimaxOn) RequestSkin(self.Address);
         if(tipDripAt > 0 || (stringSpot == 2 && stringActor == 0)) DpsLearnTip(self.Address);   // (the drip off the tip: where its skin ends)
         if(remoteTipDripAt > 0 && remoteTipDripWho != 0) DpsLearnTip(remoteTipDripWho);   // (a pair's, to come: theirs)
         else if(stringSpot == 2 && stringActor != 0) DpsLearnTip(stringActor);
