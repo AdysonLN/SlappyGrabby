@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // A hole used long enough (Cum settings: Drips after) starts to drip - and, pulled out of, a thick rope of it stretches
 // from the opening to the tip of what was in it: sagging, thinning in the middle as it's drawn out, until it snaps a
 // little way off - each half hanging from its end a moment and drawn back; what's at the opening drips on as a stringy
-// drip. A mess round the opening and round the tip as it comes out. Your own holes; on your screen.
+// drip. A mess round the opening and round the tip as it comes out. Your own holes - the drips sent: pairs see them too.
 public sealed partial class Plugin {
     private static readonly nint PullRopeSlot = 38;
     private const int PullPoints = 9;
@@ -40,6 +40,7 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(pullLastAt > 0 ? now - pullLastAt : 0, 0, 0.05);
         pullLastAt = now;
+        PlayRemoteHoleDrips();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { pullHole = -1; return; }
         var me = self.Address;
         // which of your holes something's in now - and whose: paired in a DPS, and its tip past the opening (paired isn't
@@ -73,10 +74,37 @@ public sealed partial class Plugin {
             // (full: dripping - in use, and a while after)
             if(HoleFull(h) && now - holeLastIn[h] < 20 && now >= holeNextDrip[h] && !DripTestBusy && !StringDripOn && pullHole != h) {
                 DripTestStart(h);
+                HoleDripSent(h, false);
                 holeNextDrip[h] = now + 4 + pullRandom.NextDouble() * 4;
             }
         }
         if(pullHole >= 0) StepPullRope(me, now, dt);
+    }
+
+    // (your hole dripping - sent: pairs show it on you, puddle and all)
+    private int holeDripCount, holeDripHole;
+    private bool holeDripStringy;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Who, int Hole, bool Stringy)> remoteHoleDrips = new();
+
+    private void HoleDripSent(int hole, bool stringy) { holeDripCount++; holeDripHole = hole; holeDripStringy = stringy; }
+
+    private string HoleDripState() => holeDripCount == 0 || SelfLalafell ? string.Empty :
+        $",\"hd\":[{holeDripCount},{holeDripHole},{(holeDripStringy ? 1 : 0)}]";
+
+    private void ReceiveHoleDrip(RemotePlayer remote, System.Text.Json.JsonElement d) {
+        if(d.TryGetProperty("hd", out var hd) && hd.ValueKind == System.Text.Json.JsonValueKind.Array && hd.GetArrayLength() == 3 &&
+           hd[0].TryGetInt32(out var count) && hd[1].TryGetInt32(out var hole) && hd[2].TryGetInt32(out var stringy)) {
+            if(remote.HoleDrips >= 0 && count > remote.HoleDrips && remote.Owner != 0) remoteHoleDrips.Enqueue((remote.Owner, Math.Clamp(hole, 0, 1), stringy != 0));
+            remote.HoleDrips = count;
+        } else if(remote.HoleDrips < 0) remote.HoleDrips = 0;
+    }
+
+    /// <summary>(The bone update) a pair's hole dripping: shown on them here.</summary>
+    private void PlayRemoteHoleDrips() {
+        while(remoteHoleDrips.TryDequeue(out var d)) {
+            if(!config.Enabled || !ObjectAlive(d.Who) || DrawnLalafell(d.Who) || DpsHoleFor(d.Who, d.Hole) is not { Set: true }) continue;
+            if(d.Stringy) StringDripFor(d.Who, d.Hole); else DripStartFor(d.Who, d.Hole);
+        }
     }
 
     private void StartPullRope(nint me, int hole, nint giver, double now) {
@@ -167,7 +195,7 @@ public sealed partial class Plugin {
         // (each half fading: the opening's quickly - it drips on as a stringy drip - the tip's after hanging a while)
         var holeFade = pullBroken ? 1f - (float)Math.Clamp((now - pullBrokeAt) / 1.4, 0, 1) : 1f;
         var tipFade = pullBroken ? 1f - (float)Math.Clamp((now - pullBrokeAt - 2.5) / 1.5, 0, 1) : 1f;
-        if(pullBroken && holeFade <= 0f && !StringDripOn) StringDripStart(pullHole);
+        if(pullBroken && holeFade <= 0f && !StringDripOn) { StringDripStart(pullHole); HoleDripSent(pullHole, true); }
         if(pullBroken && holeFade <= 0f && tipFade <= 0f) { pullHole = -1; return; }
         DrawPullRope(me, mouth, holeFade, tipFade);
     }

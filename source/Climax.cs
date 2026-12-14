@@ -298,11 +298,12 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> climaxAsked = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
-    private string ClimaxSyncState() => FloodSyncState() + (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
+    private string ClimaxSyncState() => FloodSyncState() + HoleDripState() + (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
         (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]");
 
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         ReceiveFloodSync(remote, d);
+        ReceiveHoleDrip(remote, d);
         var count = d.TryGetProperty("cx", out var cx) && cx.TryGetInt32(out var n) ? n : 0;
         if(remote.ClimaxCount >= 0 && count > remote.ClimaxCount) climaxAsked.Enqueue(remote);
         remote.ClimaxCount = count;

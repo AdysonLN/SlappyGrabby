@@ -47,6 +47,7 @@ public sealed partial class Plugin {
 
     /// <summary>The button: a few drips out of the spot, one after another.</summary>
     internal void DripTestStart(int spot) {
+        dripActor = 0;
         dripSpot = Math.Clamp(spot, 0, 1);
         dripStarts = 3;
         dripNextStart = clock.Elapsed.TotalSeconds;
@@ -60,6 +61,18 @@ public sealed partial class Plugin {
         dripUntil = 0;
     }
 
+    private nint dripActor;   // (whose hole: 0 yours - else a pair's, shown here as they drip)
+
+    /// <summary>A pair's hole dripping: shown on theirs (yours going: not - yours first).</summary>
+    private void DripStartFor(nint actor, int spot) {
+        if(actor == 0 || DripTestBusy) return;
+        dripActor = actor;
+        dripSpot = Math.Clamp(spot, 0, 1);
+        dripStarts = 3;
+        dripNextStart = clock.Elapsed.TotalSeconds;
+        dripUntil = clock.Elapsed.TotalSeconds + 15;
+    }
+
     internal bool DripTestBusy => dripLoop || dripStarts > 0 || Array.Exists(dripSets, s => s.Stage != DripStage.Idle);
 
     /// <summary>(The bone update, after the DPS) the drips moved on a frame and put on the stand-in's bones.</summary>
@@ -69,16 +82,18 @@ public sealed partial class Plugin {
         dripLastAt = now;
         if(dripLoop) dripUntil = now + 10;
         if(now > dripUntil && !DripTestBusy) return;
-        if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { DripTestStop(); return; }
-        WantLeashActor(self.Address, DripSlot, DripLook);
-        var actor = LeashActorOf(self.Address, DripSlot);
+        if(!config.Enabled || SelfActor() is not { } self) { DripTestStop(); return; }
+        var who = dripActor != 0 ? dripActor : self.Address;
+        if(dripActor != 0 ? !ObjectAlive(who) || DrawnLalafell(who) : SelfLalafell) { DripTestStop(); return; }
+        WantLeashActor(who, DripSlot, dripActor != 0 ? LookKey(DripType, "silver", CumStyleOf(who).Color) : DripLook);   // (theirs: their colour)
+        var actor = LeashActorOf(who, DripSlot);
         if(actor == 0) return;
         var pose = MinionPose(actor, out var skeleton);
         if(pose == null || skeleton == null) return;
-        if(!Root(self.Address, out var rootAt, out var bodyTurn, out var bodyScale)) return;
+        if(!Root(who, out var rootAt, out var bodyTurn, out var bodyScale)) return;
         var size = Math.Clamp(MathF.Max(bodyScale.Y, 0.3f), 0.3f, 3f);
         // the spot: where it opens, which way is out
-        if(MyHole(dripSpot) is not { Set: true } hole || !DpsHoleWorld(self.Address, dripSpot, hole, out var opening, out var way)) return;
+        if((dripActor != 0 ? DpsHoleFor(who, dripSpot) : MyHole(dripSpot)) is not { Set: true } hole || !DpsHoleWorld(who, dripSpot, hole, out var opening, out var way)) return;
         var outward = SafeNormal(-way, -Vector3.UnitY);
         var mouth = opening + outward * 0.004f * size;
         var tucked = opening - outward * 0.01f * size;
@@ -93,7 +108,7 @@ public sealed partial class Plugin {
             if(!go) continue;
             s.Stage = DripStage.Out;
             s.At = now;
-            s.Size = (0.8f + (float)dripRandom.NextDouble() * 0.5f) * Math.Clamp(config.CumThickness, 0.4f, 2.5f);
+            s.Size = (0.8f + (float)dripRandom.NextDouble() * 0.5f) * Math.Clamp(CumStyleOf(who).Thickness, 0.4f, 2.5f);
             s.Most = (0.035f + (float)dripRandom.NextDouble() * 0.035f) * size * s.Size;
             s.Length = 0;
             s.Width = 1f;
@@ -125,7 +140,7 @@ public sealed partial class Plugin {
                         s.Stage = DripStage.Snap; s.At = now;
                         s.Drop = s.Tail;
                         s.DropSpeed = s.TailSpeed * 0.5f;
-                        s.Floor = CumFloor(s.Drop, self.Address);
+                        s.Floor = CumFloor(s.Drop, who);
                     }
                     break;
                 }
@@ -219,7 +234,7 @@ public sealed partial class Plugin {
         s.Drop += s.DropSpeed * dt;
         if(s.Drop.Y > s.Floor + 0.001f) return;
         s.Puddle = new Vector3(s.Drop.X, s.Floor + 0.0015f, s.Drop.Z);
-        DripIntoPool(dripSpot, new Vector3(s.Drop.X, s.Floor + 0.0012f, s.Drop.Z), 0.3f * s.Size);   // (into the puddle under you)
+        DripIntoPool(dripSpot + (dripActor != 0 ? 10 : 0), new Vector3(s.Drop.X, s.Floor + 0.0012f, s.Drop.Z), 0.3f * s.Size);   // (into the puddle under you)
         s.PuddleSize = 0.35f * s.Size;
         s.PuddleSink = 0;
         s.Stage = DripStage.Puddle;

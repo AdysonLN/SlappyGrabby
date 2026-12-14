@@ -176,7 +176,7 @@ public sealed partial class Plugin {
         }
         // run dry: the drips after it (the drip test's), then it's done
         var pourDone = t > FloodOpenFor + floodLength;
-        if(pourDone && floodDripped == 0) { if(floodActor == 0) DripTestStart(floodHole); floodDripped = now; }   // (the drips after: yours)
+        if(pourDone && floodDripped == 0) { if(floodActor == 0) { DripTestStart(floodHole); HoleDripSent(floodHole, false); } floodDripped = now; }   // (the drips after: yours)
         if(pourDone && floodPoints.Count == 0 && now - floodDripped > 1.5) {
             KeepFloodPools();
             if(floodPools.Count == 0) { floodHole = -1; return; }

@@ -48,6 +48,7 @@ public sealed partial class Plugin {
         // (its widest as set - cm across, the blob model's own size being a centimetre; growing as fast toward a bigger one)
         var most = CumPuddleMost;
         pool.Wants = MathF.Min(most, 2.4f + 4.2f * (most / DripPoolMost) * MathF.Sqrt(pool.Volume));
+        if(LoggingOn) Log.Debug($"[puddle] {hole}: a drop at {at.X:0.00},{at.Y:0.00},{at.Z:0.00} - {pool.Volume:0.0} in it, {pool.Wants:0.0} cm wide (kept groups {keptGroups.Count})");
     }
 
     /// <summary>Still one of the kept blobs (not cleaned up, not past the most kept).</summary>

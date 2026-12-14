@@ -37,6 +37,8 @@ public sealed partial class Plugin {
     internal double remoteTipDripAt = -1;
     internal void RemoteTipDripAfter(nint actor, double at) { remoteTipDripWho = actor; remoteTipDripAt = at; }
     internal double tipDripAt = -1;   // (after you come, not inside: the tip drips stringy - from then)
+    /// <summary>A pair's hole drips stringy: shown on theirs (yours going: not).</summary>
+    private void StringDripFor(nint actor, int spot) { if(actor != 0 && stringSpot < 0 && stringAsk == -1) { stringActorAsk = actor; stringAsk = Math.Clamp(spot, 0, 1); } }
     internal void StringDripStop() { stringLoop = false; stringAsk = -2; }
 
     /// <summary>(The bone update) the string a frame on and onto its stand-in.</summary>
@@ -173,7 +175,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where the falling end lands: a puddle - kept with the rest if it stays.</summary>
-    private void StringPuddle(Vector3 at, float mass) => DripIntoPool(stringSpot, at, 0.45f + 0.5f * mass);   // (into the puddle under you)
+    private void StringPuddle(Vector3 at, float mass) => DripIntoPool(stringSpot + (stringActor != 0 ? 10 : 0), at, 0.45f + 0.5f * mass);   // (into the puddle under whoever's it is)
 
     /// <summary>The string as two tubes end to end (thick at the bead and the opening, thin where it's drawn out), the
     /// falling piece as a third.</summary>
