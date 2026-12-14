@@ -266,15 +266,28 @@ public sealed partial class Plugin {
                 if(HoldHandLeftFree(actor, side, hold.Actor, otherSide)) continue;
                 var facing = FacingPair(actor, hold.Actor);
                 var kind = HoldKindFor(actor, hold.Actor, facing);
-                Vector3 palm = default, face = default;
-                var met = kind >= 0 && PoseMeet(kind, actor, side, hold.Actor, otherSide, out palm, out face, out _, out _, out _, out _);
-                if(!met) met = facing ? FaceMeet(actor, side, hold.Actor, otherSide, out palm, out face, out _, out _) : HandMeet(actor, side, hold.Actor, otherSide, out palm, out face, out _, out _);
+                Vector3 palm = default;
+                var met = kind >= 0 && PoseMeet(kind, actor, side, hold.Actor, otherSide, out palm, out _, out _, out _, out _, out _);
+                if(!met) met = facing ? FaceMeet(actor, side, hold.Actor, otherSide, out palm, out _, out _, out _) : HandMeet(actor, side, hold.Actor, otherSide, out palm, out _, out _, out _);
                 if(!met) continue;
                 var palmTo = Vector3.Transform(palm - rootAt, toMine) / rootScale;
-                var skinOut = -Vector3.Transform(face, toMine);
-                CarryReach(pose, body, s, info, count, side, palmTo, skinOut, SmoothStep(hold.Weight));
+                // (the arm only - the hand kept turned as the hold has it: turned again onto a facing here, it flipped back and
+                // forth between the two every frame)
+                CarryReach(pose, body, s, info, count, side, palmTo, Vector3.Zero, SmoothStep(hold.Weight));
             }
-            CarryAfterKissNote(actor, pose, body, s, count);
+            // (noted: what the game had stays what the hands noted it as - the arm only moved along by the kiss's bend wasn't
+            // noted by the kiss, and taken as the game's it was posed from its own last pose next frame: it flipped about)
+            if(s.Touched.Count > 0) {
+                foreach(var index in s.Touched) {
+                    if(index < 0 || index >= count) continue;
+                    var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+                    if(bone == null) continue;
+                    var basis = body.Last.TryGetValue(index, out var had) && had.Valid ? had.Base : carryAfterKissWas[index];
+                    body.Last[index] = new Written { Valid = true, Base = basis, Result = *bone };
+                }
+                kissDone.Add(actor);
+                s.Touched.Clear();
+            }
         }
     }
 
