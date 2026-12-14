@@ -153,6 +153,9 @@ public sealed partial class Plugin {
         part.PivotWas = pivot;
         // (past full: the air thinner still - it swings longer and freer)
         var damp = (spec.Damp + LimpHeldDamp * (1f - MathF.Min(strength, 1f))) / MathF.Max(strength, 1f) * style.Damp;
+        // (a back / head drawn to slumped: never less than just enough to settle there - with less it overshot, came back,
+        // overshot, ran into its joint's reach and was thrown about: the head going wild in the springier styles)
+        if(spec.Slump > 0f) damp = MathF.Max(damp, 2f * MathF.Sqrt(spec.Slump * style.Slump));
         var gravity = new Vector3(0, -LimpGravity * style.Gravity, 0);
         var slumped = Vector3.Zero;
         if(spec.Slump > 0f) {
@@ -451,13 +454,17 @@ public sealed partial class Plugin {
             if(!float.IsFinite(swing.W) || !float.IsFinite(swing.X)) continue;
             RotateSubtree(body, pose, b, pivot, Quaternion.Normalize(swing), looseTouched);
             // (a joint the game's animations show the reach of: kept inside it - the weight put where it stopped)
-            if(LooseLimits.TryGetValue(l.Bone, out var limit) && LimitJoint(body, pose, b, count, pivot, limit, looseTouched)) {
+            var limited = LooseLimits.TryGetValue(l.Bone, out var limit) && LimitJoint(body, pose, b, count, pivot, limit, looseTouched);
+            if(LoggingOn && (l.Part & (LooseHead | LooseTorso)) != 0 && actor == (SelfActor()?.Address ?? 0))
+                LooseTrace(k, l, angle, most, limited, run.Parts[k].Speed.Length(), strength, style.Name, now);
+            if(limited) {
                 var tipNow = BoneAt(pose, t, hkaPose.PropagateOrNot.DontPropagate);
                 if(tipNow != null && t2 < 0) {
                     ref var part = ref run.Parts[k];
                     var endWorld = rootAt + Vector3.Transform(ToVector(tipNow->Translation) * rootScale, rootTurn);
                     var end = shortOne ? Vector3.Transform(endWorld - rootAt, Quaternion.Inverse(rootTurn)) : endWorld;
-                    part.Speed = (end - part.At) / dt * 0.2f + part.Speed * 0.3f;
+                    // (a back / head held back by its reach: stopped there - the jump back to it not turned into a swing)
+                    part.Speed = l.Slump > 0f ? part.Speed * 0.3f : (end - part.At) / dt * 0.2f + part.Speed * 0.3f;
                     part.At = end;
                 }
             }
@@ -472,6 +479,18 @@ public sealed partial class Plugin {
         if(looseTouched.Count > 0) MoveHungSkeletons(actor, pose, looseStarts);
         // (a weapon on a limb that moved: along with it)
         if(looseTouched.Count > 0) WeaponsFollow(actor, pose, looseStarts, rootAt, rootTurn, rootScale);
+    }
+
+    // (logging the head and the back: what each frame does to them - a jump called out the frame it happens)
+    private readonly Dictionary<int, (float Angle, double At, double SaidAt)> looseTraces = new();
+    private void LooseTrace(int k, in LooseSpec l, float angle, float most, bool limited, float speed, float strength, string style, double now) {
+        var applied = MathF.Min(angle, most) * 180f / MathF.PI;
+        looseTraces.TryGetValue(k, out var was);
+        var jump = was.At > 0 && now - was.At < 0.2 ? MathF.Abs(applied - was.Angle) : 0f;
+        var say = jump > 12f || now - was.SaidAt > 1.0;
+        if(say) Log.Warning($"[loose] {l.Bone}{(jump > 12f ? $" JUMPED {jump:0} deg in a frame" : "")}: off the animation {angle * 180f / MathF.PI:0} deg (most {most * 180f / MathF.PI:0}, used {applied:0}), " +
+            $"{(limited ? "held back by its joint's reach" : "inside its reach")}, swinging {speed:0.00} m/s, strength {strength:0.00}, slump {l.Slump:0}, style {style}");
+        looseTraces[k] = (applied, now, say ? now : was.SaidAt);
     }
 
     /// <summary>A bone kept inside the reach the game's animations give it: its turn off its rest pose against its parent,
