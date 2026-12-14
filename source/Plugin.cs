@@ -826,6 +826,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(tuningWindow);
         leashWindow = new LeashWindow(this);
         windows.AddWindow(leashWindow);
+        balloonWindow = new LeashWindow(this, true);
+        windows.AddWindow(balloonWindow);
         carryWindow = new CarryWindow(this);
         windows.AddWindow(carryWindow);
         gposeWindow = new GposeWindow(this);

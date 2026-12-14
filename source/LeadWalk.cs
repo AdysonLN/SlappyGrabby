@@ -190,7 +190,7 @@ public sealed partial class Plugin {
             if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self.Address) holding.Add(h.Actor);
         foreach(var p in parkedHands) if(p != null && p.Actor != self.Address) holding.Add(p.Actor);   // (a hand put aside for a grab: still walking together)
         // (free mode: nobody on a leash is led - they go their own way, as you do)
-        if(!LeashFree) foreach(var line in leashLines) if(!IsCompanion(line.Actor)) holding.Add(LedKey(line.Actor));   // (a minion on the leash goes its own way)
+        foreach(var line in leashLines) if(!FreeFor(line) && !IsCompanion(line.Actor)) holding.Add(LedKey(line.Actor));   // (a minion on the leash goes its own way)
         // (the pair you carry: at your feet, wherever you go - Carry.cs)
         CarryLed(holding);
         // a synced pair: led by you only while you lead (whoever pressed a movement key last - LeadSwap.cs) - following
@@ -291,8 +291,9 @@ public sealed partial class Plugin {
                 var yawNow = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
                 var sideWay = Vector3.Transform(Vector3.UnitX, yawNow);   // (your left)
                 int spotSide = leashLine?.Side ?? 1, spotSlot = leashLine?.Slot ?? 0;
-                var wantWay = LeashSpotWay(self.Rotation, spotSide, spotSlot);
-                var spotDistance = LeashSpot(spotSide, spotSlot).Distance * LeashBodyScaleKnown(who) * Math.Clamp(leashLine?.Length ?? 1, 0.3f, 1f);   // (smaller ones: a shorter leash, closer - free mode's goes shorter than a follow mode's does)
+                var isBalloon = leashLine is { Balloon: true };
+                var wantWay = LeashSpotWay(self.Rotation, spotSide, spotSlot, isBalloon);
+                var spotDistance = LeashSpot(spotSide, spotSlot, isBalloon).Distance * LeashBodyScaleKnown(who) * Math.Clamp(leashLine?.Length ?? 1, 0.3f, 1f);   // (smaller ones: a shorter leash, closer - free mode's goes shorter than a follow mode's does)
                 var off = Horizontal(l.At - at);
                 var reach = off.Length();
                 // pulled: once you're past the leash's length - and it stays that way while you keep going (only once you
@@ -315,10 +316,10 @@ public sealed partial class Plugin {
                     var spotAt = at + wantWay * spotDistance;
                     l.At = Vector3.Lerp(l.At, new Vector3(spotAt.X, l.At.Y, spotAt.Z), 1 - MathF.Exp(-dt * 6));
                     walked = moving;
-                } else if(LeashFree) {
+                } else if(FreeFor(leashLine)) {
                     // (free mode: nobody's led - whoever's still here from a follow mode stays put till let go)
                     l.LeashPulled = false;
-                } else if(LeashFront) {
+                } else if(FrontFor(leashLine)) {
                     // walked in front of you: as you walk they're kept out ahead on their spot (walking toward them walks
                     // them on); standing, they stand where they are
                     if(moving) {

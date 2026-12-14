@@ -51,6 +51,18 @@ public sealed partial class Plugin {
         Chat.Print(anyUp ? "[Slappy & Grabby] balloon: everyone on your leash comes back down." : "[Slappy & Grabby] balloon: everyone on your leash floats above your hand.");
     }
 
+    private bool leashCarryBalloon;   // (the leash in your hand is a balloon's string: whoever it's clipped on floats)
+
+    /// <summary>(The balloons window's + Add Balloon) your target made a balloon - none: a balloon's string in your hand,
+    /// to clip on someone as a leash is.</summary>
+    internal void BalloonAdd() {
+        var self = SelfActor()?.Address ?? 0;
+        if(Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self && LeashLineOf(t.Address) == null) { BalloonCommand(); return; }
+        if(leashCarry || leashLines.Count >= LeashesPerHand * 2) return;
+        ToggleLeash(null);
+        if(leashCarry) { leashCarryBalloon = true; leashCarrySkin = BalloonCord(leashCarrySkin); Chat.Print("[Slappy & Grabby] a balloon's string in hand - clip it on someone (as a leash) and up they go."); }
+    }
+
     /// <summary>A leash's look made a balloon's string: the retractable, in the same colours.</summary>
     private static string BalloonCord(string key) {
         if(TypePart(key) == "retract") return key;
@@ -85,8 +97,32 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update, first of all) the balloons drawn where they float: the whole body moved and turned -
     /// only as it's drawn - before anything else is posed on it, so the leash, hands, the rest go where it's drawn.</summary>
+    // (let go of - the string unclipped, the holder gone: off they float, up and away. A player: till they move, or
+    // 40 s; an NPC: 40 s - then gone from your screen)
+    private readonly Dictionary<nint, (float Since, Vector3 RealAt, bool Npc)> balloonAway = new();
+    private readonly HashSet<nint> balloonGone = new();   // (NPCs floated off: not drawn any more)
+    private const float BalloonAwayFor = 40f;
+
+    /// <summary>On someone's leash - a balloon's or not (one brought back down: still on it).</summary>
+    private bool OnAnyLeash(nint actor) {
+        foreach(var line in leashLines) if(line.Actor == actor) return true;
+        foreach(var remote in remotes.Values) foreach(var line in remote.LeashLines) if(line.Actor == actor) return true;
+        return false;
+    }
+
     private unsafe void ApplyBalloons() {
-        if(Client.IsGPosing || !config.Enabled) { balloons.Clear(); return; }
+        if(Client.IsGPosing || !config.Enabled) {
+            balloons.Clear(); balloonAway.Clear();
+            foreach(var gone in balloonGone) if(ObjectAlive(gone) && ((GameObjectStruct*)gone)->DrawObject is var shown && shown != null) shown->IsVisible = true;
+            balloonGone.Clear();
+            return;
+        }
+        // (the NPCs that floated off: kept out of sight - till they're gone from here)
+        if(balloonGone.Count > 0)
+            foreach(var gone in new List<nint>(balloonGone)) {
+                if(!ObjectAlive(gone)) { balloonGone.Remove(gone); continue; }
+                if(((GameObjectStruct*)gone)->DrawObject is var hidden && hidden != null && hidden->IsVisible) hidden->IsVisible = false;
+            }
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
         var now = (float)clock.Elapsed.TotalSeconds;
         // (who floats now - and who's still coming back down)
@@ -95,7 +131,7 @@ public sealed partial class Plugin {
         foreach(var f in balloonScratch) if(!floating.Contains(f.Floating)) floating.Add(f.Floating);
         foreach(var key in balloons.Keys) if(!floating.Contains(key)) floating.Add(key);
         foreach(var actor in floating) {
-            if(!ObjectAlive(actor)) { balloons.Remove(actor); continue; }
+            if(!ObjectAlive(actor)) { balloons.Remove(actor); balloonAway.Remove(actor); continue; }
             var pose = Pose(actor, out var skeleton);
             var draw = ((GameObjectStruct*)actor)->DrawObject;
             if(pose == null || skeleton == null || draw == null) continue;
@@ -118,10 +154,35 @@ public sealed partial class Plugin {
             foreach(var f in balloonScratch) if(f.Floating == actor && ObjectAlive(f.Holder)) { holder = f.Holder; side = f.Side; length = f.Length; held = true; break; }
             Vector3 hand = default;
             if(held && !FistPoint(holder, side, out hand, out _)) held = false;
-            b.Weight = Math.Clamp(b.Weight + (held ? dt : -dt) / BalloonEase, 0f, 1f);
-            if(b.Weight <= 0f && !held) { balloons.Remove(actor); continue; }
+            // (off the string altogether - up high still: away it floats; still on a leash (brought down): down it comes)
+            var away = false;
+            if(held) balloonAway.Remove(actor);
+            else if(OnAnyLeash(actor)) balloonAway.Remove(actor);
+            else if(b.Weight > 0.25f || balloonAway.ContainsKey(actor)) {
+                if(!balloonAway.TryGetValue(actor, out var aw)) balloonAway[actor] = aw = (now, standAt, !IsPlayer(actor));
+                var timeUp = now - aw.Since > BalloonAwayFor;
+                var moved = !aw.Npc && Vector3.Distance(standAt, aw.RealAt) > 0.3f;   // (a player who walks off: back to where they really are)
+                if(timeUp || moved) {
+                    if(aw.Npc && timeUp) balloonGone.Add(actor);   // (an NPC: gone)
+                    balloons.Remove(actor); balloonAway.Remove(actor);
+                    continue;
+                }
+                away = true;
+            }
+            b.Weight = Math.Clamp(b.Weight + (held || away ? dt : -dt) / BalloonEase, 0f, 1f);
+            if(b.Weight <= 0f && !held && !away) { balloons.Remove(actor); continue; }
             if(!b.Started) { b.At = standAt + Vector3.UnitY * neckUp; b.Speed = Vector3.Zero; b.Started = true; }
-            if(held) {
+            if(away) {
+                // (nothing holding it: up and away on the breeze, tumbling on)
+                var t = now + b.Phase;
+                var breeze = new Vector3(MathF.Sin(t * 0.7f) + 0.4f * MathF.Sin(t * 1.9f), 0f, MathF.Cos(t * 0.53f) + 0.4f * MathF.Cos(t * 1.7f)) * 1.2f;
+                b.Speed += (Vector3.UnitY * BalloonLift * 0.45f + breeze - b.Speed * BalloonDrag) * dt;
+                b.At += b.Speed * dt;
+                b.Spin += (0.5f * MathF.Sin(t * 0.21f) - b.Spin) * MathF.Min(1f, dt * 0.6f);
+                b.Yaw += b.Spin * dt;
+                b.PitchSpeed += (1.1f * MathF.Sin(t * 0.13f + 1.7f) - b.PitchSpeed) * MathF.Min(1f, dt * 0.5f);
+                b.Pitch += b.PitchSpeed * dt;
+            } else if(held) {
                 var rope = BalloonRope * Math.Clamp(length, 0.5f, 2f) * size;
                 // (it rises, a breeze pushes it about, the air slows it)
                 var t = now + b.Phase;
@@ -155,8 +216,8 @@ public sealed partial class Plugin {
             var roll = 0.6f * MathF.Sin((now + b.Phase) * 0.37f);
             var tumble = Quaternion.CreateFromAxisAngle(Vector3.UnitX, b.Pitch) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll);
             var turn = Quaternion.Normalize(lean * Quaternion.CreateFromAxisAngle(Vector3.UnitY, b.Yaw) * standTurn * tumble);
-            var root = held ? b.At - Vector3.Transform(Vector3.UnitY * neckUp, turn) : b.LastRoot;
-            if(held) { b.LastRoot = root; b.LastTurn = turn; } else turn = b.LastTurn;
+            var root = held || away ? b.At - Vector3.Transform(Vector3.UnitY * neckUp, turn) : b.LastRoot;
+            if(held || away) { b.LastRoot = root; b.LastTurn = turn; } else turn = b.LastTurn;
             var w = b.Weight * b.Weight * (3f - 2f * b.Weight);
             var at = Vector3.Lerp(standAt, root, w);
             var facing = Quaternion.Slerp(standTurn, turn, w);

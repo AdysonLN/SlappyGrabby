@@ -464,7 +464,7 @@ public sealed partial class Plugin {
         FreeCamOffWhileHoldingHands(holdingHand);
         // (a player on your leash: slow-walking too, like holding a hand - only minions / NPCs on it: you can run)
         var leashing = false;
-        if(!LeashFree) foreach(var line in leashLines) if(ObjectAlive(line.Actor) && IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
+        foreach(var line in leashLines) if(!FreeFor(line) && ObjectAlive(line.Actor) && IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
         // (carrying someone: slow-walking too - and on standard movement, like the one being led; Carry.cs)
         var carrying = CarryingNow;
         carryingStandard = carrying;
