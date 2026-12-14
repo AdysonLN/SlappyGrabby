@@ -250,8 +250,8 @@ public sealed partial class Plugin {
         if(index < 0 || HoldKinds[index].ApartSame <= 0) return 0;
         float small = MathF.Min(myArm, otherArm), big = MathF.Max(myArm, otherArm);
         var t = Math.Clamp((big / MathF.Max(small, 0.01f) - 1) / 0.3f, 0, 1);
-        // (solved with a 0.46 m arm: by the smaller one's)
-        return (HoldKinds[index].ApartSame + (HoldKinds[index].ApartTall - HoldKinds[index].ApartSame) * t) * small / 0.4604f;
+        // (solved with a 0.46 m arm: by the smaller one's - the further ways, by the taller one's, the one holding)
+        return (HoldKinds[index].ApartSame + (HoldKinds[index].ApartTall - HoldKinds[index].ApartSame) * t) * (HoldKinds[index].Exact ? big : small) / 0.4604f;
     }
 
     private readonly Dictionary<int, (string Joint, Quaternion K)[]> holdShapes = new();
