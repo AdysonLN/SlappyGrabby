@@ -8,7 +8,7 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 namespace GrabbySlappy;
 
 // Hard and soft: a shaft firms up as it's touched - each stroke and slap (yours or anyone's hand on it), in someone,
-// stroked - and once hard stays that way a good while (4 to 7 minutes) left alone, then goes soft again, slowly. After
+// stroked; and as its owner's turned on (their holes or mouth used, their hand on someone else) - and once hard stays that way a good while (4 to 7 minutes) left alone, then goes soft again, slowly. After
 // coming it goes soft, and only firms again after 30 to 60 s more of it. /slappy soft, /slappy hard set yours. The
 // balls throb as it shoots (Climax.cs' throbs) and draw in after, back over 3 minutes (or a new zone). Yours is worked
 // out here and sent (how soft it is now): the others show yours as you have it. Someone without the plugin: worked out
@@ -52,6 +52,7 @@ public sealed partial class Plugin {
         }
         softNearby = found.OrderBy(f => f.Item2).Take(16).Select(f => f.Item1).ToArray();
     }
+    private const float ArouseTaking = 0.06f, ArouseGiving = 0.035f;   // (turned on: a hole / the mouth used, a hand on someone - a second's worth)
     private const float FirmByStrokes = 0.1f, FirmBySlaps = 0.7f;   // (how fast it firms: strokes and holding it, slaps - against as first made)
     private const float SoftLoose = 2f;          // (soft: how loose it hangs and swings)
     private const float SoftGap = 0.02f;         // (m: kept this far off the balls and legs)
@@ -175,6 +176,15 @@ public sealed partial class Plugin {
         if(softHands.Count > 16) foreach(var old in softHands.Keys.Where(k => k.Releasing).ToList()) softHands.Remove(old);
         if(softHands.Count > 48) softHands.Clear();
         foreach(var (_, on, _, finger) in handStrokesNow) if(!finger) touches[on] = (touches.TryGetValue(on, out var t) ? t : 0f) + 0.05f * dt * FirmByStrokes;
+        // (turned on: their own holes or mouth in use, or their hand on someone else - it firms up too, a bit slower than touched)
+        void Arouse(nint a, float rate) { if(a != 0) touches[a] = (touches.TryGetValue(a, out var t) ? t : 0f) + rate * dt; }
+        foreach(var (from, on, which, _) in dpsNow) {
+            if(from == on) continue;
+            if(DpsHand(which)) Arouse(on, ArouseGiving);                                       // (their hand on a shaft)
+            else if(OralLicked(from, on, which)) { Arouse(from, ArouseTaking); Arouse(on, ArouseGiving); }   // (licked / licking)
+            else Arouse(on, ArouseTaking);                                                     // (a hole or the mouth in use)
+        }
+        foreach(var (from, on, _, _) in handStrokesNow) if(from != on) Arouse(from, ArouseGiving);   // (stroking, fingering someone)
         List<nint>? gone = null;
         foreach(var (actor, s) in softStates) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor)) { (gone ??= new()).Add(actor); continue; }
