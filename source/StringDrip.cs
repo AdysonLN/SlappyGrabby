@@ -178,7 +178,7 @@ public sealed partial class Plugin {
     /// <summary>The string as two tubes end to end (thick at the bead and the opening, thin where it's drawn out), the
     /// falling piece as a third.</summary>
     private unsafe void DrawString(nint me, Vector3 mouth) {
-        WantLeashActor(me, StringDripSlot, CumStrandLook);
+        WantLeashActor(me, StringDripSlot, CumLookOf(me));   // (whose it is: their colour)
         var actor = LeashActorOf(me, StringDripSlot);
         if(actor == 0) return;
         var pose = MinionPose(actor, out var skeleton);
@@ -196,7 +196,7 @@ public sealed partial class Plugin {
         var toModel = Quaternion.Inverse(root.Rotation);
         var standScale = MathF.Max(root.Scale.Y, 0.01f);
         CameraPosition(out var camera);
-        var thick = Math.Clamp(config.CumThickness, 0.4f, 2.5f);
+        var thick = Math.Clamp(CumStyleOf(me).Thickness, 0.4f, 2.5f);   // (and their thickness)
         // (how thin the middle's drawn: the longer it is, the thinner - never to nothing)
         var drawn = MathF.Max(stringSeg * (StringPoints - 1), 0.001f);
         var thin = Math.Clamp(MathF.Sqrt(0.02f / (drawn + 0.02f)), 0.18f, 1f);

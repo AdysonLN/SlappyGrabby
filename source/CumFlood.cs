@@ -115,7 +115,7 @@ public sealed partial class Plugin {
             floodActor = pendingFloodActor;
             floodAt = now;
             floodExtreme = floodExtremeNext;
-            var amount = Math.Sqrt(Math.Clamp(config.CumAmount, 0.25f, 3f));
+            var amount = Math.Sqrt(Math.Clamp(CumStyleOf(floodActor).Amount, 0.25f, 3f));   // (whose it is: their amount)
             floodLength = floodExtreme ? 3.2 + 1.6 * amount : 1.4 + 0.8 * amount;
             floodPoints.Clear();
             KeepFloodPools();
@@ -148,7 +148,8 @@ public sealed partial class Plugin {
             }
         }
         // let out: a point every so often while it pours - slow, out of the hole and falling
-        var thick = Math.Clamp(config.CumThickness, 0.4f, 2.5f) * (0.85f + 0.15f * Math.Clamp(config.CumAmount, 0.25f, 3f));
+        var floodStyle = CumStyleOf(me);   // (whose it is: their thickness, amount, colour)
+        var thick = Math.Clamp(floodStyle.Thickness, 0.4f, 2.5f) * (0.85f + 0.15f * Math.Clamp(floodStyle.Amount, 0.25f, 3f));
         if(known && flow > 0.06f) {
             if(now - floodLastPoint >= FloodEvery) {
                 floodLastPoint = now;
@@ -257,7 +258,7 @@ public sealed partial class Plugin {
         }
         var anchor = known ? mouth : (Root(me, out var meAt, out _, out _) ? meAt : camera);
         for(var slot = 0; slot < FloodStreamSlots.Length; slot++) {
-            var pose = FloodStandIn(me, FloodStreamSlots[slot], CumStrandLook, anchor, out var standAt, out var toModel, out var standScale);
+            var pose = FloodStandIn(me, FloodStreamSlots[slot], CumLookOf(me), anchor, out var standAt, out var toModel, out var standScale);
             if(pose == null) continue;
             FoldBlobs(pose, 0, standAt, toModel, standScale, anchor);   // (the one cum model: its blobs not used here)
             for(var tube = 0; tube < StrandTubes; tube++) {
@@ -282,7 +283,7 @@ public sealed partial class Plugin {
         }
         // the pools
         var poolAt = floodPools.Count > 0 ? floodPools[0].At : anchor;
-        var poolPose = FloodStandIn(me, FloodPoolSlot, CumShotLook, poolAt, out var pStandAt, out var pToModel, out var pStandScale);
+        var poolPose = FloodStandIn(me, FloodPoolSlot, CumLookOf(me), poolAt, out var pStandAt, out var pToModel, out var pStandScale);
         if(poolPose != null) FoldTubes(poolPose, 0, pStandAt, pToModel, pStandScale, poolAt);   // (its strands not used here)
         if(poolPose != null)
             for(var k = 0; k < ShotPerStandIn; k++) {
