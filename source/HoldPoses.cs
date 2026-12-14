@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
-using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
@@ -235,60 +233,6 @@ public sealed partial class Plugin {
         fingers = SafeNormal(lead ? Pair(same.AFingers, tall.AFingers) : Pair(same.BFingers, tall.BFingers), -Vector3.UnitY);
         shape = HoldShapeOf(kindIndex, entry, lead, mySide, t, kind.Same.Length > 1);
         return true;
-    }
-
-    /// <summary>After a kiss bent either of two holding hands (done after it in the frame - as a carry's hands are):
-    /// each held hand's arm reaches again for where the hold has it, on the other as they are now - the arm only bent
-    /// and swung there, what the game had noted as it was (so nothing's put back wrong next frame).</summary>
-    private unsafe void HoldHandsAfterKiss(HashSet<nint> moved) {
-        if(moved.Count == 0 || SelfActor() is not { } self) return;
-        var sets = new List<(nint Who, HandHold?[] Set)>();
-        if(hands[0] != null || hands[1] != null) sets.Add((self.Address, hands));
-        foreach(var (who, set) in partners) if(set[0] != null || set[1] != null) sets.Add((who, set));
-        foreach(var (actor, set) in sets) {
-            var any = moved.Contains(actor);
-            for(var side = 0; side < 2 && !any; side++) if(set[side] is { } h && moved.Contains(h.Actor)) any = true;
-            if(!any || !ObjectAlive(actor)) continue;
-            var pose = Pose(actor, out _);
-            if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) continue;
-            var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
-            if(count <= 0 || count > 4096) continue;
-            var info = CarrySkeletonOf(pose, count);
-            var body = HandBody(actor);
-            var s = carryScratchCarrier;
-            s.Touched.Clear();
-            if(carryAfterKissWas.Length < count) carryAfterKissWas = new hkQsTransformf[count];
-            for(var i = 0; i < count; i++) { var b = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate); if(b != null) carryAfterKissWas[i] = *b; }
-            var toMine = Quaternion.Inverse(rootTurn);
-            for(var side = 0; side < 2; side++) {
-                if(set[side] is not { Releasing: false } hold || hold.Weight <= 0.001f || ZoneDef.All[hold.Zone].Kind != ZoneKind.Hand || hold.Actor == actor || !ObjectAlive(hold.Actor)) continue;
-                var otherSide = ZoneDef.HandSideOf(hold.Zone);
-                if(HoldHandLeftFree(actor, side, hold.Actor, otherSide)) continue;
-                var facing = FacingPair(actor, hold.Actor);
-                var kind = HoldKindFor(actor, hold.Actor, facing);
-                Vector3 palm = default;
-                var met = kind >= 0 && PoseMeet(kind, actor, side, hold.Actor, otherSide, out palm, out _, out _, out _, out _, out _);
-                if(!met) met = facing ? FaceMeet(actor, side, hold.Actor, otherSide, out palm, out _, out _, out _) : HandMeet(actor, side, hold.Actor, otherSide, out palm, out _, out _, out _);
-                if(!met) continue;
-                var palmTo = Vector3.Transform(palm - rootAt, toMine) / rootScale;
-                // (the arm only - the hand kept turned as the hold has it: turned again onto a facing here, it flipped back and
-                // forth between the two every frame)
-                CarryReach(pose, body, s, info, count, side, palmTo, Vector3.Zero, SmoothStep(hold.Weight));
-            }
-            // (noted: what the game had stays what the hands noted it as - the arm only moved along by the kiss's bend wasn't
-            // noted by the kiss, and taken as the game's it was posed from its own last pose next frame: it flipped about)
-            if(s.Touched.Count > 0) {
-                foreach(var index in s.Touched) {
-                    if(index < 0 || index >= count) continue;
-                    var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-                    if(bone == null) continue;
-                    var basis = body.Last.TryGetValue(index, out var had) && had.Valid ? had.Base : carryAfterKissWas[index];
-                    body.Last[index] = new Written { Valid = true, Base = basis, Result = *bone };
-                }
-                kissDone.Add(actor);
-                s.Touched.Clear();
-            }
-        }
     }
 
     /// <summary>Which of the two holds for it: the smaller one - or, for the further ways, the taller one.</summary>
