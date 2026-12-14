@@ -51,6 +51,9 @@ public sealed partial class Plugin {
     internal bool heartForced;
     internal void HeartToggle() => heartForced = !heartForced;
 
+    /// <summary>GPose, and fluid about - lying anywhere, on anyone, or still flying.</summary>
+    private bool GposeFluid => Client.IsGPosing && (KeptCount > 0 || clock.Elapsed.TotalSeconds < cumShotUntil);
+
     private void DrawClimaxHeart(nint me, bool inDps, bool idle = false) {
         var now = clock.Elapsed.TotalSeconds;
         var scale = UiScale * Math.Clamp(config.HeartScale, 0.5f, 2f);
@@ -125,7 +128,7 @@ public sealed partial class Plugin {
                 draw.AddText(centre + new Vector2(-size.X / 2, heart * 0.5f + 2f * scale), ImGui.GetColorU32(Vector4.One), text);
             }
             // the little ones - out of the heart, each to its corner
-            var dirty = KeptCount > 0 && CumOnMe(me);
+            var dirty = Client.IsGPosing ? GposeFluid : KeptCount > 0 && CumOnMe(me);   // (GPose: any fluid at all - all of it cleaned up)
             var filled = holeFilled[0] || holeFilled[1];
             var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(1, 1) };
             var penis = MeHasPenis;
@@ -182,7 +185,7 @@ public sealed partial class Plugin {
         switch(button) {
             case 0: SoloClimax(me, now); break;
             case 1: OpenDps(true); break;
-            case 2: CleanSelfCum(); cleanSyncCount++; break;
+            case 2: if(Client.IsGPosing) CleanUpCum(); else { CleanSelfCum(); cleanSyncCount++; } break;   // (GPose: every bit of it, everywhere)
             case 3:
                 // (pushed out: the filled one - the anus first, if both)
                 var hole = holeFilled[1] ? 1 : 0;

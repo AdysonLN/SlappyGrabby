@@ -358,9 +358,11 @@ public sealed partial class Plugin {
             if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) { Log.Warning("[climax] the pair pressed the heart - the sequence"); SequenceStart(); }
         var inDps = DpsSpeedGroup().Count > 0;
         var going = stroking || inDps || (ClimaxOn && cumSource == 0) || SequenceOn;
-        if(!going && !heartForced) return;
+        // (GPose with any fluid about: the heart out - its Clean up there for all of it)
+        var gposeFluid = GposeFluid;
+        if(!going && !heartForced && !gposeFluid) return;
         // (hidden with the game's own UI; /slappy climax or a heart button: shown even with the Climax UI off)
-        if(!GameGui.GameUiHidden && (config.ClimaxUi || heartForced)) DrawClimaxHeart(self.Address, inDps, idle: !going);
+        if(!GameGui.GameUiHidden && (config.ClimaxUi || heartForced || gposeFluid)) DrawClimaxHeart(self.Address, inDps, idle: !going);
     }
 
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>
