@@ -155,11 +155,13 @@ public sealed partial class Plugin {
                     seqCameAt = now; seqBeatTaker = 0; seqBeatGiver = 0;
                     seqGiver = seqTaker = 0;
                     var me0 = SelfActor()?.Address ?? 0;
-                    foreach(var (from, on, _, _) in dpsNow) if(from == me0 || on == me0 || (testClone != 0 && (from == testClone || on == testClone))) { seqGiver = from; seqTaker = on; break; }
+                    // (a mouth on her pussy: the licker's the one giving it, she's taking it)
+                    foreach(var (from, on, which, _) in dpsNow) if(from == me0 || on == me0 || (testClone != 0 && (from == testClone || on == testClone))) { (seqGiver, seqTaker) = OralLicked(from, on, which) ? (on, from) : (from, on); break; }
                     // (the climax with it: the shots if it's yours going in, the spasms if it's in you)
                     var me = SelfActor()?.Address ?? 0;
                     var giving = false; var givingInHole = false; var taking = false;
                     foreach(var (from, on, which, _) in dpsNow) {
+                        if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
                         if(from == me) { giving = true; if(!DpsHand(which)) givingInHole = true; }
                         if(on == me && !DpsHand(which)) taking = true;
                     }
@@ -171,7 +173,7 @@ public sealed partial class Plugin {
                     // (your copy - it has no plugin of its own: it comes here too - in a hole, throbbing; in a hand, shooting)
                     if(testClone != 0)
                         foreach(var (from, on, which, _) in dpsNow)
-                            if(from == testClone && (on == me || on == testClone)) { OtherClimaxStart(testClone, !DpsHand(which)); break; }
+                            if(from == testClone && (on == me || on == testClone) && !OralLicked(from, on, which)) { OtherClimaxStart(testClone, !DpsHand(which)); break; }   // (licked: no shaft of its own to come with)
                 }
             }
         }
