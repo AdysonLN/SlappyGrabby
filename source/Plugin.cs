@@ -221,6 +221,7 @@ public sealed class Settings : IPluginConfiguration {
     public float MoanVolume = 1f;               // ...this loud (up to 2)
     public bool IntroSeen;                      // the introduction (IntroWindow.cs) skipped or done: never shown again
     public HandStroke[] HandStrokes = { new(), new() };
+    public List<HolePreset>? HolePresets = new();   // hole presets: the three spots by name (HolePresets.cs)
     public List<DpsPreset>? DpsPresets = new();   // DPS presets, by name (DpsPresets.cs)   // a hand DPS (HandDps.cs): each hand's own strokes - left, right
     public bool AutoAlign = true;              // Give / Receive: lined up first (SimpleHeels) and the animations started over together - off: neither
     public bool FacesOn = true;                 // reactive faces in a DPS (Faces.cs)...

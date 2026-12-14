@@ -737,8 +737,8 @@ public sealed partial class Plugin {
                 ImGui.Indent();
                 var picking = plugin.dpsPicking == i;
                 if(ImGui.Button(picking ? $"Click it on you... (Esc)###dpsset{i}" : $"Click where it is###dpsset{i}", new Vector2(190 * Scale, 0)))
-                    plugin.dpsPicking = picking ? -1 : i;
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Then click your {DpsNames[i]} on your own character: its start is put there.");
+                { plugin.dpsPicking = picking ? -1 : i; plugin.dpsPickActor = plugin.HoleActor; plugin.dpsPickSettings = config; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(Client.IsGPosing ? $"Then click the {DpsNames[i]} on the actor: its start is put there." : $"Then click your {DpsNames[i]} on your own character: its start is put there.");
                 ImGui.SameLine();
                 if(ImGui.Button($"Clear##dpsclear{i}")) { config.DpsHoles![i] = DpsDefault(i); hole = config.DpsHoles[i]; changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Back to how it comes.");

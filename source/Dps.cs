@@ -92,12 +92,7 @@ public sealed partial class Plugin {
     };
 
     /// <summary>One of your spots - as it comes until you've set it up yourself.</summary>
-    internal DpsHole MyHole(int which) {
-        if(DpsHand(which)) return DpsHandSpot;
-        if(config.DpsHoles == null || config.DpsHoles.Length != 3) config.DpsHoles = new DpsHole[3];
-        if(config.DpsHoles[which] is not { Set: true }) config.DpsHoles[which] = DpsDefault(which);
-        return config.DpsHoles[which];
-    }
+    internal DpsHole MyHole(int which) => HoleIn(config, which);
 
     // ---- GPose: givers and receivers picked by hand (the DPS tab) - any number of givers on a receiver, a giver a
     // receiver too; each giver's one shaft goes to one place
@@ -142,6 +137,8 @@ public sealed partial class Plugin {
     /// anyone else's as it comes.</summary>
     private DpsHole DpsHoleFor(nint actor, int which) {
         if(DpsHand(which)) return DpsHandSpot;
+        // (GPose: an actor with settings of its own - its own spots)
+        if(Client.IsGPosing && !gposeSettings.IsEmpty && gposeSettings.TryGetValue(actor, out var own)) return HoleIn(own, which);
         var name = NameOf(actor);
         if(Objects.LocalPlayer is { } self && (actor == self.Address || name == self.Name.TextValue)) return MyHole(which);
         foreach(var remote in remotes.Values)
@@ -182,6 +179,8 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, float> dpsShaftMetres = new();   // (render: each shaft's length as last bent, m)
     // setting a spot up
     internal int dpsPicking = -1;
+    internal nint dpsPickActor;          // (GPose: whose spot's being clicked...)
+    internal Settings? dpsPickSettings;  // (...and into whose settings)
     private bool dpsMouseWas;
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> dpsScratch = new();
 
@@ -497,7 +496,7 @@ public sealed partial class Plugin {
         // (your spots' markers: only while their settings are open in the DPS tab - or one's being clicked)
         var show = small ? 0 : dpsShowMask | (dpsPicking is >= 0 and <= 2 ? 1 << dpsPicking : 0);
         dpsShowMask = 0;
-        if(show != 0) DrawDpsMarkers(self.Address, show);
+        if(show != 0) DrawDpsMarkers(Client.IsGPosing ? HoleActor : self.Address, show, Client.IsGPosing ? EditingSettings : config);
     }
 
     private bool DpsAccepted(string uid) {
@@ -1194,27 +1193,31 @@ public sealed partial class Plugin {
     /// <summary>Setting one of your spots up: the dot under the mouse on your own body, a click keeps it. True: the
     /// mouse is this's (no grab starts under it).</summary>
     private unsafe bool UpdateDpsPick() {
-        if(dpsPicking is < 0 or > 2 || SelfLalafell) { dpsPicking = -1; dpsMouseWas = true; return false; }
+        if(dpsPicking is < 0 or > 2 || (SelfLalafell && !Client.IsGPosing)) { dpsPicking = -1; dpsMouseWas = true; return false; }
         var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
         var pressed = down && !dpsMouseWas;
         dpsMouseWas = down;
-        if(Objects.LocalPlayer is not { } self || KeyDown(VirtualKey.ESCAPE) || Client.IsGPosing) { dpsPicking = -1; return false; }
+        // (whose: yours - in GPose, the actor picked when it was asked for, into its own settings there)
+        var gpose = Client.IsGPosing;
+        var whoAt = gpose ? dpsPickActor : Objects.LocalPlayer?.Address ?? 0;
+        if(whoAt == 0 || !ObjectAlive(whoAt) || (gpose && (dpsPickSettings == null || DrawnLalafell(whoAt))) || KeyDown(VirtualKey.ESCAPE)) { dpsPicking = -1; return false; }
+        var spots = gpose ? dpsPickSettings! : config;
         var which = dpsPicking;
         var io = ImGui.GetIO();
         var draw = ImGui.GetForegroundDrawList();
         var mouse = ImGui.GetMousePos();
-        var hint = $"Click your {DpsNames[which]} on your own character (Esc: cancel)";
+        var hint = gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"Click the {DpsNames[which]} on {GposeActorName(whoAt)} (Esc: cancel)" : $"Click your {DpsNames[which]} on your own character (Esc: cancel)";
         draw.AddText(mouse + new Vector2(18, 8) + new Vector2(1, 1), 0xE0000000, hint);
         draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
         if(io.WantCaptureMouse) return true;   // (over a window: its own)
-        var pose = Pose(self.Address, out _);
-        if(pose == null || !Root(self.Address, out var rootAt, out var rootTurn, out var rootScale) || !CameraPosition(out var camera)) return true;
-        if(!Read(pose, BoneIndex(HandBody(self.Address), pose, DpsBone(which)), out var boneAt, out var boneTurn)) return true;
+        var pose = Pose(whoAt, out _);
+        if(pose == null || !Root(whoAt, out var rootAt, out var rootTurn, out var rootScale) || !CameraPosition(out var camera)) return true;
+        if(!Read(pose, BoneIndex(HandBody(whoAt), pose, DpsBone(which)), out var boneAt, out var boneTurn)) return true;
         Vector3 ToWorld(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         (Vector3 Model, Vector3 Normal)? pick = null;
         // the skin under the mouse - of the layer nearest the camera, the point nearest the mouse
-        RequestSkin(self.Address);
-        if(skins.TryGetValue(self.Address, out var cloud) && cloud.Done && SkinNow(self.Address, cloud, dpsScratch)) {
+        RequestSkin(whoAt);
+        if(skins.TryGetValue(whoAt, out var cloud) && cloud.Done && SkinNow(whoAt, cloud, dpsScratch)) {
             var wide = 26 * UiScale;
             var nearest = float.MaxValue;
             var candidates = new List<(int Index, float Depth, float Distance)>();
@@ -1254,24 +1257,26 @@ public sealed partial class Plugin {
         if(pressed) {
             // kept against its bone: the place, and the way in (into the skin there)
             var undo = Quaternion.Inverse(boneTurn);
-            var hole = MyHole(which);
+            var hole = HoleIn(spots, which);
             hole.At = Vector3.Transform(hit.Model - boneAt, undo);
             hole.Way = SafeNormal(Vector3.Transform(-hit.Normal, undo), -Vector3.UnitZ);
             hole.Set = true;
             Save();
             dpsPicking = -1;
-            Say($"[Slappy & Grabby] your {DpsNames[which]} is set.");
+            if(gpose && spots != mainConfig && dpsPickActor != 0) RebuildStyle(dpsPickActor);
+            Say(gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"[Slappy & Grabby] {GposeActorName(whoAt)}'s {DpsNames[which]} is set (GPose only)." : $"[Slappy & Grabby] your {DpsNames[which]} is set.");
         }
         return true;
     }
 
     /// <summary>Your spots shown on you: a dot each, and a line the way in.</summary>
-    private void DrawDpsMarkers(nint self, int which) {
+    private void DrawDpsMarkers(nint self, int which, Settings spots) {
+        if(self == 0) return;
         var draw = ImGui.GetForegroundDrawList();
         uint[] colours = { 0xFFB080FF, 0xFF60C0FF, 0xFFFFC060 };
         for(var i = 0; i < 3; i++) {
             if((which & (1 << i)) == 0) continue;
-            if(MyHole(i) is not { Set: true } hole || !DpsHoleWorld(self, i, hole, out var at, out _, out var mid, out var inside)) continue;
+            if(HoleIn(spots, i) is not { Set: true } hole || !DpsHoleWorld(self, i, hole, out var at, out _, out var mid, out var inside)) continue;
             // (each point on its own: in front of the camera is enough - zoomed in close, one off the edge of the screen
             // or behind the camera leaves the others drawn)
             bool Seen(Vector3 world, out Vector2 screen) => GameGui.WorldToScreen(world, out screen, out _) && float.IsFinite(screen.X + screen.Y);

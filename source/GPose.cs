@@ -247,6 +247,10 @@ public sealed partial class Plugin {
                 var picked = current?.Address ?? 0;
                 if(picked != dpsActorSeen) { dpsActorSeen = picked; plugin.GposeEditActor(picked); }   // (picked another: theirs shown)
                 ImGui.TextDisabled(plugin.gposeEditing == 0 ? "Your settings (GPose only - put back when it ends)" : $"{plugin.GposeActorName(plugin.gposeEditing)}'s own settings (GPose only)");
+                // (their spots: a hole preset - and Configure Holes to set them up by clicking on them)
+                plugin.HolePresetsBar(UiScale);
+                ImGui.SameLine();
+                if(ImGui.Button("Configure Holes##gposeholes")) plugin.dpsConfigWindow.Toggle();
                 if(plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.Dps(c))) plugin.Save();   // (who gives / receives at its end)
                 ImGui.EndTabItem();
             }
