@@ -58,7 +58,7 @@ public sealed partial class Plugin {
     /// settings of its own), yours. Anyone else: left as their model has it.</summary>
     private bool GposePenisOn(nint actor) {
         if(gposeSettings.TryGetValue(actor, out var own)) return own.PenisRests || own.PenisPhysicsOn;
-        return GposeSelf(actor) && (mainConfig.PenisRests || mainConfig.PenisPhysicsOn);
+        return mainConfig.PenisRests || mainConfig.PenisPhysicsOn;   // (no settings of its own: yours - every actor posed there)
     }
 
     /// <summary>(GPose) Your own character as posed there (its copy of you).</summary>

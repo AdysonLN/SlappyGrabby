@@ -47,6 +47,7 @@ public sealed partial class Plugin {
         var found = new List<(nint, float)>();
         foreach(var obj in Objects) {
             if(obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc || obj.Address == 0) continue;
+            if(Client.IsGPosing && (obj.ObjectIndex < 200 || IsStandIn(obj.Address))) continue;   // (GPose: the actors posed there - not the world's hidden behind it)
             var far = Vector3.Distance(camera, obj.Position);
             if(far < PosedWithin) found.Add((obj.Address, far));
         }
