@@ -143,6 +143,8 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav);
         ImGui.PopStyleVar();
         if(!open) { ImGui.End(); return; }
+        // (the mouse on it, not on a window over it: the wheel and leash clicks are the world's only then)
+        grabOverlayUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         var mouse = ImGui.GetMousePos();
         var draw = ImGui.GetWindowDrawList();
         // UpdatePetPick(mouse, draw);   // (minions: petted - off for now)
@@ -310,7 +312,7 @@ public sealed partial class Plugin {
             }
         }
         // the mouse wheel (with the key held - no click needed): turns that hand's elbow round
-        var wheelTurn = ImGui.GetIO().MouseWheel;
+        var wheelTurn = grabOverlayUp ? ImGui.GetIO().MouseWheel : 0;
         if(wheelTurn != 0) {
             // which hand: the mouse button held (left = your left hand, right = your right), else the hand nearest the
             // mouse on screen

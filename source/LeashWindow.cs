@@ -184,6 +184,7 @@ public sealed partial class Plugin {
         public override void PreDraw() {
             // (nobody on a leash any more: closed)
             if(plugin.leashLines.Count == 0 && !Client.IsGPosing) { IsOpen = false; dragging = null; }
+            base.PreDraw();
         }
 
         // (GPose: who's picked to hold one / to be on it, the hand, and its look)
@@ -204,7 +205,7 @@ public sealed partial class Plugin {
                 void Pick(string label, ref nint picked) {
                     var known = picked != 0 && NameOfActor(picked) != "...";
                     if(!known) ImGui.BeginDisabled();
-                    ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
+                    SharpFonts.PushIcon();
                     var look = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Eye)}##eye{label}");
                     ImGui.PopFont();
                     if(!known) ImGui.EndDisabled();
@@ -366,7 +367,7 @@ public sealed partial class Plugin {
                             // (held and dragged: picked up)
                             if(dragging == null && ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4)) dragging = line;
                             // (the mouse wheel over their name: their leash shorter / longer)
-                            if(ImGui.IsItemHovered() && ImGui.GetIO().MouseWheel is var turn and not 0) {
+                            if(ImGui.IsItemHovered() && !ImGui.GetIO().KeyCtrl && ImGui.GetIO().MouseWheel is var turn and not 0) {
                                 line.Length = Math.Clamp(line.Length + MathF.Sign(turn) * 0.05f, config.LeashMode == 2 ? 0.1f : 0.3f, 1f);
                                 line.Relocating = true;
                             }

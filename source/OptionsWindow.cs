@@ -756,7 +756,7 @@ public sealed partial class Plugin {
                 // (the eye: that one targeted in GPose - to see who's who)
                 var known = picked != 0 && NameOfActor(picked) != "...";
                 if(!known) ImGui.BeginDisabled();
-                ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
+                SharpFonts.PushIcon();
                 var look = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Eye)}##eye{label}");
                 ImGui.PopFont();
                 if(!known) ImGui.EndDisabled();

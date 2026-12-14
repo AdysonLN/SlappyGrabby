@@ -24,7 +24,7 @@ public sealed partial class Plugin {
         // (how much bigger or smaller than as it comes it's drawn - from how wide the window's been made: 0.7 up to 2)
         private static float zoom = 1f;
         private float baseWidth;
-        private const float MinZoom = 0.7f;
+        private const float MinZoom = 0.7f, MaxZoom = 2.5f;
         private float baseHeight;       // (how tall what's in it is, as it comes - last frame's)
         private Vector2 lastSize;       // (the window's size as last set - which side was dragged since)
         private float kept = 1f;        // (how big it's drawn, kept between frames)
@@ -55,8 +55,35 @@ public sealed partial class Plugin {
         private bool narrow;         // (once compact: the window stays that narrow - sections unfolded wrap into it; dragged wider: the full layout)
         private float lastCardHeight;
         private bool resizing;
-        private Vector2 resizeFrom;
+        private Vector2 fitChrome, fitNatural;   // (around what's in it / what's in it as it comes - last frame's, for ZoomDrag)
+        private (bool, bool) fitLayout;             // (narrow / compact when they were taken: held still while it's dragged)
+        private bool dragByWidth;                   // (a drag: by the width, or - the top or bottom dragged - the height; set as it starts)
         private int keysDrawnFrame;  // (the frame the keybinds tab caught keys in - not caught twice)
+
+        // (dragged bigger or smaller: the frame keeps the window's shape, from the smallest it's drawn to the biggest; a bit
+        // under the smallest lets the full window fold to the compact one)
+        public override void PreDraw() {
+            ZoomDrag.Constrain(fitChrome, fitNatural, compact || narrow ? MinZoom : MinZoom - 0.05f, MaxZoom);
+            foldHoveredBefore = foldHovered;
+            foldHovered = null;
+        }
+
+        // (a click on a card's bare part - its title, the space past its buttons - folds or unfolds it; dragged from there,
+        // the window just moves)
+        private string? foldPressed, foldHovered, foldHoveredBefore;
+
+        /// <summary>A click (not a drag) on a card's bare part, the mouse inside it: true as it's let go.</summary>
+        private bool FoldClick(string id, bool inside) {
+            var over = inside && ImGui.IsWindowHovered() && !ImGui.IsAnyItemHovered();
+            if(over) foldHovered = id;
+            if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) foldPressed = id;
+            if(foldPressed != id) return false;
+            if(ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4 * Scale)) { foldPressed = null; return false; }
+            if(!ImGui.IsMouseReleased(ImGuiMouseButton.Left)) return false;
+            foldPressed = null;
+            return over;
+        }
+
         // (sync: folded away each time the window opens; the DPS: as you last left it - open to begin with)
         public override void OnOpen() {
             syncOpen = false;
@@ -83,33 +110,32 @@ public sealed partial class Plugin {
             // (Together, Fun and DPS all unfolded: the big window again - not a tower of them)
             if(narrow && config.TogetherOpen && config.FunOpen && config.DpsSectionOpen) { narrow = false; kept = MathF.Min(kept, 1f); }
             baseWidth = LayoutWidth(config);
-            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(80, 60), MaximumSize = new Vector2(4000, 4000) };
             // (how big: from the side that was dragged - its width, or its height - and then the window made just that size)
             var padding = ImGui.GetStyle().WindowPadding;
             var size = ImGui.GetWindowSize();
             var contentTop = ImGui.GetCursorStartPos().Y;
             var fromWidth = (size.X - padding.X * 2) / MathF.Max(baseWidth, 1f);
-            var fromHeight = baseHeight > 1f ? (size.Y - contentTop - padding.Y) / baseHeight : fromWidth;
+            var fromHeight = fitNatural.Y > 1f ? (size.Y - contentTop - padding.Y) / fitNatural.Y : fromWidth;
             // (only while it's being resized: otherwise the size stays put - something opening inside just makes it taller)
             var dx = MathF.Abs(size.X - lastSize.X);
             var dy = MathF.Abs(size.Y - lastSize.Y);
-            // (being dragged: the window left the size the mouse gives it - set back each frame it flickered; snapped once let go)
+            // (being dragged: ZoomDrag keeps the frame the window's shape, so the width says how big - the height only when
+            // the top or bottom is dragged)
             var wasResizing = resizing;
-            resizing = ImGui.IsMouseDown(ImGuiMouseButton.Left) && (resizing || dx > 1f || dy > 1f);
-            if(resizing && !wasResizing) resizeFrom = lastSize;
-            // (which side's being dragged: from the whole drag so far - frame by frame it swapped, the size jumping)
-            var byWidth = !resizing || MathF.Abs(size.X - resizeFrom.X) >= MathF.Abs(size.Y - resizeFrom.Y);
-            if(lastSize == default) kept = Math.Clamp(fromWidth, MinZoom, 2f);
-            else if(dx > 1f || dy > 1f) {
-                var wantZoom = (resizing ? byWidth : dx >= dy) ? fromWidth : fromHeight;
-                // (narrow, dragged wide enough for the full layout: the full layout)
-                if(narrow && !compact && (resizing ? byWidth : dx >= dy)) {
+            resizing = ImGui.IsMouseDown(ImGuiMouseButton.Left) && (resizing || dx > 0.5f || dy > 0.5f);
+            if(resizing && !wasResizing) dragByWidth = dx > 0.5f || dy <= 0.5f;
+            var byWidth = resizing ? dragByWidth : dx > 0.5f || dy <= 0.5f;
+            if(lastSize == default) kept = Math.Clamp(fromWidth, MinZoom, MaxZoom);
+            else if(dx > 0.5f || dy > 0.5f) {
+                var wantZoom = byWidth ? fromWidth : fromHeight;
+                // (narrow, dragged wider - wide enough for the full layout: the full layout)
+                if(narrow && !compact && byWidth && size.X > lastSize.X) {
                     var full = FullLayoutWidth(config);
                     var fullZoom = (size.X - padding.X * 2) / MathF.Max(full, 1f);
                     if(fullZoom >= MinZoom + 0.05f) { narrow = false; baseWidth = full; wantZoom = fullZoom; }
                 }
                 // (dragged smaller than the full window goes: everything folds - the compact window)
-                if(!compact && !narrow && (resizing ? byWidth : dx >= dy) && wantZoom < MinZoom - 0.02f) {
+                if(!compact && !narrow && byWidth && wantZoom < MinZoom - 0.02f) {
                     config.TogetherOpen = config.FunOpen = config.DpsSectionOpen = false;
                     syncOpen = false;
                     compact = narrow = true;
@@ -117,10 +143,12 @@ public sealed partial class Plugin {
                     baseWidth = LayoutWidth(config);
                     wantZoom = (size.X - padding.X * 2) / MathF.Max(baseWidth, 1f);
                 }
-                kept = Math.Clamp(wantZoom, MinZoom, 2f);
+                kept = ZoomDrag.Snap(Math.Clamp(wantZoom, MinZoom, MaxZoom));
             }
+            // (Ctrl + the wheel: a tenth bigger or smaller; a size picked either way is what windows not sized yet open at)
+            if(ZoomDrag.Wheel(ref kept, MinZoom, MaxZoom) || (wasResizing && !resizing)) { config.LastWindowZoom = kept; changed = true; }
             zoom = kept;
-            ImGui.SetWindowFontScale(zoom);
+            using var zoomed = SharpFonts.Begin(zoom);
             var layout = baseWidth * zoom;
             plugin.layoutLeft = left;
             plugin.layoutWidth = layout;
@@ -135,9 +163,9 @@ public sealed partial class Plugin {
                 var badge = 42 * Scale;   // (the header's height)
                 // (the name and the version, in the middle of the header's height - whether you're connected: the Sync row)
                 ImGui.SetCursorScreenPos(top + new Vector2(2 * Scale, (badge - ImGui.GetTextLineHeight() * 1.3f) / 2));
-                ImGui.SetWindowFontScale(1.3f * zoom);
+                SharpFonts.Begin(1.3f * zoom);
                 ImGui.TextColored(White, "Slappy & Grabby");
-                ImGui.SetWindowFontScale(zoom);
+                SharpFonts.End();
                 // (the plugin's on / off switch beside it - as in the small window)
                 changed |= OnOffSwitch(top + new Vector2(2 * Scale + ImGui.CalcTextSize("Slappy & Grabby").X * 1.3f + 12 * Scale, (badge - 20 * Scale) / 2));
                 // (the round buttons: stats, keybinds, settings - Dev with the dev key - and Discord)
@@ -322,14 +350,18 @@ public sealed partial class Plugin {
             if(changed) plugin.Save();
             // (what's in it, as tall as it is as it comes - and the window just big enough for it all at this size)
             baseHeight = (ImGui.GetCursorPosY() - contentTop) / zoom;
+            // (while it's dragged, the shape it started with - unless the layout changed under the mouse: a new font size
+            // lays out a hair taller or shorter, and that fed back into the drag could flick between two sizes)
+            if(!resizing || fitLayout != (narrow, compact)) {
+                fitChrome = new Vector2(padding.X * 2, contentTop + padding.Y);
+                fitNatural = new Vector2(baseWidth, baseHeight);
+                fitLayout = (narrow, compact);
+            }
             var wanted = new Vector2(layout + padding.X * 2, contentTop + baseHeight * zoom + padding.Y);
             wanted = new Vector2(MathF.Round(wanted.X), MathF.Round(wanted.Y));
-            if(resizing) lastSize = size;
-            else {
-                if(MathF.Abs(size.X - wanted.X) > 1f || MathF.Abs(size.Y - wanted.Y) > 1f) ImGui.SetWindowSize(wanted);
-                lastSize = wanted;
-            }
-            ImGui.SetWindowFontScale(1f);
+            // (mid-drag too: a side dragged moves only that side, the rest of the window follows it here)
+            if(MathF.Abs(size.X - wanted.X) > 1f || MathF.Abs(size.Y - wanted.Y) > 1f) ImGui.SetWindowSize(wanted);
+            lastSize = wanted;
             zoom = 1f;
         }
 
@@ -378,7 +410,9 @@ public sealed partial class Plugin {
             var chevron = 22 * Scale;
             ImGui.SetCursorScreenPos(at + new Vector2(width - CardInset - chevron + 6 * Scale, CardInset * 0.8f - 4 * Scale));
             if(ImGui.InvisibleButton("##fold" + title, new Vector2(chevron, chevron))) { open = false; changed = true; }
-            IconText(draw, ImGui.GetItemRectMin() + new Vector2(chevron / 2, chevron / 2), FontAwesomeIcon.ChevronUp, ImGui.IsItemHovered() ? Soft : Muted, 0.8f);
+            IconText(draw, ImGui.GetItemRectMin() + new Vector2(chevron / 2, chevron / 2), FontAwesomeIcon.ChevronUp, ImGui.IsItemHovered() || foldHoveredBefore == "fold" + title ? Soft : Muted, 0.8f);
+            // (its title strip, clicked: folds it too)
+            if(FoldClick("fold" + title, ImGui.IsMouseHoveringRect(at, at + new Vector2(width, CardInset * 0.8f + 24 * Scale)))) { open = false; changed = true; }
             return changed;
         }
 
@@ -488,12 +522,18 @@ public sealed partial class Plugin {
             // (unfolded already - the sync row stays as its own header: the chevron folds it again)
             var wasOpen = open;
             if(ImGui.InvisibleButton("##unfold" + id, new Vector2(chevron, chevron))) { open = !wasOpen; changed = true; }
-            IconText(draw, ImGui.GetItemRectMin() + new Vector2(chevron / 2, chevron / 2), wasOpen ? FontAwesomeIcon.ChevronUp : FontAwesomeIcon.ChevronDown, ImGui.IsItemHovered() ? Soft : Muted, 0.8f);
+            IconText(draw, ImGui.GetItemRectMin() + new Vector2(chevron / 2, chevron / 2), wasOpen ? FontAwesomeIcon.ChevronUp : FontAwesomeIcon.ChevronDown, ImGui.IsItemHovered() || foldHoveredBefore == "row" + id ? Soft : Muted, 0.8f);
             return (at + new Vector2(x, 0), height);
         }
 
-        private static void CompactRowEnd(Vector2 rowAt, float height) =>
+        /// <summary>A compact row's end: a click on its bare part (not between its buttons) unfolds or folds it.</summary>
+        private void CompactRowEnd(string id, Vector2 rowAt, float width, float height, ref bool open, ref bool changed, float buttonsFrom = 0, float buttonsTo = 0) {
+            var x = ImGui.GetMousePos().X;
+            var pad = 4 * Scale;
+            var bare = ImGui.IsMouseHoveringRect(rowAt, rowAt + new Vector2(width, height)) && (buttonsTo <= buttonsFrom || x < buttonsFrom - pad || x > buttonsTo + pad);
+            if(FoldClick("row" + id, bare)) { open = !open; changed = true; }
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + height + 6 * Scale));
+        }
 
         /// <summary>A small round button: an icon (or a letter) - lit while going.</summary>
         private static bool RoundTile(string id, FontAwesomeIcon? icon, string? letter, float size, bool lit, Vector4 accent, Vector4 litColour) {
@@ -574,7 +614,7 @@ public sealed partial class Plugin {
                 Tip(tiles[i].Label);
                 BindPopup(tiles[i].Id, tiles[i].Label, TileKey(tiles[i].Id), TileCommand(tiles[i].Id));
             }
-            CompactRowEnd(rowAt, height);
+            CompactRowEnd(id, rowAt, width, height, ref open, ref changed, start.X, start.X + tiles.Length * (round + 6 * Scale) - 6 * Scale);
             return changed;
         }
 
@@ -615,7 +655,7 @@ public sealed partial class Plugin {
                 BindPopup($"{(bottom ? "r" : "g")}{which}", name, 0, DpsCommandText(which, bottom));
                 x += round + 6 * Scale;
             }
-            CompactRowEnd(rowAt, height);
+            CompactRowEnd("dps", rowAt, width, height, ref open, ref changed, start.X, start.X + x - 6 * Scale);
             return changed;
         }
 
@@ -643,7 +683,7 @@ public sealed partial class Plugin {
             var textAt = rowAt + new Vector2(width - 40 * Scale - size.X, (height - size.Y) / 2);
             draw.AddCircleFilled(textAt - new Vector2(8 * Scale, -size.Y / 2), 3.5f * Scale, ImGui.GetColorU32(colour));
             draw.AddText(textAt, ImGui.GetColorU32(colour), status);
-            CompactRowEnd(rowAt, height);
+            CompactRowEnd("sync", rowAt, width, height, ref syncOpen, ref changed);
         }
 
         // ---------------------------------------------------------------- right-click: the button's key and command
@@ -741,7 +781,7 @@ public sealed partial class Plugin {
             if(endId != null) {
                 ImGui.SameLine(nowRight - 18 * Scale);
                 ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0, 0, 0, 0));
-                ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
+                SharpFonts.PushIcon();
                 ended = ImGui.SmallButton(FontAwesomeIcon.Times.ToIconString() + "##" + endId);
                 ImGui.PopFont();
                 ImGui.PopStyleColor();
@@ -906,16 +946,18 @@ public sealed partial class Plugin {
         }
 
         /// <summary>Text drawn bigger than the rest.</summary>
-        internal static void BigText(ImDrawListPtr draw, Vector2 at, string text, Vector4 colour, float scale) =>
-            draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * scale, at, ImGui.GetColorU32(colour), text);
+        internal static void BigText(ImDrawListPtr draw, Vector2 at, string text, Vector4 colour, float scale) {
+            var px = ImGui.GetFontSize() * scale;
+            draw.AddText(SharpFonts.For(px), px, at, ImGui.GetColorU32(colour), text);
+        }
 
         /// <summary>An icon drawn centred on a point.</summary>
         internal static void IconText(ImDrawListPtr draw, Vector2 centre, FontAwesomeIcon icon, Vector4 colour, float scale) {
-            ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
+            SharpFonts.PushIcon();
             var text = icon.ToIconString();
             var fontSize = ImGui.GetFontSize() * scale;
             var size = ImGui.CalcTextSize(text) * scale;
-            draw.AddText(ImGui.GetFont(), fontSize, centre - size / 2, ImGui.GetColorU32(colour), text);
+            draw.AddText(SharpFonts.For(fontSize, true), fontSize, centre - size / 2, ImGui.GetColorU32(colour), text);
             ImGui.PopFont();
         }
 

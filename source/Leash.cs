@@ -226,7 +226,7 @@ public sealed partial class Plugin {
     private nint yankTo;
     private DateTime yankAt;
     private bool yankMouseWas, yankHolding;
-    private bool grabOverlayUp;   // (the grab keys held: our see-through window over the screen is up - the mouse is "over a window")
+    private bool grabOverlayUp;   // (the grab keys held: our see-through window over the screen is up, the mouse on it - "over a window", but not one over it)
     private (LeashLine Line, DateTime At)? leashLengthShown;
     private DateTime leashWheelAt;
     private bool leashZoomKept;

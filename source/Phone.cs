@@ -1155,7 +1155,7 @@ public sealed partial class Plugin {
             var size = new Vector2(width, swatch);
             // the handle: drag it to move the bars (double-click: back to where they start)
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, swatch / 2);
-            ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
+            SharpFonts.PushIcon();
             ImGui.Button(Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.ArrowsAlt) + "##phonemove", new Vector2(swatch, swatch));
             ImGui.PopFont();
             ImGui.PopStyleVar();

@@ -288,6 +288,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool TogetherOpen = true, FunOpen = true;   // the main window's Together / Fun cards: unfolded (all folded: the compact window)
     public bool CompactBottom;                  // the compact DPS row's TOP / BOT: theirs into yours (bot) - or yours into theirs          // the main window's DPS section: unfolded (kept as last left)
     public Dictionary<string, float> WindowZooms = new();   // per window: how much bigger it was made (ZoomWindow.cs)
+    public float LastWindowZoom = 1f;           // the size last picked for any window: what windows not sized yet open at
     public bool DpsDefaults3;                   // (the pussy's and butthole's defaults moved on once)
     public bool DpsStartNudge;                  // (the spots' tilt / turn put back to none once - nudged instead now)                 // (the mouth's defaults moved on to the new ones once)
     public float ThroatDepthFrom = 0.07f;       // DPS throat: starts to swell with this much of the shaft in the mouth (m)...
@@ -840,6 +841,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Interface.UiBuilder.DisableGposeUiHide = true;
         Interface.UiBuilder.DisableCutsceneUiHide = true;   // and in cutscenes
         Interface.UiBuilder.DisableUserUiHide = true;       // and with the game's UI hidden (the grabbing still works then)
+        SharpFonts.Start(Interface.UiBuilder, Client.ClientLanguage);
         Interface.UiBuilder.Draw += OnDraw;
         Framework.Update += OnFrameworkUpdate;
         Client.Logout += OnLogout;
@@ -1010,6 +1012,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(StopPhoneMouse);
         Step(StopCrashTrace);
         Step(() => Interface.UiBuilder.Draw -= OnDraw);
+        Step(SharpFonts.Stop);
         Step(() => Framework.Update -= OnFrameworkUpdate);
         Step(() => Client.Logout -= OnLogout);
         Step(RemoveServerInfoBar);

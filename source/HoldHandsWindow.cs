@@ -400,7 +400,7 @@ public sealed partial class Plugin {
 
         /// <summary>A small square button with the reset arrow in it.</summary>
         private static bool ResetButton(string id, float size) {
-            ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
+            SharpFonts.PushIcon();
             var clicked = ImGui.Button($"{Dalamud.Interface.FontAwesomeIcon.Redo.ToIconString()}##{id}", new Vector2(size, ImGui.GetFrameHeight()));
             ImGui.PopFont();
             return clicked;

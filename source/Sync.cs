@@ -380,7 +380,7 @@ public sealed partial class Plugin {
     }   // (the settings window's: what its rows line up to - SettingsWindow.LayoutWidth)
 
     private float IconButtonWidth(FontAwesomeIcon icon) {
-        ImGui.PushFont(UiBuilder.IconFont);
+        SharpFonts.PushIcon();
         var width = ImGui.CalcTextSize(icon.ToIconString()).X;
         ImGui.PopFont();
         return width + ImGui.GetStyle().FramePadding.X * 2;
@@ -421,7 +421,7 @@ public sealed partial class Plugin {
 
     /// <summary>A small button with an icon (FontAwesome) on it - tinted, if a colour's given.</summary>
     private static bool IconButton(string id, Dalamud.Interface.FontAwesomeIcon icon, Vector4? tint = null) {
-        ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
+        SharpFonts.PushIcon();
         if(tint is { } colour) ImGui.PushStyleColor(ImGuiCol.Text, colour);
         var clicked = ImGui.Button($"{icon.ToIconString()}##{id}");
         if(tint != null) ImGui.PopStyleColor();
@@ -659,7 +659,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip(pair.Paused ? "Resume: paired again - you see each other again." : "Pause: not paired for now (they see nothing of yours, you nothing of theirs) - without removing them.");
                 ImGui.SameLine();
                 // (the trash can over at the right edge - a gap between it and the rest)
-                ImGui.PushFont(UiBuilder.IconFont);
+                SharpFonts.PushIcon();
                 var trashWidth = ImGui.CalcTextSize(FontAwesomeIcon.Trash.ToIconString()).X + ImGui.GetStyle().FramePadding.X * 2;
                 ImGui.PopFont();
                 var trashFrom = ImGui.GetCursorPosX();
