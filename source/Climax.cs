@@ -298,10 +298,11 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> climaxAsked = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
-    private string ClimaxSyncState() => (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
+    private string ClimaxSyncState() => FloodSyncState() + (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
         (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]");
 
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
+        ReceiveFloodSync(remote, d);
         var count = d.TryGetProperty("cx", out var cx) && cx.TryGetInt32(out var n) ? n : 0;
         if(remote.ClimaxCount >= 0 && count > remote.ClimaxCount) climaxAsked.Enqueue(remote);
         remote.ClimaxCount = count;
@@ -345,6 +346,7 @@ public sealed partial class Plugin {
         // (in a DPS: yours and theirs read - and read again as gear changes - which penis each wears)
         foreach(var a in DpsSpeedGroup()) RequestSkin(a);
         // (in a DPS - giving or taking: the heart plays the climax sequence for the pair - and theirs, a pair pressing it)
+        UpdateRemoteFloods();   // (a pair's push-out: shown here too)
         while(remoteClimaxes.TryDequeue(out var came))
             if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) OtherClimaxStart(came.Remote.Owner, came.Inside);
         while(climaxAsked.TryDequeue(out var asker))

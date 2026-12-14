@@ -64,6 +64,7 @@ public sealed partial class Plugin {
         public CumStyle? CumStyle;                           // (how they come - their Cum settings)
         public int ClimaxCount = -1;
         public int ClimaxStarts = -1;                        // (how often they came - a new one: their shots shown here)                         // (how often they pressed the heart in a DPS - a new one: it plays here too)
+        public int FloodStarts = -1;                         // (how many push-outs they've started - -1 not heard yet)
         public float DpsSpeed = 1f;                          // (the speed they set their DPS to - 1 none)
         public int DpsSpeedSeq = -1;                         // (how many times they've changed it - -1 not sent: an older plugin)
         public int DpsSpeedSeqSeen = -1;                     // (...the last of those taken on here)

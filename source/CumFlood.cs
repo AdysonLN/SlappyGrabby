@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // runs dry and drips (the drip test's drips) as the hole closes again. The stream: points let out of the opening one
 // right after another, each falling on its own, drawn as one unbroken tube through them (the strands' model - two
 // stand-ins, six tubes end to end). The pool: blobs on the floor (the blobs' model - one stand-in), each growing as
-// the stream lands by it; staying, they're kept with the rest (CumKeep.cs). On your screen only.
+// the stream lands by it; staying, they're kept with the rest (CumKeep.cs). Sent: your pairs see yours, you see theirs.
 public sealed partial class Plugin {
     private static readonly nint[] FloodStreamSlots = { 34, 35 };   // (6 tubes to one)
     private static readonly nint FloodPoolSlot = 36;
@@ -46,9 +46,41 @@ public sealed partial class Plugin {
         hole = Math.Clamp(hole, 0, 1);
         if(MyHole(hole) is not { Set: true }) return false;
         floodExtremeNext = extreme;
+        pendingFloodActor = 0;
         floodRestart = hole;
         if(hole == 1) BellyFillEmpty();   // (pushed out: the belly goes down)
+        // (sent: your pairs' plugins show it too, out of your hole)
+        floodSentCount++; floodSentHole = hole; floodSentExtreme = extreme;
         return true;
+    }
+
+    // (yours sent - and a pair's, shown here: out of their hole as they've set it up)
+    private int floodSentCount, floodSentHole;
+    private bool floodSentExtreme;
+    private nint floodActor, pendingFloodActor;   // (whose flood it is - 0 yours)
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, int Hole, bool Extreme)> remoteFloods = new();
+
+    private string FloodSyncState() => floodSentCount == 0 || SelfLalafell ? string.Empty :
+        $",\"fd\":[{floodSentCount},{floodSentHole},{(floodSentExtreme ? 1 : 0)}]";
+
+    private void ReceiveFloodSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
+        if(d.TryGetProperty("fd", out var fd) && fd.ValueKind == System.Text.Json.JsonValueKind.Array && fd.GetArrayLength() == 3 &&
+           fd[0].TryGetInt32(out var count) && fd[1].TryGetInt32(out var hole) && fd[2].TryGetInt32(out var extreme)) {
+            if(remote.FloodStarts >= 0 && count > remote.FloodStarts) remoteFloods.Enqueue((remote, Math.Clamp(hole, 0, 1), extreme != 0));
+            remote.FloodStarts = count;
+        } else if(remote.FloodStarts < 0) remote.FloodStarts = 0;
+    }
+
+    /// <summary>(UI) A pair's push-out: played here, out of their hole (yours going: theirs after it's done).</summary>
+    private void UpdateRemoteFloods() {
+        while(remoteFloods.TryDequeue(out var f)) {
+            var who = f.Remote.Owner;
+            if(who == 0 || !ObjectAlive(who) || DrawnLalafell(who) || !config.Enabled) continue;
+            if(DpsHoleFor(who, f.Hole) is not { Set: true }) continue;
+            floodExtremeNext = f.Extreme;
+            pendingFloodActor = who;
+            floodRestart = f.Hole;
+        }
     }
 
     private volatile bool floodExtremeNext;
@@ -80,6 +112,7 @@ public sealed partial class Plugin {
         if(floodRestart >= 0) {
             floodHole = floodRestart;
             floodRestart = -1;
+            floodActor = pendingFloodActor;
             floodAt = now;
             floodExtreme = floodExtremeNext;
             var amount = Math.Sqrt(Math.Clamp(config.CumAmount, 0.25f, 3f));
@@ -91,8 +124,11 @@ public sealed partial class Plugin {
             floodDripped = 0;
         }
         if(floodHole < 0) return;
-        if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { EndFlood(); return; }
-        var me = self.Address;
+        if(!config.Enabled || SelfActor() is not { } self) { EndFlood(); return; }
+        // (whose: yours - or a pair's, shown here)
+        if(floodActor == 0 && SelfLalafell) { EndFlood(); return; }
+        if(floodActor != 0 && !ObjectAlive(floodActor)) { EndFlood(); return; }
+        var me = floodActor != 0 ? floodActor : self.Address;
         var t = now - floodAt;
         var flow = FloodFlow(t);
         // the hole: open while it pours (more the harder), closing as it runs dry
@@ -101,7 +137,7 @@ public sealed partial class Plugin {
         if(open > 0.01f) HoleNote(me, floodHole, 0.02f * open, 1f, 1.6f);
         // where it comes out
         Vector3 opening = default, way = default;
-        var known = MyHole(floodHole) is { Set: true } hole && DpsHoleWorld(me, floodHole, hole, out opening, out way);
+        var known = (floodActor != 0 ? DpsHoleFor(me, floodHole) : MyHole(floodHole)) is { Set: true } hole && DpsHoleWorld(me, floodHole, hole, out opening, out way);
         Vector3 mouth = default, outward = -Vector3.UnitY;
         if(known) {
             outward = SafeNormal(-way, -Vector3.UnitY);
@@ -139,7 +175,7 @@ public sealed partial class Plugin {
         }
         // run dry: the drips after it (the drip test's), then it's done
         var pourDone = t > FloodOpenFor + floodLength;
-        if(pourDone && floodDripped == 0) { DripTestStart(floodHole); floodDripped = now; }
+        if(pourDone && floodDripped == 0) { if(floodActor == 0) DripTestStart(floodHole); floodDripped = now; }   // (the drips after: yours)
         if(pourDone && floodPoints.Count == 0 && now - floodDripped > 1.5) {
             KeepFloodPools();
             if(floodPools.Count == 0) { floodHole = -1; return; }
