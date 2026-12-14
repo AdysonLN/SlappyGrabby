@@ -51,6 +51,7 @@ public sealed partial class Plugin {
         public float Length = 1;
         public Vector3? Spot;
         public float SpotOut;
+        public bool Balloon;
     }
 
     private sealed class RemotePlayer {
@@ -136,7 +137,6 @@ public sealed partial class Plugin {
         public float? React;                                 // (how strongly their body takes an impact - React.cs)
         public int[]? JiggleStyle;                           // (how each part of theirs jiggles - Jiggle.cs's styles; null: not sent)
         public float[]? Jiggle;                              // (how strong each part of theirs jiggles - Jiggle.cs; null: not sent)
-        public bool Balloon;                                 // (floats on a leash - Balloon.cs)
         public int DangleStyle;                              // (how their loose parts move - Dangle.cs LooseStyles)
         public int Dangle;                                   // (which of their parts hang loose - Dangle.cs)
         public float Crouch;                                 // (how far down they've crouched by hand - Crouch.cs)
@@ -278,6 +278,7 @@ public sealed partial class Plugin {
                 text.Append("{\"to\":\"").Append(to).Append("\",\"s\":").Append(line.Side).Append(",\"n\":").Append(line.Slot)
                     .Append(",\"k\":\"").Append(line.Skin).Append('"');
                 if(line.CuffFront) text.Append(",\"cf\":1");
+                if(line.Balloon) text.Append(",\"bl\":1");
                 if(line.Length < 0.995f) text.Append(FormattableString.Invariant($",\"len\":{line.Length:0.##}"));
                 if(to != "mself" && LeashAcceptedBy(line.Actor)) text.Append(",\"ok\":1");   // (they said yes: the others see it on them)
                 if(to == "mself" && line.MinionRest is { } ms)
@@ -317,7 +318,7 @@ public sealed partial class Plugin {
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
         if(holdPoseAt > 0) text.Append(FormattableString.Invariant($",\"hpa\":{holdPoseAt:0.###}"));
         text.Append(HoldPosesState());   // (which way of holding hands: /slappy cpose)
-        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(BalloonSyncState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(TipState()).Append(MoanState()).Append(FaceMoodState()).Append(DpsSpeedState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(CleanSyncState()).Append('}').ToString();
+        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(TipState()).Append(MoanState()).Append(FaceMoodState()).Append(DpsSpeedState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(CleanSyncState()).Append('}').ToString();
     }
 
     /// <summary>A hand on a lock of hair: how far along it ("g"), which lock ("hb": its tip bone) and where the held spot
@@ -438,7 +439,7 @@ public sealed partial class Plugin {
                 if(to.Length == 0) continue;
                 leashes.Add(new WantedLeash {
                     To = to, Side = Math.Clamp(Int(l, "s", 1), 0, 1), Slot = Math.Clamp(Int(l, "n", 0), 0, LeashesPerHand - 1), Skin = KnownSkin(Str(l, "k")),
-                    CuffFront = Int(l, "cf", 0) == 1, Crotch = Int(l, "cr", 0) == 1, Ok = Int(l, "ok", 0) == 1, Nipple = Spot(l, "np"), Minion = Spot(l, "ms"),
+                    CuffFront = Int(l, "cf", 0) == 1, Balloon = Int(l, "bl", 0) == 1, Crotch = Int(l, "cr", 0) == 1, Ok = Int(l, "ok", 0) == 1, Nipple = Spot(l, "np"), Minion = Spot(l, "ms"),
                     NippleOut = l.TryGetProperty("no", out var no) && no.TryGetSingle(out var noValue) && float.IsFinite(noValue) ? Math.Clamp(noValue, -0.03f, 0.06f) : 0f,
                     Spot = Spot(l, "sp"),
                     SpotOut = l.TryGetProperty("so", out var so) && so.TryGetSingle(out var soValue) && float.IsFinite(soValue) ? Math.Clamp(soValue, -0.3f, 0.3f) : 0f,
@@ -464,7 +465,6 @@ public sealed partial class Plugin {
         ReceiveFace(remote, d);
         ReceiveCrouch(remote, d);
         ReceiveDangle(remote, d);
-        ReceiveBalloon(remote, d);
         ReceiveJiggle(remote, d);
         ReceiveReact(remote, d);
         ReceivePlap(remote, d);
@@ -625,7 +625,7 @@ public sealed partial class Plugin {
                     if(on == 0 || on == remote.Owner) continue;
                     if(w.To != "mself" && (DrawnLalafell(on) || (owner != 0 && DrawnLalafell(owner)))) continue;   // (left out - whatever their side sends)
                     if(w.To != "mself" && (on == self ? !IAcceptLeash(remote.Uid) : !w.Ok)) continue;
-                    lines.Add(new LeashLine { Actor = on, Side = w.Side, Slot = w.Slot, Skin = w.Skin, CuffFront = w.CuffFront, NippleRest = w.Nipple, NippleOut = w.NippleOut, Length = w.Length, SpotRest = w.To == "mself" ? null : w.Spot, SpotOut = w.SpotOut,
+                    lines.Add(new LeashLine { Actor = on, Side = w.Side, Slot = w.Slot, Skin = w.Skin, CuffFront = w.CuffFront, Balloon = w.Balloon, NippleRest = w.Nipple, NippleOut = w.NippleOut, Length = w.Length, SpotRest = w.To == "mself" ? null : w.Spot, SpotOut = w.SpotOut,
                         Crotch = w.Crotch, MinionRest = w.To == "mself" ? w.Minion : null });
                 }
             remote.LeashLines = lines;

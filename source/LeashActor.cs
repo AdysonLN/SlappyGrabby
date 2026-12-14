@@ -161,7 +161,7 @@ public sealed partial class Plugin {
     }   // (this session: the type's model written out)
 
     /// <summary>Which skin this leash has: yours - the carried one's, or the one on them; a pair's - as they said.</summary>
-    private string LeashSkinOf(nint holder, nint leashed) => BalloonLeash(leashed, LeashSkinOfPicked(holder, leashed));
+    private string LeashSkinOf(nint holder, nint leashed) => BalloonLeash(holder, leashed, LeashSkinOfPicked(holder, leashed));
 
     private string LeashSkinOfPicked(nint holder, nint leashed) {
         if(PoseLeashLine(holder, leashed) is { } posed) return posed.Skin;   // (GPose: one put between the two there)

@@ -1,19 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using System.Text.Json;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
-// /slappy balloon: you float like a balloon - on a pair's leash (leather, whatever they picked), drawn up above their
-// hand on it, swaying with the breeze, lagging behind as they walk, turning slowly. Only how you're drawn: your character
-// is where it always is, on the floor, walking after them. Sent: pairs see you float too.
+// /slappy balloon: whoever's on your leash (your target - or all of them) floats like a balloon: drawn up above your hand
+// on it (the leather leash, whatever you picked), swaying with the breeze, lagging behind as you walk, turning slowly.
+// Only how they're drawn: their character is where it always is, on the floor, walking after you. Sent with the leash:
+// they and the others see it too.
 public sealed partial class Plugin {
-    private volatile bool balloonOn;
-
     private sealed class BalloonFloat {
-        public Vector3 At, Speed;          // (your neck - where the leash is on - world, and how it's drifting)
+        public Vector3 At, Speed;          // (their neck - where the leash is on - world, and how it's drifting)
         public float Yaw, Spin, Weight;    // (turned this far round, this fast; eased in and out 0..1)
         public float Phase;                // (its own breeze)
         public Vector3 LastRoot;
@@ -27,43 +25,40 @@ public sealed partial class Plugin {
     private const float BalloonDrag = 1.6f;     // (how thick the air is)
     private const float BalloonEase = 1.5f;     // (s: up off the floor - and back down)
 
+    /// <summary>/slappy balloon: your target, on your leash, made your balloon (again: let down) - no target on it: all
+    /// your leashes at once.</summary>
     internal void BalloonCommand() {
-        balloonOn = !balloonOn;
-        Chat.Print(balloonOn
-            ? "[Slappy & Grabby] balloon: on - on a pair's leash you float above their hand (only how you're drawn). /slappy balloon again: off."
-            : "[Slappy & Grabby] balloon: off.");
+        if(leashLines.Count == 0) { Chat.Print("[Slappy & Grabby] balloon: put someone on your leash first (/slappy leash) - then /slappy balloon with them targeted."); return; }
+        var target = Targets.Target?.Address ?? 0;
+        var picked = target != 0 ? LeashLineOf(target) : null;
+        if(picked != null) {
+            picked.Balloon = !picked.Balloon;
+            Chat.Print($"[Slappy & Grabby] balloon: {NameOf(picked.Actor)} {(picked.Balloon ? "floats above your hand on your leash" : "comes back down")}.");
+            return;
+        }
+        var anyUp = leashLines.Exists(l => l.Balloon);
+        foreach(var line in leashLines) line.Balloon = !anyUp;
+        Chat.Print(anyUp ? "[Slappy & Grabby] balloon: everyone on your leash comes back down." : "[Slappy & Grabby] balloon: everyone on your leash floats above your hand.");
     }
 
-    private string BalloonSyncState() => balloonOn ? ",\"bln\":1" : string.Empty;
-
-    private static void ReceiveBalloon(RemotePlayer remote, JsonElement d) =>
-        remote.Balloon = d.TryGetProperty("bln", out var b) && b.ValueKind == JsonValueKind.Number && b.TryGetInt32(out var v) && v == 1;
-
-    /// <summary>This one floats when leashed: you (/slappy balloon) - or a pair who's said so.</summary>
-    private bool IsBalloon(nint actor) =>
-        actor != 0 && (actor == (SelfActor()?.Address ?? 0) ? balloonOn : RemoteFor(actor) is { Balloon: true });
-
-    /// <summary>A leash's look on a balloon: the leather one (in the holder's colours).</summary>
-    private string BalloonLeash(nint leashed, string key) {
-        if(leashed == 0 || !IsBalloon(leashed) || TypePart(key) == "leather") return key;
+    /// <summary>A leash's look as a balloon's: the leather one (in the holder's colours).</summary>
+    private string BalloonLeash(nint holder, nint leashed, string key) {
+        if(leashed == 0 || LeashLineFor(holder, leashed) is not { Balloon: true } || TypePart(key) == "leather") return key;
         var slash = key.IndexOf('/');
         return "leather/" + (slash >= 0 ? key[(slash + 1)..] : key);
     }
 
-    /// <summary>Who has this one on a leash - which hand, how long it's set.</summary>
-    private bool BalloonHolder(nint actor, out nint holder, out int side, out float length) {
-        holder = 0; side = 0; length = 1f;
-        var me = SelfActor()?.Address ?? 0;
-        if(actor != me && me != 0)
-            foreach(var line in leashLines)
-                if(line.Actor == actor) { holder = me; side = line.Side; length = line.Length; return true; }
+    /// <summary>The balloons: everyone on a leash made one - yours, your pairs' (you too, on theirs) - with whose hand.</summary>
+    private void BalloonLines(List<(nint Floating, nint Holder, int Side, float Length)> into) {
+        into.Clear();
+        if(SelfActor() is { } me)
+            foreach(var line in leashLines) if(line.Balloon && line.Actor != 0) into.Add((line.Actor, me.Address, line.Side, line.Length));
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || remote.Owner == actor) continue;
-            foreach(var line in remote.LeashLines)
-                if(line.Actor == actor) { holder = remote.Owner; side = line.Side; length = line.Length; return true; }
+            if(remote.Owner == 0) continue;
+            foreach(var line in remote.LeashLines) if(line.Balloon && line.Actor != 0 && line.Actor != remote.Owner) into.Add((line.Actor, remote.Owner, line.Side, line.Length));
         }
-        return false;
     }
+    private readonly List<(nint Floating, nint Holder, int Side, float Length)> balloonScratch = new();
 
     /// <summary>(The bone update, first of all) the balloons drawn where they float: the whole body moved and turned -
     /// only as it's drawn - before anything else is posed on it, so the leash, hands, the rest go where it's drawn.</summary>
@@ -72,9 +67,9 @@ public sealed partial class Plugin {
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
         var now = (float)clock.Elapsed.TotalSeconds;
         // (who floats now - and who's still coming back down)
+        BalloonLines(balloonScratch);
         var floating = new List<nint>();
-        if(balloonOn && SelfActor() is { } self) floating.Add(self.Address);
-        foreach(var remote in remotes.Values) if(remote.Balloon && remote.Owner != 0) floating.Add(remote.Owner);
+        foreach(var f in balloonScratch) if(!floating.Contains(f.Floating)) floating.Add(f.Floating);
         foreach(var key in balloons.Keys) if(!floating.Contains(key)) floating.Add(key);
         foreach(var actor in floating) {
             if(!ObjectAlive(actor)) { balloons.Remove(actor); continue; }
@@ -91,7 +86,8 @@ public sealed partial class Plugin {
             }
             // (on a leash, still floating: up - else back down, and gone once it's there)
             nint holder = 0; var side = 0; var length = 1f;
-            var held = IsBalloon(actor) && BalloonHolder(actor, out holder, out side, out length) && ObjectAlive(holder);
+            var held = false;
+            foreach(var f in balloonScratch) if(f.Floating == actor && ObjectAlive(f.Holder)) { holder = f.Holder; side = f.Side; length = f.Length; held = true; break; }
             Vector3 hand = default;
             if(held && !FistPoint(holder, side, out hand, out _)) held = false;
             b.Weight = Math.Clamp(b.Weight + (held ? dt : -dt) / BalloonEase, 0f, 1f);

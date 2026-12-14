@@ -609,6 +609,7 @@ public sealed partial class Plugin {
         public Vector3? SpotRest;     // (a chain / leather / thin / retractable on a player: where its clip goes - a spot on their skin, rest pose. Null: the throat)
         public float SpotOut;         // (...and that much further out of the skin there: Ctrl + the wheel over them)
         public Vector3? NippleRest;   // (nipple chain: where its clamps go - a spot on the left breast's skin, rest pose; the right mirrored. Null: the tips)
+        public bool Balloon;          // (/slappy balloon: the one on it floats above the hand like a balloon - Balloon.cs)
     }
 
     private readonly List<LeashLine> leashLines = new();
