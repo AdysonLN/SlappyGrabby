@@ -355,7 +355,11 @@ public sealed partial class Plugin {
         while(remoteClimaxes.TryDequeue(out var came))
             if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) OtherClimaxStart(came.Remote.Owner, came.Inside);
         while(climaxAsked.TryDequeue(out var asker))
-            if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) { Log.Warning("[climax] the pair pressed the heart - the sequence"); SequenceStart(); }
+            if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) {
+                Log.Warning("[climax] someone in the chain pressed the heart - the sequence");
+                SequenceStart();
+                climaxSyncCount++;   // (passed on: whoever's in the chain with you but not paired with them starts too - already going, it's not taken again)
+            }
         var inDps = DpsSpeedGroup().Count > 0;
         var going = stroking || inDps || (ClimaxOn && cumSource == 0) || SequenceOn;
         // (GPose with any fluid about: the heart out - its Clean up there for all of it)

@@ -105,10 +105,8 @@ public sealed partial class Plugin {
     private List<nint> TimelineGroup(nint who) {
         var group = new List<nint> { who };
         if(timelineWithPartner) {
-            foreach(var (from, on, _, _) in dpsNow) {
-                if(from == who && !group.Contains(on)) group.Add(on);
-                if(on == who && !group.Contains(from)) group.Add(from);
-            }
+            // (the whole chain - everyone in a DPS with them, and on through those: a climax speeds them all up together)
+            foreach(var a in DpsChainOf(who, withSelf: true)) if(!group.Contains(a)) group.Add(a);
             if(testClone != 0 && !group.Contains(testClone)) group.Add(testClone);
         }
         return group;

@@ -31,11 +31,35 @@ public sealed partial class Plugin {
         var group = new List<nint>();
         var me = SelfActor()?.Address ?? 0;
         if(me == 0) return group;
-        foreach(var (from, on, _, _) in dpsNow) {
-            if(from != me && on != me && !Client.IsGPosing) continue;   // (GPose: every DPS posed there - yours or not)
-            if(!group.Contains(from)) group.Add(from);
-            if(!group.Contains(on)) group.Add(on);
+        if(Client.IsGPosing) {   // (GPose: every DPS posed there - yours or not)
+            foreach(var (from, on, _, _) in dpsNow) {
+                if(!group.Contains(from)) group.Add(from);
+                if(!group.Contains(on)) group.Add(on);
+            }
+            return group;
         }
+        return DpsChainOf(me, withSelf: false);
+    }
+
+    /// <summary>Everyone in a DPS chain with this one - in them, them in, and on through whoever those are in or have in
+    /// them (two in one, one of them in a third: all three). Empty: in none.</summary>
+    private List<nint> DpsChainOf(nint who, bool withSelf) {
+        var group = new List<nint>();
+        if(who == 0) return group;
+        var queue = new Queue<nint>();
+        queue.Enqueue(who);
+        var seen = new HashSet<nint> { who };
+        while(queue.Count > 0) {
+            var at = queue.Dequeue();
+            foreach(var (from, on, _, _) in dpsNow) {
+                var other = from == at ? on : on == at ? from : 0;
+                if(other == 0 || !seen.Add(other)) continue;
+                queue.Enqueue(other);
+            }
+        }
+        if(seen.Count == 1 && !withSelf) return group;
+        group.Add(who);
+        foreach(var a in seen) if(a != who) group.Add(a);
         return group;
     }
 
