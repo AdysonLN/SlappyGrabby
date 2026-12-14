@@ -168,7 +168,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < characterBase->SlotCount; i++) {
             var model = characterBase->Models[i];
             if(model == null || model->ModelResourceHandle == null) continue;
-            var name = FixPath(model->ModelResourceHandle->ResourceHandle.FileName.ToString());
+            var name = ResourcePath(ref model->ModelResourceHandle->ResourceHandle.FileName);
             var bar = name.LastIndexOf('|');
             if(bar >= 0) name = name[(bar + 1)..];
             if(name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase) && !files.Contains(name)) {
@@ -936,6 +936,17 @@ public sealed partial class Plugin {
         '\u20AC', '\u0081', '\u201A', '\u0192', '\u201E', '\u2026', '\u2020', '\u2021', '\u02C6', '\u2030', '\u0160', '\u2039', '\u0152', '\u008D', '\u017D', '\u008F',
         '\u0090', '\u2018', '\u2019', '\u201C', '\u201D', '\u2022', '\u2013', '\u2014', '\u02DC', '\u2122', '\u0161', '\u203A', '\u0153', '\u009D', '\u017E', '\u0178',
     };
+
+    private static readonly System.Text.UTF8Encoding StrictUtf8 = new(false, true);
+
+    /// <summary>The path a game resource was loaded from: its bytes are UTF-8 (the game's own, a mod's folder in
+    /// Chinese, Japanese, Cyrillic... as much as in English) - read as such, not as Windows' own language's text (on a
+    /// Chinese Windows that's GBK: a Chinese mod folder came out as other characters, the file not found, nothing of
+    /// that body read). Not UTF-8 after all: as it was read before.</summary>
+    private static string ResourcePath(ref FFXIVClientStructs.STD.StdString name) {
+        try { return StrictUtf8.GetString(name.AsSpan()); }
+        catch { return FixPath(name.ToString()); }
+    }
 
     /// <summary>A file path the game gave as UTF-8 but that came out read as Windows text ("† nails" -> "â€ nails"):
     /// turned back into the real name. Paths that are fine stay as they are.</summary>

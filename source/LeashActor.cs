@@ -537,7 +537,7 @@ public sealed partial class Plugin {
         if(characterBase->SlotCount <= 0 || characterBase->Models == null) return null;
         var model = characterBase->Models[0];
         if(model == null || model->ModelResourceHandle == null) return null;
-        var name = model->ModelResourceHandle->ResourceHandle.FileName.ToString();
+        var name = ResourcePath(ref model->ModelResourceHandle->ResourceHandle.FileName);
         return string.IsNullOrEmpty(name) ? null : name;
     }
 

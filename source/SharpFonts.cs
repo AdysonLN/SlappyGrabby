@@ -35,10 +35,17 @@ internal static class SharpFonts {
 
     public static void Start(IUiBuilder builder, ClientLanguage language) {
         ui = builder;
-        // (Latin, punctuation, symbols, kana - the thousands of kanji only on a Japanese client: at big sizes they're tens of MB)
-        glyphs = language == ClientLanguage.Japanese
-            ? [0x20, 0x24F, 0x2000, 0x27BF, 0x3000, 0x30FF, 0x4E00, 0x9FFF, 0xFF00, 0xFFEF, 0]
-            : [0x20, 0x24F, 0x2000, 0x27BF, 0x3000, 0x30FF, 0xFF00, 0xFFEF, 0];
+        // (Latin, Greek, Cyrillic, punctuation, symbols, kana - the thousands of Chinese characters (kanji) only on a Japanese
+        // or Chinese client, Hangul only on a Korean one: at big sizes they're tens of MB. By name: the Chinese and Korean
+        // clients' Dalamud have languages the global one doesn't)
+        var lang = language.ToString();
+        var han = language == ClientLanguage.Japanese || lang.StartsWith("Chinese", StringComparison.OrdinalIgnoreCase);
+        var hangul = lang.Equals("Korean", StringComparison.OrdinalIgnoreCase);
+        var ranges = new List<ushort> { 0x20, 0x24F, 0x370, 0x4FF, 0x2000, 0x27BF, 0x3000, 0x30FF };
+        if(hangul) ranges.AddRange(new ushort[] { 0x1100, 0x11FF, 0x3130, 0x318F, 0xAC00, 0xD7A3 });
+        if(han) ranges.AddRange(new ushort[] { 0x3400, 0x4DBF, 0x4E00, 0x9FFF });
+        ranges.AddRange(new ushort[] { 0xFF00, 0xFFEF, 0 });
+        glyphs = ranges.ToArray();
         // (every frame, windows open or not: last frame's fonts let go of, unused sizes freed)
         builder.Draw += Tick;
     }
