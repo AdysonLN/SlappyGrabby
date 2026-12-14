@@ -39,33 +39,46 @@ public sealed partial class Plugin {
     private readonly HashSet<nint> lineUpFrozenActors = new();       // (whose they are - let go of once it's over)
 
     // (a DPS with you that's just kicked in: both your animations started over together, on your screen - theirs does the same)
-    private readonly HashSet<(nint From, nint On)> dpsWereOn = new();
+    // (each DPS pair, when last seen: gone a moment - redrawn, a frame unresolved - isn't new when it's back)
+    private readonly Dictionary<(nint From, nint On), double> dpsWereOn = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint A, nint B)> animSyncs = new();
 
+    // Every DPS chain on your screen kept in step: a chain started, someone new in it, or one come into view - all of it
+    // (only that chain: any other going near it left as it is) started over together. A pair switching spot isn't new.
     private void WatchDpsStarts() {
         var me = SelfActor()?.Address ?? 0;
-        // (by the two of them, whichever spot: switched to another spot - not started over)
+        // (by the two of them, whichever spot)
         var now = new HashSet<(nint, nint)>();
+        var fresh = new List<nint>();
+        var at = clock.Elapsed.TotalSeconds;
         foreach(var (from, on, which, _) in dpsNow) {
-            if(me == 0 || (from != me && on != me)) continue;
             if(!now.Add((from, on))) continue;
-            if(dpsWereOn.Contains((from, on))) continue;
-            // (a GPose pair another plugin put there - IPC: its timing is that plugin's, not started over here)
-            if(lineUp == null && config.AutoAlign && !dpsPoseByIpc.Contains((from, on))) {
-                // (you and everyone in a DPS with you started over together - nobody else's)
-                // (you in a pair the other plugin put there too: your timing is its, so only the new partner starts over)
-                if(!dpsPoseByIpc.Any(k => k.Giver == me || k.Receiver == me)) animSyncs.Enqueue((me, 0));
-                foreach(var (a, b, _, _) in dpsNow) {
-                    if(dpsPoseByIpc.Contains((a, b))) continue;   // (nor the other plugin's partners)
-                    if(a == me && b != me) animSyncs.Enqueue((b, 0));
-                    else if(b == me && a != me) animSyncs.Enqueue((a, 0));
-                }
-            }
+            var seen = dpsWereOn.TryGetValue((from, on), out var last) && at - last < 2;
+            dpsWereOn[(from, on)] = at;
+            if(seen) continue;
+            fresh.Add(from);
             // (theirs into your mouth, just started: your target dropped - your head stays as the animation has it)
             if(which == 2 && on == me && Objects.LocalPlayer?.Address == me) Targets.Target = null;
         }
-        dpsWereOn.Clear();
-        dpsWereOn.UnionWith(now);
+        foreach(var gone in dpsWereOn.Where(e => at - e.Value >= 2).Select(e => e.Key).ToList()) dpsWereOn.Remove(gone);
+        if(fresh.Count == 0 || lineUp != null || !config.AutoAlign) return;
+        // (a chain the climax sequence is playing: left to it)
+        var sequenced = SequenceOn ? new HashSet<nint>(TimelineGroup(SequenceLead())) : null;
+        var synced = new HashSet<nint>();
+        foreach(var start in fresh) {
+            if(synced.Contains(start)) continue;
+            var chain = DpsChainOf(start, withSelf: true);
+            if(sequenced != null && chain.Exists(sequenced.Contains)) { synced.UnionWith(chain); continue; }
+            // (a GPose pair another plugin put there - IPC: its timing is that plugin's, not started over here)
+            var started = 0;
+            foreach(var actor in chain) {
+                if(!synced.Add(actor)) continue;
+                if(dpsPoseByIpc.Any(k => k.Giver == actor || k.Receiver == actor)) continue;
+                animSyncs.Enqueue((actor, 0));
+                started++;
+            }
+            if(LoggingOn && started > 0) Log.Warning($"[animsync] a DPS chain of {chain.Count} started over together");
+        }
     }
 
     /// <summary>(/slappy sync) everyone in a DPS around you: their animations started over together - on your screen.</summary>
