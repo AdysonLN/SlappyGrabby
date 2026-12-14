@@ -130,7 +130,7 @@ public sealed partial class Plugin {
             var dirty = Client.IsGPosing ? GposeFluid : KeptCount > 0 && CumOnMe(me);   // (GPose: any fluid at all - all of it cleaned up)
             // (GPose, an actor targeted: its Push out and Cum are theirs)
             var actor = HeartGposeActor();
-            var filled = actor != 0 ? GposeActorFilled(actor) : holeFilled[0] || holeFilled[1];
+            var filled = Client.IsGPosing ? GposeActorFilled(actor) : holeFilled[0] || holeFilled[1];
             var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(1, 1) };
             var penis = actor != 0 ? GposeActorHasPenis(actor) : MeHasPenis;
             for(var b = 0; b < 4; b++) {
@@ -184,7 +184,7 @@ public sealed partial class Plugin {
 
     private void HeartButton(int button, nint me, bool inDps, double now) {
         switch(button) {
-            case 0: if(HeartGposeActor() is var actor and not 0) GposeActorClimax(actor); else SoloClimax(me, now); break;
+            case 0: if(HeartGposeActor() is var actor and not 0 && actor != me) GposeActorClimax(actor); else SoloClimax(me, now); break;
             case 1: OpenDps(true); break;
             case 2: if(Client.IsGPosing) CleanUpCum(); else { CleanSelfCum(); cleanSyncCount++; } break;   // (GPose: every bit of it, everywhere)
             case 3:

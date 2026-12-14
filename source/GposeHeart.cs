@@ -9,11 +9,9 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private readonly ConcurrentDictionary<nint, bool[]> gposeFilled = new();   // (a GPose actor's pussy / anus: came in)
 
-    /// <summary>The GPose actor you target - not the one the plugin goes by as you (0: none, or out of GPose).</summary>
-    private nint HeartGposeActor() {
-        if(!Client.IsGPosing || Targets.GPoseTarget is not Dalamud.Game.ClientState.Objects.Types.ICharacter t || t.ObjectIndex < 200) return 0;
-        return t.Address == (SelfActor()?.Address ?? 0) ? 0 : t.Address;
-    }
+    /// <summary>The GPose actor you target - the one your hands are there too (0: none, or out of GPose).</summary>
+    private nint HeartGposeActor() =>
+        Client.IsGPosing && Targets.GPoseTarget is Dalamud.Game.ClientState.Objects.Types.ICharacter { ObjectIndex: >= 200 } t ? t.Address : 0;
 
     /// <summary>That actor wears a penis - read off their skin (not read yet: asked for, and not till it is).</summary>
     private bool GposeActorHasPenis(nint actor) {
@@ -30,7 +28,7 @@ public sealed partial class Plugin {
         if(giver == 0) return;
         var me = SelfActor()?.Address ?? 0;
         foreach(var (from, on, which, _) in dpsNow) {
-            if(from != giver || on == me || on == giver || which is not (0 or 1)) continue;
+            if(from != giver || on == giver || which is not (0 or 1) || (on == me && !Client.IsGPosing)) continue;   // (GPose: whoever's yours as posed too - kept by actor)
             if(Client.IsGPosing) gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;
             else if(RemoteFor(on) != null) continue;
             FillDripStart(on, which);
@@ -60,7 +58,7 @@ public sealed partial class Plugin {
         foreach(var (key, (until, next)) in fillDrips) {
             if(now > until || !config.Enabled || (key.Actor != me && !ObjectAlive(key.Actor))) { fillDrips.TryRemove(key, out _); continue; }
             if(now < next || DripTestBusy || StringDripOn || FloodOn || (key.Actor == me && pullHole == key.Hole)) continue;
-            if(key.Actor == me) {
+            if(key.Actor == me && !Client.IsGPosing) {
                 if(SelfLalafell || MyHole(key.Hole) is not { Set: true }) { fillDrips.TryRemove(key, out _); continue; }
                 DripTestStart(key.Hole);
                 HoleDripSent(key.Hole, false);   // (sent: your pairs see yours)

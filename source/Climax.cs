@@ -397,7 +397,7 @@ public sealed partial class Plugin {
     internal void OtherClimaxStart(nint actor, bool inside) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;
         // (coming inside your pussy or anus: it's full - push out)
-        if(inside && SelfActor() is { } me) {
+        if(inside && !Client.IsGPosing && SelfActor() is { } me) {   // (GPose: kept by actor - GposeHeart.cs)
             var filledMe = false;
             foreach(var (from, on, which, _) in dpsNow) {
                 if(from != actor || on != me.Address || which is not (0 or 1 or 2)) continue;
