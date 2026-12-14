@@ -623,7 +623,7 @@ public sealed partial class Plugin {
                     else if(w.To == "self") on = remote.Owner;
                     else on = byIdent.TryGetValue(w.To, out var found) ? found : 0;
                     if(on == 0 || on == remote.Owner) continue;
-                    if(w.To != "mself" && (DrawnLalafell(on) || (owner != 0 && DrawnLalafell(owner)))) continue;   // (left out - whatever their side sends)
+                    if(w.To != "mself" && !w.Balloon && (DrawnLalafell(on) || (owner != 0 && DrawnLalafell(owner)))) continue;   // (left out - whatever their side sends; a balloon: Lalafell too)
                     if(w.To != "mself" && (on == self ? !IAcceptLeash(remote.Uid) : !w.Ok)) continue;
                     lines.Add(new LeashLine { Actor = on, Side = w.Side, Slot = w.Slot, Skin = w.Skin, CuffFront = w.CuffFront, Balloon = w.Balloon, NippleRest = w.Nipple, NippleOut = w.NippleOut, Length = w.Length, SpotRest = w.To == "mself" ? null : w.Spot, SpotOut = w.SpotOut,
                         Crotch = w.Crotch, MinionRest = w.To == "mself" ? w.Minion : null });

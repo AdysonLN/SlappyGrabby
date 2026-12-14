@@ -127,10 +127,11 @@ public sealed partial class Plugin {
     /// short part (hands, fingers, feet, penis) springs back, how much the body's jolts swing it, its top speed (m/s).</summary>
     internal readonly record struct LooseStyle(string Name, string Tip, float Gravity, float Damp, float Reach, float Slump, float Stiff, float Shove, float MaxSpeed);
     internal static readonly LooseStyle[] LooseStyles = {
-        new("Default", "As it's always been.", 1f, 1f, 1f, 1f, 1f, 1f, 3f),
+        // (the first: what everyone has until they pick another)
+        new("Floaty", "Slow drifting, as if underwater.", 0.35f, 2.4f, 1.1f, 0.6f, 0.5f, 0.5f, 1.2f),
+        new("Classic", "As loose limbs first were.", 1f, 1f, 1f, 1f, 1f, 1f, 3f),
         new("Ragdoll", "Heavy and floppy - swings wide and slumps hard.", 1.3f, 0.55f, 1.25f, 1.5f, 0.6f, 1.2f, 4f),
         new("Heavy", "Sags fast and barely bounces.", 1.7f, 1.6f, 0.9f, 1.6f, 1.3f, 0.6f, 2f),
-        new("Floaty", "Slow drifting, as if underwater.", 0.35f, 2.4f, 1.1f, 0.6f, 0.5f, 0.5f, 1.2f),
         new("Bouncy", "Springy - keeps swinging after you stop.", 1f, 0.35f, 1f, 1f, 0.7f, 1.8f, 5f),
         new("Subtle", "Small, stiff movement - barely off the animation.", 1f, 2f, 0.55f, 0.7f, 2.5f, 0.5f, 2f),
         new("Jelly", "Very wobbly, the short parts most of all.", 0.9f, 0.5f, 1.15f, 1f, 0.35f, 2.2f, 5f),
@@ -178,7 +179,7 @@ public sealed partial class Plugin {
             if(far > 1e-4f) part.At = pivot + arm / far * length;
             part.Speed = (part.At - was) / h;
             var fast = part.Speed.Length();
-            if(style.MaxSpeed != 3f && fast > style.MaxSpeed * 4f) part.Speed *= style.MaxSpeed * 4f / fast;   // (Default: no cap here, as ever)
+            if(style.MaxSpeed != 3f && fast > style.MaxSpeed * 4f) part.Speed *= style.MaxSpeed * 4f / fast;   // (Classic: no cap here, as ever)
         }
         return part.At;
     }

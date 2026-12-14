@@ -922,10 +922,11 @@ public sealed partial class Plugin {
 
     /// <summary>A leash clipped onto someone - its handle in the hand with the fewest leashes (the right, if even), or the
     /// one asked for.</summary>
-    private unsafe void AttachLeash(nint who, int side = -1) {
+    private unsafe void AttachLeash(nint who, int side = -1, string? skin = null, bool balloon = false) {
         if(who == 0 || Objects.LocalPlayer is not { } self || LeashLineOf(who) != null) return;
-        if(!IsCompanion(who) && DrawnLalafell(who)) return;   // (left out - like grabs)
-        if(!IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] your leash only goes on a minion."); return; }
+        // (a balloon: Lalafell too - who doesn't want a balloon Lalafell)
+        if(!balloon && !IsCompanion(who) && DrawnLalafell(who)) return;   // (left out - like grabs)
+        if(!balloon && !IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] your leash only goes on a minion."); return; }
         // (other players: your pairs only - the dev test aside; and not one who just said no)
         if(IsPlayer(who) && !IsPair(who) && !StrangersTest) { Say("[Slappy & Grabby] leashes only go on your synced pairs."); return; }
         if(RemoteFor(who) is { LeashDeniesMe: true }) { Say($"[Slappy & Grabby] {NameOf(who)} said no just now - give it a moment."); return; }
@@ -934,7 +935,7 @@ public sealed partial class Plugin {
         if(side < 0 || (side == 0 ? left : right) >= LeashesPerHand) side = right <= left ? 1 : 0;
         if((side == 0 ? left : right) >= LeashesPerHand) { Say("[Slappy & Grabby] six leashes is all your hands can hold."); return; }
         foreach(var h in hands) if(h is { Releasing: false }) h.Releasing = true;
-        var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = leashCarry ? leashCarrySkin : PickedLook() };   // (-1: the hand's first free spot)
+        var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = skin ?? (leashCarry ? leashCarrySkin : PickedLook()), Balloon = balloon };   // (-1: the hand's first free spot)
         // (a nipple chain whose clamps' spot was picked before clipping it on: there)
         if(nipplePicked is { } picked && picked.Actor == who && TypePart(added.Skin) == "nipple") added.NippleRest = picked.Spot;
         nipplePicked = null;

@@ -6,7 +6,7 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 namespace GrabbySlappy;
 
 // /slappy balloon: whoever's on your leash (your target - or all of them) floats like a balloon: drawn up above your hand
-// on it (the leather leash, whatever you picked), swaying with the breeze, lagging behind as you walk, turning slowly.
+// on it (the retractable leash, in your colours), swaying with the breeze, lagging behind as you walk, turning slowly.
 // Only how they're drawn: their character is where it always is, on the floor, walking after you. Sent with the leash:
 // they and the others see it too.
 public sealed partial class Plugin {
@@ -25,34 +25,48 @@ public sealed partial class Plugin {
     private const float BalloonDrag = 1.6f;     // (how thick the air is)
     private const float BalloonEase = 1.5f;     // (s: up off the floor - and back down)
 
-    /// <summary>/slappy balloon: your target, on your leash, made your balloon (again: let down) - no target on it: all
-    /// your leashes at once.</summary>
+    /// <summary>/slappy balloon: your target made your balloon - on your retractable leash at once, no reaching for them
+    /// (already on your leash: up it goes - again: back down). No target: everyone on your leash up, or all back down.</summary>
     internal void BalloonCommand() {
-        if(leashLines.Count == 0) { Chat.Print("[Slappy & Grabby] balloon: put someone on your leash first (/slappy leash) - then /slappy balloon with them targeted."); return; }
-        var target = Targets.Target?.Address ?? 0;
-        var picked = target != 0 ? LeashLineOf(target) : null;
-        if(picked != null) {
-            picked.Balloon = !picked.Balloon;
-            Chat.Print($"[Slappy & Grabby] balloon: {NameOf(picked.Actor)} {(picked.Balloon ? "floats above your hand on your leash" : "comes back down")}.");
+        if(Client.IsGPosing) { Chat.Print("[Slappy & Grabby] balloon: not in GPose."); return; }
+        var self = SelfActor()?.Address ?? 0;
+        var target = Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self ? t.Address : 0;
+        if(target != 0) {
+            if(LeashLineOf(target) is { } line) {
+                line.Balloon = !line.Balloon;
+                if(line.Balloon) line.Skin = BalloonCord(line.Skin);
+                Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} {(line.Balloon ? "floats above your hand" : "comes back down")}.");
+                return;
+            }
+            if(carries.Count > 0) { Chat.Print("[Slappy & Grabby] balloon: put who you carry down first."); return; }
+            if(leashCarry) { HideMyLeashNow(); leashCarry = false; leashReachTo = 0; }
+            AttachLeash(target, -1, BalloonCord(PickedLook()), true);
+            if(LeashLineOf(target) is { Balloon: true }) Chat.Print($"[Slappy & Grabby] balloon: {NameOf(target)} on your leash - up they go. /slappy balloon again on them: back down.");
             return;
         }
+        if(leashLines.Count == 0) { Chat.Print("[Slappy & Grabby] balloon: target someone first - they go on your leash and float above your hand."); return; }
         var anyUp = leashLines.Exists(l => l.Balloon);
-        foreach(var line in leashLines) line.Balloon = !anyUp;
+        foreach(var line in leashLines) { line.Balloon = !anyUp; if(line.Balloon) line.Skin = BalloonCord(line.Skin); }
         Chat.Print(anyUp ? "[Slappy & Grabby] balloon: everyone on your leash comes back down." : "[Slappy & Grabby] balloon: everyone on your leash floats above your hand.");
     }
 
-    /// <summary>A leash's look as a balloon's: the leather one (in the holder's colours).</summary>
-    private string BalloonLeash(nint holder, nint leashed, string key) {
-        if(leashed == 0 || LeashLineFor(holder, leashed) is not { Balloon: true } || TypePart(key) == "leather") return key;
+    /// <summary>A leash's look made a balloon's string: the retractable, in the same colours.</summary>
+    private static string BalloonCord(string key) {
+        if(TypePart(key) == "retract") return key;
         var slash = key.IndexOf('/');
-        return "leather/" + (slash >= 0 ? key[(slash + 1)..] : key);
+        return "retract/" + (slash >= 0 ? key[(slash + 1)..] : key);
     }
+
+    /// <summary>A leash's look as a balloon's: the retractable (a pair on an older plugin may send another).</summary>
+    private string BalloonLeash(nint holder, nint leashed, string key) =>
+        leashed == 0 || LeashLineFor(holder, leashed) is not { Balloon: true } ? key : BalloonCord(key);
 
     /// <summary>The balloons: everyone on a leash made one - yours, your pairs' (you too, on theirs) - with whose hand.</summary>
     private void BalloonLines(List<(nint Floating, nint Holder, int Side, float Length)> into) {
         into.Clear();
         if(SelfActor() is { } me)
-            foreach(var line in leashLines) if(line.Balloon && line.Actor != 0) into.Add((line.Actor, me.Address, line.Side, line.Length));
+            foreach(var line in leashLines)
+                if(line.Balloon && line.Actor != 0 && (RemoteFor(line.Actor) == null || LeashAcceptedBy(line.Actor))) into.Add((line.Actor, me.Address, line.Side, line.Length));   // (a pair: once they've said yes)
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             foreach(var line in remote.LeashLines) if(line.Balloon && line.Actor != 0 && line.Actor != remote.Owner) into.Add((line.Actor, remote.Owner, line.Side, line.Length));
@@ -89,7 +103,10 @@ public sealed partial class Plugin {
             var standAt = (Vector3)obj->Position;
             var standTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, obj->Rotation);
             var size = MathF.Max(((Vector3)skeleton->Transform.Scale).Y, 0.3f);
+            // (feet to neck: their own - a Lalafell's is half a Roegadyn's)
             var neckUp = BalloonNeck * size;
+            var neckBone = BoneIndex(HandBody(actor), pose, "j_kubi");
+            if(neckBone >= 0 && Read(pose, neckBone, out var neckModel, out _) && neckModel.Y > 0.2f && neckModel.Y < 3f) neckUp = neckModel.Y * size;
             if(!balloons.TryGetValue(actor, out var b)) {
                 if(balloons.Count > 16) balloons.Clear();
                 balloons[actor] = b = new BalloonFloat { Phase = (actor.GetHashCode() & 0xFFFF) / 1000f };
