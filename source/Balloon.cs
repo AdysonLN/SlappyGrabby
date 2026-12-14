@@ -56,11 +56,22 @@ public sealed partial class Plugin {
     /// <summary>(The balloons window's + Add Balloon) your target made a balloon - none: a balloon's string in your hand,
     /// to clip on someone as a leash is.</summary>
     internal void BalloonAdd() {
+        if(BalloonTarget() == 0) { Chat.Print("[Slappy & Grabby] balloon: target someone first."); return; }
+        BalloonCommand();
+    }
+
+    /// <summary>Who'd be made a balloon now: your target - someone (an NPC, a pair), not you, not on your leash yet. 0: nobody.</summary>
+    internal nint BalloonTarget() {
         var self = SelfActor()?.Address ?? 0;
-        if(Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self && LeashLineOf(t.Address) == null) { BalloonCommand(); return; }
-        if(leashCarry || leashLines.Count >= LeashesPerHand * 2) return;
-        ToggleLeash(null);
-        if(leashCarry) { leashCarryBalloon = true; leashCarrySkin = BalloonCord(leashCarrySkin); Chat.Print("[Slappy & Grabby] a balloon's string in hand - clip it on someone (as a leash) and up they go."); }
+        return Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self && LeashLineOf(t.Address) == null ? t.Address : 0;
+    }
+
+    /// <summary>(The main window's Balloon button) your target made a balloon - nobody targeted: the Balloons window.</summary>
+    internal void BalloonButton() {
+        var self = SelfActor()?.Address ?? 0;
+        if(Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self) BalloonCommand();
+        else if(leashLines.Exists(l => l.Balloon)) balloonWindow.Toggle();   // (nobody targeted, some up: their window)
+        else Chat.Print("[Slappy & Grabby] balloon: target someone first.");
     }
 
     /// <summary>A leash's look made a balloon's string: the retractable, in the same colours.</summary>

@@ -444,12 +444,13 @@ public sealed partial class Plugin {
                 var full = plugin.leashLines.Count >= LeashesPerHand * 2;
                 var addWidth = 140 * scale;
                 ImGui.SetCursorPosX(MathF.Max((ImGui.GetWindowContentRegionMax().X - addWidth) / 2, ImGui.GetCursorPosX()));
-                ImGui.BeginDisabled(full || plugin.leashCarry);
+                var noTarget = balloons && plugin.BalloonTarget() == 0;
+                ImGui.BeginDisabled(full || plugin.leashCarry || noTarget);
                 if(ImGui.Button(balloons ? "+ Add Balloon" : "+ Add Leash", new Vector2(addWidth, 0))) { if(balloons) plugin.BalloonAdd(); else plugin.LeashCommand(null); }
                 ImGui.EndDisabled();
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                     ImGui.SetTooltip(full ? "Six is all your hands can hold." : plugin.leashCarry ? "You've one out already - clip it on someone."
-                        : balloons ? "Your target made a balloon - no target: a balloon string in your hand, to clip on someone." : "Take another leash out (to clip on someone).");
+                        : balloons ? (noTarget ? "Target someone first." : "Your target made a balloon.") : "Take another leash out (to clip on someone).");
             }
             // dragging: the name under the mouse, the spot it'd go to lit up; let go - moved
             if(dragging != null) {
