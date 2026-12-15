@@ -1572,6 +1572,18 @@ public sealed partial class Plugin {
                 // (at the bar's right: whether a DPS starting brings this window up)
                 changed |= DpsSwitch("dpsautoopen", "Auto open", ref config.DpsAutoOpen, new Vector2(left + width, barAt.Y + (barHeight - 18 * Scale) / 2));
                 Tip("Open this window when a DPS starts");
+                // (between the two: everyone in a DPS around you started over together - as /slappy sync)
+                {
+                    var syncLabel = "Sync Animations";
+                    var syncSize = new Vector2(ImGui.CalcTextSize(syncLabel).X + 22 * Scale, barHeight);
+                    var from = barAt.X + barWidth + 8 * Scale;
+                    var to = left + width - 36 * Scale - ImGui.CalcTextSize("Auto open").X - 16 * Scale;
+                    if(to - from >= syncSize.X) {
+                        ImGui.SetCursorScreenPos(new Vector2(from + (to - from - syncSize.X) / 2, barAt.Y));
+                        if(DpsPill("dpssyncanims", syncLabel, syncSize, new Vector4(0.30f, 0.30f, 0.35f, 1f), true)) plugin.AnimSyncCommand();
+                        Tip("Start everyone's DPS animations around you over together - on your screen");
+                    }
+                }
                 ImGui.SetCursorScreenPos(new Vector2(left, barAt.Y + barHeight + 4 * Scale));
                 if(!open) return changed;   // (folded: just its name)
                 // (one row: the presets and Save on the left - the test toy and your spots' setup on the right; the toy lit while
