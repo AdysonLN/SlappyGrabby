@@ -26,6 +26,7 @@ public sealed partial class Plugin {
     /// <summary>One of these settings' spots - as it comes until set up.</summary>
     private static DpsHole HoleIn(Settings s, int which) {
         if(DpsHand(which)) return DpsHandSpot;
+        if(which == DpsTits) return DpsTitsSpot;
         if(s.DpsHoles == null || s.DpsHoles.Length != 3) s.DpsHoles = new DpsHole[3];
         if(s.DpsHoles[which] is not { Set: true }) s.DpsHoles[which] = DpsDefault(which);
         return s.DpsHoles[which];

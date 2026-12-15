@@ -306,11 +306,13 @@ public sealed partial class Plugin {
                 var spotsAt = ImGui.GetCursorScreenPos();
                 // (four across at most: the hands are one tile, split - L Hand | R Hand - as wide as two of the others, the
                 // short words narrower. Too narrow for that: as many across as fit, all the same)
-                across = Math.Min(across, 4);
-                var oneRow = across == 4;
-                tile = oneRow ? (inner - gap * 4) / 5 : (inner - gap * (across - 1)) / across;
-                for(var which = 0; which < 4; which++) {
-                    ImGui.SetCursorScreenPos(spotsAt + (oneRow ? new Vector2(which * (tile + gap), 0) : new Vector2(which % across * (tile + gap), which / across * (tileHeight + gap))));
+                across = Math.Min(across, 5);
+                var oneRow = across == 5;
+                tile = oneRow ? (inner - gap * 5) / 6 : (inner - gap * (across - 1)) / across;
+                int[] cardOrder = { 0, 1, 2, DpsTits, DpsLeftHand };
+                for(var k = 0; k < cardOrder.Length; k++) {
+                    var which = cardOrder[k];
+                    ImGui.SetCursorScreenPos(spotsAt + (oneRow ? new Vector2(k * (tile + gap), 0) : new Vector2(k % across * (tile + gap), k / across * (tileHeight + gap))));
                     if(which == DpsLeftHand) {
                         var handsWidth = oneRow ? tile * 2 + gap : tile;
                         var litL = bottom ? plugin.ReceivingIn(DpsLeftHand) : plugin.GivingIn(DpsLeftHand);
@@ -324,7 +326,7 @@ public sealed partial class Plugin {
                     Tip(bottom ? $"/slappy bot: your target's into your {DpsNames[which]}" : $"/slappy top: yours into your target's {DpsNames[which]}");
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
-                ImGui.SetCursorScreenPos(new Vector2(rowLeft, spotsAt.Y + (3 / across + 1) * (tileHeight + gap)));
+                ImGui.SetCursorScreenPos(new Vector2(rowLeft, spotsAt.Y + (oneRow ? 1 : (5 + across - 1) / across) * (tileHeight + gap)));
             }
             EndCard(layout);
             }
@@ -416,7 +418,7 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- the compact window: rows of small buttons
 
-        private static readonly (int Which, string Letter, string Name)[] CompactSpots = { (0, "P", "Pussy"), (1, "A", "Anus"), (2, "O", "Oral"), (DpsLeftHand, "L", "Left hand"), (DpsRightHand, "R", "Right hand") };
+        private static readonly (int Which, string Letter, string Name)[] CompactSpots = { (0, "P", "Pussy"), (1, "A", "Anus"), (2, "O", "Oral"), (DpsTits, "T", "Titjob"), (DpsLeftHand, "L", "Left hand"), (DpsRightHand, "R", "Right hand") };
 
         /// <summary>The plugin's on / off switch (its version on hover) - in the header, big window and small.</summary>
         private bool OnOffSwitch(Vector2 switchAt) {
@@ -665,7 +667,7 @@ public sealed partial class Plugin {
             "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
-            $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", _ => "rhand" })}";
+            $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", DpsTits => "tits", _ => "rhand" })}";
 
         /// <summary>The button just drawn, right-clicked: its keybind (set it there) and its command.</summary>
         private void BindPopup(string id, string name, int key, string command) {
@@ -1241,8 +1243,9 @@ public sealed partial class Plugin {
         // wrapping to the window's width), SETTINGS (presets, the spots' setup, then the dropdowns - scrolling in whatever
         // height's left). Every piece drawn the same way: rounded, the window's own colours, no raw widgets among them.
 
-        private static readonly string[] DpsWindowSpots = { "Pussy", "Anus", "Oral", "Left hand", "Right hand" };
-        private static readonly string[] DpsShortSpots = { "Pussy", "Anus", "Oral", "L Hand", "R Hand" };
+        private static readonly string[] DpsWindowSpots = { "Pussy", "Anus", "Oral", "Left hand", "Right hand", "Titjob" };
+        private static readonly int[] DpsTileOrder = { 0, 1, 2, DpsTits, DpsLeftHand, DpsRightHand };
+        private static readonly string[] DpsShortSpots = { "Pussy", "Anus", "Oral", "L Hand", "R Hand", "Tits" };
         private static readonly Vector4 DpsPink = new(1f, 0.55f, 0.78f, 1f);
         internal static readonly Vector4 DpsPinkLit = new(0.72f, 0.28f, 0.52f, 1f);
 
@@ -1472,10 +1475,10 @@ public sealed partial class Plugin {
                     DpsComboStyle(false);
                     Tip("Switch to another spot - right away, as you are now");
                 } else {
-                    var chip = new Vector2(ImGui.CalcTextSize(DpsWindowSpots[Math.Clamp(which, 0, 4)]).X + 24 * Scale, ImGui.GetFrameHeight());
+                    var chip = new Vector2(ImGui.CalcTextSize(DpsWindowSpots[Math.Clamp(which, 0, 5)]).X + 24 * Scale, ImGui.GetFrameHeight());
                     var chipAt = ImGui.GetCursorScreenPos();
                     draw.AddRectFilled(chipAt, chipAt + chip, ImGui.GetColorU32(TileBg), chip.Y / 2);
-                    draw.AddText(chipAt + new Vector2(12 * Scale, (chip.Y - ImGui.GetTextLineHeight()) / 2), ImGui.GetColorU32(Soft), DpsWindowSpots[Math.Clamp(which, 0, 4)]);
+                    draw.AddText(chipAt + new Vector2(12 * Scale, (chip.Y - ImGui.GetTextLineHeight()) / 2), ImGui.GetColorU32(Soft), DpsWindowSpots[Math.Clamp(which, 0, 5)]);
                     spotWidth = chip.X;
                 }
                 x += spotWidth + 14 * Scale;
@@ -1542,18 +1545,19 @@ public sealed partial class Plugin {
                 ImGui.SetCursorScreenPos(new Vector2(left, segAt.Y + segment.Y + gap));
                 // (the spots: short words, as many across as fit - the rest wrap)
                 var least = 58 * Scale;
-                var across = Math.Clamp((int)MathF.Floor((inner + gap) / (least + gap)), 1, 5);
+                var across = Math.Clamp((int)MathF.Floor((inner + gap) / (least + gap)), 1, 6);
                 var tile = (inner - gap * (across - 1)) / across;
                 var spotsAt = ImGui.GetCursorScreenPos();
-                for(var which = 0; which < 5; which++) {
-                    var column = which % across;
-                    var row = which / across;
+                for(var k = 0; k < DpsTileOrder.Length; k++) {
+                    var which = DpsTileOrder[k];
+                    var column = k % across;
+                    var row = k / across;
                     ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
                     var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
                     if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsShortSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) plugin.DpsCommand(which, bottom);
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
-                var spotRows = (5 + across - 1) / across;
+                var spotRows = (DpsTileOrder.Length + across - 1) / across;
                 ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
                 // (how fast you and your partner go - right-click: back to 100%)
                 changed |= DpsSpeedSlider(width, "How fast you and your partner go (right-click: 100%)");

@@ -88,7 +88,7 @@ public sealed partial class Plugin {
     }
 
     private bool IpcDpsPoseAdd(int giverIndex, int receiverIndex, int spot) {
-        if(!Client.IsGPosing || spot is < 0 or > 4) return false;
+        if(!Client.IsGPosing || spot is < 0 or > 5) return false;
         var giver = IpcActorAt(giverIndex);
         var receiver = IpcActorAt(receiverIndex);
         if(giver == 0 || receiver == 0 || (giver == receiver && !DpsHand(spot))) return false;

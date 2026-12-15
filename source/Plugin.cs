@@ -1264,6 +1264,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             HideCarriedWeapons();
             LegTrace("carry");
             using(Time("kiss")) ApplyKiss();
+            using(Time("tits")) ApplyTits();
             using(Time("pet")) ApplyPet();
             LegTrace("kiss");
             using(Time("dangle")) ApplyDangle(false);

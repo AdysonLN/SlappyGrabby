@@ -96,7 +96,7 @@ public sealed partial class Plugin {
         // (fingering her - or maybe, not known yet: from the fingers really in her, not the hand on its way - HandDps.cs)
         foreach(var (from, on, which, _) in dpsNow) {
             if(!DpsHand(which) || Fingered(from) == false || fingersInNow.Contains(from)) inIt.Add(from);
-            if(which is not (2 or DpsLeftHand or DpsRightHand)) inIt.Add(on);
+            if(which is not (2 or DpsLeftHand or DpsRightHand or DpsTits)) inIt.Add(on);
         }
         foreach(var (from, _, _, finger) in handStrokesNow) if(!finger || fingersInNow.Contains(from)) inIt.Add(from);
         if(DpsPropWorking() is 0 or 1 && SelfActor() is { } propOn) inIt.Add(propOn.Address);   // (the test prop in you)   // (a stroke this game wasn't told the DPS of: a pair on themselves)
