@@ -203,8 +203,8 @@ public sealed partial class Plugin {
         var givingInHole = false; var giving = false; var taking = false;
         foreach(var (from, on, which, _) in dpsNow) {
             if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
-            if(from == me) { giving = true; if(!DpsHand(which)) givingInHole = true; }
-            if(on == me && !DpsHand(which)) taking = true;
+            if(from == me) { giving = true; if(!DpsHand(which) && which != DpsTits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
+            if(on == me && !DpsHand(which) && which != DpsTits) taking = true;
         }
         if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
         if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);

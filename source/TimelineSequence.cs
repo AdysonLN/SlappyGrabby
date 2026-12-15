@@ -175,8 +175,8 @@ public sealed partial class Plugin {
                     var giving = false; var givingInHole = false; var taking = false;
                     foreach(var (from, on, which, _) in dpsNow) {
                         if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
-                        if(from == me) { giving = true; if(!DpsHand(which)) givingInHole = true; }
-                        if(on == me && !DpsHand(which)) taking = true;
+                        if(from == me) { giving = true; if(!DpsHand(which) && which != DpsTits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
+                        if(on == me && !DpsHand(which) && which != DpsTits) taking = true;
                     }
                     // (yours in a hole: it throbs, and it stays in there - nothing shot out; in a hand: it shoots; taking
                     // it with one of your own: you shoot, from the moment you come)
@@ -186,7 +186,7 @@ public sealed partial class Plugin {
                     // (your copy - it has no plugin of its own: it comes here too - in a hole, throbbing; in a hand, shooting)
                     if(testClone != 0)
                         foreach(var (from, on, which, _) in dpsNow)
-                            if(from == testClone && (on == me || on == testClone) && !OralLicked(from, on, which)) { OtherClimaxStart(testClone, !DpsHand(which)); break; }   // (licked: no shaft of its own to come with)
+                            if(from == testClone && (on == me || on == testClone) && !OralLicked(from, on, which)) { OtherClimaxStart(testClone, !DpsHand(which) && which != DpsTits); break; }   // (licked: no shaft of its own to come with)
                     GposeGroupClimax(me);   // (GPose: the posed actors come too)
                     held: ;
                 }

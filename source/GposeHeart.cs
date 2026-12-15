@@ -74,7 +74,7 @@ public sealed partial class Plugin {
     /// <summary>(The heart's Cum, a GPose actor targeted) they come - in a hole, throbbing in it; else shooting.</summary>
     private void GposeActorClimax(nint actor) {
         var inside = false;
-        foreach(var (from, on, which, _) in dpsNow) if(from == actor && !DpsHand(which) && !OralLicked(from, on, which)) { inside = true; break; }
+        foreach(var (from, on, which, _) in dpsNow) if(from == actor && !DpsHand(which) && which != DpsTits && !OralLicked(from, on, which)) { inside = true; break; }
         OtherClimaxStart(actor, inside);
     }
 
@@ -96,7 +96,7 @@ public sealed partial class Plugin {
         var came = new HashSet<nint> { me, testClone };
         foreach(var (from, on, which, _) in dpsNow) {
             if(OralLicked(from, on, which) || !came.Add(from) || !GposeActorHasPenis(from)) continue;
-            OtherClimaxStart(from, !DpsHand(which));
+            OtherClimaxStart(from, !DpsHand(which) && which != DpsTits);
         }
     }
 }
