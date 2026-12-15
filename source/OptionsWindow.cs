@@ -532,6 +532,9 @@ public sealed partial class Plugin {
         /// <summary>The Cum dropdown: its colour, glow, how solid, how thick - and the test, dripping out of a spot.</summary>
         private bool CumSettings(Settings config) {
             var changed = false;
+            changed |= ImGui.Checkbox("Cum##cumon", ref plugin.mainConfig.CumOn);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Off: no cum shown at all - yours or anyone's. Only on your screen.");
+            ImGui.BeginDisabled(!plugin.mainConfig.CumOn);
             var colour = cumColourEdit ?? config.CumColor;
             ImGui.SetNextItemWidth(220 * Scale);
             if(ImGui.ColorEdit3("Colour##cum", ref colour, ImGuiColorEditFlags.NoInputs)) cumColourEdit = colour;
@@ -585,6 +588,7 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             ImGui.BeginDisabled(plugin.KeptCount == 0);
             if(ImGui.Button("Clean up##cum")) plugin.CleanUpCum();
+            ImGui.EndDisabled();
             ImGui.EndDisabled();
             return changed;
         }

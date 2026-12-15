@@ -761,6 +761,7 @@ public sealed partial class Plugin {
 
     /// <summary>One throb's shots (a strand, a few drops) out of <paramref name="from"/>'s tip - its own aim.</summary>
     private void EmitPulse(nint from, int pulse, bool flood, double now) {
+        if(!CumOn) return;   // (cum off: the throbs, nothing out)
         var style = CumStyleOf(from);
         var strength = (flood ? FloodPulseStrength : ClimaxPulseStrength)[pulse];
         var strandLength = (flood ? FloodPulseStrand : ClimaxPulseStrand)[pulse];

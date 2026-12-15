@@ -254,8 +254,15 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update, after the climax) the kept cum drawn: the groups near the camera each given stand-ins.</summary>
+    private bool cumWasOn = true;
+    /// <summary>Cum shown at all (DPS > Cum, on unless turned off) - yours, the settings' own.</summary>
+    private bool CumOn => mainConfig.CumOn;
+
     private unsafe void ApplyKeptCum() {
         var territory = Client.TerritoryType;
+        // (cum turned off: all of it gone at once - what's flying too)
+        if(cumWasOn && !CumOn) keptClearAsked = true;
+        cumWasOn = CumOn;
         if(keptClearAsked || territory != keptTerritory || !config.Enabled) {
             keptClearAsked = false;
             ClearCumEyes();

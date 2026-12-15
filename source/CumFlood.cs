@@ -150,7 +150,7 @@ public sealed partial class Plugin {
         // let out: a point every so often while it pours - slow, out of the hole and falling
         var floodStyle = CumStyleOf(me);   // (whose it is: their thickness, amount, colour)
         var thick = Math.Clamp(floodStyle.Thickness, 0.4f, 2.5f) * (0.85f + 0.15f * Math.Clamp(floodStyle.Amount, 0.25f, 3f));
-        if(known && flow > 0.06f) {
+        if(known && flow > 0.06f && CumOn) {
             if(now - floodLastPoint >= FloodEvery) {
                 floodLastPoint = now;
                 var jitter = new Vector3((float)floodRandom.NextDouble() - 0.5f, 0, (float)floodRandom.NextDouble() - 0.5f) * 0.12f;
