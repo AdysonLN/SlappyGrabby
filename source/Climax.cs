@@ -119,7 +119,7 @@ public sealed partial class Plugin {
         return list.ToArray();
     }
 
-    private const float CumPairsWithin = 8f;   // (m from you: pairs this near get cum on them)
+    private const float CumPairsWithin = 4f;   // (m from you: pairs this near get cum on them)
 
     /// <summary>A piece's path this frame against someone's skin: the skin point it hits (the nearest to the path, facing
     /// it, near enough) - its world spot and facing. Only the skin's patches near the path are looked through.</summary>
@@ -528,7 +528,7 @@ public sealed partial class Plugin {
                 var way = SafeNormal(tipDir + due.Aim + jitter * (0.1f + 0.3f * style.Spread) + Vector3.UnitY * 0.12f, tipDir);
                 // (aimed: thrown to land where you clicked - a little scatter left)
                 var speedNow = due.Speed;
-                if(CumAimWay(due.From, me, tip, ref speedNow, out var aimedWay)) way = SafeNormal(aimedWay + (due.Aim + jitter * (0.1f + 0.3f * style.Spread)) * 0.12f, aimedWay);
+                if(CumAimWay(due.From, me, tip, ref speedNow, out var aimedWay)) way = SafeNormal(aimedWay + (due.Aim + jitter * (0.1f + 0.3f * style.Spread)) * CumAimSpread, aimedWay);
                 piece.Stage = 1;
                 piece.At = tip;
                 piece.Speed = way * speedNow;

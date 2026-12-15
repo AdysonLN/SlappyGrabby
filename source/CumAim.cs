@@ -9,6 +9,7 @@ namespace GrabbySlappy;
 // Aimed: the heart's Cum has a second button - click it, then click where it's to go (on someone's skin, yours, the
 // floor): you come, and every shot's thrown to land there. On your screen only - nothing of the aim is sent.
 public sealed partial class Plugin {
+    private const float CumAimSpread = 0.5f;   // (aimed: how much of the Spread setting's scatter the shots keep - round where you clicked)
     internal bool cumAiming;
     private bool cumAimMouseWas = true;
     // (each shooter's aim: yours as you clicked; a pair's as they sent it)

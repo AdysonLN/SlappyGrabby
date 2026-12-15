@@ -131,7 +131,7 @@ public sealed partial class Plugin {
                 var snake = s.Wiggle * MathF.Sin(s.WigglePhase + i * 1.3f);
                 var strandSpeed = p.Speed.X;
                 p.Speed = CumAimWay(s.From, me, tip, ref strandSpeed, out var aimedWay)
-                    ? SafeNormal(aimedWay + (s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow)) * 0.12f, aimedWay) * strandSpeed
+                    ? SafeNormal(aimedWay + (s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow)) * CumAimSpread, aimedWay) * strandSpeed
                     : SafeNormal(tipDir + s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow) + Vector3.UnitY * 0.12f, tipDir) * strandSpeed;
                 p.State = 1;
                 if(float.IsNaN(s.Floor)) {
