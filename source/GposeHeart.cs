@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace GrabbySlappy;
 
@@ -72,7 +73,17 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The heart's Cum, a GPose actor targeted) they come - in a hole, throbbing in it; else shooting.</summary>
-    private void GposeActorClimax(nint actor) {
+    private void GposeActorClimax(nint actor, nint me = 0, double now = 0) {
+        // (the one targeted only takes it - nothing of theirs in anyone: whoever's is in them, on them, comes - each one)
+        if(!dpsNow.Any(d => d.From == actor && !OralLicked(d.From, d.On, d.Which))) {
+            var came = new HashSet<nint>();
+            foreach(var (from, on, which, _) in dpsNow) {
+                if(on != actor || from == actor || OralLicked(from, on, which) || !came.Add(from)) continue;
+                if(from == me && me != 0) SoloClimax(me, now);
+                else if(GposeActorHasPenis(from)) OtherClimaxStart(from, !DpsHand(which) && which != DpsTits);
+            }
+            if(came.Count > 0) return;
+        }
         var inside = false;
         foreach(var (from, on, which, _) in dpsNow) if(from == actor && !DpsHand(which) && which != DpsTits && !OralLicked(from, on, which)) { inside = true; break; }
         OtherClimaxStart(actor, inside);
