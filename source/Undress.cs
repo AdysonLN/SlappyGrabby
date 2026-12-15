@@ -152,7 +152,7 @@ public sealed partial class Plugin {
                     code = Interface.GetIpcSubscriber<int, byte, ulong, uint, ulong, int>("Glamourer.SetBonusItem").InvokeFunc(index, 1, worn?.Item ?? 0UL, 0u, 1UL);
                 else if(worn is { Item: > 0 })
                     code = setItem.InvokeFunc(index, (byte)row, worn.Item, new List<byte> { worn.Dye1, worn.Dye2 }, 0u, 1UL);
-                else code = setItem.InvokeFunc(index, (byte)row, 0UL, new List<byte> { 0, 0 }, 0u, 1UL);
+                else code = setItem.InvokeFunc(index, (byte)row, 0UL, new List<byte> { worn?.Dye1 ?? 0, worn?.Dye2 ?? 0 }, 0u, 1UL);   // (nothing - with its dyes, if picked)
                 if(code != 0 && (result == 0 || row == slot)) result = code;
             }
             if(!any) { Say($"[Slappy & Grabby] nothing is set to come off with your {UndressName(slot)} (the cog's Undress tab)."); return; }
