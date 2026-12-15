@@ -299,11 +299,12 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
     private string ClimaxSyncState() => FloodSyncState() + HoleDripState() + (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
-        (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]");
+        (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]") + (SelfLalafell ? string.Empty : CumAimState());
 
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         ReceiveFloodSync(remote, d);
         ReceiveHoleDrip(remote, d);
+        ReceiveCumAim(remote, d);
         var count = d.TryGetProperty("cx", out var cx) && cx.TryGetInt32(out var n) ? n : 0;
         if(remote.ClimaxCount >= 0 && count > remote.ClimaxCount) climaxAsked.Enqueue(remote);
         remote.ClimaxCount = count;
@@ -353,7 +354,7 @@ public sealed partial class Plugin {
         // (in a DPS - giving or taking: the heart plays the climax sequence for the pair - and theirs, a pair pressing it)
         UpdateRemoteFloods();   // (a pair's push-out: shown here too)
         while(remoteClimaxes.TryDequeue(out var came))
-            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) OtherClimaxStart(came.Remote.Owner, came.Inside);
+            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) CumAimFor(came.Remote); OtherClimaxStart(came.Remote.Owner, came.Inside); }
         while(climaxAsked.TryDequeue(out var asker))
             if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) {
                 Log.Warning("[climax] someone in the chain pressed the heart - the sequence");
@@ -384,6 +385,7 @@ public sealed partial class Plugin {
         climaxInside = inside;
         climaxStartCount++;
         climaxStartInside = inside;
+        if(SelfActor() is { } aimer && !inside) CumAimStarted(aimer.Address);
         if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { holeCameIn.Enqueue(self.Address); MarkGposeFilled(self.Address); } }
         if(!inside) tipDripAt = clock.Elapsed.TotalSeconds + ClimaxLength;   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;

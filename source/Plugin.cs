@@ -1258,7 +1258,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             CrouchBeforeHands();
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
-            using(Time("soft")) ApplyPenisSoft();   // (before the hands: a hand on a soft shaft holds it where it hangs)
+            using(Time("soft")) { ApplyPenisSoft(); ApplyCumAimShafts(); }   // (before the hands: a hand on a soft shaft holds it where it hangs)
             using(Time("hands")) ApplyHands();
             LegTrace("hands");
             using(Time("leash")) ApplyLeashes();

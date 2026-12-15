@@ -11,9 +11,12 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal bool cumAiming;
     private bool cumAimMouseWas = true;
-    private Vector3 cumAimAt, cumAimLocal;
-    private nint cumAimActor;
-    private double cumAimUntil = -1;
+    // (each shooter's aim: yours as you clicked; a pair's as they sent it)
+    private sealed class CumAimed { public Vector3 At, Local; public nint Actor; public double From, Until; public float Speed = 3f; }
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, CumAimed> cumAims = new();
+    private int climaxAimCount = -1;                       // (which of your climaxes the aim's for - sent with it)
+    private Vector3 climaxAimSentAt, climaxAimSentLocal;
+    private uint climaxAimSentOn;
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> cumAimSkin = new();
 
     internal void CumAimBegin() { cumAiming = true; cumAimMouseWas = true; }
@@ -62,25 +65,67 @@ public sealed partial class Plugin {
         if(!found) return true;
         if(GameGui.WorldToScreen(hit, out var dot)) { draw.AddCircleFilled(dot, 4 * UiScale, 0xE0FFFFFF); draw.AddCircle(dot, 4 * UiScale, 0xC0000000, 16, 1.5f); }
         if(pressed) {
-            cumAimAt = hit;
-            cumAimActor = onActor;
-            cumAimLocal = local;
             var now = clock.Elapsed.TotalSeconds;
-            cumAimUntil = now + TitsBuildFor + ClimaxLength + 1.5;
+            if(cumAims.Count > 32) cumAims.Clear();
+            cumAims[me] = new CumAimed { At = hit, Local = local, Actor = onActor, From = now, Until = now + TitsBuildFor + ClimaxLength + 1.5 };
+            climaxAimSentAt = hit; climaxAimSentLocal = local;
+            climaxAimSentOn = onActor != 0 ? KeptOwnerOf(onActor) : 0;
             cumAiming = false;
             SoloClimax(me, now);
         }
         return true;
     }
 
-    /// <summary>(The bone update) a shot of yours, aimed: thrown from the tip to land where you clicked - which way, and
+    /// <summary>(ClimaxStart) you come, aimed: which climax of yours the aim's for - sent with it.</summary>
+    private void CumAimStarted(nint me) {
+        var now = clock.Elapsed.TotalSeconds;
+        if(cumAims.TryGetValue(me, out var aim) && now < aim.Until) { climaxAimCount = climaxStartCount; aim.Until = now + ClimaxLength + 1.2; }
+    }
+
+    private string CumAimState() => climaxAimCount != climaxStartCount || climaxStartCount == 0 ? string.Empty : FormattableString.Invariant(
+        $",\"cla\":[{climaxStartCount},{climaxAimSentAt.X:0.###},{climaxAimSentAt.Y:0.###},{climaxAimSentAt.Z:0.###},{climaxAimSentOn},{climaxAimSentLocal.X:0.####},{climaxAimSentLocal.Y:0.####},{climaxAimSentLocal.Z:0.####}]");
+
+    /// <summary>A pair's aim, as sent: kept with which of their climaxes it's for.</summary>
+    private static void ReceiveCumAim(RemotePlayer remote, System.Text.Json.JsonElement d) {
+        remote.ClimaxAim = null;
+        if(!d.TryGetProperty("cla", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() != 8) return;
+        var v = new float[8];
+        for(var i = 0; i < 8; i++) { if(a[i].ValueKind != System.Text.Json.JsonValueKind.Number || !a[i].TryGetDouble(out var x) || !double.IsFinite(x)) return; v[i] = (float)x; }
+        if(!a[0].TryGetInt32(out var count) || !a[4].TryGetUInt32(out var on)) return;
+        var local = new Vector3(v[5], v[6], v[7]);
+        if(local.Length() > 4f) return;
+        remote.ClimaxAim = (count, new Vector3(v[1], v[2], v[3]), on, local);
+    }
+
+    /// <summary>(UI) a pair came, aimed: theirs taken on - whose skin it's for found by their game id (not around: the spot as sent).</summary>
+    private void CumAimFor(RemotePlayer remote) {
+        if(remote.Owner == 0 || remote.ClimaxAim is not { } sent || sent.Count != remote.ClimaxStarts) return;
+        if(!Root(remote.Owner, out var theirAt, out _, out _) || Vector3.Distance(theirAt, sent.At) > 15f) return;   // (nowhere near them: not taken)
+        nint on = 0;
+        if(sent.On != 0 && sent.On != 0xE0000000)
+            foreach(var obj in Objects) if(obj.EntityId == sent.On) { on = obj.Address; break; }
+        var now = clock.Elapsed.TotalSeconds;
+        if(cumAims.Count > 32) cumAims.Clear();
+        cumAims[remote.Owner] = new CumAimed { At = sent.At, Local = sent.Local, Actor = on, From = now, Until = now + ClimaxLength + 1.2 };
+        if(on != 0) RequestSkin(on);
+    }
+
+    /// <summary>Where a shooter's aim is now (world): on someone's skin - with them, as they move.</summary>
+    private bool CumAimTarget(nint shooter, out Vector3 target, out CumAimed aim) {
+        target = default;
+        if(!cumAims.TryGetValue(shooter, out aim!) || clock.Elapsed.TotalSeconds > aim.Until) return false;
+        target = aim.At;
+        if(aim.Actor != 0 && ObjectAlive(aim.Actor) && Root(aim.Actor, out var rootAt, out var rootTurn, out var rootScale))
+            target = rootAt + Vector3.Transform(aim.Local * rootScale, rootTurn);
+        return float.IsFinite(target.X + target.Y + target.Z);
+    }
+
+    /// <summary>(The bone update) a shot, aimed: thrown from the tip to land where its shooter clicked - which way, and
     /// how fast (faster than asked, if it wouldn't get there). False: not aimed - as the tip points.</summary>
     private bool CumAimWay(nint from, nint me, Vector3 tip, ref float speed, out Vector3 way) {
         way = default;
-        if((from != 0 && from != me) || clock.Elapsed.TotalSeconds > cumAimUntil) return false;
-        var target = cumAimAt;
-        if(cumAimActor != 0 && ObjectAlive(cumAimActor) && Root(cumAimActor, out var rootAt, out var rootTurn, out var rootScale))
-            target = rootAt + Vector3.Transform(cumAimLocal * rootScale, rootTurn);
+        var shooter = from != 0 ? from : me;
+        if(cumAims.IsEmpty || !CumAimTarget(shooter, out var target, out _)) return false;
         var to = target - tip;
         if(!float.IsFinite(to.X + to.Y + to.Z)) return false;
         var flat = new Vector3(to.X, 0, to.Z);
@@ -95,5 +140,39 @@ public sealed partial class Plugin {
         way = SafeNormal(flat / d + Vector3.UnitY * tan, flat / d);
         speed = v;
         return float.IsFinite(way.X + way.Y + way.Z);
+    }
+
+    private readonly HashSet<int> cumAimTouched = new();
+
+    /// <summary>(The bone update, before the hands) a shaft aimed: turned at its base to point the way its shots are
+    /// thrown - a hand on it holds it there. Not while it's in a hole, a mouth, between breasts: that has it.</summary>
+    private unsafe void ApplyCumAimShafts() {
+        if(cumAims.IsEmpty) return;
+        var now = clock.Elapsed.TotalSeconds;
+        foreach(var (shooter, aim) in cumAims) {
+            if(now > aim.Until) { cumAims.TryRemove(shooter, out _); continue; }
+            try {
+                if(!ObjectAlive(shooter) || !CumAimTarget(shooter, out _, out _)) continue;
+                var busy = false;
+                foreach(var (from, _, which, _) in dpsNow) if(from == shooter && !DpsHand(which)) { busy = true; break; }
+                if(busy) continue;
+                var pose = Pose(shooter, out _);
+                if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(shooter, out var rootAt, out var rootTurn, out var rootScale)) continue;
+                if(!DpsChain(shooter, out var chain) || chain.Length < 2) continue;
+                if(!Read(pose, chain[0], out var baseAt, out _) || !Read(pose, chain[^1], out var endAt, out _)) continue;
+                var along = endAt - baseAt;
+                if(along.LengthSquared() < 1e-6f) continue;
+                var tip = rootAt + Vector3.Transform(endAt * rootScale, rootTurn);
+                var speed = aim.Speed;
+                if(!CumAimWay(shooter, shooter, tip, ref speed, out var wayWorld)) continue;
+                var wanted = Vector3.Transform(wayWorld, Quaternion.Inverse(rootTurn));
+                // (eased in as it's aimed, out again once it's done)
+                var w = SmoothStep((float)Math.Clamp((now - aim.From) / 0.35, 0, 1)) * SmoothStep((float)Math.Clamp((aim.Until - now) / 0.7, 0, 1));
+                var turn = Quaternion.Slerp(Quaternion.Identity, FromTo(Vector3.Normalize(along), wanted), w);
+                if(!float.IsFinite(turn.W) || !float.IsFinite(turn.X)) continue;
+                cumAimTouched.Clear();
+                RotateSubtree(HandBody(shooter), pose, chain[0], baseAt, turn, cumAimTouched);
+            } catch(Exception ex) { if(LoggingOn) Log.Warning($"[aim] {ex.Message}"); }
+        }
     }
 }
