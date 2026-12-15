@@ -49,6 +49,28 @@ public sealed partial class Plugin {
         skeleton->Transform.Rotation = turn;
     }
 
+    internal ushort testCloneAnim;   // (the animation it's locked into: 0 - none, its own)
+
+    /// <summary>The copy locked into the animation you're in now (standing, sat, an emote's loop...): it stays in it
+    /// whatever you do after, till it's let go.</summary>
+    internal unsafe void LockTestCloneAnim() {
+        if(testClone == 0 || Objects.LocalPlayer is not { } self) return;
+        var mine = ((CharacterStruct*)self.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
+        if(mine == 0) { testCloneNote = "no animation of yours to copy"; return; }
+        var copy = (CharacterStruct*)testClone;
+        testCloneAnim = mine;
+        copy->Timeline.BaseOverride = mine;
+        copy->Timeline.TimelineSequencer.PlayTimeline(mine);
+        testCloneNote = $"locked into your animation ({mine})";
+    }
+
+    internal unsafe void FreeTestCloneAnim() {
+        testCloneAnim = 0;
+        if(testClone == 0) return;
+        ((CharacterStruct*)testClone)->Timeline.BaseOverride = 0;
+        testCloneNote = "animation let go";
+    }
+
     internal unsafe void SpawnTestClone() {
         RemoveTestClone();
         if(Objects.LocalPlayer is not { } self) { testCloneNote = "no character"; return; }
@@ -95,6 +117,7 @@ public sealed partial class Plugin {
         if(testCloneIndex != ushort.MaxValue) DeleteCloneIndex(testCloneIndex);
         testClone = 0;
         testCloneIndex = ushort.MaxValue;
+        testCloneAnim = 0;
     }
 
     /// <summary>Every frame: drawn once it's set up; gone (a zone change, the game cleared it): forgotten.</summary>
@@ -102,9 +125,15 @@ public sealed partial class Plugin {
         if(testClone == 0) return;
         var com = ClientObjectManager.Instance();
         if(com == null || (nint)com->GetObjectByIndex(testCloneIndex) != testClone) {
-            testClone = 0; testCloneIndex = ushort.MaxValue; testCloneNote = "the copy's gone";
+            testClone = 0; testCloneIndex = ushort.MaxValue; testCloneAnim = 0; testCloneNote = "the copy's gone";
             return;
         }
         if(!testCloneDrawn) { ((GameObjectStruct*)testClone)->EnableDraw(); testCloneDrawn = true; }
+        // (locked into an animation: kept in it - played again if the game's put it back in another)
+        if(testCloneAnim != 0) {
+            var copy = (CharacterStruct*)testClone;
+            if(copy->Timeline.BaseOverride != testCloneAnim) copy->Timeline.BaseOverride = testCloneAnim;
+            if(copy->Timeline.TimelineSequencer.GetSlotTimeline(0) != testCloneAnim) copy->Timeline.TimelineSequencer.PlayTimeline(testCloneAnim);
+        }
     }
 }

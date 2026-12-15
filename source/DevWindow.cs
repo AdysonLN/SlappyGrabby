@@ -510,6 +510,9 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcry", ref plugin.TestCloneTurn.Y, 0.2f, -180f, 180f, "turn %.1f\u00b0"); ImGui.SameLine();
                 ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("Rotate##tcrz", ref plugin.TestCloneTurn.Z, 0.2f, -180f, 180f, "roll %.1f\u00b0");
                 if(ImGui.Button("Reset move / rotate##testclone")) { plugin.TestCloneOffset = Vector3.Zero; plugin.TestCloneTurn = Vector3.Zero; }
+                if(ImGui.Button("Lock into my animation##testclone")) plugin.LockTestCloneAnim();
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("It does what you're doing now, and stays in it");
+                if(plugin.testCloneAnim != 0) { ImGui.SameLine(); if(ImGui.Button("Let it go##testcloneanim")) plugin.FreeTestCloneAnim(); }
                 if(!plugin.fightDummyOn) { if(ImGui.Button("Fight the copy##testclone")) plugin.FightDummyStart(); }
                 else if(ImGui.Button("Stop the fight##testclone")) plugin.FightCommand("leave");
                 ImGui.SameLine();
