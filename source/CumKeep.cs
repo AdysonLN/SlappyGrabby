@@ -86,8 +86,16 @@ public sealed partial class Plugin {
     private static bool KeptSlot(nint leashed) => leashed >= 20 && leashed <= 37;   // (the kept cum's - and the flood's, CumFlood.cs)
 
     /// <summary>The owner a body's kept by: the test copy one of its own, anyone else their game id.</summary>
-    private unsafe uint KeptOwnerOf(nint actor) =>
-        actor == 0 ? 0 : actor == testClone ? KeptCloneOwner : ((GameObjectStruct*)actor)->EntityId;
+    private unsafe uint KeptOwnerOf(nint actor) {
+        if(actor == 0) return 0;
+        if(actor == testClone) return KeptCloneOwner;
+        var id = ((GameObjectStruct*)actor)->EntityId;
+        // (a posed actor - GPose's, another plugin's: no game id of its own (all of them the same one) - by its place among
+        // the objects)
+        return id is 0 or 0xE0000000 ? KeptNoIdOwner | ((GameObjectStruct*)actor)->ObjectIndex : id;
+    }
+
+    private const uint KeptNoIdOwner = 0xF1000000;
 
     private KeptGroup KeptGroupFor(string key, uint owner, Vector3 anchor) {
         if(!keptGroups.TryGetValue(key, out var g)) keptGroups[key] = g = new KeptGroup { Owner = owner, Anchor = anchor, Born = clock.Elapsed.TotalSeconds };
@@ -246,7 +254,12 @@ public sealed partial class Plugin {
         var found = new Dictionary<uint, nint>();
         foreach(var id in wanted) if(id == KeptCloneOwner && testClone != 0) found[id] = testClone;
         foreach(var obj in Objects) {
-            if(obj.EntityId == 0 || obj.EntityId == 0xE0000000) continue;
+            if(obj.EntityId == 0 || obj.EntityId == 0xE0000000) {
+                // (no game id: looked for by its place among the objects)
+                var byPlace = KeptNoIdOwner | obj.ObjectIndex;
+                if(obj.Address != testClone && Array.IndexOf(wanted, byPlace) >= 0 && !found.ContainsKey(byPlace)) found[byPlace] = obj.Address;
+                continue;
+            }
             if(Array.IndexOf(wanted, obj.EntityId) >= 0 && !found.ContainsKey(obj.EntityId)) found[obj.EntityId] = obj.Address;
         }
         foreach(var address in found.Values) RequestSkin(address);
