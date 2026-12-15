@@ -174,9 +174,9 @@ public sealed partial class Plugin {
                 var dpsFlags = selectDps ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
                 selectDps = false;
                 if(ImGui.BeginTabItem("DPS", dpsFlags)) { ImGui.BeginDisabled(!config.Enabled); changed |= Dps(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Toys")) { ImGui.BeginDisabled(!config.Enabled); changed |= plugin.DrawToys(); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Walking")) { ImGui.BeginDisabled(!config.Enabled); changed |= Walking(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Sound")) { ImGui.BeginDisabled(!config.Enabled); changed |= Sound(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("Toys")) { ImGui.BeginDisabled(!config.Enabled); changed |= plugin.DrawToys(); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Stats")) { changed |= Stats(); ImGui.EndTabItem(); } else statsResetStep = 0;
                 ImGui.EndTabBar();
             }
@@ -189,8 +189,8 @@ public sealed partial class Plugin {
 
         private bool Stats() {
             var main = plugin.mainConfig;
-            var changed = ImGui.Checkbox("Track stats##statson", ref main.StatsOn);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Off: nothing is counted. Kept on your own game only.");
+            var changed = ImGui.Checkbox("Track stats (Tracked locally, never sent anywhere)##statson", ref main.StatsOn);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Off: nothing is counted.");
             if(ImGui.Button("Show stats##statsshow")) plugin.statsWindow.Toggle();
             ImGui.Spacing();
             ImGui.Separator();
