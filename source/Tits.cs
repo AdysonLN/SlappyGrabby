@@ -266,10 +266,10 @@ public sealed partial class Plugin {
 
     /// <summary>How far one's breasts go, how much their torso bobs (of what's usual): yours as set, a pair's as they
     /// sent it (none sent: as usual), anyone else's as you have it.</summary>
-    private (float Move, float Bob) TitsSetOf(nint actor) {
+    private (float Move, float Bob, float Depth) TitsSetOf(nint actor) {
         static float In(float v, float most) => float.IsFinite(v) ? Math.Clamp(v, 0f, most) : 1f;
-        if(!MineFor(actor) && RemoteFor(actor) is { } remote) return remote.Tits ?? (1f, 1f);
-        return (In(config.TitsMove, 2f), In(config.TitsBob, 3f));
+        if(!MineFor(actor) && RemoteFor(actor) is { } remote) return remote.Tits ?? (1f, 1f, 0f);
+        return (In(config.TitsMove, 2f), In(config.TitsBob, 3f), float.IsFinite(config.TitsDepth) ? Math.Clamp(config.TitsDepth, -0.04f, 0.04f) : 0f);
     }
 
     private unsafe string TitsTorsoBob(nint actor, float w, float phase) {

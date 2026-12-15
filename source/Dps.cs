@@ -686,6 +686,14 @@ public sealed partial class Plugin {
             if(titsCleavage.TryGetValue(actor, out var fromSkin) && Read(pose, BoneIndex(body, pose, "j_mune_l"), out var ml, out _) && Read(pose, BoneIndex(body, pose, "j_mune_r"), out var mr, out _))
                 spot = (ml + mr) * 0.5f + Vector3.Transform(fromSkin, boneTurn);
             else if(TitsCleavage(body, pose, boneTurn, out var cleavage, out _)) spot = cleavage;
+            // (deeper in between them, or further out, as its owner set it: along the chest's own front)
+            var sunk = TitsSetOf(actor).Depth;
+            if(sunk != 0f) {
+                var up = SafeNormal(Vector3.Transform(hole.Way, boneTurn), Vector3.UnitY);
+                var front = spot - boneAt;
+                front -= up * Vector3.Dot(front, up);
+                if(front.LengthSquared() > 1e-6f) spot -= Vector3.Normalize(front) * sunk;
+            }
         }
         // (the mouth: the middle of it, as it opens round the shaft - found from its lips, wherever they are on this face)
         if(which == 2 && MouthMiddle(actor, out var mouthMiddle) && Vector3.Distance(mouthMiddle, boneAt) < 0.3f) spot = mouthMiddle;

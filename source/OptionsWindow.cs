@@ -470,6 +470,11 @@ public sealed partial class Plugin {
                 if(ImGui.SliderFloat("Body bob##titsbob", ref titsBob, 0f, 300f, "%.0f%%")) { config.TitsBob = Math.Clamp(titsBob / 100f, 0f, 3f); changed = true; }
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.TitsBob = 1f; changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How much your body bobs with them (right-click: 100%)");
+                ImGui.SetNextItemWidth(160 * Scale);
+                var titsDepth = Math.Clamp(config.TitsDepth, -0.04f, 0.04f) * 100f;
+                if(ImGui.SliderFloat("Depth##titsdepth", ref titsDepth, -4f, 4f, "%.1f cm")) { config.TitsDepth = Math.Clamp(titsDepth / 100f, -0.04f, 0.04f); changed = true; }
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.TitsDepth = 0f; changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How deep between them it sits: more, closer to your chest (right-click: 0)");
                 ImGui.Unindent();
             }
             if(DpsSection(15, "Pussy licking###dpslicking", plugin.LickingNow())) {
