@@ -457,6 +457,21 @@ public sealed partial class Plugin {
                 ImGui.Unindent();
             }
             // (your mouth on a pussy: the head licks by itself - lit while it's on one)
+            // (between the breasts: lit while a shaft's between yours)
+            if(DpsSection(16, "Titjob###dpstitjob", TakingIn(DpsTits), isNew: true)) {
+                ImGui.Indent();
+                ImGui.SetNextItemWidth(160 * Scale);
+                var titsMove = Math.Clamp(config.TitsMove, 0f, 2f) * 100f;
+                if(ImGui.SliderFloat("Breast movement##titsmove", ref titsMove, 0f, 200f, "%.0f%%")) { config.TitsMove = Math.Clamp(titsMove / 100f, 0f, 2f); changed = true; }
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.TitsMove = 1f; changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far your breasts go up and down it (right-click: 100%)");
+                ImGui.SetNextItemWidth(160 * Scale);
+                var titsBob = Math.Clamp(config.TitsBob, 0f, 3f) * 100f;
+                if(ImGui.SliderFloat("Body bob##titsbob", ref titsBob, 0f, 300f, "%.0f%%")) { config.TitsBob = Math.Clamp(titsBob / 100f, 0f, 3f); changed = true; }
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.TitsBob = 1f; changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How much your body bobs with them (right-click: 100%)");
+                ImGui.Unindent();
+            }
             if(DpsSection(15, "Pussy licking###dpslicking", plugin.LickingNow())) {
                 ImGui.Indent();
                 changed |= ImGui.Checkbox("Licks##orallick", ref config.OralLick);
@@ -535,12 +550,12 @@ public sealed partial class Plugin {
         // no bars - and each one's "in use" kept for the list)
         internal int dpsDetail = -1;
         internal static readonly string[] DpsSectionNames = { "Hands", "", "Impact sounds", "Jiggle", "Bulge", "Blowjob", "Anus", "Pussy", "Faces", "Moans", "Knot", "Dangling limbs", "Cum", "Penis", "Climax", "Licking" };
-        internal readonly bool[] dpsSectionLit = new bool[16];
+        internal readonly bool[] dpsSectionLit = new bool[17];
 
         /// <summary>One of the DPS settings' sections: its bar (lit while in use) - or, the window showing one at a time,
         /// whether it's the one picked.</summary>
         internal bool DpsSection(int index, string label, bool lit, Vector4? litColour = null, bool isNew = false) {
-            if(index is >= 0 and < 16) dpsSectionLit[index] = lit;
+            if(index is >= 0 and < 17) dpsSectionLit[index] = lit;
             if(dpsDetail >= 0) return index == dpsDetail;
             var colour = litColour ?? new Vector4(0.75f, 0.25f, 0.55f, 0.85f);
             if(lit) {

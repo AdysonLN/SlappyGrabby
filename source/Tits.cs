@@ -151,7 +151,7 @@ public sealed partial class Plugin {
         goal = lips + (baseAt + along * middle - spot);
         // (the body rocks a little of it; the breasts, pushed by the hands, the rest - TitsArms)
         stroke = along * ((depth - middle) * TitsBodyShare);
-        run.Reach = MathF.Min(length * 0.5f * (TitsTo - TitsFrom) * (1f - TitsBodyShare), TitsBreastMost * themScale.Y);
+        run.Reach = MathF.Min(length * 0.5f * (TitsTo - TitsFrom) * (1f - TitsBodyShare), TitsBreastMost * themScale.Y) * TitsSetOf(on).Move;
         depth = middle + (depth - middle) * TitsBodyShare;
         facing = along;
         if(run.Kneel) legsAt = goal;
@@ -264,6 +264,14 @@ public sealed partial class Plugin {
     /// body's left-right line - the neck and head going with it, as part of the body.</summary>
     private readonly Dictionary<int, hkQsTransformf> titsBefore = new();
 
+    /// <summary>How far one's breasts go, how much their torso bobs (of what's usual): yours as set, a pair's as they
+    /// sent it (none sent: as usual), anyone else's as you have it.</summary>
+    private (float Move, float Bob) TitsSetOf(nint actor) {
+        static float In(float v, float most) => float.IsFinite(v) ? Math.Clamp(v, 0f, most) : 1f;
+        if(!MineFor(actor) && RemoteFor(actor) is { } remote) return remote.Tits ?? (1f, 1f);
+        return (In(config.TitsMove, 2f), In(config.TitsBob, 3f));
+    }
+
     private unsafe string TitsTorsoBob(nint actor, float w, float phase) {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return "no pose";
@@ -283,7 +291,7 @@ public sealed partial class Plugin {
         if(!Read(pose, BoneIndex(body, pose, "j_sako_l"), out var shoulderL, out _) || !Read(pose, BoneIndex(body, pose, "j_sako_r"), out var shoulderR, out _)) return "no shoulders";
         var across = SafeNormal(shoulderL - shoulderR, Vector3.UnitX);
         // (with the breasts: tipped forward as they're pushed down the shaft, back as they come up - the head nodding along)
-        var s = MathF.Cos(phase + 0.5f) * w * MathF.PI / 180f;
+        var s = MathF.Cos(phase + 0.5f) * w * TitsSetOf(actor).Bob * MathF.PI / 180f;
         RotateSubtree(body, pose, a, aAt, Quaternion.CreateFromAxisAngle(across, s * TitsTorsoLow), titsTouched);
         if(Read(pose, b, out var bAt, out _)) RotateSubtree(body, pose, b, bAt, Quaternion.CreateFromAxisAngle(across, s * TitsTorsoHigh), titsTouched);
         var neck = BoneIndex(body, pose, "j_kubi");
