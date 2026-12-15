@@ -200,6 +200,8 @@ public sealed partial class Plugin {
     /// your face and voice, harder, on each throb.</summary>
     private void SoloClimax(nint me, double now) {
         if(ClimaxOn) return;
+        // (between someone's breasts: they go quicker first - then this, again)
+        if(TitsComeLater(me, () => SoloClimax(me, clock.Elapsed.TotalSeconds))) return;
         var givingInHole = false; var giving = false; var taking = false;
         foreach(var (from, on, which, _) in dpsNow) {
             if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)

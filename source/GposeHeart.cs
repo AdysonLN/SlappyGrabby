@@ -80,12 +80,13 @@ public sealed partial class Plugin {
             foreach(var (from, on, which, _) in dpsNow) {
                 if(on != actor || from == actor || OralLicked(from, on, which) || !came.Add(from)) continue;
                 if(from == me && me != 0) SoloClimax(me, now);
-                else if(GposeActorHasPenis(from)) OtherClimaxStart(from, !DpsHand(which) && which != DpsTits);
+                else if(GposeActorHasPenis(from)) { var who = from; var into = !DpsHand(which) && which != DpsTits; if(!TitsComeLater(who, () => OtherClimaxStart(who, into))) OtherClimaxStart(who, into); }
             }
             if(came.Count > 0) return;
         }
         var inside = false;
         foreach(var (from, on, which, _) in dpsNow) if(from == actor && !DpsHand(which) && which != DpsTits && !OralLicked(from, on, which)) { inside = true; break; }
+        if(!inside && TitsComeLater(actor, () => OtherClimaxStart(actor, false))) return;
         OtherClimaxStart(actor, inside);
     }
 

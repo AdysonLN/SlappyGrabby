@@ -32,6 +32,9 @@ public sealed partial class Plugin {
     private sealed class TitsRun {
         public nint From;
         public float Phase, Weight;
+        public float Stroke;        // (where the breasts are in their stroke: 1 down at the base, -1 up at the tip)
+        public float Hold;          // (the shaft's owner coming: 0-1 - squeezed, held down at the base)
+        public double BuildUntil;   // (about to: quicker and quicker till then)
         public int Frame;
         public bool Kneel;
         public Vector3 Wanted, Along;
@@ -74,8 +77,16 @@ public sealed partial class Plugin {
             }
             try {
                 var speed = DpsSpeedNow(new List<nint> { run.From, on });
-                var phase = run.Phase + dt * TitsBobPerMinute / 60f * Math.Clamp(speed, 0f, 4f) * 2f * MathF.PI;
+                // (about to come: quicker and quicker; coming: squeezed and held down at the base, till it's done - then on
+                // from there)
+                var clockNow = clock.Elapsed.TotalSeconds;
+                var build = run.BuildUntil > clockNow ? 1f - (float)Math.Clamp((run.BuildUntil - clockNow) / TitsBuildFor, 0, 1) : 0f;
+                var coming = TitsComingFor(run.From, clockNow);
+                run.Hold = Math.Clamp(run.Hold + (coming ? dt / 0.3f : -dt / 0.9f), 0f, 1f);
+                var phase = run.Phase + dt * TitsBobPerMinute / 60f * Math.Clamp(speed, 0f, 4f) * (1f + 1.4f * build) * (1f - run.Hold) * 2f * MathF.PI;
                 run.Phase = float.IsFinite(phase) ? phase % (2f * MathF.PI) : 0f;
+                if(run.Hold >= 0.999f) run.Phase = 2f * MathF.PI - 0.5f;   // (held: let go, it starts from the bottom)
+                run.Stroke = MathF.Cos(run.Phase + 0.5f) * (1f - run.Hold) + run.Hold;
                 var fresh = run.Weight <= 0f;
                 if(fresh) { run.DepthFix = 0f; run.Settled = 0f; }
                 var found = TitsGoal(run.From, on, run, fresh, out var goal, out var inReach, out var legsAt, out var stroke, out var facing);
@@ -87,7 +98,7 @@ public sealed partial class Plugin {
                 var w = SmoothStep(run.Weight);
                 // (no lean, no kneeling: the body and head stay as the animation (and your crouch) have them - only a
                 // slight bob of the torso, the head kept looking where it does)
-                var bobbed = TitsTorsoBob(on, w, run.Phase);
+                var bobbed = TitsTorsoBob(on, w, run.Stroke);
                 if(LoggingOn && (DateTime.UtcNow - titsTickLogged).TotalSeconds >= 0.25) {
                     titsTickLogged = DateTime.UtcNow;
                     var shaft = dpsShaftMetres.TryGetValue(run.From, out var len) ? len : -1f;
@@ -98,7 +109,7 @@ public sealed partial class Plugin {
                 // (the hands and breasts: your own - your hands grab them (the grab system, synced to your pairs: UpdateTitsHands);
                 // a pair's - their game grabs, as synced; anyone else's (your copy, GPose) - posed here)
                 var me = SelfActor()?.Address ?? 0;
-                if(on != me && RemoteFor(on) == null && !TitsGrabbed(on)) TitsArms(on, w, run.Phase, run.Reach);
+                if(on != me && RemoteFor(on) == null && !TitsGrabbed(on)) TitsArms(on, w, run.Stroke, run.Reach);
             } catch(Exception ex) { Log.Warning($"[tits] {ex.Message}"); }
         }
     }
@@ -165,7 +176,7 @@ public sealed partial class Plugin {
     /// <summary>The arms and hands as the pose has them against the chest (pressing the breasts together); then the
     /// breasts pushed up and down the cleavage's way with each stroke (<paramref name="reach"/> either way, world m) and
     /// the hands moved along with them - each arm bent to put its wrist where it was plus that.</summary>
-    private unsafe void TitsArms(nint actor, float w, float phase, float reach) {
+    private unsafe void TitsArms(nint actor, float w, float strokeNow, float reach) {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(actor, out _, out _, out var rootScale)) return;
         var body = HandBody(actor);
@@ -184,7 +195,7 @@ public sealed partial class Plugin {
         if(chest < 0 || !Read(pose, chest, out _, out var chestTurn)) return;
         var way = SafeNormal(Vector3.Transform(TitsData.SpotWay, chestTurn), Vector3.UnitY);
         // (a beat ahead of the body's own rock - up the shaft as the body comes down)
-        var shift = way * (reach / MathF.Max(rootScale.Y, 0.01f) * -MathF.Cos(phase + 0.5f) * w);
+        var shift = way * (reach / MathF.Max(rootScale.Y, 0.01f) * -strokeNow * w);
         if(!float.IsFinite(shift.X) || !float.IsFinite(shift.Y) || !float.IsFinite(shift.Z)) return;
         foreach(var name in new[] { "j_mune_l", "j_mune_r" }) {
             var i = BoneIndex(body, pose, name);
@@ -277,7 +288,7 @@ public sealed partial class Plugin {
         return (In(config.TitsMove, 2f, 0.5f), In(config.TitsBob, 3f, 0.25f), float.IsFinite(config.TitsDepth) ? Math.Clamp(config.TitsDepth, -0.04f, 0.04f) : 0f);
     }
 
-    private unsafe string TitsTorsoBob(nint actor, float w, float phase) {
+    private unsafe string TitsTorsoBob(nint actor, float w, float strokeNow) {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return "no pose";
         var body = HandBody(actor);
@@ -296,7 +307,7 @@ public sealed partial class Plugin {
         if(!Read(pose, BoneIndex(body, pose, "j_sako_l"), out var shoulderL, out _) || !Read(pose, BoneIndex(body, pose, "j_sako_r"), out var shoulderR, out _)) return "no shoulders";
         var across = SafeNormal(shoulderL - shoulderR, Vector3.UnitX);
         // (with the breasts: tipped forward as they're pushed down the shaft, back as they come up - the head nodding along)
-        var s = MathF.Cos(phase + 0.5f) * w * TitsSetOf(actor).Bob * MathF.PI / 180f;
+        var s = strokeNow * w * TitsSetOf(actor).Bob * MathF.PI / 180f;
         RotateSubtree(body, pose, a, aAt, Quaternion.CreateFromAxisAngle(across, s * TitsTorsoLow), titsTouched);
         if(Read(pose, b, out var bAt, out _)) RotateSubtree(body, pose, b, bAt, Quaternion.CreateFromAxisAngle(across, s * TitsTorsoHigh), titsTouched);
         var neck = BoneIndex(body, pose, "j_kubi");
@@ -357,6 +368,45 @@ public sealed partial class Plugin {
 
     private readonly HashSet<nint> titsOthers = new();
 
+    // ---------------------------------------------------------------- the shaft's owner coming
+
+    private const double TitsBuildFor = 1.6;   // (s: the Cum button to the first shot - the breasts quicker and quicker)
+    private readonly List<(double At, Action Fire)> titsComeDue = new();
+    private bool titsComeFiring;
+
+    /// <summary>Whether this one's coming now (yours; anyone else's as shown here) - a little past the last shot.</summary>
+    private bool TitsComingFor(nint from, double now) {
+        if(from == (SelfActor()?.Address ?? 0)) return now - climaxAt < ClimaxLength + 0.5;
+        foreach(var o in otherClimaxes) if(o.Actor == from && now - o.At < ClimaxLength + 0.5) return true;
+        return false;
+    }
+
+    /// <summary>(The Cum button, UI) this one's between someone's breasts: not yet - the breasts go quicker first, then it
+    /// comes (<paramref name="fire"/> called then). False: not between any - now, as ever.</summary>
+    private bool TitsComeLater(nint from, Action fire) {
+        if(titsComeFiring || from == 0) return false;
+        var now = clock.Elapsed.TotalSeconds;
+        var any = false;
+        foreach(var run in titsRuns.Values)
+            if(run.From == from && run.Weight > 0.5f) { any = true; if(run.BuildUntil < now) run.BuildUntil = now + TitsBuildFor; }
+        if(!any) return false;
+        if(!titsComeDue.Exists(d => d.At > now)) titsComeDue.Add((now + TitsBuildFor, fire));
+        return true;
+    }
+
+    /// <summary>(Every frame, UI) the ones waiting on the breasts: their time's come.</summary>
+    private void UpdateTitsCome() {
+        if(titsComeDue.Count == 0) return;
+        var now = clock.Elapsed.TotalSeconds;
+        for(var i = titsComeDue.Count - 1; i >= 0; i--) {
+            if(now < titsComeDue[i].At) continue;
+            var fire = titsComeDue[i].Fire;
+            titsComeDue.RemoveAt(i);
+            titsComeFiring = true;
+            try { fire(); } finally { titsComeFiring = false; }
+        }
+    }
+
     /// <summary>Whether this one's hands are on their breasts by the grab system (yours, your copy's, a GPose actor's) -
     /// not posed by hand.</summary>
     private bool TitsGrabbed(nint actor) {
@@ -398,16 +448,16 @@ public sealed partial class Plugin {
             }
             // the pull: up and down the cleavage's way with the stroke (a beat ahead of the body), pressed in to the middle
             if(!DpsHoleWorld(me, DpsTits, DpsTitsSpot, out _, out var way)) continue;
-            var stroke = way * (run.Reach * -MathF.Cos(run.Phase + 0.5f));
+            var stroke = way * (run.Reach * -run.Stroke);
             var spring = SpringFor(BodyFor(me), zone);
             spring.Held = true;
             // (the grab gives a breast only so much of a pull - about 0.43 of what's asked: asked for more, so it really goes)
             var local = ToModel(stroke, t) * 2.3f;
-            local.X += side == 0 ? -0.012f : 0.012f;   // (model X: the body's left - each pressed in toward the other)
+            local.X += (side == 0 ? -1f : 1f) * (0.012f + 0.014f * run.Hold);   // (model X: the body's left - each pressed in toward the other)
             var (offset, turn) = GrabRules.GrabTargets(spring.Zone, local, t.Outward, t.SpinAxis, t.Size, Strength * MathF.Max(config.PullLimit, 3f), t.Lever);
             spring.OffsetTarget = offset;
             spring.TurnTarget = turn;
-            spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
+            spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze * (1f + 0.6f * run.Hold);
             if(LoggingOn && side == 0 && mine) titsPullLogged = FormattableString.Invariant($"asked {local.X * 100:0.0}/{local.Y * 100:0.0}/{local.Z * 100:0.0}cm got {offset.X * 100:0.0}/{offset.Y * 100:0.0}/{offset.Z * 100:0.0}cm");
         }
     }
