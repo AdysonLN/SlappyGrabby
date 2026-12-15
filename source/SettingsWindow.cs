@@ -1333,7 +1333,7 @@ public sealed partial class Plugin {
         }
 
         /// <summary>The test toy's dropdown: yellow, its name in black, hazard stripes past it.</summary>
-        private static bool DpsHazardHeader(string label) {
+        internal static bool DpsHazardHeader(string label) {
             ImGui.PushStyleColor(ImGuiCol.Header, HazardYellow);
             ImGui.PushStyleColor(ImGuiCol.HeaderHovered, HazardYellow * new Vector4(1.08f, 1.08f, 1.08f, 1f));
             ImGui.PushStyleColor(ImGuiCol.HeaderActive, HazardYellow);

@@ -874,11 +874,10 @@ public sealed partial class Plugin {
             if(spot is >= 0 and <= 3) propEditSpot = spot;
             if(!inHands && propEditSpot == 3) propEditSpot = 0;
             ImGui.Spacing();
-            ImGui.TextUnformatted(propEditSpot == 3 ? "Where it's held" : $"Offset for {(propEditSpot switch { 0 => "pussy", 1 => "anus", _ => "oral" })}");
-            if(plugin.dpsPropHole < 0) {
-                ImGui.SameLine();
-                ImGui.TextDisabled("(the spot it's in now)");
-            }
+            // (its own dropdown in this one - shut till opened; one id whichever spot, so it stays as it was left)
+            var offsetLabel = $"Offset toy for {(propEditSpot switch { 0 => "pussy", 1 => "anus", 2 => "oral", _ => "hands" })}###dpspropoffsetnode";
+            if(!ImGui.TreeNodeEx(offsetLabel, ImGuiTreeNodeFlags.SpanAvailWidth)) return changed;
+            if(plugin.dpsPropHole < 0) ImGui.TextDisabled("(the spot it's in now)");
             var by = plugin.DpsPropOffset(propEditSpot) * 100f;
             var angles = plugin.DpsPropAngles(propEditSpot);
             var moved = false;
@@ -892,6 +891,7 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(220 * Scale); moved |= ImGui.SliderFloat("Roll##dpsproproll", ref angles.Z, -180f, 180f, "%.0f deg");
             if(ImGui.Button("Reset##dpspropoffset")) { by = Vector3.Zero; angles = Vector3.Zero; moved = true; }
             if(moved) { plugin.SetDpsPropOffset(propEditSpot, by / 100f, angles); changed = true; }
+            ImGui.TreePop();
             return changed;
         }
 

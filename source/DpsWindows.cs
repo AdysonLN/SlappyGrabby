@@ -97,6 +97,12 @@ public sealed partial class Plugin {
                     }
                     plugin.HoleSeeThroughApply();
                     plugin.DrawGposeProfilePicker(global);
+                    // (the test toy out: its settings the same dropdown as the DPS window's - the same settings, both at once)
+                    if(plugin.dpsPropOn && (!SelfLalafell || Client.IsGPosing) && SettingsWindow.DpsHazardHeader("Test Toy###holetoysettings")) {
+                        ImGui.Indent();
+                        if(plugin.optionsWindow.DpsToySettings(plugin.config)) plugin.Save();   // (as the DPS window: yours)
+                        ImGui.Unindent();
+                    }
                     if(!SelfLalafell || Client.IsGPosing) { plugin.HolePresetsBar(global); ImGui.Spacing(); }
                     if(plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.DpsConfig(c))) plugin.Save();
                     want = ImGui.GetCursorPosY();
@@ -114,7 +120,7 @@ public sealed partial class Plugin {
 
     // Configure Holes' see-through: the character whose spots are being set (you - in GPose, the actor picked) drawn faded,
     // only here (the game's own fade of the model: nothing sent) and only while the window's open
-    internal float holeSeeThrough = 1f;   // (how solid: 1 not faded at all)
+    internal float holeSeeThrough = 0.7f;   // (how solid: 1 not faded at all - 30% see-through to start with)
     private nint holeSeeThroughOn;        // (who's faded now - 0: no one)
 
     /// <summary>(Configure Holes, every frame it's drawn) the one whose spots these are faded as the slider says - whoever
