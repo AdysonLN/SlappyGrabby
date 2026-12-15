@@ -98,7 +98,7 @@ public sealed partial class Plugin {
                 // (the hands and breasts: your own - your hands grab them (the grab system, synced to your pairs: UpdateTitsHands);
                 // a pair's - their game grabs, as synced; anyone else's (your copy, GPose) - posed here)
                 var me = SelfActor()?.Address ?? 0;
-                if(on != me && RemoteFor(on) == null) TitsArms(on, w, run.Phase, run.Reach);
+                if(on != me && RemoteFor(on) == null && !TitsGrabbed(on)) TitsArms(on, w, run.Phase, run.Reach);
             } catch(Exception ex) { Log.Warning($"[tits] {ex.Message}"); }
         }
     }
@@ -338,8 +338,35 @@ public sealed partial class Plugin {
     /// the other. Over: let go.</summary>
     private void UpdateTitsHands() {
         var me = SelfActor()?.Address ?? 0;
+        TitsHandsFor(me, hands, true);
+        // (your copy, a GPose actor - no game of their own to grab for them: theirs kept with the other actors' grabs, and
+        // posed with those. A pair's: their own game grabs, as synced)
+        titsOthers.Clear();
+        foreach(var (_, on, which, _) in dpsNow) if(which == DpsTits && on != me && on != 0 && RemoteFor(on) == null && ObjectAlive(on)) titsOthers.Add(on);
+        foreach(var on in titsOthers) {
+            if(!gposeHands.TryGetValue(on, out var set)) gposeHands[on] = set = new HandHold?[2];
+            TitsHandsFor(on, set, false);
+        }
+        // (over for one: let go)
+        try {
+            foreach(var (who, set) in gposeHands)
+                if(!titsOthers.Contains(who))
+                    foreach(var hold in set) if(hold is { Titjob: true, Releasing: false }) { hold.Releasing = true; LetPartGo(hold); }
+        } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
+    }
+
+    private readonly HashSet<nint> titsOthers = new();
+
+    /// <summary>Whether this one's hands are on their breasts by the grab system (yours, your copy's, a GPose actor's) -
+    /// not posed by hand.</summary>
+    private bool TitsGrabbed(nint actor) {
+        if(actor == (SelfActor()?.Address ?? 0)) return true;
+        return gposeHands.TryGetValue(actor, out var set) && (set[0] is { Titjob: true } || set[1] is { Titjob: true });
+    }
+
+    private void TitsHandsFor(nint me, HandHold?[] hands, bool mine) {
         TitsRun? run = null;
-        var on = me != 0 && config.Enabled && config.UseHands && !SelfLalafell && dpsNow.Any(d => d.Which == DpsTits && d.On == me) &&
+        var on = me != 0 && config.Enabled && (!mine || (config.UseHands && !SelfLalafell)) && dpsNow.Any(d => d.Which == DpsTits && d.On == me) &&
             titsRuns.TryGetValue(me, out run) && run.Weight > 0.05f;
         for(var side = 0; side < 2; side++) {
             var hold = hands[side];
@@ -381,7 +408,7 @@ public sealed partial class Plugin {
             spring.OffsetTarget = offset;
             spring.TurnTarget = turn;
             spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
-            if(LoggingOn && side == 0) titsPullLogged = FormattableString.Invariant($"asked {local.X * 100:0.0}/{local.Y * 100:0.0}/{local.Z * 100:0.0}cm got {offset.X * 100:0.0}/{offset.Y * 100:0.0}/{offset.Z * 100:0.0}cm");
+            if(LoggingOn && side == 0 && mine) titsPullLogged = FormattableString.Invariant($"asked {local.X * 100:0.0}/{local.Y * 100:0.0}/{local.Z * 100:0.0}cm got {offset.X * 100:0.0}/{offset.Y * 100:0.0}/{offset.Z * 100:0.0}cm");
         }
     }
 
