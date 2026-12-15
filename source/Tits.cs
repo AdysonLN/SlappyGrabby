@@ -407,6 +407,7 @@ public sealed partial class Plugin {
     // comes in at the cleavage's bottom, between the breasts as they're drawn; found again a few times a second)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Vector3> titsCleavage = new();
     private readonly Dictionary<nint, double> titsCleavageWhen = new();
+    private readonly Dictionary<nint, int> titsCleavageRead = new();
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> titsSkin = new();
     private readonly List<float> titsFwd = new(), titsUp = new();
     private readonly List<SkinVertex> titsSkinVerts = new();
@@ -424,7 +425,7 @@ public sealed partial class Plugin {
             if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) continue;
             var body = HandBody(on);
             if(!Read(pose, BoneIndex(body, pose, "j_mune_l"), out var l, out _) || !Read(pose, BoneIndex(body, pose, "j_mune_r"), out var r, out _) ||
-               !Read(pose, BoneIndex(body, pose, "j_sebo_c"), out _, out var chestTurn)) continue;
+               !Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chestAt, out var chestTurn)) continue;
             var middle = (l + r) * 0.5f;
             var across = SafeNormal(l - r, Vector3.UnitX);
             var way = SafeNormal(Vector3.Transform(TitsData.SpotWay, chestTurn), Vector3.UnitY);
@@ -452,13 +453,18 @@ public sealed partial class Plugin {
             var depth = (front + back) * 0.5f;
             var bottom = MathF.Max(MathF.Min(titsUp[(int)(titsUp.Count * 0.1f)], 0f), -0.15f) + 0.01f;
             var model = ahead * depth + way * bottom;
-            var local = Vector3.Transform(model, Quaternion.Inverse(chestTurn));
+            // (kept from the chest bone - the breasts' own bones go up and down with the hands, and the shaft's place isn't
+            // to go with them; and averaged over the strokes: the skin read rises and falls with each, the place stays)
+            var local = Vector3.Transform(middle + model - chestAt, Quaternion.Inverse(chestTurn));
             if(!float.IsFinite(local.X + local.Y + local.Z)) continue;
-            titsCleavage[on] = titsCleavage.TryGetValue(on, out var was) ? Vector3.Lerp(was, local, 0.2f) : local;
+            var read = titsCleavageRead.TryGetValue(on, out var n) ? n + 1 : 1;
+            if(titsCleavageRead.Count > 32) titsCleavageRead.Clear();
+            titsCleavageRead[on] = read;
+            titsCleavage[on] = titsCleavage.TryGetValue(on, out var was) && read > 1 ? Vector3.Lerp(was, local, MathF.Max(1f / read, 0.03f)) : local;
             var found = titsFwd.Count;
             if(LoggingOn) Log.Warning(FormattableString.Invariant($"[tits] cleavage: {found} skin points round the middle, between {back * 100:0.0} and {front * 100:0.0} cm in front, bottom {bottom * 100:0.0} cm down"));
         }
-        if(titsCleavage.Count > 0) foreach(var key in titsCleavage.Keys) if(!dpsNow.Any(d => d.Which == DpsTits && d.On == key)) titsCleavage.TryRemove(key, out _);
+        if(titsCleavage.Count > 0) foreach(var key in titsCleavage.Keys) if(!dpsNow.Any(d => d.Which == DpsTits && d.On == key)) { titsCleavage.TryRemove(key, out _); titsCleavageRead.Remove(key); }
     }
 
     /// <summary>The skin point on the outside of a breast at its middle (a little to the front): where that hand grabs it.</summary>

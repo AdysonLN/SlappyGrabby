@@ -683,8 +683,7 @@ public sealed partial class Plugin {
         var spot = boneAt + Vector3.Transform(hole.At, boneTurn);
         // (the breasts: their cleavage as they are now - its bottom, where the shaft comes in under them; Tits.cs)
         if(which == DpsTits) {
-            if(titsCleavage.TryGetValue(actor, out var fromSkin) && Read(pose, BoneIndex(body, pose, "j_mune_l"), out var ml, out _) && Read(pose, BoneIndex(body, pose, "j_mune_r"), out var mr, out _))
-                spot = (ml + mr) * 0.5f + Vector3.Transform(fromSkin, boneTurn);
+            if(titsCleavage.TryGetValue(actor, out var fromSkin)) spot = boneAt + Vector3.Transform(fromSkin, boneTurn);
             else if(TitsCleavage(body, pose, boneTurn, out var cleavage, out _)) spot = cleavage;
             // (deeper in between them, or further out, as its owner set it: along the chest's own front)
             var sunk = TitsSetOf(actor).Depth;
