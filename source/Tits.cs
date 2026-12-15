@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     // how far the breasts go either way at most, m at size 1)
     private const float TitsBodyShare = 0f, TitsBreastMost = 0.045f;
     // (the torso's own bob with each stroke: the lower and upper back tipped this far, degrees - the head kept looking where it was)
-    private const float TitsTorsoLow = 2f, TitsTorsoHigh = 3f;
+    private const float TitsTorsoLow = 4f, TitsTorsoHigh = 5f, TitsNod = 4f;
     // (each one's breasts as pushed this frame - model, from where the chest has them: the shaft's bend goes by it, Dps.cs)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Vector3> titsShift = new();
 
@@ -37,6 +37,8 @@ public sealed partial class Plugin {
     private readonly HashSet<int> titsTouched = new();
     private readonly HashSet<nint> titsBent = new();   // (shafts already bent into a cleavage this frame - the first one's)
     private string titsMiss = "";
+    private DateTime titsTickLogged;
+    private string? titsPullLogged;   // (the hands' pull last set, for the log - UpdateTitsHands)
     private DateTime titsLogged;
 
     /// <summary>(Render, with the kisses' leans - before the shafts are bent: they bend to where the cleavage's gone.)</summary>
@@ -81,7 +83,14 @@ public sealed partial class Plugin {
                 var w = SmoothStep(run.Weight);
                 // (no lean, no kneeling: the body and head stay as the animation (and your crouch) have them - only a
                 // slight bob of the torso, the head kept looking where it does)
-                TitsTorsoBob(on, w, run.Phase);
+                var bobbed = TitsTorsoBob(on, w, run.Phase);
+                if(LoggingOn && (DateTime.UtcNow - titsTickLogged).TotalSeconds >= 0.25) {
+                    titsTickLogged = DateTime.UtcNow;
+                    var shaft = dpsShaftMetres.TryGetValue(run.From, out var len) ? len : -1f;
+                    var spotOk = DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spotW, out var wayW, out _, out var insideW);
+                    var skin = titsCleavage.TryGetValue(on, out var cl) ? $"{cl.X * 100:0.0}/{cl.Y * 100:0.0}/{cl.Z * 100:0.0}" : "none (bones)";
+                    Log.Warning(FormattableString.Invariant($"[tits] tick on={on:X} w={w:0.00} phase={run.Phase:0.00} reach={run.Reach * 100:0.0}cm shaft={shaft * 100:0.0}cm torso={bobbed} spot={(spotOk ? $"{spotW.X:0.000}/{spotW.Y:0.000}/{spotW.Z:0.000}" : "none")} way={wayW.X:0.00}/{wayW.Y:0.00}/{wayW.Z:0.00} inside={insideW.X:0.000}/{insideW.Y:0.000}/{insideW.Z:0.000} cleavage(chest axes,cm)={skin} pulled={(titsPullLogged ?? "-")}"));
+                }
                 // (the hands and breasts: your own - your hands grab them (the grab system, synced to your pairs: UpdateTitsHands);
                 // a pair's - their game grabs, as synced; anyone else's (your copy, GPose) - posed here)
                 var me = SelfActor()?.Address ?? 0;
@@ -249,18 +258,23 @@ public sealed partial class Plugin {
 
     /// <summary>A slight bob of the torso with each stroke: the lower and upper back tipped forward and back about the
     /// body's left-right line - the neck and head going with it, as part of the body.</summary>
-    private unsafe void TitsTorsoBob(nint actor, float w, float phase) {
+    private unsafe string TitsTorsoBob(nint actor, float w, float phase) {
         var pose = Pose(actor, out _);
-        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return "no pose";
         var body = HandBody(actor);
         int a = BoneIndex(body, pose, "j_sebo_a"), b = BoneIndex(body, pose, "j_sebo_b");
-        if(!Read(pose, a, out var aAt, out var aTurn)) return;
+        if(!Read(pose, a, out var aAt, out _)) return "no j_sebo_a";
         titsTouched.Clear();
         // (the body's left-right line: model X, as the lower back has it turned)
-        var across = SafeNormal(Vector3.Transform(Vector3.UnitX, Quaternion.Normalize(aTurn * Quaternion.Inverse(RestTransform(pose, a).Turn))), Vector3.UnitX);
-        var s = MathF.Sin(phase) * w * MathF.PI / 180f;
+        if(!Read(pose, BoneIndex(body, pose, "j_sako_l"), out var shoulderL, out _) || !Read(pose, BoneIndex(body, pose, "j_sako_r"), out var shoulderR, out _)) return "no shoulders";
+        var across = SafeNormal(shoulderL - shoulderR, Vector3.UnitX);
+        // (with the breasts: tipped forward as they're pushed down the shaft, back as they come up - the head nodding along)
+        var s = MathF.Cos(phase + 0.5f) * w * MathF.PI / 180f;
         RotateSubtree(body, pose, a, aAt, Quaternion.CreateFromAxisAngle(across, s * TitsTorsoLow), titsTouched);
         if(Read(pose, b, out var bAt, out _)) RotateSubtree(body, pose, b, bAt, Quaternion.CreateFromAxisAngle(across, s * TitsTorsoHigh), titsTouched);
+        var neck = BoneIndex(body, pose, "j_kubi");
+        if(Read(pose, neck, out var neckAt, out _)) RotateSubtree(body, pose, neck, neckAt, Quaternion.CreateFromAxisAngle(across, s * TitsNod), titsTouched);
+        return FormattableString.Invariant($"{s * 180f / MathF.PI:0.00}x(low {TitsTorsoLow}, high {TitsTorsoHigh}, nod {TitsNod}) deg, axis {across.X:0.00}/{across.Y:0.00}/{across.Z:0.00}");
     }
 
     // ---------------------------------------------------------------- the head kept
@@ -310,6 +324,8 @@ public sealed partial class Plugin {
             // (a hand busy with something else of yours: left to it)
             if(hold is { Releasing: false, Titjob: false }) continue;
             if(hold is not { Titjob: true, Releasing: false }) {
+                // (the skin point it lands on: the outside of that breast, at its middle - none yet: next frame)
+                if(!TitsSideVertex(me, side, out var cloud, out var vertex)) continue;
                 // (from the side: the palm on the outside of the breast, facing in toward the other one - a little to the front)
                 var front = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
                 var at = t.Centre;
@@ -321,6 +337,8 @@ public sealed partial class Plugin {
                     UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
                     Weight = hold?.Weight ?? 0, Size = t.Size,
                 };
+                hold.ClickedVertex = vertex;
+                hold.ClickedCloud = cloud;
                 StartGrip(hold, at);
             }
             // the pull: up and down the cleavage's way with the stroke (a beat ahead of the body), pressed in to the middle
@@ -334,6 +352,7 @@ public sealed partial class Plugin {
             spring.OffsetTarget = offset;
             spring.TurnTarget = turn;
             spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
+            if(LoggingOn && side == 0) titsPullLogged = FormattableString.Invariant($"asked {local.X * 100:0.0}/{local.Y * 100:0.0}/{local.Z * 100:0.0}cm got {offset.X * 100:0.0}/{offset.Y * 100:0.0}/{offset.Z * 100:0.0}cm");
         }
     }
 
@@ -365,12 +384,14 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Vector3> titsCleavage = new();
     private readonly Dictionary<nint, double> titsCleavageWhen = new();
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> titsSkin = new();
+    private readonly List<float> titsFwd = new(), titsUp = new();
+    private readonly List<SkinVertex> titsSkinVerts = new();
 
     private unsafe void UpdateTitsCleavage() {
         var now = clock.Elapsed.TotalSeconds;
         foreach(var (_, on, which, _) in dpsNow) {
             if(which != DpsTits || on == 0) continue;
-            if(titsCleavageWhen.TryGetValue(on, out var last) && now - last < 0.3) continue;
+            if(titsCleavageWhen.TryGetValue(on, out var last) && now - last < 0.1) continue;
             if(titsCleavageWhen.Count > 32) titsCleavageWhen.Clear();
             titsCleavageWhen[on] = now;
             RequestSkin(on);
@@ -387,29 +408,60 @@ public sealed partial class Plugin {
             var ahead = SafeNormal(Vector3.Cross(across, way), Vector3.UnitZ);
             if(Vector3.Dot(ahead, Vector3.UnitZ) < 0f) ahead = -ahead;
             // (the skin near the middle line between them: its front and back at the breasts' height - the shaft between,
-            // halfway; and how far down that goes - the cleavage's bottom)
-            float front = float.MinValue, back = float.MaxValue, lowest = 0f;
-            var found = 0;
+            // halfway; and how far down that goes - the cleavage's bottom. Taken a little in from the extremes, so a stray
+            // point doesn't move it - and eased toward each new reading, so it doesn't jump)
+            titsFwd.Clear();
+            titsUp.Clear();
             foreach(var p in titsSkin) {
                 var d = p.Model - middle;
                 if(MathF.Abs(Vector3.Dot(d, across)) > 0.018f) continue;
                 var up = Vector3.Dot(d, way);
                 var fwd = Vector3.Dot(d, ahead);
                 if(fwd < 0.01f) continue;   // (behind the breast bones: the chest itself)
-                lowest = MathF.Min(lowest, up);
-                if(MathF.Abs(up) > 0.04f) continue;
-                front = MathF.Max(front, fwd);
-                back = MathF.Min(back, fwd);
-                found++;
+                titsUp.Add(up);
+                if(MathF.Abs(up) <= 0.04f) titsFwd.Add(fwd);
             }
-            if(found < 3 || !float.IsFinite(front) || !float.IsFinite(back)) continue;
+            if(titsFwd.Count < 6 || titsUp.Count < 6) continue;
+            titsFwd.Sort();
+            titsUp.Sort();
+            float front = titsFwd[(int)(titsFwd.Count * 0.8f)], back = titsFwd[(int)(titsFwd.Count * 0.2f)];
             var depth = (front + back) * 0.5f;
-            var bottom = MathF.Max(lowest, -0.15f) + 0.01f;
+            var bottom = MathF.Max(MathF.Min(titsUp[(int)(titsUp.Count * 0.1f)], 0f), -0.15f) + 0.01f;
             var model = ahead * depth + way * bottom;
             var local = Vector3.Transform(model, Quaternion.Inverse(chestTurn));
-            if(float.IsFinite(local.X + local.Y + local.Z)) titsCleavage[on] = local;
+            if(!float.IsFinite(local.X + local.Y + local.Z)) continue;
+            titsCleavage[on] = titsCleavage.TryGetValue(on, out var was) ? Vector3.Lerp(was, local, 0.2f) : local;
+            var found = titsFwd.Count;
             if(LoggingOn) Log.Warning(FormattableString.Invariant($"[tits] cleavage: {found} skin points round the middle, between {back * 100:0.0} and {front * 100:0.0} cm in front, bottom {bottom * 100:0.0} cm down"));
         }
         if(titsCleavage.Count > 0) foreach(var key in titsCleavage.Keys) if(!dpsNow.Any(d => d.Which == DpsTits && d.On == key)) titsCleavage.TryRemove(key, out _);
+    }
+
+    /// <summary>The skin point on the outside of a breast at its middle (a little to the front): where that hand grabs it.</summary>
+    private unsafe bool TitsSideVertex(nint actor, int side, out SkinCloud? cloud, out int vertex) {
+        vertex = -1;
+        RequestSkin(actor);
+        if(!skins.TryGetValue(actor, out cloud) || !cloud.Done || !SkinNow(actor, cloud, titsSkin, ZoneKind.Breasts, which: titsSkinVerts) || titsSkin.Count != titsSkinVerts.Count) return false;
+        var pose = Pose(actor, out _);
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return false;
+        var body = HandBody(actor);
+        if(!Read(pose, BoneIndex(body, pose, "j_mune_l"), out var l, out _) || !Read(pose, BoneIndex(body, pose, "j_mune_r"), out var r, out _)) return false;
+        var mine = side == 0 ? l : r;
+        var outward = SafeNormal(mine - (side == 0 ? r : l), side == 0 ? Vector3.UnitX : -Vector3.UnitX);
+        // (its middle: the average of its own skin - the points on its side of the middle line)
+        var middle = (l + r) * 0.5f;
+        var sum = Vector3.Zero;
+        var count = 0;
+        foreach(var p in titsSkin) if(Vector3.Dot(p.Model - middle, outward) > 0.02f) { sum += p.Model; count++; }
+        if(count < 10) return false;
+        var centre = sum / count;
+        var best = float.MinValue;
+        for(var i = 0; i < titsSkin.Count; i++) {
+            var d = titsSkin[i].Model - centre;
+            if(MathF.Abs(d.Y) > 0.03f) continue;
+            var score = Vector3.Dot(d, outward) + 0.35f * d.Z;
+            if(score > best) { best = score; vertex = cloud.Vertices.IndexOf(titsSkinVerts[i]); }
+        }
+        return vertex >= 0;
     }
 }
