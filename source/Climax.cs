@@ -517,9 +517,12 @@ public sealed partial class Plugin {
                 // (the strand's pieces almost the same way - a loose drop more scattered)
                 var jitter = Vector3.Normalize(new Vector3((float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f) + new Vector3(1e-4f));
                 var way = SafeNormal(tipDir + due.Aim + jitter * (0.1f + 0.3f * style.Spread) + Vector3.UnitY * 0.12f, tipDir);
+                // (aimed: thrown to land where you clicked - a little scatter left)
+                var speedNow = due.Speed;
+                if(CumAimWay(due.From, me, tip, ref speedNow, out var aimedWay)) way = SafeNormal(aimedWay + (due.Aim + jitter * (0.1f + 0.3f * style.Spread)) * 0.12f, aimedWay);
                 piece.Stage = 1;
                 piece.At = tip;
-                piece.Speed = way * due.Speed;
+                piece.Speed = way * speedNow;
                 piece.Size = due.Size * thick * RopeThickness(due.Strand, style) * (0.6f + 0.4f * due.Strength);
                 piece.Stretch = due.Stretch;
                 piece.Floor = floorHere;

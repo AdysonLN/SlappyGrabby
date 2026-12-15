@@ -129,7 +129,10 @@ public sealed partial class Plugin {
                 var jitter = Vector3.Normalize(new Vector3((float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f) + new Vector3(1e-4f));
                 var spreadNow = CumStyleOf(s.From).Spread;
                 var snake = s.Wiggle * MathF.Sin(s.WigglePhase + i * 1.3f);
-                p.Speed = SafeNormal(tipDir + s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow) + Vector3.UnitY * 0.12f, tipDir) * p.Speed.X;
+                var strandSpeed = p.Speed.X;
+                p.Speed = CumAimWay(s.From, me, tip, ref strandSpeed, out var aimedWay)
+                    ? SafeNormal(aimedWay + (s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow)) * 0.12f, aimedWay) * strandSpeed
+                    : SafeNormal(tipDir + s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow) + Vector3.UnitY * 0.12f, tipDir) * strandSpeed;
                 p.State = 1;
                 if(float.IsNaN(s.Floor)) {
                     var ground = Root(s.From != 0 ? s.From : me, out var rootAt, out _, out _) ? rootAt.Y : tip.Y - 1f;

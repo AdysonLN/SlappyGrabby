@@ -17,6 +17,7 @@ public sealed partial class Plugin {
     [PluginService] public static ITextureProvider Textures { get; private set; } = null!;
 
     private float heartOpen;                // (the little buttons: 0 in, 1 out)
+    private float heartAimOpen; private bool heartAimOver; private double heartAimKeep;   // (the aimed Cum's button: out beside Cum while that's hovered)
     private bool heartArmed;                // (the heart's been hovered and the mouse hasn't left round it since: the buttons out)
     private float heartGrow;                // (the heart itself, hovered: 0 - 1)
     private double groupClimaxReadyAt;      // (the group climax again from then)
@@ -82,7 +83,7 @@ public sealed partial class Plugin {
             // them; away from round the heart, they go back in. Coming at them from outside doesn't bring them out)
             var windowHovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
             var onHeart = windowHovered && Vector2.Distance(mouse, centre) < heart * 0.45f;
-            var near = windowHovered && Vector2.Distance(mouse, centre) < pad + small * 0.2f;
+            var near = windowHovered && Vector2.Distance(mouse, centre) < pad + small * (heartAimOpen > 0.5f ? 0.7f : 0.2f);
             heartArmed = onHeart || (heartArmed && near);
             heartOpen += ((heartArmed ? 1f : 0f) - heartOpen) * (1f - MathF.Exp(-dt * 12f));
             // the heart
@@ -160,6 +161,38 @@ public sealed partial class Plugin {
                     draw.AddText(pillAt - textSize / 2, ImGui.GetColorU32(usable ? Vector4.One : new Vector4(0.69f, 0.69f, 0.69f, 1f)), label);
                 }
                 if(ImGui.IsItemClicked() && usable && ease > 0.8f) HeartButton(b, me, inDps, now);
+                // (Cum, hovered - yours, alone: a second button out beside it - aimed: click it, then where it's to go)
+                if(b == 0 && actor == 0) {
+                    if(over || heartAimOver) heartAimKeep = now + 0.45;
+                    heartAimOpen += ((now < heartAimKeep && ease > 0.8f ? 1f : 0f) - heartAimOpen) * (1f - MathF.Exp(-dt * 14f));
+                    heartAimOver = false;
+                    if(heartAimOpen > 0.03f) {
+                        var aimEase = heartAimOpen * heartAimOpen * (3 - 2 * heartAimOpen);
+                        var aimSmall = small * 0.82f;
+                        var aimAt = at + new Vector2(small * 1.02f, -small * 0.62f) * aimEase;
+                        ImGui.SetCursorScreenPos(aimAt - new Vector2(aimSmall / 2));
+                        ImGui.InvisibleButton("##heartbuttonaim", new Vector2(aimSmall));
+                        heartAimOver = ImGui.IsItemHovered() && aimEase > 0.8f;
+                        var aimSize = aimSmall * (heartAimOver ? 1.08f : 1f) * (0.4f + 0.6f * aimEase);
+                        Image(draw, "cum_base", aimAt, aimSize, aimEase);
+                        Image(draw, "cum", aimAt, aimSize * 0.5f, aimEase);
+                        // (the sights over it)
+                        var ring = ImGui.GetColorU32(new Vector4(1, 1, 1, 0.95f * aimEase));
+                        draw.AddCircle(aimAt, aimSize * 0.36f, ring, 24, 1.6f * scale);
+                        foreach(var d4 in new[] { new Vector2(1, 0), new Vector2(-1, 0), new Vector2(0, 1), new Vector2(0, -1) })
+                            draw.AddLine(aimAt + d4 * aimSize * 0.26f, aimAt + d4 * aimSize * 0.46f, ring, 1.6f * scale);
+                        if(heartAimOver) {
+                            const string aimLabel = "Aimed cum";
+                            var aimText = ImGui.CalcTextSize(aimLabel);
+                            var aimPill = new Vector2(aimText.X + 28f * scale, aimText.Y + 14f * scale);
+                            var aimPillAt = aimAt + new Vector2(0, -(aimSmall / 2 + aimPill.Y / 2 + 2f * scale));
+                            var aimWrap = HeartTexture("pill", aimPill.X).GetWrapOrEmpty();
+                            draw.AddImage(aimWrap.Handle, aimPillAt - aimPill / 2, aimPillAt + aimPill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
+                            draw.AddText(aimPillAt - aimText / 2, ImGui.GetColorU32(Vector4.One), aimLabel);
+                        }
+                        if(ImGui.IsItemClicked() && aimEase > 0.8f && !ClimaxOn) CumAimBegin();
+                    }
+                }
             }
         }
         ImGui.End();
