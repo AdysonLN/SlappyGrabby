@@ -1011,6 +1011,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     public void Dispose() {
+        try { HoleSeeThroughOff(); } catch(Exception) { }
         try { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); } catch(Exception) { }
         try { foreach(var who in weaponsHidden) if(ObjectAlive(who)) SetWeaponsShown(who, true); weaponsHidden.Clear(); } catch(Exception) { }
         try { faceRecord?.Dispose(); } catch(Exception) { }

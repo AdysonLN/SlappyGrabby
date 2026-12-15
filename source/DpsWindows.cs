@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
+using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -56,6 +57,9 @@ public sealed partial class Plugin {
 
         public override void OnOpen() { plugin.optionsWindow.collapseSpots = true; }
 
+        // (the see-through's only while this window's up)
+        public override void OnClose() => plugin.HoleSeeThroughOff();
+
         public override void Draw() {
             var was = UiZoom;
             UiZoom = 1f;
@@ -70,6 +74,29 @@ public sealed partial class Plugin {
                 if(ImGui.BeginChild("##spotsscroll", new Vector2(0, MathF.Max(ImGui.GetContentRegionAvail().Y, 20 * global)), false)) {
                     // (GPose: whose spots - yours or an actor's own, GPose only; presets of them loaded and saved either way)
                     plugin.FollowGposeTarget();
+                    // (one row: how see-through the character whose spots these are is drawn - on the right, the test toy, as
+                    // the DPS window's)
+                    {
+                        var pillHeight = ImGui.GetFrameHeight();
+                        var toyLabel = "Test Toy";
+                        var toySize = new Vector2(ImGui.CalcTextSize(toyLabel).X + 22 * global, pillHeight);
+                        var rowAt = ImGui.GetCursorScreenPos();
+                        var full = ImGui.GetContentRegionAvail().X;
+                        ImGui.TextUnformatted("See-through");
+                        ImGui.SameLine();
+                        ImGui.SetNextItemWidth(MathF.Max(60 * global, full - ImGui.GetCursorPosX() - toySize.X - 12 * global));
+                        var percent = (1f - plugin.holeSeeThrough) * 100f;
+                        if(ImGui.SliderFloat("##holeseethrough", ref percent, 0f, 85f, "%.0f%%")) plugin.holeSeeThrough = 1f - Math.Clamp(percent, 0f, 85f) / 100f;
+                        if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your character drawn see-through to place the spots - on your screen only, while this window's open");
+                        if(!SelfLalafell || Client.IsGPosing) {   // (as the presets: no DPS for a Lalafell outside GPose)
+                            ImGui.SetCursorScreenPos(new Vector2(rowAt.X + full - toySize.X, rowAt.Y));
+                            var toyOn = plugin.dpsPropOn;
+                            if(toyOn ? SettingsWindow.DpsHazardPill("holetoy", toyLabel, toySize) : SettingsWindow.DpsPill("holetoy", toyLabel, toySize, SettingsWindow.DpsPinkLit, true)) plugin.dpsPropOn = !toyOn;
+                            if(ImGui.IsItemHovered()) ImGui.SetTooltip(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
+                        }
+                        ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + pillHeight + ImGui.GetStyle().ItemSpacing.Y));
+                    }
+                    plugin.HoleSeeThroughApply();
                     plugin.DrawGposeProfilePicker(global);
                     if(!SelfLalafell || Client.IsGPosing) { plugin.HolePresetsBar(global); ImGui.Spacing(); }
                     if(plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.DpsConfig(c))) plugin.Save();
@@ -84,6 +111,34 @@ public sealed partial class Plugin {
             var fit = MathF.Min(MathF.Ceiling(ImGui.GetCursorStartPos().Y + want + ImGui.GetStyle().WindowPadding.Y), cap);
             if(MathF.Abs(fit - size.Y) > 0.5f) ImGui.SetWindowSize(new Vector2(size.X, fit));
         }
+    }
+
+    // Configure Holes' see-through: the character whose spots are being set (you - in GPose, the actor picked) drawn faded,
+    // only here (the game's own fade of the model: nothing sent) and only while the window's open
+    internal float holeSeeThrough = 1f;   // (how solid: 1 not faded at all)
+    private nint holeSeeThroughOn;        // (who's faded now - 0: no one)
+
+    /// <summary>(Configure Holes, every frame it's drawn) the one whose spots these are faded as the slider says - whoever
+    /// was before, solid again.</summary>
+    internal unsafe void HoleSeeThroughApply() {
+        var who = Client.IsGPosing && gposeEditing != 0 ? gposeEditing : SelfActor()?.Address ?? 0;
+        if(holeSeeThroughOn != 0 && holeSeeThroughOn != who) HoleSeeThroughOff();
+        if(who == 0 || !ObjectAlive(who)) return;
+        if(holeSeeThrough >= 0.999f) { if(holeSeeThroughOn == who) HoleSeeThroughOff(); return; }
+        var shown = ((GameObjectStruct*)who)->DrawObject;
+        if(shown == null) return;
+        var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
+        if(MathF.Abs(model->GetTransparency() - holeSeeThrough) > 0.005f) model->SetTransparency(holeSeeThrough);
+        holeSeeThroughOn = who;
+    }
+
+    /// <summary>The see-through let go: whoever it faded, solid again (the window closed, or someone else picked).</summary>
+    internal unsafe void HoleSeeThroughOff() {
+        var who = holeSeeThroughOn;
+        holeSeeThroughOn = 0;
+        if(who == 0 || !ObjectAlive(who)) return;
+        var shown = ((GameObjectStruct*)who)->DrawObject;
+        if(shown != null) ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown)->SetTransparency(1f);
     }
 
     /// <summary>Every frame (after the DPS list's made): a DPS you're in just started - the window up.</summary>

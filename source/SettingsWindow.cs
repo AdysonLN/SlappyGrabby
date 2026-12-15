@@ -1257,7 +1257,7 @@ public sealed partial class Plugin {
         private static readonly string[] DpsWindowSpots = { "Pussy", "Anus", "Oral", "Left hand", "Right hand" };
         private static readonly string[] DpsShortSpots = { "Pussy", "Anus", "Oral", "L Hand", "R Hand" };
         private static readonly Vector4 DpsPink = new(1f, 0.55f, 0.78f, 1f);
-        private static readonly Vector4 DpsPinkLit = new(0.72f, 0.28f, 0.52f, 1f);
+        internal static readonly Vector4 DpsPinkLit = new(0.72f, 0.28f, 0.52f, 1f);
 
         /// <summary>The DPS window's insides, at the width it has (DpsWindows.cs sizes and scales it).</summary>
         internal bool DrawDpsWindow(float width) {
@@ -1292,7 +1292,7 @@ public sealed partial class Plugin {
         }
 
         /// <summary>A rounded button with words - filled in its colour, or quiet.</summary>
-        private static bool DpsPill(string id, string label, Vector2 size, Vector4 fill, bool quiet = false) {
+        internal static bool DpsPill(string id, string label, Vector2 size, Vector4 fill, bool quiet = false) {
             var at = ImGui.GetCursorScreenPos();
             var pressed = ImGui.InvisibleButton("##" + id, size);
             var hovered = ImGui.IsItemHovered();
@@ -1320,7 +1320,7 @@ public sealed partial class Plugin {
         }
 
         /// <summary>The test toy's button while it's out: yellow and black like a hazard zone - its word on a clear patch.</summary>
-        private static bool DpsHazardPill(string id, string label, Vector2 size) {
+        internal static bool DpsHazardPill(string id, string label, Vector2 size) {
             var at = ImGui.GetCursorScreenPos();
             var pressed = ImGui.InvisibleButton("##" + id, size);
             var draw = ImGui.GetWindowDrawList();
