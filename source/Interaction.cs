@@ -688,7 +688,7 @@ public sealed partial class Plugin {
 
     private bool statsDirty;
     private DateTime statsSavedAt = DateTime.UtcNow;
-    private void Count(ref int stat) { stat++; statsDirty = true; }
+    private void Count(ref int stat) { if(!mainConfig.StatsOn) return; stat++; statsDirty = true; }
     private double climaxCountedAt = -100;
     /// <summary>A climax for the stats - shooting and the body's waves at the same time: one.</summary>
     private void CountClimax() {
@@ -696,6 +696,13 @@ public sealed partial class Plugin {
         if(now - climaxCountedAt < 8) return;
         climaxCountedAt = now;
         Count(ref config.StatClimaxes);
+    }
+    /// <summary>Every stat back to 0 (yours - and the GPose actor's, if that's who's set).</summary>
+    internal void ResetStats() {
+        foreach(var settings in new[] { mainConfig, config })
+            foreach(var f in typeof(Settings).GetFields())
+                if(f.FieldType == typeof(int) && f.Name.StartsWith("Stat", StringComparison.Ordinal)) f.SetValue(settings, 0);
+        Save();
     }
     /// <summary>Every frame: the counts saved now and then (not on every slap).</summary>
     private void SaveStats(bool now = false) {

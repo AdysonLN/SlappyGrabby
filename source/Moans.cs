@@ -74,7 +74,7 @@ public sealed partial class Plugin {
     private double impactsSavedAt;
 
     private void CountImpact(nint from, nint on) {
-        if(SelfActor() is not { } me) return;
+        if(SelfActor() is not { } me || !mainConfig.StatsOn) return;
         if(from == me.Address) { config.StatImpactsGiven++; statsUnsaved = true; }
         if(on == me.Address) { config.StatImpactsTaken++; statsUnsaved = true; }
     }

@@ -177,9 +177,42 @@ public sealed partial class Plugin {
                 if(ImGui.BeginTabItem("Walking")) { ImGui.BeginDisabled(!config.Enabled); changed |= Walking(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Sound")) { ImGui.BeginDisabled(!config.Enabled); changed |= Sound(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Toys")) { ImGui.BeginDisabled(!config.Enabled); changed |= plugin.DrawToys(); ImGui.EndDisabled(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Stats")) { changed |= Stats(); ImGui.EndTabItem(); } else statsResetStep = 0;
                 ImGui.EndTabBar();
             }
             if(changed) plugin.Save();
+        }
+
+        // ---------------------------------------------------------------- stats
+
+        private int statsResetStep;   // (the reset: 0 not asked, 1 asked once, 2 asked twice)
+
+        private bool Stats() {
+            var main = plugin.mainConfig;
+            var changed = ImGui.Checkbox("Track stats##statson", ref main.StatsOn);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Off: nothing is counted. Kept on your own game only.");
+            if(ImGui.Button("Show stats##statsshow")) plugin.statsWindow.Toggle();
+            ImGui.Spacing();
+            ImGui.Separator();
+            ImGui.Spacing();
+            switch(statsResetStep) {
+                case 0:
+                    if(ImGui.Button("Reset stats##statsreset")) statsResetStep = 1;
+                    break;
+                case 1:
+                    ImGui.TextColored(new Vector4(1f, 0.75f, 0.3f, 1f), "Reset all your stats to 0?");
+                    if(ImGui.Button("Yes, reset##statsreset1")) statsResetStep = 2;
+                    ImGui.SameLine();
+                    if(ImGui.Button("Cancel##statscancel1")) statsResetStep = 0;
+                    break;
+                default:
+                    ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), "Are you really sure? This can't be undone.");
+                    if(ImGui.Button("Reset everything##statsreset2")) { plugin.ResetStats(); statsResetStep = 0; Say("[Slappy & Grabby] stats reset."); }
+                    ImGui.SameLine();
+                    if(ImGui.Button("Cancel##statscancel2")) statsResetStep = 0;
+                    break;
+            }
+            return changed;
         }
 
         // ---------------------------------------------------------------- consent
@@ -995,19 +1028,19 @@ public sealed partial class Plugin {
             var labelWidth = 90 * Scale;
             foreach(var (slot, name) in UndressRows) {
                 wearAs.TryGetValue(slot, out var piece);
-                var nothing = piece == null || piece.Item == 0;
                 // the two dyes (facewear has none)
                 if(slot == UndressFacewear) ImGui.Dummy(new Vector2(square * 2 + style.ItemInnerSpacing.X, square));
                 else {
-                    if(DyeSquare($"##dye1{slot}", piece?.Dye1 ?? 0, nothing, square, out var dye1)) { PieceFor(wearAs, slot).Dye1 = dye1; changed = true; }
+                    if(DyeSquare($"##dye1{slot}", piece?.Dye1 ?? 0, false, square, out var dye1)) { PieceFor(wearAs, slot).Dye1 = dye1; changed = true; }
                     ImGui.SameLine(0, style.ItemInnerSpacing.X);
-                    if(DyeSquare($"##dye2{slot}", piece?.Dye2 ?? 0, nothing, square, out var dye2)) { PieceFor(wearAs, slot).Dye2 = dye2; changed = true; }
+                    if(DyeSquare($"##dye2{slot}", piece?.Dye2 ?? 0, false, square, out var dye2)) { PieceFor(wearAs, slot).Dye2 = dye2; changed = true; }
                 }
                 // the item
                 ImGui.SameLine(0, style.ItemInnerSpacing.X);
                 ImGui.SetNextItemWidth(itemWidth);
                 if(ItemCombo(slot, piece?.Item ?? 0, out var item)) {
-                    if(item == 0) wearAs.Remove(slot);
+                    // (nothing: its dyes kept - a "nothing" can still have dyeable bits)
+                    if(item == 0 && (piece == null || piece.Dye1 == 0 && piece.Dye2 == 0)) wearAs.Remove(slot);
                     else PieceFor(wearAs, slot).Item = item;
                     changed = true;
                 }
