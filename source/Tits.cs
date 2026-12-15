@@ -119,7 +119,7 @@ public sealed partial class Plugin {
         var pose = Pose(from, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(from, out var rootAt, out var rootTurn, out var rootScale)) { titsMiss = "the shaft's owner not posed"; return false; }
         if(!DpsChain(from, out var chain) || chain.Length == 0 || !PeekModel(pose, chain[0], out var bone)) { titsMiss = "no shaft base"; return false; }
-        var model = ToVector(StartOf(HandBody(from), chain[0], bone).Translation);
+        var model = ToVector(ShaftStart(HandBody(from), chain[0], bone).Translation);
         var baseAt = rootAt + Vector3.Transform(model * rootScale, rootTurn);
         if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) { titsMiss = "no cleavage"; return false; }
         if(!KissMouthWorld(on, out var lips)) { titsMiss = "no lips"; return false; }

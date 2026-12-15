@@ -771,6 +771,11 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>A shaft's bone to start from: as StartOf has it - but moved already this frame with the body (a crouch, a
+    /// kiss's legs), as it is now: what that noted as "before" is before the body moved.</summary>
+    private hkQsTransformf ShaftStart(Body body, int index, hkQsTransformf current) =>
+        body.KissPosedFrame == renderFrame && body.Last.TryGetValue(index, out var noted) && noted.Valid && Same(current, noted.Result) ? current : StartOf(body, index, current);
+
     private unsafe void DpsBend(nint from, nint on, int which, DpsHole hole) {
         var pose = Pose(from, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(from, out var rootAt, out var rootTurn, out var rootScale)) return;
@@ -780,10 +785,12 @@ public sealed partial class Plugin {
         var body = HandBody(from);
         // from what the game (and the bounce) left - not from last frame's bend
         var starts = new Dictionary<int, hkQsTransformf>();
+        // (moved already this frame with the body - a crouch, a kiss's legs: from there, as it is now. What that noted
+        // as "before" is before the crouch - started from that, the shaft stayed where the body isn't any more)
         foreach(var index in Subtree(body, pose, chain[0])) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return;
-            var start = StartOf(body, index, *bone);
+            var start = ShaftStart(body, index, *bone);
             *bone = start;
             starts[index] = start;
         }
