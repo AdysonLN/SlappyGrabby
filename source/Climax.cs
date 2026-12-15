@@ -111,10 +111,15 @@ public sealed partial class Plugin {
             foreach(var remote in remotes.Values)
                 if(remote.Owner != 0 && !list.Contains(remote.Owner) && Root(remote.Owner, out var theirs, out _, out _) && Vector3.Distance(mine, theirs) <= CumPairsWithin)
                     list.Add(remote.Owner);
+        // (your group - no DPS needed - and whoever a shot's aimed at: you, your copy, a pair)
+        foreach(var grouped in cumGroupActors) if(grouped != 0 && !list.Contains(grouped)) list.Add(grouped);
+        if(!cumAims.IsEmpty)
+            foreach(var aim in cumAims.Values)
+                if(aim.Actor != 0 && !list.Contains(aim.Actor) && ObjectAlive(aim.Actor) && (aim.Actor == testClone || RemoteFor(aim.Actor) != null)) list.Add(aim.Actor);
         return list.ToArray();
     }
 
-    private const float CumPairsWithin = 4f;   // (m from you: pairs this near get cum on them)
+    private const float CumPairsWithin = 8f;   // (m from you: pairs this near get cum on them)
 
     /// <summary>A piece's path this frame against someone's skin: the skin point it hits (the nearest to the path, facing
     /// it, near enough) - its world spot and facing. Only the skin's patches near the path are looked through.</summary>
@@ -299,12 +304,13 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
     private string ClimaxSyncState() => FloodSyncState() + HoleDripState() + (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
-        (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]") + (SelfLalafell ? string.Empty : CumAimState());
+        (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]") + (SelfLalafell ? string.Empty : CumAimState()) + CumGroupState();
 
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         ReceiveFloodSync(remote, d);
         ReceiveHoleDrip(remote, d);
         ReceiveCumAim(remote, d);
+        ReceiveCumGroup(remote, d);
         var count = d.TryGetProperty("cx", out var cx) && cx.TryGetInt32(out var n) ? n : 0;
         if(remote.ClimaxCount >= 0 && count > remote.ClimaxCount) climaxAsked.Enqueue(remote);
         remote.ClimaxCount = count;
@@ -369,7 +375,7 @@ public sealed partial class Plugin {
             }
         var inDps = DpsSpeedGroup().Count > 0;
         // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
-        var going = stroking || inDps || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
+        var going = stroking || inDps || CumGroupCount > 0 || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
         // (GPose with any fluid about: the heart out - its Clean up there for all of it)
         var gposeFluid = GposeFluid || GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
         if(!going && !heartForced && !gposeFluid) return;
@@ -468,7 +474,8 @@ public sealed partial class Plugin {
         while(otherClimaxAsked.TryDequeue(out var asked)) {
             // (someone not in a DPS with you: seen only if you're close - and what's left of their last shrinks)
             var me0 = SelfActor()?.Address ?? 0;
-            var withYou = asked.Actor == testClone || DpsSpeedGroup().Contains(asked.Actor);
+            var withYou = asked.Actor == testClone || DpsSpeedGroup().Contains(asked.Actor) || CumGroupHas(asked.Actor) ||
+                (me0 != 0 && cumAims.TryGetValue(asked.Actor, out var atYou) && atYou.Actor == me0);   // (in your group; or aimed at you: you're shown it)
             if(withYou) foreignShooters.Remove(asked.Actor);
             else {
                 if(!Root(me0, out var meAt0, out _, out _) || !Root(asked.Actor, out var themAt0, out _, out _) || Vector3.Distance(meAt0, themAt0) > ForeignSeen) continue;

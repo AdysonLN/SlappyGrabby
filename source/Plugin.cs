@@ -896,6 +896,8 @@ public sealed partial class Plugin : IDalamudPlugin {
                     Chat.Print($"[Slappy & Grabby] {(on ? "on" : "off - /slappy on to turn it back on")}");
                 }
                 else if(arg.Equals("climax", StringComparison.OrdinalIgnoreCase)) HeartToggle();
+                else if(arg.Equals("group", StringComparison.OrdinalIgnoreCase)) CumGroupToggle();
+                else if(arg.Equals("group clear", StringComparison.OrdinalIgnoreCase)) CumGroupClear();
                 else if(arg.Equals("cum", StringComparison.OrdinalIgnoreCase)) {
                     // (the heart's Cum button)
                     if(SelfActor() is not { } meCum) Chat.Print("[Slappy & Grabby] not in the world right now");
@@ -1160,6 +1162,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("dps", UpdateDps);
         Step("oral", UpdateOral);
         Step("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); });
+        Step("group", UpdateCumGroup);
         Step("hand dps", UpdateHandDps);
         Step("gpose settings", UpdateGposeProfiles);
         Step("climax", UpdateClimax);

@@ -294,6 +294,15 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Ends it - yours, and anyone's with you. Also: /slappy stop, or walking 5 m away.");
                 ImGui.SameLine();
                 ImGui.TextDisabled("Target a pair first. They're asked, unless they ticked DPS for you.");
+                // (together without a DPS: just to come on each other)
+                if(ImGui.Button("Group with target##cumgroup")) plugin.CumGroupToggle();
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("No DPS: you can come on each other - /slappy group");
+                if(plugin.cumGroup.Count > 0) {
+                    ImGui.SameLine();
+                    if(ImGui.Button("Clear group##cumgroup")) plugin.CumGroupClear();
+                    ImGui.SameLine();
+                    ImGui.TextDisabled($"{plugin.cumGroup.Count} added");
+                }
             }
 
             ImGui.Spacing();
