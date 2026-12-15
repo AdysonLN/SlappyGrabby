@@ -150,8 +150,9 @@ public sealed partial class Plugin {
         var me = Objects.LocalPlayer?.Address ?? 0;
         var another = false;
         foreach(var (from, on, _, _) in dpsNow) if((from == me && on != who) || (on == me && from != who)) { another = true; break; }
-        // (a hand: the arm reaches it - nothing to line up; the mouth on a pussy: lining up only knows a shaft and lips)
-        if(!config.AutoAlign || another || DpsHand(which) || (which == 2 && OralLickOf(bottom ? who : me))) {
+        // (a hand: the arm reaches it - nothing to line up; the mouth, the breasts: the body goes to it itself - the head
+        // leans in, you crouch to it - so neither's moved)
+        if(!config.AutoAlign || another || DpsHand(which) || which == 2 || which == DpsTits) {
             if(which == 2 && bottom) Targets.Target = null;
             DpsBegin(who, ident, which, bottom);
             return;
