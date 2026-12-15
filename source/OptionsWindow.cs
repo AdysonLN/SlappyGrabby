@@ -463,13 +463,13 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(160 * Scale);
                 var titsMove = Math.Clamp(config.TitsMove, 0f, 2f) * 100f;
                 if(ImGui.SliderFloat("Breast movement##titsmove", ref titsMove, 0f, 200f, "%.0f%%")) { config.TitsMove = Math.Clamp(titsMove / 100f, 0f, 2f); changed = true; }
-                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.TitsMove = 1f; changed = true; }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far your breasts go up and down it (right-click: 100%)");
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.TitsMove = 0.5f; changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far your breasts go up and down it (right-click: 50%)");
                 ImGui.SetNextItemWidth(160 * Scale);
                 var titsBob = Math.Clamp(config.TitsBob, 0f, 3f) * 100f;
                 if(ImGui.SliderFloat("Body bob##titsbob", ref titsBob, 0f, 300f, "%.0f%%")) { config.TitsBob = Math.Clamp(titsBob / 100f, 0f, 3f); changed = true; }
-                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.TitsBob = 1f; changed = true; }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How much your body bobs with them (right-click: 100%)");
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.TitsBob = 0.25f; changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How much your body bobs with them (right-click: 25%)");
                 ImGui.SetNextItemWidth(160 * Scale);
                 var titsDepth = Math.Clamp(config.TitsDepth, -0.04f, 0.04f) * 100f;
                 if(ImGui.SliderFloat("Depth##titsdepth", ref titsDepth, -4f, 4f, "%.1f cm")) { config.TitsDepth = Math.Clamp(titsDepth / 100f, -0.04f, 0.04f); changed = true; }
