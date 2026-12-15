@@ -154,7 +154,7 @@ public sealed partial class Plugin {
         var saved = config;
         config = own;
         try {
-            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + TipState() + MoanState() + FaceMoodState() + DpsSpeedState() + CumStyleState() + PenisSoftState() + "}";
+            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + TipState() + MoanState() + FaceMoodState() + DpsSpeedState() + CumStyleState() + PenisSoftState() + LipsState() + "}";
         } finally { config = saved; }
         try {
             using var doc = JsonDocument.Parse(json);
@@ -171,6 +171,7 @@ public sealed partial class Plugin {
             ReceiveDpsSpeed(style, d);
             ReceiveCumStyle(style, d);
             ReceivePenisSoft(style, d);
+            ReceiveLips(style, d);
             // (yours, not settings: not theirs)
             style.BellyFill = 0f;
             style.PenisSoftNow = null;
