@@ -183,7 +183,7 @@ public sealed partial class Plugin {
 
     private void ResetLineUpOffset() {
         alignBase = null;
-        alignDrawerOpen = false;
+        alignNudgeOwn = false;
         if(linedUpFor == null) return;
         linedUpFor = null;
         Heels(HeelsReset);
@@ -195,12 +195,31 @@ public sealed partial class Plugin {
     internal Vector3 alignNudge;                          // (cm: +X your left, +Y up, +Z forward)
     internal float alignNudgeTurn;                        // (degrees)
     internal bool alignDrawerOpen;
-    internal bool AlignNudgeReady => alignBase != null && linedUpFor != null;
+    private bool alignNudgeOwn;   // (a nudge put on with no line-up under it - auto align off: taken off again as the DPS ends)
+    private bool alignInDpsWas;
+    // (usable in any DPS of yours: on top of the line-up's offset - or, none, from where you stand)
+    internal bool AlignNudgeReady => lineUp == null && (linedUpFor != null || myDps.Count > 0);
 
-    /// <summary>The nudge as set now, on top of the line-up's offset.</summary>
+    /// <summary>The nudge as set now, on top of the line-up's offset (none: from nothing).</summary>
     internal void AlignNudgeApply() {
-        if(alignBase is not { } b || linedUpFor == null) return;
-        Heels(HeelsSet(b.Auto + alignNudge / 100f, WrapDegrees(b.Rotation + alignNudgeTurn)));
+        if(!AlignNudgeReady) return;
+        (Vector3 Auto, float Rotation) b = linedUpFor != null && alignBase is { } lined ? lined : (Vector3.Zero, 0f);
+        if(linedUpFor == null) alignNudgeOwn = alignNudge != Vector3.Zero || MathF.Abs(alignNudgeTurn) > 0.001f;
+        Heels(alignNudgeOwn || linedUpFor != null ? HeelsSet(b.Auto + alignNudge / 100f, WrapDegrees(b.Rotation + alignNudgeTurn)) : HeelsReset);
+    }
+
+    /// <summary>(Every frame) a DPS of yours begun: the nudge from none; all over: a nudge of its own taken off.</summary>
+    private void WatchAlignNudge() {
+        var inDps = myDps.Count > 0 || lineUp != null;
+        if(inDps && !alignInDpsWas && linedUpFor == null) { alignNudge = Vector3.Zero; alignNudgeTurn = 0f; }
+        if(!inDps && alignInDpsWas) {
+            if(alignNudgeOwn && linedUpFor == null) Heels(HeelsReset);
+            alignNudgeOwn = false;
+            alignNudge = Vector3.Zero;
+            alignNudgeTurn = 0f;
+            alignDrawerOpen = false;
+        }
+        alignInDpsWas = inDps;
     }
 
     /// <summary>(The render hook, before anything of ours) the two held at their first frame - and their bones read.</summary>
@@ -305,6 +324,7 @@ public sealed partial class Plugin {
     private void UpdateLineUp() {
         // (the DPS it was for: over - the offset goes)
         WatchDpsStarts();
+        WatchAlignNudge();
         if(lineUp == null && linedUpFor is { } done && !myDps.Any(m => m.Target == done.Partner && m.Hole == done.Which && m.Bottom == done.Bottom))
             ResetLineUpOffset();
         if(lineUp is not { } job) return;

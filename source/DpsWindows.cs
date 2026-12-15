@@ -24,6 +24,9 @@ public sealed partial class Plugin {
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(420, 120), MaximumSize = new Vector2(4000, 4000) };
         }
 
+        // (closed - even mid DPS: the align nudge in again; opened again it starts in)
+        public override void OnClose() { plugin.alignDrawerOpen = false; plugin.alignDrawerShown = 0f; }
+
         public override void Draw() {
             var was = UiZoom;
             UiZoom = 1f;
@@ -145,13 +148,13 @@ public sealed partial class Plugin {
         ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who)->Alpha = 1f;
     }
 
-    private float alignDrawerShown;   // (how far out the drawer is: 0 in - 1 out)
+    internal float alignDrawerShown;   // (how far out the drawer is: 0 in - 1 out)
 
     /// <summary>(The DPS window, auto align on) the drawer at its left: an arrow tab just under its title bar that slides
     /// it out - your nudge on the line-up's offset, moved and turned. Out by itself when a line-up's done; in again by the
     /// arrow. Drawn in the theme's own colours, as small as what's in it.</summary>
     internal void DrawAlignDrawer(Vector2 windowAt, Vector2 windowSize) {
-        if(!mainConfig.AutoAlign || Client.IsGPosing) { alignDrawerShown = 0f; return; }
+        if(Client.IsGPosing) { alignDrawerShown = 0f; return; }
         var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
         var style = ImGui.GetStyle();
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.1f);
@@ -170,7 +173,10 @@ public sealed partial class Plugin {
         var width = tab + panel * t;
         // (just under the title bar - where it is whatever's open below)
         var top = windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale;
-        ImGui.SetNextWindowPos(new Vector2(windowAt.X - width, top), ImGuiCond.Always);
+        // (no room for it on the left - the window near the screen's left edge: on the right instead)
+        var view = ImGui.GetMainViewport();
+        var right = windowAt.X - (tab + panel) < view.Pos.X;
+        ImGui.SetNextWindowPos(new Vector2(right ? windowAt.X + windowSize.X : windowAt.X - width, top), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(width, t > 0.01f ? height : tabHeight), ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
@@ -185,16 +191,19 @@ public sealed partial class Plugin {
         var at = ImGui.GetWindowPos();
         var rounding = style.WindowRounding;
         // the panel: sliding out from behind the DPS window - the theme's window colour and border
+        var outerCorners = right ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersLeft;
         if(t > 0.01f) {
-            var panelEnd = at + new Vector2(panel * t, height);
-            draw.AddRectFilled(at, panelEnd, ImGui.GetColorU32(ImGuiCol.WindowBg), rounding, ImDrawFlags.RoundCornersLeft);
-            if(style.WindowBorderSize > 0) draw.AddRect(at, panelEnd, ImGui.GetColorU32(ImGuiCol.Border), rounding, ImDrawFlags.RoundCornersLeft, style.WindowBorderSize);
-            var x = pad - panel * (1f - t);
+            var panelAt = at + new Vector2(right ? tab : 0f, 0f);
+            var panelEnd = panelAt + new Vector2(panel * t, height);
+            draw.AddRectFilled(panelAt, panelEnd, ImGui.GetColorU32(ImGuiCol.WindowBg), rounding, outerCorners);
+            if(style.WindowBorderSize > 0) draw.AddRect(panelAt, panelEnd, ImGui.GetColorU32(ImGuiCol.Border), rounding, outerCorners, style.WindowBorderSize);
+            // (its content slides with it: out from under the DPS window)
+            var x = right ? tab + pad - panel * (1f - t) : pad - panel * (1f - t);
             var ready = AlignNudgeReady;
             ImGui.SetCursorPos(new Vector2(x, pad));
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Align nudge");
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(ready ? "Moves and turns you a little on top of where auto align put you." : "Line up with someone first (Give / Receive with auto align on).");
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip(ready ? "Moves and turns you a little - on top of where auto align put you, if it did." : "For while you're in a DPS.");
             var changed = false;
             var by = alignNudge;
             var turn = alignNudgeTurn;
@@ -207,9 +216,9 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(sliderWidth);
                 changed |= ImGui.SliderFloat($"{label}##{id}", ref value, -reach, reach, format);
             }
-            Row("Left / right", "alignx", ref by.X, 30f, "%.1f cm");
             Row("Down / up", "aligny", ref by.Y, 30f, "%.1f cm");
             Row("Back / forward", "alignz", ref by.Z, 30f, "%.1f cm");
+            Row("Left / right", "alignx", ref by.X, 30f, "%.1f cm");
             Row("Turn", "alignturn", ref turn, 45f, "%.1f deg");
             ImGui.EndDisabled();
             if(changed && ready) {
@@ -219,14 +228,16 @@ public sealed partial class Plugin {
             }
         }
         // the tab: the arrow at the DPS window's edge, at the top - out it points in, in it points out
-        var tabAt = at + new Vector2(width - tab, 0f);
+        var tabAt = at + new Vector2(right ? 0f : width - tab, 0f);
         var tabSize = new Vector2(tab, tabHeight);
         ImGui.SetCursorScreenPos(tabAt);
         if(ImGui.InvisibleButton("##aligndrawertab", tabSize)) alignDrawerOpen = !alignDrawerOpen;
         var hovered = ImGui.IsItemHovered();
-        draw.AddRectFilled(tabAt, tabAt + tabSize, ImGui.GetColorU32(hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button), rounding, ImDrawFlags.RoundCornersLeft);
-        SettingsWindow.IconText(draw, tabAt + tabSize / 2, alignDrawerOpen ? Dalamud.Interface.FontAwesomeIcon.ChevronRight : Dalamud.Interface.FontAwesomeIcon.ChevronLeft, style.Colors[(int)ImGuiCol.Text], 0.8f);
-        if(hovered) ImGui.SetTooltip(alignDrawerOpen ? "Put the align nudge away" : "Align nudge: move or turn yourself a little on top of auto align");
+        draw.AddRectFilled(tabAt, tabAt + tabSize, ImGui.GetColorU32(hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button), rounding, outerCorners);
+        // (pointing the way it'll go: out, away from the DPS window - in, back toward it)
+        var pointsLeft = right ? alignDrawerOpen : !alignDrawerOpen;
+        SettingsWindow.IconText(draw, tabAt + tabSize / 2, pointsLeft ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight, style.Colors[(int)ImGuiCol.Text], 0.8f);
+        if(hovered) ImGui.SetTooltip(alignDrawerOpen ? "Put the align nudge away" : "Align nudge: move or turn yourself a little in a DPS");
         ImGui.End();
     }
 
