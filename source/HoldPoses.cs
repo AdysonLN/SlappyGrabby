@@ -74,6 +74,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>These two hold each other with an arm round (a hand on the other's body), not hand in hand.</summary>
+    private bool HoldKindExact(nint a, nint b, bool facing) => HoldKindFor(a, b, facing) is var kind && kind >= 0 && HoldKinds[kind].Exact;
     private bool HoldKindOnBody(nint a, nint b) => HoldKindFor(a, b, false) is var kind && kind >= 0 && HoldKinds[kind].OnBody;
 
     /// <summary>The one whose hand you hold, or who holds yours (0: nobody).</summary>
@@ -110,7 +111,7 @@ public sealed partial class Plugin {
         // (both hands: only with your other hand free - else straight round to the first way)
         var bothFree = MyHandOn(partner) is var on and >= 0 && (HoldSlotOf(1 - on) is var otherHand && (otherHand == 0 || otherHand == partner));
         if(at == list.Length - 1 && MyHandOn(partner) >= 0 && (facing || bothFree)) {
-            if(!facing) { if(SetBothHands(partner, true)) Say("[Slappy & Grabby] holding hands: both hands."); return true; }
+            if(!facing) { if(SetBothHands(partner, true)) { SetHoldPose(partner, 0, true); Say("[Slappy & Grabby] holding hands: both hands."); } return true; }
             if(SetBothHands(partner, false)) { SetHoldPose(partner, 0, false); Say($"[Slappy & Grabby] holding hands: {HoldName(SideKinds[0], false).ToLowerInvariant()}."); }
             return true;
         }
@@ -125,18 +126,19 @@ public sealed partial class Plugin {
 
     /// <summary>As HandMeet, for one of the further ways: where this one's palm goes, its facing, its fingers' way
     /// (world) and every finger joint. The same answer for both characters, either way round.</summary>
-    private unsafe bool PoseMeet(int kindIndex, nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead, out (string Joint, Quaternion K)[] shape) {
+    private unsafe bool PoseMeet(int kindIndex, nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead, out (string Joint, Quaternion K)[] shape, out Vector3? elbow) {
         palm = face = fingers = default;
         lead = false;
+        elbow = null;
         shape = Array.Empty<(string, Quaternion)>();
         if(kindIndex < 0 || kindIndex >= HoldKinds.Length) return false;
         if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out var myForward) ||
            !ShoulderNow(other, otherSide, out var otherShoulder, out var otherArm, out var otherForward)) return false;
-        lead = MathF.Abs(myArm - otherArm) > 0.002f ? myArm < otherArm : me < other;
+        lead = LeadOf(HoldKinds[kindIndex], me, myArm, other, otherArm);
         var (shoulderA, armA, forwardA, leaderSide) = lead ? (myShoulder, myArm, myForward, mySide) : (otherShoulder, otherArm, otherForward, otherSide);
         var (shoulderB, armB) = lead ? (otherShoulder, otherArm) : (myShoulder, myArm);
         var kind = HoldKinds[kindIndex];
-        if(kind.OnBody) return BodyMeet(kindIndex, lead, me, mySide, other, shoulderA, shoulderB, armA, armB, forwardA, leaderSide, out palm, out face, out fingers, out shape);
+        if(kind.OnBody) return BodyMeet(kindIndex, lead, me, mySide, other, shoulderA, shoulderB, armA, armB, forwardA, leaderSide, out palm, out face, out fingers, out shape, out elbow);
         // the hand it was solved for: the leader's own (both hands: one each) - else the other one's, mirrored
         var entry = 0;
         for(var i = 0; i < kind.Same.Length; i++) if(kind.Same[i].ASide == leaderSide) entry = i;
@@ -183,21 +185,45 @@ public sealed partial class Plugin {
     /// <summary>On the body: this one's hand on the other's body (the smaller one's round the other's waist, the
     /// other's over the smaller one's shoulders) - by the other's joint, in the other's own axes and arm lengths.</summary>
     private unsafe bool BodyMeet(int kindIndex, bool lead, nint me, int mySide, nint other, Vector3 shoulderA, Vector3 shoulderB, float armA, float armB, Vector3 forwardA, int leaderSide,
-        out Vector3 palm, out Vector3 face, out Vector3 fingers, out (string Joint, Quaternion K)[] shape) {
+        out Vector3 palm, out Vector3 face, out Vector3 fingers, out (string Joint, Quaternion K)[] shape, out Vector3? elbow) {
         palm = face = fingers = default;
+        elbow = null;
         shape = Array.Empty<(string, Quaternion)>();
         var kind = HoldKinds[kindIndex];
-        HoldHand same = kind.Same[0], tall = kind.Tall[0];
+        // (both hands - face to face: an entry for each, by which hand it is; one hand: solved for the right, mirrored for the left)
+        var entry = 0;
+        if(kind.Same.Length > 1)
+            for(var i = 0; i < kind.Same.Length; i++) if((lead ? kind.Same[i].ASide : kind.Same[i].BSide) == mySide) entry = i;
+        HoldHand same = kind.Same[entry], tall = kind.Tall[Math.Min(entry, kind.Tall.Length - 1)];
         var t = Math.Clamp((armB / MathF.Max(armA, 0.01f) - 1) / 0.3f, 0, 1);
-        var mirrored = leaderSide == 0;   // (solved with the smaller one's right hand, the other on its right: the other way round, all of it mirrored)
+        var flip = kind.Same.Length == 1 && leaderSide == 0;   // (solved with the smaller one's right hand, the other on its right: the other way round, all of it mirrored)
+        var mirrored = kind.Same.Length == 1 ? leaderSide == 0 : same.ASide == 0;   // (the pair's frame as it was solved in)
         var joint = lead ? same.AOnJoint : same.BOnJoint;
-        if(mirrored) joint = joint.EndsWith("_l") ? joint[..^1] + "r" : joint.EndsWith("_r") ? joint[..^1] + "l" : joint;
-        var pose = Pose(other, out _);
-        if(pose == null || !Root(other, out var at, out var turn, out var scale)) return false;
-        if(!Read(pose, BoneIndex(BodyFor(other), pose, joint), out var jointAt, out _)) return false;
+        if(flip) joint = joint.EndsWith("_l") ? joint[..^1] + "r" : joint.EndsWith("_r") ? joint[..^1] + "l" : joint;
+        // (B's own: its hand by a joint of its own - left hanging at its side)
+        var on = !lead && same.BOwn ? me : other;
+        var pose = Pose(on, out _);
+        if(pose == null || !Root(on, out var at, out var turn, out var scale)) return false;
+        var jointBone = BoneIndex(BodyFor(on), pose, joint);
+        if(!Read(pose, jointBone, out var jointAt, out _)) return false;
+        // (Exact: kept on the part as it moves - in that joint's own turned axes, not the body's; an arm's joint by the
+        // chest's turn - the arm's posed by its own hold, and following it, each one's hands chased the other's)
+        var turnBone = joint.StartsWith("j_ude_") || joint.StartsWith("j_sako_") || joint.StartsWith("j_te_") ? BoneIndex(BodyFor(on), pose, "j_sebo_c") : jointBone;
+        var partTurn = Quaternion.Identity;
+        if(kind.Exact && Read(pose, turnBone, out _, out var jointTurn)) partTurn = Quaternion.Normalize(jointTurn * Quaternion.Inverse(RestTurn(pose, turnBone)));
         var from = Vector3.Lerp(lead ? same.APalm : same.BPalm, lead ? tall.APalm : tall.BPalm, t);
-        if(mirrored) from.X = -from.X;   // (model +X: a character's left)
-        palm = at + Vector3.Transform(jointAt * scale, turn) + Vector3.Transform(from * (lead ? armB : armA), turn);
+        if(flip) from.X = -from.X;   // (model +X: a character's left)
+        palm = at + Vector3.Transform(jointAt * scale, turn) + Vector3.Transform(Vector3.Transform(from * (lead || same.BOwn ? armB : armA), partTurn), turn);
+        if(kind.Exact) {
+            Vector3 OnPart(Vector3 a, Vector3 b) { var v = Vector3.Lerp(a, b, t); if(flip) v.X = -v.X; return Vector3.Transform(Vector3.Transform(v, partTurn), turn); }
+            face = SafeNormal(lead ? OnPart(same.AFace, tall.AFace) : OnPart(same.BFace, tall.BFace), Vector3.UnitZ);
+            fingers = SafeNormal(lead ? OnPart(same.AFingers, tall.AFingers) : OnPart(same.BFingers, tall.BFingers), -Vector3.UnitY);
+            var way = lead ? same.AElbow : same.BElbow;
+            if(flip) way.X = -way.X;
+            elbow = way;
+            shape = HoldShapeOf(kindIndex, entry, lead, mySide, t, kind.Same.Length > 1);
+            return true;
+        }
         var x = shoulderB - shoulderA;
         x.Y = 0;
         x = x.Length() > 0.05f ? Vector3.Normalize(x) : SafeNormal(Vector3.Cross(forwardA, Vector3.UnitY) * (mirrored ? -1 : 1), Vector3.UnitX);
@@ -205,24 +231,36 @@ public sealed partial class Plugin {
         Vector3 Pair(Vector3 a, Vector3 b) { var v = Vector3.Lerp(a, b, t); return x * v.X + Vector3.UnitY * v.Y - forward * v.Z; }
         face = SafeNormal(lead ? Pair(same.AFace, tall.AFace) : Pair(same.BFace, tall.BFace), forward);
         fingers = SafeNormal(lead ? Pair(same.AFingers, tall.AFingers) : Pair(same.BFingers, tall.BFingers), -Vector3.UnitY);
-        shape = HoldShapeOf(kindIndex, 0, lead, mySide, t);
+        shape = HoldShapeOf(kindIndex, entry, lead, mySide, t, kind.Same.Length > 1);
         return true;
     }
 
+    /// <summary>Which of the two holds for it: the smaller one - or, for the further ways, the taller one.</summary>
+    private static bool LeadOf(HoldKind kind, nint me, float myArm, nint other, float otherArm) =>
+        MathF.Abs(myArm - otherArm) > 0.002f ? (kind.Exact ? myArm > otherArm : myArm < otherArm) : me < other;
+
+    /// <summary>This hand's left as the game has it: held by a way where the one held does nothing with their hands (by the neck).</summary>
+    private bool HoldHandLeftFree(nint actor, int side, nint other, int otherSide) {
+        var kindIndex = HoldKindFor(actor, other, FacingPair(actor, other));
+        if(kindIndex < 0 || !HoldKinds[kindIndex].BFree) return false;
+        if(!ShoulderNow(actor, side, out _, out var myArm, out _) || !ShoulderNow(other, otherSide, out _, out var otherArm, out _)) return false;
+        return !LeadOf(HoldKinds[kindIndex], actor, myArm, other, otherArm);
+    }
+
     /// <summary>How far apart they stand for the way they hold hands now (centre to centre) - 0: as ever.</summary>
-    private float HoldKindApart(nint me, nint other, float myArm, float otherArm) {
-        var index = HoldKindFor(me, other, false);
+    private float HoldKindApart(nint me, nint other, float myArm, float otherArm, bool facing = false) {
+        var index = HoldKindFor(me, other, facing);
         if(index < 0 || HoldKinds[index].ApartSame <= 0) return 0;
         float small = MathF.Min(myArm, otherArm), big = MathF.Max(myArm, otherArm);
         var t = Math.Clamp((big / MathF.Max(small, 0.01f) - 1) / 0.3f, 0, 1);
-        // (solved with a 0.46 m arm: by the smaller one's)
-        return (HoldKinds[index].ApartSame + (HoldKinds[index].ApartTall - HoldKinds[index].ApartSame) * t) * small / 0.4604f;
+        // (solved with a 0.46 m arm: by the smaller one's - the further ways, by the taller one's, the one holding)
+        return (HoldKinds[index].ApartSame + (HoldKinds[index].ApartTall - HoldKinds[index].ApartSame) * t) * (HoldKinds[index].Exact ? big : small) / 0.4604f;
     }
 
     private readonly Dictionary<int, (string Joint, Quaternion K)[]> holdShapes = new();
 
     /// <summary>The fingers for it: between the two sizes' (in eighths), mirrored for the other hand than it was solved for.</summary>
-    private (string Joint, Quaternion K)[] HoldShapeOf(int kindIndex, int entry, bool lead, int side, float t) {
+    private (string Joint, Quaternion K)[] HoldShapeOf(int kindIndex, int entry, bool lead, int side, float t, bool exact = false) {
         var step = (int)MathF.Round(t * 8);
         var key = ((((kindIndex * 4 + entry) * 2 + (lead ? 1 : 0)) * 2 + side) * 16) + step;
         lock(holdShapes) {
@@ -235,7 +273,7 @@ public sealed partial class Plugin {
                 var from = a[j];
                 var to = Quaternion.Dot(from, b[j]) < 0 ? Quaternion.Negate(b[j]) : b[j];
                 var k = Quaternion.Normalize(Quaternion.Lerp(from, to, step / 8f));
-                if(side != solvedSide) k = new Quaternion(k.X, -k.Y, -k.Z, k.W);
+                if(side != solvedSide && !exact) k = new Quaternion(k.X, -k.Y, -k.Z, k.W);
                 made[j] = (HoldJoints[j], k);
             }
             holdShapes[key] = made;

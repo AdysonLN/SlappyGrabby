@@ -37,7 +37,7 @@ public sealed partial class Plugin {
         var down = config.UndressKey != 0 && CapturingKey == 0 && ComboDown(config.UndressKey);
         var pressed = down && !undressKeyWas;
         undressKeyWas = down;
-        if(!pressed || !config.Enabled || Client.IsPvP || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
+        if(!pressed || !config.Enabled || InPvPMatch || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
         if(Objects.LocalPlayer is not { } self) return;
         // the hand placed last
         HandHold? last = null;
@@ -152,7 +152,7 @@ public sealed partial class Plugin {
                     code = Interface.GetIpcSubscriber<int, byte, ulong, uint, ulong, int>("Glamourer.SetBonusItem").InvokeFunc(index, 1, worn?.Item ?? 0UL, 0u, 1UL);
                 else if(worn is { Item: > 0 })
                     code = setItem.InvokeFunc(index, (byte)row, worn.Item, new List<byte> { worn.Dye1, worn.Dye2 }, 0u, 1UL);
-                else code = setItem.InvokeFunc(index, (byte)row, 0UL, new List<byte> { 0, 0 }, 0u, 1UL);
+                else code = setItem.InvokeFunc(index, (byte)row, 0UL, new List<byte> { worn?.Dye1 ?? 0, worn?.Dye2 ?? 0 }, 0u, 1UL);   // (nothing - with its dyes, if picked)
                 if(code != 0 && (result == 0 || row == slot)) result = code;
             }
             if(!any) { Say($"[Slappy & Grabby] nothing is set to come off with your {UndressName(slot)} (the cog's Undress tab)."); return; }
@@ -245,7 +245,7 @@ public sealed partial class Plugin {
         remote.UndressCount = count;   // (the first heard: only remembered - what was asked before you met isn't asked now)
         if(!isNew || !(UndressSlotKnown(slot) || slot == UndressRedress) || to.Length == 0 || to != MyIdent()) return;
         if(slot == UndressRedress && dressedState == null && partialSwitches.Count == 0) return;   // (nothing was taken off)
-        if(!config.Enabled || SelfLalafell || Client.IsPvP) return;
+        if(!config.Enabled || SelfLalafell || InPvPMatch) return;
         if((DateTime.UtcNow - remote.UndressAskedAt).TotalSeconds < 1) return;   // (not a stream of them)
         remote.UndressAskedAt = DateTime.UtcNow;
         remote.UndressWanted = slot;

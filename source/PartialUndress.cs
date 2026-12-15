@@ -144,7 +144,7 @@ public sealed partial class Plugin {
             for(var i = 0; i < GearModels.Length && i < characterBase->SlotCount; i++) {
                 var model = characterBase->Models[i];
                 if(model == null || model->ModelResourceHandle == null) continue;
-                var name = FixPath(model->ModelResourceHandle->ResourceHandle.FileName.ToString());
+                var name = ResourcePath(ref model->ModelResourceHandle->ResourceHandle.FileName);
                 var bar = name.LastIndexOf('|');
                 if(bar >= 0) name = name[(bar + 1)..];
                 if(!name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)) continue;
@@ -713,7 +713,7 @@ public sealed partial class Plugin {
         if(modelSlot >= characterBase->SlotCount) return null;
         var model = characterBase->Models[modelSlot];
         if(model == null || model->ModelResourceHandle == null) return null;
-        var name = FixPath(model->ModelResourceHandle->ResourceHandle.FileName.ToString());
+        var name = ResourcePath(ref model->ModelResourceHandle->ResourceHandle.FileName);
         var bar = name.LastIndexOf('|');
         if(bar >= 0) name = name[(bar + 1)..];
         var index = Array.IndexOf(attributes, attribute);

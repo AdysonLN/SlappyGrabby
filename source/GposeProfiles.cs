@@ -58,7 +58,7 @@ public sealed partial class Plugin {
     /// settings of its own), yours. Anyone else: left as their model has it.</summary>
     private bool GposePenisOn(nint actor) {
         if(gposeSettings.TryGetValue(actor, out var own)) return own.PenisRests || own.PenisPhysicsOn;
-        return GposeSelf(actor) && (mainConfig.PenisRests || mainConfig.PenisPhysicsOn);
+        return mainConfig.PenisRests || mainConfig.PenisPhysicsOn;   // (no settings of its own: yours - every actor posed there)
     }
 
     /// <summary>(GPose) Your own character as posed there (its copy of you).</summary>
@@ -80,6 +80,18 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The GPose window) whose DPS settings it shows: the actor picked there - your own character, or none: yours.</summary>
+    private nint gposeTargetSeen = -1;   // (the GPose target when whose settings are edited last followed it)
+
+    /// <summary>(GPose: the DPS tab, Configure Holes) whose settings are edited follows the actor you target - picked
+    /// by hand in the meantime: kept till the target changes.</summary>
+    internal void FollowGposeTarget() {
+        if(!Client.IsGPosing) { gposeTargetSeen = -1; return; }
+        var picked = Targets.GPoseTarget is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.ObjectIndex >= 200 ? t.Address : 0;
+        if(picked == gposeTargetSeen) return;
+        gposeTargetSeen = picked;
+        GposeEditActor(picked);
+    }
+
     internal void GposeEditActor(nint actor) {
         if(actor == 0) { gposeEditing = 0; return; }   // (every actor picked has its own - the one you pose as too)
         gposeEditing = actor;
@@ -110,13 +122,14 @@ public sealed partial class Plugin {
     private void UpdateGposeProfiles() {
         var posing = Client.IsGPosing;
         if(!posing) {
+            if(gposeProfilesWas) { CleanUpCum(); gposeFilled.Clear(); fillDrips.Clear(); }   // (out of GPose: the fluid there gone - it's not where it was)
             if(gposeProfilesWas || !gposeSettings.IsEmpty) { gposeSettings.Clear(); gposeStyles.Clear(); gposeEditing = 0; }
             // (out of GPose: yours as they were before it)
             if(gposeMineBefore != null) { GposeMineRestore(mainConfig); gposeMineBefore = null; Save(); }
             gposeProfilesWas = false;
             return;
         }
-        if(!gposeProfilesWas) gposeMineBefore = GposeMineSnapshot();   // (into GPose: yours kept as they are)
+        if(!gposeProfilesWas) { gposeMineBefore = GposeMineSnapshot(); CleanUpCum(); gposeFilled.Clear(); fillDrips.Clear(); }   // (into GPose: yours kept as they are - and the fluid lying about gone: its stand-ins showed up there as nameless actors)
         gposeProfilesWas = true;
         if(!gposeSettings.IsEmpty)
             foreach(var gone in gposeSettings.Keys.Where(a => !ObjectAlive(a)).ToList()) { gposeSettings.TryRemove(gone, out _); gposeStyles.TryRemove(gone, out _); if(gposeEditing == gone) gposeEditing = 0; }
@@ -141,7 +154,7 @@ public sealed partial class Plugin {
         var saved = config;
         config = own;
         try {
-            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + MoanState() + FaceMoodState() + DpsSpeedState() + CumStyleState() + PenisSoftState() + "}";
+            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + TipState() + MoanState() + FaceMoodState() + DpsSpeedState() + CumStyleState() + PenisSoftState() + LipsState() + "}";
         } finally { config = saved; }
         try {
             using var doc = JsonDocument.Parse(json);
@@ -152,11 +165,13 @@ public sealed partial class Plugin {
             ReceiveReact(style, d);
             ReceivePlap(style, d);
             ReceiveKnot(style, d);
+            ReceiveTip(style, d);
             ReceiveMoan(style, d);
             ReceiveFaceMood(style, d);
             ReceiveDpsSpeed(style, d);
             ReceiveCumStyle(style, d);
             ReceivePenisSoft(style, d);
+            ReceiveLips(style, d);
             // (yours, not settings: not theirs)
             style.BellyFill = 0f;
             style.PenisSoftNow = null;

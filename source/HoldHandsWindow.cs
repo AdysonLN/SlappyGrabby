@@ -68,10 +68,11 @@ public sealed partial class Plugin {
     // one to has it (theirs, set as you're placed by them, turned round to you placed by you)
     private double holdNudgeAt;   // (when you last moved it: unix seconds)
 
-    // (three of them: your left hand's one, your right hand's one, and both hands face to face)
-    private Vector3 HoldNudge(int slot) {
+    // (three of them: your left hand's one, your right hand's one, and both hands face to face - for the plain way first,
+    // then three more for each further way: each way its own)
+    private Vector3 HoldNudge(int slot, int kind = -1) {
         var kept = config.HoldNudges;
-        var at = slot * 3;
+        var at = (slot + 3 * (kind + 1)) * 3;
         if(kept == null || kept.Length < at + 3) return Vector3.Zero;
         var v = new Vector3(kept[at], 0, kept[at + 2]);
         return float.IsFinite(v.X) && float.IsFinite(v.Z) ? HoldClamp(slot, v) : Vector3.Zero;
@@ -100,7 +101,7 @@ public sealed partial class Plugin {
     internal Vector3 HoldNudgeFor(nint who, bool facing) {
         var side = HoldSideOf(who);
         var slot = facing ? 2 : side < 0 ? 0 : side;
-        var mine = HoldNudge(slot);
+        var mine = HoldNudge(slot, NudgeKind(who, facing));
         var real = PairOfCopy(who) is var r and not 0 ? r : who;
         if(RemoteFor(real) is { HoldNudges: { Length: 6 } theirs } remote && remote.HoldNudgeAt > holdNudgeAt) {
             // (theirs for you: in their other hand to yours - you on their left, they're on your right)
@@ -112,20 +113,26 @@ public sealed partial class Plugin {
         return mine;
     }
 
-    private void SetHoldNudge(int slot, Vector3 v) {
-        if(config.HoldNudges == null || config.HoldNudges.Length < 9) {
-            var grown = new float[9];
-            if(config.HoldNudges != null) Array.Copy(config.HoldNudges, grown, Math.Min(config.HoldNudges.Length, 3));
+    private int NudgeKind(nint who, bool facing) => who != 0 && SelfActor() is { } self ? HoldKindFor(self.Address, who, facing) : -1;
+
+    private void SetHoldNudge(int slot, Vector3 v, nint who = 0, bool facing = false) {
+        var size = 9 * (HoldKinds.Length + 1);
+        if(config.HoldNudges == null || config.HoldNudges.Length < size) {
+            var grown = new float[size];
+            if(config.HoldNudges != null) Array.Copy(config.HoldNudges, grown, Math.Min(config.HoldNudges.Length, size));
             config.HoldNudges = grown;
         }
-        var at = slot * 3;
+        var at = (slot + 3 * (NudgeKind(who, facing) + 1)) * 3;
         config.HoldNudges[at] = v.X; config.HoldNudges[at + 1] = 0; config.HoldNudges[at + 2] = v.Z;
         holdNudgeAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
     }
 
     private string HoldNudgeState() {
         if(holdNudgeAt <= 0) return string.Empty;
-        Vector3 left = HoldNudge(0), right = HoldNudge(1), face = HoldNudge(2);
+        // (as for the one you hold hands with now - the way you two hold them)
+        var partner = HandPartner();
+        int sideKind = NudgeKind(partner, false), faceKind = NudgeKind(partner, true);
+        Vector3 left = HoldNudge(0, sideKind), right = HoldNudge(1, sideKind), face = HoldNudge(2, faceKind);
         return FormattableString.Invariant($",\"hn\":[{left.X:0.###},{left.Z:0.###},{right.X:0.###},{right.Z:0.###},{face.X:0.###},{face.Z:0.###},{holdNudgeAt:0.###}]");
     }
 
@@ -319,7 +326,8 @@ public sealed partial class Plugin {
             var facing = plugin.FacingPair(self.Address, partner);
             var keep = false;
             var swapWidth = plugin.IconButtonWidth(Dalamud.Interface.FontAwesomeIcon.ArrowsAltH);
-            if(ImGui.BeginTable("##holdslots", 3, ImGuiTableFlags.SizingFixedFit)) {
+            // (as wide as its columns, whatever the window is now - see the carry window's)
+            if(ImGui.BeginTable("##holdslots", 3, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoHostExtendX, new Vector2(width * 2 + swapWidth + ImGui.GetStyle().CellPadding.X * 6, 0))) {
                 ImGui.TableSetupColumn("##l", ImGuiTableColumnFlags.WidthFixed, width);
                 ImGui.TableSetupColumn("##m", ImGuiTableColumnFlags.WidthFixed, swapWidth);
                 ImGui.TableSetupColumn("##r", ImGuiTableColumnFlags.WidthFixed, width);
@@ -335,7 +343,7 @@ public sealed partial class Plugin {
                     var side = column == 0 ? 0 : 1;
                     var who = people[side];
                     // (over each: the way you hold that one's hand)
-                    if(who != 0) ImGui.TextUnformatted(plugin.FacingPair(self.Address, who) ? "Both hands" : HoldName(plugin.HoldKindFor(self.Address, who, false), false));
+                    if(who != 0) ImGui.TextUnformatted(plugin.FacingPair(self.Address, who) ? HoldName(plugin.HoldKindFor(self.Address, who, true), true) : HoldName(plugin.HoldKindFor(self.Address, who, false), false));
                     else ImGui.TextDisabled(" ");
                     var label = $"{(who != 0 ? plugin.NameOf(who) : "-")}##holdslot{side}";
                     if(who == 0) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.2f, 0.35f));
@@ -375,18 +383,18 @@ public sealed partial class Plugin {
                     // (each with a little reset button before it)
                     var reset = height * 0.8f;
                     var sliderWidth = width - reset - ImGui.GetStyle().ItemInnerSpacing.X - ImGui.CalcTextSize("L/R").X - ImGui.GetStyle().ItemInnerSpacing.X;
-                    if(ResetButton($"holdresetx{side}", reset)) { nudge.X = 0; plugin.SetHoldNudge(slot, nudge); keep = true; }
+                    if(ResetButton($"holdresetx{side}", reset)) { nudge.X = 0; plugin.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); keep = true; }
                     ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
                     var x = nudge.X;
                     var (xMin, xMax) = HoldXRange(slot);
                     ImGui.SetNextItemWidth(sliderWidth);
-                    if(ImGui.SliderFloat($"L/R##holdx{side}", ref x, xMin, xMax, "%.2f m")) { nudge.X = Math.Clamp(x, xMin, xMax); plugin.SetHoldNudge(slot, nudge); }
+                    if(ImGui.SliderFloat($"L/R##holdx{side}", ref x, xMin, xMax, "%.2f m")) { nudge.X = Math.Clamp(x, xMin, xMax); plugin.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); }
                     keep |= ImGui.IsItemDeactivatedAfterEdit();
-                    if(ResetButton($"holdresetz{side}", reset)) { nudge.Z = 0; plugin.SetHoldNudge(slot, nudge); keep = true; }
+                    if(ResetButton($"holdresetz{side}", reset)) { nudge.Z = 0; plugin.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); keep = true; }
                     ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
                     var z = nudge.Z;
                     ImGui.SetNextItemWidth(sliderWidth);
-                    if(ImGui.SliderFloat($"B/F##holdz{side}", ref z, -2f, 2f, "%.2f m")) { nudge.Z = z; plugin.SetHoldNudge(slot, nudge); }
+                    if(ImGui.SliderFloat($"B/F##holdz{side}", ref z, -2f, 2f, "%.2f m")) { nudge.Z = z; plugin.SetHoldNudge(slot, nudge, who, facing && people[0] == people[1]); }
                     keep |= ImGui.IsItemDeactivatedAfterEdit();
                 }
                 ImGui.EndTable();
@@ -400,7 +408,7 @@ public sealed partial class Plugin {
 
         /// <summary>A small square button with the reset arrow in it.</summary>
         private static bool ResetButton(string id, float size) {
-            ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
+            SharpFonts.PushIcon();
             var clicked = ImGui.Button($"{Dalamud.Interface.FontAwesomeIcon.Redo.ToIconString()}##{id}", new Vector2(size, ImGui.GetFrameHeight()));
             ImGui.PopFont();
             return clicked;
@@ -414,7 +422,13 @@ public sealed partial class Plugin {
                     if(!facing || plugin.SetBothHands(who, false)) plugin.SetHoldPose(who, i, false);
             // (both hands: only with nobody in your other hand)
             var one = people[0] == 0 || people[1] == 0 || people[0] == people[1];
-            if(one && ImGui.Selectable("Both hands##holdboth", facing) && !facing) plugin.SetBothHands(who, true);
+            // (and each way of holding both - face to face)
+            if(one) {
+                var currentFacing = facing ? plugin.HoldKindFor(me, who, true) : -2;
+                for(var i = 0; i < FaceKinds.Length; i++)
+                    if(ImGui.Selectable($"{HoldName(FaceKinds[i], true)}##holdface{i}", facing && FaceKinds[i] == currentFacing) && (!facing || FaceKinds[i] != currentFacing))
+                        if(facing || plugin.SetBothHands(who, true)) plugin.SetHoldPose(who, i, true);
+            }
         }
     }
 }

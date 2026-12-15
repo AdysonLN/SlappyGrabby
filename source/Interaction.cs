@@ -70,7 +70,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>In a duty or PvP: nobody moves you there - no following, no leash holding your keys, no /follow, no hops.</summary>
-    private static bool NoFollowHere => InDuty || Client.IsPvP;
+    private static bool NoFollowHere => InDuty;   // (a PvP match is a duty - the PvP lobby, the Wolves' Den, isn't)
+
+    /// <summary>In a PvP match - a duty. Not the PvP areas outside one (the Wolves' Den): the game calls those PvP too.</summary>
+    private static bool InPvPMatch => Client.IsPvP && InDuty;
 
     private static bool InDuty =>
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty] ||
@@ -114,7 +117,7 @@ public sealed partial class Plugin {
         KissKeyPress(kissKey);
         var held = config.Enabled && renderHook != null && renderHook.IsEnabled && CapturingKey == 0 &&
             Client.IsLoggedIn && (grabOn || group || kissKey) && !(SelfLalafell && kissKey) &&
-            !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !Client.IsPvP &&   // never in combat / PvP
+            !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
             (config.InGpose || !Client.IsGPosing) && (config.InDuty || !InDuty || InCutscene);
         // (the kiss key held - or, kissing on, the group key: the mouse is the lips'; the grab key still grabs)
         {
@@ -144,6 +147,8 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav);
         ImGui.PopStyleVar();
         if(!open) { ImGui.End(); return; }
+        // (the mouse on it, not on a window over it: the wheel and leash clicks are the world's only then)
+        grabOverlayUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         var mouse = ImGui.GetMousePos();
         var draw = ImGui.GetWindowDrawList();
         // UpdatePetPick(mouse, draw);   // (minions: petted - off for now)
@@ -327,7 +332,7 @@ public sealed partial class Plugin {
             }
         }
         // the mouse wheel (with the key held - no click needed): turns that hand's elbow round
-        var wheelTurn = ImGui.GetIO().MouseWheel;
+        var wheelTurn = grabOverlayUp ? ImGui.GetIO().MouseWheel : 0;
         if(wheelTurn != 0) {
             // which hand: the mouse button held (left = your left hand, right = your right), else the hand nearest the
             // mouse on screen
@@ -683,7 +688,22 @@ public sealed partial class Plugin {
 
     private bool statsDirty;
     private DateTime statsSavedAt = DateTime.UtcNow;
-    private void Count(ref int stat) { stat++; statsDirty = true; }
+    private void Count(ref int stat) { if(!mainConfig.StatsOn) return; stat++; statsDirty = true; }
+    private double climaxCountedAt = -100;
+    /// <summary>A climax for the stats - shooting and the body's waves at the same time: one.</summary>
+    private void CountClimax() {
+        var now = clock.Elapsed.TotalSeconds;
+        if(now - climaxCountedAt < 8) return;
+        climaxCountedAt = now;
+        Count(ref config.StatClimaxes);
+    }
+    /// <summary>Every stat back to 0 (yours - and the GPose actor's, if that's who's set).</summary>
+    internal void ResetStats() {
+        foreach(var settings in new[] { mainConfig, config })
+            foreach(var f in typeof(Settings).GetFields())
+                if(f.FieldType == typeof(int) && f.Name.StartsWith("Stat", StringComparison.Ordinal)) f.SetValue(settings, 0);
+        Save();
+    }
     /// <summary>Every frame: the counts saved now and then (not on every slap).</summary>
     private void SaveStats(bool now = false) {
         if(!statsDirty || (!now && (DateTime.UtcNow - statsSavedAt).TotalSeconds < 60)) return;

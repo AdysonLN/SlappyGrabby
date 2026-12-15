@@ -18,7 +18,7 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI): the crouch key and the wheel.</summary>
     private void UpdateCrouch() {
-        if(Objects.LocalPlayer is not { } self || !config.Enabled || Client.IsPvP) { crouchLevel = 0f; crouchWheelWanted = false; return; }
+        if(Objects.LocalPlayer is not { } self || !config.Enabled || InPvPMatch) { crouchLevel = 0f; crouchWheelWanted = false; return; }
         // (the wheel: taken from the game's window itself while the key's held - never the camera's then)
         var held = CapturingKey == 0 && config.CrouchKey != 0 && ComboDown(config.CrouchKey);
         crouchWheelWanted = held;

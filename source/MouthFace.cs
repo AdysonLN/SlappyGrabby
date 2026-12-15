@@ -122,7 +122,7 @@ public sealed partial class Plugin {
             }
             if(!prop) MoanImpact(s.From, s.Speed);
             FaceImpact(s.On, s.Speed * 0.7f);
-            if(!prop && SelfActor() is { } counting) {   // (sucks: given - your mouth; received - into theirs)
+            if(!prop && mainConfig.StatsOn && SelfActor() is { } counting) {   // (sucks: given - your mouth; received - into theirs)
                 if(s.On == counting.Address) { config.StatSucksGiven++; statsUnsaved = true; }
                 if(s.From == counting.Address) { config.StatSucksTaken++; statsUnsaved = true; }
             }

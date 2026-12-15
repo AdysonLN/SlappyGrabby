@@ -1,0 +1,102 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+
+namespace GrabbySlappy;
+
+// GPose: the actors posed there come too - and whoever's hole one came in is full, as yours is. The heart goes by the
+// actor you target there: its Push out pushes theirs out, its Cum makes them come (if they have a penis on).
+public sealed partial class Plugin {
+    private readonly ConcurrentDictionary<nint, bool[]> gposeFilled = new();   // (a GPose actor's pussy / anus: came in)
+
+    /// <summary>The GPose actor you target - the one your hands are there too (0: none, or out of GPose).</summary>
+    private nint HeartGposeActor() =>
+        Client.IsGPosing && Targets.GPoseTarget is Dalamud.Game.ClientState.Objects.Types.ICharacter { ObjectIndex: >= 200 } t ? t.Address : 0;
+
+    /// <summary>That actor wears a penis - read off their skin (not read yet: asked for, and not till it is).</summary>
+    private bool GposeActorHasPenis(nint actor) {
+        if(actor == 0 || DrawnLalafell(actor)) return false;
+        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) { RequestSkin(actor); return penisModes.TryGetValue(actor, out var was) && was.Mode != PenisNone; }
+        return PenisModeOf(actor) != PenisNone;
+    }
+
+    private bool GposeActorFilled(nint actor) => actor != 0 && gposeFilled.TryGetValue(actor, out var f) && (f[0] || f[1]);
+
+    /// <summary>Whoever this one's in now - their pussy or anus filled, and dripping from it a while (yours: done where
+    /// you're filled; a pair's: their own plugin drips theirs and sends it - GPose, or no plugin of their own: here).</summary>
+    private void MarkGposeFilled(nint giver) {
+        if(giver == 0) return;
+        var me = SelfActor()?.Address ?? 0;
+        foreach(var (from, on, which, _) in dpsNow) {
+            if(from != giver || on == giver || which is not (0 or 1) || (on == me && !Client.IsGPosing)) continue;   // (GPose: whoever's yours as posed too - kept by actor)
+            if(Client.IsGPosing) gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;
+            else if(RemoteFor(on) != null) continue;
+            FillDripStart(on, which);
+            if(LoggingOn) Log.Warning($"[fill] {NameOf(on)}: hole {which} filled");
+        }
+    }
+
+    // ---------------------------------------------------------------- filled: it drips out a while after
+
+    private const double FillDripFor = 60;
+    private readonly ConcurrentDictionary<(nint Actor, int Hole), (double Until, double Next)> fillDrips = new();
+    private readonly Random fillRandom = new();
+
+    /// <summary>A hole just filled: it drips - now, and every few seconds for a minute (till it's pushed out).</summary>
+    private void FillDripStart(nint actor, int hole) {
+        if(actor == 0) return;
+        var now = clock.Elapsed.TotalSeconds;
+        fillDrips[(actor, hole)] = (now + FillDripFor, now + 1.5);
+    }
+
+    private void FillDripStop(nint actor, int hole) => fillDrips.TryRemove((actor, hole), out _);
+
+    /// <summary>(The bone update) the filled holes dripping - one drip going at a time, so one started a frame.</summary>
+    private void StepFillDrips(double now) {
+        if(fillDrips.IsEmpty) return;
+        var me = SelfActor()?.Address ?? 0;
+        foreach(var (key, (until, next)) in fillDrips) {
+            if(now > until || !config.Enabled || (key.Actor != me && !ObjectAlive(key.Actor))) { fillDrips.TryRemove(key, out _); continue; }
+            if(now < next || DripTestBusy || StringDripOn || FloodOn || (key.Actor == me && pullHole == key.Hole)) continue;
+            if(key.Actor == me && !Client.IsGPosing) {
+                if(SelfLalafell || MyHole(key.Hole) is not { Set: true }) { fillDrips.TryRemove(key, out _); continue; }
+                DripTestStart(key.Hole);
+                HoleDripSent(key.Hole, false);   // (sent: your pairs see yours)
+            } else {
+                if(DrawnLalafell(key.Actor) || DpsHoleFor(key.Actor, key.Hole) is not { Set: true }) { fillDrips.TryRemove(key, out _); continue; }
+                DripStartFor(key.Actor, key.Hole);
+            }
+            fillDrips[key] = (until, now + 4 + fillRandom.NextDouble() * 4);
+            break;
+        }
+    }
+
+    /// <summary>(The heart's Cum, a GPose actor targeted) they come - in a hole, throbbing in it; else shooting.</summary>
+    private void GposeActorClimax(nint actor) {
+        var inside = false;
+        foreach(var (from, on, which, _) in dpsNow) if(from == actor && !DpsHand(which) && !OralLicked(from, on, which)) { inside = true; break; }
+        OtherClimaxStart(actor, inside);
+    }
+
+    /// <summary>(The heart's Push out, a GPose actor targeted) theirs pushed out - the anus first, if both.</summary>
+    private void GposeActorPushOut(nint actor) {
+        if(!gposeFilled.TryGetValue(actor, out var f)) return;
+        var hole = f[1] ? 1 : 0;
+        if(DpsHoleFor(actor, hole) is not { Set: true }) { Say("[Slappy & Grabby] set up that hole first (Configure Holes)"); return; }
+        floodExtremeNext = false;
+        pendingFloodActor = actor;
+        floodRestart = hole;
+        f[hole] = false;
+        FillDripStop(actor, hole);
+    }
+
+    /// <summary>(The GPose group climax) every posed actor giving comes with it - not you (yours is your own), not your copy.</summary>
+    private void GposeGroupClimax(nint me) {
+        if(!Client.IsGPosing) return;
+        var came = new HashSet<nint> { me, testClone };
+        foreach(var (from, on, which, _) in dpsNow) {
+            if(OralLicked(from, on, which) || !came.Add(from) || !GposeActorHasPenis(from)) continue;
+            OtherClimaxStart(from, !DpsHand(which));
+        }
+    }
+}

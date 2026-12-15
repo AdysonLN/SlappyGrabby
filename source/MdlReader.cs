@@ -310,6 +310,6 @@ internal sealed class MdlReader {
         if(offset >= strings.Length) return string.Empty;
         var end = (int)offset;
         while(end < strings.Length && strings[end] != 0) end++;
-        return Encoding.ASCII.GetString(strings, (int)offset, end - (int)offset);
+        return Encoding.UTF8.GetString(strings, (int)offset, end - (int)offset);   // (names in a modder's own language too - not just English letters)
     }
 }

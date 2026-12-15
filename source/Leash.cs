@@ -226,7 +226,7 @@ public sealed partial class Plugin {
     private nint yankTo;
     private DateTime yankAt;
     private bool yankMouseWas, yankHolding;
-    private bool grabOverlayUp;   // (the grab keys held: our see-through window over the screen is up - the mouse is "over a window")
+    private bool grabOverlayUp;   // (the grab keys held: our see-through window over the screen is up, the mouse on it - "over a window", but not one over it)
     private (LeashLine Line, DateTime At)? leashLengthShown;
     private DateTime leashWheelAt;
     private bool leashZoomKept;
@@ -609,6 +609,7 @@ public sealed partial class Plugin {
         public Vector3? SpotRest;     // (a chain / leather / thin / retractable on a player: where its clip goes - a spot on their skin, rest pose. Null: the throat)
         public float SpotOut;         // (...and that much further out of the skin there: Ctrl + the wheel over them)
         public Vector3? NippleRest;   // (nipple chain: where its clamps go - a spot on the left breast's skin, rest pose; the right mirrored. Null: the tips)
+        public bool Balloon;          // (/slappy balloon: the one on it floats above the hand like a balloon - Balloon.cs)
     }
 
     private readonly List<LeashLine> leashLines = new();
@@ -715,9 +716,9 @@ public sealed partial class Plugin {
 
     /// <summary>The spot (0..5: left hand's three, then the right's) - its angle round from behind (radians, toward that
     /// hand's side) and distance.</summary>
-    private (float Angle, float Distance) LeashSpot(int side, int slot) {
+    private (float Angle, float Distance) LeashSpot(int side, int slot, bool balloon = false) {
         var i = Math.Clamp(side, 0, 1) * LeashesPerHand + Math.Clamp(slot, 0, LeashesPerHand - 1);
-        var front = LeashFront;
+        var front = LeashFront && !balloon;   // (a balloon: always pulled along behind)
         var angles = front ? config.LeashFrontAngle : config.LeashSpotAngle;
         var distances = front ? config.LeashFrontDistance : config.LeashSpotDistance;
         var angle = angles is { Length: 6 } ? angles[i] : (front ? 20f + slot * 25f : 28f + slot * 30f);
@@ -726,7 +727,10 @@ public sealed partial class Plugin {
     }
 
     private bool LeashFront => config.LeashMode == 1;
-    private bool LeashFree => config.LeashMode == 2;   // (free: nobody's walked, pulled or slowed - and it stays on however far apart you get)
+    private bool LeashFree => config.LeashMode == 2;
+    // (one leash's own: a balloon's always pulled behind - never in front, never free)
+    private bool FreeFor(LeashLine? line) => LeashFree && line is not { Balloon: true };
+    private bool FrontFor(LeashLine? line) => LeashFront && line is not { Balloon: true };   // (free: nobody's walked, pulled or slowed - and it stays on however far apart you get)
 
     /// <summary>/slappy cpose: the pose of what you're doing changed - on a leash: them pulled along behind you, or walked
     /// in front of you.</summary>
@@ -754,11 +758,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which way from you that spot is (flat, unit) - you at this facing.</summary>
-    private Vector3 LeashSpotWay(float rotation, int side, int slot) {
+    private Vector3 LeashSpotWay(float rotation, int side, int slot, bool balloon = false) {
         var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation);
         var left = Vector3.Transform(Vector3.UnitX, yaw);
-        var back = Vector3.Transform(Vector3.UnitZ, yaw) * (LeashFront ? 1 : -1);   // (from straight ahead, walking them in front)
-        var (angle, _) = LeashSpot(side, slot);
+        var back = Vector3.Transform(Vector3.UnitZ, yaw) * (LeashFront && !balloon ? 1 : -1);   // (from straight ahead, walking them in front)
+        var (angle, _) = LeashSpot(side, slot, balloon);
         return Vector3.Normalize(back * MathF.Cos(angle) + left * (MathF.Sin(angle) * (side == 0 ? 1 : -1)));
     }
 
@@ -887,6 +891,7 @@ public sealed partial class Plugin {
         if(leashCarry) {
             HideMyLeashNow();   // (gone first - then the hands let go)
             leashCarry = false;
+            leashCarryBalloon = false;
             leashReachTo = 0;
             Say(leashLines.Count > 0 ? "[Slappy & Grabby] spare leash put away." : "[Slappy & Grabby] leash put away.");
             if(Chainy(TypePart(leashCarrySkin))) PlaySoundOf("chain_rattle", 2, self.Position + Vector3.UnitY, 0.7f);
@@ -921,10 +926,11 @@ public sealed partial class Plugin {
 
     /// <summary>A leash clipped onto someone - its handle in the hand with the fewest leashes (the right, if even), or the
     /// one asked for.</summary>
-    private unsafe void AttachLeash(nint who, int side = -1) {
+    private unsafe void AttachLeash(nint who, int side = -1, string? skin = null, bool balloon = false) {
         if(who == 0 || Objects.LocalPlayer is not { } self || LeashLineOf(who) != null) return;
-        if(!IsCompanion(who) && DrawnLalafell(who)) return;   // (left out - like grabs)
-        if(!IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] your leash only goes on a minion."); return; }
+        // (a balloon: Lalafell too - who doesn't want a balloon Lalafell)
+        if(!balloon && !IsCompanion(who) && DrawnLalafell(who)) return;   // (left out - like grabs)
+        if(!balloon && !IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] your leash only goes on a minion."); return; }
         // (other players: your pairs only - the dev test aside; and not one who just said no)
         if(IsPlayer(who) && !IsPair(who) && !StrangersTest) { Say("[Slappy & Grabby] leashes only go on your synced pairs."); return; }
         if(RemoteFor(who) is { LeashDeniesMe: true }) { Say($"[Slappy & Grabby] {NameOf(who)} said no just now - give it a moment."); return; }
@@ -933,7 +939,9 @@ public sealed partial class Plugin {
         if(side < 0 || (side == 0 ? left : right) >= LeashesPerHand) side = right <= left ? 1 : 0;
         if((side == 0 ? left : right) >= LeashesPerHand) { Say("[Slappy & Grabby] six leashes is all your hands can hold."); return; }
         foreach(var h in hands) if(h is { Releasing: false }) h.Releasing = true;
-        var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = leashCarry ? leashCarrySkin : PickedLook() };   // (-1: the hand's first free spot)
+        balloon |= leashCarry && leashCarryBalloon;   // (a balloon's string in your hand: clipped on, they float)
+        var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = skin ?? (leashCarry ? leashCarrySkin : PickedLook()), Balloon = balloon };
+        if(balloon) { added.Skin = BalloonCord(added.Skin); balloonMoves.Enqueue((who, who)); balloonGone.TryRemove(who, out _); }   // (-1: the hand's first free spot)
         // (a nipple chain whose clamps' spot was picked before clipping it on: there)
         if(nipplePicked is { } picked && picked.Actor == who && TypePart(added.Skin) == "nipple") added.NippleRest = picked.Spot;
         nipplePicked = null;
@@ -947,6 +955,7 @@ public sealed partial class Plugin {
         leashPickWindow.IsOpen = false;   // (the picker's done with: it's on someone)
         RenumberLeashes();
         leashCarry = false;
+        leashCarryBalloon = false;
         if(RemoteFor(who) != null && !LeashAcceptedBy(who)) SayLeashWaiting(who);   // (a pair: asked first - LeashConsent.cs)
         else Say($"[Slappy & Grabby] {NameOf(who)} is on your leash ({leashLines.Count} on) - /slappy leash for another one.");
         SayIfNoLeashMinion(self.Address, who);
@@ -970,7 +979,7 @@ public sealed partial class Plugin {
         foreach(var obj in Objects) {
             // (event NPCs are the game's own client-side objects - their indices are past 200, so no index limit here)
             if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || LeashLineOf(obj.Address) != null) continue;
-            if(obj.ObjectKind is not (ObjectKind.Pc or ObjectKind.EventNpc or ObjectKind.BattleNpc)) continue;
+            if(obj.ObjectKind is not (ObjectKind.Pc or ObjectKind.EventNpc or ObjectKind.BattleNpc) && !IsHumanizedPet(obj.Address)) continue;
             if(Vector3.Distance(obj.Position, self.Position) > LeashClickRange || !Allowed(obj) || !Leashable(obj)) continue;   // (players: pairs only - LeashConsent.cs)
             if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach) continue;   // (only someone close enough to reach)
             // anywhere on them: over their body (its bones, as thick as the body / the limbs are) - or round the throat
@@ -1037,8 +1046,7 @@ public sealed partial class Plugin {
     private bool LeashedBy(nint actor) {
         if(Objects.LocalPlayer is not { } self || RemoteFor(actor) is not { } remote) return false;
         if(CarriesMe(remote)) return true;   // (carried by them: led just the same - Carry.cs)
-        if(remote.LeashMode == 2) return false;   // (free mode: on it, but not led by it)
-        foreach(var line in remote.LeashLines) if(line.Actor == self.Address) return true;
+        foreach(var line in remote.LeashLines) if(line.Actor == self.Address && (remote.LeashMode != 2 || line.Balloon)) return true;   // (free mode: on it, but not led by it - a balloon always is)
         return false;
     }
 
@@ -1116,6 +1124,13 @@ public sealed partial class Plugin {
     // ------------------------------------------------------------------ every frame (bone update)
 
     /// <summary>Every frame, after the hands: each leash's bones - the clip at the throat, the handle in the fist.</summary>
+    private const float LeashShownWithin = 32f;   // (others' leashes: shown this far from the camera, m)
+
+    /// <summary>A pair's leash too far off to show: both ends past 32 m from the camera (never yours, nor anyone near you).
+    /// Only how it looks - who's led still walks.</summary>
+    private bool LeashFar(nint holder, nint leashed) =>
+        !Client.IsGPosing && FarFromCamera(holder, LeashShownWithin) && (leashed == 0 || FarFromCamera(leashed, LeashShownWithin));
+
     private unsafe void ApplyLeashes() {
         var now = DateTime.UtcNow;
         leashCancelled.Clear();
@@ -1163,7 +1178,8 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             bool left = false, right = false;
-            foreach(var line in remote.LeashLines) { if(line.Side == 0) left = true; else right = true; }
+            foreach(var line in remote.LeashLines) { if(LeashFar(remote.Owner, line.Actor)) continue; if(line.Side == 0) left = true; else right = true; }
+            if(remote.LeashOut && LeashFar(remote.Owner, 0)) continue;
             if(remote.LeashOut) carrying.Add(remote.Owner);
             else if(left || right) fists.Add((remote.Owner, left, right));
         }
@@ -1200,7 +1216,7 @@ public sealed partial class Plugin {
             }
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0)
-                foreach(var line in remote.LeashLines) if(line.Actor != 0 && ObjectAlive(line.Actor) && TypePart(line.Skin) == "cuffs") WantCuffs(line.Actor, line.CuffFront);
+                foreach(var line in remote.LeashLines) if(line.Actor != 0 && ObjectAlive(line.Actor) && TypePart(line.Skin) == "cuffs" && !LeashFar(remote.Owner, line.Actor)) WantCuffs(line.Actor, line.CuffFront);
         // (being cuffed: their hands behind their back, held out to you, as your hand comes)
         if(leashReachTo != 0 && !leashReachClipped && leashCarry && TypePart(leashCarrySkin) == "cuffs" && ObjectAlive(leashReachTo)) WantCuffs(leashReachTo, false);
         UpdateCuffs();
@@ -1231,8 +1247,15 @@ public sealed partial class Plugin {
             foreach(var (poser, line) in poseLeashesNow) if(ObjectAlive(poser) && ObjectAlive(line.Actor)) One(poser, line.Side, line.Actor, line.Slot);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && !Client.IsGPosing)   // (GPose: only your own leashes - the others' holders have no say there)
-                foreach(var line in remote.LeashLines)
-                    if(line.Actor != 0 && ObjectAlive(line.Actor)) One(remote.Owner, line.Side, line.Actor, line.Slot);
+                foreach(var line in remote.LeashLines) {
+                    if(line.Actor == 0 || !ObjectAlive(line.Actor)) continue;
+                    // (too far off to show: kept, not drawn - laid out afresh when it's back in sight, no click)
+                    if(LeashFar(remote.Owner, line.Actor)) {
+                        if(ropes.TryGetValue((remote.Owner, line.Actor), out var away)) { away.SeenAt = now; away.Started = false; }
+                        continue;
+                    }
+                    One(remote.Owner, line.Side, line.Actor, line.Slot);
+                }
         // (where the hands are now, posed: what the bending ones bend toward next frame)
         foreach(var state in leashBends.Values)
             if(ObjectAlive(state.Holder) && FistPoint(state.Holder, state.Side, out var bendHand, out _)) state.Toward = bendHand;
@@ -1248,7 +1271,7 @@ public sealed partial class Plugin {
         foreach(var line in leashLines) if((line.SpotRest != null || line.NippleRest != null) && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
         if(Client.IsGPosing) foreach(var (_, line) in poseLeashesNow) if(line.SpotRest != null && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
         foreach(var remote in remotes.Values)
-            foreach(var line in remote.LeashLines) if((line.SpotRest != null || line.NippleRest != null) && line.Actor != 0 && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
+            foreach(var line in remote.LeashLines) if((line.SpotRest != null || line.NippleRest != null) && line.Actor != 0 && !withLeash.Contains(line.Actor) && !LeashFar(remote.Owner, line.Actor)) withLeash.Add(line.Actor);
         if(withLeash.Count > 0) {
             var all = new List<nint>(deltaActors);
             foreach(var who in withLeash) {

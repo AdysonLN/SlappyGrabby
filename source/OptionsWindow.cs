@@ -174,12 +174,45 @@ public sealed partial class Plugin {
                 var dpsFlags = selectDps ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
                 selectDps = false;
                 if(ImGui.BeginTabItem("DPS", dpsFlags)) { ImGui.BeginDisabled(!config.Enabled); changed |= Dps(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Toys")) { ImGui.BeginDisabled(!config.Enabled); changed |= plugin.DrawToys(); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Walking")) { ImGui.BeginDisabled(!config.Enabled); changed |= Walking(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Sound")) { ImGui.BeginDisabled(!config.Enabled); changed |= Sound(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("Toys")) { ImGui.BeginDisabled(!config.Enabled); changed |= plugin.DrawToys(); ImGui.EndDisabled(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Stats")) { changed |= Stats(); ImGui.EndTabItem(); } else statsResetStep = 0;
                 ImGui.EndTabBar();
             }
             if(changed) plugin.Save();
+        }
+
+        // ---------------------------------------------------------------- stats
+
+        private int statsResetStep;   // (the reset: 0 not asked, 1 asked once, 2 asked twice)
+
+        private bool Stats() {
+            var main = plugin.mainConfig;
+            var changed = ImGui.Checkbox("Track stats (Tracked locally, never sent anywhere)##statson", ref main.StatsOn);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Off: nothing is counted.");
+            if(ImGui.Button("Show stats##statsshow")) plugin.statsWindow.Toggle();
+            ImGui.Spacing();
+            ImGui.Separator();
+            ImGui.Spacing();
+            switch(statsResetStep) {
+                case 0:
+                    if(ImGui.Button("Reset stats##statsreset")) statsResetStep = 1;
+                    break;
+                case 1:
+                    ImGui.TextColored(new Vector4(1f, 0.75f, 0.3f, 1f), "Reset all your stats to 0?");
+                    if(ImGui.Button("Yes, reset##statsreset1")) statsResetStep = 2;
+                    ImGui.SameLine();
+                    if(ImGui.Button("Cancel##statscancel1")) statsResetStep = 0;
+                    break;
+                default:
+                    ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), "Are you really sure? This can't be undone.");
+                    if(ImGui.Button("Reset everything##statsreset2")) { plugin.ResetStats(); statsResetStep = 0; Say("[Slappy & Grabby] stats reset."); }
+                    ImGui.SameLine();
+                    if(ImGui.Button("Cancel##statscancel2")) statsResetStep = 0;
+                    break;
+            }
+            return changed;
         }
 
         // ---------------------------------------------------------------- consent
@@ -532,6 +565,9 @@ public sealed partial class Plugin {
         /// <summary>The Cum dropdown: its colour, glow, how solid, how thick - and the test, dripping out of a spot.</summary>
         private bool CumSettings(Settings config) {
             var changed = false;
+            changed |= ImGui.Checkbox("Cum##cumon", ref plugin.mainConfig.CumOn);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Off: no cum shown at all - yours or anyone's. Only on your screen.");
+            ImGui.BeginDisabled(!plugin.mainConfig.CumOn);
             var colour = cumColourEdit ?? config.CumColor;
             ImGui.SetNextItemWidth(220 * Scale);
             if(ImGui.ColorEdit3("Colour##cum", ref colour, ImGuiColorEditFlags.NoInputs)) cumColourEdit = colour;
@@ -586,6 +622,7 @@ public sealed partial class Plugin {
             ImGui.BeginDisabled(plugin.KeptCount == 0);
             if(ImGui.Button("Clean up##cum")) plugin.CleanUpCum();
             ImGui.EndDisabled();
+            ImGui.EndDisabled();
             return changed;
         }
 
@@ -596,6 +633,8 @@ public sealed partial class Plugin {
             var changed = false;
             changed |= ImGui.Checkbox("Dynamic penis##penisrests", ref config.PenisRests);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Goes soft when left alone, hard when touched.");
+            changed |= ImGui.Checkbox("Perma soft##penispermasoft", ref plugin.mainConfig.PenisPermaSoft);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Yours stays soft always - touched, used, whatever happens.");
             changed |= ImGui.Checkbox("Penis physics##penisphysicson", ref config.PenisPhysicsOn);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Swings and bounces as you move - a little when hard, more when soft.");
             // (which one you wear - read off your body, looked at again now: only its opening shown)
@@ -622,6 +661,12 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far toward your upper body it may go, off where it'd point hard - standing or lying.");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Toward the legs##penisdown", ref config.PenisSwingDown, 0f, 180f, "%.0f\u00b0");
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far down toward your legs it may go, off where it'd point hard.");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Left / right##penisside", ref config.PenisSwingSides, 0f, 180f, "%.0f\u00b0");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far to your left or right it may go, off where it'd point hard.");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Offset out / in##penissoftout", ref config.PenisSoftOut, -5f, 5f, "%.2f cm");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Soft: moves it out from your body (+) or in (-). Ctrl+click to type.");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Offset up / down##penissoftup", ref config.PenisSoftUp, -5f, 5f, "%.2f cm");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Soft: moves it up (+) or down (-). Ctrl+click to type.");
             }
             ImGui.Spacing();
             ImGui.TextDisabled("Balls:");
@@ -737,8 +782,8 @@ public sealed partial class Plugin {
                 ImGui.Indent();
                 var picking = plugin.dpsPicking == i;
                 if(ImGui.Button(picking ? $"Click it on you... (Esc)###dpsset{i}" : $"Click where it is###dpsset{i}", new Vector2(190 * Scale, 0)))
-                    plugin.dpsPicking = picking ? -1 : i;
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Then click your {DpsNames[i]} on your own character: its start is put there.");
+                { plugin.dpsPicking = picking ? -1 : i; plugin.dpsPickActor = plugin.HoleActor; plugin.dpsPickSettings = config; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(Client.IsGPosing ? $"Then click the {DpsNames[i]} on the actor: its start is put there." : $"Then click your {DpsNames[i]} on your own character: its start is put there.");
                 ImGui.SameLine();
                 if(ImGui.Button($"Clear##dpsclear{i}")) { config.DpsHoles![i] = DpsDefault(i); hole = config.DpsHoles[i]; changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Back to how it comes.");
@@ -798,7 +843,7 @@ public sealed partial class Plugin {
                 // (the eye: that one targeted in GPose - to see who's who)
                 var known = picked != 0 && NameOfActor(picked) != "...";
                 if(!known) ImGui.BeginDisabled();
-                ImGui.PushFont(Dalamud.Interface.UiBuilder.IconFont);
+                SharpFonts.PushIcon();
                 var look = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Eye)}##eye{label}");
                 ImGui.PopFont();
                 if(!known) ImGui.EndDisabled();
@@ -824,12 +869,19 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("The giver's goes into the receiver's spot. A receiver can take several givers, and a giver can be\nsomeone else's receiver too - a giver's own goes to one place at a time (adding again moves it).");
             ImGui.SameLine();
             if(ImGui.Button("Clear all##dpspose")) plugin.dpsPose.Clear();
+            // (every DPS posed here at this speed - under Add, over the list)
+            plugin.settingsWindow.DpsSpeedSlider(ImGui.GetContentRegionAvail().X, "How fast every DPS posed here goes (right-click: 100%)");
             var remove = -1;
             for(var i = 0; i < plugin.dpsPose.Count; i++) {
                 var (giver, receiver, spot) = plugin.dpsPose[i];
                 if(ImGui.SmallButton($"x##dpsposex{i}")) remove = i;
                 ImGui.SameLine();
                 ImGui.TextUnformatted($"{NameOfActor(giver)}  ->  {NameOfActor(receiver)}'s {DpsNames[spot]}");
+                // (how deep it is now: a bar and the centimetres)
+                if(!DpsHand(spot) && plugin.DpsInsideNow(giver, receiver, spot) is { } inside) {
+                    ImGui.SameLine();
+                    ImGui.ProgressBar(Math.Clamp(inside / 0.25f, 0f, 1f), new Vector2(110 * Scale, ImGui.GetTextLineHeight()), $"{inside * 100f:0.0} cm");
+                }
             }
             if(remove >= 0) plugin.dpsPose.RemoveAt(remove);
         }
@@ -867,11 +919,10 @@ public sealed partial class Plugin {
             if(spot is >= 0 and <= 3) propEditSpot = spot;
             if(!inHands && propEditSpot == 3) propEditSpot = 0;
             ImGui.Spacing();
-            ImGui.TextUnformatted(propEditSpot == 3 ? "Where it's held" : $"Offset for {(propEditSpot switch { 0 => "pussy", 1 => "anus", _ => "oral" })}");
-            if(plugin.dpsPropHole < 0) {
-                ImGui.SameLine();
-                ImGui.TextDisabled("(the spot it's in now)");
-            }
+            // (its own dropdown in this one - shut till opened; one id whichever spot, so it stays as it was left)
+            var offsetLabel = $"Offset toy for {(propEditSpot switch { 0 => "pussy", 1 => "anus", 2 => "oral", _ => "hands" })}###dpspropoffsetnode";
+            if(!ImGui.TreeNodeEx(offsetLabel, ImGuiTreeNodeFlags.SpanAvailWidth)) return changed;
+            if(plugin.dpsPropHole < 0) ImGui.TextDisabled("(the spot it's in now)");
             var by = plugin.DpsPropOffset(propEditSpot) * 100f;
             var angles = plugin.DpsPropAngles(propEditSpot);
             var moved = false;
@@ -885,6 +936,7 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(220 * Scale); moved |= ImGui.SliderFloat("Roll##dpsproproll", ref angles.Z, -180f, 180f, "%.0f deg");
             if(ImGui.Button("Reset##dpspropoffset")) { by = Vector3.Zero; angles = Vector3.Zero; moved = true; }
             if(moved) { plugin.SetDpsPropOffset(propEditSpot, by / 100f, angles); changed = true; }
+            ImGui.TreePop();
             return changed;
         }
 
@@ -976,19 +1028,19 @@ public sealed partial class Plugin {
             var labelWidth = 90 * Scale;
             foreach(var (slot, name) in UndressRows) {
                 wearAs.TryGetValue(slot, out var piece);
-                var nothing = piece == null || piece.Item == 0;
                 // the two dyes (facewear has none)
                 if(slot == UndressFacewear) ImGui.Dummy(new Vector2(square * 2 + style.ItemInnerSpacing.X, square));
                 else {
-                    if(DyeSquare($"##dye1{slot}", piece?.Dye1 ?? 0, nothing, square, out var dye1)) { PieceFor(wearAs, slot).Dye1 = dye1; changed = true; }
+                    if(DyeSquare($"##dye1{slot}", piece?.Dye1 ?? 0, false, square, out var dye1)) { PieceFor(wearAs, slot).Dye1 = dye1; changed = true; }
                     ImGui.SameLine(0, style.ItemInnerSpacing.X);
-                    if(DyeSquare($"##dye2{slot}", piece?.Dye2 ?? 0, nothing, square, out var dye2)) { PieceFor(wearAs, slot).Dye2 = dye2; changed = true; }
+                    if(DyeSquare($"##dye2{slot}", piece?.Dye2 ?? 0, false, square, out var dye2)) { PieceFor(wearAs, slot).Dye2 = dye2; changed = true; }
                 }
                 // the item
                 ImGui.SameLine(0, style.ItemInnerSpacing.X);
                 ImGui.SetNextItemWidth(itemWidth);
                 if(ItemCombo(slot, piece?.Item ?? 0, out var item)) {
-                    if(item == 0) wearAs.Remove(slot);
+                    // (nothing: its dyes kept - a "nothing" can still have dyeable bits)
+                    if(item == 0 && (piece == null || piece.Dye1 == 0 && piece.Dye2 == 0)) wearAs.Remove(slot);
                     else PieceFor(wearAs, slot).Item = item;
                     changed = true;
                 }

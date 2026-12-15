@@ -152,8 +152,8 @@ public sealed partial class Plugin {
            !ShoulderNow(other, otherSide, out var otherShoulder, out var otherArm, out _)) return float.MaxValue;
         if(!Root(me, out var myCentre, out _, out _) || !Root(other, out var otherCentre, out _, out _)) return float.MaxValue;
         // (arms round each other - /slappy cpose: close, as it was solved - HoldPoses.cs)
-        var close = FacingPair(me, other) ? 0 : HoldKindApart(me, other, myArm, otherArm);
-        if(close > 0) return Math.Clamp(close, 0.25f, 0.95f);
+        var close = HoldKindApart(me, other, myArm, otherArm, FacingPair(me, other));   // (face to face too, its own ways)
+        if(close > 0) return Math.Clamp(close, 0.12f, 0.95f);
         static float Width(Vector3 shoulder, Vector3 centre) => new Vector2(shoulder.X - centre.X, shoulder.Z - centre.Z).Length();
         // (each hand ~25 degrees out from hanging straight down)
         return Math.Clamp(Width(myShoulder, myCentre) + Width(otherShoulder, otherCentre) + 0.42f * (myArm + otherArm), 0.4f, 0.95f);

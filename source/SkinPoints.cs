@@ -86,6 +86,7 @@ public sealed partial class Plugin {
         public int[] FrameStamp = Array.Empty<int>();
         public Matrix4x4[] FrameMats = Array.Empty<Matrix4x4>(), RestUndo = Array.Empty<Matrix4x4>();
         public bool[] FrameOk = Array.Empty<bool>();
+        public int[]? TorsoBones, TorsoBonesHalf;   // (the bones its torso's points hang off - all / every other one's - each once)
     }
 
     private readonly ConcurrentDictionary<nint, SkinCloud> skins = new();
@@ -167,7 +168,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < characterBase->SlotCount; i++) {
             var model = characterBase->Models[i];
             if(model == null || model->ModelResourceHandle == null) continue;
-            var name = FixPath(model->ModelResourceHandle->ResourceHandle.FileName.ToString());
+            var name = ResourcePath(ref model->ModelResourceHandle->ResourceHandle.FileName);
             var bar = name.LastIndexOf('|');
             if(bar >= 0) name = name[(bar + 1)..];
             if(name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase) && !files.Contains(name)) {
@@ -205,7 +206,9 @@ public sealed partial class Plugin {
             var now = Environment.TickCount64;
             if(!old.Done || now - old.CheckedAt < 500) return;
             old.CheckedAt = now;
-            if(Signature(actor) == old.Signature) return;
+            var signature = Signature(actor);
+            if(signature == old.Signature) return;
+            if(LoggingOn && actor == (SelfActor()?.Address ?? 0)) Log.Warning($"[skin] yours read again - what's worn changed:\n  was {old.Signature}\n  now {signature}");
             skins.TryRemove(actor, out _);
         }
         var cloud = new SkinCloud { Signature = Signature(actor), CheckedAt = Environment.TickCount64 };
@@ -690,11 +693,76 @@ public sealed partial class Plugin {
         contactGridVersion = contactVersion;
     }
 
+    // (the same boxes as one flat table, each looked up by where it sits in it - not by key, 27 times per point asked
+    // about. Same boxes, same order inside each: the same nearest. Anything odd - a point that isn't one, a patch miles
+    // across - the keyed boxes above, made only then)
+    private bool contactBoxesOk;
+    private int contactBoxesVersion = -1;
+    private int contactBx, contactBy, contactBz, contactNx, contactNy, contactNz;
+    private int[] contactBoxStart = Array.Empty<int>(), contactBoxFill = Array.Empty<int>(), contactBoxPoints = Array.Empty<int>(), contactPointBox = Array.Empty<int>();
+    private const int ContactBoxesMost = 1 << 16;
+
+    private void BuildContactBoxes() {
+        contactBoxesVersion = contactVersion;
+        contactBoxesOk = false;
+        var n = contactAt.Count;
+        if(n == 0) return;
+        int x0 = int.MaxValue, y0 = int.MaxValue, z0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue, z1 = int.MinValue;
+        for(var i = 0; i < n; i++) {
+            var at = contactAt[i];
+            if(!float.IsFinite(at.X + at.Y + at.Z) || MathF.Abs(at.X) > 1e4f || MathF.Abs(at.Y) > 1e4f || MathF.Abs(at.Z) > 1e4f) return;
+            int x = Cell(at.X), y = Cell(at.Y), z = Cell(at.Z);
+            x0 = Math.Min(x0, x); y0 = Math.Min(y0, y); z0 = Math.Min(z0, z);
+            x1 = Math.Max(x1, x); y1 = Math.Max(y1, y); z1 = Math.Max(z1, z);
+        }
+        long nx = x1 - x0 + 1L, ny = y1 - y0 + 1L, nz = z1 - z0 + 1L;
+        if(nx * ny * nz > ContactBoxesMost) return;
+        var boxes = (int)(nx * ny * nz);
+        if(contactBoxStart.Length < boxes + 1) { contactBoxStart = new int[boxes + 1]; contactBoxFill = new int[boxes]; }
+        else Array.Clear(contactBoxStart, 0, boxes + 1);
+        if(contactPointBox.Length < n) { contactPointBox = new int[n]; contactBoxPoints = new int[n]; }
+        (contactBx, contactBy, contactBz, contactNx, contactNy, contactNz) = (x0, y0, z0, (int)nx, (int)ny, (int)nz);
+        for(var i = 0; i < n; i++) {
+            var at = contactAt[i];
+            var box = ((Cell(at.X) - x0) * contactNy + (Cell(at.Y) - y0)) * contactNz + (Cell(at.Z) - z0);
+            contactPointBox[i] = box;
+            contactBoxStart[box + 1]++;
+        }
+        for(var b = 0; b < boxes; b++) { contactBoxStart[b + 1] += contactBoxStart[b]; contactBoxFill[b] = contactBoxStart[b]; }
+        for(var i = 0; i < n; i++) contactBoxPoints[contactBoxFill[contactPointBox[i]]++] = i;   // (in order, as in the keyed boxes)
+        contactBoxesOk = true;
+    }
+
     private (Vector3 Point, Vector3 Normal) NearestSkin(Vector3 p) {
         const int K = 5;
         Span<int> best = stackalloc int[K];
         Span<float> bestD = stackalloc float[K];
         for(var k = 0; k < K; k++) { best[k] = -1; bestD[k] = float.MaxValue; }
+        if(contactBoxesVersion != contactVersion) BuildContactBoxes();
+        if(contactBoxesOk && float.IsFinite(p.X + p.Y + p.Z) && MathF.Abs(p.X) < 1e4f && MathF.Abs(p.Y) < 1e4f && MathF.Abs(p.Z) < 1e4f) {
+            int bx = Cell(p.X) - contactBx, by = Cell(p.Y) - contactBy, bz = Cell(p.Z) - contactBz;
+            for(var dx = -1; dx <= 1; dx++) {
+                var x = bx + dx;
+                if(x < 0 || x >= contactNx) continue;
+                for(var dy = -1; dy <= 1; dy++) {
+                    var y = by + dy;
+                    if(y < 0 || y >= contactNy) continue;
+                    for(var dz = -1; dz <= 1; dz++) {
+                        var z = bz + dz;
+                        if(z < 0 || z >= contactNz) continue;
+                        var box = (x * contactNy + y) * contactNz + z;
+                        for(var k = contactBoxStart[box]; k < contactBoxStart[box + 1]; k++) {
+                            var i = contactBoxPoints[k];
+                            var d = Vector3.DistanceSquared(p, contactAt[i]);
+                            if(d >= bestD[K - 1]) continue;
+                            var slot = K - 1;
+                            while(slot > 0 && bestD[slot - 1] > d) { bestD[slot] = bestD[slot - 1]; best[slot] = best[slot - 1]; slot--; }
+                            bestD[slot] = d; best[slot] = i;
+                        }
+                    }
+                }
+            }
+        } else {
         if(contactGridVersion != contactVersion) BuildContactGrid();
         int cx = Cell(p.X), cy = Cell(p.Y), cz = Cell(p.Z);
         for(var dx = -1; dx <= 1; dx++)
@@ -708,6 +776,7 @@ public sealed partial class Plugin {
                 while(slot > 0 && bestD[slot - 1] > d) { bestD[slot] = bestD[slot - 1]; best[slot] = best[slot - 1]; slot--; }
                 bestD[slot] = d; best[slot] = i;
             }
+        }
         }
         // (no skin within a box of it: plainly off the skin - as far as a box, at least)
         if(best[0] < 0) return (p - new Vector3(0, 0, SkinTrust * 1.5f), Vector3.UnitZ);
@@ -867,6 +936,17 @@ public sealed partial class Plugin {
         '\u20AC', '\u0081', '\u201A', '\u0192', '\u201E', '\u2026', '\u2020', '\u2021', '\u02C6', '\u2030', '\u0160', '\u2039', '\u0152', '\u008D', '\u017D', '\u008F',
         '\u0090', '\u2018', '\u2019', '\u201C', '\u201D', '\u2022', '\u2013', '\u2014', '\u02DC', '\u2122', '\u0161', '\u203A', '\u0153', '\u009D', '\u017E', '\u0178',
     };
+
+    private static readonly System.Text.UTF8Encoding StrictUtf8 = new(false, true);
+
+    /// <summary>The path a game resource was loaded from: its bytes are UTF-8 (the game's own, a mod's folder in
+    /// Chinese, Japanese, Cyrillic... as much as in English) - read as such, not as Windows' own language's text (on a
+    /// Chinese Windows that's GBK: a Chinese mod folder came out as other characters, the file not found, nothing of
+    /// that body read). Not UTF-8 after all: as it was read before.</summary>
+    private static string ResourcePath(ref FFXIVClientStructs.STD.StdString name) {
+        try { return StrictUtf8.GetString(name.AsSpan()); }
+        catch { return FixPath(name.ToString()); }
+    }
 
     /// <summary>A file path the game gave as UTF-8 but that came out read as Windows text ("† nails" -> "â€ nails"):
     /// turned back into the real name. Paths that are fine stay as they are.</summary>

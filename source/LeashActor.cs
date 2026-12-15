@@ -161,7 +161,9 @@ public sealed partial class Plugin {
     }   // (this session: the type's model written out)
 
     /// <summary>Which skin this leash has: yours - the carried one's, or the one on them; a pair's - as they said.</summary>
-    private string LeashSkinOf(nint holder, nint leashed) {
+    private string LeashSkinOf(nint holder, nint leashed) => BalloonLeash(holder, leashed, LeashSkinOfPicked(holder, leashed));
+
+    private string LeashSkinOfPicked(nint holder, nint leashed) {
         if(PoseLeashLine(holder, leashed) is { } posed) return posed.Skin;   // (GPose: one put between the two there)
         if(SelfActor() is { } me && me.Address == holder)
             return leashed == 0 ? leashCarrySkin : LeashLineOf(leashed)?.Skin ?? PickedLook();
@@ -537,7 +539,7 @@ public sealed partial class Plugin {
         if(characterBase->SlotCount <= 0 || characterBase->Models == null) return null;
         var model = characterBase->Models[0];
         if(model == null || model->ModelResourceHandle == null) return null;
-        var name = model->ModelResourceHandle->ResourceHandle.FileName.ToString();
+        var name = ResourcePath(ref model->ModelResourceHandle->ResourceHandle.FileName);
         return string.IsNullOrEmpty(name) ? null : name;
     }
 

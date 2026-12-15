@@ -16,6 +16,27 @@ public sealed partial class Plugin {
     private string isDevFor = string.Empty;
 
     /// <summary>(Test) unsynced players count as pairs - only ever for the dev, whatever the setting says.</summary>
+    internal float devRing;   // (the Dev tab's ring round you - m, 0 none; not kept)
+
+    /// <summary>(Dev) The ring on the ground round you - while the Dev window's open.</summary>
+    internal void DrawDevRing() {
+        if(devRing <= 0.01f || SelfActor() is not { } self) return;
+        var centre = self.Position;
+        var draw = ImGui.GetForegroundDrawList();
+        const int Steps = 96;
+        Vector2? last = null;
+        for(var i = 0; i <= Steps; i++) {
+            var a = i / (float)Steps * MathF.PI * 2f;
+            var at = centre + new Vector3(MathF.Cos(a) * devRing, 0.02f, MathF.Sin(a) * devRing);
+            if(GameGui.WorldToScreen(at, out var p)) {
+                if(last is { } l) draw.AddLine(l, p, 0xFF33DDFF, 2.5f);
+                last = p;
+            } else last = null;
+        }
+        if(GameGui.WorldToScreen(centre + new Vector3(devRing, 0.05f, 0), out var label))
+            draw.AddText(label, 0xFF33DDFF, $"{devRing:0.0} m");
+    }
+
     internal bool StrangersTest => config.LeadStrangersTest && IsDev();
 
     /// <summary>The dev: whoever put the dev key in (/slappy devkey ...) - only its hash is here, nothing about who.</summary>
@@ -61,10 +82,23 @@ public sealed partial class Plugin {
                 if(ImGui.BeginTabItem("Signs")) { changed |= Signs(config); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Sync")) { changed |= plugin.DrawSyncDevSettings(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Sound FX")) { changed |= plugin.DrawSoundFx(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Distance")) { Distance(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Advanced")) { changed |= Advanced(config); ImGui.EndTabItem(); }
                 ImGui.EndTabBar();
             }
+            plugin.DrawDevRing();
             if(changed) plugin.Save();
+        }
+
+        /// <summary>A ring round you on the ground, this many metres out - to see how far a distance is. And a full
+        /// puddle to drop under you.</summary>
+        private void Distance() {
+            ImGui.TextDisabled("A ring on the ground round you, this far out (0: none).");
+            ImGui.SetNextItemWidth(260);
+            ImGui.SliderFloat("Distance##devring", ref plugin.devRing, 0f, 60f, "%.1f m");
+            ImGui.TextDisabled("For reference: posing 16 m from the camera (5 m round you), fluid on pairs 4 m, jiggle 18 m.");
+            ImGui.Spacing();
+            if(ImGui.Button("Full-size puddle under me##devpuddle")) plugin.DevPuddle();
         }
 
         private int signEdit = 1, signEditFollows = -1;

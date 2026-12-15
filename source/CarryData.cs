@@ -5,7 +5,7 @@ namespace GrabbySlappy;
 
 /// <summary>Ways of carrying someone: each solved twice - the carrier the same size as the carried one, and 1.3x.</summary>
 internal static class CarryData {
-    internal static readonly string[] Names = { "bridal carry", "piggyback", "lifted in front, legs round the waist", "over the shoulder", "right under arm", "by the legs, down the back", "dragged by the leg", "on the shoulders", "left under arm" };
+    internal static readonly string[] Names = { "bridal carry", "piggyback", "lifted in front, legs round the waist", "over the shoulder", "right under arm", "by the legs, down the back", "dragged by the leg", "on the shoulders", "left under arm", "on the left arm", "on the right arm", "stood on the shoulders" };
 
     /// <summary>The body joints the poses turn (each: its turn against its parent, as a change from the rest pose, in model axes).</summary>
     internal static readonly string[] Bones = { "n_hara", "j_kosi", "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_kubi", "j_kao", "j_sako_l", "j_ude_a_l", "j_ude_b_l", "j_te_l", "j_asi_a_l", "j_asi_b_l", "j_asi_c_l", "j_asi_d_l", "j_sako_r", "j_ude_a_r", "j_ude_b_r", "j_te_r", "j_asi_a_r", "j_asi_b_r", "j_asi_c_r", "j_asi_d_r" };
@@ -17,7 +17,10 @@ internal static class CarryData {
         public Quaternion HipsTurn;        // ...and the carried body's whole turn against the carrier
         public Quaternion CarrierHips;     // (the carrier's own lean at the hips)
         public float HipsHigh;             // (dragged: how high the carried one's hips are off the floor, metres at their size 1...
-        public Vector3 Grip;               // ...and from those hips to where their hand grips the carrier's ankle - carrier axes, metres at the carried one's size 1)
+        public string SeatJoint = string.Empty;   // (sat on the carrier's arm: the carrier's joint the hips are placed by...
+        public Vector3 SeatAt;                    // ...and the hips from it, in that joint's own turned axes, metres at carrier size 1 - the rider's own build grown in as on the shoulders)
+        public Vector3 Grip;
+        public Pose Copy() => (Pose)MemberwiseClone();               // ...and from those hips to where their hand grips the carrier's ankle - carrier axes, metres at the carried one's size 1)
         public string[] HoldJoint = System.Array.Empty<string>();   // (the carried one's joint each of the carrier's hands holds by - left, right; "": that hand holds nothing...
         public Vector3[] HoldAt = System.Array.Empty<Vector3>();       // ...and each palm from it, in that joint's own turned axes, metres at the carried one's size 1)
         public string[] RestJoint = System.Array.Empty<string>();   // (the carrier's joint each of the carried one's hands rests by - left, right; "": that hand rests on nothing...
@@ -29,15 +32,16 @@ internal static class CarryData {
     }
 
     /// <summary>Which ways are placed by where the carrier's hands hold them (the rest: by the pose's own spot against the chest).</summary>
-    internal static readonly bool[] ByContact = { true, true, false, false, false, false, false, false, false };
+    internal static readonly bool[] ByContact = { true, true, false, false, false, false, false, false, false, false, false, false };
     /// <summary>Which ways keep the two trunks from sinking into each other (not the ones where one sits right on the other's).</summary>
-    internal static readonly bool[] KeepApart = { true, true, true, true, true, true, false, false, true };
+    internal static readonly bool[] KeepApart = { true, true, true, true, true, true, false, false, true, false, false, false };
     /// <summary>Which ways have their holding hands put on the other's actual skin, each arm reaching for its spot (the rest: the pose's own arm angles).</summary>
-    internal static readonly bool[] ByGrab = { true, true, true, true, true, true, false, true, true };   // (all but the drag: no hands on the carried one there)
-    internal const int Astride = 7;   // (on the shoulders: sat by the carrier's neck - how far behind and above it goes by the rider's own size too)
+    internal static readonly bool[] ByGrab = { true, true, true, true, true, true, false, true, true, true, true, false };   // (all but the drag: no hands on the carried one there)
+    internal const int ShoulderSit = 9, ShoulderSitRight = 10;   // (sat on the carrier's left / right arm - placed on that upper arm (SeatJoint); from a posed pair, same and taller alike; the other arm free)
+    internal const int Astride = 7, StandOn = 11;   // (StandOn: stood on the carrier's shoulders - only the rider's legs posed)   // (on the shoulders: sat by the carrier's neck - how far behind and above it goes by the rider's own size too)
     internal const int UnderArm = 4, UnderArmLeft = 8, InFront = 2;   // (UnderArmLeft: UnderArm, mirrored - made from it below)
     /// <summary>The order /slappy cpose goes through them (the two under-arm ones one after the other).</summary>
-    internal static readonly int[] Order = { 0, 1, 2, 3, 4, 8, 5, 6, 7 };
+    internal static readonly int[] Order = { 0, 1, 2, 3, 4, 8, 5, 6, 7, 11, 9, 10 };
     internal const int Dragged = 6;   // (which one is the drag: not hung on the carrier - trailed along the floor)
     internal const float CarrierHipsHigh = 0.9976f, CarriedHipsHigh = 0.95f;
 
@@ -199,10 +203,63 @@ internal static class CarryData {
                 CarrierFingers = new Quaternion[]?[] { new Quaternion[] { new(-0.0056f, -0.0056f, -0.4762f, 0.8793f), new(0.0106f, 0.0106f, 0.9062f, -0.4225f), new(0.0117f, 0.0117f, 0.9984f, -0.0533f), new(-0.0054f, -0.0054f, -0.4588f, 0.8885f), new(0.0104f, 0.0104f, 0.8874f, -0.4607f), new(0.0116f, 0.0117f, 0.9939f, -0.1095f), new(-0.0053f, -0.0053f, -0.4555f, 0.8902f), new(0.0104f, 0.0104f, 0.8836f, -0.4679f), new(0.0116f, 0.0116f, 0.9926f, -0.1201f), new(-0.0052f, -0.0052f, -0.4421f, 0.8969f), new(0.0102f, 0.0102f, 0.868f, -0.4964f), new(0.0116f, 0.0116f, 0.9866f, -0.1626f), new(0.5055f, -0.2929f, 0.1421f, 0.7991f), new(0.5578f, -0.2782f, 0.0773f, 0.7781f) }, new Quaternion[] { new(-0.0056f, 0.0056f, 0.4762f, 0.8793f), new(-0.0106f, 0.0106f, 0.9062f, 0.4225f), new(-0.0117f, 0.0117f, 0.9984f, 0.0533f), new(-0.0054f, 0.0054f, 0.4588f, 0.8885f), new(-0.0104f, 0.0104f, 0.8874f, 0.4607f), new(-0.0117f, 0.0117f, 0.9939f, 0.1095f), new(-0.0053f, 0.0053f, 0.4555f, 0.8902f), new(-0.0104f, 0.0104f, 0.8836f, 0.4679f), new(-0.0117f, 0.0117f, 0.9926f, 0.1201f), new(-0.0052f, 0.0052f, 0.4421f, 0.8969f), new(-0.0102f, 0.0102f, 0.868f, 0.4964f), new(-0.0116f, 0.0116f, 0.9866f, 0.1626f), new(0.5055f, 0.2929f, -0.1421f, 0.7991f), new(0.5578f, 0.2782f, -0.0773f, 0.7781f) } } } },
     };
 
+    // (on one shoulder: from two poses made together - each joint's turn from the reference pose worked out against the
+    // skeleton's own, the holder 1.8x the one held; one solution for both sizes)
+    private static readonly Pose ShoulderSitPose =
+new Pose {
+                RestJoint = new[] { "j_te_l", "j_kao" }, RestAt = new Vector3[] { new(0.0331f, -0.0306f, 0.0041f), new(0f, 0.14f, -0.01f) },
+                SeatJoint = "j_ude_a_l", SeatAt = new(0.0619f, -0.1309f, -0.1123f),
+                HoldJoint = new[] { "", "" }, HoldAt = new Vector3[] { new(0f, 0f, 0f), new(0f, 0f, 0f) },
+                HipsHigh = 1.3370f, Grip = new(0f, 0f, 0f),
+                Hips = new(0.3336f, 0.3512f, -0.0056f), HipsTurn = new(0.0260f, -0.1001f, 0.0026f, 0.9946f), CarrierHips = new(-0.0420f, -0.2668f, -0.0220f, 0.9626f),
+                Carried = new Quaternion[] { new(0.0260f, -0.1001f, 0.0026f, 0.9946f), new(-0.1084f, 0.0067f, 0.0034f, 0.9941f), new(0.0377f, 0.0139f, 0.0103f, 0.9991f), new(0.1302f, 0.0029f, 0.0009f, 0.9915f), new(0.0466f, 0.0060f, 0.0034f, 0.9989f), new(0.0678f, -0.0257f, -0.0053f, 0.9974f), new(-0.2172f, -0.0007f, -0.0241f, 0.9758f), new(0.0530f, -0.0854f, 0.0284f, 0.9945f), new(-0.1121f, 0.3637f, -0.0310f, 0.9242f), new(-0.5374f, -0.5242f, -0.5761f, 0.3234f), new(0.3521f, -0.4540f, 0.0868f, 0.8139f), new(-0.6067f, 0.1579f, 0.0446f, 0.7778f), new(0.3188f, 0f, 0f, 0.9478f), new(0.5465f, 0f, 0f, 0.8375f), new(0.0389f, 0.1003f, -0.0557f, 0.9926f), new(0.0054f, -0.0045f, -0.1905f, 0.9817f), new(-0.0438f, -0.3587f, 0.2767f, 0.8904f), new(-0.4901f, 0.5869f, -0.2286f, 0.6025f), new(0.1271f, 0.3006f, -0.0307f, 0.9448f), new(-0.6308f, -0.0935f, 0.0305f, 0.7697f), new(0.2990f, 0f, 0f, 0.9542f), new(0.5273f, 0f, 0f, 0.8497f), new(0.1068f, -0.1111f, 0.0079f, 0.9880f) },
+                Carrier = new Quaternion[] { new(-0.0420f, -0.2668f, -0.0220f, 0.9626f), new(-0.0289f, -0.0058f, -0.0073f, 0.9995f), new(-0.0763f, 0.0011f, -0.0104f, 0.9970f), new(0.1023f, 0.0074f, 0.0321f, 0.9942f), new(-0.0189f, 0.0270f, 0.0408f, 0.9986f), new(0.0444f, 0.1342f, -0.0939f, 0.9855f), new(0.0697f, 0.0693f, -0.0016f, 0.9952f), new(-0.0134f, -0.0545f, 0.0619f, 0.9965f), new(0.5453f, -0.2207f, 0.0360f, 0.8078f), new(0.6222f, 0.4678f, 0.1581f, 0.6074f), new(0.5355f, -0.4152f, -0.2537f, 0.6903f), new(0.0727f, 0.2543f, 0.1162f, 0.9574f), new(0.0016f, 0f, 0f, 1.0000f), new(0.0032f, 0f, 0f, 1.0000f), new(0.0148f, 0.0362f, -0.0787f, 0.9961f), new(-0.0069f, -0.0790f, -0.0894f, 0.9928f), new(0.4058f, 0.4138f, 0.0982f, 0.8090f), new(-0.5274f, 0.5274f, 0f, 0.6660f), new(0.7552f, 0.2318f, 0.4734f, 0.3896f), new(0.0952f, -0.0039f, -0.0240f, 0.9952f), new(0.0044f, 0f, 0f, 1.0000f), new(0.0087f, 0f, 0f, 1.0000f), new(-0.0275f, -0.1236f, 0.0441f, 0.9910f) },
+                CarriedFingers = new Quaternion[]?[] { new Quaternion[] { new(0.0275f, 0.0034f, -0.5677f, 0.8228f), new(0.0220f, 0.0169f, -0.9073f, 0.4197f), new(0.0220f, 0.0169f, -0.9073f, 0.4197f), new(-0.0007f, -0.0007f, -0.5676f, 0.8233f), new(-0.0002f, -0.0010f, -0.9156f, 0.4022f), new(-0.0002f, -0.0010f, -0.9156f, 0.4022f), new(-0.0345f, -0.0080f, -0.5674f, 0.8227f), new(-0.0250f, -0.0251f, -0.9173f, 0.3965f), new(-0.0250f, -0.0251f, -0.9173f, 0.3965f), new(-0.0630f, -0.0131f, -0.5667f, 0.8214f), new(-0.0470f, -0.0440f, -0.9117f, 0.4057f), new(-0.0470f, -0.0440f, -0.9117f, 0.4057f), new(-0.0899f, 0.3604f, 0.1250f, 0.9200f), new(0.0887f, 0.4280f, 0.0476f, 0.8981f) }, new Quaternion[] { new(0.0287f, -0.0058f, 0.4953f, 0.8682f), new(0.0150f, -0.0252f, 0.9758f, 0.2166f), new(0.0150f, -0.0252f, 0.9758f, 0.2166f), new(-0.0004f, 0.0022f, 0.4950f, 0.8689f), new(0.0012f, 0.0019f, 0.9571f, 0.2896f), new(0.0012f, 0.0019f, 0.9571f, 0.2896f), new(-0.0363f, 0.0125f, 0.4955f, 0.8678f), new(-0.0183f, 0.0338f, 0.9519f, 0.3041f), new(-0.0183f, 0.0338f, 0.9519f, 0.3041f), new(-0.0642f, 0.0195f, 0.4948f, 0.8664f), new(-0.0314f, 0.0593f, 0.9635f, 0.2593f), new(-0.0314f, 0.0593f, 0.9635f, 0.2593f), new(-0.0654f, -0.3145f, -0.1616f, 0.9331f), new(0.0776f, -0.3771f, -0.1079f, 0.9166f) } },
+                CarrierFingers = new Quaternion[]?[] { new Quaternion[] { new(-0.0142f, -0.1100f, -0.3580f, 0.9271f), new(0.0746f, -0.0821f, -0.9381f, 0.3280f), new(0.0746f, -0.0821f, -0.9381f, 0.3280f), new(0.0315f, 0.0033f, -0.4631f, 0.8857f), new(0.0179f, 0.0261f, -0.9747f, 0.2211f), new(0.0179f, 0.0261f, -0.9747f, 0.2211f), new(0.0079f, 0.0737f, -0.5602f, 0.8250f), new(-0.0536f, 0.0512f, -0.9955f, 0.0591f), new(-0.0536f, 0.0512f, -0.9955f, 0.0591f), new(-0.0012f, 0.1254f, -0.5591f, 0.8196f), new(-0.0999f, 0.0758f, -0.9903f, 0.0597f), new(-0.0999f, 0.0758f, -0.9903f, 0.0597f), new(0.1071f, 0.0355f, 0.0844f, 0.9900f), new(0.2170f, 0.0760f, 0.0843f, 0.9696f) }, null } };
+
+    // (stood on the carrier's shoulders: from a posed pair - only the rider's legs, straight, the feet on the shoulders;
+    // the rest of the rider and all of the carrier left as animated - but the rider's pelvis held still on the hips, so an
+    // emote's sway of the hips doesn't swing the legs off the shoulders. Placed by the carrier's shoulders - Carry.cs)
+    private static readonly Pose StandOnShouldersPose =
+new Pose {
+                RestJoint = new[] { "", "" }, RestAt = new Vector3[] { new(0f, 0f, 0f), new(0f, 0f, 0f) },
+                HoldJoint = new[] { "", "" }, HoldAt = new Vector3[] { new(0f, 0f, 0f), new(0f, 0f, 0f) },
+                HipsHigh = 2.2971f, Grip = new(0f, 0f, 0f),
+                Hips = new(0f, 1.2983f, 0f), HipsTurn = new(0f, 0f, 0f, 1.0000f), CarrierHips = new(0f, 0f, 0f, 1f),
+                Carried = new Quaternion[] { new(0f, 0f, 0f, 1.0000f), new(0f, 0f, 0f, 1f), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(0.0207f, 0f, 0.0226f, 0.9995f), new(-0.0055f, 0f, 0f, 1.0000f), new(-0.0044f, 0.0048f, 0.0005f, 1.0000f), new(-0.0107f, -0.0045f, -0.0231f, 0.9997f), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(0.0207f, 0f, -0.0226f, 0.9995f), new(-0.0055f, 0f, 0f, 1.0000f), new(-0.0044f, -0.0048f, -0.0005f, 1.0000f), new(-0.0107f, 0.0045f, 0.0231f, 0.9997f) },
+                Carrier = new Quaternion[] { new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN), new(float.NaN, float.NaN, float.NaN, float.NaN) },
+                CarriedFingers = new Quaternion[]?[] { null, null },
+                CarrierFingers = new Quaternion[]?[] { null, null } };
+
     internal static readonly Pose[][] Poses = WithMirrored();
 
+    /// <summary>The same, the carrier stood straight - no lean at the hips, the spine as animated: one on each arm, the
+    /// first one's lean to one side would tip the carrier toward it.</summary>
+    internal static readonly Pose[][] Straight = Straightened();
+
+    private static Pose[][] Straightened() {
+        var all = new Pose[Poses.Length][];
+        for(var k = 0; k < Poses.Length; k++) {
+            all[k] = new Pose[Poses[k].Length];
+            for(var i = 0; i < Poses[k].Length; i++) {
+                var p = Poses[k][i].Copy();
+                p.CarrierHips = Quaternion.Identity;
+                var body = (Quaternion[])p.Carrier.Clone();
+                for(var b = 0; b < body.Length && b < Bones.Length; b++)
+                    if(Bones[b] is "n_hara" or "j_kosi" or "j_sebo_a" or "j_sebo_b" or "j_sebo_c" or "j_kubi" or "j_kao") body[b] = Quaternion.Identity;
+                p.Carrier = body;
+                all[k][i] = p;
+            }
+        }
+        return all;
+    }
+
     private static Pose[][] WithMirrored() {
-        var all = new Pose[Solved.Length + 1][];
+        var all = new Pose[Solved.Length + 4][];
+        all[StandOn] = new[] { StandOnShouldersPose, StandOnShouldersPose };
+        all[ShoulderSit] = new[] { ShoulderSitPose, ShoulderSitPose };
+        var right = Mirrored(ShoulderSitPose);
+        all[ShoulderSitRight] = new[] { right, right };
         Solved.CopyTo(all, 0);
         var from = Solved[UnderArm];
         all[UnderArmLeft] = new Pose[from.Length];
@@ -242,6 +299,7 @@ internal static class CarryData {
 
     private static Pose Mirrored(Pose p) => new() {
         Hips = Flip(p.Hips), HipsTurn = Flip(p.HipsTurn), CarrierHips = Flip(p.CarrierHips), HipsHigh = p.HipsHigh, Grip = Flip(p.Grip),
+        SeatJoint = Flip(p.SeatJoint), SeatAt = Flip(p.SeatAt),
         HoldJoint = FlipJoints(p.HoldJoint), HoldAt = FlipSpots(p.HoldAt), RestJoint = FlipJoints(p.RestJoint), RestAt = FlipSpots(p.RestAt),
         GripJoint = FlipJoints(p.GripJoint), GripAt = FlipSpots(p.GripAt),
         Carried = FlipBody(p.Carried), Carrier = FlipBody(p.Carrier),

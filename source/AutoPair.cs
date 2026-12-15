@@ -133,12 +133,48 @@ public sealed partial class Plugin {
         // Each roster replaces the last. Revoke before handling the next queued message.
         foreach(var uid in autoPairUids)
             if(!next.Contains(uid) && !config.SyncPairs.Any(p => p.Uid == uid)) ForgetPeer(uid);
+        var added = next.Any(uid => !autoPairUids.Contains(uid));
         autoPairUids.Clear();
         autoPairUids.UnionWith(next);
+        foreach(var uid in autoWaiting.Keys.ToArray()) if(!next.Contains(uid)) autoWaiting.Remove(uid);
+        // (someone new: where you are sent again now - with what you hold - so they have you without the 30 s wait)
+        if(added) { hereAt = hereSentAt = DateTime.MinValue; }
         Log.Warning($"[auto] {autoPairUids.Count} auto pair(s) now");
     }
 
     private bool AutoOnly(string uid) => SenderAccess(uid) == PairAccess.Auto;
+
+    // An auto pair's "here" / "state" that came a moment before they were allowed (the server's list, or your sync plugin,
+    // not caught up yet): held a short while, and taken again once they are - not dropped until their next one.
+    private readonly Dictionary<string, (string Here, string State, DateTime At)> autoWaiting = new(StringComparer.Ordinal);
+    private bool autoReplaying;
+    private DateTime autoWaitTriedAt;
+    private const double AutoWaitSeconds = 35;
+
+    private void AutoHold(string uid, string text, bool state) {
+        if(autoReplaying || !config.AutoPair || !ValidSyncUid(uid) || uid == syncUid) return;
+        if(!autoWaiting.TryGetValue(uid, out var held)) {
+            if(autoWaiting.Count >= 16) autoWaiting.Remove(autoWaiting.MinBy(w => w.Value.At).Key);   // (the oldest makes room)
+            held = (string.Empty, string.Empty, DateTime.UtcNow);
+        }
+        autoWaiting[uid] = state ? (held.Here, text, held.At) : (text, held.State, DateTime.UtcNow);
+    }
+
+    private void RetryAutoHeld() {
+        if(autoWaiting.Count == 0 || (DateTime.UtcNow - autoWaitTriedAt).TotalSeconds < 0.25) return;
+        autoWaitTriedAt = DateTime.UtcNow;
+        foreach(var (uid, held) in autoWaiting.ToArray()) {
+            if((DateTime.UtcNow - held.At).TotalSeconds > AutoWaitSeconds || !config.AutoPair) { autoWaiting.Remove(uid); continue; }
+            if(SenderAccess(uid) != PairAccess.Auto) continue;
+            autoReplaying = true;
+            try {
+                if(held.Here.Length > 0 && !(syncPeers.TryGetValue(uid, out var p) && p.Online)) HandleSync(held.Here);
+                if(!(syncPeers.TryGetValue(uid, out var peer) && peer.Online && TryGetAuthorizedOwner(uid, out _))) continue;
+                if(held.State.Length > 0) HandleSync(held.State);
+                autoWaiting.Remove(uid);
+            } finally { autoReplaying = false; }
+        }
+    }
 
     // The redraw grace period is for discovery only. Permission needs the latest local IPC result.
     private bool IsLocalAutoPair(string ident, nint actor) {
@@ -153,6 +189,7 @@ public sealed partial class Plugin {
         foreach(var uid in autoPairUids)
             if(!config.SyncPairs.Any(p => p.Uid == uid)) ForgetPeer(uid);
         autoPairUids.Clear();
+        autoWaiting.Clear();
         autoNearby.Clear();
         autoSeen.Clear();
         autoHandledFound = new();
