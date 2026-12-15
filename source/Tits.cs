@@ -20,7 +20,9 @@ public sealed partial class Plugin {
     private const float TitsBobPerMinute = 40f, TitsFrom = 0.12f, TitsTo = 0.55f, TitsEase = 0.5f, TitsKneelEase = 1.0f;
     // (of each stroke: how much the body rocks with it - the rest is the breasts pushed up and down it by the hands;
     // how far the breasts go either way at most, m at size 1)
-    private const float TitsBodyShare = 0.25f, TitsBreastMost = 0.045f;
+    private const float TitsBodyShare = 0f, TitsBreastMost = 0.045f;
+    // (the torso's own bob with each stroke: the lower and upper back tipped this far, degrees - the head kept looking where it was)
+    private const float TitsTorsoLow = 2f, TitsTorsoHigh = 3f;
     // (each one's breasts as pushed this frame - model, from where the chest has them: the shaft's bend goes by it, Dps.cs)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Vector3> titsShift = new();
 
@@ -95,6 +97,7 @@ public sealed partial class Plugin {
                     oralLegs[on] = (renderFrame, w);
                 }
                 if(headKept) TitsHeadPut(on, neckRel, headRel, w);
+                TitsTorsoBob(on, w, run.Phase);
                 // (the hands and breasts: your own - your hands grab them (the grab system, synced to your pairs: UpdateTitsHands);
                 // a pair's - their game grabs, as synced; anyone else's (your copy, GPose) - posed here)
                 var me = SelfActor()?.Address ?? 0;
@@ -267,6 +270,23 @@ public sealed partial class Plugin {
         RotateSubtree(body, pose, fore, elbow, FromTo(wrist - elbow, shoulder + dir * d - elbow), titsTouched);
     }
 
+    /// <summary>A slight bob of the torso with each stroke: the lower and upper back tipped forward and back about the
+    /// body's left-right line - the head turned back to look where it did, only carried along.</summary>
+    private unsafe void TitsTorsoBob(nint actor, float w, float phase) {
+        var pose = Pose(actor, out _);
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
+        var body = HandBody(actor);
+        int a = BoneIndex(body, pose, "j_sebo_a"), b = BoneIndex(body, pose, "j_sebo_b"), h = BoneIndex(body, pose, "j_kao");
+        if(!Read(pose, h, out _, out var headWas) || !Read(pose, a, out var aAt, out var aTurn)) return;
+        titsTouched.Clear();
+        // (the body's left-right line: model X, as the lower back has it turned)
+        var across = SafeNormal(Vector3.Transform(Vector3.UnitX, Quaternion.Normalize(aTurn * Quaternion.Inverse(RestTransform(pose, a).Turn))), Vector3.UnitX);
+        var s = MathF.Sin(phase) * w * MathF.PI / 180f;
+        RotateSubtree(body, pose, a, aAt, Quaternion.CreateFromAxisAngle(across, s * TitsTorsoLow), titsTouched);
+        if(Read(pose, b, out var bAt, out _)) RotateSubtree(body, pose, b, bAt, Quaternion.CreateFromAxisAngle(across, s * TitsTorsoHigh), titsTouched);
+        if(Read(pose, h, out var hAt, out var headNow)) RotateSubtree(body, pose, h, hAt, Quaternion.Normalize(headWas * Quaternion.Inverse(headNow)), titsTouched);
+    }
+
     // ---------------------------------------------------------------- the head kept
 
     private unsafe bool TitsHeadRead(nint actor, out Quaternion neck, out Quaternion head) {
@@ -314,13 +334,18 @@ public sealed partial class Plugin {
             // (a hand busy with something else of yours: left to it)
             if(hold is { Releasing: false, Titjob: false }) continue;
             if(hold is not { Titjob: true, Releasing: false }) {
+                // (from the side: the palm on the outside of the breast, facing in toward the other one - a little to the front)
+                var front = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
+                var at = t.Centre;
+                var outward = front;
+                if(TitsSideWorld(me, side, out var sideAt, out var sideWay)) { at = sideAt; outward = SafeNormal(sideWay * 0.9f + front * 0.3f, front); }
                 hands[side] = hold = new HandHold {
-                    Side = side, Actor = me, Zone = zone, SurfaceWorld = t.Centre, Titjob = true, OwnBody = true,
-                    OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation)), HasTarget = true,
+                    Side = side, Actor = me, Zone = zone, SurfaceWorld = at, Titjob = true, OwnBody = true,
+                    OutwardWorld = outward, HasTarget = true,
                     UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
                     Weight = hold?.Weight ?? 0, Size = t.Size,
                 };
-                StartGrip(hold, t.Centre);
+                StartGrip(hold, at);
             }
             // the pull: up and down the cleavage's way with the stroke (a beat ahead of the body), pressed in to the middle
             if(!DpsHoleWorld(me, DpsTits, DpsTitsSpot, out _, out var way)) continue;
@@ -341,5 +366,19 @@ public sealed partial class Plugin {
         for(var i = 0; i < ZoneDef.All.Length; i++)
             if(ZoneDef.All[i].Kind == ZoneKind.Breasts && SideOf(i) == side) return i;
         return -1;
+    }
+
+    /// <summary>The outside of a breast (world): its middle, out away from the other one by most of its size - and that way out.</summary>
+    private unsafe bool TitsSideWorld(nint actor, int side, out Vector3 at, out Vector3 way) {
+        at = way = default;
+        var pose = Pose(actor, out _);
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        if(!TitsBreasts(HandBody(actor), pose, out var left, out var right, out var size)) return false;
+        var centre = side == 0 ? left : right;
+        var outModel = SafeNormal(centre - (side == 0 ? right : left), side == 0 ? Vector3.UnitX : -Vector3.UnitX);
+        var model = centre + outModel * (size * 0.45f);
+        at = rootAt + Vector3.Transform(model * rootScale, rootTurn);
+        way = SafeNormal(Vector3.Transform(outModel, rootTurn), Vector3.UnitX);
+        return float.IsFinite(at.X + at.Y + at.Z);
     }
 }
