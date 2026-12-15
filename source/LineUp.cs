@@ -182,9 +182,25 @@ public sealed partial class Plugin {
     }
 
     private void ResetLineUpOffset() {
+        alignBase = null;
+        alignDrawerOpen = false;
         if(linedUpFor == null) return;
         linedUpFor = null;
         Heels(HeelsReset);
+    }
+
+    // The DPS window's align drawer (DpsWindows.cs): your own nudge on top of where the line-up put you - moved and
+    // turned by SimpleHeels as the line-up does. Each line-up starts it at none.
+    private (Vector3 Auto, float Rotation)? alignBase;   // (where the line-up put you - none: not lined up now)
+    internal Vector3 alignNudge;                          // (cm: +X your left, +Y up, +Z forward)
+    internal float alignNudgeTurn;                        // (degrees)
+    internal bool alignDrawerOpen;
+    internal bool AlignNudgeReady => alignBase != null && linedUpFor != null;
+
+    /// <summary>The nudge as set now, on top of the line-up's offset.</summary>
+    internal void AlignNudgeApply() {
+        if(alignBase is not { } b || linedUpFor == null) return;
+        Heels(HeelsSet(b.Auto + alignNudge / 100f, WrapDegrees(b.Rotation + alignNudgeTurn)));
     }
 
     /// <summary>(The render hook, before anything of ours) the two held at their first frame - and their bones read.</summary>
@@ -366,6 +382,11 @@ public sealed partial class Plugin {
             lineUp = null;
             Heels(HeelsSet(j.Auto, j.AutoRotation));
             linedUpFor = (j.Partner, j.Which, j.Bottom);
+            // (lined up: the drawer out to set it just so - a fresh nudge)
+            alignBase = (j.Auto, j.AutoRotation);
+            alignNudge = Vector3.Zero;
+            alignNudgeTurn = 0f;
+            alignDrawerOpen = true;
             if(LoggingOn) Log.Debug($"[lineup] done: offset {j.Auto} rotate {j.AutoRotation:0.00} in {j.Passes} passes");
             DpsBegin(j.Partner, j.Ident, j.Which, j.Bottom);
         }

@@ -17,7 +17,7 @@ public sealed partial class Plugin {
     private sealed class DpsWindow : Window {
         private readonly Plugin plugin;
 
-        public DpsWindow(Plugin plugin) : base("DPS###GrabbySlappyDpsWindow", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
+        public DpsWindow(Plugin plugin) : base("DPS###GrabbySlappyDpsWindow", ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             this.plugin = plugin;
             Size = new Vector2(540, 640);
             SizeCondition = ImGuiCond.FirstUseEver;
@@ -39,6 +39,7 @@ public sealed partial class Plugin {
             var cap = MathF.Min(780 * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale, ImGui.GetMainViewport().Size.Y * 0.85f);
             var fit = MathF.Min(MathF.Ceiling(want + ImGui.GetStyle().WindowPadding.Y), cap);
             if(MathF.Abs(fit - size.Y) > 0.5f) ImGui.SetWindowSize(new Vector2(size.X, fit));
+            plugin.DrawAlignDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
         }
     }
 
@@ -142,6 +143,83 @@ public sealed partial class Plugin {
         holeSeeThroughOn = 0;
         if(who == 0 || !ObjectAlive(who)) return;
         ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who)->Alpha = 1f;
+    }
+
+    private float alignDrawerShown;   // (how far out the drawer is: 0 in - 1 out)
+
+    /// <summary>(The DPS window, auto align on) the drawer at its left: an arrow tab that slides it out - your nudge on
+    /// the line-up's offset, moved and turned. Out by itself when a line-up's done; in again by the arrow.</summary>
+    internal void DrawAlignDrawer(Vector2 windowAt, Vector2 windowSize) {
+        if(!mainConfig.AutoAlign || Client.IsGPosing) { alignDrawerShown = 0f; return; }
+        var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
+        var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.1f);
+        alignDrawerShown = Math.Clamp(alignDrawerShown + (alignDrawerOpen ? dt : -dt) / 0.18f, 0f, 1f);
+        var t = alignDrawerShown * alignDrawerShown * (3f - 2f * alignDrawerShown);   // (eased in and out)
+        var tab = 16f * scale;
+        var panel = 250f * scale;
+        var height = 214f * scale;
+        var width = tab + panel * t;
+        var top = windowAt.Y + MathF.Min(28f * scale, MathF.Max(0f, windowSize.Y - height));
+        ImGui.SetNextWindowPos(new Vector2(windowAt.X - width, top), ImGuiCond.Always);
+        ImGui.SetNextWindowSize(new Vector2(width, height), ImGuiCond.Always);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0, 0, 0, 0));
+        const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
+            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoScrollWithMouse;
+        var shown = ImGui.Begin("##dpsaligndrawer", flags);
+        ImGui.PopStyleColor();
+        ImGui.PopStyleVar(2);
+        if(!shown) { ImGui.End(); return; }
+        var draw = ImGui.GetWindowDrawList();
+        var at = ImGui.GetWindowPos();
+        var rounding = 8f * scale;
+        // the panel: sliding out from behind the DPS window
+        if(t > 0.01f) {
+            var panelAt = at;
+            draw.AddRectFilled(panelAt, panelAt + new Vector2(panel * t, height), ImGui.GetColorU32(new Vector4(0.10f, 0.10f, 0.11f, 0.96f)), rounding, ImDrawFlags.RoundCornersLeft);
+            var x = 10f * scale - panel * (1f - t);
+            ImGui.SetCursorPos(new Vector2(x, 8f * scale));
+            ImGui.BeginGroup();
+            ImGui.TextUnformatted("Align nudge");
+            ImGui.SameLine();
+            ImGui.TextDisabled("(on top of auto align)");
+            var ready = AlignNudgeReady;
+            ImGui.BeginDisabled(!ready);
+            var changed = false;
+            var by = alignNudge;
+            var turn = alignNudgeTurn;
+            var sliderWidth = panel - 104f * scale;
+            void Row(string label, string id, ref float value, float reach, string format) {
+                ImGui.SetCursorPosX(x);
+                ImGui.SetNextItemWidth(sliderWidth);
+                changed |= ImGui.SliderFloat($"{label}##{id}", ref value, -reach, reach, format);
+            }
+            Row("Left / right", "alignx", ref by.X, 30f, "%.1f cm");
+            Row("Down / up", "aligny", ref by.Y, 30f, "%.1f cm");
+            Row("Back / forward", "alignz", ref by.Z, 30f, "%.1f cm");
+            Row("Turn", "alignturn", ref turn, 45f, "%.1f deg");
+            ImGui.SetCursorPosX(x);
+            if(ImGui.Button("Reset##alignnudge")) { by = Vector3.Zero; turn = 0f; changed = true; }
+            ImGui.EndDisabled();
+            if(!ready) { ImGui.SetCursorPosX(x); ImGui.TextDisabled("Line up with someone first."); }
+            ImGui.EndGroup();
+            if(changed && ready) {
+                alignNudge = by;
+                alignNudgeTurn = turn;
+                AlignNudgeApply();
+            }
+        }
+        // the tab: the arrow, at the DPS window's edge - out it points out, in it points in
+        var tabAt = at + new Vector2(width - tab, height * 0.5f - 28f * scale);
+        var tabSize = new Vector2(tab, 56f * scale);
+        ImGui.SetCursorScreenPos(tabAt);
+        if(ImGui.InvisibleButton("##aligndrawertab", tabSize)) alignDrawerOpen = !alignDrawerOpen;
+        var hovered = ImGui.IsItemHovered();
+        draw.AddRectFilled(tabAt, tabAt + tabSize, ImGui.GetColorU32(hovered ? new Vector4(0.30f, 0.30f, 0.33f, 1f) : new Vector4(0.18f, 0.18f, 0.20f, 0.96f)), rounding, ImDrawFlags.RoundCornersLeft);
+        SettingsWindow.IconText(draw, tabAt + tabSize / 2, alignDrawerOpen ? Dalamud.Interface.FontAwesomeIcon.ChevronRight : Dalamud.Interface.FontAwesomeIcon.ChevronLeft, new Vector4(1f, 1f, 1f, 0.9f), 0.8f);
+        if(hovered) ImGui.SetTooltip(alignDrawerOpen ? "Put the align nudge away" : "Align nudge: move or turn yourself a little on top of auto align");
+        ImGui.End();
     }
 
     /// <summary>Every frame (after the DPS list's made): a DPS you're in just started - the window up.</summary>
