@@ -78,7 +78,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>/slappy soft: yours goes soft now (touched, it firms up again as ever).</summary>
-    internal void PenisGoSoft() { penisHeldSoft = true; if(SelfActor() is { } me) softSoft.Enqueue(me.Address); }
+    // (once: soft now - not kept soft; touched or turned on, it firms up again as ever)
+    internal void PenisGoSoft() { penisHeldSoft = false; if(SelfActor() is { } me) softSoft.Enqueue(me.Address); }
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> softSoft = new();
 
     /// <summary>/slappy penis X: yours this hard now (0 soft - 1 hard) - touched, left alone, it goes on from there.</summary>
