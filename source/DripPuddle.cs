@@ -14,6 +14,7 @@ public sealed partial class Plugin {
         public string Key = string.Empty;
         public Vector3 Centre;
         public float Volume, Width, Wants;   // (how wide it is now - and how wide it's growing to: eased, not jumped)
+        public float DripFor;                // (how long it's been dripped into - seconds: what it's grown by)
         public double LastAt;
     }
 
@@ -27,11 +28,12 @@ public sealed partial class Plugin {
         var at = self.Position;
         devPuddleAsk.Enqueue(new Vector3(at.X, CumFloor(at + new Vector3(0, 0.3f, 0), self.Address) + 0.0012f, at.Z));
     }
-    private const float DripPoolMost = 36f;
+    private const float PuddleFullAfter = 3600f;   // (seconds dripped into: at its widest)
     private double dripPoolsLastAt;   // (its widest: the blob model's radius times this - about 18 cm across each way)
 
     /// <summary>A drop landed here (from hole 0 pussy, 1 anus): into the puddle under it - grown by this much.</summary>
     private void DripIntoPool(int hole, Vector3 at, float amount) {
+        if(!CumOn) return;
         var now = clock.Elapsed.TotalSeconds;
         if(!dripPools.TryGetValue(hole, out var pool) || Vector3.Distance(new Vector3(pool.Centre.X, 0, pool.Centre.Z), new Vector3(at.X, 0, at.Z)) > 0.35f ||
            MathF.Abs(pool.Centre.Y - at.Y) > 0.2f || !KeptStillHas(pool)) {
@@ -42,12 +44,15 @@ public sealed partial class Plugin {
             dripPools[hole] = pool;
         }
         pool.Volume += amount;
+        // (the time since the last drop counts - a gap of a few seconds between drops is still dripping)
+        pool.DripFor += (float)Math.Min(now - pool.LastAt, 3.0);
         pool.LastAt = now;
         // (it creeps a little toward where the drops fall - as a puddle being fed would)
         pool.Centre = Vector3.Lerp(pool.Centre, at, 0.06f);
-        // (its widest as set - cm across, the blob model's own size being a centimetre; growing as fast toward a bigger one)
+        // (its widest as set - cm across, the blob model's own size being a centimetre: by how long it's been dripped
+        // into - steadily, its widest after an hour of it, half that after half an hour)
         var most = CumPuddleMost;
-        pool.Wants = MathF.Min(most, 2.4f + 4.2f * (most / DripPoolMost) * MathF.Sqrt(pool.Volume));
+        pool.Wants = MathF.Max(2.4f, MathF.Min(most, most * pool.DripFor / PuddleFullAfter));
         if(LoggingOn) Log.Warning($"[puddle] {hole}: a drop at {at.X:0.00},{at.Y:0.00},{at.Z:0.00} - {pool.Volume:0.0} in it, {pool.Wants:0.0} cm wide (kept groups {keptGroups.Count})");
     }
 
@@ -59,6 +64,7 @@ public sealed partial class Plugin {
         // (the Dev tab's: a full-size puddle under you, at once)
         while(devPuddleAsk.TryDequeue(out var at)) {
             DripIntoPool(DevPuddleKey, at, 400f);
+            if(dripPools.TryGetValue(DevPuddleKey, out var full)) { full.DripFor = PuddleFullAfter; full.Wants = CumPuddleMost; }
             if(dripPools.TryGetValue(DevPuddleKey, out var made)) {
                 made.Width = made.Wants;
                 made.Blob.Centre = made.Centre;
