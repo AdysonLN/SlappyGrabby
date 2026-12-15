@@ -198,6 +198,11 @@ public sealed partial class Plugin {
             var centre = side == 0 ? left : right;
             var outward = SafeNormal(centre - middle, side == 0 ? Vector3.UnitX : -Vector3.UnitX);
             var palmAt = centre + outward * (size * 0.55f);
+            // (on the skin as it's drawn, where that's known: the breast's bone as it is now, and out to its side from there)
+            if(titsSides.TryGetValue((actor, side), out var onSkin) && Read(pose, BoneIndex(body, pose, side == 0 ? "j_mune_l" : "j_mune_r"), out var boneNow, out _)) {
+                palmAt = boneNow + Vector3.Transform(onSkin, chestTurn);
+                outward = SafeNormal(palmAt - middle, outward);
+            }
             if(!PalmNormal(body, pose, side, out _, out _, out var palmNow)) continue;
             TitsHandBy(body, pose, SideName[side], (palmAt - palmNow) * w);
             // (the palm turned onto it)
@@ -408,6 +413,7 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Vector3> titsCleavage = new();
     private readonly Dictionary<nint, double> titsCleavageWhen = new();
     private readonly Dictionary<nint, int> titsCleavageRead = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, int Side), Vector3> titsSides = new();   // (each breast's outside on the skin: from its bone, chest axes)
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> titsSkin = new();
     private readonly List<float> titsFwd = new(), titsUp = new();
     private readonly List<SkinVertex> titsSkinVerts = new();
@@ -432,6 +438,28 @@ public sealed partial class Plugin {
             way = SafeNormal(way - across * Vector3.Dot(way, across), way);
             var ahead = SafeNormal(Vector3.Cross(across, way), Vector3.UnitZ);
             if(Vector3.Dot(ahead, Vector3.UnitZ) < 0f) ahead = -ahead;
+            // (each breast's outside, on the skin as it's drawn - where a posed hand goes (a copy's, a GPose actor's): from
+            // its own bone, in the chest's axes - so it goes with the breast as it's moved)
+            for(var side = 0; side < 2; side++) {
+                var mine = side == 0 ? l : r;
+                var outward = side == 0 ? across : -across;
+                var sum = Vector3.Zero;
+                var count = 0;
+                foreach(var p in titsSkin) if(Vector3.Dot(p.Model - middle, outward) > 0.02f) { sum += p.Model; count++; }
+                if(count < 10) continue;
+                var centre = sum / count;
+                var best = float.MinValue;
+                var bestAt = centre;
+                foreach(var p in titsSkin) {
+                    var d = p.Model - centre;
+                    if(MathF.Abs(Vector3.Dot(d, way)) > 0.03f) continue;
+                    var score = Vector3.Dot(d, outward) + 0.35f * Vector3.Dot(d, ahead);
+                    if(score > best) { best = score; bestAt = p.Model; }
+                }
+                var sideLocal = Vector3.Transform(bestAt - mine, Quaternion.Inverse(chestTurn));
+                if(!float.IsFinite(sideLocal.X + sideLocal.Y + sideLocal.Z)) continue;
+                titsSides[(on, side)] = titsSides.TryGetValue((on, side), out var had) ? Vector3.Lerp(had, sideLocal, 0.15f) : sideLocal;
+            }
             // (the skin near the middle line between them: its front and back at the breasts' height - the shaft between,
             // halfway; and how far down that goes - the cleavage's bottom. Taken a little in from the extremes, so a stray
             // point doesn't move it - and eased toward each new reading, so it doesn't jump)
@@ -464,7 +492,7 @@ public sealed partial class Plugin {
             var found = titsFwd.Count;
             if(LoggingOn) Log.Warning(FormattableString.Invariant($"[tits] cleavage: {found} skin points round the middle, between {back * 100:0.0} and {front * 100:0.0} cm in front, bottom {bottom * 100:0.0} cm down"));
         }
-        if(titsCleavage.Count > 0) foreach(var key in titsCleavage.Keys) if(!dpsNow.Any(d => d.Which == DpsTits && d.On == key)) { titsCleavage.TryRemove(key, out _); titsCleavageRead.Remove(key); }
+        if(titsCleavage.Count > 0) foreach(var key in titsCleavage.Keys) if(!dpsNow.Any(d => d.Which == DpsTits && d.On == key)) { titsCleavage.TryRemove(key, out _); titsCleavageRead.Remove(key); titsSides.TryRemove((key, 0), out _); titsSides.TryRemove((key, 1), out _); }
     }
 
     /// <summary>The skin point on the outside of a breast at its middle (a little to the front): where that hand grabs it.</summary>

@@ -313,7 +313,8 @@ public sealed partial class Plugin {
             // (lit while they're in use: something in your pussy or butthole - or yours in someone's)
             var takingLow = TakingIn(0) || TakingIn(1);
             var givingLow = plugin.GivingIn(0) || plugin.GivingIn(1);
-            var givingHand = plugin.GivingIn(DpsLeftHand) || plugin.GivingIn(DpsRightHand);   // (yours in a hand - someone's, or your own)
+            var givingHand = plugin.GivingIn(DpsLeftHand) || plugin.GivingIn(DpsRightHand);
+            var titsBusy = plugin.GivingIn(DpsTits);   // (yours between someone's breasts)   // (yours in a hand - someone's, or your own)
             if(DpsSection(2, "Plap Impact Sounds###dpssound", takingLow)) {
                 ImGui.Indent();
                 const string offReceiver = "Impacts sound off the one being entered - their sound, as loud as they set it.\nThe mouth has none.";
@@ -504,12 +505,12 @@ public sealed partial class Plugin {
             // (the butthole, the pussy: they open round it - each lit while something's in it)
             changed |= HoleHeader(6, "Anus###dpsbutthole", 1, ref config.ButtholeOpens, ref config.ButtholeStrength, ref config.ButtholeGapes, config);
             changed |= HoleHeader(7, "Pussy###dpspussy", 0, ref config.PussyOpens, ref config.PussyStrength, ref config.PussyGapes, null);
-            if(DpsSection(8, "Facial expressions###dpsfaces", takingLow || givingLow || plugin.GivingIn(2) || givingHand)) {
+            if(DpsSection(8, "Facial expressions###dpsfaces", takingLow || givingLow || plugin.GivingIn(2) || givingHand || titsBusy)) {
                 ImGui.Indent();
                 changed |= plugin.DrawFaces();
                 ImGui.Unindent();
             }
-            if(DpsSection(9, "Moans (Voice volume)###dpsmoans", takingLow || givingLow || plugin.GivingIn(2) || givingHand)) {
+            if(DpsSection(9, "Moans (Voice volume)###dpsmoans", takingLow || givingLow || plugin.GivingIn(2) || givingHand || titsBusy)) {
                 ImGui.Indent();
                 changed |= plugin.DrawMoans();
                 ImGui.Unindent();
@@ -533,7 +534,7 @@ public sealed partial class Plugin {
                 if(!config.ClimaxUi) ImGui.EndDisabled();
                 ImGui.Unindent();
             }
-            if(DpsSection(12, "Cum###dpscum", plugin.DripTestBusy || plugin.ClimaxOn || takingLow || givingLow || givingHand || plugin.GivingIn(2), isNew: true)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
+            if(DpsSection(12, "Cum###dpscum", plugin.DripTestBusy || plugin.ClimaxOn || takingLow || givingLow || givingHand || plugin.GivingIn(2) || titsBusy, isNew: true)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
                 ImGui.Indent();
                 changed |= CumSettings(config);
                 ImGui.Unindent();
