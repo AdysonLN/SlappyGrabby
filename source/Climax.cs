@@ -367,7 +367,8 @@ public sealed partial class Plugin {
                 SequenceStart(asker.Owner);
             }
         var inDps = DpsSpeedGroup().Count > 0;
-        var going = stroking || inDps || (ClimaxOn && cumSource == 0) || SequenceOn;
+        // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
+        var going = stroking || inDps || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
         // (GPose with any fluid about: the heart out - its Clean up there for all of it)
         var gposeFluid = GposeFluid || GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
         if(!going && !heartForced && !gposeFluid) return;
