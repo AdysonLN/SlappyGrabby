@@ -187,8 +187,10 @@ public sealed partial class Plugin {
                             var aimPill = new Vector2(aimText.X + 28f * scale, aimText.Y + 14f * scale);
                             var aimPillAt = aimAt + new Vector2(0, -(aimSmall / 2 + aimPill.Y / 2 + 2f * scale));
                             var aimWrap = HeartTexture("pill", aimPill.X).GetWrapOrEmpty();
-                            draw.AddImage(aimWrap.Handle, aimPillAt - aimPill / 2, aimPillAt + aimPill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
-                            draw.AddText(aimPillAt - aimText / 2, ImGui.GetColorU32(Vector4.One), aimLabel);
+                            // (over everything: it's up past the heart's own window, which would cut it off)
+                            var over0 = ImGui.GetForegroundDrawList();
+                            over0.AddImage(aimWrap.Handle, aimPillAt - aimPill / 2, aimPillAt + aimPill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
+                            over0.AddText(aimPillAt - aimText / 2, ImGui.GetColorU32(Vector4.One), aimLabel);
                         }
                         if(ImGui.IsItemClicked() && aimEase > 0.8f && !ClimaxOn) CumAimBegin();
                     }
