@@ -193,7 +193,7 @@ public sealed partial class Plugin {
                             over1.AddImage(allWrap.Handle, allPillAt - allPill / 2, allPillAt + allPill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
                             over1.AddText(allPillAt - allText / 2, ImGui.GetColorU32(anyFluid ? Vector4.One : new Vector4(0.69f, 0.69f, 0.69f, 1f)), allLabel);
                         }
-                        if(ImGui.IsItemClicked() && allEase > 0.8f && anyFluid) CleanUpCum();
+                        if(ImGui.IsItemClicked() && allEase > 0.8f && anyFluid) { CleanUpCum(); cleanSyncCount++; }   // (and you're clean on your pairs' screens too - the rest is your screen's only)
                     }
                 }
                 // (Cum, hovered - yours, alone: a second button out beside it - aimed: click it, then where it's to go)
