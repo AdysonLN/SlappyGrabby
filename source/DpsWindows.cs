@@ -211,15 +211,18 @@ public sealed partial class Plugin {
             var resetWidth = ImGui.CalcTextSize("Reset").X + style.FramePadding.X * 2;
             ImGui.SameLine(x + panel - pad * 2 - resetWidth);
             if(ImGui.Button("Reset##alignnudge")) { by = Vector3.Zero; turn = 0f; changed = true; }
-            void Row(string label, string id, ref float value, float reach, string format) {
+            // (as SimpleHeels' own temp offset: dragged - fine, no end to it - or Ctrl + click to type a number)
+            void Row(string label, string id, ref float value, float speed, string format) {
                 ImGui.SetCursorPosX(x);
                 ImGui.SetNextItemWidth(sliderWidth);
-                changed |= ImGui.SliderFloat($"{label}##{id}", ref value, -reach, reach, format);
+                changed |= ImGui.DragFloat($"{label}##{id}", ref value, speed, 0f, 0f, format);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Drag left or right - Shift: faster, Alt: finer.\nCtrl + click to type a number.");
             }
-            Row("Down / up", "aligny", ref by.Y, 30f, "%.1f cm");
-            Row("Back / forward", "alignz", ref by.Z, 30f, "%.1f cm");
-            Row("Left / right", "alignx", ref by.X, 30f, "%.1f cm");
-            Row("Turn", "alignturn", ref turn, 45f, "%.1f deg");
+            Row("Down / up", "aligny", ref by.Y, 0.05f, "%.2f cm");
+            Row("Back / forward", "alignz", ref by.Z, 0.05f, "%.2f cm");
+            Row("Left / right", "alignx", ref by.X, 0.05f, "%.2f cm");
+            Row("Turn", "alignturn", ref turn, 0.1f, "%.1f deg");
+            turn = WrapDegrees(turn);
             ImGui.EndDisabled();
             if(changed && ready) {
                 alignNudge = by;
