@@ -17,6 +17,7 @@ public sealed partial class Plugin {
     [PluginService] public static ITextureProvider Textures { get; private set; } = null!;
 
     private float heartOpen;                // (the little buttons: 0 in, 1 out)
+    private float heartAllOpen; private bool heartAllOver; private double heartAllKeep;   // (Clean all: out beside Clean up while that's hovered)
     private float heartAimOpen; private bool heartAimOver; private double heartAimKeep;   // (the aimed Cum's button: out beside Cum while that's hovered)
     private bool heartArmed;                // (the heart's been hovered and the mouse hasn't left round it since: the buttons out)
     private float heartGrow;                // (the heart itself, hovered: 0 - 1)
@@ -83,7 +84,7 @@ public sealed partial class Plugin {
             // them; away from round the heart, they go back in. Coming at them from outside doesn't bring them out)
             var windowHovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
             var onHeart = windowHovered && Vector2.Distance(mouse, centre) < heart * 0.45f;
-            var near = windowHovered && Vector2.Distance(mouse, centre) < pad + small * (heartAimOpen > 0.5f ? 0.7f : 0.2f);
+            var near = windowHovered && Vector2.Distance(mouse, centre) < pad + small * (heartAimOpen > 0.5f || heartAllOpen > 0.5f ? 0.7f : 0.2f);
             heartArmed = onHeart || (heartArmed && near);
             heartOpen += ((heartArmed ? 1f : 0f) - heartOpen) * (1f - MathF.Exp(-dt * 12f));
             // the heart
@@ -161,6 +162,40 @@ public sealed partial class Plugin {
                     draw.AddText(pillAt - textSize / 2, ImGui.GetColorU32(usable ? Vector4.One : new Vector4(0.69f, 0.69f, 0.69f, 1f)), label);
                 }
                 if(ImGui.IsItemClicked() && usable && ease > 0.8f) HeartButton(b, me, inDps, now);
+                // (Clean up, hovered: a second button out beside it - all of it on your screen, everyone's and the floor's)
+                if(b == 2 && !Client.IsGPosing) {
+                    var anyFluid = KeptCount > 0 || now < cumShotUntil;
+                    if(over || heartAllOver) heartAllKeep = now + 0.45;
+                    heartAllOpen += ((now < heartAllKeep && ease > 0.8f ? 1f : 0f) - heartAllOpen) * (1f - MathF.Exp(-dt * 14f));
+                    heartAllOver = false;
+                    if(heartAllOpen > 0.03f) {
+                        var allEase = heartAllOpen * heartAllOpen * (3 - 2 * heartAllOpen);
+                        var allSmall = small * 0.82f;
+                        var allAt = at + new Vector2(small * 1.02f, small * 0.62f) * allEase;
+                        ImGui.SetCursorScreenPos(allAt - new Vector2(allSmall / 2));
+                        ImGui.InvisibleButton("##heartbuttoncleanall", new Vector2(allSmall));
+                        heartAllOver = ImGui.IsItemHovered() && allEase > 0.8f;
+                        var allSize = allSmall * (heartAllOver && anyFluid ? 1.08f : 1f) * (0.4f + 0.6f * allEase);
+                        var allFade = allEase * (anyFluid ? 1f : 0.35f);
+                        Image(draw, "clean_base", allAt, allSize, allFade);
+                        Image(draw, "clean", allAt, allSize * 0.5f, allFade);
+                        // (a ring round it: all of it)
+                        var allRing = ImGui.GetColorU32(new Vector4(1, 1, 1, 0.95f * allFade));
+                        draw.AddCircle(allAt, allSize * 0.36f, allRing, 24, 1.6f * scale);
+                        draw.AddCircle(allAt, allSize * 0.44f, allRing, 24, 1.0f * scale);
+                        if(heartAllOver) {
+                            const string allLabel = "Clean all";
+                            var allText = ImGui.CalcTextSize(allLabel);
+                            var allPill = new Vector2(allText.X + 28f * scale, allText.Y + 14f * scale);
+                            var allPillAt = allAt + new Vector2(0, allSmall / 2 + allPill.Y / 2 + 2f * scale);
+                            var allWrap = HeartTexture("pill", allPill.X).GetWrapOrEmpty();
+                            var over1 = ImGui.GetForegroundDrawList();
+                            over1.AddImage(allWrap.Handle, allPillAt - allPill / 2, allPillAt + allPill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
+                            over1.AddText(allPillAt - allText / 2, ImGui.GetColorU32(anyFluid ? Vector4.One : new Vector4(0.69f, 0.69f, 0.69f, 1f)), allLabel);
+                        }
+                        if(ImGui.IsItemClicked() && allEase > 0.8f && anyFluid) CleanUpCum();
+                    }
+                }
                 // (Cum, hovered - yours, alone: a second button out beside it - aimed: click it, then where it's to go)
                 if(b == 0 && actor == 0) {
                     if(over || heartAimOver) heartAimKeep = now + 0.45;
