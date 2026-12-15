@@ -246,7 +246,7 @@ public sealed partial class Plugin {
                 var idle = (float)(now - s.TouchedAt);
                 if(SettingsFor(actor).PenisRests && idle > Math.Clamp(SettingsFor(actor).PenisStaysHard, 0.5f, 60f) * 60f) s.Hard = MathF.Max(0f, s.Hard - dt / RestsOver);
             }
-            var want = s.Held ? 1f : 1f - s.Hard;
+            var want = s.Held || (actor == me && mainConfig.PenisPermaSoft) ? 1f : 1f - s.Hard;   // (perma soft: yours soft whatever)
             if(actor == me) penisSoftSent = want;
             // (a pair's own, sent: shown as they have it)
             else if(RemoteFor(actor) is { PenisSoftNow: { } theirs }) {

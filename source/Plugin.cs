@@ -305,6 +305,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ButtholeGapes = true;           // ...your butthole too
     public bool BellyFills = true;              // DPS: come in your butthole: your belly swells with it (till pushed out)
     public bool PenisRests;              // dynamic penis: left alone a while your shaft goes soft (touched: firms up again)...
+    public bool PenisPermaSoft;                  // (yours kept soft always - touched, used, whatever; off unless turned on)
     public bool PenisPhysicsOn;          // the shaft moves as the body does (hard a little, soft a lot)
     public float PenisStaysHard = 5f;           // ...after this long (minutes)
     public bool BallPhysics = true;             // ball physics: they swing and droop...

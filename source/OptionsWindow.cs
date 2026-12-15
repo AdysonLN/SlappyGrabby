@@ -600,6 +600,8 @@ public sealed partial class Plugin {
             var changed = false;
             changed |= ImGui.Checkbox("Dynamic penis##penisrests", ref config.PenisRests);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Goes soft when left alone, hard when touched.");
+            changed |= ImGui.Checkbox("Perma soft##penispermasoft", ref plugin.mainConfig.PenisPermaSoft);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Yours stays soft always - touched, used, whatever happens.");
             changed |= ImGui.Checkbox("Penis physics##penisphysicson", ref config.PenisPhysicsOn);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Swings and bounces as you move - a little when hard, more when soft.");
             // (which one you wear - read off your body, looked at again now: only its opening shown)
