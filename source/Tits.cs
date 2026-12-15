@@ -124,7 +124,7 @@ public sealed partial class Plugin {
         if(!DpsChain(from, out var chain) || chain.Length == 0 || !PeekModel(pose, chain[0], out var bone)) { titsMiss = "no shaft base"; return false; }
         var model = ToVector(StartOf(HandBody(from), chain[0], bone).Translation);
         var baseAt = rootAt + Vector3.Transform(model * rootScale, rootTurn);
-        if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way)) { titsMiss = "no cleavage"; return false; }
+        if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) { titsMiss = "no cleavage"; return false; }
         if(!KissMouthWorld(on, out var lips)) { titsMiss = "no lips"; return false; }
         if(!Root(on, out var themAt, out _, out var themScale)) { titsMiss = "not posed"; return false; }
         var toSpot = spot - baseAt;
@@ -140,16 +140,13 @@ public sealed partial class Plugin {
             var off = toThem.Length();
             inReach = free && off <= OralBobKneelReach * themScale.Y;
             if(!inReach) titsMiss = !free ? "knelt no longer" : "too far off to kneel to";
-            // (knelt: the shaft taken as pointing up at them - the cleavage comes down onto it from above)
-            var ahead = Vector3.Transform(Vector3.UnitZ, rootTurn);
-            ahead.Y = 0f;
-            var level = off > 0.05f ? toThem / off : SafeNormal(ahead, Vector3.UnitZ);
-            along = SafeNormal(level * 0.35f + Vector3.UnitY, Vector3.UnitY);
         } else {
             inReach = far <= 2.5f * length;
             if(!inReach) titsMiss = "out of reach";
-            along = far > 0.02f ? toSpot / far : SafeNormal(-way, Vector3.UnitY);
         }
+        // (the shaft runs up the cleavage, the way the breastbone goes: the cleavage put above its base, not beside it -
+        // the tip comes out on top, between them)
+        along = SafeNormal(way, Vector3.UnitY);
         // (how far up the shaft the cleavage's bottom is: between the two, eased at each end)
         var middle = length * 0.5f * (TitsFrom + TitsTo);
         var depth = length * (TitsFrom + (TitsTo - TitsFrom) * (0.5f - 0.5f * MathF.Cos(run.Phase)));
@@ -197,7 +194,53 @@ public sealed partial class Plugin {
             if(i >= 0) MoveSubtree(body, pose, i, shift, titsTouched);
         }
         titsShift[actor] = shift;
-        foreach(var s in new[] { "l", "r" }) TitsHandBy(body, pose, s, shift);
+        // the hands: each palm on the outside of its breast as it is now, pressing it in toward the other
+        if(!TitsBreasts(body, pose, out var left, out var right, out var size)) return;
+        var middle = (left + right) * 0.5f;
+        for(var side = 0; side < 2; side++) {
+            var centre = side == 0 ? left : right;
+            var outward = SafeNormal(centre - middle, side == 0 ? Vector3.UnitX : -Vector3.UnitX);
+            var palmAt = centre + outward * (size * 0.55f);
+            if(!PalmNormal(body, pose, side, out _, out _, out var palmNow)) continue;
+            TitsHandBy(body, pose, SideName[side], (palmAt - palmNow) * w);
+            // (the palm turned onto it)
+            var hand = BoneIndex(body, pose, $"j_te_{SideName[side]}");
+            if(hand >= 0 && Read(pose, hand, out var wrist, out _) && PalmNormal(body, pose, side, out var palm, out _, out _))
+                RotateSubtree(body, pose, hand, wrist, Quaternion.Slerp(Quaternion.Identity, FromTo(palm, -outward), 0.8f * w), titsTouched);
+        }
+    }
+
+    // (each breast's front from its bone, in the bone's own axes - with its size: m at scale 1, as the pose's body has it)
+    private static readonly Vector3 TitsFrontL = new(0.991f, 0.055f, -0.121f), TitsFrontR = new(0.991f, 0.055f, 0.121f);
+    private const float TitsBreastLength = 0.1193f;
+
+    /// <summary>The middle of each breast as it is now (model), and how far a breast reaches from its bone (model).</summary>
+    private static unsafe bool TitsBreasts(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, out Vector3 left, out Vector3 right, out float size) {
+        left = right = default;
+        size = 0f;
+        int l = BoneIndex(body, pose, "j_mune_l"), r = BoneIndex(body, pose, "j_mune_r"), back = BoneIndex(body, pose, "j_sebo_b");
+        if(l < 0 || r < 0 || !Read(pose, l, out var lAt, out var lTurn) || !Read(pose, r, out var rAt, out var rTurn)) return false;
+        // (how big: the breast bones' own scale, against the chest's)
+        static float Mean(FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf t) => (MathF.Abs(t.Scale.X) + MathF.Abs(t.Scale.Y) + MathF.Abs(t.Scale.Z)) / 3f;
+        var grow = 1f;
+        if(PeekModel(pose, l, out var lm) && PeekModel(pose, r, out var rm)) {
+            var against = back >= 0 && PeekModel(pose, back, out var bm) && Mean(bm) > 0.05f ? Mean(bm) : 1f;
+            grow = Math.Clamp((Mean(lm) + Mean(rm)) * 0.5f / against, 0.5f, 3f);
+        }
+        size = TitsBreastLength * grow;
+        left = lAt + Vector3.Transform(TitsFrontL, lTurn) * (size * 0.5f);
+        right = rAt + Vector3.Transform(TitsFrontR, rTurn) * (size * 0.5f);
+        return float.IsFinite(left.X + left.Y + left.Z + right.X + right.Y + right.Z);
+    }
+
+    /// <summary>The cleavage's bottom (model): between the two breasts' middles, down the breastbone's way by half a
+    /// breast - where the shaft comes in under them; and that way, up the cleavage (model).</summary>
+    private static unsafe bool TitsCleavage(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Quaternion chestTurn, out Vector3 at, out Vector3 way) {
+        at = default;
+        way = SafeNormal(Vector3.Transform(TitsData.SpotWay, chestTurn), Vector3.UnitY);
+        if(!TitsBreasts(body, pose, out var left, out var right, out var size)) return false;
+        at = (left + right) * 0.5f - way * (size * 0.45f);
+        return float.IsFinite(at.X + at.Y + at.Z);
     }
 
     /// <summary>One arm bent (shoulder and elbow, bending the way it already bends) so its wrist moves by <paramref name="by"/> (model).</summary>
