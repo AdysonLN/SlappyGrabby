@@ -11,6 +11,7 @@ namespace GrabbySlappy;
 // from it - already going fast, it comes on fast.
 public sealed partial class Plugin {
     private readonly Dictionary<nint, float> dpsSpeedOwn = new();   // (each animation's own speed, before ours)
+    private readonly Dictionary<nint, nint> dpsSpeedWhose = new();  // (whose animation each is - to put it back once the DPS is over)
     // (the speed's one for the whole group: whoever changes it last, everyone in it goes by - and sees it. Each change
     // counted and sent; a pair's newer change taken on as yours. Back to 100% as a DPS starts and ends)
     private int dpsSpeedSeq;
@@ -95,7 +96,7 @@ public sealed partial class Plugin {
                 if(lead == null) continue;
                 foreach(var pointer in AnimationControls(actor)) {
                     var c = (hkaDefaultAnimationControl*)pointer;
-                    if(MathF.Abs(c->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration - leadLength) < 0.05f) wanted[pointer] = speed;
+                    if(MathF.Abs(c->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration - leadLength) < 0.05f) { wanted[pointer] = speed; if(MathF.Abs(speed - 1f) > 0.005f) dpsSpeedWhose[pointer] = actor; }
                 }
             }
         }
@@ -113,8 +114,14 @@ public sealed partial class Plugin {
         foreach(var pointer in new List<nint>(dpsSpeedOwn.Keys)) {
             if(wanted.TryGetValue(pointer, out var keep) && MathF.Abs(keep - 1f) > 0.005f) continue;
             if(sequenced != null && seqSpeeds.ContainsKey(pointer)) continue;   // (the sequence's now - it puts them back)
-            if(live.Contains(pointer)) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = dpsSpeedOwn[pointer];
+            // (put back - the DPS over too: still that one's animation, it's put back to its own speed. Only looked for
+            // among the live ones, the ones of a DPS just over were left sped up - and taken as their own speed next time:
+            // faster each time)
+            var stillThere = live.Contains(pointer) ||
+                (dpsSpeedWhose.TryGetValue(pointer, out var whose) && ObjectAlive(whose) && AnimationControls(whose).Contains(pointer));
+            if(stillThere) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = dpsSpeedOwn[pointer];
             dpsSpeedOwn.Remove(pointer);
+            dpsSpeedWhose.Remove(pointer);
         }
         foreach(var (pointer, speed) in wanted) {
             if(MathF.Abs(speed - 1f) <= 0.005f) continue;
