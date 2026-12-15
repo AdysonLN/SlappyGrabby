@@ -40,25 +40,12 @@ public sealed partial class Plugin {
         var open = true;
         ImGui.SetNextWindowPos(ImGuiHelpers.MainViewport.Pos + new Vector2(60, 240) * UiScale, ImGuiCond.FirstUseEver);
         if(ImGui.Begin("Kissing###GrabbySlappyKiss", ref open, Zoom.Flags(ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoFocusOnAppearing))) kissZoom.Run(this, () => {
-            var now = Math.Clamp(config.KissSounds, 0, KissPacks.Length);
-            var picked = now;
-            for(var i = 0; i < KissPacks.Length; i++) if(ImGui.RadioButton(KissPacks[i].Name + "##kisssounds", now == i + 1)) picked = i + 1;
-            if(ImGui.RadioButton("No sound##kisssounds", now == 0)) picked = 0;
+            KissSoundChoice("w");
             if(ImGui.Checkbox("Crouch and kneel##kisscrouch", ref config.KissCrouch)) Save();
-            if(ImGui.Button(lipsPicking ? "Click your lips...##lipsset" : "Set my lips##lipsset")) lipsPicking = !lipsPicking;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("If kisses miss your lips: click the middle of your lips on your character.");
-            if(config.LipsOffsetSet) {
-                ImGui.SameLine();
-                if(ImGui.Button("Reset##lipsreset")) { config.LipsOffsetSet = false; config.LipsOffset = Vector3.Zero; Save(); }
-            }
+            KissLipsButtons("w");
             ImGui.Separator();
             ImGui.Button("Kiss their lips (hold)##kisslips");
             KissButton(ImGui.IsItemActive() || lipKey);
-            if(picked != config.KissSounds) {
-                config.KissSounds = picked;
-                Save();
-                if(picked > 0) PlaySoundOf(KissPacks[picked - 1].Family, KissPacks[picked - 1].Takes);   // (what it sounds like)
-            }
         });
         else KissButton(lipKey);
         ImGui.End();
@@ -66,6 +53,30 @@ public sealed partial class Plugin {
     }
 
     private bool kissByButton;
+    /// <summary>Which kiss sounds: a choice each (picked: heard once).</summary>
+    internal void KissSoundChoice(string id) {
+        var now = Math.Clamp(config.KissSounds, 0, KissPacks.Length);
+        var picked = now;
+        for(var i = 0; i < KissPacks.Length; i++) if(ImGui.RadioButton($"{KissPacks[i].Name}##kisssounds{id}", now == i + 1)) picked = i + 1;
+        if(ImGui.RadioButton($"No sound##kisssounds{id}", now == 0)) picked = 0;
+        if(picked == config.KissSounds) return;
+        config.KissSounds = picked;
+        Save();
+        if(picked > 0) PlaySoundOf(KissPacks[picked - 1].Family, KissPacks[picked - 1].Takes);   // (what it sounds like)
+    }
+
+    /// <summary>Set my lips (and its reset). True: picking just started (a popup it's in should close).</summary>
+    internal bool KissLipsButtons(string id) {
+        var started = false;
+        if(ImGui.Button(lipsPicking ? $"Click your lips...##lipsset{id}" : $"Set my lips##lipsset{id}")) { lipsPicking = !lipsPicking; started = lipsPicking; }
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip("If kisses miss your lips: click the middle of your lips on your character.");
+        if(config.LipsOffsetSet) {
+            ImGui.SameLine();
+            if(ImGui.Button($"Reset##lipsreset{id}")) { config.LipsOffsetSet = false; config.LipsOffset = Vector3.Zero; Save(); }
+        }
+        return started;
+    }
+
     private bool lipKissKeyWas, lipKissOn;   // (the target lip kiss key set to toggle: pressed once on, once off)
 
     /// <summary>The target lip kiss key: held - or, set to toggle, pressed once on and once off.</summary>

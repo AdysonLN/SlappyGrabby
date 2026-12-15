@@ -688,6 +688,8 @@ public sealed partial class Plugin {
                     14 => KeyRow(14, "Keybind", ref config.LeashKey, true, false, ref none, "The leash menu."),
                     _ => false,
                 };
+                // (the kiss: the key that puts your lips anywhere on someone, with the mouse - and how it works)
+                if(key == 15) changed |= KeyRow(8, "Anywhere", ref config.KissKey, true, true, ref config.KissToggle, "Hold it and hold the left mouse button on someone's skin: your lips go there (on their mouth: a kiss on the lips).\nThe middle button slides them; the hand lock keeps them there.\nToggle: the kiss stays after you let go of the mouse - press the key again to end it.");
                 ImGui.EndTable();
                 if(changed) plugin.Save();
             } else ImGui.TextColored(Muted, "No keybind for this one.");
@@ -698,6 +700,15 @@ public sealed partial class Plugin {
                 ImGui.TextUnformatted(command);
                 ImGui.SameLine();
                 if(ImGui.SmallButton("Copy##bindcopy" + id)) ImGui.SetClipboardText(command);
+            }
+            // (the kiss: its sounds and your lips too)
+            if(id == "kiss") {
+                ImGui.Spacing();
+                ImGui.Separator();
+                ImGui.TextColored(Muted, "Kiss sound:");
+                plugin.KissSoundChoice("p");
+                ImGui.Spacing();
+                if(plugin.KissLipsButtons("p")) ImGui.CloseCurrentPopup();
             }
             ImGui.EndPopup();
         }
