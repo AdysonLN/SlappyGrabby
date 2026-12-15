@@ -32,7 +32,7 @@ public sealed partial class Plugin {
         public Vector3 Wanted, Along;
         public float DepthFix, Settled, Reach;
     }
-    private readonly Dictionary<nint, TitsRun> titsRuns = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, TitsRun> titsRuns = new();   // (render's - the UI reads it: UpdateTitsHands)
     private readonly HashSet<int> titsTouched = new();
     private readonly HashSet<nint> titsBent = new();   // (shafts already bent into a cleavage this frame - the first one's)
     private string titsMiss = "";
@@ -57,12 +57,12 @@ public sealed partial class Plugin {
             var run = titsRuns[on];
             var going = run.Frame == renderFrame;
             titsShift.TryRemove(on, out _);
-            if(!ObjectAlive(on) || !ObjectAlive(run.From)) { titsRuns.Remove(on); continue; }
+            if(!ObjectAlive(on) || !ObjectAlive(run.From)) { titsRuns.TryRemove(on, out _); continue; }
             var ease = run.Kneel ? TitsKneelEase : TitsEase;
             // (a kiss or a mouth's bob has the body meanwhile; a Lalafell: none of it)
             if(kissWeight.ContainsKey(on) || oralPosedOn.Contains(on) || DrawnLalafell(on) || DrawnLalafell(run.From)) {
                 run.Weight = MathF.Max(0f, run.Weight - dt / ease);
-                if(!going) titsRuns.Remove(on);
+                if(!going) titsRuns.TryRemove(on, out _);
                 continue;
             }
             try {
@@ -76,10 +76,12 @@ public sealed partial class Plugin {
                 var want = going && found && inReach;
                 if(going && !want) TitsLog(titsMiss);
                 run.Weight = Math.Clamp(run.Weight + (want ? 1f : -1f) * dt / ease, 0f, 1f);
-                if(run.Weight <= 0f && !going) { titsRuns.Remove(on); continue; }
+                if(run.Weight <= 0f && !going) { titsRuns.TryRemove(on, out _); continue; }
                 if(!found || run.Weight <= 0.001f) continue;
                 var w = SmoothStep(run.Weight);
                 var legs = run.Kneel || kissStances.ContainsKey(on);
+                // (the neck and head: as the animation has them against the chest - the lean bends the back, not the head)
+                var headKept = TitsHeadRead(on, out var neckRel, out var headRel);
                 bool leant;
                 try {
                     kissLegsAt = run.Kneel ? legsAt : null;
@@ -92,13 +94,15 @@ public sealed partial class Plugin {
                     if(oralLegs.Count > 64) oralLegs.Clear();
                     oralLegs[on] = (renderFrame, w);
                 }
-                TitsArms(on, w, run.Phase, run.Reach);
+                if(headKept) TitsHeadPut(on, neckRel, headRel, w);
+                // (the hands and breasts: your own - your hands grab them (the grab system, synced to your pairs: UpdateTitsHands);
+                // a pair's - their game grabs, as synced; anyone else's (your copy, GPose) - posed here)
+                var me = SelfActor()?.Address ?? 0;
+                if(on != me && RemoteFor(on) == null) TitsArms(on, w, run.Phase, run.Reach);
                 // (as deep as it's meant to be: the lean leaves it off a little - put right slowly, once it's settled)
                 var landed = !kissStances.TryGetValue(on, out var stance) || !stance.To.Kneel || stance.KneelShown * SmoothStep(Math.Clamp(stance.W, 0f, 1f)) >= 0.99f;
                 run.Settled = run.Weight >= 1f && landed ? run.Settled + dt : 0f;
                 if(run.Settled > OralBobFixAfter && DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spotNow, out _) && Root(on, out _, out var onTurn, out var onScale)) {
-                    // (where the chest has it - the breasts' push taken back out)
-                    if(titsShift.TryGetValue(on, out var pushed)) spotNow -= Vector3.Transform(pushed * onScale, onTurn);
                     var off = Vector3.Dot(spotNow - run.Wanted, run.Along);
                     if(float.IsFinite(off)) run.DepthFix = Math.Clamp(run.DepthFix - off * MathF.Min(1f, dt / OralBobFixTime), -0.05f, 0.05f);
                 }
@@ -261,5 +265,81 @@ public sealed partial class Plugin {
         RotateSubtree(body, pose, upper, shoulder, FromTo(elbow - shoulder, elbowWanted - shoulder), titsTouched);
         if(!Read(pose, fore, out elbow, out _) || !Read(pose, hand, out wrist, out _)) return;
         RotateSubtree(body, pose, fore, elbow, FromTo(wrist - elbow, shoulder + dir * d - elbow), titsTouched);
+    }
+
+    // ---------------------------------------------------------------- the head kept
+
+    private unsafe bool TitsHeadRead(nint actor, out Quaternion neck, out Quaternion head) {
+        neck = head = Quaternion.Identity;
+        var pose = Pose(actor, out _);
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return false;
+        var body = HandBody(actor);
+        int c = BoneIndex(body, pose, "j_sebo_c"), n = BoneIndex(body, pose, "j_kubi"), h = BoneIndex(body, pose, "j_kao");
+        if(!Read(pose, c, out _, out var ct) || !Read(pose, n, out _, out var nt) || !Read(pose, h, out _, out var ht)) return false;
+        neck = Quaternion.Normalize(Quaternion.Inverse(ct) * nt);
+        head = Quaternion.Normalize(Quaternion.Inverse(nt) * ht);
+        return float.IsFinite(neck.W) && float.IsFinite(head.W);
+    }
+
+    private unsafe void TitsHeadPut(nint actor, Quaternion neck, Quaternion head, float w) {
+        var pose = Pose(actor, out _);
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
+        var body = HandBody(actor);
+        int c = BoneIndex(body, pose, "j_sebo_c"), n = BoneIndex(body, pose, "j_kubi"), h = BoneIndex(body, pose, "j_kao");
+        titsTouched.Clear();
+        if(!Read(pose, c, out _, out var ct) || !Read(pose, n, out var nAt, out var nt)) return;
+        RotateSubtree(body, pose, n, nAt, Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(ct * neck * Quaternion.Inverse(nt)), w), titsTouched);
+        if(!Read(pose, n, out _, out nt) || !Read(pose, h, out var hAt, out var ht)) return;
+        RotateSubtree(body, pose, h, hAt, Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(nt * head * Quaternion.Inverse(ht)), w), titsTouched);
+    }
+
+    // ---------------------------------------------------------------- your hands on your own breasts (UI)
+
+    /// <summary>(Every frame, UI) your breasts on a shaft: each hand takes hold of its breast (the grab system - as a
+    /// grab by the mouse, sent to your pairs), and pulls it up and down the shaft with the stroke, pressed in toward
+    /// the other. Over: let go.</summary>
+    private void UpdateTitsHands() {
+        var me = SelfActor()?.Address ?? 0;
+        TitsRun? run = null;
+        var on = me != 0 && config.Enabled && config.UseHands && !SelfLalafell && dpsNow.Any(d => d.Which == DpsTits && d.On == me) &&
+            titsRuns.TryGetValue(me, out run) && run.Weight > 0.05f;
+        for(var side = 0; side < 2; side++) {
+            var hold = hands[side];
+            if(!on || run == null) {
+                if(hold is { Titjob: true, Releasing: false }) { hold.Releasing = true; LetPartGo(hold); }
+                continue;
+            }
+            var zone = TitsZone(side);
+            if(zone < 0 || !TargetFor(me, zone, out var t)) continue;
+            // (a hand busy with something else of yours: left to it)
+            if(hold is { Releasing: false, Titjob: false }) continue;
+            if(hold is not { Titjob: true, Releasing: false }) {
+                hands[side] = hold = new HandHold {
+                    Side = side, Actor = me, Zone = zone, SurfaceWorld = t.Centre, Titjob = true, OwnBody = true,
+                    OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation)), HasTarget = true,
+                    UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
+                    Weight = hold?.Weight ?? 0, Size = t.Size,
+                };
+                StartGrip(hold, t.Centre);
+            }
+            // the pull: up and down the cleavage's way with the stroke (a beat ahead of the body), pressed in to the middle
+            if(!DpsHoleWorld(me, DpsTits, DpsTitsSpot, out _, out var way)) continue;
+            var stroke = way * (run.Reach * -MathF.Cos(run.Phase + 0.5f));
+            var spring = SpringFor(BodyFor(me), zone);
+            spring.Held = true;
+            var local = ToModel(stroke, t);
+            local.X += side == 0 ? -0.012f : 0.012f;   // (model X: the body's left - each pressed in toward the other)
+            var (offset, turn) = GrabRules.GrabTargets(spring.Zone, local, t.Outward, t.SpinAxis, t.Size, Strength * MathF.Max(config.PullLimit, 1f), t.Lever);
+            spring.OffsetTarget = offset;
+            spring.TurnTarget = turn;
+            spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
+        }
+    }
+
+    /// <summary>The breast zone each hand takes: the left hand the left one.</summary>
+    private static int TitsZone(int side) {
+        for(var i = 0; i < ZoneDef.All.Length; i++)
+            if(ZoneDef.All[i].Kind == ZoneKind.Breasts && SideOf(i) == side) return i;
+        return -1;
     }
 }
