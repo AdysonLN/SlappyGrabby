@@ -143,6 +143,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool GrabCrouchOn;                   // (experimental - off unless ticked) a grab out of the arms' reach: the legs take the body to it; was GrabCrouch
     public int KissSounds = 1;                  // (which kisses are heard: 0 none, 1 regular, 2 wet, 3 suckles)
     public float[] CarryNudges = System.Array.Empty<float>();
+    public float[] CarryTurns = System.Array.Empty<float>();   // (carried: turned off the pose - degrees, as the nudges)
     public float[] HoldNudges = System.Array.Empty<float>();    // (holding hands: where they stand - left, up, forward of you; hand in hand, then face to face)   // (per way of carrying: the carried one moved left, up, forward - metres)
     public float DelayedFollowSeconds = 1f;   // ...by about this long (a little more or less from one stretch to the next)
     public bool DelayedFollowing;               // following a pair by the hand: after them, a little late and a little off - not with them to the centimetre

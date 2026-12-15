@@ -66,6 +66,7 @@ public sealed partial class Plugin {
         public float T;
         public nint Carrier, Carried;
         public long TriedAt;
+        public Vector3 Turn;       // (...and turned: tipped forward/back, turned left/right, rolled - degrees, the carrier's axes, round their hips)
         public Vector3 Nudge;      // (the carried one moved off where the way of carrying has them: to the carrier's left, up, forward - metres; as the carrier set it)
         public readonly string[] Joint = { string.Empty, string.Empty, string.Empty, string.Empty };
         public readonly Vector3[] At = new Vector3[4], Out = new Vector3[4];
@@ -402,6 +403,21 @@ public sealed partial class Plugin {
         }
     }
 
+    private Vector3[]? carryTurns;   // (X: tip forward / back, Y: turn, Z: roll - degrees, per way of carrying as the nudges)
+    private Vector3[] CarryTurns {
+        get {
+            if(carryTurns != null) return carryTurns;
+            carryTurns = new Vector3[CarryMost * CarryData.Poses.Length];
+            var kept = config.CarryTurns;
+            if(kept != null)
+                for(var i = 0; i < carryTurns.Length && i * 3 + 2 < kept.Length; i++) {
+                    var v = new Vector3(kept[i * 3], kept[i * 3 + 1], kept[i * 3 + 2]);
+                    if(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z)) carryTurns[i] = Vector3.Clamp(v, new Vector3(-180f), new Vector3(180f));
+                }
+            return carryTurns;
+        }
+    }
+
     private static int CarryNudgeAt(int slot, int kind) => slot >= 0 && slot < CarryMost && kind >= 0 && kind < CarryData.Poses.Length ? slot * CarryData.Poses.Length + kind : -1;
 
     private void CarryNudgesKeep() {
@@ -409,6 +425,10 @@ public sealed partial class Plugin {
         var kept = new float[all.Length * 3];
         for(var i = 0; i < all.Length; i++) { kept[i * 3] = all[i].X; kept[i * 3 + 1] = all[i].Y; kept[i * 3 + 2] = all[i].Z; }
         config.CarryNudges = kept;
+        var turns = CarryTurns;
+        var keptTurns = new float[turns.Length * 3];
+        for(var i = 0; i < turns.Length; i++) { keptTurns[i * 3] = turns[i].X; keptTurns[i * 3 + 1] = turns[i].Y; keptTurns[i * 3 + 2] = turns[i].Z; }
+        config.CarryTurns = keptTurns;
         Save();
     }
 
@@ -436,17 +456,28 @@ public sealed partial class Plugin {
         if(count > 1) ImGui.NewLine();
         var keep = false;
         ref var off = ref CarryNudges[at];
-        ImGui.SetNextItemWidth(220 * UiScale);
-        ImGui.SliderFloat("left / right##carrydevx", ref off.X, -2f, 2f, "%.3f m");
-        keep |= ImGui.IsItemDeactivatedAfterEdit();
-        ImGui.SetNextItemWidth(220 * UiScale);
-        ImGui.SliderFloat("up / down##carrydevy", ref off.Y, -2f, 2f, "%.3f m");
-        keep |= ImGui.IsItemDeactivatedAfterEdit();
-        ImGui.SetNextItemWidth(220 * UiScale);
-        ImGui.SliderFloat("forward / back##carrydevz", ref off.Z, -2f, 2f, "%.3f m");
-        keep |= ImGui.IsItemDeactivatedAfterEdit();
+        ref var turn = ref CarryTurns[at];
+        // (where: on the left - turned: on the right, row by row)
+        if(ImGui.BeginTable("##carrynudges", 2, ImGuiTableFlags.SizingFixedFit)) {
+            void Row(string move, ref float m, string turnLabel, ref float r) {
+                ImGui.TableNextRow();
+                ImGui.TableNextColumn();
+                ImGui.SetNextItemWidth(110 * UiScale);
+                ImGui.SliderFloat(move, ref m, -2f, 2f, "%.3f m");
+                keep |= ImGui.IsItemDeactivatedAfterEdit();
+                ImGui.TableNextColumn();
+                ImGui.SetNextItemWidth(110 * UiScale);
+                ImGui.SliderFloat(turnLabel, ref r, -180f, 180f, "%.0f\u00b0");
+                keep |= ImGui.IsItemDeactivatedAfterEdit();
+            }
+            Row("left / right##carrydevx", ref off.X, "tip fwd / back##carryrotx", ref turn.X);
+            Row("up / down##carrydevy", ref off.Y, "turn##carryroty", ref turn.Y);
+            Row("forward / back##carrydevz", ref off.Z, "roll##carryrotz", ref turn.Z);
+            ImGui.EndTable();
+        }
         off = Vector3.Clamp(off, new Vector3(-2f), new Vector3(2f));
-        if(ImGui.Button("Reset##carrydev")) { off = default; keep = true; }
+        turn = Vector3.Clamp(turn, new Vector3(-180f), new Vector3(180f));
+        if(ImGui.Button("Reset##carrydev")) { off = default; turn = default; keep = true; }
         if(keep) CarryNudgesKeep();
     }
 
@@ -564,7 +595,7 @@ public sealed partial class Plugin {
         foreach(var one in carries)
             if(one.On && carryEase.TryGetValue((self.Address, one.Target), out var mineEase) && mineEase.W > 0) {
                 CarryFitUpdate(one, mineEase);
-                if(one.Fit != null && CarryNudgeAt(one.Slot, one.Kind) is >= 0 and var nudgeAt) one.Fit.Nudge = CarryNudges[nudgeAt];
+                if(one.Fit != null && CarryNudgeAt(one.Slot, one.Kind) is >= 0 and var nudgeAt) { one.Fit.Nudge = CarryNudges[nudgeAt]; one.Fit.Turn = CarryTurns[nudgeAt]; }
             }
             else if(!one.On) one.Fit = null;
         // (someone carried who carries someone else: posed as carried first - what they carry hangs on them as they end up)
@@ -749,6 +780,15 @@ public sealed partial class Plugin {
             first = false;
         }
         if(!first) text.Append(']');
+        // (how each is turned, on its own: older versions read "cys" as it was)
+        var firstTurn = true;
+        foreach(var c in carries) {
+            if(c.To.Length == 0 || c.Fit is not { } f || f.Kind != c.Kind || f.Turn == default) continue;
+            static string D(float v) => MathF.Round(v, 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            text.Append(firstTurn ? ",\"cyr\":[[\"" : ",[\"").Append(c.To).Append("\",").Append(D(f.Turn.X)).Append(',').Append(D(f.Turn.Y)).Append(',').Append(D(f.Turn.Z)).Append(']');
+            firstTurn = false;
+        }
+        if(!firstTurn) text.Append(']');
         var mine = MyIdent();
         var now = DateTime.UtcNow;
         List<string>? yes = null, no = null;
@@ -799,6 +839,14 @@ public sealed partial class Plugin {
             foreach(var one in list.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && into.Count < 8) into.Add(ident);
         }
+        if(d.TryGetProperty("cyr", out var turns) && turns.ValueKind == JsonValueKind.Array)
+            foreach(var tr in turns.EnumerateArray()) {
+                if(tr.ValueKind != JsonValueKind.Array || tr.GetArrayLength() != 4 || tr[0].ValueKind != JsonValueKind.String) continue;
+                if(!tr[1].TryGetSingle(out var rx) || !tr[2].TryGetSingle(out var ry) || !tr[3].TryGetSingle(out var rz) || !float.IsFinite(rx + ry + rz)) continue;
+                var to = tr[0].GetString();
+                foreach(var one in side.Carries)
+                    if(one.To == to && one.Fit != null) one.Fit.Turn = Vector3.Clamp(new Vector3(rx, ry, rz), new Vector3(-180f), new Vector3(180f));
+            }
         Idents(d, "cyk", side.Accepts);
         Idents(d, "cyn", side.Denies);
     }
@@ -1315,6 +1363,17 @@ public sealed partial class Plugin {
                 var nudge = Vector3.Transform(c.Fit.Nudge, kTurn);
                 hipsWorld += nudge;
                 neckWorld += nudge;
+            }
+            // (turned by the sliders: round their hips, in the carrier's own axes - tipped, turned, rolled)
+            if(!c.Drag && c.Fit != null && c.Fit.Kind == c.Kind && c.Fit.Turn != default) {
+                const float deg = MathF.PI / 180f;
+                var local = Quaternion.CreateFromAxisAngle(Vector3.UnitY, c.Fit.Turn.Y * deg) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, c.Fit.Turn.X * deg) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, c.Fit.Turn.Z * deg);
+                var spin = Quaternion.Normalize(kTurn * local * Quaternion.Inverse(kTurn));
+                if(float.IsFinite(spin.W)) {
+                    turnWorld = Quaternion.Normalize(spin * turnWorld);
+                    hipsTurn = Quaternion.Normalize(toModel * turnWorld);
+                    neckWorld = hipsWorld + Vector3.Transform(neckWorld - hipsWorld, spin);
+                }
             }
             var hipsAt = Vector3.Transform(hipsWorld - cAt, toModel) / cScale;
             if(!float.IsFinite(hipsAt.X) || !float.IsFinite(hipsAt.Y) || !float.IsFinite(hipsAt.Z) || !float.IsFinite(hipsTurn.W)) continue;
