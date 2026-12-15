@@ -2,7 +2,6 @@ using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -125,10 +124,9 @@ public sealed partial class Plugin {
         if(holeSeeThroughOn != 0 && holeSeeThroughOn != who) HoleSeeThroughOff();
         if(who == 0 || !ObjectAlive(who)) return;
         if(holeSeeThrough >= 0.999f) { if(holeSeeThroughOn == who) HoleSeeThroughOff(); return; }
-        var shown = ((GameObjectStruct*)who)->DrawObject;
-        if(shown == null) return;
-        var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-        if(MathF.Abs(model->GetTransparency() - holeSeeThrough) > 0.005f) model->SetTransparency(holeSeeThrough);
+        // (the character's own fade - the game draws its model from it every frame, so the model's own was put straight back)
+        var chara = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who;
+        if(MathF.Abs(chara->Alpha - holeSeeThrough) > 0.005f) chara->Alpha = holeSeeThrough;
         holeSeeThroughOn = who;
     }
 
@@ -137,8 +135,7 @@ public sealed partial class Plugin {
         var who = holeSeeThroughOn;
         holeSeeThroughOn = 0;
         if(who == 0 || !ObjectAlive(who)) return;
-        var shown = ((GameObjectStruct*)who)->DrawObject;
-        if(shown != null) ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown)->SetTransparency(1f);
+        ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who)->Alpha = 1f;
     }
 
     /// <summary>Every frame (after the DPS list's made): a DPS you're in just started - the window up.</summary>
