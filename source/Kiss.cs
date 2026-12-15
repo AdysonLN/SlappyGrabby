@@ -31,22 +31,24 @@ public sealed partial class Plugin {
     // (the kisses' sounds: which lot - picked in the little window that's up while kissing's on; 0: none)
     private static readonly (string Name, string Family, int Takes)[] KissPacks = { ("Regular", "kiss_regular", 7), ("Wet", "kiss_wet", 14), ("Suckles", "kiss_suckle", 22) };
 
-    private readonly Zoom kissZoom = new("###GrabbySlappyKiss");
-
     private void DrawKissWindow() {
         // (the target lip kiss key, held: the same as the window's button - kissing mode on or not; or the short kiss going)
         var lipKey = LipKissKeyHeld() || KissTimedHeld();
         if(!kissMode) { KissButton(lipKey); return; }
         var open = true;
         ImGui.SetNextWindowPos(ImGuiHelpers.MainViewport.Pos + new Vector2(60, 240) * UiScale, ImGuiCond.FirstUseEver);
-        if(ImGui.Begin("Kissing###GrabbySlappyKiss", ref open, Zoom.Flags(ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoFocusOnAppearing))) kissZoom.Run(this, () => {
-            KissSoundChoice("w");
-            if(ImGui.Checkbox("Crouch and kneel##kisscrouch", ref config.KissCrouch)) Save();
-            KissLipsButtons("w");
-            ImGui.Separator();
-            ImGui.Button("Kiss their lips (hold)##kisslips");
-            KissButton(ImGui.IsItemActive() || lipKey);
-        });
+        // (sized to what's in it - text and buttons keep Dalamud's size)
+        if(ImGui.Begin("Kissing###GrabbySlappyKiss", ref open, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoFocusOnAppearing)) {
+            ImGui.PushItemWidth(ImGui.GetFontSize() * 16f);
+            try {
+                KissSoundChoice("w");
+                if(ImGui.Checkbox("Crouch and kneel##kisscrouch", ref config.KissCrouch)) Save();
+                KissLipsButtons("w");
+                ImGui.Separator();
+                ImGui.Button("Kiss their lips (hold)##kisslips");
+                KissButton(ImGui.IsItemActive() || lipKey);
+            } finally { ImGui.PopItemWidth(); }
+        }
         else KissButton(lipKey);
         ImGui.End();
         if(!open) KissCommand();
