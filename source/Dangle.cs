@@ -621,7 +621,10 @@ public sealed partial class Plugin {
         }
 
         protected override void DrawBody() {
-            var changed = plugin.DrawDangleParts();
+            var changed = ImGui.Checkbox("Perma Dangle##permadangle", ref plugin.config.PermaDangle);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your loose limbs stay on: STOP ALL and /slappy stop leave them be.");
+            ImGui.Separator();
+            changed |= plugin.DrawDangleParts();
             ImGui.Spacing();
             changed |= ImGui.Checkbox("Enable for NPCs (Cutscenes too)##danglenpcs", ref plugin.config.DangleNpcs);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("The same loose limbs on the NPCs close to the camera - in a cutscene, everyone in it. Only on your screen.");
