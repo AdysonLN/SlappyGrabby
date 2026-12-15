@@ -682,7 +682,11 @@ public sealed partial class Plugin {
         var body = HandBody(actor);
         var spot = boneAt + Vector3.Transform(hole.At, boneTurn);
         // (the breasts: their cleavage as they are now - its bottom, where the shaft comes in under them; Tits.cs)
-        if(which == DpsTits && TitsCleavage(body, pose, boneTurn, out var cleavage, out _)) spot = cleavage;
+        if(which == DpsTits) {
+            if(titsCleavage.TryGetValue(actor, out var fromSkin) && Read(pose, BoneIndex(body, pose, "j_mune_l"), out var ml, out _) && Read(pose, BoneIndex(body, pose, "j_mune_r"), out var mr, out _))
+                spot = (ml + mr) * 0.5f + Vector3.Transform(fromSkin, boneTurn);
+            else if(TitsCleavage(body, pose, boneTurn, out var cleavage, out _)) spot = cleavage;
+        }
         // (the mouth: the middle of it, as it opens round the shaft - found from its lips, wherever they are on this face)
         if(which == 2 && MouthMiddle(actor, out var mouthMiddle) && Vector3.Distance(mouthMiddle, boneAt) < 0.3f) spot = mouthMiddle;
         // the way in: from the spot toward the middle of the body - a spine bone inside it (the belly's; the mouth: the
