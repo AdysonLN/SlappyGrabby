@@ -319,6 +319,15 @@ public sealed partial class Plugin {
             // (shorter: each bone pulled back toward the one before it - the base where it is, the tip coming in - and
             // each one's own stretch of the shaft squashed along it, so what hangs between them comes in too)
             var length = 1f - (1f - SoftLength) * eased;
+            // (soft: the whole of it moved by the offset sliders - out from / into the body, up / down - as soft as it is)
+            var (_, _, _, _, _, _, outCm, raiseCm) = PenisSwingOf(actor);
+            if(soft >= 0.002f && MathF.Abs(outCm) + MathF.Abs(raiseCm) > 0.01f) {
+                int baseBone = BoneIndex(body, pose, ErectBones[0]), hipsBone = BoneIndex(body, pose, "j_kosi"), chestBone = BoneIndex(body, pose, "j_sebo_b");
+                var bodyUp = Vector3.UnitY;
+                if(hipsBone >= 0 && chestBone >= 0 && Read(pose, hipsBone, out var hipsAt, out _) && Read(pose, chestBone, out var chestAt, out _)) bodyUp = SafeNormal(chestAt - hipsAt, Vector3.UnitY);
+                var fwd = SafeNormal(Vector3.UnitZ - bodyUp * Vector3.Dot(bodyUp, Vector3.UnitZ), Vector3.UnitZ);
+                if(baseBone >= 0) MoveSubtree(body, pose, baseBone, (fwd * outCm + bodyUp * raiseCm) * 0.01f * eased, softTouched);
+            }
             for(var k = 1; k < ErectBones.Length && soft >= 0.002f; k++) {
                 int before = BoneIndex(body, pose, ErectBones[k - 1]), b = BoneIndex(body, pose, ErectBones[k]);
                 if(before < 0 || b < 0 || !Read(pose, before, out var beforeAt, out _) || !Read(pose, b, out var at, out _)) break;
@@ -351,11 +360,11 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's soft shaft: how far up and down it may swing off where it'd point hard (deg), how loose it is,
     /// and the gap kept from balls and legs (m) - none kept: off. Yours as set.</summary>
-    private (float Up, float Down, float Loose, float Gap, bool Clear) PenisSwingOf(nint actor) {
+    private (float Up, float Down, float Loose, float Gap, bool Clear, float Side, float Out, float Raise) PenisSwingOf(nint actor) {
         if(!MineFor(actor)) {
-            if(StyleFor(actor) is { PenisSwing: { } sw }) return (sw.Up, sw.Down, SoftLoose, SoftGap, true);
+            if(StyleFor(actor) is { PenisSwing: { } sw }) return (sw.Up, sw.Down, SoftLoose, SoftGap, true, sw.Side, sw.Out, sw.Raise);
         }
-        return (Math.Clamp(config.PenisSwingUp, 0f, 180f), Math.Clamp(config.PenisSwingDown, 0f, 180f), SoftLoose, SoftGap, true);
+        return (Math.Clamp(config.PenisSwingUp, 0f, 180f), Math.Clamp(config.PenisSwingDown, 0f, 180f), SoftLoose, SoftGap, true, Math.Clamp(config.PenisSwingSides, 0f, 180f), Math.Clamp(config.PenisSoftOut, -5f, 5f), Math.Clamp(config.PenisSoftUp, -5f, 5f));
     }
 
     private readonly Vector3[] swingPosed = new Vector3[6], swingAt = new Vector3[6];
@@ -384,8 +393,8 @@ public sealed partial class Plugin {
         var bodyUp = Vector3.UnitY;
         if(hips >= 0 && chest >= 0 && Read(pose, hips, out var hipsAt, out _) && Read(pose, chest, out var chestAt, out _)) bodyUp = SafeNormal(chestAt - hipsAt, Vector3.UnitY);
         var ground = Vector3.Transform(-Vector3.UnitY, toModel);
-        var (upMost, downMost, loose, gap, clear) = PenisSwingOf(actor);
-        float up = upMost * MathF.PI / 180f, low = downMost * MathF.PI / 180f, side = 35f * MathF.PI / 180f;
+        var (upMost, downMost, loose, gap, clear, sideMost, _, _) = PenisSwingOf(actor);
+        float up = upMost * MathF.PI / 180f, low = downMost * MathF.PI / 180f, side = sideMost * MathF.PI / 180f;
         dt = Math.Clamp(dt, 0.001f, 1f / 20f);
         if(!s.ChainOn) {
             for(var k = 0; k < 5; k++) { s.Dir[k] = SafeNormal(swingPosed[k + 1] - swingPosed[k], Vector3.UnitZ); s.Spin[k] = Vector3.Zero; }
@@ -641,7 +650,7 @@ public sealed partial class Plugin {
             }
     }
 
-    private string PenisSoftState() => FormattableString.Invariant($",\"pb\":[{(config.BallPhysics ? 1 : 0)},{Math.Clamp(config.BallDroop, 0f, 100f):0},{Math.Clamp(config.BallDroopMost, 0f, 120f):0},{Math.Clamp(config.BallLower, 0f, 3f):0.##}],\"pp\":{(config.PenisPhysicsOn ? 1 : 0)}") + (penisSoftSent >= 0f ? FormattableString.Invariant($",\"ps\":{MathF.Round(penisSoftSent * 20f) / 20f:0.##}") : string.Empty) + FormattableString.Invariant($",\"pd\":[{(config.PenisSoftens ? 1 : 0)},{(config.BallsShrink ? 1 : 0)},{(penisHeldSoft ? 1 : 0)},{penisHardCount},0,1,{Math.Clamp(config.PenisSwingUp, 0f, 180f):0},{Math.Clamp(config.PenisSwingDown, 0f, 180f):0},1]");
+    private string PenisSoftState() => FormattableString.Invariant($",\"pb\":[{(config.BallPhysics ? 1 : 0)},{Math.Clamp(config.BallDroop, 0f, 100f):0},{Math.Clamp(config.BallDroopMost, 0f, 120f):0},{Math.Clamp(config.BallLower, 0f, 3f):0.##}],\"pp\":{(config.PenisPhysicsOn ? 1 : 0)}") + (penisSoftSent >= 0f ? FormattableString.Invariant($",\"ps\":{MathF.Round(penisSoftSent * 20f) / 20f:0.##}") : string.Empty) + FormattableString.Invariant($",\"pd\":[{(config.PenisSoftens ? 1 : 0)},{(config.BallsShrink ? 1 : 0)},{(penisHeldSoft ? 1 : 0)},{penisHardCount},0,1,{Math.Clamp(config.PenisSwingUp, 0f, 180f):0},{Math.Clamp(config.PenisSwingDown, 0f, 180f):0},1,{Math.Clamp(config.PenisSwingSides, 0f, 180f):0},{Math.Clamp(config.PenisSoftOut, -5f, 5f):0.##},{Math.Clamp(config.PenisSoftUp, -5f, 5f):0.##}]");
 
     private static void ReceivePenisSoft(RemotePlayer remote, JsonElement d) {
         var ok = d.TryGetProperty("pd", out var p) && p.ValueKind == JsonValueKind.Array && p.GetArrayLength() >= 2 && p.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number);
@@ -656,7 +665,10 @@ public sealed partial class Plugin {
         remote.PenisSwing = null;
         if(ok && p.GetArrayLength() >= 9 && p[4].TryGetSingle(out var gap) && p[5].TryGetInt32(out var keep) && p[6].TryGetSingle(out var up) &&
            p[7].TryGetSingle(out var down) && p[8].TryGetSingle(out var loose) && float.IsFinite(gap + up + down + loose)) {
-            remote.PenisSwing = (Math.Clamp(up, 0f, 180f), Math.Clamp(down, 0f, 180f), Math.Clamp(loose, 0.1f, 2f));
+            var lean = p.GetArrayLength() >= 10 && p[9].TryGetSingle(out var l) && float.IsFinite(l) ? Math.Clamp(l, 0f, 180f) : 35f;
+            var outCm = p.GetArrayLength() >= 12 && p[10].TryGetSingle(out var o) && float.IsFinite(o) ? Math.Clamp(o, -5f, 5f) : 0f;
+            var raiseCm = p.GetArrayLength() >= 12 && p[11].TryGetSingle(out var r) && float.IsFinite(r) ? Math.Clamp(r, -5f, 5f) : 0f;
+            remote.PenisSwing = (Math.Clamp(up, 0f, 180f), Math.Clamp(down, 0f, 180f), Math.Clamp(loose, 0.1f, 2f), lean, outCm, raiseCm);
         }
     }
 }

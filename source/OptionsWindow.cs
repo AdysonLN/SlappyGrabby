@@ -628,6 +628,12 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far toward your upper body it may go, off where it'd point hard - standing or lying.");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Toward the legs##penisdown", ref config.PenisSwingDown, 0f, 180f, "%.0f\u00b0");
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far down toward your legs it may go, off where it'd point hard.");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Left / right##penisside", ref config.PenisSwingSides, 0f, 180f, "%.0f\u00b0");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far to your left or right it may go, off where it'd point hard.");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Offset out / in##penissoftout", ref config.PenisSoftOut, -5f, 5f, "%.2f cm");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Soft: moves it out from your body (+) or in (-). Ctrl+click to type.");
+                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Offset up / down##penissoftup", ref config.PenisSoftUp, -5f, 5f, "%.2f cm");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Soft: moves it up (+) or down (-). Ctrl+click to type.");
             }
             ImGui.Spacing();
             ImGui.TextDisabled("Balls:");

@@ -56,7 +56,7 @@ public sealed partial class Plugin {
 
     private sealed class RemotePlayer {
         public int CleanCount = -1;                          // (how often they cleaned themselves - a new one: cleaned here too)
-        public (float Up, float Down, float Loose)? PenisSwing;   // (soft: how far theirs swings up, down - deg - how loose; kept clear of balls and legs, by this gap - cm)
+        public (float Up, float Down, float Loose, float Side, float Out, float Raise)? PenisSwing;   // (soft: how far theirs swings up, down - deg - how loose; kept clear of balls and legs, by this gap - cm)
         public (bool On, float Droop, float Most, float Lower)? Balls;   // (their balls' physics: on, droop 0..1, most deg, lower m)
         public bool? PenisPhysicsOn;                        // (their shaft's physics on)
         public float? PenisSoftNow;                         // (how soft theirs is going, as they have it - 0 hard, 1 soft)
