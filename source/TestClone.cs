@@ -20,22 +20,29 @@ public sealed partial class Plugin {
     internal static readonly string[] TestCloneSpots = { "In front, facing you", "In front, back to you", "On your left, facing you", "On your right, facing you" };
     internal int TestCloneLying;   // 0 standing, 1 on its back, 2 on its stomach
     internal static readonly string[] TestCloneLyings = { "Standing", "On its back", "On its stomach" };
+    internal Vector3 TestCloneOffset;   // (moved: cm - its left (+X), up (+Y), forward (+Z), as it faces)
+    internal Vector3 TestCloneTurn;     // (turned: degrees - tipped forward / back (X), turned (Y), rolled (Z) - round its feet)
 
     /// <summary>(The bone update, first) the copy laid down as set: its whole model tipped over round its feet and raised
     /// off the floor by its body's thickness - head away from you. Everything else (hands, the skin, the shots) goes by
     /// this, so it's all as it's drawn.</summary>
     private unsafe void LayTestClone() {
-        if(testClone == 0 || TestCloneLying == 0 || !testCloneDrawn) return;
+        if(testClone == 0 || !testCloneDrawn) return;
+        if(TestCloneLying == 0 && TestCloneOffset == Vector3.Zero && TestCloneTurn == Vector3.Zero) return;
         var copy = (GameObjectStruct*)testClone;
         var draw = copy->DrawObject;
         if(draw == null) return;
         var pose = Pose(testClone, out var skeleton);
         if(pose == null || skeleton == null) return;
         var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, copy->Rotation);
-        var tip = Quaternion.CreateFromAxisAngle(Vector3.UnitX, TestCloneLying == 1 ? -MathF.PI / 2 : MathF.PI / 2);
-        var turn = Quaternion.Normalize(yaw * tip);
+        var tip = TestCloneLying == 0 ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.UnitX, TestCloneLying == 1 ? -MathF.PI / 2 : MathF.PI / 2);
+        const float deg = MathF.PI / 180f;
+        var own = Quaternion.CreateFromAxisAngle(Vector3.UnitY, TestCloneTurn.Y * deg) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, TestCloneTurn.X * deg) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, TestCloneTurn.Z * deg);
+        var turn = Quaternion.Normalize(yaw * own * tip);
         var size = MathF.Max(skeleton->Transform.Scale.Y, 0.3f);
-        var at = (Vector3)copy->Position + Vector3.UnitY * ((TestCloneLying == 1 ? 0.11f : 0.13f) * size);
+        var at = (Vector3)copy->Position + Vector3.UnitY * (TestCloneLying == 0 ? 0f : (TestCloneLying == 1 ? 0.11f : 0.13f) * size)
+            + Vector3.Transform(TestCloneOffset / 100f, yaw);
+        if(!float.IsFinite(at.X + at.Y + at.Z) || !float.IsFinite(turn.W)) return;
         draw->Object.Position = at;
         draw->Object.Rotation = turn;
         skeleton->Transform.Position = at;

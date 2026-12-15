@@ -502,6 +502,14 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(Width);
             if(ImGui.SliderFloat("How far (m)##testclone", ref plugin.TestCloneDistance, 0.2f, 3f, "%.2f")) plugin.PlaceTestClone();
             if(plugin.testClone != 0) {
+                // (moved and turned on top of where it's put - drag, or Ctrl+click to type)
+                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcx", ref plugin.TestCloneOffset.X, 0.1f, 0f, 0f, "left %.1f cm"); ImGui.SameLine();
+                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcy", ref plugin.TestCloneOffset.Y, 0.1f, 0f, 0f, "up %.1f cm"); ImGui.SameLine();
+                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("Move##tcz", ref plugin.TestCloneOffset.Z, 0.1f, 0f, 0f, "fwd %.1f cm");
+                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcrx", ref plugin.TestCloneTurn.X, 0.2f, -180f, 180f, "tip %.1f\u00b0"); ImGui.SameLine();
+                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcry", ref plugin.TestCloneTurn.Y, 0.2f, -180f, 180f, "turn %.1f\u00b0"); ImGui.SameLine();
+                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("Rotate##tcrz", ref plugin.TestCloneTurn.Z, 0.2f, -180f, 180f, "roll %.1f\u00b0");
+                if(ImGui.Button("Reset move / rotate##testclone")) { plugin.TestCloneOffset = Vector3.Zero; plugin.TestCloneTurn = Vector3.Zero; }
                 if(!plugin.fightDummyOn) { if(ImGui.Button("Fight the copy##testclone")) plugin.FightDummyStart(); }
                 else if(ImGui.Button("Stop the fight##testclone")) plugin.FightCommand("leave");
                 ImGui.SameLine();
