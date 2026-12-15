@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
@@ -12,7 +14,9 @@ namespace GrabbySlappy;
 // same shaft: from the other side, the shaft bent into the first one's.
 public sealed partial class Plugin {
     internal const int DpsTits = 5;
-    private static readonly DpsHole DpsTitsSpot = new() { Set = true, At = TitsData.SpotAt, Way = TitsData.SpotWay };
+    // (the point between the spot and the inside one almost at the inside one: the shaft only bunches up past that - 30 cm and
+    // more up the cleavage, never reached - so the tip goes on out the top as it is)
+    private static readonly DpsHole DpsTitsSpot = new() { Set = true, At = TitsData.SpotAt, Way = TitsData.SpotWay, MidAlong = 0.95f };
 
     // (bobs a minute at 100% DPS speed; how far up the shaft the cleavage's bottom goes - from, to, of its length;
     // s to ease in and out, knelt: longer; the breasts' own push with each stroke, degrees)
@@ -258,6 +262,8 @@ public sealed partial class Plugin {
 
     /// <summary>A slight bob of the torso with each stroke: the lower and upper back tipped forward and back about the
     /// body's left-right line - the neck and head going with it, as part of the body.</summary>
+    private readonly Dictionary<int, hkQsTransformf> titsBefore = new();
+
     private unsafe string TitsTorsoBob(nint actor, float w, float phase) {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return "no pose";
@@ -265,6 +271,14 @@ public sealed partial class Plugin {
         int a = BoneIndex(body, pose, "j_sebo_a"), b = BoneIndex(body, pose, "j_sebo_b");
         if(!Read(pose, a, out var aAt, out _)) return "no j_sebo_a";
         titsTouched.Clear();
+        // (as the bones are before the bob: the face and hair hang off the head as skeletons of their own, and are moved
+        // after it by how far the head went)
+        titsBefore.Clear();
+        var bones = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
+        for(var i = 0; i < bones && i < 4096; i++) {
+            var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone != null) titsBefore[i] = *bone;
+        }
         // (the body's left-right line: model X, as the lower back has it turned)
         if(!Read(pose, BoneIndex(body, pose, "j_sako_l"), out var shoulderL, out _) || !Read(pose, BoneIndex(body, pose, "j_sako_r"), out var shoulderR, out _)) return "no shoulders";
         var across = SafeNormal(shoulderL - shoulderR, Vector3.UnitX);
@@ -274,6 +288,7 @@ public sealed partial class Plugin {
         if(Read(pose, b, out var bAt, out _)) RotateSubtree(body, pose, b, bAt, Quaternion.CreateFromAxisAngle(across, s * TitsTorsoHigh), titsTouched);
         var neck = BoneIndex(body, pose, "j_kubi");
         if(Read(pose, neck, out var neckAt, out _)) RotateSubtree(body, pose, neck, neckAt, Quaternion.CreateFromAxisAngle(across, s * TitsNod), titsTouched);
+        MoveHungSkeletons(actor, pose, titsBefore);
         return FormattableString.Invariant($"{s * 180f / MathF.PI:0.00}x(low {TitsTorsoLow}, high {TitsTorsoHigh}, nod {TitsNod}) deg, axis {across.X:0.00}/{across.Y:0.00}/{across.Z:0.00}");
     }
 
@@ -346,9 +361,10 @@ public sealed partial class Plugin {
             var stroke = way * (run.Reach * -MathF.Cos(run.Phase + 0.5f));
             var spring = SpringFor(BodyFor(me), zone);
             spring.Held = true;
-            var local = ToModel(stroke, t);
+            // (the grab gives a breast only so much of a pull - about 0.43 of what's asked: asked for more, so it really goes)
+            var local = ToModel(stroke, t) * 2.3f;
             local.X += side == 0 ? -0.012f : 0.012f;   // (model X: the body's left - each pressed in toward the other)
-            var (offset, turn) = GrabRules.GrabTargets(spring.Zone, local, t.Outward, t.SpinAxis, t.Size, Strength * MathF.Max(config.PullLimit, 1f), t.Lever);
+            var (offset, turn) = GrabRules.GrabTargets(spring.Zone, local, t.Outward, t.SpinAxis, t.Size, Strength * MathF.Max(config.PullLimit, 3f), t.Lever);
             spring.OffsetTarget = offset;
             spring.TurnTarget = turn;
             spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
