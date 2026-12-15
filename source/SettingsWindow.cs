@@ -437,7 +437,7 @@ public sealed partial class Plugin {
             return changed;
         }
 
-        /// <summary>The compact header: the name, the plugin's on/off switch, the round buttons, Discord / Ko-Fi split across.</summary>
+        /// <summary>The compact header: the name, the plugin's on/off switch, the round buttons, Discord over Ko-Fi.</summary>
         private bool CompactHeader(float layout) {
             var config = plugin.config;
             var changed = false;
@@ -448,7 +448,7 @@ public sealed partial class Plugin {
             changed |= OnOffSwitch(top + new Vector2(2 * Scale, (height - 20 * Scale) / 2));
             // (the round buttons and the split link at the right)
             var round = 24 * Scale;
-            var linkWidth = 64 * Scale;
+            var linkWidth = MathF.Max(ImGui.CalcTextSize("Discord").X, ImGui.CalcTextSize("Ko-Fi").X) + 22 * Scale;   // (as wide as the big header's)
             var count = plugin.IsDev() ? 4 : 3;
             ImGui.SetCursorScreenPos(new Vector2(top.X + layout - linkWidth - count * (round + 5 * Scale), top.Y + (height - round) / 2));
             if(plugin.IsDev()) {
@@ -464,38 +464,14 @@ public sealed partial class Plugin {
             ImGui.SameLine(0, 5 * Scale);
             if(RoundIcon("settings", FontAwesomeIcon.Cog, round)) plugin.optionsWindow.Toggle();
             Tip("Settings");
-            DiagonalLinks(new Vector2(top.X + layout - linkWidth, top.Y), new Vector2(linkWidth, height));
+            // (Discord over Ko-Fi, split across - as the big header's, smaller)
+            ImGui.SetCursorScreenPos(new Vector2(top.X + layout - linkWidth, top.Y));
+            SplitLinks(linkWidth, height, 0.72f);
             var lineY = top.Y + height + 6 * Scale;
             draw.AddRectFilledMultiColor(new Vector2(top.X, lineY), new Vector2(top.X + layout, lineY + 2 * Scale),
                 ImGui.GetColorU32(Coral), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Coral));
             ImGui.SetCursorScreenPos(new Vector2(top.X, lineY + 8 * Scale));
             return changed;
-        }
-
-        /// <summary>Discord and Ko-Fi in one box split corner to corner - still two buttons.</summary>
-        private static void DiagonalLinks(Vector2 at, Vector2 size) {
-            var draw = ImGui.GetWindowDrawList();
-            var mouse = ImGui.GetMousePos();
-            var inside = mouse.X >= at.X && mouse.Y >= at.Y && mouse.X <= at.X + size.X && mouse.Y <= at.Y + size.Y;
-            // (which half the mouse is over: above the line from bottom left to top right - Discord)
-            var local = (mouse - at) / size;
-            var overDiscord = inside && local.X + local.Y < 1f;
-            var overKofi = inside && !overDiscord;
-            var bl = at + new Vector2(0, size.Y);
-            var tr = at + new Vector2(size.X, 0);
-            var br = at + size;
-            var discord = overDiscord ? DiscordBlue * new Vector4(1.15f, 1.15f, 1.15f, 1f) : DiscordBlue;
-            var kofi = overKofi ? KofiOrange * new Vector4(1.15f, 1.15f, 1.15f, 1f) : KofiOrange;
-            draw.AddTriangleFilled(at, tr, bl, ImGui.GetColorU32(discord));
-            draw.AddTriangleFilled(tr, br, bl, ImGui.GetColorU32(kofi));
-            var small = ImGui.GetFontSize() * 0.75f;
-            draw.AddText(ImGui.GetFont(), small, at + new Vector2(3 * Scale, 1 * Scale), ImGui.GetColorU32(White), "Discord");
-            var kofiSize = ImGui.CalcTextSize("Ko-Fi") * 0.75f;
-            draw.AddText(ImGui.GetFont(), small, br - kofiSize - new Vector2(3 * Scale, 1 * Scale), ImGui.GetColorU32(White), "Ko-Fi");
-            ImGui.SetCursorScreenPos(at);
-            if(ImGui.InvisibleButton("##diaglinks", size)) Dalamud.Utility.Util.OpenLink(overDiscord ? DiscordInvite : KofiLink);
-            if(overDiscord) ImGui.SetTooltip("Join the Discord (opens in your browser)");
-            else if(overKofi) ImGui.SetTooltip(KofiTip);
         }
 
         /// <summary>A compact row's card: its colour, its title - the chevron at the right unfolds it. Returns where its
@@ -1019,7 +995,7 @@ public sealed partial class Plugin {
         internal static readonly Vector4 KofiOrange = new(1f, 0.506f, 0.247f, 1f);
 
         /// <summary>Discord (the top half, blue) over Ko-Fi (the bottom half, orange) - one button split across.</summary>
-        internal static void SplitLinks(float width, float height) {
+        internal static void SplitLinks(float width, float height, float textScale = 0.9f) {
             var at = ImGui.GetCursorScreenPos();
             var half = new Vector2(width, height / 2);
             var draw = ImGui.GetWindowDrawList();
@@ -1034,8 +1010,8 @@ public sealed partial class Plugin {
                 if(ImGui.InvisibleButton("##link" + id, half)) Dalamud.Utility.Util.OpenLink(link);
                 var hovered = ImGui.IsItemHovered();
                 draw.AddRectFilled(corner, corner + half, ImGui.GetColorU32(hovered ? colour * new Vector4(1.15f, 1.15f, 1.15f, 1f) : colour), rounding, corners);
-                var size = ImGui.CalcTextSize(text) * 0.9f;
-                draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.9f, corner + (half - size) / 2, ImGui.GetColorU32(White), text);
+                var size = ImGui.CalcTextSize(text) * textScale;
+                draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * textScale, corner + (half - size) / 2, ImGui.GetColorU32(White), text);
                 if(hovered) ImGui.SetTooltip(tip);
             }
         }
