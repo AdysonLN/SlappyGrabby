@@ -1694,6 +1694,7 @@ public sealed partial class Plugin {
 
     // ---- the upper body turned toward what the hands hold, off to the side or round behind (each one's own: eased)
     private readonly Dictionary<nint, float> handsTwist = new();   // (radians, + to the left)
+    private readonly Dictionary<nint, float> twistLook = new();    // (how much of the turn the neck gives back: someone targeted - 0 to 1)
     private readonly Dictionary<nint, Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>> twistWritten = new();
     private static readonly string[] TwistJoints = { "j_sebo_a", "j_sebo_b", "j_sebo_c" };
     private static readonly float[] TwistShare = { 0.3f, 0.35f, 0.35f };
@@ -1758,6 +1759,21 @@ public sealed partial class Plugin {
             if(joint < 0 || !Read(pose, joint, out var pivot, out _)) continue;
             var turn = Quaternion.CreateFromAxisAngle(up, now * TwistShare[j]);
             if(float.IsFinite(turn.W)) RotateSubtree(body, pose, joint, pivot, turn, twistTouched);
+        }
+        // (someone targeted: the game has the head turned to them already - the back's turn on top of that took it past
+        // them, looking off to the side. The neck gives the turn back then, eased: the head stays on the one targeted)
+        {
+            var chara = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
+            var targeting = (ulong)chara->TargetId is not (0 or 0xE0000000UL);
+            var look = twistLook.TryGetValue(actor, out var lookWas) ? lookWas : 0f;
+            look = Math.Clamp(look + (targeting ? 1f : -1f) * Math.Clamp(dt, 0f, 0.1f) * 4f, 0f, 1f);
+            if(twistLook.Count > 64) twistLook.Clear();
+            if(look > 0f) twistLook[actor] = look; else twistLook.Remove(actor);
+            var neck = BoneIndex(body, pose, "j_kubi");
+            if(look > 0f && neck >= 0 && Read(pose, neck, out var neckAt, out _)) {
+                var back = Quaternion.CreateFromAxisAngle(up, -now * SmoothStep(look));
+                if(float.IsFinite(back.W)) RotateSubtree(body, pose, neck, neckAt, back, twistTouched);
+            }
         }
         // (the face's, hair's, ears' skeletons hung on the head moved with it - else the head stayed facing ahead)
         MoveHungSkeletons(actor, pose, bases);
