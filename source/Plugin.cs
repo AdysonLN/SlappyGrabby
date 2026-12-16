@@ -304,7 +304,6 @@ public sealed class Settings : IPluginConfiguration {
     // how far from the camera each kind is still heard (m) - yours alone, never sent
     public float PlapFar = 16f, MoanFar = 13f, MouthFar = 10f, SndStrokeFar = 8f, SndTitsFar = 5f, SndSquelchFar = 3f, SndThrobFar = 10f;
     public float SndStrokeVolume = 0.1f, SndTitsVolume = 0.1f, SndSquelchVolume = 0.3f, SndThrobVolume = 0.8f, SndHeartVolume = 1f;
-    public Dictionary<string, SoundDemoSet>? SoundDemo = new();   // (/slappy sound demo) each demo sound's settings - off till ticked
     public Dictionary<string, float> WindowZooms = new();   // per window: how much bigger it was made (ZoomWindow.cs)
     public float LastWindowZoom = 1f;           // the size last picked for any window: what windows not sized yet open at
     public bool DpsDefaults3;                   // (the pussy's and butthole's defaults moved on once)
@@ -347,6 +346,7 @@ public sealed class Settings : IPluginConfiguration {
     public float OralBobFrom = 0.15f;           // ...from this much of the shaft in (share of its length)...
     public float OralBobTo = 0.6f;              // ...to this much
     public bool TitsMirror;                       // DPS between the breasts: one goes up as the other goes down
+    public bool TitsCrouch = true;                // ...and, yours: you go down to the shaft as it starts (the crouch - its key and the wheel from there)
     public float TitsMove = 0.5f;                 // DPS between the breasts: how far the breasts go up and down it (0-2: of what's usual)...
     public float TitsBob = 0.25f;                 // ...how much the torso bobs with them (0-3)...
     public float TitsDepth = 0f;                // ...and how much deeper in between them it sits (m, -0.1 to 0.04: less, out in front)
@@ -902,8 +902,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(leashPickWindow);
         introWindow = new IntroWindow(this);
         windows.AddWindow(introWindow);
-        soundDemoWindow = new SoundDemoWindow(this);
-        windows.AddWindow(soundDemoWindow);
         // Dalamud hides plugin drawing in GPose by default - and the grab / slap overlay is drawing, so keep it on there
         Interface.UiBuilder.DisableGposeUiHide = true;
         Interface.UiBuilder.DisableCutsceneUiHide = true;   // and in cutscenes
@@ -974,7 +972,6 @@ public sealed partial class Plugin : IDalamudPlugin {
                         if(MeHasPenis) receiverShootAt = clock.Elapsed.TotalSeconds + ReceiverBuild;   // (shooting as it hits)
                     }
                 }
-                else if(arg.Equals("sound demo", StringComparison.OrdinalIgnoreCase) || arg.Equals("sounddemo", StringComparison.OrdinalIgnoreCase)) soundDemoWindow.Toggle();
                 else if(arg.Equals("clean", StringComparison.OrdinalIgnoreCase) || arg.Equals("clean all", StringComparison.OrdinalIgnoreCase)) {
                     CleanUpCum();
                     Chat.Print("[Slappy & Grabby] all cleaned up");
@@ -1223,6 +1220,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("kiss", UpdateKiss);
         Step("hug", UpdateHug);
         Step("crouch", UpdateCrouch);
+        Step("tits crouch", UpdateTitsCrouch);
         Step("command keys", UpdateCommandKeys);
         Step("touch", UpdateTouchRefused);
         Step("hold hands key", UpdateHoldHandsKey);

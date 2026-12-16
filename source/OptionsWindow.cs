@@ -456,6 +456,8 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far your breasts go up and down it (right-click: 50%)");
                 changed |= ImGui.Checkbox("Mirror tits##titsmirror", ref config.TitsMirror);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("One goes up as the other goes down.");
+                changed |= ImGui.Checkbox("Crouch to the shaft##titscrouch", ref config.TitsCrouch);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("As it starts you go down so your chest is at the shaft.\nHold the crouch key and scroll to adjust.");
                 ImGui.SetNextItemWidth(160 * Scale);
                 var titsBob = Math.Clamp(config.TitsBob, 0f, 3f) * 100f;
                 if(ImGui.SliderFloat("Body bob##titsbob", ref titsBob, 0f, 300f, "%.0f%%")) { config.TitsBob = Math.Clamp(titsBob / 100f, 0f, 3f); changed = true; }

@@ -48,6 +48,76 @@ public sealed partial class Plugin {
     private string? titsPullLogged;   // (the hands' pull last set, for the log - UpdateTitsHands)
     private DateTime titsLogged;
 
+    // ---------------------------------------------------------------- down to the shaft (UI)
+
+    // (yours, as it starts: crouched so the cleavage is at the shaft - by the crouch itself (Crouch.cs): pairs see it as
+    // any crouch, and the crouch key and the wheel take it from there. Stood up again when it's over)
+    private nint titsCrouchFrom;
+    private bool titsCrouchSet, titsCrouchDone;
+    private double titsCrouchSince;
+
+    /// <summary>(Every frame, UI) the shaft between your breasts: once, as it starts - stood up, not down by hand already -
+    /// down to it.</summary>
+    private void UpdateTitsCrouch() {
+        var me = SelfActor()?.Address ?? 0;
+        nint from = 0;
+        if(me != 0 && config.Enabled && !Client.IsGPosing && !SelfLalafell)
+            foreach(var d in dpsNow) if(d.Which == DpsTits && d.On == me && d.From != me) { from = d.From; break; }
+        if(from == 0) {
+            // (over: up again - if it was this that took you down)
+            if(titsCrouchFrom != 0 && titsCrouchSet && crouchLevel > 0f) crouchLevel = 0f;
+            titsCrouchFrom = 0;
+            titsCrouchSet = false;
+            return;
+        }
+        var now = clock.Elapsed.TotalSeconds;
+        if(titsCrouchFrom != from) { titsCrouchFrom = from; titsCrouchSet = false; titsCrouchDone = false; titsCrouchSince = now; }
+        if(titsCrouchDone) return;
+        // (off; down already - by hand, sat: as you are; the shaft not measured within a few seconds: left)
+        if(!config.TitsCrouch || crouchLevel > 0.001f || Seated(me) || now - titsCrouchSince > 4) { titsCrouchDone = true; return; }
+        if(TitsCrouchLevel(from, me) is not { } level) return;
+        titsCrouchDone = true;
+        if(level > 0.02f) {
+            crouchLevel = Math.Clamp(level, 0f, 1f);
+            titsCrouchSet = true;
+            if(LoggingOn) Log.Warning(FormattableString.Invariant($"[tits] crouched to the shaft: level {level:0.00}"));
+        }
+    }
+
+    /// <summary>How far down (the crouch's own level) puts the cleavage where the shaft's stroke has its middle: knees
+    /// bent for a little, on the knees for more, sat back toward the heels for the most. Null: not measured yet.</summary>
+    private unsafe float? TitsCrouchLevel(nint from, nint on) {
+        if(!dpsShaftMetres.TryGetValue(from, out var length) || !(length > 0.01f) || !float.IsFinite(length)) return null;
+        var pose = Pose(from, out _);
+        if(pose == null || pose->ModelInSync == 0 || !Root(from, out var rootAt, out var rootTurn, out var rootScale)) return null;
+        if(!DpsChain(from, out var chain) || chain.Length == 0 || !PeekModel(pose, chain[0], out var bone)) return null;
+        var baseAt = rootAt + Vector3.Transform(ToVector(ShaftStart(HandBody(from), chain[0], bone).Translation) * rootScale, rootTurn);
+        if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) return null;
+        var along = SafeNormal(way, Vector3.UnitY);
+        var down = spot.Y - (baseAt.Y + along.Y * length * 0.5f * (TitsFrom + TitsTo));
+        if(!float.IsFinite(down)) return null;
+        if(down < 0.03f) return 0f;   // (level with it, or under it: nothing to go down for)
+        var mine = Pose(on, out _);
+        if(mine == null || mine->ModelInSync == 0 || mine->Skeleton == null || !Root(on, out _, out _, out var myScale)) return null;
+        var body = HandBody(on);
+        var count = Math.Min(Math.Min(mine->Skeleton->Bones.Length, mine->ModelPose.Length), Math.Min(mine->LocalPose.Length, mine->Skeleton->ReferencePose.Length));
+        var unit = KissUnit(body, mine, count);
+        if(unit <= 0f) return null;
+        // (the knees bent: down by up to 0.28 of the body's size - the crouch's first notches)
+        var size = unit * myScale.Y;
+        var bent = 0.28f * size;
+        if(down <= bent) return 0.4f * down / bent;
+        if(!Read(mine, BoneIndex(body, mine, "j_asi_a_l"), out var hip, out _) || !Read(mine, BoneIndex(body, mine, "j_asi_b_l"), out var knee, out _)) return 0.4f;
+        // (on the knees, upright: the hips a thigh above them - sat back from there, the thighs tipping: lower)
+        var thigh = Vector3.Distance(hip, knee) * myScale.Y;
+        var upright = hip.Y * myScale.Y - KissKneeUp * size - thigh;
+        if(!(thigh > 0.05f) || upright <= bent) return 0.4f;
+        if(down < upright) return down - bent < upright - down ? 0.4f : 0.41f;   // (between the two: the nearer)
+        const float most = 68f * MathF.PI / 180f;
+        var sit = MathF.Acos(Math.Clamp(1f - (down - upright) / thigh, MathF.Cos(most), 1f));
+        return 0.41f + 0.59f * sit / most;
+    }
+
     /// <summary>(Render, with the kisses' leans - before the shafts are bent: they bend to where the cleavage's gone.)</summary>
     private void ApplyTits() {
         titsBent.Clear();
