@@ -297,6 +297,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool TogetherOpen = true, FunOpen = true;   // the main window's Together / Fun cards: unfolded (all folded: the compact window)
     public bool CompactBottom;                  // the compact DPS row's TOP / BOT: theirs into yours (bot) - or yours into theirs          // the main window's DPS section: unfolded (kept as last left)
     public bool SndStrokeOn = true, SndTitsOn = true, SndSquelchOn = true, SndThrobOn = true, SndHeartOn = true;   // (DPS settings, Sounds)
+    // how far from the camera each kind is still heard (m) - yours alone, never sent
+    public float PlapFar = 12f, MoanFar = 10f, MouthFar = 5f, SndStrokeFar = 4f, SndTitsFar = 4f, SndSquelchFar = 4f, SndThrobFar = 4f;
     public float SndStrokeVolume = 0.1f, SndTitsVolume = 0.1f, SndSquelchVolume = 0.5f, SndThrobVolume = 0.5f, SndHeartVolume = 0.6f;
     public Dictionary<string, SoundDemoSet>? SoundDemo = new();   // (/slappy sound demo) each demo sound's settings - off till ticked
     public Dictionary<string, float> WindowZooms = new();   // per window: how much bigger it was made (ZoomWindow.cs)

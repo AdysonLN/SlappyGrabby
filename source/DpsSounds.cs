@@ -33,25 +33,28 @@ public sealed partial class Plugin {
     private void DpsSoundEvent(DemoWhen when, int where, Vector3? at, float loud, int way, (nint On, int Which)? hole) {
         var now = clock.Elapsed.TotalSeconds;
         var stroke = when is DemoWhen.PushIn or DemoWhen.PullBack;
-        if(stroke && where == DemoHands && config.SndStrokeOn) DpsSoundPlay(DpsStrokeSound, at, config.SndStrokeVolume * loud, way);
-        if(stroke && where == DemoTits && config.SndTitsOn) DpsSoundPlay(DpsStrokeSound, at, config.SndTitsVolume * loud, way);
+        if(stroke && where == DemoHands && config.SndStrokeOn) DpsSoundPlay(DpsStrokeSound, at, config.SndStrokeVolume * loud, way, mainConfig.SndStrokeFar);
+        if(stroke && where == DemoTits && config.SndTitsOn) DpsSoundPlay(DpsStrokeSound, at, config.SndTitsVolume * loud, way, mainConfig.SndTitsFar);
         if(when == DemoWhen.PullBack && where == DemoHoles && hole is { } h) {
             // (wetter: more often, and louder)
             var wet = HoleWetness(h, now, WetPerStroke);
             if(config.SndSquelchOn && random.NextSingle() < 0.35f + 0.65f * wet)
-                DpsSoundPlay(DpsSquelchSound, at, config.SndSquelchVolume * loud * (0.45f + 0.55f * wet), 0);
+                DpsSoundPlay(DpsSquelchSound, at, config.SndSquelchVolume * loud * (0.45f + 0.55f * wet), 0, mainConfig.SndSquelchFar);
         }
         if(when == DemoWhen.ClimaxThrob) {
             if(where == DemoHoles && hole is { } filled) HoleWetness(filled, now, WetPerThrob);
-            if(config.SndThrobOn) DpsSoundPlay(DpsThrobSound, at, config.SndThrobVolume * loud, 0);
+            if(config.SndThrobOn) DpsSoundPlay(DpsThrobSound, at, config.SndThrobVolume * loud, 0, mainConfig.SndThrobFar);
         }
-        if(when == DemoWhen.Heartbeat && config.SndHeartOn) DpsSoundPlay(DpsHeartSound, null, config.SndHeartVolume * loud, 0);
+        if(when == DemoWhen.Heartbeat && config.SndHeartOn) DpsSoundPlay(DpsHeartSound, null, config.SndHeartVolume * loud, 0, 30f);
     }
 
-    private void DpsSoundPlay(DemoSound sound, Vector3? at, float volume, int way) {
+    private void DpsSoundPlay(DemoSound sound, Vector3? at, float volume, int way, float far) {
         if(volume <= 0.001f || DemoTake(sound, DpsSoundPick, 0.5f, way) is not { } clip) return;
-        demoQueue.Enqueue((clip, at, Math.Clamp(volume, 0f, 2f), sound.Far, config.RoomEcho));
+        demoQueue.Enqueue((clip, at, Math.Clamp(volume, 0f, 2f), HeardWithin(far, DpsSoundFar), config.RoomEcho));
     }
+
+    /// <summary>A "heard within" distance as set - something wrong with it: as it comes.</summary>
+    private static float HeardWithin(float set, float otherwise) => float.IsFinite(set) && set >= 0.5f ? MathF.Min(set, 40f) : otherwise;
 
     /// <summary>(DPS settings, Sounds) each one on or off, and how loud.</summary>
     internal bool DpsSoundSettings(Settings config, float scale) {
@@ -72,6 +75,24 @@ public sealed partial class Plugin {
         Row("Wet holes", "sndsquelch", ref config.SndSquelchOn, ref config.SndSquelchVolume, "Squelches pulling back in a hole - more and louder the wetter it gets.\nHeard close up.");
         Row("Throbs", "sndthrob", ref config.SndThrobOn, ref config.SndThrobVolume, "Each throb while coming in a hole, between breasts, in a hand or a mouth.\nHeard close up.");
         Row("Heartbeat", "sndheart", ref config.SndHeartOn, ref config.SndHeartVolume, "Your heartbeat through a climax you start - only you hear it.");
+        // (how far off each is heard - yours alone, whoever's settings are shown above)
+        ImGui.Spacing();
+        ImGui.TextDisabled("Heard within (from the camera - just for you):");
+        var mine = mainConfig;
+        void Far(string label, string id, ref float far, float otherwise) {
+            ImGui.SetNextItemWidth(140 * scale);
+            var metres = HeardWithin(far, otherwise);
+            if(ImGui.SliderFloat($"{label}##{id}far", ref metres, 0.5f, 40f, "%.1f m")) { far = metres; changed = true; }
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { far = otherwise; changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Full loudness up to a quarter of this, fading out to it. Right-click: {otherwise:0} m.");
+        }
+        Far("Impacts", "plap", ref mine.PlapFar, 12f);
+        Far("Moans", "moan", ref mine.MoanFar, 10f);
+        Far("Sucks, gags, licks", "mouth", ref mine.MouthFar, 5f);
+        Far("Stroking", "sndstroke", ref mine.SndStrokeFar, 4f);
+        Far("Titjob", "sndtits", ref mine.SndTitsFar, 4f);
+        Far("Wet holes", "sndsquelch", ref mine.SndSquelchFar, 4f);
+        Far("Throbs", "sndthrob", ref mine.SndThrobFar, 4f);
         return changed;
     }
 }

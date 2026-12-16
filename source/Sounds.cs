@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // UI thread.
 public sealed partial class Plugin {
     private readonly Dictionary<string, float[]> soundClips = new();
-    private readonly ConcurrentQueue<(string Name, Vector3? At, float Volume, float Offset, bool Fx, bool Voice)> soundQueue = new();
+    private readonly ConcurrentQueue<(string Name, Vector3? At, float Volume, float Offset, bool Fx, bool Voice, float? Far)> soundQueue = new();
     private IWavePlayer? soundOut;
     private volatile bool soundOutStopped;     // (the device changed or went away: opened again on the next sound)
     private string soundDeviceId = string.Empty;          // (the device our sounds go to now - none: the plain output)
@@ -59,9 +59,9 @@ public sealed partial class Plugin {
     /// <paramref name="offset"/> seconds into it.
     /// <paramref name="voice"/>: as loud as the game's voices are set (the moans) - anything else, its sound effects.
     /// <paramref name="dps"/>: a DPS sound whatever its name says (the licks: kisses' wet ones).</summary>
-    private void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false, bool dps = false) {
+    private void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false, bool dps = false, float? far = null) {
         if(soundBroken || !(dps ? config.SoundDps : SoundKindOn(name))) return;
-        soundQueue.Enqueue((name, at, volume, offset, fx, voice));
+        soundQueue.Enqueue((name, at, volume, offset, fx, voice, far));
     }
 
     /// <summary>Its kind turned on (Settings, Sound): by the sound's name - slaps, the leash's chains / clips / plugs,
@@ -104,7 +104,7 @@ public sealed partial class Plugin {
         SoundDeviceWatch();
         UpdateSoundHush();
         while(soundQueue.TryDequeue(out var s)) {
-            try { StartSound(s.Name, s.At, s.Volume, s.Offset, s.Fx, s.Voice); }
+            try { StartSound(s.Name, s.At, s.Volume, s.Offset, s.Fx, s.Voice, s.Far); }
             catch(Exception ex) { soundBroken = true; Log.Error(ex, "Sound playback failed - sounds are off till the plugin's reloaded."); }
         }
         while(demoQueue.TryDequeue(out var d)) {
@@ -114,11 +114,11 @@ public sealed partial class Plugin {
         }
     }
 
-    private void StartSound(string name, Vector3? at, float volume, float offset, bool fx, bool voice) {
+    private void StartSound(string name, Vector3? at, float volume, float offset, bool fx, bool voice, float? far = null) {
         if(voice ? soundHush.Voice : soundHush.Se) return;   // (tabbed out, and the game's quiet there too: not played at all)
         var clip = SoundClip(name);
         if(clip == null) return;
-        StartClip(clip, at, volume, offset, fx, voice, null);
+        StartClip(clip, at, volume, offset, fx, voice, far);
     }
 
     /// <summary>A clip played: <paramref name="far"/> - heard up to this far from the camera (null: as set, Sound).</summary>
