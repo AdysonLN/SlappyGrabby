@@ -436,7 +436,9 @@ public sealed partial class Plugin {
             for(var k = 0; k < 5; k++) {
                 turn = Quaternion.Normalize(s.Bend[k] * turn);
                 var end = at + Vector3.Transform(swingPosed[k + 1] - swingPosed[k], turn);
-                for(var o = ownObstacles; o < softObstacles.Count; o++) {
+                // (its own body: from its third joint on - nearer its base it's in it as it is)
+                var upTo = k < 2 ? Math.Min(softObstacles.Count, collideOwnFrom) : softObstacles.Count;
+                for(var o = ownObstacles; o < upTo; o++) {
                     var (a, b, r, r2) = softObstacles[o];
                     var ab = b - a;
                     var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(end - a, ab) / ab.LengthSquared(), 0f, 1f);

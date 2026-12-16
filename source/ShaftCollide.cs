@@ -82,7 +82,8 @@ public sealed partial class Plugin {
         for(var i = 0; i < near.Count; i++) shafted[i] = PenisShown(near[i].Who) == true;
         for(var i = 0; i < near.Count; i++) {
             var wanted = collideShown;
-            for(var o = 0; o < near.Count && !wanted; o++) wanted = o != i && shafted[o] && Vector3.Distance(near[o].At, near[i].At) < 2.4f;
+            // (its own, too, while its shaft's by someone: bent off them, it's kept out of the body it's on)
+            for(var o = 0; o < near.Count && !wanted; o++) wanted = o != i && (shafted[o] || shafted[i]) && Vector3.Distance(near[o].At, near[i].At) < 2.4f;
             try { CollideShapeOf(near[i].Who, wanted); } catch(Exception ex) { if(LoggingOn) Log.Warning($"[collide] {ex.Message}"); }
         }
         if(collideShapes.Count > list.Length) foreach(var key in collideShapes.Keys) if(Array.IndexOf(list, key) < 0) collideShapes.TryRemove(key, out _);
@@ -293,7 +294,9 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, a shaft's swing) what of the others is right by this shaft as it lay last (its joints,
     /// this one's own model space) - added to what its swing keeps out of.</summary>
     private void CollideObstacles(nint actor, Vector3 rootAt, Quaternion toModel, float size, Vector3[] chain) {
+        collideOwnFrom = int.MaxValue;
         if(!config.PenisCollides) return;
+        var before = softObstacles.Count;
         var bodies = collideBodies;
         var toWorld = Quaternion.Inverse(toModel);
         var baseWorld = rootAt + Vector3.Transform(chain[0] * size, toWorld);
@@ -336,7 +339,33 @@ public sealed partial class Plugin {
                 if(softObstacles.Count < 384) softObstacles.Add((ma, mb, ra * grow, rb * grow));
             }
         }
+        // (bent off someone: not into the body it's on - its own skin by where it lay, but for what it's in as the
+        // animation has it, straight: round its base, and wherever it's posed against itself)
+        if(softObstacles.Count == before || !collideShapes.TryGetValue(actor, out var own)) return;
+        collideOwnFrom = softObstacles.Count;
+        var across = own.ShaftR > 0.002f ? own.ShaftR : ShaftRadius;
+        float OffChain(Vector3 p, Vector3[] joints) {
+            var least = float.MaxValue;
+            for(var k = 0; k < 5; k++) {
+                Vector3 a = joints[k], ab = joints[k + 1] - a;
+                var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(p - a, ab) / ab.LengthSquared(), 0f, 1f);
+                least = MathF.Min(least, Vector3.DistanceSquared(p, a + ab * t));
+            }
+            return least;
+        }
+        var ownCount = Math.Min(own.BallCount, own.Balls.Length);
+        for(var i = 0; i < ownCount && softObstacles.Count < 448; i++) {
+            var ball = own.Balls[i];
+            var at = new Vector3(ball.X, ball.Y, ball.Z);
+            var reach = by / size + ball.W;
+            if(OffChain(at, chain) > reach * reach) continue;
+            var clear = ball.W + across + 0.004f;
+            if(OffChain(at, swingPosed) < clear * clear) continue;
+            softObstacles.Add((at, at, ball.W, ball.W));
+        }
     }
+
+    private int collideOwnFrom = int.MaxValue;   // (from here on in what a swing's kept off: its own body's skin)
 }
 
 public sealed partial class Plugin {
@@ -378,7 +407,7 @@ public sealed partial class Plugin {
         var bentTip = swingPosed[0];
         for(var k = 0; k < 5; k++) bentTip += Vector3.Transform(swingPosed[k + 1] - swingPosed[k], s.BendNow[k]);
         log.Append("f=").Append(renderFrame).Append(" who=").Append(((long)actor & 0xFFFF).ToString("X4")).Append(" dt=").Append(LogN(dt)).Append(" soft=").Append(LogN(eased)).Append(" phys=").Append(physics ? 1 : 0)
-           .Append(" | own=").Append(own).Append(" others=").Append(others)
+           .Append(" | own=").Append(own).Append(" others=").Append(others).Append(" body=").Append(collideOwnFrom == int.MaxValue ? 0 : softObstacles.Count - collideOwnFrom)
            .Append(" | pass=").Append(passes).Append(" first=").Append(first).Append('/').Append(LogN(firstDeep)).Append(" last=").Append(last).Append(" left=").Append(LogN(left)).Append(" lim=").Append(clamps)
            .Append(" | base=").Append(LogV(swingPosed[0])).Append(" root=").Append(LogV(rootAt)).Append(" | bend=[");
         for(var k = 0; k < 5; k++) log.Append(k > 0 ? "," : string.Empty).Append(LogN(2f * MathF.Acos(Math.Clamp(MathF.Abs(s.Bend[k].W), 0f, 1f)) * 180f / MathF.PI));
