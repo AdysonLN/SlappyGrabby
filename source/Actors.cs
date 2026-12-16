@@ -31,6 +31,7 @@ public sealed partial class Plugin {
         public McdfLook? Read;
         public Guid Collection;
         public Guid Sizes;         // (its Customize+ profile, as put on it - taken off with it)
+        public bool FromYou;       // (not from a file: you, as you were when it was made - a clone of you)
         public int Stage;          // (1 being read - not drawn yet; 2 its mods on, waiting to be drawn; 3 all on)
         public double Since;
     }
@@ -82,6 +83,9 @@ public sealed partial class Plugin {
 
     private ActorOne? ActorOfMine(nint who) { foreach(var a in actors) if(a.Address == who) return a; return null; }
 
+    /// <summary>What an actor of yours is called in the lists - not one of yours: none.</summary>
+    private string? ActorLabelOf(nint who) { foreach(var a in actorsShown) if(a.Address == who) return a.Label.Length > 0 ? a.Label : null; return null; }
+
     /// <summary>The actor targeted - none targeted: the one last clicked in the panel; only one about: that one.</summary>
     private ActorOne? ActorPicked() =>
         Targets.Target is { } target && ActorOfMine(target.Address) is { } aimed ? aimed : ActorOfMine(actorClicked) is { } clicked ? clicked : actors.Count == 1 ? actors[0] : null;
@@ -98,7 +102,7 @@ public sealed partial class Plugin {
         // (the same name twice in the lists: numbered)
         var seen = new Dictionary<string, int>();
         foreach(var a in actors) {
-            var name = a.Look is { } look ? (look.Read?.Description is { Length: > 0 and <= 28 } about ? about : Path.GetFileNameWithoutExtension(look.File)) : "Clone of you";
+            var name = a.Look is { FromYou: false } look ? (look.Read?.Description is { Length: > 0 and <= 28 } about ? about : Path.GetFileNameWithoutExtension(look.File)) : "Clone of you";
             name = name.Replace('#', ' ').Replace('\n', ' ').Replace('\r', ' ').Trim();   // (nothing the lists would take for an id)
             if(name.Length > 28) name = name[..28];
             if(name.Length == 0) name = "Actor";
@@ -171,8 +175,69 @@ public sealed partial class Plugin {
         return actor;
     }
 
+    /// <summary>A clone of you: you as you are now, kept - a look of its own (your mods' files, what you wear, your body,
+    /// your sizes, as they are this moment), so what you change on yourself after doesn't change it. (Penumbra not
+    /// telling what you're drawn with: a plain copy of you instead - that one does follow your look.)</summary>
     internal void SpawnActorClone() {
-        if(ActorSpawn(false) is { } actor) actor.Note = "A clone of you.";
+        if(LookOfYou() is not { } yours) {
+            if(ActorSpawn(false) is { } linked) linked.Note = "A clone of you - it follows your look (Penumbra didn't say what you're drawn with).";
+            return;
+        }
+        if(ActorSpawn(true) is not { } actor) return;
+        actor.Look = new ActorLook { FromYou = true, Stage = 1, Since = clock.Elapsed.TotalSeconds, Reading = Task.FromResult(yours) };
+        ActorsChanged();
+    }
+
+    /// <summary>A clone of you made you again, as you are now.</summary>
+    private unsafe void ActorLookRenew(ActorOne actor) {
+        if(actor.Look is not { FromYou: true } || Objects.LocalPlayer is not { } self) return;
+        if(LookOfYou() is not { } yours) { actor.Note = "Penumbra didn't say what you're drawn with - left as it is."; return; }
+        // (off, what it had taken off - its collection, its sizes - and on again from the start, as a new one's is)
+        ActorLookDrop(actor);
+        actor.AnimsLent = false;
+        var obj = (GameObjectStruct*)actor.Address;
+        obj->DisableDraw();
+        actor.Drawn = false;
+        ApplyLook((CharacterStruct*)actor.Address, LookOf((CharacterStruct*)self.Address));
+        actor.Look = new ActorLook { FromYou = true, Stage = 1, Since = clock.Elapsed.TotalSeconds, Reading = Task.FromResult(yours) };
+        actor.Note = string.Empty;
+        ActorsChanged();
+    }
+
+    /// <summary>You, as you're drawn now, as a look: each file a mod of yours puts in the game's place (and your
+    /// animation mods' files, as far as they've been loaded), your mods' other changes, what you wear and your body
+    /// (Glamourer's own text), your sizes (your Customize+ profile). None: Penumbra didn't say.</summary>
+    private unsafe McdfLook? LookOfYou() {
+        if(Objects.LocalPlayer is not { } self) return null;
+        var index = ((GameObjectStruct*)self.Address)->ObjectIndex;
+        var look = new McdfLook { Description = "Clone of you" };
+        try {
+            var all = Interface.GetIpcSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]>("Penumbra.GetGameObjectResourcePaths.V5").InvokeFunc(new[] { index });
+            if(all is not { Length: > 0 } || all[0] is not { } paths) return null;
+            foreach(var (actual, gamePaths) in paths) {
+                var bar = actual.LastIndexOf('|');
+                var file = bar >= 0 ? actual[(bar + 1)..] : actual;
+                if(file.Length == 0) continue;
+                foreach(var gamePath in gamePaths)
+                    if(!string.Equals(file.Replace('\\', '/'), gamePath, StringComparison.OrdinalIgnoreCase)) look.Redirects[gamePath] = file;
+            }
+        } catch(Exception ex) { Log.Warning($"[actor] what you're drawn with couldn't be asked: {ex.Message}"); return null; }
+        foreach(var (gamePath, file) in animsMine) look.Redirects.TryAdd(gamePath, file);
+        try { look.Manipulations = Interface.GetIpcSubscriber<string>("Penumbra.GetPlayerMetaManipulations").InvokeFunc() ?? string.Empty; }
+        catch(Exception ex) { Log.Warning($"[actor] your mods' other changes couldn't be asked: {ex.Message}"); }
+        try {
+            var (code, state) = Interface.GetIpcSubscriber<int, uint, (int, string?)>("Glamourer.GetStateBase64").InvokeFunc(index, 0u);
+            if(code == 0 && !string.IsNullOrEmpty(state)) look.Glamourer = state;
+        } catch(Exception ex) { Log.Warning($"[actor] Glamourer: {ex.Message}"); }
+        try {
+            var (code, id) = Interface.GetIpcSubscriber<ushort, (int, Guid?)>("CustomizePlus.Profile.GetActiveProfileIdOnCharacter").InvokeFunc(index);
+            if(code == 0 && id is { } profile) {
+                var (got, sizes) = Interface.GetIpcSubscriber<Guid, (int, string?)>("CustomizePlus.Profile.GetByUniqueId").InvokeFunc(profile);
+                if(got == 0 && !string.IsNullOrEmpty(sizes)) look.CustomizePlus = sizes;
+            }
+        } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex.Message}"); }
+        if(LoggingOn) Log.Warning($"[actor] you, as a look: {look.Redirects.Count} files, other changes {(look.Manipulations.Length > 0 ? "yes" : "none")}, Glamourer {(look.Glamourer.Length > 0 ? "yes" : "none")}, sizes {(look.CustomizePlus.Length > 0 ? "yes" : "none")}");
+        return look;
     }
 
     internal void SpawnActorFromFile(string path) {
@@ -262,7 +327,8 @@ public sealed partial class Plugin {
                 }
             }
             // (it has you targeted, or not: its head turns to its target by itself)
-            if(Objects.LocalPlayer is { } self) {
+            // (GPose: you there - your actor in it)
+            if((Client.IsGPosing ? GposeSelfCopy() : Objects.LocalPlayer) is { } self) {
                 var wanted = a.TargetsYou ? self.GameObjectId : 0xE0000000UL;
                 if((ulong)chara->TargetId != wanted) chara->TargetId = wanted;
             }
@@ -511,6 +577,9 @@ public sealed partial class Plugin {
                     var assigned = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, index, true);
                     if(LoggingOn || added != 0 || assigned != 0) Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {assigned} (0: taken)");
                     if(added != 0 || assigned != 0) actor.Note = $"Penumbra didn't take its mods ({added}/{assigned}).";
+                    // (locked into your animation already - made you again: your animation mods on its new collection too)
+                    actor.AnimsLent = false;
+                    if(actor.Anim != 0) ActorLendApply(actor);
                 } else Log.Warning($"[actor] Penumbra made no collection for the look ({made})");
             } catch(Exception ex) {
                 Log.Warning($"[actor] Penumbra couldn't take the look's mods: {ex.Message}");
@@ -577,7 +646,7 @@ public sealed partial class Plugin {
         var picked = ActorPicked();
         var said = picked?.Note is { Length: > 0 } note ? note : actorSaid;
         // (as tall as what's in it: the title, the spawn row, each actor, what's said, the buttons, the two dropdowns)
-        var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (actors.Count > 0 ? 3 + (actorOffsetOpen ? 4 : 0) + (actorSceneOpen ? 4 + dpsPose.Count : 0) : 0);
+        var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (actors.Count > 0 ? 3 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 4 : 0) + (actorSceneOpen ? 4 + dpsPose.Count : 0) : 0);
         var height = pad + row * rows + gap * (rows - 1) + pad;
         var tab = 16f * scale;
         var tabHeight = 40f * scale;
@@ -632,7 +701,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorPosX(x);
                 var isPicked = picked == a;
                 if(isPicked) ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.6f, 0.85f, 1f));
-                var label = a.Look is { Stage: 1 } ? $"{a.Label} (reading...)" : a.Label;
+                var label = a.Look is { Stage: 1, FromYou: false } ? $"{a.Label} (reading...)" : a.Label;
                 if(ImGui.Selectable($"{label}##actorrow{a.Address}", isPicked, ImGuiSelectableFlags.None, new Vector2(inner - closeWidth - style.ItemSpacing.X, row)))
                 {
                     actorClicked = a.Address;
@@ -665,6 +734,14 @@ public sealed partial class Plugin {
                 if(ImGui.Button(looking ? "Untarget you##actor" : "Target you##actor") && picked != null) picked.TargetsYou = !looking;
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "Click an actor above first." : looking ? "It stops looking at you." : "It targets you: its head and eyes follow you.");
                 ImGui.EndDisabled();
+                // (a clone of you stays as you were when it was made - made you again, as you are now, only when asked)
+                if(picked is { Look.FromYou: true }) {
+                    ImGui.SetCursorPosX(x);
+                    ImGui.BeginDisabled(picked.Look.Stage != 3);
+                    if(ImGui.Button("Update Look##actor")) ActorLookRenew(picked);
+                    ImGui.EndDisabled();
+                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Your look as it is now put on this clone.\nOtherwise it stays as you were when it was made.");
+                }
                 // (moved a little from where it stands - not while it's led: that puts it back)
                 ImGui.SetCursorPosX(x);
                 ImGui.SetNextItemOpen(actorOffsetOpen);
