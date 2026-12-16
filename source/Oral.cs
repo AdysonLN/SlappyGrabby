@@ -145,6 +145,16 @@ public sealed partial class Plugin {
         if(level > 0.001f) CrouchOne(on, level, DateTime.UtcNow);
     }
 
+    /// <summary>The one with the shaft (or the one licked), down by hand: crouched now, before the mouth's goal is measured
+    /// from their body - not from where they'd be standing up. Once a frame (not again after, ApplyCrouch).</summary>
+    private void OralCrouchOwner(nint from) {
+        if(crouchedEarly.Contains(from)) return;
+        var level = CrouchLevelOf(from);
+        if(level <= 0.001f) return;
+        CrouchOne(from, level, DateTime.UtcNow);
+        crouchedEarly.Add(from);
+    }
+
     private const float OralEase = 0.4f;     // (s to ease in, and out)
     private const float OralLickEase = 1.0f; // (...a lick: its lean's a whole body's - on knees already down it's that alone that paces it, in and out)
     // (a lick's clit: drawn up her and down this much either way - for a lick this long, m of hers, at most so far - this far
@@ -205,6 +215,7 @@ public sealed partial class Plugin {
                 var stroke = Vector3.Zero;
                 var sway = 0f;
                 var fresh = run.Weight <= 0f;   // (eased in again from nothing - a lick's reach for her too: KissLean)
+                OralCrouchOwner(from);
                 if(run.Lick) {
                     var s = 0.5f - 0.5f * MathF.Cos(run.Phase);
                     found = run.Rim ? OralRimGoal(from, run, out goal, out facing, out along) : OralLickGoal(from, run, out goal, out facing, out along);
