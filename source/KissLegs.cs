@@ -337,7 +337,9 @@ public sealed partial class Plugin {
         kissStances.TryGetValue(actor, out var stance);
         if(!kissing && stance == null) return false;
         // (walking: no crouching, no kneeling - whatever's held or kissed; they get up as they go)
-        if(Root(actor, out var rootNow, out _, out _)) {
+        // (where the game has them - not where they're drawn: a heels offset moves that, and isn't walking)
+        if(ObjectAlive(actor)) {
+            var rootNow = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->Position;
             if(kissMoves.Count > 64) kissMoves.Clear();
             kissMoves.TryGetValue(actor, out var move);
             if(move.Frame == renderFrame - 1 && Vector3.Distance(rootNow, move.At) > 0.004f) move.Moved = renderFrame;
