@@ -33,6 +33,7 @@ public sealed partial class Plugin {
         public Guid Sizes;         // (its Customize+ profile, as put on it - taken off with it)
         public bool FromYou;       // (not from a file: you, as you were when it was made - a clone of you)
         public int Stage;          // (1 being read - not drawn yet; 2 its mods on, waiting to be drawn; 3 all on)
+        public int Checks;         // (looked at again after it's all on: whether it kept it)
         public double Since;
     }
 
@@ -157,7 +158,12 @@ public sealed partial class Plugin {
             }
             Unparent(copy->ObjectIndex);
             var name = ActorNames.FirstOrDefault(n => actors.All(a => a.Name != n)) ?? string.Empty;
-            if(name.Length > 0 && NameActor(actor.Address, name)) actor.Name = name;
+            if(name.Length > 0 && NameActor(actor.Address, name)) {
+                actor.Name = name;
+                // (a name used before - by an actor gone, or one from before the plugin restarted: what Glamourer kept for it
+                // forgotten, or that look comes back on this one)
+                GlamourerForget(name);
+            }
         } else LinkCopy(copy->ObjectIndex, ((GameObjectStruct*)self.Address)->ObjectIndex);   // (your mods on it too)
         ApplyLook(made, LookOf(source));
         // (in front of you, facing you - each new one a step further to a side)
@@ -283,9 +289,21 @@ public sealed partial class Plugin {
         });
     }
 
+    /// <summary>What Glamourer keeps for a name of ours forgotten: an actor given that name later doesn't come up in it.</summary>
+    private void GlamourerForget(string name) {
+        if(name.Length == 0) return;
+        try {
+            var answer = Interface.GetIpcSubscriber<string, ushort, uint, int>("Glamourer.DeletePlayerState").InvokeFunc(name, ushort.MaxValue, 0u);
+            if(LoggingOn) Log.Warning($"[actor] Glamourer told to forget \"{name}\": {answer}");
+        } catch(Exception) {
+            // (no Glamourer: nothing kept)
+        }
+    }
+
     internal void ActorRemove(nint who) {
         if(ActorOfMine(who) is not { } actor) return;
         ActorLookDrop(actor);
+        GlamourerForget(actor.Name);
         actors.Remove(actor);
         ActorsChanged();
         if(actor.Index != ushort.MaxValue) DeleteCloneIndex(actor.Index);
@@ -293,7 +311,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The plugin going) every actor gone, and what their looks took with them.</summary>
     private void ActorsRemoveAll() {
-        foreach(var actor in actors.ToArray()) { ActorLookDrop(actor); if(actor.Index != ushort.MaxValue) DeleteCloneIndex(actor.Index); }
+        foreach(var actor in actors.ToArray()) { ActorLookDrop(actor); GlamourerForget(actor.Name); if(actor.Index != ushort.MaxValue) DeleteCloneIndex(actor.Index); }
         actors.Clear();
         ActorsChanged();
     }
@@ -614,10 +632,44 @@ public sealed partial class Plugin {
                     } else Log.Warning($"[actor] Customize+ answered {code} to the look's sizes");
                 } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex.Message}"); }
             look.Stage = 3;
+            look.Since = now;
+            look.Checks = 0;
             if(LoggingOn) Log.Warning($"[actor] look on: object {index}, named \"{NameOf(actor.Address)}\"");
             if(said.Count > 0) actor.Note = string.Join(", ", said) + ".";
+            return false;
+        }
+        // (all on: looked at again a second, then three, after - whether it kept it; what it lost put back)
+        if(look.Stage == 3 && look.Checks < 2 && now - look.Since >= (look.Checks == 0 ? 1.0 : 3.0)) {
+            look.Checks++;
+            ActorLookCheck(actor, look, index);
         }
         return false;
+    }
+
+    /// <summary>The look made sure of: Penumbra still giving it its own mods (not, or no more: given again, and drawn
+    /// again to load them), and what it wears and its body put on again through Glamourer - whatever Glamourer had kept
+    /// for that name, or a redraw, may have put over it.</summary>
+    private unsafe void ActorLookCheck(ActorOne actor, ActorLook look, ushort index) {
+        if(((GameObjectStruct*)actor.Address)->DrawObject == null || look.Read is not { } read) return;
+        var redrawn = false;
+        if(look.Collection != Guid.Empty)
+            try {
+                var (valid, _, (id, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(index);
+                if(valid && id != look.Collection) {
+                    var assigned = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", look.Collection, index, true);
+                    Interface.GetIpcSubscriber<int, int, object?>("Penumbra.RedrawObject.V5").InvokeAction(index, 0);
+                    redrawn = true;
+                    Log.Warning($"[actor] {actor.Label} wasn't drawn with its own mods - given them again ({assigned}) and drawn again");
+                }
+            } catch(Exception ex) { if(LoggingOn) Log.Warning($"[actor] Penumbra couldn't be asked about it: {ex.Message}"); }
+        if(read.Glamourer.Length > 0)
+            try {
+                var answer = Interface.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState").InvokeFunc(read.Glamourer, index, 0u, 6ul);
+                if(LoggingOn || answer != 0) Log.Warning($"[actor] {actor.Label}: its look put on again ({answer}){(redrawn ? ", after drawing it again" : string.Empty)}");
+            } catch(Exception) { }
+        // (drawn again: looked at once more after)
+        if(redrawn && look.Checks >= 2) look.Checks = 1;
+        look.Since = clock.Elapsed.TotalSeconds;
     }
 
     // ---------------------------------------------------------------- the drawer (the DPS window's pink tab)
