@@ -49,7 +49,8 @@ public sealed partial class Plugin {
         actor != 0 && ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.InPositionLoop;
 
     private float CrouchLevelOf(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? crouchLevel : Client.IsGPosing && gposeCrouchLevels.TryGetValue(actor, out var posed) ? posed : RemoteFor(actor)?.Crouch ?? 0f;
+        SelfActor() is { } me && me.Address == actor ? crouchLevel : Client.IsGPosing && gposeCrouchLevels.TryGetValue(actor, out var posed) ? posed :
+        IsActor(actor) ? ActorCrouchOf(actor) : RemoteFor(actor)?.Crouch ?? 0f;
 
     private string CrouchState() => crouchLevel > 0.001f ? FormattableString.Invariant($",\"cr\":{crouchLevel:0.##}") : string.Empty;
 
@@ -112,6 +113,9 @@ public sealed partial class Plugin {
         if(Client.IsGPosing)
             foreach(var (actor, level) in gposeCrouchLevels)
                 if(ObjectAlive(actor) && !crouchedEarly.Contains(actor) && SelfActor()?.Address != actor) CrouchOne(actor, level, now);
+        // (actors of your own: as far down as their panel has them - GPose's wheel, there, if it's moved them)
+        foreach(var a in actorsShown)
+            if(ObjectAlive(a.Address) && !crouchedEarly.Contains(a.Address) && !(Client.IsGPosing && gposeCrouchLevels.ContainsKey(a.Address))) CrouchOne(a.Address, a.Crouch, now);
         if(crouchSeen.Count > 64) crouchSeen.Clear();
     }
 

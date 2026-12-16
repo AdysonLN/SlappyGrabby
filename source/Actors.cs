@@ -22,7 +22,7 @@ namespace GrabbySlappy;
 // then, and left where you let go - and a DPS: with you (Give / Receive on one targeted), or between any of you (the
 // panel's Scene: who gives, who receives, where - as GPose's list). Each can have DPS settings and holes of its own
 // (picked above the presets), be put into your animation (Copy Anim), have you targeted (its head follows you), and be
-// moved a little from where it stands (Clone Offset - gone again once it's led anywhere).
+// moved a little from where it stands, crouched (Actor Offset - gone again once it's led anywhere).
 public sealed partial class Plugin {
     // (a look from a file: read in the background, then put on - Penumbra first, then, once it's drawn, the rest)
     private sealed class ActorLook {
@@ -49,6 +49,7 @@ public sealed partial class Plugin {
         public Vector3 Offset;                // (moved: cm - its left, up, forward, as it faces)
         public float Turn;                    // (turned: degrees)
         public ushort Anim;                   // (the animation it's locked into - 0: its own)
+        public float Crouch;                  // (down as the crouch key has you: 0 standing - CrouchMost)
         public int AnimHold;                  // (frames left out of it: started over once they're up)
         public int AnimRestarts;
         public readonly Dictionary<string, string> AnimLent = new(StringComparer.OrdinalIgnoreCase);   // (your animation mods' files lent to its collection: game path - file)
@@ -83,6 +84,9 @@ public sealed partial class Plugin {
     internal bool SceneMode => Client.IsGPosing || actorAddresses.Length > 0;
 
     private ActorOne? ActorOfMine(nint who) { foreach(var a in actors) if(a.Address == who) return a; return null; }
+
+    /// <summary>How far down an actor of yours is crouched (any thread) - not one of yours: none.</summary>
+    private float ActorCrouchOf(nint who) { foreach(var a in actorsShown) if(a.Address == who) return a.Crouch; return 0f; }
 
     /// <summary>What an actor of yours is called in the lists - not one of yours: none.</summary>
     private string? ActorLabelOf(nint who) { foreach(var a in actorsShown) if(a.Address == who) return a.Label.Length > 0 ? a.Label : null; return null; }
@@ -367,7 +371,7 @@ public sealed partial class Plugin {
             }
             // (hand in hand, leashed, carried: where it is is yours - its own offset gone)
             var walked = led.ContainsKey(LedKey(a.Address));
-            if((a.Offset != Vector3.Zero || a.Turn != 0f) && ActorLed(a.Address)) { a.Offset = Vector3.Zero; a.Turn = 0f; }
+            if((a.Offset != Vector3.Zero || a.Turn != 0f || a.Crouch != 0f) && ActorLed(a.Address)) { a.Offset = Vector3.Zero; a.Turn = 0f; a.Crouch = 0f; }
             // (locked into an animation: kept in it - but walked along, its walk)
             if(a.Anim != 0 && !walked) {
                 // (being started over: a frame or two out of it first - then played anew, loaded by its mods as they are now)
@@ -713,7 +717,7 @@ public sealed partial class Plugin {
         var picked = ActorPicked();
         var said = picked?.Note is { Length: > 0 } note ? note : actorSaid;
         // (as tall as what's in it: the title, the spawn row, each actor, what's said, the buttons, the two dropdowns)
-        var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (actors.Count > 0 ? 3 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 4 : 0) + (actorSceneOpen ? 4 + dpsPose.Count : 0) : 0);
+        var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (actors.Count > 0 ? 3 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 5 : 0) + (actorSceneOpen ? 4 + dpsPose.Count : 0) : 0);
         var height = pad + row * rows + gap * (rows - 1) + pad;
         var tab = 16f * scale;
         var tabHeight = 40f * scale;
@@ -812,8 +816,8 @@ public sealed partial class Plugin {
                 // (moved a little from where it stands - not while it's led: that puts it back)
                 ImGui.SetCursorPosX(x);
                 ImGui.SetNextItemOpen(actorOffsetOpen);
-                actorOffsetOpen = ImGui.TreeNodeEx("Clone Offset##actoroffset", ImGuiTreeNodeFlags.NoTreePushOnOpen);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Moves the one targeted from where it stands.\nHeld by the hand, leashed or carried, it goes back to none.");
+                actorOffsetOpen = ImGui.TreeNodeEx("Actor Offset##actoroffset", ImGuiTreeNodeFlags.NoTreePushOnOpen);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Moves and crouches the one picked where it stands.\nHeld by the hand, leashed or carried, it goes back to none.");
                 if(actorOffsetOpen) {
                     var ledNow = picked == null || ActorLed(picked.Address);
                     ImGui.BeginDisabled(ledNow);
@@ -829,6 +833,14 @@ public sealed partial class Plugin {
                     Row("Back / forward", "actorz", ref by.Z, 0.1f, "%.1f cm");
                     Row("Left / right", "actorx", ref by.X, 0.1f, "%.1f cm");
                     Row("Turn", "actorturn", ref turn, 0.2f, "%.1f deg");
+                    // (how far down - as the crouch key and wheel take you: knees bent, on the knees, sat back on the heels)
+                    var down = (picked?.Crouch ?? 0f) / CrouchMost * 100f;
+                    ImGui.SetCursorPosX(x);
+                    ImGui.SetNextItemWidth(sliderWidth);
+                    ImGui.SliderFloat("Crouch##actorcrouch", ref down, 0f, 100f, "%.0f%%");
+                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) down = 0f;
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("Right-click: standing.");
+                    if(!ledNow && picked != null) picked.Crouch = Math.Clamp(down, 0f, 100f) / 100f * CrouchMost;
                     if(!ledNow && picked != null) {
                         picked.Offset = Vector3.Clamp(by, new Vector3(-300f), new Vector3(300f));
                         picked.Turn = WrapDegrees(turn);
@@ -838,7 +850,7 @@ public sealed partial class Plugin {
                 // (who's in whom: picked by hand - you and every actor - as GPose's list)
                 ImGui.SetCursorPosX(x);
                 ImGui.SetNextItemOpen(actorSceneOpen);
-                actorSceneOpen = ImGui.TreeNodeEx("Scene##actorscene", ImGuiTreeNodeFlags.NoTreePushOnOpen);
+                actorSceneOpen = ImGui.TreeNodeEx("DPS Scene##actorscene", ImGuiTreeNodeFlags.NoTreePushOnOpen);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Who gives, who receives, and where - between you and your actors.");
                 if(actorSceneOpen) {
                     var cast = new List<(nint Address, string Name)>();
