@@ -318,14 +318,15 @@ public sealed partial class Plugin {
                         var litL = bottom ? plugin.ReceivingIn(DpsLeftHand) : plugin.GivingIn(DpsLeftHand);
                         var litR = bottom ? plugin.ReceivingIn(DpsRightHand) : plugin.GivingIn(DpsRightHand);
                         var side = SplitTextTile($"{(bottom ? "r" : "g")}hands", "L Hand", "R Hand", handsWidth, tileHeight, litL, litR, bottom ? DpsPinkLit : AmberLit);
-                        if(side >= 0) plugin.DpsCommand(side == 0 ? DpsLeftHand : DpsRightHand, bottom);
+                        if(side >= 0) DpsSpotClicked(side == 0 ? DpsLeftHand : DpsRightHand, bottom);
                         continue;
                     }
                     var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
-                    if(TextTile($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) plugin.DpsCommand(which, bottom);
+                    if(TextTile($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) DpsSpotClicked(which, bottom);
                     Tip(bottom ? $"/slappy bot: your target's into your {DpsNames[which]}" : $"/slappy top: yours into your target's {DpsNames[which]}");
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
+                DpsPartPicker();
                 ImGui.SetCursorScreenPos(new Vector2(rowLeft, spotsAt.Y + (oneRow ? 1 : (5 + across - 1) / across) * (tileHeight + gap)));
             }
             EndCard(layout);
@@ -618,17 +619,18 @@ public sealed partial class Plugin {
                     var litL = bottom ? plugin.ReceivingIn(DpsLeftHand) : plugin.GivingIn(DpsLeftHand);
                     var litR = bottom ? plugin.ReceivingIn(DpsRightHand) : plugin.GivingIn(DpsRightHand);
                     var side = SplitRoundTile($"dpshands{(bottom ? "r" : "g")}", "L", "R", round, litL, litR, AmberLit, out var over);
-                    if(side >= 0) plugin.DpsCommand(side == 0 ? DpsLeftHand : DpsRightHand, bottom);
+                    if(side >= 0) DpsSpotClicked(side == 0 ? DpsLeftHand : DpsRightHand, bottom);
                     if(over >= 0 && ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) ImGui.SetTooltip(over == 0 ? "Left hand" : "Right hand");
                     x += round + 6 * Scale;
                     continue;
                 }
                 var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
-                if(RoundTile($"dps{(bottom ? "r" : "g")}{which}", null, letter, round, lit, Amber, AmberLit)) plugin.DpsCommand(which, bottom);
+                if(RoundTile($"dps{(bottom ? "r" : "g")}{which}", null, letter, round, lit, Amber, AmberLit)) DpsSpotClicked(which, bottom);
                 Tip(name);
                 BindPopup($"{(bottom ? "r" : "g")}{which}", name, 0, DpsCommandText(which, bottom));
                 x += round + 6 * Scale;
             }
+            DpsPartPicker();
             CompactRowEnd("dps", rowAt, width, height, ref open, ref changed, start.X, start.X + x - 6 * Scale);
             return changed;
         }
@@ -702,6 +704,35 @@ public sealed partial class Plugin {
         }
 
         /// <summary>The button just drawn, right-clicked: its keybind (set it there) and its command.</summary>
+        // (the mouth, a hand: clicked - which part, picked from a little list: in front, or the butthole)
+        private int partPickWhich = -1;
+        private bool partPickBottom, partPickOpen;
+
+        /// <summary>A spot's tile clicked: the mouth and hands ask which part first - the rest start at once.</summary>
+        private void DpsSpotClicked(int which, bool bottom) {
+            if(which != 2 && !DpsHand(which)) { plugin.DpsCommand(which, bottom); return; }
+            partPickWhich = which;
+            partPickBottom = bottom;
+            partPickOpen = true;
+        }
+
+        /// <summary>The part picker, under the tile clicked (drawn once a frame, wherever DPS tiles are).</summary>
+        private void DpsPartPicker() {
+            if(partPickOpen) { ImGui.OpenPopup("##dpspart"); partPickOpen = false; }
+            if(!ImGui.BeginPopup("##dpspart")) return;
+            var which = partPickWhich;
+            var going = plugin.DpsAnalGoing(which, partPickBottom);
+            var front = plugin.DpsFrontWord(which, partPickBottom);
+            ImGui.TextDisabled(which == 2 ? "Mouth on" : DpsHand(which) ? (which == DpsLeftHand ? "Left hand on" : "Right hand on") : DpsNames[which]);
+            if(ImGui.Selectable($"{front}##partfront", going == false)) { if(going != false) plugin.DpsCommand(which, partPickBottom, false); ImGui.CloseCurrentPopup(); }
+            if(ImGui.Selectable($"Butthole##partback", going == true)) { if(going != true) plugin.DpsCommand(which, partPickBottom, true); ImGui.CloseCurrentPopup(); }
+            if(going != null) {
+                ImGui.Separator();
+                if(ImGui.Selectable("Stop##partstop")) { plugin.DpsCommand(which, partPickBottom, going.Value); ImGui.CloseCurrentPopup(); }
+            }
+            ImGui.EndPopup();
+        }
+
         private void BindPopup(string id, string name, int key, string command) {
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup("##bind" + id);
             if(!ImGui.BeginPopup("##bind" + id)) return;
@@ -1636,9 +1667,10 @@ public sealed partial class Plugin {
                     var row = k / across;
                     ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
                     var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
-                    if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsShortSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) plugin.DpsCommand(which, bottom);
+                    if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsShortSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) DpsSpotClicked(which, bottom);
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
+                DpsPartPicker();
                 var spotRows = (DpsTileOrder.Length + across - 1) / across;
                 ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
                 // (how fast you and your partner go - right-click: back to 100%)

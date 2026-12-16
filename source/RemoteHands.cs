@@ -20,6 +20,7 @@ public sealed partial class Plugin {
     private sealed class WantedHold {
         public int Side, Zone;
         public string To = string.Empty;
+        public bool FingerAnal;   // (fingering the butthole)
         public float Grip = float.NaN, Wheel, Elbow;
         public int GripFrom;
         public bool Stroking;
@@ -127,7 +128,6 @@ public sealed partial class Plugin {
         public (float From, float To)? ThroatDepth;          // (...from how deep, to how deep)
         public (bool Sucks, bool Gags, float Volume, int Suck, int Gag, float GagVolume)? Bj;   // (...and the sounds from their mouth: which)
         public (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume)? Oral;
-        public bool OralRim;   // (their mouth licks the butthole - a rimjob)
         public (float Move, float Bob, float Depth, bool Mirror)? Tits;   // (...and how far their breasts go, their torso bobs, between-the-breasts - Tits.cs; null: not sent, as usual)   // (...and their head bobbing / licking by itself - Oral.cs; null: not sent, none)
         public (bool Pussy, bool Butt)? Gapes;      // (DPS: their pussy, butthole stay open a while after)
         public float BellyFill;                     // (how full their belly is - 0..1)
@@ -252,7 +252,8 @@ public sealed partial class Plugin {
                     // (the stroke itself - its speed, its length, where in it the hand is: each screen runs it from these)
                     text.Append(",\"sp\":").Append(F(MathF.Round(hold.StrokeSpeed))).Append(",\"sa\":").Append(F(MathF.Round(hold.StrokeAmount * 100) / 100))
                         .Append(",\"ph\":").Append(F(MathF.Round((float)(hold.StrokePhase - Math.Floor(hold.StrokePhase / (Math.PI * 2)) * Math.PI * 2) * 20) / 20));
-                    if(hold.Finger) text.Append(",\"fg\":1");   // (fingering her, not stroking: her pussy's spot)
+                    if(hold.Finger) text.Append(",\"fg\":1");
+                    if(hold.Finger && hold.FingerWhich == 1) text.Append(",\"fa\":1");   // (the butthole - older versions: her pussy)   // (fingering her, not stroking: her pussy's spot)
                 }
                 if(hold.ThumbToBase) text.Append(",\"gb\":1");
                 if(hold.StrokeThick != 0) text.Append(",\"gk\":").Append(F(hold.StrokeThick));
@@ -389,7 +390,8 @@ public sealed partial class Plugin {
             w.GripFrom = from is 1f or 2f ? (int)from : 0;
             w.ThumbToBase = Num(h, "gb", 0f) == 1f;
             w.Stroking = Num(h, "st", 0f) == 1f;
-            w.Finger = w.Stroking && zone == PenisZone && Num(h, "fg", 0f) == 1f;   // (only ever a hand DPS's: the penis's zone, its Lalafell and Touch checks)
+            w.Finger = w.Stroking && zone == PenisZone && Num(h, "fg", 0f) == 1f;
+            w.FingerAnal = w.Finger && Num(h, "fa", 0f) == 1f;   // (only ever a hand DPS's: the penis's zone, its Lalafell and Touch checks)
             var strokeSpeed = Num(h, "sp", float.NaN);
             var strokePhase = Num(h, "ph", float.NaN);
             if(w.Stroking && float.IsFinite(strokeSpeed) && float.IsFinite(strokePhase)) {
@@ -659,7 +661,7 @@ public sealed partial class Plugin {
                     ReleaseRemoteHold(hold);
                     continue;
                 }
-                if(hold == null || hold.Actor != target || hold.Zone != w.Zone || hold.Finger != w.Finger || newSlap) {
+                if(hold == null || hold.Actor != target || hold.Zone != w.Zone || hold.Finger != w.Finger || (hold.FingerWhich == 1) != w.FingerAnal || newSlap) {
                     // a new hold (or moved to another part, or from stroking to fingering): like yours start
                     ReleaseRemoteHold(hold);
                     // (a lock of hair: the one they took - not here by that name: the one nearest where they hold it)
@@ -691,7 +693,8 @@ public sealed partial class Plugin {
                     }
                     if(w.Finger) {
                         hold.Finger = true;
-                        hold.FingerHole = DpsHoleFor(target, 0);
+                        hold.FingerWhich = w.FingerAnal ? 1 : 0;
+                        hold.FingerHole = DpsHoleFor(target, hold.FingerWhich);
                         RefreshHold(hold);
                     }
                     remote.Hands[side] = hold;

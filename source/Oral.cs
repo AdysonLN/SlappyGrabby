@@ -53,15 +53,6 @@ public sealed partial class Plugin {
 
     // ---- every frame (UI): who's bobbing, who's licking - and how, as the mouth's owner has it
 
-    /// <summary>Whose mouth it is licks the butthole instead - from behind (a rimjob): their setting - yours, a pair's as sent
-    /// (an older version: never), anyone else's as you have it.</summary>
-    private bool OralRimOf(nint mouth) {
-        if(mouth == 0) return false;
-        if(MineFor(mouth)) return config.OralRim;
-        if(StyleFor(mouth) is { } theirs) return theirs.OralRim;
-        return !PairSentNone(mouth) && config.OralRim;
-    }
-
     // (the mouths licking a butthole - made on the UI's side, read by the bone update)
     private (nint From, nint On)[] oralRims = Array.Empty<(nint, nint)>();
 
@@ -82,8 +73,8 @@ public sealed partial class Plugin {
         List<(nint, nint)>? rims = null;
         foreach(var (from, on, which, hole) in dpsNow) {
             if(which != 2 || from == 0 || on == 0 || from == on) continue;
-            // (a rimjob: the butthole licked - whatever they have in front)
-            var rim = OralRimOf(on);
+            // (a rimjob: the butthole licked - whatever they have in front; as it was started)
+            var rim = DpsAnal(from, on, 2);
             var lick = rim || OralLickOf(from);
             if(rim) (rims ??= new()).Add((from, on));
             if(lick) (onPussy ??= new()).Add((from, on));

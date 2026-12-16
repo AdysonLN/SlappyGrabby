@@ -76,6 +76,7 @@ public sealed partial class Plugin {
         // each one theirs is in: with whom (their character's hash), which spot, and which way round (false: theirs into
         // that one's spot - true: that one's into theirs) - any number at once
         public readonly List<(string To, int Hole, bool Bottom)> Links = new();
+        public readonly HashSet<(string To, int Hole, bool Bottom)> Anal = new();   // (of those: on the butthole instead)
         public readonly HashSet<string> Said = new();   // (what of it you've been told in chat)
         public DpsHole?[] Holes = new DpsHole?[3];
         public readonly HashSet<string> Accepts = new();   // whom they've said yes to, right now
@@ -166,6 +167,7 @@ public sealed partial class Plugin {
 
     // yours, going - any number at once: top with one, bottom with another (your one shaft in one place at a time)
     private sealed class MyDps {
+        public bool Anal;        // (the mouth or a hand on the butthole instead - a rimjob, fingering it)
         public nint Target;
         public string To = string.Empty;
         public int Hole;
@@ -184,11 +186,15 @@ public sealed partial class Plugin {
     private readonly HashSet<string> dpsEndedSoft = new();
     private const double DpsGraceSeconds = 6;
     private const double DpsEndHoldSeconds = 8;
+    private bool lineUpAnal;   // (the one being lined up: on the butthole)
     private string dpsAsking = string.Empty;
     private int dpsAskingHole;
     private bool dpsAskingBottom;
     // (this frame: whose shaft goes where - worked out on the UI side, posed on the render side)
     private (nint From, nint On, int Which, DpsHole Hole)[] dpsNow = Array.Empty<(nint, nint, int, DpsHole)>();
+    // (of those: the mouth or a hand on the butthole instead - made with dpsNow, never changed after)
+    private HashSet<(nint From, nint On, int Which)> dpsAnal = new();
+    internal bool DpsAnal(nint from, nint on, int which) => dpsAnal.Contains((from, on, which));
     private readonly Dictionary<nint, float> dpsWeight = new();
     private readonly Dictionary<nint, float> dpsShaftMetres = new();   // (render: each shaft's length as last bent, m)
     // setting a spot up
@@ -246,6 +252,40 @@ public sealed partial class Plugin {
 
     /// <summary>With your target (a pair - or your test copy): yours into their spot (top), or theirs into yours
     /// (bottom). The same again: stop.</summary>
+    /// <summary>(The part picker) what's in front on the one whose part it'd be - yours (top), your target's (bot), yours
+    /// with nobody targeted for a hand: "Pussy" when there's no shaft, else "Penis".</summary>
+    internal string DpsFrontWord(int which, bool bottom) {
+        var me = Objects.LocalPlayer?.Address ?? 0;
+        var target = Targets.Target?.Address ?? 0;
+        var owner = !bottom || target == 0 || target == me ? me : PairOfCopy(target) is var real and not 0 ? real : target;
+        if(owner == 0) return "Penis";
+        if(which == 2) return OralLickOf(owner) ? "Pussy" : "Penis";
+        return Fingered(owner) == true ? "Pussy" : "Penis";
+    }
+
+    /// <summary>(The part picker) the one going there now: on the butthole (true), in front (false) - none (null).</summary>
+    internal bool? DpsAnalGoing(int which, bool bottom) {
+        var me = Objects.LocalPlayer?.Address ?? 0;
+        var target = Targets.Target?.Address ?? 0;
+        var who = DpsHand(which) && (target == 0 || target == me) ? me : PairOfCopy(target) is var real and not 0 ? real : target;
+        return myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && (who == me || m.Bottom == bottom)) is { } m ? m.Anal : null;
+    }
+
+    private bool dpsAnalNext;   // (the one being started: on the butthole - till it's begun)
+
+    /// <summary>(The mouth, a hand) started on the butthole (<paramref name="anal"/>) or the front - the same one again,
+    /// the other way: switched over; the same way: stopped.</summary>
+    internal void DpsCommand(int which, bool bottom, bool anal) {
+        if((which == 2 || DpsHand(which)) && Objects.LocalPlayer is { } self) {
+            var target = Targets.Target?.Address ?? 0;
+            var who = DpsHand(which) && (target == 0 || target == self.Address) ? self.Address : PairOfCopy(target) is var real and not 0 ? real : target;
+            if(myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && (who == self.Address || m.Bottom == bottom)) is { } going && going.Anal != anal) { going.Anal = anal; return; }
+        }
+        dpsAnalNext = anal && (which == 2 || DpsHand(which));
+        DpsCommand(which, bottom);
+        dpsAnalNext = false;
+    }
+
     internal void DpsCommand(int which, bool bottom) {
         if(Objects.LocalPlayer is not { } self) return;
         // (being lined up: pressed again - stopped)
@@ -258,6 +298,7 @@ public sealed partial class Plugin {
             if(myDps.FirstOrDefault(m => m.Target == self.Address && m.Hole == which) is { } own) { DpsStop(own, "stopped."); return; }
             // (no shaft, but a pussy: fingered - HandDps.cs)
             if(!DpsChain(self.Address, out _) && Fingered(self.Address) != true) { Say("[Slappy & Grabby] your body has no shaft bones (it needs a body mod with them)."); return; }
+            lineUpAnal = dpsAnalNext;
             DpsBegin(self.Address, string.Empty, which, false);
             return;
         }
@@ -283,6 +324,7 @@ public sealed partial class Plugin {
             if(!bottom && TheirHole(remote, which) is not { Set: true }) { Say($"[Slappy & Grabby] {NameOf(who)} has DPS off - or isn't on this version."); return; }
         }
         // (you're lined up with them first - SimpleHeels moves you: the shaft's bone on the spot's - then it starts)
+        lineUpAnal = dpsAnalNext;
         LineUpThenDps(who, ident, which, bottom);
     }
 
@@ -296,6 +338,8 @@ public sealed partial class Plugin {
         var fingers = DpsHand(which) && FingeredInWords(bottom ? who : me);
         if(fingers) what = bottom ? $"you finger {NameOf(who)} with your {DpsNames[which]}" : $"{NameOf(who)} fingers you with their {DpsNames[which]}";
         if(which == DpsTits) what = bottom ? $"{NameOf(who)}'s between your breasts" : $"yours between {NameOf(who)}'s breasts";
+        if(lineUpAnal && which == 2) what = bottom ? $"your mouth on {NameOf(who)}'s butthole" : $"{NameOf(who)}'s mouth on your butthole";
+        if(lineUpAnal && DpsHand(which)) what = bottom ? $"you finger {NameOf(who)}'s butthole with your {DpsNames[which]}" : $"{NameOf(who)} fingers your butthole with their {DpsNames[which]}";
         // (your one shaft: in one place - a new top ends the one before; one of yours taken by one at a time - a new
         // bottom in the same spot ends the one before)
         foreach(var old in myDps.ToArray()) {
@@ -304,7 +348,8 @@ public sealed partial class Plugin {
             if((!bottom && !old.Bottom) || (bottom && old.Bottom && old.Hole == which) || old.Target == who) DpsStop(old, string.Empty);
         }
         if(myDps.Count >= 6) DpsStop(myDps[0], string.Empty);
-        myDps.Add(new MyDps { Target = who, To = ident, Hole = which, Bottom = bottom, AskedAt = clock.Elapsed.TotalSeconds });
+        myDps.Add(new MyDps { Target = who, To = ident, Hole = which, Bottom = bottom, AskedAt = clock.Elapsed.TotalSeconds, Anal = lineUpAnal });
+        lineUpAnal = false;
         if(who == me) what = fingers ? $"you finger yourself with your {DpsNames[which]}" : $"your own in your {DpsNames[which]}";
         Say(ident.Length == 0 ? $"[Slappy & Grabby] DPS: {what}{(who == testClone ? " (your copy)" : string.Empty)}. /slappy stop ends it."
             : $"[Slappy & Grabby] DPS: {what} - they're asked first, unless they ticked DPS for you. /slappy stop ends it.");
@@ -401,6 +446,7 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } self) { dpsNow = Array.Empty<(nint, nint, int, DpsHole)>(); dpsAsking = string.Empty; return; }
         var mine = MyIdent();
         var active = new List<(nint, nint, int, DpsHole)>();
+        var analNow = new HashSet<(nint From, nint On, int Which)>();
         // (a Lalafell: none of it at all - no spots, no markers, nobody's into theirs or theirs into anybody's)
         var small = SelfLalafell;
         if(small) dpsPicking = -1;
@@ -422,9 +468,13 @@ public sealed partial class Plugin {
                 else m.FarSince = -1;
             }
             if(off) continue;
+            var countWas = active.Count;
+            void MarkMine() { if(m.Anal && active.Count > countWas) analNow.Add((active[^1].Item1, active[^1].Item2, m.Hole)); }
             if(m.Target == self.Address) active.Add((self.Address, self.Address, m.Hole, MyHole(m.Hole)));
             else if(m.Target == testClone) active.Add(m.Bottom ? (testClone, self.Address, m.Hole, MyHole(m.Hole)) : (self.Address, testClone, m.Hole, MyHole(m.Hole)));
-            else if(RemoteFor(m.Target) is { } theirs) {
+            MarkMine();
+            if(m.Target == self.Address || m.Target == testClone) continue;
+            if(RemoteFor(m.Target) is { } theirs) {
                 // (not said yes to: told no - or no answer for a while; the ask's over, not asked again and again)
                 if(!m.WasOn && !theirs.Dps.Accepts.Contains(mine)) {
                     if(theirs.Dps.Denies.Contains(mine)) { DpsStop(m, $"- {NameOf(m.Target)} said no."); continue; }
@@ -434,6 +484,7 @@ public sealed partial class Plugin {
                     m.WasOn = true;
                     if(m.Bottom) active.Add((theirs.Owner, self.Address, m.Hole, MyHole(m.Hole)));
                     else if(TheirHole(theirs, m.Hole) is { Set: true } hole) active.Add((self.Address, theirs.Owner, m.Hole, hole));
+                    MarkMine();
                     m.LostSince = -1;
                 } else if(m.WasOn) {
                     // (they said no: over now - their yes only missing for a moment: not yet)
@@ -471,6 +522,7 @@ public sealed partial class Plugin {
                         if(!bottom) active.Add((remote.Owner, self.Address, hole, MyHole(hole)));
                         else if(TheirHole(remote, hole) is { Set: true } into) active.Add((self.Address, remote.Owner, hole, into));
                         else continue;
+                        if(d.Anal.Contains((to, hole, bottom))) analNow.Add((active[^1].Item1, active[^1].Item2, hole));
                         if(d.Said.Add($"{hole}{(bottom ? 'b' : 't')}")) {
                             // (the mouth, and the shaft's side has none: on a pussy)
                             if(hole == 2 && OralLickOf(bottom ? self.Address : remote.Owner))
@@ -490,8 +542,10 @@ public sealed partial class Plugin {
                     }
                     if(!byIdent.TryGetValue(to, out var onWhom) || onWhom == 0 || DrawnLalafell(onWhom)) continue;
                     if(RemoteFor(onWhom) is not { } other || other == remote || IdentOf(remote.Owner) is not { Length: > 0 } fromIdent || !other.Dps.Accepts.Contains(fromIdent)) continue;
+                    var otherWas = active.Count;
                     if(!bottom) { if(TheirHole(other, hole) is { Set: true } theirHole) active.Add((remote.Owner, other.Owner, hole, theirHole)); }
                     else if(TheirHole(remote, hole) is { Set: true } ownHole) active.Add((other.Owner, remote.Owner, hole, ownHole));
+                    if(active.Count > otherWas && d.Anal.Contains((to, hole, bottom))) analNow.Add((active[^1].Item1, active[^1].Item2, hole));
                 }
                 // (what's no longer going with you: told again if it starts again)
                 d.Said.RemoveWhere(k => !d.Links.Any(l => l.To == mine && $"{l.Hole}{(l.Bottom ? 'b' : 't')}" == k));
@@ -508,6 +562,7 @@ public sealed partial class Plugin {
         DpsPoseByIpcPrune();   // (whatever's left GPose's list - gone, taken off, cleared: no longer the other plugin's)
         // (the same one twice - both sides started it: once)
         dpsNow = active.Distinct().ToArray();
+        dpsAnal = analNow;
         DpsWindowFollow(self.Address);
         foreach(var (shaft, _, _, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); }
         DpsLogTick();
@@ -607,6 +662,13 @@ public sealed partial class Plugin {
             text.Append(",\"dpm\":[");
             for(var i = 0; i < links.Count; i++) text.Append(i > 0 ? ",[\"" : "[\"").Append(links[i].To).Append("\",").Append(links[i].Hole).Append(',').Append(links[i].Bottom ? 1 : 0).Append(']');
             text.Append(']');
+            // (of those: on the butthole - on its own, so a pair on an older version still takes the rest)
+            var analFirst = true;
+            foreach(var m in links.Where(m => m.Anal)) {
+                text.Append(analFirst ? ",\"dpa\":[[\"" : ",[\"").Append(m.To).Append("\",").Append(m.Hole).Append(',').Append(m.Bottom ? 1 : 0).Append(']');
+                analFirst = false;
+            }
+            if(!analFirst) text.Append(']');
         }
         // (whom you've just said no to - their game ends the ask)
         var firstNo = true;
@@ -662,6 +724,9 @@ public sealed partial class Plugin {
         if(d.TryGetProperty("dpm", out var many) && many.ValueKind == JsonValueKind.Array) {
             foreach(var one in many.EnumerateArray()) if(side.Links.Count < 6 && Link(one, out var link) && !side.Links.Contains(link)) side.Links.Add(link);
         } else if(d.TryGetProperty("dp", out var dp) && Link(dp, out var link)) side.Links.Add(link);
+        side.Anal.Clear();
+        if(d.TryGetProperty("dpa", out var anal) && anal.ValueKind == JsonValueKind.Array)
+            foreach(var one in anal.EnumerateArray()) if(side.Anal.Count < 6 && Link(one, out var analLink) && side.Links.Contains(analLink)) side.Anal.Add(analLink);
         if(!side.Links.Any(l => l.To == MyIdent())) side.Said.Clear();
         if(d.TryGetProperty("dpn", out var no) && no.ValueKind == JsonValueKind.Array)
             foreach(var one in no.EnumerateArray())

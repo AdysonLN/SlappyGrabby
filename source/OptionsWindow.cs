@@ -470,8 +470,6 @@ public sealed partial class Plugin {
             }
             if(DpsSection(15, "Licking (pussy, rimjob)###dpslicking", plugin.LickingNow(), isNew: true)) {
                 ImGui.Indent();
-                changed |= ImGui.Checkbox("Rimjob##oralrim", ref config.OralRim);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your mouth goes to their butthole instead, from behind - on anyone, shaft or not.\nPairs see it as you set it.");
                 changed |= ImGui.Checkbox("Licks##orallick", ref config.OralLick);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your head licks up and down by itself on a pussy (no penis showing).");
                 if(!config.OralLick) ImGui.BeginDisabled();

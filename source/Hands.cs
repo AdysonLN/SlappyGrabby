@@ -132,7 +132,8 @@ public sealed partial class Plugin {
         public float WristBend;             // (the wrist's bend last wanted, radians - for the log)
         public string AwayWhy = string.Empty;   // (why it last let go for now - for the log)
         public bool Finger;                 // a hand DPS on a pussy (HandDps.cs): fingering her - her DPS spot, no shaft (Zone stays the penis's)
-        public DpsHole? FingerHole;         // (...her pussy's spot as set up - found on the UI side)
+        public DpsHole? FingerHole;
+        public int FingerWhich;              // (...her pussy (0) - or the butthole (1), from behind)         // (...her pussy's spot as set up - found on the UI side)
         public float FingerDepth, FingerOff; // (...the middle fingertip as posed: how far past her entrance along the way in, how far from where the hand's shape puts it - metres)
         public bool FingerIn;               // (...and so in her: where the shape puts it)
         public int FingerInFrame = -1;      // (...the frame that was measured in)
@@ -702,8 +703,8 @@ public sealed partial class Plugin {
             }
             // (fingering her: her pussy's spot - as she has it set up now - nothing of a shaft)
             if(hold.Finger) {
-                hold.FingerHole = DpsHoleFor(hold.Actor, 0);
-                if(FingerSpot(hold.Actor, hold.FingerHole, out var pussyAt, out var pussyIn, out var pussyUp)) {
+                hold.FingerHole = DpsHoleFor(hold.Actor, hold.FingerWhich);
+                if(FingerSpot(hold.Actor, hold.FingerHole, out var pussyAt, out var pussyIn, out var pussyUp, hold.FingerWhich)) {
                     hold.SurfaceWorld = pussyAt;
                     hold.OutwardWorld = -pussyIn;
                     hold.UpWorld = pussyUp;
@@ -2472,17 +2473,30 @@ public sealed partial class Plugin {
                     var hers = kosiAt + Vector3.Transform(new Vector3(cm.X, cm.Y, cm.Z * mirrorZ) * (raceScale / 100f), kosiTurn);
                     return Vector3.Transform(herAt + Vector3.Transform(hers * herScale, herTurn) - rootAt, toMine) / rootScale;
                 }
-                Vector3 KosiWay(Vector3 v) => SafeNormal(KosiTurned(new Vector3(v.X, v.Y, v.Z * mirrorZ)), Vector3.UnitY);
+                // (the butthole: the same hand, turned round her (half a turn about her spine) and moved from her pussy to it -
+                // from behind)
+                var analTurn = Quaternion.Identity;
+                Vector3 analPivot = Vector3.Zero, analShift = Vector3.Zero;
+                if(hold.FingerWhich == 1 && DpsHoleWorld(hold.Actor, 0, DpsHoleFor(hold.Actor, 0), out var frontWorld, out _) && DpsHoleWorld(hold.Actor, 1, hold.FingerHole, out var backWorld, out _)) {
+                    Vector3 Mine(Vector3 world) => Vector3.Transform(world - rootAt, toMine) / rootScale;
+                    var spine = Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_sebo_c"), out var herChest, out _) ? herChest - kosiAt : Vector3.UnitY;
+                    var upMine = SafeNormal(Vector3.Transform(Vector3.Transform(spine, herTurn), toMine), Vector3.UnitY);
+                    analTurn = Quaternion.CreateFromAxisAngle(upMine, MathF.PI);
+                    analPivot = Mine(frontWorld);
+                    analShift = Mine(backWorld) - analPivot;
+                }
+                Vector3 Anal(Vector3 at) => hold.FingerWhich == 1 ? analPivot + analShift + Vector3.Transform(at - analPivot, analTurn) : at;
+                Vector3 KosiWay(Vector3 v) => Vector3.Transform(SafeNormal(KosiTurned(new Vector3(v.X, v.Y, v.Z * mirrorZ)), Vector3.UnitY), analTurn);
                 // (moved by the fingering's own left, up and forward (metres, her height's): her left, up her, her front)
                 var moved = hold.Stroking ? KosiTurned(new Vector3(-hold.FingerHigh, -hold.StrokeNudge.Y, hold.StrokeNudge.X)) * (herScale.Y * unitF) : Vector3.Zero;
                 // through the stroke: rubbing her (out) to in her (in) - as far in as the amount takes it
                 var shapeT = Math.Clamp(hold.GripT, 0f, 1f) * Math.Clamp(hold.StrokeAmount, 0.1f, 1f);
                 var rub = FingerRubbing;
                 var inside = FingerInside;
-                var knuckleAt = KosiAt(Vector3.Lerp(rub.Knuckle, inside.Knuckle, shapeT)) + moved;
-                var middleAt = KosiAt(Vector3.Lerp(rub.Middle, inside.Middle, shapeT)) + moved;
-                var lastAt = KosiAt(Vector3.Lerp(rub.Last, inside.Last, shapeT)) + moved;
-                var tipAt = KosiAt(Vector3.Lerp(rub.Tip, inside.Tip, shapeT)) + moved;
+                var knuckleAt = Anal(KosiAt(Vector3.Lerp(rub.Knuckle, inside.Knuckle, shapeT)) + moved);
+                var middleAt = Anal(KosiAt(Vector3.Lerp(rub.Middle, inside.Middle, shapeT)) + moved);
+                var lastAt = Anal(KosiAt(Vector3.Lerp(rub.Last, inside.Last, shapeT)) + moved);
+                var tipAt = Anal(KosiAt(Vector3.Lerp(rub.Tip, inside.Tip, shapeT)) + moved);
                 // (the joints and tip off the knuckle as far as your own middle finger's long against the pose's (as drawn:
                 // knuckle to middle joint, to the last, and on to its tip - FingerTip): a longer, shorter hand's tip lands too)
                 float myLength = 0;
@@ -2496,7 +2510,7 @@ public sealed partial class Plugin {
                 fingerMiddleAt = knuckleAt + (middleAt - knuckleAt) * fingerScale;
                 fingerLastAt = knuckleAt + (lastAt - knuckleAt) * fingerScale;
                 fingerTipAt = knuckleAt + (tipAt - knuckleAt) * fingerScale;
-                fingerIndexBeside = KosiTurned(new Vector3(FingerIndexBeside.X, FingerIndexBeside.Y, FingerIndexBeside.Z * mirrorZ)) * (raceScale / 100f * herScale.Y * unitF);
+                fingerIndexBeside = Vector3.Transform(KosiTurned(new Vector3(FingerIndexBeside.X, FingerIndexBeside.Y, FingerIndexBeside.Z * mirrorZ)) * (raceScale / 100f * herScale.Y * unitF), analTurn);
                 fingerTipWanted = fingerTipAt;
                 // (the hand's line and the palm's way, the palm squared to it)
                 fingerWay = KosiWay(Vector3.Lerp(rub.Forward, inside.Forward, shapeT));
@@ -2506,16 +2520,16 @@ public sealed partial class Plugin {
                 fingerDepth = (0.005f + 0.01f * shapeT) * raceScale;
                 // (and what the body bends forward to reach, if it has to: the further of the two knuckles - the same all
                 // through the stroke, so the arm does the in and out, not the body - FingerReachBend)
-                var reachRub = KosiAt(rub.Knuckle) + moved;
-                var reachInside = KosiAt(inside.Knuckle) + moved;
+                var reachRub = Anal(KosiAt(rub.Knuckle) + moved);
+                var reachInside = Anal(KosiAt(inside.Knuckle) + moved);
                 hold.FingerReachWorld = ToWorld(Vector3.Distance(shoulder, reachRub) >= Vector3.Distance(shoulder, reachInside) ? reachRub : reachInside);
                 hold.FingerReachFrame = renderFrame;
                 surface = fingerTipAt;
                 // her pussy opened a little round them (HoleOpen.cs) - by the one hand in her, never as well as a DPS into it
                 // (nor the test toy in your own: DpsProp.cs opens it then) - and only once they're really in her, as deep as
                 // they are (last frame's: measured once posed, below)
-                if(FingersIn(hold) && AnyHandOn(hold.Actor, hold.Zone) == hold && !PussyTaken(hold.Actor) && !(DpsPropWorking() == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
-                    HoleNote(hold.Actor, 0, MathF.Max(hold.FingerDepth, 0f), FingerOpen * SmoothStep(hold.Weight), 1f);
+                if(FingersIn(hold) && AnyHandOn(hold.Actor, hold.Zone) == hold && !HoleTaken(hold.Actor, hold.FingerWhich) && !(DpsPropWorking() == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
+                    HoleNote(hold.Actor, hold.FingerWhich, MathF.Max(hold.FingerDepth, 0f), FingerOpen * SmoothStep(hold.Weight), 1f);
             }
             // breasts / butt: the hand as in the example poses
             var partGrip = grip || looseGrip ? null : PartGripFor(def.Kind);
