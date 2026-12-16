@@ -68,6 +68,13 @@ public sealed partial class Plugin {
         if(pressed) {
             var now = clock.Elapsed.TotalSeconds;
             if(cumAims.Count > 32) cumAims.Clear();
+            // (an actor of yours controlled: its own, aimed there - nothing of yours, nothing sent)
+            if(!Client.IsGPosing && HeartGposeActor() is var shooter and not 0 && shooter != me) {
+                cumAims[shooter] = new CumAimed { At = hit, Local = local, Actor = onActor, From = now, Until = now + TitsBuildFor + ClimaxLength + 1.5 };
+                cumAiming = false;
+                if(GposeActorHasPenis(shooter) && !TitsComeLater(shooter, () => OtherClimaxStart(shooter, false))) OtherClimaxStart(shooter, false);
+                return true;
+            }
             cumAims[me] = new CumAimed { At = hit, Local = local, Actor = onActor, From = now, Until = now + TitsBuildFor + ClimaxLength + 1.5 };
             climaxAimSentAt = hit; climaxAimSentLocal = local;
             climaxAimSentOn = onActor != 0 ? KeptOwnerOf(onActor) : 0;

@@ -81,6 +81,7 @@ public sealed partial class Plugin {
     internal void CleanSelfCum() => keptCleanSelfAsked = true;
     private volatile bool keptOnMe;   // (some of it kept on your own body)
     private volatile bool keptCleanSelfAsked;
+    private volatile nint keptCleanActorAsked;   // (an actor of yours wiped clean - the heart's Clean up while it's controlled)
 
     private static bool KeptSlot(nint leashed) => leashed >= 20 && leashed <= 37;   // (the kept cum's - and the flood's, CumFlood.cs)
 
@@ -305,6 +306,16 @@ public sealed partial class Plugin {
             if(keptGroups.Remove(mine)) keptOrder.RemoveAll(e => e.Group == mine);
             foreach(var p in shotPieces) if(p.OnActor == self.Address && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.Next = -1; }
             foreach(var s in cumStrands) if(s.On && Array.Exists(s.P, x => x.State == 2 && x.Actor == self.Address)) s.On = false;
+        }
+        if(keptCleanActorAsked is var whom and not 0) {
+            keptCleanActorAsked = 0;
+            if(ObjectAlive(whom)) {
+                var theirs = $"b{KeptOwnerOf(whom)}";
+                ClearCumEyes(whom);
+                if(keptGroups.Remove(theirs)) keptOrder.RemoveAll(e => e.Group == theirs);
+                foreach(var p in shotPieces) if(p.OnActor == whom && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.Next = -1; }
+                foreach(var s in cumStrands) if(s.On && Array.Exists(s.P, x => x.State == 2 && x.Actor == whom)) s.On = false;
+            }
         }
         if(keptGroups.Count == 0) {
             if(keptOwnersWanted.Length > 0) keptOwnersWanted = Array.Empty<uint>();

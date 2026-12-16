@@ -11,8 +11,9 @@ public sealed partial class Plugin {
     private readonly ConcurrentDictionary<nint, bool[]> gposeFilled = new();   // (a GPose actor's pussy / anus: came in)
 
     /// <summary>The GPose actor you target - the one your hands are there too (0: none, or out of GPose).</summary>
+    // (...out of GPose: the actor of yours you control - Actor Controls, Actors.cs: the heart is its own the same way)
     private nint HeartGposeActor() =>
-        Client.IsGPosing && Targets.GPoseTarget is Dalamud.Game.ClientState.Objects.Types.ICharacter { ObjectIndex: >= 200 } t ? t.Address : 0;
+        Client.IsGPosing ? (Targets.GPoseTarget is Dalamud.Game.ClientState.Objects.Types.ICharacter { ObjectIndex: >= 200 } t ? t.Address : 0) : ActorHandsNow()?.Address ?? 0;
 
     /// <summary>That actor wears a penis - read off their skin (not read yet: asked for, and not till it is).</summary>
     private bool GposeActorHasPenis(nint actor) {
@@ -30,7 +31,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         foreach(var (from, on, which, _) in dpsNow) {
             if(from != giver || on == giver || which is not (0 or 1) || (on == me && !Client.IsGPosing)) continue;   // (GPose: whoever's yours as posed too - kept by actor)
-            if(Client.IsGPosing) gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;
+            if(Client.IsGPosing || IsActor(on)) gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;   // (an actor of yours, out of GPose: kept the same way)
             else if(RemoteFor(on) != null) continue;
             FillDripStart(on, which);
             if(LoggingOn) Log.Warning($"[fill] {NameOf(on)}: hole {which} filled");

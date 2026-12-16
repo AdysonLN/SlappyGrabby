@@ -843,6 +843,7 @@ public sealed partial class Plugin {
             ImGui.SetCursorPos(new Vector2(x, pad));
             ImGui.AlignTextToFramePadding();
             ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "Actors");
+            if(ActorHandsNow() != null) { ImGui.SameLine(); ImGui.TextColored(new Vector4(1f, 0.25f, 0.25f, 1f), "CONTROLLING ACTOR!"); }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Characters beside you, on your screen only.\nGrab one, hold its hand, leash or carry it - it walks along with you.");
             // (Spawn actor: not made yet - what it's to be picked first)
             ImGui.SetCursorPosX(x);
@@ -905,11 +906,11 @@ public sealed partial class Plugin {
                 if(picked != null) {
                     ImGui.SameLine();
                     var theirHands = picked.HandsOn;
-                    if(ImGui.Checkbox("Actor Hands##actor", ref theirHands)) {
+                    if(ImGui.Checkbox("Actor Controls##actor", ref theirHands)) {
                         picked.HandsOn = theirHands;
                         if(!theirHands && !handLock) ActorHandsDrop(picked);
                     }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("Grabs, slaps and kisses with the mouse are this actor's, not yours, while it's picked.\nYour own hands stay as they are. On your screen only - your pairs never see it.");
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("Grabs, slaps and kisses with the mouse are this actor's, not yours, while it's picked - and the\nclimax heart is its own: Cum, Aimed cum, Clean up, Push out.\nYour own hands stay as they are. On your screen only - your pairs never see it.");
                 }
                 ImGui.EndDisabled();
                 // (a clone of you stays as you were when it was made - made you again, as you are now, only when asked)
