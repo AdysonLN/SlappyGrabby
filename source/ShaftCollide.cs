@@ -51,10 +51,14 @@ public sealed partial class Plugin {
     private const float CollideCellFine = 0.016f, CollideBallFine = 0.011f;   // (the same between the legs and over the buttocks: where a shaft lies - small enough to lie in the cleft)
     private const float CollideFineWithin = 0.23f;   // (m from between the legs: the fine part)
 
+    // (put by for now: off for everyone, whatever's set - to be come back to)
+    private static readonly bool CollideBuilt = false;
+    private bool CollideOn => CollideBuilt && config.PenisCollides;
+
     /// <summary>(Every frame, UI) the characters near you - players, your copy, the actors posed in GPose - and each
     /// one's sticks as it's drawn now.</summary>
     private void UpdateCollideBodies() {
-        if(!config.Enabled || !config.PenisCollides || Objects.LocalPlayer is not { } self) {
+        if(!config.Enabled || !CollideOn || Objects.LocalPlayer is not { } self) {
             if(collideBodies.Length > 0) collideBodies = Array.Empty<nint>();
             if(!collideShapes.IsEmpty) collideShapes.Clear();
             return;
@@ -272,7 +276,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whether anyone's near enough to this one's shaft to bump into (not itself, not who it's with).</summary>
     private bool CollideAnyNear(nint actor) {
-        if(!config.PenisCollides || !Root(actor, out var at, out _, out _)) return false;
+        if(!CollideOn || !Root(actor, out var at, out _, out _)) return false;
         foreach(var other in collideBodies)
             if(other != actor && other != 0 && !CollideWith(actor, other) && Root(other, out var theirs, out _, out _) && Vector3.Distance(at, theirs) < 2.2f) return true;
         return false;
@@ -293,7 +297,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, a shaft's swing) what of the others is right by this shaft as it lay last (its joints,
     /// this one's own model space) - added to what its swing keeps out of.</summary>
     private void CollideObstacles(nint actor, Vector3 rootAt, Quaternion toModel, float size, Vector3[] chain) {
-        if(!config.PenisCollides) return;
+        if(!CollideOn) return;
         var bodies = collideBodies;
         var toWorld = Quaternion.Inverse(toModel);
         var baseWorld = rootAt + Vector3.Transform(chain[0] * size, toWorld);
