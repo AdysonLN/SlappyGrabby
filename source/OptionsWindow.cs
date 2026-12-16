@@ -156,7 +156,14 @@ public sealed partial class Plugin {
 
         // (GPose: who's picked as the giver / the receiver, and the spot)
         private nint poseGiver, poseReceiver;
-        private int poseSpot;
+        private int poseAction;
+        // (Type: 0 a shaft in a spot (Hole: which); 1 a hand (Hole: 0 left, 1 right - Kind: 0 a stroke, 1 fingering her pussy, 2 the butthole);
+        // 2 carried; 3 a hand held; 4 a leash; 5 a balloon)
+        private static readonly (string Label, int Type, int Hole, int Kind)[] PoseActions = {
+            ("Pussy", 0, 0, 0), ("Anus", 0, 1, 0), ("Oral", 0, 2, 0), ("Tits", 0, DpsTits, 0),
+            ("R Stroke", 1, 1, 0), ("L Stroke", 1, 0, 0), ("R Finger Pussy", 1, 1, 1), ("L Finger Pussy", 1, 0, 1), ("R Finger Anus", 1, 1, 2), ("L Finger Anus", 1, 0, 2),
+            ("Carry", 2, 0, 0), ("Hand hold", 3, 0, 0), ("Leash", 4, 0, 0), ("Balloon", 5, 0, 0),
+        };
 
         public override void Draw() {
             var config = plugin.config;
@@ -923,16 +930,32 @@ public sealed partial class Plugin {
             if(SettingsWindow.DpsPill("dpsposestop", "Stop all", new Vector2(ImGui.CalcTextSize("Stop all").X + 20 * Scale, ImGui.GetFrameHeight()), SettingsWindow.Stop)) { plugin.dpsPose.Clear(); plugin.dpsPropOn = false; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Ends every one going on here.");
             Pick("Receiver##dpspose", ref poseReceiver);
+            // (what the giver does with the receiver: a DPS - or one of the other things two of them do)
+            poseAction = Math.Clamp(poseAction, 0, PoseActions.Length - 1);
             ImGui.SetNextItemWidth(190 * Scale);
-            if(ImGui.BeginCombo("Spot##dpspose", DpsNames[Math.Clamp(poseSpot, 0, DpsNames.Length - 1)])) {
-                foreach(var i in DpsGoOrder) if(ImGui.Selectable(DpsNames[i], i == poseSpot)) poseSpot = i;
+            if(ImGui.BeginCombo("Action##dpspose", PoseActions[poseAction].Label)) {
+                ImGui.TextDisabled("DPS");
+                for(var i = 0; i < PoseActions.Length; i++) {
+                    if(i > 0 && PoseActions[i].Type >= 2 && PoseActions[i - 1].Type < 2) { ImGui.Separator(); ImGui.TextDisabled("Other"); }
+                    if(ImGui.Selectable($"{PoseActions[i].Label}##poseaction{i}", i == poseAction)) poseAction = i;
+                }
                 ImGui.EndCombo();
             }
-            var ok = poseGiver != 0 && poseReceiver != 0 && (poseGiver != poseReceiver || DpsHand(poseSpot)) && NameOfActor(poseGiver) != "..." && NameOfActor(poseReceiver) != "...";
+            var action = PoseActions[poseAction];
+            var ok = poseGiver != 0 && poseReceiver != 0 && (poseGiver != poseReceiver || action.Type == 1) && NameOfActor(poseGiver) != "..." && NameOfActor(poseReceiver) != "...";
             if(!ok) ImGui.BeginDisabled();
-            if(ImGui.Button("Add##dpspose", new Vector2(90 * Scale, 0))) plugin.DpsPoseAdd(poseGiver, poseReceiver, poseSpot);
+            if(ImGui.Button("Add##dpspose", new Vector2(90 * Scale, 0))) {
+                switch(action.Type) {
+                    case 0: plugin.DpsPoseAdd(poseGiver, poseReceiver, action.Hole); break;                      // (the giver's, into the receiver's spot)
+                    case 1: plugin.DpsPoseAddHand(poseGiver, poseReceiver, action.Hole, action.Kind); break;      // (the giver's hand, on the receiver)
+                    case 2: plugin.SceneCarryAdd(poseGiver, poseReceiver); break;
+                    case 3: plugin.GposeHandHold(poseGiver, poseReceiver); break;
+                    case 4: plugin.GposeLeashAdd(poseGiver, poseReceiver, false); break;
+                    case 5: plugin.GposeLeashAdd(poseGiver, poseReceiver, true); break;
+                }
+            }
             if(!ok) ImGui.EndDisabled();
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("The giver's goes into the receiver's spot. A receiver can take several givers, and a giver can be\nsomeone else's receiver too - a giver's own goes to one place at a time (adding again moves it).");
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("DPS: the giver's goes into the receiver's spot - a hand: the giver's hand on the receiver.\nOther: the giver carries the receiver, holds their hand, has them on a leash or as a balloon.\nEach one going is in the rows at the top - ended there (a hand held: let go of, in the GPose panel).");
             ImGui.SameLine();
             if(ImGui.Button("Clear all##dpspose")) plugin.dpsPose.Clear();
             // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)

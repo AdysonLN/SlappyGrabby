@@ -553,6 +553,11 @@ public sealed partial class Plugin {
                 }
                 if(!withMe) side.Said = false;
             }
+        // (GPose's own: one actor carried by another, picked there - GposeActions.cs)
+        if(sceneCarries.Count > 0) {
+            sceneCarries.RemoveAll(c => !Client.IsGPosing || !ObjectAlive(c.Carrier) || !ObjectAlive(c.Carried));
+            foreach(var (carrier, carried, kind) in sceneCarries) active.Add((carrier, carried, kind, null));
+        }
         // (whoever stopped asking: their "yes" is used up)
         if(carryOnce.Count > 0) carryOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || !r.Carry.Has(mine));
         carriedByOwner = by;

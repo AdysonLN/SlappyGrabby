@@ -32,7 +32,10 @@ public sealed partial class Plugin {
             // (going in: the DPS window up - unless that's turned off: then only if it was up already - its GPose settings
             // out; and the hand lock on - grabs stay where they're put)
             if(gposing) {
-                gposeOpenedDps = config.GposeAutoOpen && !dpsWindow.IsOpen;
+                // (the DPS window and the heart: as they were going in, when you come out - up before: still up; brought
+                // up in here: away again)
+                gposeOpenedDps = !dpsWindow.IsOpen;
+                gposeHeartWas = heartForced;
                 if(config.GposeAutoOpen) dpsWindow.IsOpen = true;
                 gposeDrawerOpen = true;
                 actorDrawerOpen = true;   // (...and the actors' panel)
@@ -40,6 +43,8 @@ public sealed partial class Plugin {
             } else {
                 if(gposeOpenedDps) dpsWindow.IsOpen = false;   // (up only for GPose: away with it)
                 gposeOpenedDps = false;
+                heartForced = gposeHeartWas;
+                sceneCarries.Clear();
                 gposeWindow.IsOpen = false; GposeClear(); handLock = false; GposeGiveHandsBack(); GposeSceneLeave();
             }
         }
@@ -132,7 +137,7 @@ public sealed partial class Plugin {
         return !missing;
     }
 
-    private bool gposeDrawerOpen, gposeOpenedDps;
+    private bool gposeDrawerOpen, gposeOpenedDps, gposeHeartWas;
     private float gposeDrawerShown;
 
     /// <summary>(The DPS window, GPose) a third tab at its side - a cogwheel, under the actors': GPose's own settings (the

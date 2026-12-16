@@ -1536,7 +1536,8 @@ public sealed partial class Plugin {
                     var fingers = DpsHand(which) && plugin.FingeringNow(from, on, which);
                     var giving = fingers ? on == me.Address : from == me.Address;
                     var other = giving ? (fingers ? from : on) : (fingers ? on : from);
-                    var who = posed ? (from == on ? $"{plugin.ShownNameOf(from)}, on themselves" : $"{plugin.ShownNameOf(from)}  →  {plugin.ShownNameOf(on)}")
+                    // (a posed hand: whose hand it is first - the one doing it)
+                    var who = posed ? (from == on ? $"{plugin.ShownNameOf(from)}, on themselves" : DpsHand(which) ? $"{plugin.ShownNameOf(on)}  →  {plugin.ShownNameOf(from)}" : $"{plugin.ShownNameOf(from)}  →  {plugin.ShownNameOf(on)}")
                         : from == on ? "You, on yourself" : giving ? $"You  →  {plugin.ShownNameOf(other)}" : $"{plugin.ShownNameOf(other)}  →  You";
                     Action<int>? sw = plugin.CanSwitchDps(from, on, which) ? hole => plugin.SwitchDps(from, on, which, hole) : null;
                     var (f, o, w) = (from, on, which);
@@ -1566,6 +1567,17 @@ public sealed partial class Plugin {
                     rows.Add(("You  →  Test Toy", Teal, propHands == 4 ? DpsRightHand : DpsLeftHand, null, propHands == 5 ? "both hands" : $"{speed:0} / min", null, () => plugin.dpsPropOn = false, null, string.Empty));
                 }
             }
+            // (GPose: the other things posed there - one carried, a leash, a balloon: ended here too)
+            if(Client.IsGPosing) {
+                foreach(var (carrier, carried, _) in plugin.sceneCarries.ToArray()) {
+                    var (c, d) = (carrier, carried);
+                    rows.Add(($"{plugin.ShownNameOf(c)}  →  {plugin.ShownNameOf(d)}", Teal, -1, null, null, null, () => plugin.SceneCarryRemove(c, d), null, "Carry"));
+                }
+                foreach(var (holder, line) in plugin.poseLeashes.ToArray()) {
+                    var (h, l) = (holder, line.Actor);
+                    rows.Add(($"{plugin.ShownNameOf(h)}  →  {plugin.ShownNameOf(l)}", Teal, -1, null, null, null, () => plugin.GposeLeashRemove(h, l), null, line.Balloon ? "Balloon" : "Leash"));
+                }
+            }
             for(var i = 0; i < rows.Count; i++) {
                 var (who, edge, which, sw, rate, deep, end, slide, word) = rows[i];
                 var at = ImGui.GetCursorScreenPos();
@@ -1591,10 +1603,11 @@ public sealed partial class Plugin {
                     DpsComboStyle(false);
                     Tip("Switch to another spot - right away, as you are now");
                 } else {
-                    var chip = new Vector2(ImGui.CalcTextSize(DpsWindowSpots[Math.Clamp(which, 0, 5)]).X + 24 * Scale, ImGui.GetFrameHeight());
+                    var chipText = which < 0 ? word : DpsWindowSpots[Math.Clamp(which, 0, 5)];   // (not a DPS: what it is)
+                    var chip = new Vector2(ImGui.CalcTextSize(chipText).X + 24 * Scale, ImGui.GetFrameHeight());
                     var chipAt = ImGui.GetCursorScreenPos();
                     draw.AddRectFilled(chipAt, chipAt + chip, ImGui.GetColorU32(TileBg), chip.Y / 2);
-                    draw.AddText(chipAt + new Vector2(12 * Scale, (chip.Y - ImGui.GetTextLineHeight()) / 2), ImGui.GetColorU32(Soft), DpsWindowSpots[Math.Clamp(which, 0, 5)]);
+                    draw.AddText(chipAt + new Vector2(12 * Scale, (chip.Y - ImGui.GetTextLineHeight()) / 2), ImGui.GetColorU32(Soft), chipText);
                     spotWidth = chip.X;
                 }
                 x += spotWidth + 14 * Scale;

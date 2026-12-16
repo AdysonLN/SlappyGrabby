@@ -197,6 +197,7 @@ public sealed partial class Plugin {
     private (nint From, nint On, int Which, DpsHole Hole)[] dpsNow = Array.Empty<(nint, nint, int, DpsHole)>();
     // (of those: the mouth or a hand on the butthole instead - made with dpsNow, never changed after)
     private HashSet<(nint From, nint On, int Which)> dpsAnal = new();
+    private static readonly HashSet<(nint From, nint On, int Which)> dpsFingerNone = new();
     internal bool DpsAnal(nint from, nint on, int which) => dpsAnal.Contains((from, on, which));
     private readonly Dictionary<nint, float> dpsWeight = new();
     private readonly Dictionary<nint, float> dpsShaftMetres = new();   // (render: each shaft's length as last bent, m)
@@ -568,6 +569,7 @@ public sealed partial class Plugin {
             }
         // GPose: who's posed into whom there (picked in the DPS tab) - on your screen only, as all of GPose is
         // (...and out of it, between you and actors of your own - the actors' panel's Scene)
+        HashSet<(nint, nint, int)>? fingerNow = null;
         if(!SceneMode) { if(dpsPose.Count > 0) dpsPose.Clear(); }
         else if(config.DpsOn)
             for(var i = dpsPose.Count - 1; i >= 0; i--) {
@@ -575,11 +577,18 @@ public sealed partial class Plugin {
                 if(!ObjectAlive(giver) || !ObjectAlive(receiver)) { dpsPose.RemoveAt(i); continue; }
                 if(DrawnLalafell(giver) || DrawnLalafell(receiver)) continue;
                 active.Add((giver, receiver, spot, DpsHoleFor(receiver, spot)));
+                // (a posed hand said to finger: the butthole - or her pussy, whatever the body has)
+                if(dpsPoseKinds.Count > 0 && dpsPoseKinds.TryGetValue((giver, receiver, spot), out var kind)) {
+                    if(kind == 2) analNow.Add((giver, receiver, spot));
+                    else if(kind == 1) (fingerNow ??= new()).Add((giver, receiver, spot));
+                }
             }
+        if(dpsPoseKinds.Count > 0) foreach(var key in dpsPoseKinds.Keys.ToList()) if(!dpsPose.Contains(key)) dpsPoseKinds.Remove(key);
         DpsPoseByIpcPrune();   // (whatever's left GPose's list - gone, taken off, cleared: no longer the other plugin's)
         // (the same one twice - both sides started it: once)
         dpsNow = active.Distinct().ToArray();
         dpsAnal = analNow;
+        dpsFinger = fingerNow ?? dpsFingerNone;
         TitsLeadsFind();
         if(!Client.IsGPosing) dpsBeforeGpose = dpsNow;   // (what's going, should GPose come next - GposeScene.cs)
         DpsWindowFollow(self.Address);
