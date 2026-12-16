@@ -468,8 +468,10 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How deep between them it sits: more, closer to your chest (right-click: 0)");
                 ImGui.Unindent();
             }
-            if(DpsSection(15, "Pussy licking###dpslicking", plugin.LickingNow())) {
+            if(DpsSection(15, "Licking (pussy, rimjob)###dpslicking", plugin.LickingNow(), isNew: true)) {
                 ImGui.Indent();
+                changed |= ImGui.Checkbox("Rimjob##oralrim", ref config.OralRim);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your mouth goes to their butthole instead, from behind - on anyone, shaft or not.\nPairs see it as you set it.");
                 changed |= ImGui.Checkbox("Licks##orallick", ref config.OralLick);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your head licks up and down by itself on a pussy (no penis showing).");
                 if(!config.OralLick) ImGui.BeginDisabled();
@@ -996,7 +998,7 @@ public sealed partial class Plugin {
             var titsNow = titsBusy || TakingIn(DpsTits);
             var mouthNow = TakingIn(2) || plugin.GivingIn(2) || plugin.LickingNow();
             var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
-            changed |= plugin.DpsSoundSettings(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn);
+            changed |= plugin.DpsSoundSettings(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn, plugin.FingeringAnyNow());
             // (the impacts, moans and mouth sounds: each its own dropdown in here)
             if(LitTreeNode("Plap impact sounds##sndimpacts", takingLow || givingLow)) {
             const string offReceiver = "Impacts sound off the one being entered - their sound, as loud as they set it.\nThe mouth has none.";

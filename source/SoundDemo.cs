@@ -251,7 +251,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, each fingering hand, every frame) in and out of her - or rubbing her: each turn a stroke.
     /// Deeper: "in"; back out: "out".</summary>
     private void DemoFingerNote(HandHold hold) {
-        if(!hold.Finger || !hold.Stroking || hold.Releasing || !float.IsFinite(hold.GripT) || mainConfig.SoundDemo is not { Count: > 0 }) return;
+        if(!hold.Finger || !hold.Stroking || hold.Releasing || !float.IsFinite(hold.GripT)) return;
         var now = clock.Elapsed.TotalSeconds;
         if(!demoFingers.TryGetValue(hold, out var s) || now - s.Seen > 1.0) {
             if(demoFingers.Count > 16) demoFingers.Clear();

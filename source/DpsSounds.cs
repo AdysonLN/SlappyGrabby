@@ -13,6 +13,7 @@ public sealed partial class Plugin {
     private static readonly DemoSound DpsStrokeSound = new("res:dps_stroke", "Stroking", 1, DemoWhen.EveryStroke, DemoHands | DemoTits, DpsSoundFar);
     private static readonly DemoSound DpsSquelchSound = new("res:dps_squelch", "Wet", 0, DemoWhen.PullBack, DemoHoles, DpsSoundFar);
     private static readonly DemoSound DpsThrobSound = new("res:dps_throb", "Throbs", 2, DemoWhen.ClimaxThrob, DemoHoles | DemoTits | DemoHands | DemoMouth, DpsSoundFar);
+    private static readonly DemoSound DpsFingerSound = new("res:dps_finger", "Fingering", 3, DemoWhen.PushIn, DemoFingers, DpsSoundFar);
     private static readonly DemoSound DpsHeartSound = new("res:dps_heart", "Heartbeat", 2, DemoWhen.Heartbeat, 0, 30f);
     private static readonly SoundDemoSet DpsSoundPick = new() { Variant = 0 };
 
@@ -27,6 +28,12 @@ public sealed partial class Plugin {
         if(holeWet.Count > 32) holeWet.Clear();
         holeWet[hole] = (wet, now);
         return wet;
+    }
+
+    /// <summary>(UI) a hand fingering someone - yours, or on you.</summary>
+    internal bool FingeringAnyNow() {
+        foreach(var going in handDps.Values) if(going.Hold.Finger) return true;
+        return SelfActor() is { } me && FingeredNow(me.Address);
     }
 
     /// <summary>(Any thread) the DPS's own sounds for what just happened: as loud as set, heard close up.</summary>
@@ -45,6 +52,7 @@ public sealed partial class Plugin {
             if(where == DemoHoles && hole is { } filled) HoleWetness(filled, now, WetPerThrob);
             if(config.SndThrobOn) DpsSoundPlay(DpsThrobSound, at, config.SndThrobVolume * loud, 0, HeardWithin(mainConfig.SndThrobFar, 10f));
         }
+        if(when == DemoWhen.PushIn && where == DemoFingers && config.SndFingerOn) DpsSoundPlay(DpsFingerSound, at, config.SndFingerVolume * loud, 0, HeardWithin(mainConfig.SndFingerFar, 5f));
         if(when == DemoWhen.Heartbeat && config.SndHeartOn) DpsSoundPlay(DpsHeartSound, null, config.SndHeartVolume * loud, 0, 30f);
     }
 
@@ -57,7 +65,7 @@ public sealed partial class Plugin {
     private static float HeardWithin(float set, float otherwise) => float.IsFinite(set) && set >= 0.5f ? MathF.Min(set, 40f) : otherwise;
 
     /// <summary>(DPS settings, Sounds) each one on or off, how loud - and how far off it's heard (yours alone).</summary>
-    internal bool DpsSoundSettings(Settings config, float scale, bool strokeNow = false, bool titsNow = false, bool holesNow = false, bool throbNow = false, bool heartNow = false) {
+    internal bool DpsSoundSettings(Settings config, float scale, bool strokeNow = false, bool titsNow = false, bool holesNow = false, bool throbNow = false, bool heartNow = false, bool fingerNow = false) {
         var changed = false;
         var mine = mainConfig;
         void Row(string label, string id, ref bool on, ref float volume, string tip, ref float far, float farOtherwise, bool lit, bool hasFar = true) {
@@ -79,6 +87,7 @@ public sealed partial class Plugin {
         }
         var none = 0f;
         Row("Stroking", "sndstroke", ref config.SndStrokeOn, ref config.SndStrokeVolume, "A hand stroking a shaft - each stroke, both ways.", ref mine.SndStrokeFar, 8f, strokeNow);
+        Row("Fingering", "sndfinger", ref config.SndFingerOn, ref config.SndFingerVolume, "Fingers pushing into her - each push.", ref mine.SndFingerFar, 5f, fingerNow);
         Row("Titjob", "sndtits", ref config.SndTitsOn, ref config.SndTitsVolume, "A shaft between breasts - each stroke, both ways.", ref mine.SndTitsFar, 5f, titsNow);
         Row("Wet holes", "sndsquelch", ref config.SndSquelchOn, ref config.SndSquelchVolume, "Squelches pulling back in a hole - more and louder the wetter it gets.", ref mine.SndSquelchFar, 3f, holesNow);
         Row("Cum", "sndthrob", ref config.SndThrobOn, ref config.SndThrobVolume, "Each throb while coming - in a hole, between breasts, in a hand, a mouth, or on its own.", ref mine.SndThrobFar, 10f, throbNow);
