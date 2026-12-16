@@ -90,7 +90,8 @@ public sealed partial class Plugin {
         var picked = Targets.GPoseTarget is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.ObjectIndex >= 200 ? t.Address : 0;
         if(picked == gposeTargetSeen) return;
         gposeTargetSeen = picked;
-        GposeEditActor(picked);
+        // (yourself there: your own settings - "You")
+        GposeEditActor(picked != 0 && picked == (GposeSelfCopy()?.Address ?? 0) ? 0 : picked);
     }
 
     internal void GposeEditActor(nint actor) {

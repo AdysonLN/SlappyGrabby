@@ -95,6 +95,18 @@ public sealed partial class Plugin {
 
     private ActorOne? ActorOfMine(nint who) { foreach(var a in actors) if(a.Address == who) return a; return null; }
 
+    /// <summary>How far down an actor of yours is - in GPose, as GPose has it (posed as: the wheel's own).</summary>
+    private float ActorCrouchNow(ActorOne a) =>
+        !Client.IsGPosing ? a.Crouch : (SelfActor()?.Address ?? 0) == a.Address ? crouchLevel : gposeCrouchLevels.TryGetValue(a.Address, out var posed) ? posed : 0f;
+
+    private void ActorCrouchPut(ActorOne a, float level) {
+        a.Crouch = level;
+        if(!Client.IsGPosing) return;
+        if((SelfActor()?.Address ?? 0) == a.Address) crouchLevel = level;
+        else if(level > 0.001f) gposeCrouchLevels[a.Address] = level;
+        else gposeCrouchLevels.TryRemove(a.Address, out _);
+    }
+
     /// <summary>How far down an actor of yours is crouched (any thread) - not one of yours: none.</summary>
     private float ActorCrouchOf(nint who) { foreach(var a in actorsShown) if(a.Address == who) return a.Crouch; return 0f; }
 
@@ -978,13 +990,13 @@ public sealed partial class Plugin {
                     Row("Left / right", "actorx", ref by.X, 0.1f, "%.1f cm");
                     Row("Turn", "actorturn", ref turn, 0.2f, "%.1f deg");
                     // (how far down - as the crouch key and wheel take you: knees bent, on the knees, sat back on the heels)
-                    var down = (picked?.Crouch ?? 0f) / CrouchMost * 100f;
+                    var down = (picked != null ? ActorCrouchNow(picked) : 0f) / CrouchMost * 100f;
                     ImGui.SetCursorPosX(x);
                     ImGui.SetNextItemWidth(sliderWidth);
                     ImGui.SliderFloat("Crouch##actorcrouch", ref down, 0f, 100f, "%.0f%%");
                     if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) down = 0f;
                     if(ImGui.IsItemHovered()) ImGui.SetTooltip("Right-click: standing.");
-                    if(!ledNow && picked != null) picked.Crouch = Math.Clamp(down, 0f, 100f) / 100f * CrouchMost;
+                    if(!ledNow && picked != null) ActorCrouchPut(picked, Math.Clamp(down, 0f, 100f) / 100f * CrouchMost);
                     if(!ledNow && picked != null) {
                         picked.Offset = Vector3.Clamp(by, new Vector3(-300f), new Vector3(300f));
                         picked.Turn = WrapDegrees(turn);
