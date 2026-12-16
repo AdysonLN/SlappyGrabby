@@ -715,11 +715,12 @@ public sealed partial class Plugin {
             plugin.penisSettingsSeenAt = Environment.TickCount64;   // (its marker: only while this is open)
             // (the very end: clicked on your model - where drips come out)
             var tipSet = mode == PenisFlaccid ? config.PenisTipSetF : config.PenisTipSet;
-            // (picked on your own character only: an actor's is as it was copied off yours)
-            ImGui.BeginDisabled(theirs);
-            if(ImGui.Button(plugin.penisTipPicking ? "Click the tip on your character...##picktip" : tipSet ? "Pick the tip again##picktip" : "Pick the tip##picktip")) plugin.penisTipPicking = !plugin.penisTipPicking;
-            ImGui.EndDisabled();
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(theirs ? "Picked on your own character only - pick \"You\" above first." : "Click the very end of your penis on your character: drips come out there (blue dot).");
+            // (an actor's settings shown: picked on the actor, into its own)
+            if(ImGui.Button(plugin.penisTipPicking ? (theirs ? "Click the tip on the actor...##picktip" : "Click the tip on your character...##picktip") : tipSet ? "Pick the tip again##picktip" : "Pick the tip##picktip")) {
+                plugin.penisTipPicking = !plugin.penisTipPicking;
+                plugin.penisTipFor = theirs ? plugin.HoleActor : 0;
+            }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip(theirs ? "Click the very end of the actor's penis: its drips come out there (blue dot)." : "Click the very end of your penis on your character: drips come out there (blue dot).");
             ImGui.SameLine();
             if(mode == PenisFlaccid) { if(tipSet && ImGui.Button("Clear##cleartip")) { config.PenisTipSetF = false; changed = true; } }
             else if(ImGui.Button("Default##cleartip")) { config.PenisTip = Settings.DefaultPenisTip; config.PenisTipSet = true; changed = true; }

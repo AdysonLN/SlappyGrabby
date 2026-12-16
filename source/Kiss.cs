@@ -156,6 +156,11 @@ public sealed partial class Plugin {
         if(!Allowed(obj) || DrawnLalafell(obj.Address)) return false;
         // (said no to your kiss: nothing of theirs to kiss at all, for a while)
         if(RemoteFor(obj.Address) is { } said && kissNoFrom.TryGetValue(said.Uid, out var noTill) && noTill > DateTime.UtcNow) return false;
+        // (an actor of yours kissing: you yourself, and your other actors - never a pair: there's nobody to ask for it)
+        if(selfScoped != null) {
+            if(obj.Address != Objects.LocalPlayer?.Address && !LocalOne(obj.Address)) return false;
+            return Vector3.Distance(self.Position, obj.Position) <= KissWithin;
+        }
         if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && !IsPair(obj.Address) && !StrangersTest && !LocalOne(obj.Address)) return false;
         return Vector3.Distance(self.Position, obj.Position) <= KissWithin;
     }
@@ -209,7 +214,8 @@ public sealed partial class Plugin {
         // (the hand lock - its key: the lips stay where they are, mouse or not, till it's pressed again; the kiss key set
         // to toggle: the same, till the kiss key's pressed again)
         if(!KissLockOn) { if(kissLocked && !kissHeldDown) { kissMine = null; kissTilt = default; } kissLocked = false; }
-        if(!held || Objects.LocalPlayer is not { } self || !CameraPosition(out var camera)) {
+        // (Actor Controls: the lips are the actor's - whoever's near it, you too)
+        if(!held || (selfScoped ?? Objects.LocalPlayer) is not { } self || !CameraPosition(out var camera)) {
             kissHeldDown = false;
             if(KissLockOn && kissMine != null) kissLocked = true; else { kissMine = null; kissTilt = default; }
             return;
