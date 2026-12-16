@@ -672,6 +672,11 @@ public sealed partial class Plugin {
             changed |= ImGui.Checkbox("Penis physics##penisphysicson", ref config.PenisPhysicsOn);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Swings and bounces as you move - a little when hard, more when soft.");
             changed |= ImGui.Checkbox("Bends off bodies##peniscollides", ref config.PenisCollides);
+            if(config.PenisCollides) {
+                ImGui.SetNextItemWidth(160 * Scale);
+                changed |= ImGui.SliderFloat("Most bend when hard##penisbendmost", ref config.PenisBendMost, 5f, 120f, "%.0f deg", ImGuiSliderFlags.AlwaysClamp);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far a hard shaft bends off a body. Lower: stiffer.");
+            }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Bumps into people instead of going through them.");
             // (which one you wear - read off your body, looked at again now: only its opening shown)
             var mode = SelfActor() is { } self ? plugin.PenisModeOf(self.Address) : PenisNone;
