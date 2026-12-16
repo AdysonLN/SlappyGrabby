@@ -103,7 +103,8 @@ public sealed partial class Plugin {
     /// <summary>The characters standing in GPose (not Lalafell), with their names - a number added where two share one.</summary>
     internal unsafe List<(nint Address, string Name)> DpsPoseActors() {
         var list = new List<(nint, string)>();
-        if(!Client.IsGPosing) return list;
+        // (out of GPose: an actor of your own - Actors.cs)
+        if(!Client.IsGPosing) { if(testClone != 0 && ObjectAlive(testClone)) list.Add((testClone, ActorLabel)); return list; }
         var seen = new Dictionary<string, int>();
         foreach(var obj in Objects) {
             if(obj.ObjectIndex < 200 || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) continue;
@@ -153,7 +154,8 @@ public sealed partial class Plugin {
         if(DpsHand(which)) return DpsHandSpot;
         if(which == DpsTits) return DpsTitsSpot;
         // (GPose: an actor with settings of its own - its own spots)
-        if(Client.IsGPosing && !gposeSettings.IsEmpty && gposeSettings.TryGetValue(actor, out var own)) return HoleIn(own, which);
+        if(SceneMode && !gposeSettings.IsEmpty && gposeSettings.TryGetValue(actor, out var own)) return HoleIn(own, which);
+        if(actor == testClone && testClone != 0) return MyHole(which);   // (an actor of yours with none of its own: as yours)
         var name = NameOf(actor);
         if(Objects.LocalPlayer is { } self && (actor == self.Address || name == self.Name.TextValue)) return MyHole(which);
         foreach(var remote in remotes.Values)
@@ -472,7 +474,7 @@ public sealed partial class Plugin {
             var countWas = active.Count;
             void MarkMine() { if(m.Anal && active.Count > countWas) analNow.Add((active[^1].Item1, active[^1].Item2, m.Hole)); }
             if(m.Target == self.Address) active.Add((self.Address, self.Address, m.Hole, MyHole(m.Hole)));
-            else if(m.Target == testClone) active.Add(m.Bottom ? (testClone, self.Address, m.Hole, MyHole(m.Hole)) : (self.Address, testClone, m.Hole, MyHole(m.Hole)));
+            else if(m.Target == testClone) active.Add(m.Bottom ? (testClone, self.Address, m.Hole, MyHole(m.Hole)) : (self.Address, testClone, m.Hole, DpsHoleFor(testClone, m.Hole)));
             MarkMine();
             if(m.Target == self.Address || m.Target == testClone) continue;
             if(RemoteFor(m.Target) is { } theirs) {
@@ -589,7 +591,7 @@ public sealed partial class Plugin {
         // (your spots' markers: only while their settings are open in the DPS tab - or one's being clicked)
         var show = small ? 0 : dpsShowMask | (dpsPicking is >= 0 and <= 2 ? 1 << dpsPicking : 0);
         dpsShowMask = 0;
-        if(show != 0) DrawDpsMarkers(Client.IsGPosing ? HoleActor : self.Address, show, Client.IsGPosing ? EditingSettings : config);
+        if(show != 0) DrawDpsMarkers(SceneMode ? HoleActor : self.Address, show, SceneMode ? EditingSettings : config);
     }
 
     private bool DpsAccepted(string uid) {

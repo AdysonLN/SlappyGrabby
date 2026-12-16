@@ -131,7 +131,7 @@ public sealed partial class Plugin {
     /// <summary>(Configure Holes, every frame it's drawn) the one whose spots these are faded as the slider says - whoever
     /// was before, solid again.</summary>
     internal unsafe void HoleSeeThroughApply() {
-        var who = Client.IsGPosing && gposeEditing != 0 ? gposeEditing : SelfActor()?.Address ?? 0;
+        var who = SceneMode && gposeEditing != 0 ? gposeEditing : SelfActor()?.Address ?? 0;
         if(holeSeeThroughOn != 0 && holeSeeThroughOn != who) HoleSeeThroughOff();
         if(who == 0 || !ObjectAlive(who)) return;
         if(holeSeeThrough >= 0.999f) { if(holeSeeThroughOn == who) HoleSeeThroughOff(); return; }

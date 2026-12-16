@@ -259,7 +259,8 @@ public sealed partial class Plugin {
                     // far you take them); pairs really follow you, so they're only nudged (a drawing offset)
                     // (another player who isn't your pair: drawn somewhere else instead - where the game puts them is
                     // put back every frame from what the server says, so moving them only drags them about)
-                    UsePosition = !IsPair(who) && obj->ObjectKind != ObjectKind.Pc,
+                    // (an actor of your own: yours to move - really moved, and left where you let it go)
+                    UsePosition = !IsPair(who) && (obj->ObjectKind != ObjectKind.Pc || who == testClone),
                     Apart = Math.Clamp(Horizontal(real - at).Length(), 0.45f, 0.95f),
                 };
                 l.BaseApart = l.Apart;
@@ -681,6 +682,8 @@ public sealed partial class Plugin {
             }
             // (a held real one: where the server has them is what they go back to)
             if(held.TryGetValue(who, out var heldOne)) l.Origin = HeldTrueSpot(who, heldOne);
+            // (an actor of your own, let go of: it stays where it is, facing as it does - nowhere to go back to)
+            if(who == testClone && l.Releasing && l.UsePosition) { l.Origin = l.At; l.StartRotation = l.Facing; }
             var real = l.UsePosition ? l.Origin : (Vector3)obj->Position;
             // a copy let go far from where the real one stands: it just goes (the real one shows again, where it is)
             if(l.Releasing && Horizontal(l.At - real).Length() > 3 && CloneOf(who) != null) { (done ??= new()).Add(who); continue; }

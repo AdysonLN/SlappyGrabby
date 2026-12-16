@@ -18,6 +18,13 @@ namespace GrabbySlappy;
 // grabbed, held by the hand, leashed, carried - walked along with you then - and a DPS. It can be put into your
 // animation (Copy Anim), and moved a little from where it stands (Clone Offset - gone again once it's led anywhere).
 public sealed partial class Plugin {
+    /// <summary>Actors about (or GPose): each can have DPS settings of its own - picked above the presets, kept only while
+    /// it's there (save them as a preset) - as GPose's actors do.</summary>
+    internal bool SceneMode => Client.IsGPosing || testClone != 0;
+
+    /// <summary>What an actor of yours is called in the lists.</summary>
+    internal string ActorLabel => actorLook is { } look ? (look.Read?.Description is { Length: > 0 and <= 40 } about ? about : Path.GetFileNameWithoutExtension(look.File)) : "Clone of you";
+
     internal bool actorDrawerOpen;
     internal bool actorTargetsYou;   // (the actor has you targeted: its head and eyes on you, as anyone's on their target)
     internal float actorDrawerShown;
@@ -155,12 +162,7 @@ public sealed partial class Plugin {
                     if(LoggingOn || answer != 0) Log.Warning($"[actor] Glamourer answered {answer} to the look (0: taken)");
                     if(answer != 0) said.Add($"Glamourer wouldn't take its look ({answer})");
                 } catch(Exception ex) { said.Add("Glamourer isn't there"); Log.Warning($"[actor] Glamourer: {ex.Message}"); }
-            if(look.Read is { CustomizePlus.Length: > 0 } sized)
-                try {
-                    var (code, profile) = Interface.GetIpcSubscriber<ushort, string, (int, Guid?)>("CustomizePlus.Profile.SetTemporaryProfileOnCharacter").InvokeFunc((ushort)index, sized.CustomizePlus);
-                    if(code == 0 && profile is { } put) look.Sizes = put;
-                    else Log.Warning($"[actor] Customize+ answered {code} to the look's sizes");
-                } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex.Message}"); }
+            // (its sizes - a Customize+ profile: left off for now. Put on the actor it landed on you instead, and stayed)
             look.Stage = 3;
             if(LoggingOn) Log.Warning($"[actor] look on: object {index}, named \"{NameOf(testClone)}\"");
             if(!testCloneNote.StartsWith("Penumbra", StringComparison.Ordinal))

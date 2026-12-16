@@ -1766,6 +1766,8 @@ public sealed partial class Plugin {
                 }
                 ImGui.SetCursorScreenPos(new Vector2(left, barAt.Y + barHeight + 4 * Scale));
                 if(!open) return changed;   // (folded: just its name)
+                // (GPose, or an actor of yours about: whose settings these are - yours, or an actor's own - above the presets)
+                plugin.DrawGposeProfilePicker(Scale);
                 // (one row: the presets and Save on the left - the test toy and your spots' setup on the right; the toy lit while
                 // it's out - its settings then a dropdown of their own, first among the rest)
                 {
@@ -1791,8 +1793,6 @@ public sealed partial class Plugin {
                     Tip(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
                     ImGui.SetCursorScreenPos(new Vector2(left, MathF.Max(presetEnd.Y, rowAt.Y + pillHeight + 4 * Scale)));
                 }
-                // (GPose: whose settings the dropdowns below show - yours, or an actor's own)
-                plugin.DrawGposeProfilePicker(Scale);
                 // (the sections: thin dropdowns, each lit while in use - scrolling in whatever height the window has left)
                 var rest = MathF.Max(ImGui.GetContentRegionAvail().Y, 60 * Scale);
                 var sectionsTop = ImGui.GetCursorPosY();

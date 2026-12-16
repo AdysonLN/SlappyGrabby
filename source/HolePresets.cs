@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whose spots Configure Holes shows: in GPose the actor picked (or you there) - else yours.</summary>
-    internal nint HoleActor => Client.IsGPosing ? (gposeEditing != 0 ? gposeEditing : SelfActor()?.Address ?? 0) : Objects.LocalPlayer?.Address ?? 0;
+    internal nint HoleActor => gposeEditing != 0 && SceneMode ? gposeEditing : Client.IsGPosing ? SelfActor()?.Address ?? 0 : Objects.LocalPlayer?.Address ?? 0;
 
     /// <summary>(Configure Holes, the GPose window) pick a preset to load the spots, save them as one, delete one.</summary>
     internal bool HolePresetsBar(float scale, float width = 200f) {
