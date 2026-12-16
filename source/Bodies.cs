@@ -113,6 +113,7 @@ public sealed partial class Plugin {
     private unsafe void StepAndApply() {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(now - lastStep, 0, 0.05);
+        lastDtReal = (float)Math.Clamp(now - lastStep, 0, 1);   // (as long as the frame really took: not cut short)
         lastStep = now;
         lastDt = dt;
         if(bodies.Count == 0) return;

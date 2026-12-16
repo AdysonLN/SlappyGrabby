@@ -205,7 +205,7 @@ public sealed partial class Plugin {
 
     private readonly HandHold?[] hands = new HandHold?[2];
     private readonly HandDebug[] handDebug = new HandDebug[2];
-    private float lastDt;
+    private float lastDt, lastDtReal;
     private static readonly string[] Fingers = { "hito", "naka", "kusu", "ko" };
     private static readonly string[] SideName = { "l", "r" };
 
