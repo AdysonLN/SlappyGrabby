@@ -536,11 +536,14 @@ public sealed partial class Plugin {
     /// <summary>(The DPS window) your hand's strokes: how fast, how much of the shaft.</summary>
     private int handsPicked;   // (the Hands dropdown: which hand's settings - 0 left, 1 right)
 
+    private readonly int[] handsModeWas = new int[2];   // (what each hand was doing last time its settings were drawn: 0 nothing, 1 fingering, 2 stroking)
+
     internal bool HandDpsSettings(Settings config, float scale) {
         var changed = false;
         // (one dropdown for both hands: Left | Right picked at its top - the ones stroking lit green)
         var used = new bool[2];
-        foreach(var key in handDps.Keys) if(key.Side is 0 or 1) used[key.Side] = true;
+        var fingering = new bool[2];
+        foreach(var (key, going) in handDps) if(key.Side is 0 or 1) { used[key.Side] = true; if(going.Hold.Finger) fingering[key.Side] = true; }
         var green = new Vector4(0.18f, 0.55f, 0.25f, 1f);
         if(!optionsWindow.DpsSection(0, "Hands##handdpshead", used[0] || used[1], green)) return false;
         for(var pick = 0; pick < 2; pick++) {
@@ -563,8 +566,16 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Amount", ref amount, 10f, 100f, "%.0f%% of it")) { set.Amount = amount / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("On a shaft: how much of it the strokes take.\nOn a pussy: from rubbing her (low) to the fingers in (high).");
+            // (fingering / stroking: each its own dropdown - the one the hand's doing now opened as it starts, and lit)
+            var mode = !used[side] ? 0 : fingering[side] ? 1 : 2;
+            var turned = mode != 0 && mode != handsModeWas[side];
+            handsModeWas[side] = mode;
             // fingering: the hand moved off her pussy - its own, apart from a shaft's
-            ImGui.TextDisabled("Fingering");
+            if(turned) ImGui.SetNextItemOpen(mode == 1);
+            if(mode == 1) ImGui.PushStyleColor(ImGuiCol.Text, OptionsWindow.SoundLit);
+            var fingerOpen = ImGui.TreeNode("Fingering##handfinger");
+            if(mode == 1) ImGui.PopStyleColor();
+            if(fingerOpen) {
             var fingerLeft = set.FingerLeft * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Left / right##finger", ref fingerLeft, -5f, 5f, "%.1f cm")) { set.FingerLeft = fingerLeft / 100f; changed = true; }
@@ -577,7 +588,13 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Forward / back##finger", ref fingerForward, -5f, 5f, "%.1f cm")) { set.FingerForward = fingerForward / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Toward her front (+) or her back (-).");
-            ImGui.TextDisabled("Stroking");
+            ImGui.TreePop();
+            }
+            if(turned) ImGui.SetNextItemOpen(mode == 2);
+            if(mode == 2) ImGui.PushStyleColor(ImGuiCol.Text, OptionsWindow.SoundLit);
+            var strokeOpen = ImGui.TreeNode("Stroking##handstroke");
+            if(mode == 2) ImGui.PopStyleColor();
+            if(strokeOpen) {
             ImGui.SetNextItemWidth(width);
             changed |= ImGui.Combo("Grip from", ref set.From, HandStrokeFroms, HandStrokeFroms.Length);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stroking only.");
@@ -594,6 +611,8 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Thickness", ref thick, -2f, 4f, "%+.1f cm")) { set.Thick = thick / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stroking only.");
+            ImGui.TreePop();
+            }
             ImGui.PopID();
         }
         return changed;
