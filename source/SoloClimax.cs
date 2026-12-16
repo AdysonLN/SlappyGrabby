@@ -57,9 +57,12 @@ public sealed partial class Plugin {
 
     private void SoloSeqStop() => soloMine.At = -1000;
 
-    /// <summary>Someone else's body coming, shown here - no build-up (your copy, fingered or licked in a climax with you).</summary>
+    /// <summary>Someone else's body coming, shown here - no build-up (a pair's, as they tell it; your copy, fingered or
+    /// licked in a climax with you).</summary>
     private void OtherReceiverStart(nint actor) {
         if(actor == 0 || actor == (SelfActor()?.Address ?? 0) || DrawnLalafell(actor)) return;
+        // (in their own climax, fingering themselves: its coming is this one - shown already, with the rest of it)
+        if(soloRuns.TryGetValue(actor, out var going) && !going.SpasmOnly && clock.Elapsed.TotalSeconds - going.At < SoloLength) return;
         if(soloRuns.Count > 32) soloRuns.Clear();
         soloRuns[actor] = new SoloRun { At = clock.Elapsed.TotalSeconds, SpasmOnly = true };
     }

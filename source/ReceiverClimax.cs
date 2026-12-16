@@ -7,7 +7,8 @@ namespace GrabbySlappy;
 // The receiver's climax (a test for now - /slappy climax test): on top of whatever animation you're in, your body
 // builds up tense, then comes in waves - spasms that jerk the hips forward and arch the back, the thighs squeezing in,
 // a fine shake all through it - both holes clenching and letting go with each wave, moans and the face's reaction with
-// them; the waves weaker and further apart, then it trembles out. On your screen only.
+// them; the waves weaker and further apart, then it trembles out. Pairs see it: each one's is run on the others' screens
+// from when it started (SoloClimax.cs runs everyone else's).
 public sealed partial class Plugin {
     private double receiverClimaxAt = -100;
     private volatile bool receiverClimaxAsked;
@@ -30,7 +31,19 @@ public sealed partial class Plugin {
     internal bool ReceiverClimaxStart() {
         if(SelfLalafell || SelfActor() is null) return false;
         receiverClimaxAsked = true;
+        receiverStartCount++;
         return true;
+    }
+
+    // (your body's climaxes: counted and sent - pairs' plugins show your body coming, as they show a shaft's)
+    private int receiverStartCount;
+    private string ReceiverState() => receiverStartCount == 0 || SelfLalafell ? string.Empty : $",\"rc\":{receiverStartCount}";
+
+    private void ReceiveReceiver(RemotePlayer remote, System.Text.Json.JsonElement d) {
+        var count = d.TryGetProperty("rc", out var rc) && rc.ValueKind == System.Text.Json.JsonValueKind.Number && rc.TryGetInt32(out var n) ? n : 0;
+        // (first heard: not one starting now)
+        if(remote.ReceiverStarts >= 0 && count > remote.ReceiverStarts && remote.Owner != 0) OtherReceiverStart(remote.Owner);
+        remote.ReceiverStarts = count;
     }
 
     /// <summary>How strong the wave is now (0..1) - quick to hit, slower to let go - and how far through the waves.</summary>
