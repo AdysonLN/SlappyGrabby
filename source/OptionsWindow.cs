@@ -502,14 +502,14 @@ public sealed partial class Plugin {
                 // (how close the mouth gets - each its own: a pussy, a rimjob; whether it licks by itself or not)
                 ImGui.SetCursorPosX(130 * Scale);
                 ImGui.SetNextItemWidth(160 * Scale);
-                var gapFront = Math.Clamp(config.OralLickGap, -3f, 6f);
-                if(ImGui.SliderFloat("Distance, pussy##orallickgap", ref gapFront, -3f, 6f, "%.1f cm")) { config.OralLickGap = Math.Clamp(gapFront, -3f, 6f); changed = true; }
+                var gapFront = Math.Clamp(config.OralLickGap, -20f, 20f);
+                if(ImGui.SliderFloat("Distance, pussy##orallickgap", ref gapFront, -20f, 20f, "%.1f cm")) { config.OralLickGap = Math.Clamp(gapFront, -20f, 20f); changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your mouth further off her pussy, or (below 0) pressed in closer. Right-click: back to 0.");
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.OralLickGap = 0f; changed = true; }
                 ImGui.SetCursorPosX(130 * Scale);
                 ImGui.SetNextItemWidth(160 * Scale);
-                var gapBehind = Math.Clamp(config.OralRimGap, -3f, 6f);
-                if(ImGui.SliderFloat("Distance, anus##oralrimgap", ref gapBehind, -3f, 6f, "%.1f cm")) { config.OralRimGap = Math.Clamp(gapBehind, -3f, 6f); changed = true; }
+                var gapBehind = Math.Clamp(config.OralRimGap, -20f, 20f);
+                if(ImGui.SliderFloat("Distance, anus##oralrimgap", ref gapBehind, -20f, 20f, "%.1f cm")) { config.OralRimGap = Math.Clamp(gapBehind, -20f, 20f); changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your mouth further off their anus in a rimjob, or (below 0) pressed in closer. Right-click: back to 0.");
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.OralRimGap = 0f; changed = true; }
                 ImGui.Unindent();

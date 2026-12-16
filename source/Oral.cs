@@ -45,7 +45,7 @@ public sealed partial class Plugin {
         }
         var set = SettingsFor(actor);
         var gap = rim ? set.OralRimGap : set.OralLickGap;
-        return float.IsFinite(gap) ? Math.Clamp(gap, -3f, 6f) : 0f;
+        return float.IsFinite(gap) ? Math.Clamp(gap, -20f, 20f) : 0f;
     }
 
     /// <summary>The mouth on this one is on a pussy, not a shaft: no shaft bones at all - or a woman with no penis drawn
