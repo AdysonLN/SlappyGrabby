@@ -16,7 +16,6 @@ public sealed partial class Plugin {
     private const float KeptShowWithin = 25f, KeptHideBeyond = 35f, KeptFloorCell = 4f;
     private const int KeptBlobsMost = 600, KeptStrandsMost = 120;
     // (each one's own: past these, their oldest let go - however much they come, it never piles up past it)
-    private const int KeptBlobsEach = 240, KeptStrandsEach = 40;   // (two stand-ins' worth)
     // (someone's not in a DPS with you: seen only if you were this close as they came; gone after five minutes - or at
     // once, your character this far from it; each time they come again, what's left of theirs shrinks to a tenth)
     private const float ForeignSeen = 15f, ForeignGone = 25f;
@@ -110,19 +109,7 @@ public sealed partial class Plugin {
         if(item is KeptBlob kb) { if(foreignShooters.Contains(kb.Shooter)) kb.ExpireAt = now + ForeignLasts; }
         else if(item is KeptStrand ks) { if(foreignShooters.Contains(ks.Shooter)) ks.ExpireAt = now + ForeignLasts; }
         keptOrder.Add((key, item));
-        // (each one's own most: their oldest let go)
-        var shooter = item is KeptBlob b0 ? b0.Shooter : ((KeptStrand)item).Shooter;
-        var isBlob = item is KeptBlob;
-        var mineCount = 0;
-        foreach(var (_, it) in keptOrder) if(isBlob ? it is KeptBlob x && x.Shooter == shooter : it is KeptStrand y && y.Shooter == shooter) mineCount++;
-        var most = isBlob ? KeptBlobsEach : KeptStrandsEach;
-        while(mineCount > most) {
-            var i = keptOrder.FindIndex(e => isBlob ? e.Item is KeptBlob x && x.Shooter == shooter : e.Item is KeptStrand y && y.Shooter == shooter);
-            if(i < 0) break;
-            RemoveKeptAt(i);
-            mineCount--;
-        }
-        // (past the most: the oldest let go)
+        // (no most of anyone's own: one for all of it - past that, the oldest let go, whoever's it is)
         var blobs = 0; var strands = 0;
         foreach(var (_, it) in keptOrder) if(it is KeptBlob) blobs++; else strands++;
         while((blobs > KeptBlobsMost || strands > KeptStrandsMost) && keptOrder.Count > 0) {

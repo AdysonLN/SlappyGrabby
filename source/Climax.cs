@@ -118,6 +118,8 @@ public sealed partial class Plugin {
         if(!cumAims.IsEmpty)
             foreach(var aim in cumAims.Values)
                 if(aim.Actor != 0 && !list.Contains(aim.Actor) && ObjectAlive(aim.Actor) && (aim.Actor == testClone || RemoteFor(aim.Actor) != null)) list.Add(aim.Actor);
+        // (never on a Lalafell: nothing lands on one, nothing's aimed at one)
+        list.RemoveAll(a => a != 0 && ObjectAlive(a) && DrawnLalafell(a));
         return list.ToArray();
     }
 
