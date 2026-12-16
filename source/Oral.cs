@@ -322,7 +322,8 @@ public sealed partial class Plugin {
                 var lagged = run.Phase - OralClitLag;
                 var drag = -MathF.Cos(lagged) * MathF.Min(OralClitDragPerMetre * run.Set.LickLength, OralClitDragMost);
                 var press = MathF.Sin(lagged);
-                ClitNote(from, (along * drag - SafeNormal(facing, Vector3.UnitZ) * (press * press * OralClitPress * along.Length())) * w);
+                if(!run.Rim)   // (a rimjob: the mouth's behind - her clit's left alone)
+                    ClitNote(from, (along * drag - SafeNormal(facing, Vector3.UnitZ) * (press * press * OralClitPress * along.Length())) * w);
                 // (inside NaN: a lick - MouthFace.cs)
                 if(topped && w > 0.5f) mouthStrokes.Enqueue((from, on, Math.Clamp(run.Set.LickSpeed / 100f, 0.2f, 1.5f), float.NaN));
             } catch(Exception ex) { Log.Warning($"[oral] {ex.Message}"); }
