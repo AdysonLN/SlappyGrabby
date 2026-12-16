@@ -415,9 +415,10 @@ public sealed partial class Plugin {
         if(clear && eased > 0.3f) SoftObstacles(body, pose, ground); else softObstacles.Clear();   // (hard: where the animation puts it)
         var ownObstacles = softObstacles.Count;
         var shaftAcross = CollideShaftRadius(actor) is var measuredShaft and > 0.002f ? measuredShaft : ShaftRadius;
-        var shaftLong = 0f;
-        for(var k = 0; k < 5; k++) shaftLong += Vector3.Distance(swingPosed[k], swingPosed[k + 1]);
-        CollideObstacles(actor, rootAt, toModel, size, swingPosed[0], shaftLong);   // (and whoever's near: bent off them - ShaftCollide.cs)
+        // (where it lay last: its joints, as bent then)
+        collideChain[0] = swingPosed[0];
+        for(var k = 0; k < 5; k++) collideChain[k + 1] = collideChain[k] + Vector3.Transform(swingPosed[k + 1] - swingPosed[k], s.BendNow[k]);
+        CollideObstacles(actor, rootAt, toModel, size, collideChain);   // (and whoever's near: bent off them - ShaftCollide.cs)
         // (off someone's body: bent where it touches, and on from there the way it's bent - what's past a bend goes with it,
         // not back to where it pointed; a hard one gives mostly at its base, a soft one where it's touched. Each frame from
         // how it lay the last (so it stays the side of a body it's on), eased back toward straight - and put out of
