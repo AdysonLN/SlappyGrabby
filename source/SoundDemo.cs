@@ -16,13 +16,13 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal enum DemoWhen { PushIn, PullBack, EveryStroke, GoesIn, PullsOut, ClimaxThrob, Heartbeat }
     internal static readonly string[] DemoWhenNames = { "Each push in", "Each pull back", "Every stroke, both ways", "Going in", "Pulling out", "Each throb, coming", "Heartbeat, coming" };
-    internal const int DemoHoles = 1, DemoTits = 2, DemoHands = 4, DemoMouth = 8;
-    internal static readonly string[] DemoWhereNames = { "Holes", "Breasts", "Hands", "Mouth" };
+    internal const int DemoHoles = 1, DemoTits = 2, DemoHands = 4, DemoMouth = 8, DemoFingers = 16;
+    internal static readonly string[] DemoWhereNames = { "Holes", "Breasts", "Hands", "Mouth", "Fingering" };
 
     /// <summary>One set: its file's name, what it's called, where it's listed, when and where it plays by default, how far
     /// off it's heard, and how many of its first variations go by speed (slowest first; 0: none do).</summary>
     internal sealed record DemoSound(string Id, string Label, int Section, DemoWhen When, int Where, float Far, int BySpeed = 0);
-    internal static readonly string[] DemoSections = { "In and out - holes, breasts", "Stroking", "Coming" };
+    internal static readonly string[] DemoSections = { "In and out - holes, breasts", "Stroking", "Coming", "Fingering" };
     internal static readonly DemoSound[] DemoSounds = {
         new("wet_insert", "Wet push in", 0, DemoWhen.PushIn, DemoHoles | DemoTits, 4f),
         new("wet_squelch", "Wet squelch", 0, DemoWhen.PullBack, DemoHoles | DemoTits, 4f),
@@ -46,6 +46,13 @@ public sealed partial class Plugin {
         new("throb", "Throbs", 2, DemoWhen.ClimaxThrob, DemoHoles | DemoTits | DemoHands | DemoMouth, 4f),
         new("balls_heartbeat", "Balls heartbeat", 2, DemoWhen.Heartbeat, 0, 30f, 3),   // (in your ears: no distance)
         new("heartbeat", "Heartbeat", 2, DemoWhen.Heartbeat, 0, 30f),
+        new("finger_short", "Fingering", 3, DemoWhen.EveryStroke, DemoFingers, 3f),
+        new("finger_cut", "Fingering (cut from long takes)", 3, DemoWhen.EveryStroke, DemoFingers, 3f, 2),
+        new("grinding", "Grinding", 3, DemoWhen.EveryStroke, DemoFingers, 3f, 2),
+        new("soft_rubbing", "Soft rubbing", 3, DemoWhen.EveryStroke, DemoFingers, 3f),
+        new("dyn_wet", "Wet, building", 3, DemoWhen.EveryStroke, DemoFingers, 3f),
+        new("wet_rough", "Wet and rough", 3, DemoWhen.EveryStroke, DemoFingers, 3f),
+        new("squish", "Squish", 3, DemoWhen.EveryStroke, DemoFingers, 3f),
     };
 
     /// <summary>A set's files, read: each take, its variation (0..) and which way it goes (0 either, 1 in, 2 out).</summary>
@@ -236,6 +243,31 @@ public sealed partial class Plugin {
         if(s.Way != 1 && grip < s.Turned - Turn) { s.Way = 1; DemoEvent(DemoWhen.PushIn, DemoHands, hold.GripPointWorld, loud, bySpeed, 1); }
         else if(s.Way != 2 && grip > s.Turned + Turn) { s.Way = 2; DemoEvent(DemoWhen.PullBack, DemoHands, hold.GripPointWorld, loud, bySpeed, 2); }
         if(s.Way == 1) s.Turned = MathF.Min(s.Turned, grip); else if(s.Way == 2) s.Turned = MathF.Max(s.Turned, grip); else s.Turned = grip;
+        s.GripWas = grip;
+    }
+
+    private readonly Dictionary<HandHold, DemoStroke> demoFingers = new();
+
+    /// <summary>(The bone update, each fingering hand, every frame) in and out of her - or rubbing her: each turn a stroke.
+    /// Deeper: "in"; back out: "out".</summary>
+    private void DemoFingerNote(HandHold hold) {
+        if(!hold.Finger || !hold.Stroking || hold.Releasing || !float.IsFinite(hold.GripT) || mainConfig.SoundDemo is not { Count: > 0 }) return;
+        var now = clock.Elapsed.TotalSeconds;
+        if(!demoFingers.TryGetValue(hold, out var s) || now - s.Seen > 1.0) {
+            if(demoFingers.Count > 16) demoFingers.Clear();
+            demoFingers[hold] = s = new DemoStroke { GripWas = hold.GripT, Turned = hold.GripT, Seen = now };
+            return;
+        }
+        s.Seen = now;
+        var grip = hold.GripT;
+        if(!DpsSoundHeard(hold.Actor)) { s.GripWas = grip; s.Turned = grip; return; }
+        var bySpeed = Math.Clamp((hold.StrokeSpeed - 30f) / 120f, 0f, 1f);
+        var loud = Math.Clamp(0.7f + hold.StrokeSpeed / 300f, 0.7f, 1.15f);
+        const float Turn = 0.05f;
+        var at = hold.SurfaceWorld;
+        if(s.Way != 1 && grip > s.Turned + Turn) { s.Way = 1; DemoEvent(DemoWhen.PushIn, DemoFingers, at, loud, bySpeed, 1); }
+        else if(s.Way != 2 && grip < s.Turned - Turn) { s.Way = 2; DemoEvent(DemoWhen.PullBack, DemoFingers, at, loud, bySpeed, 2); }
+        if(s.Way == 1) s.Turned = MathF.Max(s.Turned, grip); else if(s.Way == 2) s.Turned = MathF.Min(s.Turned, grip); else s.Turned = grip;
         s.GripWas = grip;
     }
 
