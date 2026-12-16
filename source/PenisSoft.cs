@@ -431,7 +431,8 @@ public sealed partial class Plugin {
         var jointMost = hardMost / 6f + (1.25f - hardMost / 6f) * eased;
         var back = 1f - MathF.Exp(-dt * (bodies ? 3f : 9f));
         const float CollideIn = 0.0005f;   // (metres into a body that's let be: nothing's put right for less)
-        // (the joint furthest into a body, as it's bent now - how far in, none: 0)
+        // (the joint furthest into a body, as it's bent now - how far in, none: 0 - and where it'd be out of it: the way
+        // all it's in push it together, so between two - a cleft, a gap - it's put out along the middle, not into one side)
         float Deepest(out int worst, out Vector3 worstAt, out Vector3 worstEnd, out Vector3 worstOut) {
             worst = -1; var deep = CollideIn; worstAt = default; worstEnd = default; worstOut = default;
             var at = swingPosed[0];
@@ -439,6 +440,7 @@ public sealed partial class Plugin {
             for(var k = 0; k < 5; k++) {
                 turn = Quaternion.Normalize(s.Bend[k] * turn);
                 var end = at + Vector3.Transform(swingPosed[k + 1] - swingPosed[k], turn);
+                var push = Vector3.Zero;
                 for(var o = ownObstacles; o < softObstacles.Count; o++) {
                     var (a, b, r, r2) = softObstacles[o];
                     var ab = b - a;
@@ -447,8 +449,24 @@ public sealed partial class Plugin {
                     var need = r + (r2 - r) * t + shaftAcross;
                     var off = end - near;
                     var far = off.Length();
-                    if(far >= need || far < 1e-5f || need - far <= deep) continue;
-                    deep = need - far; worst = k; worstAt = at; worstEnd = end; worstOut = near + off / far * need;
+                    if(far >= need || far < 1e-5f) continue;
+                    push += off / far * (need - far);
+                }
+                if(push.LengthSquared() > 1e-10f) {
+                    // (as far that way as the deepest of them has it)
+                    var way = Vector3.Normalize(push);
+                    var most = 0f;
+                    for(var o = ownObstacles; o < softObstacles.Count; o++) {
+                        var (a, b, r, r2) = softObstacles[o];
+                        var ab = b - a;
+                        var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(end - a, ab) / ab.LengthSquared(), 0f, 1f);
+                        var off = end - (a + ab * t);
+                        var far = off.Length();
+                        var need = r + (r2 - r) * t + shaftAcross;
+                        if(far >= need || far < 1e-5f) continue;
+                        most = MathF.Max(most, (need - far) * Vector3.Dot(off / far, way));
+                    }
+                    if(most > deep) { deep = most; worst = k; worstAt = at; worstEnd = end; worstOut = end + way * most; }
                 }
                 at = end;
             }
