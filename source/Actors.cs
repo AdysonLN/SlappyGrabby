@@ -38,13 +38,19 @@ public sealed partial class Plugin {
     private sealed class ActorOne {
         public nint Address;
         public ushort Index = ushort.MaxValue;
-        public bool Drawn, Failed;
+        public bool Drawn, Failed, SaidUntargetable, AnimsLent;
+        public bool GameTargets = true;                // (the game lets it be targeted - as it said last)
+        public string GameSays = string.Empty;         // (...and what it goes by: shown while it doesn't)
         public string Name = string.Empty;    // (a name of its own - a look from a file; none: a clone of you, yours to the other plugins)
         public string Label = string.Empty;   // (what it's called in the lists)
         public string Note = string.Empty;
         public Vector3 Offset;                // (moved: cm - its left, up, forward, as it faces)
         public float Turn;                    // (turned: degrees)
         public ushort Anim;                   // (the animation it's locked into - 0: its own)
+        public int AnimHold;                  // (frames left out of it: started over once they're up)
+        public int AnimRestarts;
+        public readonly Dictionary<string, string> AnimLent = new(StringComparer.OrdinalIgnoreCase);   // (your animation mods' files lent to its collection: game path - file)
+        public readonly HashSet<string> AnimAsked = new(StringComparer.OrdinalIgnoreCase);             // (what it asked for that was looked up already)
         public bool TargetsYou;
         public ActorLook? Look;
     }
@@ -76,20 +82,32 @@ public sealed partial class Plugin {
 
     private ActorOne? ActorOfMine(nint who) { foreach(var a in actors) if(a.Address == who) return a; return null; }
 
-    /// <summary>The actor targeted - none targeted and only one about: that one.</summary>
-    private ActorOne? ActorPicked() => Targets.Target is { } target && ActorOfMine(target.Address) is { } aimed ? aimed : actors.Count == 1 ? actors[0] : null;
+    /// <summary>The actor targeted - none targeted: the one last clicked in the panel; only one about: that one.</summary>
+    private ActorOne? ActorPicked() =>
+        Targets.Target is { } target && ActorOfMine(target.Address) is { } aimed ? aimed : ActorOfMine(actorClicked) is { } clicked ? clicked : actors.Count == 1 ? actors[0] : null;
+    private nint actorClicked;   // (the row last clicked in the panel: the one picked, whether or not the game took it as your target)
+
+    /// <summary>An actor made your target where the usual way didn't take it.</summary>
+    private unsafe void ActorTargetStraight(nint actor) {
+        var system = FFXIVClientStructs.FFXIV.Client.Game.Control.TargetSystem.Instance();
+        if(system == null || actor == 0 || (nint)system->Target == actor) return;
+        system->Target = (GameObjectStruct*)actor;
+    }
 
     private void ActorsChanged() {
         // (the same name twice in the lists: numbered)
         var seen = new Dictionary<string, int>();
         foreach(var a in actors) {
             var name = a.Look is { } look ? (look.Read?.Description is { Length: > 0 and <= 28 } about ? about : Path.GetFileNameWithoutExtension(look.File)) : "Clone of you";
+            name = name.Replace('#', ' ').Replace('\n', ' ').Replace('\r', ' ').Trim();   // (nothing the lists would take for an id)
             if(name.Length > 28) name = name[..28];
+            if(name.Length == 0) name = "Actor";
             seen[name] = seen.TryGetValue(name, out var n) ? n + 1 : 1;
             a.Label = seen[name] > 1 ? $"{name} ({seen[name]})" : name;
         }
         actorAddresses = actors.Select(a => a.Address).ToArray();
         actorsShown = actors.ToArray();
+        ActorAnimWatch();
     }
 
     /// <summary>The actor's busy with you - hand in hand, on your leash, carried, or being walked along: where it is is
@@ -122,7 +140,17 @@ public sealed partial class Plugin {
         if(ownLook) {
             // (copied once more, from itself: whoever keeps track of whose copy a character is - Penumbra, Glamourer,
             // Customize+ each do - has it down as nobody's now. Still a copy of you, what's put on it lands on you)
+            // (...what the game goes by to let it be targeted kept across that)
+            var targetable = copy->TargetableStatus;
+            var kind = copy->ObjectKind;
+            var subKind = copy->SubKind;
             made->CharacterSetup.CopyFromCharacter(made, CharacterSetupContainer.CopyFlags.None);
+            if(copy->TargetableStatus != targetable || copy->ObjectKind != kind || copy->SubKind != subKind) {
+                if(LoggingOn) Log.Warning($"[actor] copied from itself: targetable 0x{(byte)targetable:X2} > 0x{(byte)copy->TargetableStatus:X2}, kind {kind}/{subKind} > {copy->ObjectKind}/{copy->SubKind} - put back");
+                copy->TargetableStatus = targetable;
+                copy->ObjectKind = kind;
+                copy->SubKind = subKind;
+            }
             Unparent(copy->ObjectIndex);
             var name = ActorNames.FirstOrDefault(n => actors.All(a => a.Name != n)) ?? string.Empty;
             if(name.Length > 0 && NameActor(actor.Address, name)) actor.Name = name;
@@ -139,7 +167,7 @@ public sealed partial class Plugin {
         actors.Add(actor);
         ActorsChanged();
         actorSaid = string.Empty;
-        if(LoggingOn) Log.Warning($"[actor] made: slot {index}, object {copy->ObjectIndex}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
+        if(LoggingOn) Log.Warning($"[actor] made: slot {index}, object {copy->ObjectIndex}, kind {copy->ObjectKind}/{copy->SubKind}, targetable 0x{(byte)copy->TargetableStatus:X2}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
         return actor;
     }
 
@@ -208,7 +236,9 @@ public sealed partial class Plugin {
     /// <summary>(Every frame, UI) each actor: gone (a zone change, the game cleared it) - forgotten; its look from a file on
     /// its way; drawn once it's ready; you targeted or not; its offset gone while it's led; kept in its locked animation.</summary>
     private unsafe void UpdateActors() {
-        if(actors.Count == 0) return;
+        animSelf = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;   // (your animation mods, as they're loaded: remembered - Copy Anim)
+        if(actors.Count == 0) { if(animWatched.Length > 0) animWatched = Array.Empty<nint>(); return; }
+        UpdateActorAnims();
         var com = ClientObjectManager.Instance();
         var changed = false;
         for(var i = actors.Count - 1; i >= 0; i--) {
@@ -219,6 +249,18 @@ public sealed partial class Plugin {
             var obj = (GameObjectStruct*)a.Address;
             var chara = (CharacterStruct*)a.Address;
             if(!a.Drawn && !waits) { obj->EnableDraw(); a.Drawn = true; }
+            // (yours to target - whatever the copying left it as)
+            if(a.Drawn) {
+                var flagsWere = (byte)obj->TargetableStatus;
+                if((obj->TargetableStatus & ObjectTargetableFlags.IsTargetable) == 0) obj->TargetableStatus |= ObjectTargetableFlags.IsTargetable;
+                // (...and what the game says of it after that - shown on its row while it says no)
+                a.GameTargets = obj->GetIsTargetable();
+                a.GameSays = $"T{flagsWere:X2} R{(int)obj->RenderFlags:X} K{(int)obj->ObjectKind}/{obj->SubKind}";
+                if(LoggingOn && !a.SaidUntargetable && (!a.GameTargets || (flagsWere & (byte)ObjectTargetableFlags.IsTargetable) == 0)) {
+                    a.SaidUntargetable = true;
+                    Log.Warning($"[actor] {a.Label}: {(a.GameTargets ? "made targetable" : "the game won't target it")} ({a.GameSays})");
+                }
+            }
             // (it has you targeted, or not: its head turns to its target by itself)
             if(Objects.LocalPlayer is { } self) {
                 var wanted = a.TargetsYou ? self.GameObjectId : 0xE0000000UL;
@@ -229,8 +271,13 @@ public sealed partial class Plugin {
             if((a.Offset != Vector3.Zero || a.Turn != 0f) && ActorLed(a.Address)) { a.Offset = Vector3.Zero; a.Turn = 0f; }
             // (locked into an animation: kept in it - but walked along, its walk)
             if(a.Anim != 0 && !walked) {
-                if(chara->Timeline.BaseOverride != a.Anim) chara->Timeline.BaseOverride = a.Anim;
-                if(chara->Timeline.TimelineSequencer.GetSlotTimeline(0) != a.Anim) chara->Timeline.TimelineSequencer.PlayTimeline(a.Anim);
+                // (being started over: a frame or two out of it first - then played anew, loaded by its mods as they are now)
+                if(a.AnimHold > 0) {
+                    if(--a.AnimHold == 0) { chara->Timeline.BaseOverride = a.Anim; chara->Timeline.TimelineSequencer.PlayTimeline(a.Anim); }
+                } else {
+                    if(chara->Timeline.BaseOverride != a.Anim) chara->Timeline.BaseOverride = a.Anim;
+                    if(chara->Timeline.TimelineSequencer.GetSlotTimeline(0) != a.Anim) chara->Timeline.TimelineSequencer.PlayTimeline(a.Anim);
+                }
             }
         }
         if(changed) ActorsChanged();
@@ -242,14 +289,169 @@ public sealed partial class Plugin {
         var mine = ((CharacterStruct*)self.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
         if(mine == 0) { actor.Note = "No animation of yours to copy."; return; }
         var chara = (CharacterStruct*)actor.Address;
+        // (a look of its own: its own mods - yours for this animation lent to it first, so it's loaded as yours is)
+        actor.AnimLent.Clear();
+        actor.AnimAsked.Clear();
+        actor.AnimRestarts = 0;
+        ActorLendKnown(actor);
+        ActorLendApply(actor);
         actor.Anim = mine;
-        chara->Timeline.BaseOverride = mine;
-        chara->Timeline.TimelineSequencer.PlayTimeline(mine);
+        // (started over, whatever it was in: loaded again, by its mods as they are now)
+        ActorAnimOver(actor);
+        ActorAnimWatch();
     }
 
+    private const string ActorAnimTag = "SlappyActorAnim";
+    private const int ActorAnimPriority = 5;
+    // (your animation mods as your character's loaded them since the plugin started: game path - your mod's file)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> animsMine = new(StringComparer.OrdinalIgnoreCase);
+    // (what an actor locked into your animation asked the game for and got unmodded: looked up among yours)
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, string GamePath)> animsAsked = new();
+    private volatile nint animSelf;                                  // (you - for the listener, on whatever thread)
+    private volatile nint[] animWatched = Array.Empty<nint>();       // (the actors whose loading is listened to)
+    private Dalamud.Plugin.Ipc.ICallGateSubscriber<nint, string, string, object?>? animListener;
+
+    private static bool AnimFile(string path) {
+        var dot = path.LastIndexOf('.');
+        if(dot < 0 || path.Length - dot is < 4 or > 5) return false;
+        var end = path.AsSpan(dot + 1);
+        return end.Equals("pap", StringComparison.OrdinalIgnoreCase) || end.Equals("tmb", StringComparison.OrdinalIgnoreCase) || end.Equals("avfx", StringComparison.OrdinalIgnoreCase) ||
+               end.Equals("atex", StringComparison.OrdinalIgnoreCase) || end.Equals("scd", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool OnDisk(string path) => path.Length > 3 && ((path[1] == ':' && (path[2] == '\\' || path[2] == '/')) || (path[0] == '\\' && path[1] == '\\'));
+
+    /// <summary>(Penumbra's, on whatever thread loads a file - kept short) a file some character asked the game for, and
+    /// what it got: yours - an animation of a mod of yours, remembered; an actor's locked into your animation - one it
+    /// got unmodded, asked about.</summary>
+    private void OnPathResolved(nint who, string gamePath, string resolved) {
+        try {
+            if(who == 0 || string.IsNullOrEmpty(gamePath)) return;
+            var mine = who == animSelf;
+            if(!mine && Array.IndexOf(animWatched, who) < 0) return;
+            if(!AnimFile(gamePath)) return;
+            var bar = resolved?.LastIndexOf('|') ?? -1;
+            var file = resolved == null ? string.Empty : bar >= 0 ? resolved[(bar + 1)..] : resolved;
+            var modded = OnDisk(file);
+            if(mine) {
+                if(!modded) animsMine.TryRemove(gamePath, out _);
+                else if(animsMine.Count < 6000 || animsMine.ContainsKey(gamePath)) animsMine[gamePath] = file;
+            } else if(!modded && animsAsked.Count < 512) animsAsked.Enqueue((who, gamePath));
+        } catch(Exception) { }
+    }
+
+    /// <summary>(The plugin starting) what characters load listened to - Penumbra tells, if it's there (now or later).</summary>
+    private void ActorAnimsListen() {
+        try {
+            animListener = Interface.GetIpcSubscriber<nint, string, string, object?>("Penumbra.GameObjectResourcePathResolved");
+            animListener.Subscribe(OnPathResolved);
+        } catch(Exception ex) { animListener = null; Log.Warning($"[actor] loading can't be listened to: {ex.Message}"); }
+    }
+
+    private void ActorAnimsUnlisten() {
+        try { animListener?.Unsubscribe(OnPathResolved); } catch(Exception) { }
+        animListener = null;
+    }
+
+    private void ActorAnimWatch() {
+        var watched = actors.Where(a => a.Anim != 0 && a.Look is { } look && look.Collection != Guid.Empty).Select(a => a.Address).ToArray();
+        if(!watched.AsSpan().SequenceEqual(animWatched)) animWatched = watched;
+    }
+
+    /// <summary>A body animation's path for another race ("c0801" - yours, or the actor's); not a body's: as it is.</summary>
+    private static string AnimPathFor(string gamePath, string code) => BodyAnim(gamePath) ? "chara/human/" + code + gamePath[17..] : gamePath;
+
+    /// <summary>A body's own file ("chara/human/c0801/..."): kept by race.</summary>
+    private static bool BodyAnim(string gamePath) => gamePath.Length > 18 && gamePath[17] == '/' && gamePath.StartsWith("chara/human/c", StringComparison.OrdinalIgnoreCase);
+
+    private static readonly string[] HumanCodes = { "c0101", "c0201", "c0301", "c0401", "c0501", "c0601", "c0701", "c0801", "c0901", "c1001", "c1101", "c1201", "c1301", "c1401", "c1501", "c1601", "c1701", "c1801" };
+
+    /// <summary>An actor with a look of its own has mods of its own - not your animation mods: every animation file of a
+    /// mod of yours your character has loaded, lent to it - a body's for every race's path (yours is asked for by your
+    /// race, the actor asks by its own). A clone of you has your mods already.</summary>
+    private void ActorLendKnown(ActorOne actor) {
+        if(actor.Look is not { } look || look.Collection == Guid.Empty) return;
+        foreach(var (gamePath, file) in animsMine) {
+            actor.AnimLent[gamePath] = file;
+            if(BodyAnim(gamePath)) foreach(var code in HumanCodes) actor.AnimLent.TryAdd(AnimPathFor(gamePath, code), file);
+        }
+    }
+
+    /// <summary>What's lent put on the actor's collection, over its own mods (none lent: none put).</summary>
+    private void ActorLendApply(ActorOne actor) {
+        if(actor.Look is not { } look || look.Collection == Guid.Empty) return;
+        try {
+            if(actor.AnimsLent) PenumbraFunc<string, Guid, int, int>("Penumbra.RemoveTemporaryMod.V5", ActorAnimTag, look.Collection, ActorAnimPriority);
+            actor.AnimsLent = false;
+            if(actor.AnimLent.Count == 0) return;
+            var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", ActorAnimTag, look.Collection, new Dictionary<string, string>(actor.AnimLent), string.Empty, ActorAnimPriority);
+            actor.AnimsLent = added == 0;
+            if(LoggingOn || added != 0) Log.Warning($"[actor] {actor.AnimLent.Count} animation paths of yours lent to {actor.Label}: {added} (0: taken)");
+        } catch(Exception ex) { Log.Warning($"[actor] your animation mods couldn't be lent: {ex.Message}"); }
+    }
+
+    /// <summary>Your own collection's file for a game path - none: no mod of yours changes it.</summary>
+    private static string? MineOnDisk(string gamePath) {
+        foreach(var label in new[] { "Penumbra.ResolvePlayerPath", "Penumbra.ResolvePlayerPath.V5" }) {
+            try {
+                var file = Interface.GetIpcSubscriber<string, string>(label).InvokeFunc(gamePath);
+                return file != null && OnDisk(file) ? file : null;
+            } catch(Exception) {
+                // (that name not there: the other)
+            }
+        }
+        return null;
+    }
+
+    /// <summary>(Every frame, UI) what the actors locked into your animation asked for and got unmodded: yours for it - by
+    /// its own path, or your race's - lent too, and the animation started over to load it. (The ones your character
+    /// hadn't loaded since the plugin started - or a modded animation that asks for files of its own.)</summary>
+    private unsafe void UpdateActorAnims() {
+        if(animsAsked.IsEmpty) return;
+        var mine = Objects.LocalPlayer is { } self ? $"c{DrawnRace(self.Address, out _):0000}" : string.Empty;
+        HashSet<ActorOne>? more = null;
+        while(animsAsked.TryDequeue(out var asked)) {
+            if(ActorOfMine(asked.Actor) is not { Anim: not 0, Look: not null } actor) continue;
+            if(actor.AnimLent.ContainsKey(asked.GamePath) || actor.AnimAsked.Count >= 512 || !actor.AnimAsked.Add(asked.GamePath)) continue;
+            string? file = null;
+            var asMine = mine.Length == 5 ? AnimPathFor(asked.GamePath, mine) : asked.GamePath;
+            if(asMine != asked.GamePath) file = animsMine.TryGetValue(asMine, out var known) ? known : MineOnDisk(asMine);
+            file ??= animsMine.TryGetValue(asked.GamePath, out var same) ? same : MineOnDisk(asked.GamePath);
+            // (...or whichever race's yours was loaded by: some go by another race's)
+            if(file == null && BodyAnim(asked.GamePath))
+                foreach(var code in HumanCodes) if(animsMine.TryGetValue(AnimPathFor(asked.GamePath, code), out var other)) { file = other; break; }
+            if(file == null) continue;
+            actor.AnimLent[asked.GamePath] = file;
+            (more ??= new()).Add(actor);
+        }
+        if(more == null) return;
+        foreach(var actor in more) {
+            ActorLendApply(actor);
+            // (started over, to load what it has now - a few times at most: a modded animation may ask for more files)
+            if(actor.AnimRestarts++ < 4) ActorAnimOver(actor);
+        }
+    }
+
+    /// <summary>The actor's animation started over: out of it for a moment (standing), then - UpdateActors - played anew.</summary>
+    private unsafe void ActorAnimOver(ActorOne actor) {
+        var chara = (CharacterStruct*)actor.Address;
+        chara->Timeline.BaseOverride = 0;
+        if(chara->Timeline.TimelineSequencer.GetSlotTimeline(0) == actor.Anim) chara->Timeline.TimelineSequencer.PlayTimeline(ActorIdle);
+        actor.AnimHold = 3;
+    }
+    private const ushort ActorIdle = 3;   // (the game's plain standing)
+
     private unsafe void ActorFreeAnim(ActorOne actor) {
+        if(actor.AnimsLent && actor.Look is { } look && look.Collection != Guid.Empty) {
+            try { PenumbraFunc<string, Guid, int, int>("Penumbra.RemoveTemporaryMod.V5", ActorAnimTag, look.Collection, ActorAnimPriority); } catch(Exception) { }
+        }
+        actor.AnimsLent = false;
+        actor.AnimLent.Clear();
+        actor.AnimAsked.Clear();
         actor.Anim = 0;
+        actor.AnimHold = 0;
         ((CharacterStruct*)actor.Address)->Timeline.BaseOverride = 0;
+        ActorAnimWatch();
     }
 
     /// <summary>(The bone update, first) each actor moved off where it stands by its offset: its whole model, round its feet.</summary>
@@ -428,13 +630,19 @@ public sealed partial class Plugin {
             var closeWidth = ImGui.CalcTextSize("x").X + style.FramePadding.X * 2;
             foreach(var a in actors.ToArray()) {
                 ImGui.SetCursorPosX(x);
-                var isPicked = Targets.Target?.Address == a.Address;
+                var isPicked = picked == a;
                 if(isPicked) ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.6f, 0.85f, 1f));
                 var label = a.Look is { Stage: 1 } ? $"{a.Label} (reading...)" : a.Label;
                 if(ImGui.Selectable($"{label}##actorrow{a.Address}", isPicked, ImGuiSelectableFlags.None, new Vector2(inner - closeWidth - style.ItemSpacing.X, row)))
+                {
+                    actorClicked = a.Address;
                     try { foreach(var obj in Objects) if(obj.Address == a.Address) { Targets.Target = obj; break; } } catch(Exception) { }
+                    // (not taken that way: put there as it is)
+                    try { ActorTargetStraight(a.Address); } catch(Exception) { }
+                }
                 if(isPicked) ImGui.PopStyleColor();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click: target it - what's below is for the one targeted.");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(a.GameTargets || !a.Drawn ? "Click: picked (and targeted) - what's below is for this one."
+                    : $"Click: picked - what's below is for this one.\nThe game won't target it ({a.GameSays}).");
                 ImGui.SameLine(x + inner - closeWidth);
                 if(ImGui.Button($"x##actorgone{a.Address}")) gone = a.Address;
             }
@@ -451,11 +659,11 @@ public sealed partial class Plugin {
                 ImGui.BeginDisabled(picked == null);
                 var copying = picked is { Anim: not 0 };
                 if(ImGui.Button(copying ? "Free Anim##actor" : "Copy Anim##actor") && picked != null) { if(copying) ActorFreeAnim(picked); else ActorCopyAnim(picked); }
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "Target an actor first." : copying ? "Back to its own animation." : "Puts it in the animation you're in now - it stays in it.");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "Click an actor above first." : copying ? "Back to its own animation." : "Puts it in the animation you're in now - it stays in it.");
                 ImGui.SameLine();
                 var looking = picked is { TargetsYou: true };
                 if(ImGui.Button(looking ? "Untarget you##actor" : "Target you##actor") && picked != null) picked.TargetsYou = !looking;
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "Target an actor first." : looking ? "It stops looking at you." : "It targets you: its head and eyes follow you.");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "Click an actor above first." : looking ? "It stops looking at you." : "It targets you: its head and eyes follow you.");
                 ImGui.EndDisabled();
                 // (moved a little from where it stands - not while it's led: that puts it back)
                 ImGui.SetCursorPosX(x);
@@ -607,8 +815,9 @@ internal static class McdfReader {
         var buffer = new byte[1 << 16];
         for(var i = 0; i < files.Count; i++) {
             var (paths, left) = files[i];
-            // (kept under a number of its own - never a name from the file)
-            var target = paths.Count > 0 ? Path.Combine(folder, $"{i}.tmp") : null;
+            // (kept under a number of its own - never a name from the file - but with what kind of file it is: a model's
+            // read off the disk by its ending, here and by others)
+            var target = paths.Count > 0 ? Path.Combine(folder, $"{i}{Ending(paths[0])}") : null;
             using(var output = target != null ? new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16) : null)
                 while(left > 0) {
                     var read = stream.Read(buffer, (int)Math.Min(buffer.Length, left));
@@ -619,6 +828,14 @@ internal static class McdfReader {
             if(target != null) foreach(var gamePath in paths) look.Redirects[gamePath] = target;
         }
         return look;
+    }
+
+    /// <summary>What kind of file a game path is (".mdl", ".tex"...) - nothing sensible: ".tmp".</summary>
+    private static string Ending(string gamePath) {
+        var ending = Path.GetExtension(gamePath).ToLowerInvariant();
+        if(ending.Length is < 3 or > 6) return ".tmp";
+        for(var i = 1; i < ending.Length; i++) if(!char.IsAsciiLetterOrDigit(ending[i])) return ".tmp";
+        return ending;
     }
 
     private static string Text(JsonElement at, string name) => at.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;

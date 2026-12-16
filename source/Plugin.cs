@@ -909,6 +909,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         SharpFonts.Start(Interface.UiBuilder, Client.ClientLanguage);
         Interface.UiBuilder.Draw += OnDraw;
         Framework.Update += OnFrameworkUpdate;
+        ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation, Actors.cs)
         Client.Logout += OnLogout;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
         Interface.UiBuilder.OpenConfigUi += OpenSettings;
@@ -1279,6 +1280,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Try(() => { for(var s = 0; s < 2; s++) { hands[s] = null; parkedHands[s] = null; preGposeHands[s] = null; } });
         Try(partners.Clear);
         Try(gposeHands.Clear);
+        Try(ActorAnimsUnlisten);
         Try(ActorsRemoveAll);
         Try(dpsPose.Clear);
         Try(dpsPoseByIpc.Clear);
