@@ -810,17 +810,22 @@ public sealed partial class Plugin {
             var mouse = ImGui.GetMousePos();
             var top = barY - 3 * Scale;
             var bottom = barY + 8 * Scale;
-            string? tip = null;
-            var tipBy = 5 * Scale;
-            void Mark(float deep, Vector4 colour, string what) {
+            // (anywhere on the bar - or a mark just off its ends)
+            var over = mouse.Y >= top - 3 * Scale && mouse.Y <= bottom + 3 * Scale && mouse.X >= barLeft - 5 * Scale && mouse.X <= barLeft + barWidth + 5 * Scale;
+            void Mark(float deep, Vector4 colour) {
                 var x = barLeft + barWidth * Math.Clamp(deep / 0.25f, 0f, 1f);
                 draw.AddRectFilled(new Vector2(x - 1.5f * Scale, top), new Vector2(x + 1.5f * Scale, bottom), ImGui.GetColorU32(colour), 1 * Scale);
-                var off = MathF.Abs(mouse.X - x);
-                if(mouse.Y >= top - 3 * Scale && mouse.Y <= bottom + 3 * Scale && off <= tipBy) { tipBy = off; tip = $"{what}: {deep * 100f:0.0} cm"; }
+                over |= mouse.Y >= top - 3 * Scale && mouse.Y <= bottom + 3 * Scale && MathF.Abs(mouse.X - x) <= 5 * Scale;
             }
-            Mark(least, DepthLeast, "Shallowest, last 2 s");
-            Mark(most, DepthMost, "Deepest, last 2 s");
-            if(tip != null) ImGui.SetTooltip(tip);
+            Mark(least, DepthLeast);
+            Mark(most, DepthMost);
+            // (hovered: both)
+            if(over) {
+                ImGui.BeginTooltip();
+                ImGui.TextColored(DepthLeast, $"Min: {least * 100f:0.0} cm");
+                ImGui.TextColored(DepthMost, $"Max: {most * 100f:0.0} cm");
+                ImGui.EndTooltip();
+            }
         }
 
         // ---------------------------------------------------------------- the pieces it's drawn with
