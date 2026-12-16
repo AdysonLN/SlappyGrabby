@@ -313,14 +313,20 @@ public sealed partial class Plugin {
     /// you come, slowing as you rest; alone (the heart's Cum, or coming as you're taken), while you come and a little after.</summary>
     private void SoundDemoBeat() {
         // (only the climax you started - not coming alone, not one you're watching; only you hear it, in your ears)
-        if(!SequenceOn || SequenceWatching || SelfLalafell) return;
+        if(SelfLalafell) return;
         var now = clock.Elapsed.TotalSeconds;
-        var t = now - seqAt;
-        double build = 0, came = 0, rest = 0;
-        var i = 0;
-        for(; i < TestSequence.Length && TestSequence[i].Mode != 2; i++) build += TestSequence[i].Length;
-        if(i < TestSequence.Length) came = TestSequence[i].Length;
-        if(i + 1 < TestSequence.Length) rest = TestSequence[i + 1].Length;
+        double t, build = 0, came = 0, rest = 0;
+        if(SequenceOn && !SequenceWatching) {
+            t = now - seqAt;
+            var i = 0;
+            for(; i < TestSequence.Length && TestSequence[i].Mode != 2; i++) build += TestSequence[i].Length;
+            if(i < TestSequence.Length) came = TestSequence[i].Length;
+            if(i + 1 < TestSequence.Length) rest = TestSequence[i + 1].Length;
+        } else if(SoloSeqOn) {
+            // (fingering yourself, the heart pressed: your own climax - SoloClimax.cs)
+            t = now - soloMine.At;
+            build = SoloBuild; came = SoloCome; rest = SoloRest;
+        } else return;
         if(t > build + came + rest) return;
         float gap, loud;
         if(t < build) { var k = (float)(t / Math.Max(build, 0.1)); gap = (float)(BeatCalm + (BeatFast - BeatCalm) * k); loud = 0.55f + 0.45f * k; }

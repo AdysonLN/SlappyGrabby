@@ -996,7 +996,7 @@ public sealed partial class Plugin {
             var titsNow = titsBusy || TakingIn(DpsTits);
             var mouthNow = TakingIn(2) || plugin.GivingIn(2) || plugin.LickingNow();
             var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
-            changed |= plugin.DpsSoundSettings(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn, plugin.FingeringAnyNow());
+            changed |= plugin.DpsSoundSettings(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn || plugin.SoloSeqOn, plugin.FingeringAnyNow());
             // (the impacts, moans and mouth sounds: each its own dropdown in here)
             if(LitTreeNode("Plap impact sounds##sndimpacts", takingLow || givingLow)) {
             const string offReceiver = "Impacts sound off the one being entered - their sound, as loud as they set it.\nThe mouth has none.";
