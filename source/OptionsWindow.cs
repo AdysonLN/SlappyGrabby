@@ -176,7 +176,19 @@ public sealed partial class Plugin {
                 if(ImGui.BeginTabItem("DPS", dpsFlags)) { ImGui.BeginDisabled(!config.Enabled); changed |= Dps(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Toys")) { ImGui.BeginDisabled(!config.Enabled); changed |= plugin.DrawToys(); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Walking")) { ImGui.BeginDisabled(!config.Enabled); changed |= Walking(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("Sound")) { ImGui.BeginDisabled(!config.Enabled); changed |= Sound(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Sound")) {
+                    ImGui.BeginDisabled(!config.Enabled);
+                    changed |= Sound(config);
+                    // (the DPS's own, all of them - as in the DPS settings' Sounds)
+                    ImGui.Spacing();
+                    ImGui.TextColored(new Vector4(0.95f, 0.55f, 0.85f, 1f), "DPS");
+                    ImGui.Separator();
+                    ImGui.BeginDisabled(!config.SoundDps);
+                    changed |= DpsSoundsBody(config);
+                    ImGui.EndDisabled();
+                    ImGui.EndDisabled();
+                    ImGui.EndTabItem();
+                }
                 if(ImGui.BeginTabItem("Stats")) { changed |= Stats(); ImGui.EndTabItem(); } else statsResetStep = 0;
                 ImGui.EndTabBar();
             }
@@ -331,60 +343,7 @@ public sealed partial class Plugin {
             var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
             if(DpsSection(17, "Sounds###dpssounds", anyNow || plugin.ClimaxOn || plugin.SequenceOn, isNew: true)) {
                 ImGui.Indent();
-                changed |= plugin.DpsSoundSettings(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn);
-                // (the impacts, moans and mouth sounds: each its own dropdown in here)
-                if(LitTreeNode("Plap impact sounds##sndimpacts", takingLow || givingLow)) {
-                const string offReceiver = "Impacts sound off the one being entered - their sound, as loud as they set it.\nThe mouth has none.";
-                changed |= ImGui.Checkbox("##plapon", ref config.PlapOn);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(offReceiver);
-                ImGui.SameLine();
-                if(!config.PlapOn) ImGui.BeginDisabled();
-                ImGui.SetNextItemWidth(160 * Scale);
-                var plap = Math.Clamp(config.PlapSound, 0, PlapNames.Length - 1);
-                if(ImGui.Combo("Impact sound##plap", ref plap, PlapNames, PlapNames.Length)) { config.PlapSound = plap; changed = true; }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(offReceiver);
-                // (how loud: 100% is already twice the clips as they come - they're quiet - and it goes to twice that)
-                ImGui.SameLine();
-                ImGui.SetNextItemWidth(110 * Scale);
-                var boost = Math.Clamp(config.PlapBoost, 0f, 2f) * 100f;
-                if(ImGui.SliderFloat("##plapboost", ref boost, 0f, 200f, "%.0f%%")) { config.PlapBoost = Math.Clamp(boost / 100f, 0f, 2f); changed = true; }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(offReceiver);
-                if(!config.PlapOn) ImGui.EndDisabled();
-                    changed |= plugin.SoundFarSlider("Heard within##plapfar", ref plugin.mainConfig.PlapFar, 16f, Scale);
-                    ImGui.TreePop();
-                }
-                if(LitTreeNode("Moans (voice volume)##sndmoans", anyNow)) {
-                    changed |= plugin.DrawMoans();
-                    changed |= plugin.SoundFarSlider("Heard within##moanfar", ref plugin.mainConfig.MoanFar, 13f, Scale);
-                    ImGui.TreePop();
-                }
-                if(LitTreeNode("Blowjob sucks and gags##sndmouth", mouthNow)) {
-                // (its sounds: sucking, and gagging past where the throat starts - each on or off, which, how loud)
-                changed |= ImGui.Checkbox("Sucks##bjsucks", ref config.BjSucks);
-                ImGui.SameLine(130 * Scale);
-                ImGui.SetNextItemWidth(160 * Scale);
-                var suckPick = Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1);
-                if(ImGui.Combo("##bjsuckpick", ref suckPick, BjSuckNames, BjSuckNames.Length)) { config.BjSuckSound = suckPick; changed = true; }
-                ImGui.SameLine(0, 4 * Scale);
-                ImGui.SetNextItemWidth(90 * Scale);
-                var suckPercent = Math.Clamp(config.BjVolume, 0f, 2f) * 100f;
-                if(ImGui.SliderFloat("##bjvolume", ref suckPercent, 0f, 200f, "%.0f%%")) { config.BjVolume = Math.Clamp(suckPercent / 100f, 0f, 2f); changed = true; }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How loud it is. Higher = louder, Lower = quieter.");
-                changed |= ImGui.Checkbox("Gags##bjgags", ref config.BjGags);
-                ImGui.SameLine(130 * Scale);
-                ImGui.SetNextItemWidth(160 * Scale);
-                var gagPick = Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1);
-                if(ImGui.Combo("##bjgagpick", ref gagPick, BjGagNames, BjGagNames.Length)) { config.BjGagSound = gagPick; changed = true; }
-                ImGui.SameLine(0, 4 * Scale);
-                ImGui.SetNextItemWidth(90 * Scale);
-                var gagPercent = Math.Clamp(config.BjGagVolume, 0f, 2f) * 100f;
-                if(ImGui.SliderFloat("##bjgagvolume", ref gagPercent, 0f, 200f, "%.0f%%")) { config.BjGagVolume = Math.Clamp(gagPercent / 100f, 0f, 2f); changed = true; }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How loud it is. Higher = louder, Lower = quieter.");
-                    changed |= plugin.SoundFarSlider("Heard within (and licks)##mouthfar", ref plugin.mainConfig.MouthFar, 10f, Scale);
-                    ImGui.TreePop();
-                }
-                changed |= ImGui.Checkbox("Room echo##roomecho", ref config.RoomEcho);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your impact sounds (as the one being entered) with a space around them - a little echo, and duller further off.\nEveryone hears them so.");
+                changed |= DpsSoundsBody(config);
                 ImGui.Unindent();
             }
             if(DpsSection(3, "Jiggle###dpsjiggle", takingLow || givingLow)) {
@@ -1022,6 +981,75 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("About how far behind them you move - it varies a little around this by itself.\nCtrl + click to type a number.");
             ImGui.EndDisabled();
             ImGui.TextDisabled("To try out: by the hand only, not on a leash.");
+            return changed;
+        }
+
+        /// <summary>The DPS's sounds - each on or off, loud, heard how far; impacts, moans, mouth sounds as dropdowns; room
+        /// echo. (The DPS settings' Sounds, and the Sound tab's DPS part.)</summary>
+        internal bool DpsSoundsBody(Settings config) {
+            var changed = false;
+            var takingLow = TakingIn(0) || TakingIn(1);
+            var givingLow = plugin.GivingIn(0) || plugin.GivingIn(1);
+            var givingHand = plugin.GivingIn(DpsLeftHand) || plugin.GivingIn(DpsRightHand);
+            var titsBusy = plugin.GivingIn(DpsTits);
+            var handNow = givingHand || TakingIn(DpsLeftHand) || TakingIn(DpsRightHand);
+            var titsNow = titsBusy || TakingIn(DpsTits);
+            var mouthNow = TakingIn(2) || plugin.GivingIn(2) || plugin.LickingNow();
+            var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
+            changed |= plugin.DpsSoundSettings(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn);
+            // (the impacts, moans and mouth sounds: each its own dropdown in here)
+            if(LitTreeNode("Plap impact sounds##sndimpacts", takingLow || givingLow)) {
+            const string offReceiver = "Impacts sound off the one being entered - their sound, as loud as they set it.\nThe mouth has none.";
+            changed |= ImGui.Checkbox("##plapon", ref config.PlapOn);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip(offReceiver);
+            ImGui.SameLine();
+            if(!config.PlapOn) ImGui.BeginDisabled();
+            ImGui.SetNextItemWidth(160 * Scale);
+            var plap = Math.Clamp(config.PlapSound, 0, PlapNames.Length - 1);
+            if(ImGui.Combo("Impact sound##plap", ref plap, PlapNames, PlapNames.Length)) { config.PlapSound = plap; changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip(offReceiver);
+            // (how loud: 100% is already twice the clips as they come - they're quiet - and it goes to twice that)
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(110 * Scale);
+            var boost = Math.Clamp(config.PlapBoost, 0f, 2f) * 100f;
+            if(ImGui.SliderFloat("##plapboost", ref boost, 0f, 200f, "%.0f%%")) { config.PlapBoost = Math.Clamp(boost / 100f, 0f, 2f); changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip(offReceiver);
+            if(!config.PlapOn) ImGui.EndDisabled();
+                changed |= plugin.SoundFarSlider("Heard within##plapfar", ref plugin.mainConfig.PlapFar, 16f, Scale);
+                ImGui.TreePop();
+            }
+            if(LitTreeNode("Moans (voice volume)##sndmoans", anyNow)) {
+                changed |= plugin.DrawMoans();
+                changed |= plugin.SoundFarSlider("Heard within##moanfar", ref plugin.mainConfig.MoanFar, 13f, Scale);
+                ImGui.TreePop();
+            }
+            if(LitTreeNode("Blowjob sucks and gags##sndmouth", mouthNow)) {
+            // (its sounds: sucking, and gagging past where the throat starts - each on or off, which, how loud)
+            changed |= ImGui.Checkbox("Sucks##bjsucks", ref config.BjSucks);
+            ImGui.SameLine(130 * Scale);
+            ImGui.SetNextItemWidth(160 * Scale);
+            var suckPick = Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1);
+            if(ImGui.Combo("##bjsuckpick", ref suckPick, BjSuckNames, BjSuckNames.Length)) { config.BjSuckSound = suckPick; changed = true; }
+            ImGui.SameLine(0, 4 * Scale);
+            ImGui.SetNextItemWidth(90 * Scale);
+            var suckPercent = Math.Clamp(config.BjVolume, 0f, 2f) * 100f;
+            if(ImGui.SliderFloat("##bjvolume", ref suckPercent, 0f, 200f, "%.0f%%")) { config.BjVolume = Math.Clamp(suckPercent / 100f, 0f, 2f); changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("How loud it is. Higher = louder, Lower = quieter.");
+            changed |= ImGui.Checkbox("Gags##bjgags", ref config.BjGags);
+            ImGui.SameLine(130 * Scale);
+            ImGui.SetNextItemWidth(160 * Scale);
+            var gagPick = Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1);
+            if(ImGui.Combo("##bjgagpick", ref gagPick, BjGagNames, BjGagNames.Length)) { config.BjGagSound = gagPick; changed = true; }
+            ImGui.SameLine(0, 4 * Scale);
+            ImGui.SetNextItemWidth(90 * Scale);
+            var gagPercent = Math.Clamp(config.BjGagVolume, 0f, 2f) * 100f;
+            if(ImGui.SliderFloat("##bjgagvolume", ref gagPercent, 0f, 200f, "%.0f%%")) { config.BjGagVolume = Math.Clamp(gagPercent / 100f, 0f, 2f); changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("How loud it is. Higher = louder, Lower = quieter.");
+                changed |= plugin.SoundFarSlider("Heard within (and licks)##mouthfar", ref plugin.mainConfig.MouthFar, 10f, Scale);
+                ImGui.TreePop();
+            }
+            changed |= ImGui.Checkbox("Room echo##roomecho", ref config.RoomEcho);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your impact sounds (as the one being entered) with a space around them - a little echo, and duller further off.\nEveryone hears them so.");
             return changed;
         }
 
