@@ -197,10 +197,17 @@ public sealed partial class Plugin {
             // (from the DPS speed it was going at: never slower than that on the way up; resting slower than it, and
             // back at it to it)
             var rest = MathF.Min(0.75f, seqBase);
+            // (already going faster than usual: it still builds from there - less the faster it was: 100% up to 185%,
+            // 200% to about 265%, 300% to about 350%, 400% to 430%)
+            float Climb(float at) {
+                if(seqBase <= 1f) return MathF.Max(at, seqBase);
+                var extra = 0.85f - 0.55f * Math.Clamp((seqBase - 1f) / 3f, 0f, 1f);
+                return seqBase + extra * Math.Clamp((at - 1f) / 0.85f, 0f, 1f);
+            }
             var (from, to) = p.Name switch {
                 "Rest" => (rest, rest),
                 "Back at it" => (rest, seqBase),
-                _ => (MathF.Max(p.From, seqBase), MathF.Max(p.To, seqBase)),
+                _ => (Climb(p.From), Climb(p.To)),
             };
             var speed = from + (to - from) * (ease * ease * (3 - 2 * ease));
             foreach(var pointer in controls) {
