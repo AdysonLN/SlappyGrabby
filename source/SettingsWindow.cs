@@ -783,9 +783,44 @@ public sealed partial class Plugin {
                 if(share > 0) draw.AddRectFilledMultiColor(new Vector2(barLeft, barY), new Vector2(barLeft + barWidth * share, barY + 5 * Scale),
                     ImGui.GetColorU32(Coral), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Coral));
                 draw.AddText(new Vector2(barLeft + barWidth + 8 * Scale, barY - line / 2 + 3 * Scale), ImGui.GetColorU32(Muted), $"{inside * 100f:0.0} cm deep");
+                DepthMarks(draw, endId ?? what + rest, inside, barLeft, barY, barWidth);
                 ImGui.Dummy(new Vector2(1, 9 * Scale));
             }
             return ended;
+        }
+
+        // (each depth bar's last two seconds: how shallow and how deep it went - marks on the bar to set things by)
+        private const double DepthMarksFor = 2.0;
+        private static readonly Vector4 DepthLeast = new(0.35f, 0.62f, 1f, 1f), DepthMost = new(1f, 0.45f, 0.78f, 1f);
+        private readonly Dictionary<string, Queue<(double At, float Deep)>> depthSeen = new();
+
+        /// <summary>The shallowest (blue) and deepest (pink) it's been these last two seconds, marked on its bar - each one's
+        /// centimetres on hovering it.</summary>
+        private void DepthMarks(ImDrawListPtr draw, string key, float inside, float barLeft, float barY, float barWidth) {
+            var now = ImGui.GetTime();
+            if(!depthSeen.TryGetValue(key, out var seen)) {
+                if(depthSeen.Count > 16) depthSeen.Clear();
+                depthSeen[key] = seen = new Queue<(double, float)>();
+            }
+            if(float.IsFinite(inside)) seen.Enqueue((now, inside));   // (once a frame: each bar's drawn once)
+            while(seen.Count > 0 && now - seen.Peek().At > DepthMarksFor) seen.Dequeue();
+            if(seen.Count < 2) return;
+            float least = float.MaxValue, most = float.MinValue;
+            foreach(var (_, deep) in seen) { least = MathF.Min(least, deep); most = MathF.Max(most, deep); }
+            var mouse = ImGui.GetMousePos();
+            var top = barY - 3 * Scale;
+            var bottom = barY + 8 * Scale;
+            string? tip = null;
+            var tipBy = 5 * Scale;
+            void Mark(float deep, Vector4 colour, string what) {
+                var x = barLeft + barWidth * Math.Clamp(deep / 0.25f, 0f, 1f);
+                draw.AddRectFilled(new Vector2(x - 1.5f * Scale, top), new Vector2(x + 1.5f * Scale, bottom), ImGui.GetColorU32(colour), 1 * Scale);
+                var off = MathF.Abs(mouse.X - x);
+                if(mouse.Y >= top - 3 * Scale && mouse.Y <= bottom + 3 * Scale && off <= tipBy) { tipBy = off; tip = $"{what}: {deep * 100f:0.0} cm"; }
+            }
+            Mark(least, DepthLeast, "Shallowest, last 2 s");
+            Mark(most, DepthMost, "Deepest, last 2 s");
+            if(tip != null) ImGui.SetTooltip(tip);
         }
 
         // ---------------------------------------------------------------- the pieces it's drawn with
@@ -1509,6 +1544,7 @@ public sealed partial class Plugin {
                         draw.AddRectFilled(new Vector2(barLeft, barY), new Vector2(barRight, barY + 6 * Scale), ImGui.GetColorU32(TileBg), 3 * Scale);
                         if(share > 0) draw.AddRectFilledMultiColor(new Vector2(barLeft, barY), new Vector2(barLeft + (barRight - barLeft) * share, barY + 6 * Scale),
                             ImGui.GetColorU32(Coral), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Coral));
+                        DepthMarks(draw, $"dpsrow{who}{which}", inside, barLeft, barY - 0.5f * Scale, barRight - barLeft);
                     }
                 }
                 ImGui.SetCursorScreenPos(new Vector2(left, at.Y + height + 3 * Scale));
