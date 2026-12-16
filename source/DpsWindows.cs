@@ -44,6 +44,7 @@ public sealed partial class Plugin {
             if(MathF.Abs(fit - size.Y) > 0.5f) ImGui.SetWindowSize(new Vector2(size.X, fit));
             plugin.DrawAlignDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
             plugin.DrawActorDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+            plugin.DrawGposeDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
         }
     }
 

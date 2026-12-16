@@ -1023,7 +1023,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(DpsCommandText(arg)) { }
                 else if(arg.Equals("fight", StringComparison.OrdinalIgnoreCase)) FightCommand(string.Empty);
                 else if(arg.StartsWith("fight ", StringComparison.OrdinalIgnoreCase)) FightCommand(arg[6..].Trim());
-                else if(arg.Equals("gpose", StringComparison.OrdinalIgnoreCase)) gposeWindow.Toggle();
+                else if(arg.Equals("gpose", StringComparison.OrdinalIgnoreCase)) { dpsWindow.IsOpen = true; gposeDrawerOpen = true; }
                 else if(arg.Equals("hold", StringComparison.OrdinalIgnoreCase) || arg.Equals("handhold", StringComparison.OrdinalIgnoreCase)) HoldCommand();
                 else if(arg.Equals("yank", StringComparison.OrdinalIgnoreCase)) YankCommand();
                 else if(arg.Equals("unleash", StringComparison.OrdinalIgnoreCase)) {

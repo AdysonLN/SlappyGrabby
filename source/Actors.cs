@@ -159,7 +159,11 @@ public sealed partial class Plugin {
     private string? ActorLabelOf(nint who) { foreach(var a in actorsShown) if(a.Address == who) return a.Label.Length > 0 ? a.Label : null; return null; }
 
     /// <summary>The actor picked in the panel (its row clicked - clicked again: none; a new one: picked as it's made).</summary>
-    private ActorOne? ActorPicked() => ActorOfMine(actorClicked);
+    private ActorOne? ActorPicked() => ActorOfMine(Client.IsGPosing ? Targets.GPoseTarget?.Address ?? 0 : actorClicked);   // (GPose: the one you pose as there)
+
+    /// <summary>An actor's controlled now - Actor Controls out of GPose; in GPose, someone other than yourself posed as.</summary>
+    internal bool ActorControlOn => Client.IsGPosing ? gposePuppet != 0 && gposePuppet != (GposeSelfCopy()?.Address ?? 0) : ActorHandsNow() != null;
+    internal float actorPanelBottom;   // (the screen's Y its panel ends at - 0: put away; the GPose settings' panel goes under it)
     private nint actorClicked;   // (the row last clicked in the panel: the one picked, whether or not the game took it as your target)
 
     /// <summary>An actor made your target where the usual way didn't take it.</summary>
@@ -199,7 +203,6 @@ public sealed partial class Plugin {
     private unsafe ActorOne? ActorSpawn(bool ownLook) {
         if(Objects.LocalPlayer is not { } self) { actorSaid = "No character."; return null; }
         if(actors.Count >= ActorsMost) { actorSaid = $"{ActorsMost} actors at most."; return null; }
-        if(Client.IsGPosing) { actorSaid = "Not in GPose."; return null; }
         var com = ClientObjectManager.Instance();
         if(com == null) { actorSaid = "The game has no room for one right now."; return null; }
         // (not the first slots: objects 200 and 201 are GPose's own - Penumbra, Glamourer and Customize+ take whatever's
@@ -801,8 +804,8 @@ public sealed partial class Plugin {
         var picked = ActorPicked();
         var said = picked?.Note is { Length: > 0 } note ? note : actorSaid;
         // (as tall as what's in it: the title, the spawn row, each actor, what's said, the buttons, the two dropdowns)
-        var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (picked != null ? 2 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 5 : 0) : 0) +
-            (picked != null || Client.IsGPosing ? 1 + (actorSceneOpen ? 5 + dpsPose.Count : 0) : 0);
+        var rows = 2 + (Client.IsGPosing ? DpsPoseActors().Count : actors.Count) + (said.Length > 0 ? 2 : 0) + (picked != null ? 2 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 5 : 0) : 0) +
+            (picked != null && !Client.IsGPosing ? 1 + (actorSceneOpen ? 5 + dpsPose.Count : 0) : 0);
         var height = pad + row * rows + gap * (rows - 1) + pad;
         var tab = 16f * scale;
         var tabHeight = 40f * scale;
@@ -844,14 +847,13 @@ public sealed partial class Plugin {
             ImGui.SetCursorPos(new Vector2(x, pad));
             ImGui.AlignTextToFramePadding();
             ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "Actors");
-            if(ActorHandsNow() != null) { ImGui.SameLine(); ImGui.TextColored(new Vector4(1f, 0.25f, 0.25f, 1f), "CONTROLLING ACTOR!"); }
+            if(ActorControlOn) { ImGui.SameLine(); ImGui.TextColored(new Vector4(1f, 0.25f, 0.25f, 1f), "CONTROLLING ACTOR!"); }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Characters beside you, on your screen only.\nGrab one, hold its hand, leash or carry it - it walks along with you.");
             // (Spawn actor: not made yet - what it's to be picked first)
             ImGui.SetCursorPosX(x);
-            ImGui.BeginDisabled(actors.Count >= ActorsMost || posing);
+            ImGui.BeginDisabled(actors.Count >= ActorsMost);
             if(ImGui.Button("Spawn actor##actor", new Vector2(inner, 0))) ImGui.OpenPopup("##actorpick");
             ImGui.EndDisabled();
-            if(posing && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Not in GPose - spawn it before going in: it comes along.");
             if(ImGui.BeginPopup("##actorpick")) {
                 if(ImGui.Selectable("A clone of you")) SpawnActorClone();
                 if(ImGui.Selectable("From an MCDF file..."))
@@ -861,6 +863,27 @@ public sealed partial class Plugin {
             // (each one: clicked - targeted; the x: gone)
             nint gone = 0;
             var closeWidth = ImGui.CalcTextSize("x").X + style.FramePadding.X * 2;
+            // (GPose: every actor there - the one clicked is your GPose target: the one you pose as, whose grabs and
+            // kisses the mouse's are, whose settings show - as the GPose window's own list was)
+            if(posing) {
+                var posedAs = Targets.GPoseTarget?.Address ?? 0;
+                foreach(var (address, name) in DpsPoseActors()) {
+                    ImGui.SetCursorPosX(x);
+                    var chosen = address == posedAs;
+                    var ours = ActorOfMine(address);
+                    if(chosen) ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.6f, 0.85f, 1f));
+                    if(ImGui.Selectable($"{name}##actorrowg{address}", chosen, ImGuiSelectableFlags.None, new Vector2(inner - closeWidth - style.ItemSpacing.X, row)) && !chosen) {
+                        try { foreach(var obj in Objects) if(obj.Address == address) { Targets.GPoseTarget = obj; break; } } catch(Exception) { }
+                        if(ours != null) actorClicked = address;
+                    }
+                    if(chosen) ImGui.PopStyleColor();
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip(chosen ? "The one you pose as: its grabs and kisses, its settings, the heart." : "Click: pose as this one.");
+                    if(ours != null) {
+                        ImGui.SameLine(x + inner - closeWidth);
+                        if(ImGui.Button($"x##actorgoneg{address}")) gone = address;
+                    }
+                }
+            } else
             foreach(var a in actors.ToArray()) {
                 ImGui.SetCursorPosX(x);
                 var isPicked = picked == a;
@@ -894,8 +917,8 @@ public sealed partial class Plugin {
                 ImGui.PopTextWrapPos();
             }
             var hasPicked = picked != null && actors.Contains(picked);
-            if(hasPicked || posing) {
-              if(hasPicked) {
+            if(hasPicked) {
+              {
                 // (the one targeted: your animation, as you are now - kept till it's let go; you targeted - its head on you)
                 ImGui.SetCursorPosX(x);
                 ImGui.BeginDisabled(picked == null);
@@ -907,7 +930,7 @@ public sealed partial class Plugin {
                 if(ImGui.Button(looking ? "Untarget you##actor" : "Target you##actor") && picked != null) picked.TargetsYou = !looking;
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "Click an actor above first." : looking ? "It stops looking at you." : "It targets you: its head and eyes follow you.");
                 // (the mouse's grabs, slaps and kisses: this actor's, while it's picked - off unless ticked)
-                if(picked != null) {
+                if(picked != null && !posing) {   // (GPose: the one clicked above is the one controlled - nothing to tick)
                     ImGui.SameLine();
                     var theirHands = picked.HandsOn;
                     if(ImGui.Checkbox("Actor Controls##actor", ref theirHands)) {
@@ -960,6 +983,8 @@ public sealed partial class Plugin {
                     ImGui.EndDisabled();
                 }
               }
+              // (GPose: who gives and receives is in the DPS window itself there)
+              if(!posing) {
                 // (who's in whom: picked by hand - you and every actor - as GPose's list)
                 ImGui.SetCursorPosX(x);
                 ImGui.SetNextItemOpen(actorSceneOpen);
@@ -1017,7 +1042,9 @@ public sealed partial class Plugin {
                 }
             }
         }
+            }
         if(panelOn) ImGui.End();
+        actorPanelBottom = shown ? top + MathF.Max(height, tabHeight) : 0f;
         // the tab: pink, a white person - a window of its own, always where it is (the panel goes down under the align
         // nudge's while that's out; the tab doesn't)
         var tabSize = new Vector2(tab, tabHeight);

@@ -1529,12 +1529,15 @@ public sealed partial class Plugin {
             var rows = new List<(string Who, Vector4 Edge, int Which, Action<int>? Switch, string? Rate, float? Deep, Action? End, (nint Owner, int Kind)? Slide, string Word)>();
             if(SelfActor() is { } me) {
                 foreach(var (from, on, which, _) in plugin.dpsNow) {
-                    if(from != me.Address && on != me.Address) continue;
+                    // (GPose: every one posed there - whoever's in it)
+                    var posed = Client.IsGPosing;
+                    if(!posed && from != me.Address && on != me.Address) continue;
                     // (fingering her: the hand's the one giving, she's taking - the other way round from a shaft)
                     var fingers = DpsHand(which) && plugin.FingeringNow(from, on, which);
                     var giving = fingers ? on == me.Address : from == me.Address;
                     var other = giving ? (fingers ? from : on) : (fingers ? on : from);
-                    var who = from == on ? "You, on yourself" : giving ? $"You  →  {plugin.NameOf(other)}" : $"{plugin.NameOf(other)}  →  You";
+                    var who = posed ? (from == on ? $"{plugin.ShownNameOf(from)}, on themselves" : $"{plugin.ShownNameOf(from)}  →  {plugin.ShownNameOf(on)}")
+                        : from == on ? "You, on yourself" : giving ? $"You  →  {plugin.ShownNameOf(other)}" : $"{plugin.ShownNameOf(other)}  →  You";
                     Action<int>? sw = plugin.CanSwitchDps(from, on, which) ? hole => plugin.SwitchDps(from, on, which, hole) : null;
                     var (f, o, w) = (from, on, which);
                     if(DpsHand(which)) {
@@ -1562,15 +1565,6 @@ public sealed partial class Plugin {
                     var speed = config.HandStrokes is { Length: 2 } toyStrokes && toyStrokes[hand] != null ? toyStrokes[hand].Speed : 0f;
                     rows.Add(("You  →  Test Toy", Teal, propHands == 4 ? DpsRightHand : DpsLeftHand, null, propHands == 5 ? "both hands" : $"{speed:0} / min", null, () => plugin.dpsPropOn = false, null, string.Empty));
                 }
-            }
-            if(rows.Count > 0 && Client.IsGPosing) {
-                // (in GPose, no give / receive line: Stop all at the top right instead)
-                var stopSize = new Vector2(ImGui.CalcTextSize("Stop all").X + 20 * Scale, ImGui.GetTextLineHeight() + 4 * Scale);
-                var topAt = ImGui.GetCursorScreenPos();
-                ImGui.SetCursorScreenPos(new Vector2(left + width - stopSize.X, topAt.Y));
-                if(DpsPill("dpsstopall", "Stop all", stopSize, Stop)) { plugin.DpsStopAll(); plugin.dpsPropOn = false; }
-                Tip("Ends every one going on with you - yours, and anyone's");
-                ImGui.SetCursorScreenPos(new Vector2(left, topAt.Y + stopSize.Y + 4 * Scale));
             }
             for(var i = 0; i < rows.Count; i++) {
                 var (who, edge, which, sw, rate, deep, end, slide, word) = rows[i];
@@ -1728,7 +1722,6 @@ public sealed partial class Plugin {
                 changed |= DpsSpeedSlider(width, "How fast you and your partner go (right-click: 100%)");
                 ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
             } else {
-                DpsSectionLabel("GPOSE");
                 plugin.optionsWindow.DpsPose();
                 ImGui.Dummy(new Vector2(1, 8 * Scale));
             }

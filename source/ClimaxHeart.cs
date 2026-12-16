@@ -125,7 +125,7 @@ public sealed partial class Plugin {
             var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)(now - climaxAt) * 12f)) : 1f;
             Image(draw, "heart_base", centre, heart, 1f);
             // (an actor of yours controlled - Actor Controls: the heart's its own - orange, and saying so)
-            var controlled = !Client.IsGPosing && ActorHandsNow() != null;
+            var controlled = ActorControlOn;
             Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling || idle ? 0.55f : 1f, controlled ? new Vector3(1f, 0.62f, 0.2f) : Vector3.One);
             if(controlled) {
                 var font = ImGui.GetFont();
@@ -229,7 +229,7 @@ public sealed partial class Plugin {
                     }
                 }
                 // (Cum, hovered - yours, alone: a second button out beside it - aimed: click it, then where it's to go)
-                if(b == 0 && (actor == 0 || !Client.IsGPosing)) {   // (Aimed cum: yours - or the actor's you control, out of GPose)
+                if(b == 0) {   // (Aimed cum: yours - or the actor's you control; GPose: whoever you pose as)
                     if(over || heartAimOver) heartAimKeep = now + 0.45;
                     heartAimOpen += ((now < heartAimKeep && ease > 0.8f ? 1f : 0f) - heartAimOpen) * (1f - MathF.Exp(-dt * 14f));
                     heartAimOver = false;

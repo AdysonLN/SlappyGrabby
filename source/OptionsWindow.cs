@@ -867,9 +867,6 @@ public sealed partial class Plugin {
 
         /// <summary>GPose: givers and receivers picked by hand - any number of givers on a receiver, a giver a receiver too.</summary>
         internal void DpsPose() {
-            ImGui.Spacing();
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "GPose");
-            ImGui.Separator();
             if(!Client.IsGPosing) { ImGui.TextDisabled("In GPose, who gives and who receives is picked here."); return; }
             var actors = plugin.DpsPoseActors();
             // (a DPS brought in with someone who has no actor here is listed all the same)
@@ -892,6 +889,13 @@ public sealed partial class Plugin {
                 ImGui.EndCombo();
             }
             Pick("Giver##dpspose", ref poseGiver);
+            // (Stop all: to the right of who gives and receives)
+            ImGui.SameLine();
+            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.78f, 0.16f, 0.2f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.9f, 0.25f, 0.3f, 1f));
+            if(ImGui.Button("Stop all##dpspose")) { plugin.dpsPose.Clear(); plugin.dpsPropOn = false; }   // (what's posed here - not what you have going with a pair out of GPose: that's kept, and goes on after)
+            ImGui.PopStyleColor(2);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Ends every one going on here.");
             Pick("Receiver##dpspose", ref poseReceiver);
             ImGui.SetNextItemWidth(190 * Scale);
             if(ImGui.BeginCombo("Spot##dpspose", DpsNames[Math.Clamp(poseSpot, 0, DpsNames.Length - 1)])) {
@@ -905,21 +909,14 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("The giver's goes into the receiver's spot. A receiver can take several givers, and a giver can be\nsomeone else's receiver too - a giver's own goes to one place at a time (adding again moves it).");
             ImGui.SameLine();
             if(ImGui.Button("Clear all##dpspose")) plugin.dpsPose.Clear();
+            // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)
+            ImGui.SameLine();
+            var auto = plugin.mainConfig.AutoAlign;
+            if(ImGui.Checkbox("Auto align##dpspose", ref auto)) { plugin.mainConfig.AutoAlign = auto; plugin.Save(); }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("A pussy or a butthole added: the giver is moved and turned onto it.\nThe align nudge moves it from there.");
             // (every DPS posed here at this speed - under Add, over the list)
             plugin.settingsWindow.DpsSpeedSlider(ImGui.GetContentRegionAvail().X, "How fast every DPS posed here goes (right-click: 100%)");
-            var remove = -1;
-            for(var i = 0; i < plugin.dpsPose.Count; i++) {
-                var (giver, receiver, spot) = plugin.dpsPose[i];
-                if(ImGui.SmallButton($"x##dpsposex{i}")) remove = i;
-                ImGui.SameLine();
-                ImGui.TextUnformatted($"{plugin.GposeActorName(giver)}  ->  {plugin.GposeActorName(receiver)}'s {DpsNames[spot]}");
-                // (how deep it is now: a bar and the centimetres)
-                if(!DpsHand(spot) && plugin.DpsInsideNow(giver, receiver, spot) is { } inside) {
-                    ImGui.SameLine();
-                    ImGui.ProgressBar(Math.Clamp(inside / 0.25f, 0f, 1f), new Vector2(110 * Scale, ImGui.GetTextLineHeight()), $"{inside * 100f:0.0} cm");
-                }
-            }
-            if(remove >= 0) plugin.dpsPose.RemoveAt(remove);
+            // (each one going: in the rows at the top of the window - ended there)
         }
 
         /// <summary>One of your spots in use: something of a pair's in it - or the test prop at it.</summary>

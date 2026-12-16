@@ -133,6 +133,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(GPose) That giver's shaft into that receiver's spot - instead of wherever it went before.</summary>
+    /// <summary>Someone as the lists call them: an actor of yours by its panel's name; in GPose, an actor by its name there.</summary>
+    internal string ShownNameOf(nint who) => ActorLabelOf(who) ?? (Client.IsGPosing ? GposeActorName(who) : NameOf(who));
+
     internal void DpsPoseAdd(nint giver, nint receiver, int hole) {
         if(giver == 0 || receiver == 0 || hole is < 0 or > 5 || (giver == receiver && !DpsHand(hole))) return;
         // (put there again: not the other plugin's any more - its IPC add marks it again after this, Ipc.cs)
@@ -402,6 +405,8 @@ public sealed partial class Plugin {
 
     /// <summary>One going on with you ended: yours stopped - or theirs told no for a while (their game ends it).</summary>
     internal void DpsEnd(nint from, nint on, int which) {
+        // (one of a scene's - GPose's, or with your own actors: off its list)
+        if(SceneMode && dpsPose.RemoveAll(p => p.Giver == from && p.Receiver == on && p.Hole == which) > 0) return;
         var me = SelfActor()?.Address ?? 0;
         var other = from == me ? on : from;
         var bottom = on == me;
