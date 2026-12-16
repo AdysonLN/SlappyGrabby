@@ -9,52 +9,15 @@ using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
-// Sound demos (/slappy sound demo): sets of sounds to try on parts of a DPS that have none yet, or to try instead -
-// strokes in and out of a hole or between the breasts, the way in, pulling out, a hand stroking, throbs as it comes, a
-// heartbeat. Each set off till ticked, with its own loudness and how far from the camera it's heard (the wet ones only
-// close up). Their files are your own, in the plugin's config folder (SoundDemo\<set>.ogg and .txt) - none in the plugin.
+// The DPS sounds' plumbing: what's happening in a DPS, noticed as it happens - a stroke in or out of a hole or between
+// the breasts, a hand's stroke, fingers in, each throb as it comes, the heartbeat through a climax - and the plugin's own
+// sound sets read and played for it (DpsSounds.cs). (The window for trying other sets from your own files: put by.)
 public sealed partial class Plugin {
     internal enum DemoWhen { PushIn, PullBack, EveryStroke, GoesIn, PullsOut, ClimaxThrob, Heartbeat }
-    internal static readonly string[] DemoWhenNames = { "Each push in", "Each pull back", "Every stroke, both ways", "Going in", "Pulling out", "Each throb, coming", "Heartbeat, coming" };
     internal const int DemoHoles = 1, DemoTits = 2, DemoHands = 4, DemoMouth = 8, DemoFingers = 16;
-    internal static readonly string[] DemoWhereNames = { "Holes", "Breasts", "Hands", "Mouth", "Fingering" };
-
     /// <summary>One set: its file's name, what it's called, where it's listed, when and where it plays by default, how far
     /// off it's heard, and how many of its first variations go by speed (slowest first; 0: none do).</summary>
     internal sealed record DemoSound(string Id, string Label, int Section, DemoWhen When, int Where, float Far, int BySpeed = 0);
-    internal static readonly string[] DemoSections = { "In and out - holes, breasts", "Stroking", "Coming", "Fingering" };
-    internal static readonly DemoSound[] DemoSounds = {
-        new("wet_insert", "Wet push in", 0, DemoWhen.PushIn, DemoHoles | DemoTits, 4f),
-        new("wet_squelch", "Wet squelch", 0, DemoWhen.PullBack, DemoHoles | DemoTits, 4f),
-        new("slide_inout", "Slide in and out", 0, DemoWhen.EveryStroke, DemoHoles, 4f),
-        new("flesh_inout", "Wet slide in and out", 0, DemoWhen.EveryStroke, DemoHoles, 4f),
-        new("fluid", "Fluid strokes", 0, DemoWhen.EveryStroke, DemoHoles, 4f, 2),
-        new("gape", "Gape", 0, DemoWhen.PullsOut, DemoHoles, 4f),
-        new("gape_pull", "Pull out", 0, DemoWhen.PullsOut, DemoHoles, 4f),
-        new("tits_stroke", "Titjob strokes", 0, DemoWhen.EveryStroke, DemoTits, 4f),
-        new("tits_lubed", "Lubed titjob", 0, DemoWhen.EveryStroke, DemoTits, 4f),
-        new("squishy_strokes", "Squishy strokes", 1, DemoWhen.EveryStroke, DemoHands, 3f),
-        new("skin_fast", "Skin slides (fast)", 1, DemoWhen.EveryStroke, DemoHands, 3f),
-        new("skin_faster", "Skin slides (faster)", 1, DemoWhen.EveryStroke, DemoHands, 3f),
-        new("hj_slow", "Handjob (slow)", 1, DemoWhen.EveryStroke, DemoHands, 3f),
-        new("hj_normal", "Handjob (normal)", 1, DemoWhen.EveryStroke, DemoHands, 3f),
-        new("hj_fast", "Handjob (fast)", 1, DemoWhen.EveryStroke, DemoHands, 3f),
-        new("hj_faster", "Handjob (faster)", 1, DemoWhen.EveryStroke, DemoHands, 3f),
-        new("hj_fastest", "Handjob (fastest, sloppy)", 1, DemoWhen.EveryStroke, DemoHands, 3f),
-        new("hj_cut", "Handjob (cut from long takes)", 1, DemoWhen.EveryStroke, DemoHands, 3f, 3),
-        new("rubbing", "Rubbing", 1, DemoWhen.EveryStroke, DemoHands, 3f, 3),
-        new("throb", "Throbs", 2, DemoWhen.ClimaxThrob, DemoHoles | DemoTits | DemoHands | DemoMouth, 4f),
-        new("balls_heartbeat", "Balls heartbeat", 2, DemoWhen.Heartbeat, 0, 30f, 3),   // (in your ears: no distance)
-        new("heartbeat", "Heartbeat", 2, DemoWhen.Heartbeat, 0, 30f),
-        new("finger_short", "Fingering", 3, DemoWhen.EveryStroke, DemoFingers, 3f),
-        new("finger_cut", "Fingering (cut from long takes)", 3, DemoWhen.EveryStroke, DemoFingers, 3f, 2),
-        new("grinding", "Grinding", 3, DemoWhen.EveryStroke, DemoFingers, 3f, 2),
-        new("soft_rubbing", "Soft rubbing", 3, DemoWhen.EveryStroke, DemoFingers, 3f),
-        new("dyn_wet", "Wet, building", 3, DemoWhen.EveryStroke, DemoFingers, 3f),
-        new("wet_rough", "Wet and rough", 3, DemoWhen.EveryStroke, DemoFingers, 3f),
-        new("squish", "Squish", 3, DemoWhen.EveryStroke, DemoFingers, 3f),
-    };
-
     /// <summary>A set's files, read: each take, its variation (0..) and which way it goes (0 either, 1 in, 2 out).</summary>
     private sealed class DemoTakes {
         public string[] Sets = { string.Empty };
@@ -67,28 +30,17 @@ public sealed partial class Plugin {
     private readonly Random demoRandom = new();
     private readonly object demoPick = new();
 
-    internal string DemoFolder => Path.Combine(Interface.GetPluginConfigDirectory(), "SoundDemo");
-
-    private SoundDemoSet DemoSetOf(DemoSound sound) {
-        mainConfig.SoundDemo ??= new();
-        if(!mainConfig.SoundDemo.TryGetValue(sound.Id, out var set) || set == null) mainConfig.SoundDemo[sound.Id] = set = new SoundDemoSet { Far = sound.Far };
-        return set;
-    }
-
-    private DemoWhen DemoWhenOf(DemoSound sound, SoundDemoSet set) => set.When >= 0 && set.When < DemoWhenNames.Length ? (DemoWhen)set.When : sound.When;
-    private static int DemoWhereOf(DemoSound sound, SoundDemoSet set) => set.Where >= 0 ? set.Where : sound.Where;
-
     /// <summary>A set's files: read (in the background, the first time it's wanted) - null till they are, or if they aren't there.</summary>
     private DemoTakes? DemoTakesOf(DemoSound sound) {
         if(demoLoaded.TryGetValue(sound.Id, out var known)) return known;
         demoLoaded[sound.Id] = null;
-        var folder = DemoFolder;
         Task.Run(() => {
             try {
                 float[] all;
                 string[] lines;
-                if(sound.Id.StartsWith("res:", StringComparison.Ordinal)) {
-                    // (one of the plugin's own: in the dll)
+                {
+                    // (the plugin's own: in the dll)
+                    if(!sound.Id.StartsWith("res:", StringComparison.Ordinal)) return;
                     var name = sound.Id[4..];
                     using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.ogg");
                     using var listStream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.txt");
@@ -96,12 +48,6 @@ public sealed partial class Plugin {
                     all = OggSamples(stream);
                     using var reader = new StreamReader(listStream);
                     lines = reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
-                } else {
-                    var ogg = Path.Combine(folder, sound.Id + ".ogg");
-                    var list = Path.Combine(folder, sound.Id + ".txt");
-                    if(!File.Exists(ogg) || !File.Exists(list)) return;
-                    using(var stream = File.OpenRead(ogg)) all = OggSamples(stream);
-                    lines = File.ReadAllLines(list);
                 }
                 var takes = new DemoTakes();
                 foreach(var raw in lines) {
@@ -117,16 +63,6 @@ public sealed partial class Plugin {
             } catch(Exception ex) { Log.Warning($"[sound demo] {sound.Id}: {ex.Message}"); }
         });
         return null;
-    }
-
-    /// <summary>Its files read again (new ones put in the folder).</summary>
-    internal void DemoReload() => demoLoaded.Clear();
-
-    /// <summary>One of a set's takes played - its variation as picked (or by <paramref name="speed"/>, 0 slow .. 1 fast),
-    /// going <paramref name="way"/> where it has takes for that (0 either, 1 in, 2 out).</summary>
-    private void DemoPlay(DemoSound sound, SoundDemoSet set, Vector3? at, float loud, float speed, int way) {
-        if(DemoTake(sound, set, speed, way) is { } clip)
-            demoQueue.Enqueue((clip, at, Math.Clamp(set.Volume, 0f, 2f) * loud, Math.Clamp(set.Far, 0.5f, 40f), config.RoomEcho));
     }
 
     /// <summary>One of a set's takes, picked (null: not read yet).</summary>
@@ -151,19 +87,10 @@ public sealed partial class Plugin {
         return clip;
     }
 
-    /// <summary>Something happened: every set that's on and plays then, there, played.</summary>
+    /// <summary>Something happened: the DPS's own sound for it.</summary>
     private void DemoEvent(DemoWhen when, int where, Vector3? at, float loud, float speed, int way, (nint On, int Which)? hole = null) {
         if(!config.Enabled || !config.SoundDps || soundBroken) return;
         DpsSoundEvent(when, where, at, loud, way, hole);
-        if(mainConfig.SoundDemo is not { Count: > 0 } sets) return;
-        foreach(var sound in DemoSounds) {
-            if(!sets.TryGetValue(sound.Id, out var set) || set is not { On: true }) continue;
-            var plays = DemoWhenOf(sound, set);
-            // (every stroke: either way - pushing in, pulling back)
-            if(plays != when && !(plays == DemoWhen.EveryStroke && when is DemoWhen.PushIn or DemoWhen.PullBack)) continue;
-            if(when != DemoWhen.Heartbeat && (DemoWhereOf(sound, set) & where) == 0) continue;
-            DemoPlay(sound, set, at, loud, speed, way);
-        }
     }
 
     // ---------------------------------------------------------------- what's happening (the bone update)
@@ -339,104 +266,9 @@ public sealed partial class Plugin {
         demoBeatNext = now + gap * (0.95 + 0.1 * demoRandom.NextDouble());
     }
 
-    // ---------------------------------------------------------------- the window
-
-    internal Window soundDemoWindow = null!;
-
-    private sealed class SoundDemoWindow : Window {
-        private readonly Plugin plugin;
-
-        public SoundDemoWindow(Plugin plugin) : base("Sound demos###GrabbySlappySoundDemo", ImGuiWindowFlags.NoCollapse) {
-            this.plugin = plugin;
-            Size = new Vector2(560, 640);
-            SizeCondition = ImGuiCond.FirstUseEver;
-        }
-
-        public override void Draw() {
-            var config = plugin.mainConfig;
-            var changed = false;
-            ImGui.TextWrapped("Sounds to try. Each is off till ticked. They play from what's on screen and only get as far as you set from the camera.");
-            if(!config.SoundDps) ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "DPS sounds are off (Settings, Sound) - none of these play.");
-            var found = 0;
-            foreach(var sound in DemoSounds) if(File.Exists(Path.Combine(plugin.DemoFolder, sound.Id + ".ogg"))) found++;
-            ImGui.TextDisabled($"Files found: {found} of {DemoSounds.Length}");
-            ImGui.SameLine();
-            if(ImGui.SmallButton("Read again##demoreload")) plugin.DemoReload();
-            ImGui.SameLine();
-            if(ImGui.SmallButton("Open folder##demofolder")) {
-                try {
-                    Directory.CreateDirectory(plugin.DemoFolder);
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = plugin.DemoFolder, UseShellExecute = true });
-                } catch(Exception) { }
-            }
-            ImGui.SameLine();
-            if(ImGui.SmallButton("All off##demoalloff") && config.SoundDemo != null) { foreach(var s in config.SoundDemo.Values) if(s != null) s.On = false; changed = true; }
-            ImGui.Separator();
-            ImGui.PushItemWidth(ImGui.GetFontSize() * 9f);
-            for(var section = 0; section < DemoSections.Length; section++) {
-                if(!ImGui.CollapsingHeader($"{DemoSections[section]}##demosection{section}", ImGuiTreeNodeFlags.DefaultOpen)) continue;
-                foreach(var sound in DemoSounds) {
-                    if(sound.Section != section) continue;
-                    ImGui.PushID(sound.Id);
-                    var set = plugin.DemoSetOf(sound);
-                    var takes = plugin.DemoTakesOf(sound);
-                    var there = File.Exists(Path.Combine(plugin.DemoFolder, sound.Id + ".ogg"));
-                    if(!there) ImGui.BeginDisabled();
-                    changed |= ImGui.Checkbox(sound.Label, ref set.On);
-                    ImGui.SameLine();
-                    if(ImGui.SmallButton("Play")) plugin.DemoTest(sound, set);
-                    if(!there) ImGui.EndDisabled();
-                    ImGui.SameLine();
-                    ImGui.TextDisabled(!there ? "(no file)" : takes == null ? "(reading...)" : $"({takes.Takes.Count} takes)");
-                    ImGui.Indent();
-                    var volume = set.Volume * 100f;
-                    if(ImGui.SliderFloat("Volume", ref volume, 0f, 200f, "%.0f%%")) { set.Volume = volume / 100f; changed = true; }
-                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { set.Volume = 1f; changed = true; }
-                    ImGui.SameLine();
-                    changed |= ImGui.SliderFloat("Heard within", ref set.Far, 0.5f, 40f, "%.1f m");
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far from the camera it's still heard - full up to a quarter of that, fading out to it.");
-                    // (when, and where)
-                    var when = (int)plugin.DemoWhenOf(sound, set);
-                    if(ImGui.Combo("When", ref when, DemoWhenNames, DemoWhenNames.Length)) { set.When = when == (int)sound.When ? -1 : when; changed = true; }
-                    if((DemoWhen)when != DemoWhen.Heartbeat) {
-                        var where = DemoWhereOf(sound, set);
-                        for(var i = 0; i < DemoWhereNames.Length; i++) {
-                            ImGui.SameLine();
-                            var on = (where & (1 << i)) != 0;
-                            if(ImGui.Checkbox(DemoWhereNames[i], ref on)) {
-                                where = on ? where | (1 << i) : where & ~(1 << i);
-                                set.Where = where == sound.Where ? -1 : where;
-                                changed = true;
-                            }
-                        }
-                    }
-                    // (its variations: by speed, or one picked)
-                    if(takes != null && takes.Sets.Length > 1) {
-                        var names = new List<string>();
-                        if(sound.BySpeed > 1) names.Add("By speed");
-                        names.AddRange(takes.Sets);
-                        var at = sound.BySpeed > 1 ? (set.Variant < 0 ? 0 : set.Variant + 1) : Math.Max(set.Variant, 0);
-                        if(ImGui.Combo("Kind", ref at, names.ToArray(), names.Count)) { set.Variant = sound.BySpeed > 1 ? at - 1 : at; changed = true; }
-                    }
-                    ImGui.Unindent();
-                    ImGui.Spacing();
-                    ImGui.PopID();
-                }
-            }
-            ImGui.PopItemWidth();
-            if(changed) plugin.Save();
-        }
-    }
-
-    /// <summary>The Play button: a take of it now, in your ears.</summary>
-    private void DemoTest(DemoSound sound, SoundDemoSet set) {
-        if(DemoTakesOf(sound) == null) return;
-        DemoPlay(sound, set, null, 1f, 0.5f, 0);
-    }
 }
 
-/// <summary>A sound demo's settings (Settings.SoundDemo): on, how loud, how far off it's heard, and - if changed from its
-/// own - when and where it plays, and which of its kinds.</summary>
+/// <summary>How one of a set's takes is picked (Variant: which of its kinds - none: the first, or by speed).</summary>
 public sealed class SoundDemoSet {
     public bool On;
     public float Volume = 1f;
