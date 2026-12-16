@@ -23,6 +23,7 @@ public sealed partial class Plugin {
 
     private sealed class SoftState {
         public double CameAt = -1e5, SpentAt = -1e5, TouchedAt, Logged = -10;
+        public bool? RestsWas;       // (an actor of yours: dynamic on or off as it was last - changed: shown at once)
         public int Cums;             // (come since it was last soft - so many and it goes soft)
         public readonly Vector3[] BallDir = new Vector3[2], BallSpin = new Vector3[2];   // (each ball: which way it hangs, and how fast it's swinging - model)
         public bool BallOn;
@@ -179,7 +180,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.Owner != me) SoftStateOf(remote.Owner, now);
         // (nobody else's touched outside GPose - a pair's is as they have it set up, sent; in GPose, the actors you pose:
         // as you've set them)
-        if(Client.IsGPosing) foreach(var near in softNearby) if(softStates.Count < 24 && near != me && GposePenisOn(near)) SoftStateOf(near, now);
+        if(Client.IsGPosing) { foreach(var near in softNearby) if(softStates.Count < 24 && near != me && GposePenisOn(near)) SoftStateOf(near, now); }
         // (...and, out of it, actors of your own - Actors.cs: as you've set each)
         // (never crowded out by the pairs about: a handful at most)
         else foreach(var actor in actorAddresses) if(GposePenisOn(actor) || ActorPermaSoft(actor)) SoftStateOf(actor, now);
@@ -265,7 +266,19 @@ public sealed partial class Plugin {
                 if(SettingsFor(actor).PenisRests && idle > Math.Clamp(SettingsFor(actor).PenisStaysHard, 0.5f, 60f) * 60f) s.Hard = MathF.Max(0f, s.Hard - dt / RestsOver);
             }
             // (perma soft: soft whatever - yours, or an actor's with settings of its own)
+            // (an actor of yours: dynamic turned on for it - soft there and then; turned off - hard at once, come or not)
+            var ownActor = IsActor(actor);
+            if(ownActor) {
+                var rests = SettingsFor(actor).PenisRests;
+                if(s.RestsWas is { } was && was != rests) {
+                    if(rests) { if(!inUse) { s.Hard = 0f; s.Soft = 1f; } }
+                    else { s.Hard = 1f; s.Spent = false; s.Cums = 0; s.Soft = 0f; }
+                }
+                s.RestsWas = rests;
+            }
             var want = s.Held || (MineFor(actor) ? mainConfig.PenisPermaSoft : ActorPermaSoft(actor)) ? 1f : 1f - s.Hard;
+            // (...and first seen - just made: as it is from the start, not easing over from hard)
+            if(ownActor && !s.Seen) s.Soft = want;
             if(actor == me) penisSoftSent = want;
             // (a pair's own, sent: shown as they have it)
             else if(RemoteFor(actor) is { PenisSoftNow: { } theirs }) {
