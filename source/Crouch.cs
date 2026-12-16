@@ -26,12 +26,19 @@ public sealed partial class Plugin {
         // (GPose, another actor picked: the one before stays down as it was - the wheel has this one's, from where it is)
         var who = SelfActor()?.Address ?? 0;
         if(Client.IsGPosing) {
-            if(crouchWasGposing && who != 0 && crouchFor != 0 && who != crouchFor) {
+            // (just in: your actors as far down as their panel had them - GPose's wheel has them from there)
+            if(!crouchWasGposing) foreach(var a in actorsShown) if(a.Crouch > 0.001f) gposeCrouchLevels[a.Address] = a.Crouch;
+            // (...and you, a moment in, become your own actor there: as far down as you were)
+            if(crouchWasGposing && who != 0 && crouchFor != 0 && who != crouchFor && crouchFor != self.Address) {
                 if(crouchLevel > 0.001f) gposeCrouchLevels[crouchFor] = crouchLevel; else gposeCrouchLevels.TryRemove(crouchFor, out _);
                 crouchLevel = gposeCrouchLevels.TryRemove(who, out var had) ? had : 0f;
             }
             foreach(var actor in gposeCrouchLevels.Keys) if(!ObjectAlive(actor)) gposeCrouchLevels.TryRemove(actor, out _);
-        } else if(!gposeCrouchLevels.IsEmpty) gposeCrouchLevels.Clear();
+        } else {
+            // (out again: your actors as GPose left them)
+            if(crouchWasGposing) foreach(var a in actorsShown) a.Crouch = gposeCrouchLevels.TryGetValue(a.Address, out var left) ? left : crouchFor == a.Address ? crouchLevel : 0f;
+            if(!gposeCrouchLevels.IsEmpty) gposeCrouchLevels.Clear();
+        }
         if(who != 0) crouchFor = who;
         crouchWasGposing = Client.IsGPosing;
         // (the wheel: taken from the game's window itself while the key's held - never the camera's then)
