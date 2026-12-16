@@ -50,6 +50,17 @@ public sealed partial class Plugin {
     }
 
     internal ushort testCloneAnim;   // (the animation it's locked into: 0 - none, its own)
+    internal bool testCloneFrozen;   // (its animation stopped where it is)
+    private bool testCloneWasFrozen;
+
+    /// <summary>(Every frame) the copy's animation held still - every one it plays, at no speed - or let run again.</summary>
+    private unsafe void FreezeTestClone() {
+        if(testClone == 0 || (!testCloneFrozen && !testCloneWasFrozen)) return;
+        var seq = &((CharacterStruct*)testClone)->Timeline.TimelineSequencer;
+        var speed = testCloneFrozen ? 0f : 1f;
+        for(var slot = 0; slot < seq->TimelineIds.Length; slot++) seq->SetSlotSpeed((uint)slot, speed);
+        testCloneWasFrozen = testCloneFrozen;
+    }
 
     /// <summary>The copy locked into the animation you're in now (standing, sat, an emote's loop...): it stays in it
     /// whatever you do after, till it's let go.</summary>
@@ -118,6 +129,7 @@ public sealed partial class Plugin {
         testClone = 0;
         testCloneIndex = ushort.MaxValue;
         testCloneAnim = 0;
+        testCloneWasFrozen = false;
     }
 
     /// <summary>Every frame: drawn once it's set up; gone (a zone change, the game cleared it): forgotten.</summary>
@@ -129,6 +141,7 @@ public sealed partial class Plugin {
             return;
         }
         if(!testCloneDrawn) { ((GameObjectStruct*)testClone)->EnableDraw(); testCloneDrawn = true; }
+        FreezeTestClone();
         // (locked into an animation: kept in it - played again if the game's put it back in another)
         if(testCloneAnim != 0) {
             var copy = (CharacterStruct*)testClone;

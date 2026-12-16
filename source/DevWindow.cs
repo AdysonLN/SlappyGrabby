@@ -513,6 +513,7 @@ public sealed partial class Plugin {
                 if(ImGui.Button("Lock into my animation##testclone")) plugin.LockTestCloneAnim();
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("It does what you're doing now, and stays in it");
                 if(plugin.testCloneAnim != 0) { ImGui.SameLine(); if(ImGui.Button("Let it go##testcloneanim")) plugin.FreeTestCloneAnim(); }
+                ImGui.Checkbox("Freeze its animation##testclonefreeze", ref plugin.testCloneFrozen);
                 if(!plugin.fightDummyOn) { if(ImGui.Button("Fight the copy##testclone")) plugin.FightDummyStart(); }
                 else if(ImGui.Button("Stop the fight##testclone")) plugin.FightCommand("leave");
                 ImGui.SameLine();
