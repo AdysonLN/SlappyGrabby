@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
@@ -37,21 +38,64 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- a hand held
 
-    /// <summary>The giver's hand - the one toward them - takes the receiver's (kept, as any grab in GPose, till it's let go of).</summary>
-    internal unsafe void GposeHandHold(nint giver, nint receiver) {
-        if(giver == 0 || receiver == 0 || giver == receiver || !ObjectAlive(giver) || !ObjectAlive(receiver)) return;
-        HandHold?[] set;
-        if(giver == (SelfActor()?.Address ?? 0)) set = hands;
-        else if(!gposeHands.TryGetValue(giver, out set!)) gposeHands[giver] = set = new HandHold?[2];
-        var from = (GameObjectStruct*)giver;
-        var to = (GameObjectStruct*)receiver;
-        var side = SideToward(from->Position, from->Rotation, to->Position);
-        var hold = new HandHold {
-            Side = side, Actor = receiver, Zone = ZoneDef.HandZone(1 - side), HasTarget = true, Size = 1,
-            SurfaceWorld = (Vector3)to->Position + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
-        };
-        set[side] = hold;
-        StartGrip(hold, hold.SurfaceWorld);
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Giver, nint Receiver)> gposeHandAsks = new();
+    // (the way a posed pair holds hands, picked in the row: the giver's pick for the receiver)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Giver, nint Receiver), int> sceneHoldPicks = new();
+
+    /// <summary>The giver's hand - the one toward them - takes the receiver's, whose arm comes to meet it (kept, as any
+    /// grab in GPose, till it's let go of).</summary>
+    internal void GposeHandHold(nint giver, nint receiver) {
+        if(giver == 0 || receiver == 0 || giver == receiver) return;
+        gposeHandAsks.Enqueue((giver, receiver));
+    }
+
+    /// <summary>(With the hands, each frame.) The hands asked for: taken.</summary>
+    private unsafe void GposeHandAsksRun() {
+        while(gposeHandAsks.TryDequeue(out var ask)) {
+            var (giver, receiver) = ask;
+            if(!Client.IsGPosing || !ObjectAlive(giver) || !ObjectAlive(receiver) || Pose(giver, out _) == null || Pose(receiver, out _) == null) continue;
+            HandHold?[] set;
+            if(giver == (SelfActor()?.Address ?? 0)) set = hands;
+            else if(!gposeHands.TryGetValue(giver, out set!)) gposeHands[giver] = set = new HandHold?[2];
+            var from = (GameObjectStruct*)giver;
+            var to = (GameObjectStruct*)receiver;
+            var side = SideToward(from->Position, from->Rotation, to->Position);
+            var hold = new HandHold {
+                Side = side, Actor = receiver, Zone = ZoneDef.HandZone(1 - side), HasTarget = true, Size = 1,
+                SurfaceWorld = (Vector3)to->Position + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
+            };
+            set[side] = hold;
+            StartGrip(hold, hold.SurfaceWorld);
+        }
+    }
+
+    /// <summary>The hands held between GPose's actors, for the rows: whose hand, whose it holds.</summary>
+    private List<(nint Giver, nint Receiver, HandHold Hold)> GposeHandHolds() {
+        var found = new List<(nint, nint, HandHold)>();
+        if(!Client.IsGPosing) return found;
+        void From(nint owner, HandHold?[] set) {
+            foreach(var h in set)
+                if(h is { Releasing: false, Partner: false, Leash: false } && h.Actor != owner && h.Zone >= 0 && h.Zone < ZoneDef.All.Length && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand)
+                    found.Add((owner, h.Actor, h));
+        }
+        try {
+            if(SelfActor() is { } self) From(self.Address, handsOwn);
+            foreach(var (who, set) in gposeHands) From(who, set);
+        } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
+        return found;
+    }
+
+    internal static string[] SceneHoldNames => sceneHoldNames ??= SideKinds.Select(k => HoldName(k, false)).ToArray();
+    private static string[]? sceneHoldNames;
+    internal int SceneHoldPick(nint giver, nint receiver) => sceneHoldPicks.TryGetValue((giver, receiver), out var step) ? Math.Clamp(step, 0, SideKinds.Length - 1) : 0;
+    internal void SceneHoldPickSet(nint giver, nint receiver, int step) {
+        if(sceneHoldPicks.Count > 32) sceneHoldPicks.Clear();
+        sceneHoldPicks[(giver, receiver)] = step;
+    }
+
+    internal void SceneCarryKind(nint carrier, nint carried, int kind) {
+        for(var i = 0; i < sceneCarries.Count; i++)
+            if(sceneCarries[i].Carrier == carrier && sceneCarries[i].Carried == carried) sceneCarries[i] = (carrier, carried, kind);
     }
 
     // ---------------------------------------------------------------- a leash, a balloon

@@ -2309,6 +2309,7 @@ public sealed partial class Plugin {
 
     private unsafe void ApplyHands() {
         handsAfterKiss.Clear();
+        if(!gposeHandAsks.IsEmpty) GposeHandAsksRun();   // (GPose's Action list: a hand held - GposeActions.cs)
         for(var i = 0; i < 2; i++) handDebug[i].Valid = false;
         handsPosedNow.Clear();
         var followed = new List<nint>();

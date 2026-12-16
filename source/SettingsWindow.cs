@@ -1355,6 +1355,9 @@ public sealed partial class Plugin {
         // wrapping to the window's width), SETTINGS (presets, the spots' setup, then the dropdowns - scrolling in whatever
         // height's left). Every piece drawn the same way: rounded, the window's own colours, no raw widgets among them.
 
+        private readonly Dictionary<int, (string[] Names, int Current, Action<int> Set)> rowPicks = new();
+        private static string[] CarryOrderNames => carryOrderNames ??= Array.ConvertAll(CarryData.Order, k => CarryData.Names[k]);
+        private static string[]? carryOrderNames;
         private static readonly string[] DpsWindowSpots = { "Pussy", "Anus", "Oral", "Left hand", "Right hand", "Titjob" };
         private static readonly int[] DpsTileOrder = { 0, 1, 2, DpsTits, DpsLeftHand, DpsRightHand };
         private static readonly string[] DpsShortSpots = { "Pussy", "Anus", "Oral", "L Hand", "R Hand", "Tits" };
@@ -1526,6 +1529,7 @@ public sealed partial class Plugin {
 
             // ---------------------------------------------------------------- NOW
             // (Slide: its speed set right there - whose hand or mouth, which of its speeds; Word: what it's doing, before the number)
+            float closeAtX(Vector2 rowAt, float rowWidth) => rowAt.X + rowWidth - 20 * Scale - 6 * Scale;
             var rows = new List<(string Who, Vector4 Edge, int Which, Action<int>? Switch, string? Rate, float? Deep, Action? End, (nint Owner, int Kind)? Slide, string Word)>();
             if(SelfActor() is { } me) {
                 foreach(var (from, on, which, _) in plugin.dpsNow) {
@@ -1568,10 +1572,18 @@ public sealed partial class Plugin {
                 }
             }
             // (GPose: the other things posed there - one carried, a leash, a balloon: ended here too)
+            rowPicks.Clear();
             if(Client.IsGPosing) {
-                foreach(var (carrier, carried, _) in plugin.sceneCarries.ToArray()) {
+                foreach(var (carrier, carried, kind) in plugin.sceneCarries.ToArray()) {
                     var (c, d) = (carrier, carried);
+                    // (the way of carrying: picked here - the carrier's own list isn't up for an actor)
+                    rowPicks[rows.Count] = (CarryOrderNames, Math.Max(Array.IndexOf(CarryData.Order, kind), 0), to => plugin.SceneCarryKind(c, d, CarryData.Order[to]));
                     rows.Add(($"{plugin.ShownNameOf(c)}  →  {plugin.ShownNameOf(d)}", Teal, -1, null, null, null, () => plugin.SceneCarryRemove(c, d), null, "Carry"));
+                }
+                foreach(var (giver, receiver, hold) in plugin.GposeHandHolds()) {
+                    var (g, r, h) = (giver, receiver, hold);
+                    rowPicks[rows.Count] = (Plugin.SceneHoldNames, plugin.SceneHoldPick(g, r), to => plugin.SceneHoldPickSet(g, r, to));
+                    rows.Add(($"{plugin.ShownNameOf(g)}  →  {plugin.ShownNameOf(r)}", Teal, -1, null, null, null, () => h.Releasing = true, null, "Hand hold"));
                 }
                 foreach(var (holder, line) in plugin.poseLeashes.ToArray()) {
                     var (h, l) = (holder, line.Actor);
@@ -1602,6 +1614,18 @@ public sealed partial class Plugin {
                     if(ImGui.Combo($"##dpsnowspot{i}", ref current, DpsWindowSpots, DpsWindowSpots.Length) && current != which) doSwitch(current);
                     DpsComboStyle(false);
                     Tip("Switch to another spot - right away, as you are now");
+                } else if(rowPicks.TryGetValue(i, out var pick)) {
+                    // (not a DPS, with ways to it - carried, a hand held: which way)
+                    DpsComboStyle(true);
+                    spotWidth = 0;
+                    foreach(var name in pick.Names) spotWidth = MathF.Max(spotWidth, ImGui.CalcTextSize(name).X);
+                    spotWidth = MathF.Min(spotWidth + ImGui.GetFrameHeight() + 28 * Scale, at.X + width - x - 110 * Scale);
+                    ImGui.SetNextItemWidth(spotWidth);
+                    var current = pick.Current;
+                    if(ImGui.Combo($"##dpsnowpick{i}", ref current, pick.Names, pick.Names.Length) && current != pick.Current) pick.Set(current);
+                    DpsComboStyle(false);
+                    var wordSize = ImGui.CalcTextSize(word);
+                    draw.AddText(new Vector2(closeAtX(at, width) - 12 * Scale - wordSize.X, textY), ImGui.GetColorU32(Soft), word);
                 } else {
                     var chipText = which < 0 ? word : DpsWindowSpots[Math.Clamp(which, 0, 5)];   // (not a DPS: what it is)
                     var chip = new Vector2(ImGui.CalcTextSize(chipText).X + 24 * Scale, ImGui.GetFrameHeight());

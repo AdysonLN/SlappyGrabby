@@ -955,7 +955,7 @@ public sealed partial class Plugin {
                 }
             }
             if(!ok) ImGui.EndDisabled();
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("DPS: the giver's goes into the receiver's spot - a hand: the giver's hand on the receiver.\nOther: the giver carries the receiver, holds their hand, has them on a leash or as a balloon.\nEach one going is in the rows at the top - ended there (a hand held: let go of, in the GPose panel).");
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("DPS: the giver's goes into the receiver's spot - a hand: the giver's hand on the receiver.\nOther: the giver carries the receiver, holds their hand, has them on a leash or as a balloon.\nEach one going is in the rows at the top - ended there, and for a carry or a hand held, which way.");
             ImGui.SameLine();
             if(ImGui.Button("Clear all##dpspose")) plugin.dpsPose.Clear();
             // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)

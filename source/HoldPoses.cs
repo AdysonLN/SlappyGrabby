@@ -22,6 +22,7 @@ public sealed partial class Plugin {
 
     /// <summary>What <paramref name="a"/> picked for holding <paramref name="b"/>'s hand (At 0: nothing picked).</summary>
     private (int Step, double At) HoldPickOf(nint a, nint b) {
+        if(!sceneHoldPicks.IsEmpty && sceneHoldPicks.TryGetValue((a, b), out var posed)) return (posed, 1);   // (GPose: picked in the row)
         if(Client.IsGPosing) { a = GposeOriginalOf(a); b = GposeOriginalOf(b); }
         if(Objects.LocalPlayer is { } meReal && a == meReal.Address) a = SelfActor()?.Address ?? a;
         var realB = PairOfCopy(b) is var rb and not 0 ? rb : b;
