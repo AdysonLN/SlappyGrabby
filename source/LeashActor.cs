@@ -233,6 +233,25 @@ public sealed partial class Plugin {
                 draw->IsVisible = false;
     }
 
+    /// <summary>(Dev) how many stand-in actors the cum has on screen now - and how many pieces they carry.</summary>
+    internal unsafe void SayCumActors() {
+        int made = 0, ready = 0, shown = 0, kept = 0;
+        lock(leashActorsLock)
+            foreach(var (key, a) in leashActors) {
+                if(!CumType(TypePart(a.Skin))) continue;
+                made++;
+                if(KeptSlot(key.Leashed)) kept++;
+                if(a.Stage != 2 || a.Address == 0) continue;
+                ready++;
+                var draw = ((GameObjectStruct*)a.Address)->DrawObject;
+                if(draw != null && draw->IsVisible) shown++;
+            }
+        int flying = 0, settling = 0, strands = 0;
+        foreach(var p in shotPieces) { if(p.Stage == 1) flying++; else if(p.Stage is 2 or 3 or 4 or 5) settling++; }
+        foreach(var s in cumStrands) if(s.On) strands++;
+        Chat.Print($"[Slappy & Grabby] cum actors: {shown} shown ({ready} ready, {made} made - {kept} of them for what's kept). Pieces: {KeptCount} kept, {flying} flying, {settling} settling, {strands} strands.");
+    }
+
     /// <summary>Their own leash object, if it's made and drawn.</summary>
     private nint LeashActorOf(nint holder, nint leashed) {
         lock(leashActorsLock) return leashActors.TryGetValue((holder, leashed), out var a) && a.Stage == 2 ? a.Address : 0;
