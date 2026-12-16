@@ -284,7 +284,8 @@ public sealed partial class Plugin {
     /// sent it (none sent: as usual), anyone else's as you have it.</summary>
     private (float Move, float Bob, float Depth, bool Mirror) TitsSetOf(nint actor) {
         static float In(float v, float most, float otherwise) => float.IsFinite(v) ? Math.Clamp(v, 0f, most) : otherwise;
-        if(!MineFor(actor) && RemoteFor(actor) is { } remote) return remote.Tits ?? (0.5f, 0.25f, 0f, false);
+        // (posed in GPose with settings of its own: those)
+        if(!MineFor(actor) && StyleFor(actor) is { } remote) return remote.Tits ?? (0.5f, 0.25f, 0f, false);
         return (In(config.TitsMove, 2f, 0.5f), In(config.TitsBob, 3f, 0.25f), float.IsFinite(config.TitsDepth) ? Math.Clamp(config.TitsDepth, -0.04f, 0.04f) : 0f, config.TitsMirror);
     }
 
