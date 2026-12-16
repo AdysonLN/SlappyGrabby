@@ -109,7 +109,7 @@ public sealed partial class Plugin {
         if(!config.DpsOn || SelfLalafell) return string.Empty;
         var s = JiggleSettings(config);
         var (from, to) = BellyDepths(config);
-        var o = OralSettingsOf(config);
+        var o = OralMine();   // (the speeds as they go now: pairs show yours the same)
         return FormattableString.Invariant($",\"jg\":[{s[0]:0.##},{s[1]:0.##},{s[2]:0.##},{s[3]:0.##}],\"jgd\":[{from:0.###},{to:0.###}],\"jgs\":[{string.Join(",", JigglePartStyles(config))}],\"mo\":[{(config.MouthOpens ? 1 : 0)},{Math.Clamp(config.MouthJaw, 0f, 40f):0.#},{(config.ThroatOn ? Math.Clamp(config.ThroatStrength, 0f, 3f) : 0f):0.##},{Math.Clamp(config.ThroatDepthFrom, 0f, ThroatDeepest):0.###},{Math.Clamp(config.ThroatDepthTo, 0f, ThroatDeepest):0.###},{(config.BjSucks ? 1 : 0)},{(config.BjGags ? 1 : 0)},{Math.Clamp(config.BjVolume, 0f, 2f):0.##},{Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1)},{Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1)},{Math.Clamp(config.BjGagVolume, 0f, 2f):0.##},{(o.Bob ? 1 : 0)},{o.BobSpeed:0.#},{o.BobFrom:0.###},{o.BobTo:0.###},{(o.Lick ? 1 : 0)},{o.LickSpeed:0.#},{o.LickLength:0.###},{(o.Tongue ? 1 : 0)},{o.LickVolume:0.##}],\"ho\":[{(config.PussyOpens ? 1 : 0)},{Math.Clamp(config.PussyStrength, 0f, 2f):0.##},{(config.ButtholeOpens ? 1 : 0)},{Math.Clamp(config.ButtholeStrength, 0f, 2f):0.##}],\"hg\":[{(config.PussyGapes ? 1 : 0)},{(config.ButtholeGapes ? 1 : 0)}],\"bf\":{BellyFillSent:0.##},\"tj\":[{Math.Clamp(config.TitsMove, 0f, 2f):0.##},{Math.Clamp(config.TitsBob, 0f, 3f):0.##},{Math.Clamp(config.TitsDepth, -0.04f, 0.04f):0.###},{(config.TitsMirror ? 1 : 0)}]");
     }
 

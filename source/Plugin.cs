@@ -1209,6 +1209,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("group", UpdateCumGroup);
         Step("collide", UpdateCollideBodies);
         Step("hole fit", UpdateHoleFits);
+        Step("dps rates", UpdateRates);
         Step("hand dps", UpdateHandDps);
         Step("gpose settings", UpdateGposeProfiles);
         Step("climax", UpdateClimax);

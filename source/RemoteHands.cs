@@ -75,7 +75,9 @@ public sealed partial class Plugin {
         public int FloodStarts = -1;                         // (how many push-outs they've started - -1 not heard yet)
         public float DpsSpeed = 1f;                          // (the speed they set their DPS to - 1 none)
         public int DpsSpeedSeq = -1;                         // (how many times they've changed it - -1 not sent: an older plugin)
-        public int DpsSpeedSeqSeen = -1;                     // (...the last of those taken on here)
+        public int DpsSpeedSeqSeen = -1;
+        public bool RatesTaken;                              // (their plugin takes a hand's, a mouth's speed asked of it - DpsRates.cs)
+        public (string To, int Kind, float Value, int N)[]? RateWishes;   // (...and what they've asked of whose)                     // (...the last of those taken on here)
         public string Uid = string.Empty;                    // their sync code
         public bool HairOff;                                 // (their hair can't be grabbed)
         public bool GrabTwist = true;                        // (they turn toward what they grab)
@@ -326,7 +328,7 @@ public sealed partial class Plugin {
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
         if(holdPoseAt > 0) text.Append(FormattableString.Invariant($",\"hpa\":{holdPoseAt:0.###}"));
         text.Append(HoldPosesState());   // (which way of holding hands: /slappy cpose)
-        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(TipState()).Append(MoanState()).Append(FaceMoodState()).Append(DpsSpeedState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(LipsState()).Append(CleanSyncState()).Append('}').ToString();
+        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(TipState()).Append(MoanState()).Append(FaceMoodState()).Append(DpsSpeedState()).Append(RateState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(LipsState()).Append(CleanSyncState()).Append('}').ToString();
     }
 
     /// <summary>A hand on a lock of hair: how far along it ("g"), which lock ("hb": its tip bone) and where the held spot
@@ -482,6 +484,7 @@ public sealed partial class Plugin {
         ReceiveMoan(remote, d);
         ReceiveFaceMood(remote, d);
         ReceiveDpsSpeed(remote, d);
+        ReceiveRates(remote, d);
         ReceiveClimaxSync(remote, d);
         ReceiveCumStyle(remote, d);
         ReceivePenisMode(remote, d);

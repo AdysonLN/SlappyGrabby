@@ -1525,7 +1525,8 @@ public sealed partial class Plugin {
             var gap = 5 * Scale;
 
             // ---------------------------------------------------------------- NOW
-            var rows = new List<(string Who, Vector4 Edge, int Which, Action<int>? Switch, string? Rate, float? Deep, Action? End)>();
+            // (Slide: its speed set right there - whose hand or mouth, which of its speeds; Word: what it's doing, before the number)
+            var rows = new List<(string Who, Vector4 Edge, int Which, Action<int>? Switch, string? Rate, float? Deep, Action? End, (nint Owner, int Kind)? Slide, string Word)>();
             if(SelfActor() is { } me) {
                 foreach(var (from, on, which, _) in plugin.dpsNow) {
                     if(from != me.Address && on != me.Address) continue;
@@ -1541,16 +1542,25 @@ public sealed partial class Plugin {
                         var speed = on == me.Address ? (config.HandStrokes is { Length: 2 } strokes ? strokes[hand].Speed : 0f)
                             : plugin.RemoteFor(on)?.Hands[hand] is { Stroking: true } held ? held.StrokeSpeed : 0f;
                         // (fingering her, not stroking: said so)
-                        rows.Add((who, giving ? Amber : DpsPink, which, sw, fingers ? (speed > 0 ? $"fingering {speed:0} / min" : "fingering") : speed > 0 ? $"{speed:0} / min" : "stroking", null, () => plugin.DpsEnd(f, o, w)));
-                    } else rows.Add((who, giving ? Amber : DpsPink, which, sw, null, plugin.DpsInsideNow(from, on, which) ?? 0f, () => plugin.DpsEnd(f, o, w)));
+                        rows.Add((who, giving ? Amber : DpsPink, which, sw, fingers ? (speed > 0 ? $"fingering {speed:0} / min" : "fingering") : speed > 0 ? $"{speed:0} / min" : "stroking", null, () => plugin.DpsEnd(f, o, w),
+                            plugin.RateSlides(on, hand) ? (on, hand) : null, fingers ? "fingering " : string.Empty));
+                    } else if(which == 2) {
+                        // (the mouth, moved by its owner's settings: its speed - licking: nothing's in anything, no depth)
+                        var moved = false; var licks = false;
+                        foreach(var oral in plugin.oralNow) if(oral.From == from && oral.On == on) { moved = true; licks = oral.Lick; break; }
+                        if(!moved) licks = plugin.OralLicked(from, on, which);
+                        var kind = licks ? Plugin.RateLick : Plugin.RateBob;
+                        rows.Add((who, giving ? Amber : DpsPink, which, sw, licks ? "licking" : null, licks ? null : plugin.DpsInsideNow(from, on, which) ?? 0f, () => plugin.DpsEnd(f, o, w),
+                            moved && plugin.RateSlides(on, kind) ? (on, kind) : null, licks ? "licking " : string.Empty));
+                    } else rows.Add((who, giving ? Amber : DpsPink, which, sw, null, plugin.DpsInsideNow(from, on, which) ?? 0f, () => plugin.DpsEnd(f, o, w), null, string.Empty));
                 }
                 if(plugin.dpsPropOn && plugin.dpsPropShown is >= 0 and <= 2 and var propAt)
-                    rows.Add(("Test Toy  →  You", Teal, propAt, null, null, plugin.dpsPropDeep, () => plugin.dpsPropOn = false));
+                    rows.Add(("Test Toy  →  You", Teal, propAt, null, null, plugin.dpsPropDeep, () => plugin.dpsPropOn = false, null, string.Empty));
                 else if(plugin.dpsPropOn && plugin.dpsPropShown is >= 3 and <= 5 and var propHands) {
                     // (in your hands: which - their stroke speed)
                     var hand = propHands == 4 ? 1 : 0;
                     var speed = config.HandStrokes is { Length: 2 } toyStrokes && toyStrokes[hand] != null ? toyStrokes[hand].Speed : 0f;
-                    rows.Add(("You  →  Test Toy", Teal, propHands == 4 ? DpsRightHand : DpsLeftHand, null, propHands == 5 ? "both hands" : $"{speed:0} / min", null, () => plugin.dpsPropOn = false));
+                    rows.Add(("You  →  Test Toy", Teal, propHands == 4 ? DpsRightHand : DpsLeftHand, null, propHands == 5 ? "both hands" : $"{speed:0} / min", null, () => plugin.dpsPropOn = false, null, string.Empty));
                 }
             }
             if(rows.Count > 0 && Client.IsGPosing) {
@@ -1563,7 +1573,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorScreenPos(new Vector2(left, topAt.Y + stopSize.Y + 4 * Scale));
             }
             for(var i = 0; i < rows.Count; i++) {
-                var (who, edge, which, sw, rate, deep, end) = rows[i];
+                var (who, edge, which, sw, rate, deep, end, slide, word) = rows[i];
                 var at = ImGui.GetCursorScreenPos();
                 var height = ImGui.GetFrameHeight() + 6 * Scale;
                 draw.AddRectFilled(at, at + new Vector2(width, height), ImGui.GetColorU32(CardBg), 6 * Scale);
@@ -1604,10 +1614,51 @@ public sealed partial class Plugin {
                 Tip("End this one");
                 // (how deep - a bar and the centimetres - or how fast)
                 var metricRight = closeAt.X - 12 * Scale;
-                if(rate != null) {
+                if(slide is { } sliding && metricRight - x > 44 * Scale) {
+                    // (its speed, set right here - by you or the one it's with: both see it)
+                    var right = metricRight;
+                    var sliderLeft = x;
+                    float sliderWidth;
+                    if(deep is { } bobbed) {
+                        // (a shaft in the mouth: how deep still - the centimetres, and the bar if there's room)
+                        var label = $"{bobbed * 100f:0.0} cm";
+                        draw.AddText(new Vector2(right - ImGui.CalcTextSize(label).X, textY), ImGui.GetColorU32(Soft), label);
+                        right -= ImGui.CalcTextSize("00.0 cm").X + 8 * Scale;
+                        var room = right - x;
+                        sliderWidth = room >= 150 * Scale ? Math.Clamp(room - 60 * Scale, 90 * Scale, 150 * Scale) : MathF.Max(room, 30 * Scale);
+                        float barLeft = x + sliderWidth + 8 * Scale, barRight = right;
+                        if(barRight - barLeft > 20 * Scale) {
+                            var barY = at.Y + height / 2 - 3 * Scale;
+                            var share = Math.Clamp(bobbed / 0.25f, 0f, 1f);
+                            draw.AddRectFilled(new Vector2(barLeft, barY), new Vector2(barRight, barY + 6 * Scale), ImGui.GetColorU32(TileBg), 3 * Scale);
+                            if(share > 0) draw.AddRectFilledMultiColor(new Vector2(barLeft, barY), new Vector2(barLeft + (barRight - barLeft) * share, barY + 6 * Scale),
+                                ImGui.GetColorU32(Coral), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Coral));
+                            DepthMarks(draw, $"dpsrow{who}{which}", bobbed, barLeft, barY - 0.5f * Scale, barRight - barLeft);
+                        }
+                    } else {
+                        sliderWidth = MathF.Min(right - x, 170 * Scale);
+                        sliderLeft = right - sliderWidth;
+                        if(DpsHand(which) && sliderLeft - x > 18 * Scale) IconText(draw, new Vector2(sliderLeft - 12 * Scale, at.Y + height / 2), FontAwesomeIcon.HandPaper, Muted, 0.75f);
+                    }
+                    var (least, most) = Plugin.RateRange[sliding.Kind];
+                    var shown = plugin.RateShown(sliding.Owner, sliding.Kind);
+                    var value = float.IsFinite(shown) ? Math.Clamp(shown, least, most) : least;
+                    // (what it's doing said too, where it fits)
+                    var format = ImGui.CalcTextSize($"{word}000 / min").X + 14 * Scale <= sliderWidth ? $"{word}%.0f / min" : ImGui.CalcTextSize("000 / min").X + 14 * Scale <= sliderWidth ? "%.0f / min" : "%.0f";
+                    ImGui.SetCursorScreenPos(new Vector2(sliderLeft, at.Y + (height - ImGui.GetFrameHeight()) / 2));
+                    ImGui.SetNextItemWidth(sliderWidth);
+                    ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2);
+                    ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, ImGui.GetFrameHeight() / 2);
+                    if(ImGui.SliderFloat($"##dpsnowrate{i}", ref value, least, most, format)) plugin.RateChange(sliding.Owner, sliding.Kind, value);
+                    ImGui.PopStyleVar(2);
+                    if(ImGui.IsItemHovered() && ImGui.GetIO().MouseWheel != 0) plugin.RateChange(sliding.Owner, sliding.Kind, MathF.Round((value + ImGui.GetIO().MouseWheel * 5f) / 5f) * 5f);
+                    if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) plugin.RateReset(sliding.Owner, sliding.Kind);
+                    Tip(plugin.RateMine(sliding.Owner, sliding.Kind) ? "How fast, while it goes - you and the one it's with can both set it.\nStarts as in the settings (right-click: back to that)."
+                        : "How fast, while it goes - you and the one it's with can both set it.");
+                } else if(rate != null) {
                     var rateSize = ImGui.CalcTextSize(rate);
                     draw.AddText(new Vector2(metricRight - rateSize.X, textY), ImGui.GetColorU32(Soft), rate);
-                    IconText(draw, new Vector2(metricRight - rateSize.X - 14 * Scale, at.Y + height / 2), FontAwesomeIcon.HandPaper, Muted, 0.75f);
+                    if(DpsHand(which)) IconText(draw, new Vector2(metricRight - rateSize.X - 14 * Scale, at.Y + height / 2), FontAwesomeIcon.HandPaper, Muted, 0.75f);
                 } else if(deep is { } inside) {
                     var label = $"{inside * 100f:0.0} cm";
                     var labelWidth = ImGui.CalcTextSize("00.0 cm").X;

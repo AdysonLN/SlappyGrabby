@@ -30,9 +30,10 @@ public sealed partial class Plugin {
     /// too, if you gave yourself some); a pair's as they sent them (an older version sends none: none of it for them);
     /// anyone else's (an NPC, your test copy, a GPose actor with none) as you have it.</summary>
     private OralSet OralSetOf(nint actor) {
-        if(MineFor(actor)) return OralSettingsOf(config);
+        // (yours: the speeds as changed while it goes - the DPS window's rows, DpsRates.cs)
+        if(MineFor(actor)) return OralMine();
         if(StyleFor(actor)?.Oral is { } theirs) return theirs;
-        return PairSentNone(actor) ? default : OralSettingsOf(config);
+        return PairSentNone(actor) ? default : OralMine();
     }
 
     /// <summary>The mouth on this one is on a pussy, not a shaft: no shaft bones at all - or a woman with no penis drawn
