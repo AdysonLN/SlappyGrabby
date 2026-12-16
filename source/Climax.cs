@@ -392,9 +392,11 @@ public sealed partial class Plugin {
         var gposeFluid = GposeFluid || GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
         // (an actor of yours controlled - Actor Controls: the heart out, its own)
         var controlling = ActorControlOn;
-        if(!going && !heartForced && !gposeFluid && !controlling) return;
+        // (...out of GPose only: there, posing as another actor doesn't bring it up - the DPS window's heart button does)
+        var bringsUp = controlling && !Client.IsGPosing;
+        if(!going && !heartForced && !gposeFluid && !bringsUp) return;
         // (hidden with the game's own UI; /slappy climax or a heart button: shown even with the Climax UI off)
-        if((!GameGui.GameUiHidden || !config.HeartHideWithUi) && (config.ClimaxUi || heartForced || gposeFluid || controlling)) DrawClimaxHeart(self.Address, inDps, idle: !going && !controlling);
+        if((!GameGui.GameUiHidden || !config.HeartHideWithUi) && (config.ClimaxUi || heartForced || gposeFluid || bringsUp)) DrawClimaxHeart(self.Address, inDps, idle: !going && !controlling);
     }
 
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>
