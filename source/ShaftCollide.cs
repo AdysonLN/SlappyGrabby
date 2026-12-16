@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -62,12 +63,44 @@ public sealed partial class Plugin {
         for(var i = 0; same && i < list.Length; i++) same = list[i] == collideBodies[i];
         if(!same) collideBodies = list;
         // (nobody near but you: nothing to bump into, nothing looked at)
-        if(list.Length < 2) { if(!collideShapes.IsEmpty) collideShapes.Clear(); return; }
+        if(list.Length < 2 && !collideShown) { if(!collideShapes.IsEmpty) collideShapes.Clear(); return; }
         collideMeasuredNow = false;
         foreach(var who in list) {
             try { CollideShapeOf(who); } catch(Exception ex) { if(LoggingOn) Log.Warning($"[collide] {ex.Message}"); }
         }
         if(collideShapes.Count > list.Length) foreach(var key in collideShapes.Keys) if(Array.IndexOf(list, key) < 0) collideShapes.TryRemove(key, out _);
+        if(collideShown) DrawCollideShapes();
+    }
+
+    internal bool collideShown;   // (the dev's: the sticks drawn over the game)
+
+    /// <summary>(The dev's view) every body's sticks drawn where the shafts take them to be: each one's line, and rings
+    /// round it as thick as it is there.</summary>
+    private void DrawCollideShapes() {
+        var draw = ImGui.GetBackgroundDrawList();
+        var n = 0;
+        foreach(var (who, shape) in collideShapes) {
+            if(!ObjectAlive(who) || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) continue;
+            var colour = (n++ % 3) switch { 0 => 0xFF40E0FFu, 1 => 0xFFFF9040u, _ => 0xFF60FF60u };
+            Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
+            var size = MathF.Max(rootScale.Y, 0.01f);
+            foreach(var (a, b, ra, rb) in shape.Sticks) {
+                Vector3 wa = World(a), wb = World(b);
+                if(GameGui.WorldToScreen(wa, out var sa) && GameGui.WorldToScreen(wb, out var sb)) draw.AddLine(sa, sb, colour, 1.5f);
+                var rings = a == b ? 1 : 5;
+                for(var i = 0; i < rings; i++) {
+                    var t = rings == 1 ? 0f : i / (rings - 1f);
+                    var at = Vector3.Lerp(wa, wb, t);
+                    var r = (ra + (rb - ra) * t) * size;
+                    // (how big that is on the screen: a point that far above it)
+                    if(!GameGui.WorldToScreen(at, out var centre) || !GameGui.WorldToScreen(at + Vector3.UnitY * r, out var edge)) continue;
+                    var pixels = Vector2.Distance(centre, edge);
+                    if(pixels is > 1f and < 2000f) draw.AddCircle(centre, pixels, colour, 28, 1.2f);
+                }
+            }
+            if(shape.ShaftR > 0f && GameGui.WorldToScreen(rootAt + Vector3.UnitY * (1.9f * size), out var label))
+                draw.AddText(label, colour, FormattableString.Invariant($"shaft {shape.ShaftR * size * 200:0.0} cm"));
+        }
     }
 
     /// <summary>(UI) one body's sticks as drawn: where its bones are, how thick its skin was measured there - grown as
