@@ -1378,7 +1378,7 @@ public sealed partial class Plugin {
         }
 
         /// <summary>A small on / off switch with its words to its left.</summary>
-        private static bool DpsSwitch(string id, string label, ref bool value, Vector2 rightEnd) {
+        internal static bool DpsSwitch(string id, string label, ref bool value, Vector2 rightEnd) {
             var draw = ImGui.GetWindowDrawList();
             var size = new Vector2(36 * Scale, 18 * Scale);
             var labelSize = ImGui.CalcTextSize(label);
@@ -1494,7 +1494,7 @@ public sealed partial class Plugin {
         }
 
         /// <summary>A dropdown drawn as the rest are: rounded, the tiles' colour.</summary>
-        private static void DpsComboStyle(bool push) {
+        internal static void DpsComboStyle(bool push) {
             if(push) {
                 ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2);
                 ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(12 * Scale, ImGui.GetStyle().FramePadding.Y));

@@ -143,7 +143,7 @@ public sealed partial class Plugin {
         var style = ImGui.GetStyle();
         var tab = 16f * scale;
         var tabHeight = 40f * scale;
-        var wide = 300f * scale;
+        var wide = 390f * scale;
         var view = ImGui.GetMainViewport();
         var right = windowAt.X - (tab + wide) < view.Pos.X;
         var tabTop = windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + (ActorTabDown + 44f) * scale;
@@ -157,7 +157,9 @@ public sealed partial class Plugin {
             ImGui.SetNextWindowSize(new Vector2(wide, 0f), ImGuiCond.Always);
             if(ImGui.Begin("##dpsgposedrawer", flags)) {
                 ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "GPose");
-                if(gposeWindow is GposeWindow settings) settings.GrabKiss();
+                // (as the DPS window itself: rounded, the tiles' colours)
+                SettingsWindow.DpsComboStyle(true);
+                try { if(gposeWindow is GposeWindow settings) settings.GrabKiss(); } finally { SettingsWindow.DpsComboStyle(false); }
             }
             ImGui.End();
         }

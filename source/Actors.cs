@@ -799,7 +799,7 @@ public sealed partial class Plugin {
         var row = ImGui.GetFrameHeight();
         var gap = style.ItemSpacing.Y;
         var sliderWidth = 120f * scale;
-        var panel = pad + 270f * scale + pad;
+        var panel = pad + 310f * scale + pad;
         var me = Objects.LocalPlayer?.Address ?? 0;
         var picked = ActorPicked();
         var said = picked?.Note is { Length: > 0 } note ? note : actorSaid;
@@ -837,6 +837,9 @@ public sealed partial class Plugin {
         var rounding = style.WindowRounding;
         var outerCorners = right ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersLeft;
         var pink = new Vector4(0.86f, 0.36f, 0.63f, 1f);
+        // (as the DPS window itself: rounded, the tiles' colours)
+        if(shown) SettingsWindow.DpsComboStyle(true);
+        try {
         if(shown) {
             var panelAt = at;
             var panelEnd = panelAt + new Vector2(panel * t, MathF.Max(height, tabHeight));
@@ -1049,6 +1052,7 @@ public sealed partial class Plugin {
             }
         }
             }
+        } finally { if(shown) SettingsWindow.DpsComboStyle(false); }
         if(panelOn) ImGui.End();
         actorPanelBottom = shown ? top + MathF.Max(height, tabHeight) : 0f;
         // the tab: pink, a white person - a window of its own, always where it is (the panel goes down under the align

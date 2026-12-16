@@ -872,6 +872,12 @@ public sealed partial class Plugin {
             // (a DPS brought in with someone who has no actor here is listed all the same)
             if(actors.Count < 2 && plugin.dpsPose.Count == 0) { ImGui.TextDisabled("Two characters are needed in GPose."); return; }
             string NameOfActor(nint a) { foreach(var (address, name) in actors) if(address == a) return name; return "..."; }
+            // (as the rest of the DPS window: rounded, the tiles' colours)
+            SettingsWindow.DpsComboStyle(true);
+            try { DpsPoseBody(actors, NameOfActor); } finally { SettingsWindow.DpsComboStyle(false); }
+        }
+
+        private void DpsPoseBody(List<(nint Address, string Name)> actors, Func<nint, string> NameOfActor) {
             // (the room to the right of it: the climax heart, brought up and put away)
             {
                 var back = ImGui.GetCursorPos();
@@ -882,9 +888,12 @@ public sealed partial class Plugin {
                     var up = plugin.heartForced;
                     ImGui.PushStyleColor(ImGuiCol.Button, up ? new Vector4(0.86f, 0.36f, 0.63f, 1f) : new Vector4(0.86f, 0.36f, 0.63f, 0.35f));
                     ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.95f, 0.45f, 0.72f, 1f));
+                    ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, side / 2);   // (round)
+                    ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, Vector2.Zero);
                     SharpFonts.PushIcon();
                     var pressed = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Heart)}##dpsposeheart", new Vector2(side));
                     ImGui.PopFont();
+                    ImGui.PopStyleVar(2);
                     ImGui.PopStyleColor(2);
                     if(pressed) plugin.HeartToggle();
                     if(ImGui.IsItemHovered()) ImGui.SetTooltip(up ? "Put the climax heart away" : "Bring up the climax heart");
@@ -910,10 +919,8 @@ public sealed partial class Plugin {
             Pick("Giver##dpspose", ref poseGiver);
             // (Stop all: to the right of who gives and receives)
             ImGui.SameLine();
-            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.78f, 0.16f, 0.2f, 1f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.9f, 0.25f, 0.3f, 1f));
-            if(ImGui.Button("Stop all##dpspose")) { plugin.dpsPose.Clear(); plugin.dpsPropOn = false; }   // (what's posed here - not what you have going with a pair out of GPose: that's kept, and goes on after)
-            ImGui.PopStyleColor(2);
+            // (what's posed here - not what you have going with a pair out of GPose: that's kept, and goes on after)
+            if(SettingsWindow.DpsPill("dpsposestop", "Stop all", new Vector2(ImGui.CalcTextSize("Stop all").X + 20 * Scale, ImGui.GetFrameHeight()), SettingsWindow.Stop)) { plugin.dpsPose.Clear(); plugin.dpsPropOn = false; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Ends every one going on here.");
             Pick("Receiver##dpspose", ref poseReceiver);
             ImGui.SetNextItemWidth(190 * Scale);
@@ -929,9 +936,14 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("Clear all##dpspose")) plugin.dpsPose.Clear();
             // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)
+            // (the switch, as out of GPose)
             ImGui.SameLine();
-            var auto = plugin.mainConfig.AutoAlign;
-            if(ImGui.Checkbox("Auto align##dpspose", ref auto)) { plugin.mainConfig.AutoAlign = auto; plugin.Save(); }
+            {
+                var auto = plugin.mainConfig.AutoAlign;
+                var at = ImGui.GetCursorScreenPos();
+                var wide = ImGui.CalcTextSize("Auto align").X + 8 * Scale + 36 * Scale;
+                if(SettingsWindow.DpsSwitch("dpsposeautoalign", "Auto align", ref auto, new Vector2(at.X + 6 * Scale + wide, at.Y + (ImGui.GetFrameHeight() - 18 * Scale) / 2))) { plugin.mainConfig.AutoAlign = auto; plugin.Save(); }
+            }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("A pussy or a butthole added: the giver is moved and turned onto it.\nThe align nudge moves it from there.");
             // (every DPS posed here at this speed - under Add, over the list)
             plugin.settingsWindow.DpsSpeedSlider(ImGui.GetContentRegionAvail().X, "How fast every DPS posed here goes (right-click: 100%)");
