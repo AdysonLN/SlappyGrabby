@@ -67,21 +67,23 @@ public sealed partial class Plugin {
         }
     }
 
+    // (the small windows: no longer zoomed with their size - text and buttons keep Dalamud's size, the window as its flags
+    // say: auto-sized ones just big enough for what's in them)
     internal abstract class ZoomWindow : Window {
         protected readonly Plugin plugin;
-        private readonly Zoom zoom;
 
-        protected ZoomWindow(Plugin plugin, string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : base(name, Zoom.Flags(flags)) {
+        protected ZoomWindow(Plugin plugin, string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None) : base(name, flags) {
             this.plugin = plugin;
-            zoom = new Zoom(name);
         }
-
-        public override void PreDraw() => zoom.Fit();
 
         /// <summary>What's in the window.</summary>
         protected abstract void DrawBody();
 
-        public sealed override void Draw() => zoom.Run(plugin, DrawBody);
+        // (fields as wide as they were, not 65% of the window)
+        public sealed override void Draw() {
+            ImGui.PushItemWidth(ImGui.GetFontSize() * 16f);
+            try { DrawBody(); } finally { ImGui.PopItemWidth(); }
+        }
     }
 
     /// <summary>One window's resizing (inside its Begin): what's in it drawn as big as the window's been dragged.</summary>
