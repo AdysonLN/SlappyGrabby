@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 
 [Serializable]
 public sealed class Settings : IPluginConfiguration {
-    public int Version { get; set; } = 36;
+    public int Version { get; set; } = 37;
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
     public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start)
@@ -135,6 +135,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool PermaDangle;                    // (the loose limbs stay on - STOP ALL doesn't take them off)
     public int DangleParts;                     // loose limbs on yourself (/slappy dangle): arms 1, legs 2, torso 8, hips 16, penis 32, head 64, hands 128, fingers 256, feet 512, tail 1024
     public bool DangleNpcs;                     // ...and on the NPCs near the camera - cutscene actors too
+    public int ClimaxKey, CumKey, CumAimKey;    // press: as the climax heart / its Cum / its Aimed cum. 0 = not set
+    public bool HeartHideWithUi = true;         // the climax heart hidden with the game's UI
     public int HugKey;                          // press: your arms round your target (/slappy hug) - again: let go. 0 = not set
     public int CrouchKey;                       // held: the mouse wheel takes you down and back up (Crouch.cs). 0 = not set
     public int LipKissKey;                      // held: you kiss your target on the lips (nobody targeted: whoever's nearest) - no click. 0 = not set
@@ -298,8 +300,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool CompactBottom;                  // the compact DPS row's TOP / BOT: theirs into yours (bot) - or yours into theirs          // the main window's DPS section: unfolded (kept as last left)
     public bool SndStrokeOn = true, SndTitsOn = true, SndSquelchOn = true, SndThrobOn = true, SndHeartOn = true;   // (DPS settings, Sounds)
     // how far from the camera each kind is still heard (m) - yours alone, never sent
-    public float PlapFar = 12f, MoanFar = 10f, MouthFar = 7f, SndStrokeFar = 5f, SndTitsFar = 5f, SndSquelchFar = 5f, SndThrobFar = 5f;
-    public float SndStrokeVolume = 0.1f, SndTitsVolume = 0.1f, SndSquelchVolume = 0.5f, SndThrobVolume = 0.5f, SndHeartVolume = 0.6f;
+    public float PlapFar = 16f, MoanFar = 13f, MouthFar = 10f, SndStrokeFar = 8f, SndTitsFar = 5f, SndSquelchFar = 3f, SndThrobFar = 10f;
+    public float SndStrokeVolume = 0.1f, SndTitsVolume = 0.1f, SndSquelchVolume = 0.3f, SndThrobVolume = 0.8f, SndHeartVolume = 1f;
     public Dictionary<string, SoundDemoSet>? SoundDemo = new();   // (/slappy sound demo) each demo sound's settings - off till ticked
     public Dictionary<string, float> WindowZooms = new();   // per window: how much bigger it was made (ZoomWindow.cs)
     public float LastWindowZoom = 1f;           // the size last picked for any window: what windows not sized yet open at
@@ -855,6 +857,15 @@ public sealed partial class Plugin : IDalamudPlugin {
             config.Version = 36;
             Save();
         }
+        if(config.Version < 37) {
+            // (the sounds' loudness and distances as tuned in game - where they're still as they first came)
+            static void Was(ref float v, float old, float now) { if(MathF.Abs(v - old) < 0.01f) v = now; }
+            Was(ref config.SndSquelchVolume, 0.5f, 0.3f); Was(ref config.SndThrobVolume, 0.5f, 0.8f); Was(ref config.SndHeartVolume, 0.6f, 1f);
+            Was(ref config.PlapFar, 12f, 16f); Was(ref config.MoanFar, 10f, 13f); Was(ref config.MouthFar, 7f, 10f);
+            Was(ref config.SndStrokeFar, 5f, 8f); Was(ref config.SndSquelchFar, 5f, 3f); Was(ref config.SndThrobFar, 5f, 10f);
+            config.Version = 37;
+            Save();
+        }
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
         optionsWindow = new OptionsWindow(this);
@@ -924,13 +935,15 @@ public sealed partial class Plugin : IDalamudPlugin {
                     Chat.Print($"[Slappy & Grabby] {(on ? "on" : "off - /slappy on to turn it back on")}");
                 }
                 else if(arg.Equals("climax", StringComparison.OrdinalIgnoreCase)) HeartToggle();
+                else if(arg.Equals("dps climax", StringComparison.OrdinalIgnoreCase)) ClimaxCommand();
+                else if(arg.Equals("cum aim", StringComparison.OrdinalIgnoreCase) || arg.Equals("aim cum", StringComparison.OrdinalIgnoreCase)) CumAimCommand();
                 else if(arg.Equals("group", StringComparison.OrdinalIgnoreCase)) CumGroupToggle();
                 else if(arg.Equals("group clear", StringComparison.OrdinalIgnoreCase)) CumGroupClear();
                 else if(arg.Equals("cum", StringComparison.OrdinalIgnoreCase)) {
                     // (the heart's Cum button)
                     if(SelfActor() is not { } meCum) Chat.Print("[Slappy & Grabby] not in the world right now");
                     else if(ClimaxOn) Chat.Print("[Slappy & Grabby] already coming");
-                    else HeartButton(0, meCum.Address, false, clock.Elapsed.TotalSeconds);
+                    else CumCommand();
                 }
                 else if(arg.Equals("test floor", StringComparison.OrdinalIgnoreCase)) FloorDebugToggle();
                 else if(arg.Equals("test gpose", StringComparison.OrdinalIgnoreCase)) GposeSettingsDebug();

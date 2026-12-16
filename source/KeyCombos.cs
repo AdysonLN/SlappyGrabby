@@ -83,7 +83,8 @@ public sealed partial class Plugin {
 
     private void NoteCombos() {
         var all = new[] { config.Key, config.GroupKey, config.HandLockKey, config.UpDownMirrorKey, config.HoldHandsKey, config.LetGoKey, config.UndressKey,
-                          config.KissKey, config.LipKissKey, config.CrouchKey, config.LeftHandKey, config.RightHandKey, config.SlideKey, config.CarryKey, config.LeashKey, config.HugKey, config.PhoneAimKey, config.ToysStopKey };
+                          config.KissKey, config.LipKissKey, config.CrouchKey, config.LeftHandKey, config.RightHandKey, config.SlideKey, config.CarryKey, config.LeashKey, config.HugKey, config.PhoneAimKey, config.ToysStopKey,
+                          config.ClimaxKey, config.CumKey, config.CumAimKey };
         var set = new List<int>(all.Length);
         foreach(var one in all) if(one != 0 && !set.Contains(one)) set.Add(one);
         combosSet = set.ToArray();

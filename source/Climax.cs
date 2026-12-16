@@ -384,7 +384,7 @@ public sealed partial class Plugin {
         var gposeFluid = GposeFluid || GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
         if(!going && !heartForced && !gposeFluid) return;
         // (hidden with the game's own UI; /slappy climax or a heart button: shown even with the Climax UI off)
-        if(!GameGui.GameUiHidden && (config.ClimaxUi || heartForced || gposeFluid)) DrawClimaxHeart(self.Address, inDps, idle: !going);
+        if((!GameGui.GameUiHidden || !config.HeartHideWithUi) && (config.ClimaxUi || heartForced || gposeFluid)) DrawClimaxHeart(self.Address, inDps, idle: !going);
     }
 
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>

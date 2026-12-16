@@ -350,12 +350,12 @@ public sealed partial class Plugin {
                 if(ImGui.SliderFloat("##plapboost", ref boost, 0f, 200f, "%.0f%%")) { config.PlapBoost = Math.Clamp(boost / 100f, 0f, 2f); changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip(offReceiver);
                 if(!config.PlapOn) ImGui.EndDisabled();
-                    changed |= plugin.SoundFarSlider("Heard within##plapfar", ref plugin.mainConfig.PlapFar, 12f, Scale);
+                    changed |= plugin.SoundFarSlider("Heard within##plapfar", ref plugin.mainConfig.PlapFar, 16f, Scale);
                     ImGui.TreePop();
                 }
                 if(LitTreeNode("Moans (voice volume)##sndmoans", anyNow)) {
                     changed |= plugin.DrawMoans();
-                    changed |= plugin.SoundFarSlider("Heard within##moanfar", ref plugin.mainConfig.MoanFar, 10f, Scale);
+                    changed |= plugin.SoundFarSlider("Heard within##moanfar", ref plugin.mainConfig.MoanFar, 13f, Scale);
                     ImGui.TreePop();
                 }
                 if(LitTreeNode("Blowjob sucks and gags##sndmouth", mouthNow)) {
@@ -380,7 +380,7 @@ public sealed partial class Plugin {
                 var gagPercent = Math.Clamp(config.BjGagVolume, 0f, 2f) * 100f;
                 if(ImGui.SliderFloat("##bjgagvolume", ref gagPercent, 0f, 200f, "%.0f%%")) { config.BjGagVolume = Math.Clamp(gagPercent / 100f, 0f, 2f); changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How loud it is. Higher = louder, Lower = quieter.");
-                    changed |= plugin.SoundFarSlider("Heard within (and licks)##mouthfar", ref plugin.mainConfig.MouthFar, 7f, Scale);
+                    changed |= plugin.SoundFarSlider("Heard within (and licks)##mouthfar", ref plugin.mainConfig.MouthFar, 10f, Scale);
                     ImGui.TreePop();
                 }
                 changed |= ImGui.Checkbox("Room echo##roomecho", ref config.RoomEcho);
@@ -550,6 +550,9 @@ public sealed partial class Plugin {
                 ImGui.Indent();
                 changed |= ImGui.Checkbox("Enable Climax UI##climaxui", ref config.ClimaxUi);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("The heart button: cum, settings, clean up, push out - and the DPS speed on its wheel.");
+                ImGui.SameLine();
+                changed |= ImGui.Checkbox("Hide with UI##heartuihide", ref plugin.mainConfig.HeartHideWithUi);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Hidden along with the game's own UI. Off: it stays up.");
                 if(!config.ClimaxUi) ImGui.BeginDisabled();
                 ImGui.SetNextItemWidth(220 * Scale);
                 var heartSize = (int)MathF.Round(config.HeartScale * 100f);
