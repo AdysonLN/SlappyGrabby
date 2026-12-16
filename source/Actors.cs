@@ -437,7 +437,7 @@ public sealed partial class Plugin {
     /// <summary>(Every frame, UI) each actor: gone (a zone change, the game cleared it) - forgotten; its look from a file on
     /// its way; drawn once it's ready; you targeted or not; its offset gone while it's led; kept in its locked animation.</summary>
     private unsafe void UpdateActors() {
-        animSelf = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;   // (your animation mods, as they're loaded: remembered - Copy Anim)
+        animSelf = (Client.IsGPosing ? GposeSelfCopy()?.Address : Objects.LocalPlayer?.Address) ?? 0;   // (your animation mods, as they're loaded: remembered - Copy Anim)
         if(actors.Count == 0) { if(animWatched.Length > 0) animWatched = Array.Empty<nint>(); return; }
         UpdateActorAnims();
         var com = ClientObjectManager.Instance();
@@ -485,16 +485,38 @@ public sealed partial class Plugin {
         if(changed) ActorsChanged();
     }
 
+    /// <summary>The animation files of your mods that one has loaded right now, remembered with the rest - the ones loaded
+    /// before anything was listening (the plugin started since, GPose's own of you).</summary>
+    private unsafe void AnimsOfNow(nint who) {
+        var found = 0;
+        try {
+            var index = ((GameObjectStruct*)who)->ObjectIndex;
+            var all = Interface.GetIpcSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]>("Penumbra.GetGameObjectResourcePaths.V5").InvokeFunc(new[] { index });
+            if(all is not { Length: > 0 } || all[0] is not { } paths) return;
+            foreach(var (actual, gamePaths) in paths) {
+                var bar = actual.LastIndexOf('|');
+                var file = bar >= 0 ? actual[(bar + 1)..] : actual;
+                if(!OnDisk(file)) continue;
+                foreach(var gamePath in gamePaths)
+                    if(AnimFile(gamePath) && (animsMine.Count < 6000 || animsMine.ContainsKey(gamePath))) { animsMine[gamePath] = file; found++; }
+            }
+        } catch(Exception ex) { Log.Warning($"[actor] what's loaded now couldn't be asked: {ex.Message}"); }
+        if(LoggingOn) Log.Warning($"[actor] set anim: {found} modded animation files loaded on you now, {animsMine.Count} known in all");
+    }
+
     /// <summary>The actor locked into the animation you're in now - it stays in it whatever you do after, till it's let go.</summary>
     private unsafe void ActorCopyAnim(ActorOne actor) {
-        if(Objects.LocalPlayer is not { } self) return;
+        // (GPose: the one you're in there - your own character as posed, not the one left outside)
+        if((Client.IsGPosing ? GposeSelfCopy() : Objects.LocalPlayer) is not { } self) return;
         var mine = ((CharacterStruct*)self.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
+        if(mine == 0) mine = ((CharacterStruct*)self.Address)->Timeline.BaseOverride;   // (set there by a posing tool: that one)
         if(mine == 0) { actor.Note = "No animation of yours to copy."; return; }
         var chara = (CharacterStruct*)actor.Address;
         // (a look of its own: its own mods - yours for this animation lent to it first, so it's loaded as yours is)
         actor.AnimLent.Clear();
         actor.AnimAsked.Clear();
         actor.AnimRestarts = 0;
+        AnimsOfNow(self.Address);
         ActorLendKnown(actor);
         ActorLendApply(actor);
         actor.Anim = mine;
@@ -622,6 +644,7 @@ public sealed partial class Plugin {
             // (...or whichever race's yours was loaded by: some go by another race's)
             if(file == null && BodyAnim(asked.GamePath))
                 foreach(var code in HumanCodes) if(animsMine.TryGetValue(AnimPathFor(asked.GamePath, code), out var other)) { file = other; break; }
+            if(LoggingOn) Log.Warning($"[actor] {actor.Label} got {asked.GamePath} unmodded - yours: {(file == null ? "none" : "found")}");
             if(file == null) continue;
             actor.AnimLent[asked.GamePath] = file;
             (more ??= new()).Add(actor);
