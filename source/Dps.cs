@@ -343,8 +343,8 @@ public sealed partial class Plugin {
         var fingers = DpsHand(which) && FingeredInWords(bottom ? who : me);
         if(fingers) what = bottom ? $"you finger {NameOf(who)} with your {DpsNames[which]}" : $"{NameOf(who)} fingers you with their {DpsNames[which]}";
         if(which == DpsTits) what = bottom ? $"{NameOf(who)}'s between your breasts" : $"yours between {NameOf(who)}'s breasts";
-        if(lineUpAnal && which == 2) what = bottom ? $"your mouth on {NameOf(who)}'s butthole" : $"{NameOf(who)}'s mouth on your butthole";
-        if(lineUpAnal && DpsHand(which)) what = bottom ? $"you finger {NameOf(who)}'s butthole with your {DpsNames[which]}" : $"{NameOf(who)} fingers your butthole with their {DpsNames[which]}";
+        if(lineUpAnal && which == 2) what = bottom ? $"your mouth on {NameOf(who)}'s anus" : $"{NameOf(who)}'s mouth on your anus";
+        if(lineUpAnal && DpsHand(which)) what = bottom ? $"you finger {NameOf(who)}'s anus with your {DpsNames[which]}" : $"{NameOf(who)} fingers your anus with their {DpsNames[which]}";
         // (your one shaft: in one place - a new top ends the one before; one of yours taken by one at a time - a new
         // bottom in the same spot ends the one before)
         foreach(var old in myDps.ToArray()) {
@@ -357,7 +357,7 @@ public sealed partial class Plugin {
         if(myDps.Count >= 6) DpsStop(myDps[0], string.Empty);
         myDps.Add(new MyDps { Target = who, To = ident, Hole = which, Bottom = bottom, AskedAt = clock.Elapsed.TotalSeconds, Anal = lineUpAnal });
         lineUpAnal = false;
-        if(who == me) what = behind ? $"you finger your own butthole with your {DpsNames[which]}" : fingers ? $"you finger yourself with your {DpsNames[which]}" : $"your own in your {DpsNames[which]}";
+        if(who == me) what = behind ? $"you finger your own anus with your {DpsNames[which]}" : fingers ? $"you finger yourself with your {DpsNames[which]}" : $"your own in your {DpsNames[which]}";
         Say(ident.Length == 0 ? $"[Slappy & Grabby] DPS: {what}{(who == testClone ? " (your copy)" : IsActor(who) ? " (your actor)" : string.Empty)}. /slappy stop ends it."
             : $"[Slappy & Grabby] DPS: {what} - they're asked first, unless they ticked DPS for you. /slappy stop ends it.");
         if(config.DpsAutoOpen) dpsWindow.IsOpen = true;
@@ -536,11 +536,11 @@ public sealed partial class Plugin {
                         if(d.Said.Add($"{hole}{(bottom ? 'b' : 't')}")) {
                             // (the mouth, a hand on the butthole)
                             if(d.Anal.Contains((to, hole, bottom)) && hole == 2)
-                                Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} has their mouth on your butthole. /slappy stop ends it."
-                                    : $"[Slappy & Grabby] DPS: your mouth is on {NameOf(remote.Owner)}'s butthole. /slappy stop ends it.");
+                                Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} has their mouth on your anus. /slappy stop ends it."
+                                    : $"[Slappy & Grabby] DPS: your mouth is on {NameOf(remote.Owner)}'s anus. /slappy stop ends it.");
                             else if(d.Anal.Contains((to, hole, bottom)) && DpsHand(hole))
-                                Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} is fingering your butthole with their {DpsNames[hole]}. /slappy stop ends it."
-                                    : $"[Slappy & Grabby] DPS: you're fingering {NameOf(remote.Owner)}'s butthole with your {DpsNames[hole]}. /slappy stop ends it.");
+                                Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} is fingering your anus with their {DpsNames[hole]}. /slappy stop ends it."
+                                    : $"[Slappy & Grabby] DPS: you're fingering {NameOf(remote.Owner)}'s anus with your {DpsNames[hole]}. /slappy stop ends it.");
                             // (the mouth, and the shaft's side has none: on a pussy)
                             else if(hole == 2 && OralLickOf(bottom ? self.Address : remote.Owner))
                                 Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} has their mouth on your pussy. /slappy stop ends it."
@@ -590,7 +590,7 @@ public sealed partial class Plugin {
         dpsAnal = analNow;
         dpsFinger = fingerNow ?? dpsFingerNone;
         TitsLeadsFind();
-        if(!Client.IsGPosing) dpsBeforeGpose = dpsNow;   // (what's going, should GPose come next - GposeScene.cs)
+        if(!Client.IsGPosing) { dpsBeforeGpose = dpsNow; dpsAnalBeforeGpose = dpsAnal; }   // (what's going, should GPose come next - GposeScene.cs)
         DpsWindowFollow(self.Address);
         foreach(var (shaft, _, _, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); }
         DpsLogTick();
@@ -634,9 +634,9 @@ public sealed partial class Plugin {
         // (the mouth, a hand on the butthole)
         var askedBehind = remote.Dps.Anal.Contains((MyIdent(), dpsAskingHole, dpsAskingBottom));
         if(askedBehind && dpsAskingHole == 2)
-            ImGui.TextUnformatted(dpsAskingBottom ? "wants their mouth on your butthole (DPS)." : "wants your mouth on their butthole (DPS).");
+            ImGui.TextUnformatted(dpsAskingBottom ? "wants their mouth on your anus (DPS)." : "wants your mouth on their anus (DPS).");
         else if(askedBehind && DpsHand(dpsAskingHole))
-            ImGui.TextUnformatted(dpsAskingBottom ? $"wants to finger your butthole with their {spotName} (DPS)." : $"wants you to finger their butthole with your {spotName} (DPS).");
+            ImGui.TextUnformatted(dpsAskingBottom ? $"wants to finger your anus with their {spotName} (DPS)." : $"wants you to finger their anus with your {spotName} (DPS).");
         // (the mouth, and the shaft's side has none: a pussy - yours if they want yours, theirs if they want theirs in)
         else if(dpsAskingHole == 2 && OralLickOf(dpsAskingBottom ? Objects.LocalPlayer?.Address ?? 0 : remote.Owner))
             ImGui.TextUnformatted(dpsAskingBottom ? "wants to go down on you (DPS)." : "wants your mouth on their pussy (DPS).");

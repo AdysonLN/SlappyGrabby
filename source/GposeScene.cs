@@ -13,6 +13,7 @@ namespace GrabbySlappy;
 // left it.
 public sealed partial class Plugin {
     private (nint From, nint On, int Which, DpsHole Hole)[] dpsBeforeGpose = Array.Empty<(nint, nint, int, DpsHole)>();
+    private HashSet<(nint From, nint On, int Which)> dpsAnalBeforeGpose = new();   // (...and which of it was on the butthole: a mouth, a hand)
     private (nint From, nint On, int Which)[] gposeSceneIn = Array.Empty<(nint, nint, int)>();   // (what was going, going in)
     private float gposeSceneFor;                                                               // (s left to find everyone in it there)
     private readonly List<(nint Giver, nint Receiver, int Hole)> gposeSceneLast = new();        // (GPose's list, as it was last there)
@@ -66,15 +67,21 @@ public sealed partial class Plugin {
             return ObjectAlive(pair) ? pair : 0;
         }
         var there = new List<(nint, nint, int)>();
+        var behind = new List<(nint, nint, int)>();
         foreach(var (from, on, which) in gposeSceneIn) {
             var giver = There(from);
             var receiver = There(on);
-            if(giver != 0 && receiver != 0 && !there.Contains((giver, receiver, which))) there.Add((giver, receiver, which));
+            if(giver != 0 && receiver != 0 && !there.Contains((giver, receiver, which))) {
+                there.Add((giver, receiver, which));
+                if(dpsAnalBeforeGpose.Contains((from, on, which))) behind.Add((giver, receiver, which));
+            }
         }
         if(missing) return false;
         // (as it was going - every part of it, a mouth and both hands on the one shaft too: put there as it is)
         dpsPose.Clear();
         foreach(var one in there) if(dpsPose.Count < 16) dpsPose.Add(one);
+        // (a mouth or a hand that was on the butthole: on it still - not round the front)
+        foreach(var one in behind) if(dpsPose.Contains(one)) dpsPoseKinds[one] = 2;
         if(LoggingOn) Log.Warning($"[gpose] {there.Count} of {gposeSceneIn.Length} DPS going taken into GPose");
         return true;
     }

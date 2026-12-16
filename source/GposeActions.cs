@@ -24,6 +24,17 @@ public sealed partial class Plugin {
         if(kind is 1 or 2) dpsPoseKinds[(other, doer, hole)] = kind;
     }
 
+    /// <summary>A rimjob: the doer's mouth on the other one's butthole.</summary>
+    internal void DpsPoseAddRim(nint doer, nint other) {
+        if(doer == 0 || other == 0 || doer == other) return;
+        // (as the list has a mouth's: the one licked first, then whose mouth it is)
+        DpsPoseAdd(other, doer, 2);
+        if(dpsPose.Contains((other, doer, 2))) dpsPoseKinds[(other, doer, 2)] = 2;
+    }
+
+    /// <summary>(The rows) a posed mouth that's on the butthole.</summary>
+    internal bool DpsPoseRim(nint from, nint on, int which) => which == 2 && dpsPoseKinds.TryGetValue((from, on, which), out var kind) && kind == 2;
+
     // ---------------------------------------------------------------- carried
 
     /// <summary>One actor carried by another: how (its own way of carrying, and where the hands go) and moved / turned off that.</summary>
