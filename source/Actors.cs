@@ -628,7 +628,7 @@ public sealed partial class Plugin {
     private int sceneSpot;
     private static readonly int[] SceneSpots = { 0, 2, 1, DpsTits, DpsLeftHand, DpsRightHand };
 
-    /// <summary>(The DPS window) a second tab under the align nudge's - pink, a white arrow: the actors' drawer.</summary>
+    /// <summary>(The DPS window) a second tab under the align nudge's - pink, a white person: the actors' drawer.</summary>
     internal unsafe void DrawActorDrawer(Vector2 windowAt, Vector2 windowSize) {
         actorFiles.Draw();
         if(Client.IsGPosing) { actorDrawerShown = 0f; return; }
@@ -815,15 +815,14 @@ public sealed partial class Plugin {
                 }
             }
         }
-        // the tab: pink, a white arrow
+        // the tab: pink, a white person
         var tabAt = at + new Vector2(right ? 0f : width - tab, 0f);
         var tabSize = new Vector2(tab, tabHeight);
         ImGui.SetCursorScreenPos(tabAt);
         if(ImGui.InvisibleButton("##actordrawertab", tabSize)) actorDrawerOpen = !actorDrawerOpen;
         var hovered = ImGui.IsItemHovered();
         draw.AddRectFilled(tabAt, tabAt + tabSize, ImGui.GetColorU32(hovered ? new Vector4(0.95f, 0.45f, 0.72f, 1f) : pink), rounding, outerCorners);
-        var pointsLeft = right ? actorDrawerOpen : !actorDrawerOpen;
-        SettingsWindow.IconText(draw, tabAt + tabSize / 2, pointsLeft ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight, Vector4.One, 0.8f);
+        SettingsWindow.IconText(draw, tabAt + tabSize / 2, Dalamud.Interface.FontAwesomeIcon.User, Vector4.One, 0.75f);   // (a person: the actors)
         if(hovered) ImGui.SetTooltip(actorDrawerOpen ? "Put the actors' panel away" : "Actors: clones of you, or looks from MCDF files, beside you");
         ImGui.End();
     }
