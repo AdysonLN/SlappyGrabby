@@ -873,7 +873,10 @@ public sealed partial class Plugin {
 
     /// <summary>A shaft's bone to start from: as StartOf has it - but moved already this frame with the body (a crouch, a
     /// kiss's legs), as it is now: what that noted as "before" is before the body moved.</summary>
+    // (...carried: the whole body's been put where it's carried this frame, from how the game had it - the shaft with
+    // it: from there, or it stays behind where the body was)
     private hkQsTransformf ShaftStart(Body body, int index, hkQsTransformf current) =>
+        carryPosed.Contains(body.Actor) && body.Last.TryGetValue(index, out var carried) && carried.Valid && Same(current, carried.Result) ? current :
         BodyFor(body.Actor).KissPosedFrame == renderFrame && body.Last.TryGetValue(index, out var noted) && noted.Valid && Same(current, noted.Result) ? current : StartOf(body, index, current);
 
     private unsafe void DpsBend(nint from, nint on, int which, DpsHole hole) {
