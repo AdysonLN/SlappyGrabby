@@ -297,7 +297,7 @@ public sealed partial class Plugin {
         var bodies = collideBodies;
         var toWorld = Quaternion.Inverse(toModel);
         var baseWorld = rootAt + Vector3.Transform(chain[0] * size, toWorld);
-        const float by = 0.07f;   // (m off the shaft: looked at)
+        const float by = 0.04f;   // (m past what it reaches: looked at)
         foreach(var other in bodies) {
             if(other == actor || other == 0 || !collideShapes.TryGetValue(other, out var shape) || !ObjectAlive(other) || CollideWith(actor, other)) continue;
             if(!Root(other, out var theirAt, out var theirTurn, out var theirScale)) continue;
@@ -307,33 +307,29 @@ public sealed partial class Plugin {
             // (looked for in their own space: only what's by the shaft is brought over)
             var undo = Quaternion.Inverse(theirTurn);
             for(var k = 0; k < 6; k++) collideChainTheirs[k] = Vector3.Transform(rootAt + Vector3.Transform(chain[k] * size, toWorld) - theirAt, undo) / theirSize;
-            var near = by / theirSize;
-            float Off(Vector3 p) {
-                var least = float.MaxValue;
-                for(var k = 0; k < 5; k++) {
-                    Vector3 a = collideChainTheirs[k], ab = collideChainTheirs[k + 1] - a;
-                    var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(p - a, ab) / ab.LengthSquared(), 0f, 1f);
-                    least = MathF.Min(least, Vector3.DistanceSquared(p, a + ab * t));
-                }
-                return least;
-            }
+            // (whatever it could reach, bent any way: within its length of its base)
+            var length = 0f;
+            for(var k = 0; k < 5; k++) length += Vector3.Distance(collideChainTheirs[k], collideChainTheirs[k + 1]);
+            var near = length * 1.1f + by / theirSize;
+            var from = collideChainTheirs[0];
             var balls = shape.Balls;
             var count = Math.Min(shape.BallCount, balls.Length);
-            for(var i = 0; i < count && softObstacles.Count < 384; i++) {
+            for(var i = 0; i < count && softObstacles.Count < 512; i++) {
                 var ball = balls[i];
                 var at = new Vector3(ball.X, ball.Y, ball.Z);
                 var reach = near + ball.W;
-                // (a quick look first: well off the shaft's base to tip - not worked out)
-                if(Vector3.DistanceSquared(at, collideChainTheirs[0]) > 0.36f / (theirSize * theirSize) || Off(at) > reach * reach) continue;
+                if(Vector3.DistanceSquared(at, from) > reach * reach) continue;
                 var mine = Vector3.Transform(theirAt + Vector3.Transform(at * theirScale, theirTurn) - rootAt, toModel) / size;
                 softObstacles.Add((mine, mine, ball.W * grow, ball.W * grow));
             }
             foreach(var (a, b, ra, rb) in shape.Sticks) {
-                var reach = near + MathF.Max(ra, rb) + Vector3.Distance(a, b);
-                if(MathF.Min(Off(a), Off(b)) > reach * reach) continue;
+                var ab = b - a;
+                var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(from - a, ab) / ab.LengthSquared(), 0f, 1f);
+                var reach = near + MathF.Max(ra, rb);
+                if(Vector3.DistanceSquared(from, a + ab * t) > reach * reach) continue;
                 var ma = Vector3.Transform(theirAt + Vector3.Transform(a * theirScale, theirTurn) - rootAt, toModel) / size;
                 var mb = Vector3.Transform(theirAt + Vector3.Transform(b * theirScale, theirTurn) - rootAt, toModel) / size;
-                if(softObstacles.Count < 384) softObstacles.Add((ma, mb, ra * grow, rb * grow));
+                if(softObstacles.Count < 560) softObstacles.Add((ma, mb, ra * grow, rb * grow));
             }
         }
     }
@@ -351,7 +347,7 @@ public sealed partial class Plugin {
         if(bendLog != null) { Say("[Slappy & Grabby] Bend: already recording."); return; }
         seconds = float.IsFinite(seconds) ? Math.Clamp(seconds, 0.5f, 10f) : 3f;
         var log = new System.Text.StringBuilder();
-        log.Append("bend log ").Append(typeof(Plugin).Assembly.GetName().Version).Append(" - f frame, who, dt, soft, phys | own/others: what it's kept off (its own, other bodies) | pass: how many it took, first joint in + how deep (m), last joint put out, still in after (m), joints at their limit | base, root | bend: each joint's, degrees | axis: the base's | tip: as bent, as left | near: the body ball nearest its tip (which, how far from its skin, where, across)\n");
+        log.Append("bend log ").Append(typeof(Plugin).Assembly.GetName().Version).Append(" - f frame, who, dt, soft, phys | own/others: what it's kept off (its own, other bodies) | pass: how many ways it tried, first = the way round it took (degrees from up, -1 none) / how deep it lay in one (m), left = still in after (m) | base, root | bend: each joint's, degrees | axis: the base's | tip: as bent, as left | near: the body ball nearest its tip (which, how far from its skin, where, across)\n");
         bendLogUntil = Environment.TickCount64 + (long)(seconds * 1000);
         bendLog = log;
         Say($"[Slappy & Grabby] Bend: recording for {seconds:0.#} s...");

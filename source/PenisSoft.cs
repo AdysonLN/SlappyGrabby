@@ -34,6 +34,7 @@ public sealed partial class Plugin {
         public bool Spent, Held;     // (came: firms up only after a while more of it - /slappy soft: kept soft)
         public readonly Vector3[] Dir = new Vector3[5], Spin = new Vector3[5];   // (the soft shaft: each stretch's way, and how fast it's turning - the body's own space)
         public bool ChainOn, Seen;
+        public Vector3 BendWay;   // (bent off someone's body, as one piece: which way its tip goes, by how far - radians, the body's own space)
         // (bent off someone's body: each joint's own bend - the body's own space; and what that comes to at each stretch, this frame and last)
         public readonly Quaternion[] Bend = { Quaternion.Identity, Quaternion.Identity, Quaternion.Identity, Quaternion.Identity, Quaternion.Identity };
         public readonly Quaternion[] BendNow = { Quaternion.Identity, Quaternion.Identity, Quaternion.Identity, Quaternion.Identity, Quaternion.Identity };
@@ -373,7 +374,6 @@ public sealed partial class Plugin {
     }
 
     private readonly Vector3[] swingPosed = new Vector3[6], swingAt = new Vector3[6];
-    private readonly Quaternion[] swingBendWas = new Quaternion[5];
     private readonly int[] swingBones = new int[6];
 
     /// <summary>The soft shaft: each stretch of it a damped spring toward where it hangs - pointing that much of the way
@@ -406,6 +406,7 @@ public sealed partial class Plugin {
             for(var k = 0; k < 5; k++) { s.Dir[k] = SafeNormal(swingPosed[k + 1] - swingPosed[k], Vector3.UnitZ); s.Spin[k] = Vector3.Zero; }
             s.ChainOn = true;
             for(var k = 0; k < 5; k++) s.Bend[k] = s.BendNow[k] = s.BendWas[k] = Quaternion.Identity;
+            s.BendWay = Vector3.Zero;
         }
         var profile = Swing;
         var hang = eased * profile.Hang;
@@ -420,109 +421,112 @@ public sealed partial class Plugin {
         collideChain[0] = swingPosed[0];
         for(var k = 0; k < 5; k++) collideChain[k + 1] = collideChain[k] + Vector3.Transform(swingPosed[k + 1] - swingPosed[k], s.BendNow[k]);
         CollideObstacles(actor, rootAt, toModel, size, collideChain);   // (and whoever's near: bent off them - ShaftCollide.cs)
-        // (off someone's body: bent where it touches, and on from there the way it's bent - what's past a bend goes with it,
-        // not back to where it pointed; a hard one gives mostly at its base, a soft one where it's touched. Each frame from
-        // how it lay the last (so it stays the side of a body it's on), eased back toward straight - and put out of
-        // whatever that leaves it in, the deepest first)
+        // (off someone's body: bent as one piece, about its base mostly - the least bend that clears what's in its way,
+        // looked for round it and out to the most it gives; up before down before sideways, and the way it's already
+        // gone before another. Lying clear, it only eases back as far as stays clear: still on a body that's still)
         var bodies = softObstacles.Count > ownObstacles;
         var baseShare = 0.8f - 0.6f * eased;           // (how much of a bend its base takes)
         var hardMost = Math.Clamp(config.PenisBendMost, 5f, 120f) * MathF.PI / 180f;
-        var baseMost = hardMost + (2.1f - hardMost) * eased;
-        var jointMost = hardMost / 6f + (1.25f - hardMost / 6f) * eased;
-        var back = 1f - MathF.Exp(-dt * (bodies ? 3f : 9f));
-        const float CollideIn = 0.0005f;   // (metres into a body that's let be: nothing's put right for less)
-        // (the joint furthest into a body, as it's bent now - how far in, none: 0 - and where it'd be out of it: the way
-        // all it's in push it together, so between two - a cleft, a gap - it's put out along the middle, not into one side)
-        float Deepest(out int worst, out Vector3 worstAt, out Vector3 worstEnd, out Vector3 worstOut) {
-            worst = -1; var deep = CollideIn; worstAt = default; worstEnd = default; worstOut = default;
+        var bendMost = hardMost + (2.1f - hardMost) * eased;
+        const float CollideIn = 0.0005f;   // (metres into a body that's let be)
+        var along = SafeNormal(swingPosed[5] - swingPosed[0], Vector3.UnitZ);
+        var upWay = bodyUp - along * Vector3.Dot(bodyUp, along);
+        if(upWay.LengthSquared() < 1e-4f) { upWay = Vector3.UnitY - along * along.Y; if(upWay.LengthSquared() < 1e-4f) upWay = Vector3.UnitX - along * along.X; }
+        upWay = Vector3.Normalize(upWay);
+        var sideWay = Vector3.Cross(along, upWay);
+        var logPoses = 0;
+        // (bent this way - which way its tip goes, by how far in radians: each joint's share of it)
+        void Lay(Vector3 way) {
+            var by = way.Length();
+            if(by < 1e-5f) { for(var k = 0; k < 5; k++) s.Bend[k] = Quaternion.Identity; return; }
+            var axis = Vector3.Cross(along, way / by);
+            if(axis.LengthSquared() < 1e-8f) { for(var k = 0; k < 5; k++) s.Bend[k] = Quaternion.Identity; return; }
+            axis = Vector3.Normalize(axis);
+            for(var k = 0; k < 5; k++) s.Bend[k] = Quaternion.CreateFromAxisAngle(axis, by * (k == 0 ? baseShare : (1f - baseShare) * (5 - k) / 10f));
+        }
+        // (how far into a body it is, bent that way - right at its base it may be in one a little: it's on a body itself)
+        float In(Vector3 way) {
+            Lay(way);
+            logPoses++;
+            var deep = 0f;
             var at = swingPosed[0];
             var turn = Quaternion.Identity;
             for(var k = 0; k < 5; k++) {
                 turn = Quaternion.Normalize(s.Bend[k] * turn);
                 var end = at + Vector3.Transform(swingPosed[k + 1] - swingPosed[k], turn);
-                var push = Vector3.Zero;
+                var let = k == 0 ? 0.02f : k == 1 ? 0.008f : 0f;
                 for(var o = ownObstacles; o < softObstacles.Count; o++) {
                     var (a, b, r, r2) = softObstacles[o];
                     var ab = b - a;
                     var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(end - a, ab) / ab.LengthSquared(), 0f, 1f);
-                    var near = a + ab * t;
-                    var need = r + (r2 - r) * t + shaftAcross;
-                    var off = end - near;
-                    var far = off.Length();
-                    if(far >= need || far < 1e-5f) continue;
-                    push += off / far * (need - far);
-                }
-                if(push.LengthSquared() > 1e-10f) {
-                    // (as far that way as the deepest of them has it)
-                    var way = Vector3.Normalize(push);
-                    var most = 0f;
-                    for(var o = ownObstacles; o < softObstacles.Count; o++) {
-                        var (a, b, r, r2) = softObstacles[o];
-                        var ab = b - a;
-                        var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(end - a, ab) / ab.LengthSquared(), 0f, 1f);
-                        var off = end - (a + ab * t);
-                        var far = off.Length();
-                        var need = r + (r2 - r) * t + shaftAcross;
-                        if(far >= need || far < 1e-5f) continue;
-                        most = MathF.Max(most, (need - far) * Vector3.Dot(off / far, way));
-                    }
-                    if(most > deep) { deep = most; worst = k; worstAt = at; worstEnd = end; worstOut = end + way * most; }
+                    var need = r + (r2 - r) * t + shaftAcross - let;
+                    var far2 = Vector3.DistanceSquared(end, a + ab * t);
+                    if(far2 >= need * need) continue;
+                    deep = MathF.Max(deep, need - MathF.Sqrt(far2));
                 }
                 at = end;
             }
-            return worst < 0 ? 0f : deep;
+            return deep;
         }
-        // (back toward straight - and against a body, put out of it again from there: taken only if that leaves it
-        // straighter and clear, so one lying still on a body stays as it lies rather than easing in and out of it)
-        var inNow = bodies ? Deepest(out _, out _, out _, out _) : 0f;
-        var bentWas = 0f;
-        for(var k = 0; k < 5; k++) {
-            s.BendWas[k] = k == 0 ? s.Bend[0] : Quaternion.Normalize(s.Bend[k] * s.BendWas[k - 1]);
-            swingBendWas[k] = s.Bend[k];
-            bentWas += 2f * MathF.Acos(Math.Clamp(MathF.Abs(s.Bend[k].W), 0f, 1f));
-            s.Bend[k] = MathF.Abs(s.Bend[k].W) > 0.9999999f ? Quaternion.Identity : Quaternion.Normalize(Quaternion.Slerp(s.Bend[k], Quaternion.Identity, back));
-        }
+        for(var k = 0; k < 5; k++) s.BendWas[k] = k == 0 ? s.Bend[0] : Quaternion.Normalize(s.Bend[k] * s.BendWas[k - 1]);
+        var was = s.BendWay - along * Vector3.Dot(s.BendWay, along);
+        if(!float.IsFinite(was.X + was.Y + was.Z)) was = Vector3.Zero;
+        if(was.Length() > bendMost) was = Vector3.Normalize(was) * bendMost;
         var logging = bendLog != null && bendLog.Length < 2_000_000;
-        int logPasses = 0, logFirst = -1, logLast = -1, logClamps = 0; float logFirstDeep = 0f, logLeft = 0f;
-        if(bodies) {
-            for(var pass = 0; pass < (logging ? 13 : 12); pass++) {
-                var deep = Deepest(out var worst, out var worstAt, out var worstEnd, out var worstOut);
-                if(pass == 0) { logFirst = worst; logFirstDeep = worst < 0 ? 0f : deep; }
-                logLeft = worst < 0 ? 0f : deep;
-                if(worst < 0 || pass >= 12) break;
-                logPasses++; logLast = worst;
-                // (its base gives its share - the whole shaft turned about it; the joint before where it's touched the rest)
-                Vector3 fromBase = worstEnd - swingPosed[0], toBase = worstOut - swingPosed[0];
-                if(fromBase.LengthSquared() > 1e-8f && toBase.LengthSquared() > 1e-8f) {
-                    var by = Quaternion.Slerp(Quaternion.Identity, FromTo(Vector3.Normalize(fromBase), Vector3.Normalize(toBase)), worst == 0 ? 1f : baseShare);
-                    if(float.IsFinite(by.W) && float.IsFinite(by.X)) s.Bend[0] = Quaternion.Normalize(by * s.Bend[0]);
+        float logIn = 0f, logLeft = 0f; var logFound = -1;
+        if(!bodies) was *= MathF.Exp(-dt * 9f);
+        else {
+            var inWas = In(was);
+            logIn = inWas;
+            if(inWas <= CollideIn) {
+                // (clear as it lies: back toward straight, as far as that stays clear)
+                var bent = was.Length();
+                if(bent > 1e-4f) {
+                    var straighter = was * (1f - MathF.Min(1f, 3f * dt / bent + dt * 3f));
+                    if(In(straighter) <= CollideIn) was = straighter;
                 }
-                if(worst > 0) {
-                    Vector3 fromJoint = worstEnd - worstAt, toJoint = worstOut - worstAt;
-                    if(fromJoint.LengthSquared() > 1e-8f && toJoint.LengthSquared() > 1e-8f) {
-                        var by = Quaternion.Slerp(Quaternion.Identity, FromTo(Vector3.Normalize(fromJoint), Vector3.Normalize(toJoint)), 1f - baseShare);
-                        if(float.IsFinite(by.W) && float.IsFinite(by.X)) s.Bend[worst] = Quaternion.Normalize(by * s.Bend[worst]);
+            } else {
+                // (in a body: the least bend that's out of it, each way round - and the cheapest of those)
+                var found = false; var best = was; var bestCost = float.MaxValue; var leastIn = inWas; var leastWay = was;
+                void Try(float round) {
+                    var way = upWay * MathF.Cos(round) + sideWay * MathF.Sin(round);
+                    const int steps = 8;
+                    float low = 0f, high = -1f;
+                    for(var j = 0; j <= steps; j++) {
+                        var by = bendMost * j / steps;
+                        var deep = In(way * by);
+                        if(deep <= CollideIn) { high = by; break; }
+                        if(j == steps && deep < leastIn - 0.003f) { leastIn = deep; leastWay = way * by; }
+                        low = by;
+                    }
+                    if(high < 0f) return;
+                    for(var j = 0; j < 4 && high > low; j++) { var mid = (low + high) * 0.5f; if(In(way * mid) <= CollideIn) high = mid; else low = mid; }
+                    var one = way * high;
+                    // (up: as it is; down: dearer; sideways: dearer still - and far from how it lies: dearer the further)
+                    var cost = high + 0.3f * MathF.Sin(round) * MathF.Sin(round) + 0.075f * (1f - MathF.Cos(round)) + 0.5f * (one - was).LengthSquared();
+                    if(cost < bestCost) { bestCost = cost; best = one; found = true; logFound = (int)(round * 180f / MathF.PI); }
+                }
+                const int ways = 12;
+                var bestRound = 0f;
+                for(var i = 0; i < ways; i++) { var before = bestCost; Try(i * MathF.Tau / ways); if(bestCost < before) bestRound = i * MathF.Tau / ways; }
+                if(found) {
+                    // (and between those: a little either side of the best, twice)
+                    for(var half = MathF.Tau / ways / 2f; half > MathF.Tau / ways / 5f; half /= 2f) {
+                        var middle = bestRound;
+                        for(var sign = -1; sign <= 1; sign += 2) { var round = middle + sign * half; var before = bestCost; Try(round); if(bestCost < before) bestRound = round; }
                     }
                 }
-            }
-            if(inNow <= 0f) {
-                // (it lay clear: as it was, unless it's come out straighter and still clear)
-                var bent = 0f;
-                for(var k = 0; k < 5; k++) bent += 2f * MathF.Acos(Math.Clamp(MathF.Abs(s.Bend[k].W), 0f, 1f));
-                if(bent > bentWas - 0.002f || Deepest(out _, out _, out _, out _) > 0f) for(var k = 0; k < 5; k++) s.Bend[k] = swingBendWas[k];
-            } else {
-                // (it was in one: out of it over a few frames, not at once - nowhere to go, it doesn't thrash)
-                var ease = 1f - MathF.Exp(-dt * 25f);
-                for(var k = 0; k < 5; k++) s.Bend[k] = Quaternion.Normalize(Quaternion.Slerp(swingBendWas[k], s.Bend[k], ease));
+                var to = found ? best : leastWay;
+                // (there over a few frames, not at once)
+                var move = to - was;
+                var far = move.Length();
+                if(far > 1e-5f) was += move * MathF.Min(1f, 14f * dt / far);
             }
         }
-        // (no further than it bends - hard: as set, at its base, each joint past it a sixth of that; soft: 120 degrees, 72)
-        for(var k = 0; k < 5; k++) {
-            var most = k == 0 ? baseMost : jointMost;
-            var bent = 2f * MathF.Acos(Math.Clamp(MathF.Abs(s.Bend[k].W), 0f, 1f));
-            if(bent > most) { s.Bend[k] = Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, s.Bend[k], most / bent)); logClamps++; }
-            if(!float.IsFinite(s.Bend[k].W) || !float.IsFinite(s.Bend[k].X)) s.Bend[k] = Quaternion.Identity;
-        }
+        s.BendWay = was;
+        Lay(was);
+        if(logging && bodies) { var poses = logPoses; logLeft = In(was); logPoses = poses; Lay(was); }
+        int logPasses = logPoses, logFirst = logFound, logLast = -1, logClamps = 0; var logFirstDeep = logIn;
         // (every stretch goes with how it's bent now against last frame, at once - none left behind to catch up)
         var bendNow = Quaternion.Identity;
         var pivoted = false;
