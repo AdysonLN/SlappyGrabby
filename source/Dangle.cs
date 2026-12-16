@@ -629,20 +629,22 @@ public sealed partial class Plugin {
             if((bit & LooseSided) != 0) {
                 var noLeft = (config.DangleNoLeft & bit) != 0;
                 var noRight = (config.DangleNoRight & bit) != 0;
-                var which = noRight && !noLeft ? 0 : noLeft && !noRight ? 1 : 2;
-                string[] words = { "L", "R", "Both" };
-                for(var k = 0; k < 3; k++) {
+                // (each lit: that side goes loose - both lit: both; one put out: that one stays as it is)
+                var pad = ImGui.GetStyle().FramePadding;
+                ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(0, pad.Y));
+                ImGui.PushStyleVar(ImGuiStyleVar.ButtonTextAlign, new Vector2(0.5f, 0.5f));
+                for(var k = 0; k < 2; k++) {
                     ImGui.SameLine(0, k == 0 ? 6 * scale : 2 * scale);
-                    var picked = k == which;
-                    if(picked) ImGui.PushStyleColor(ImGuiCol.Button, ImGui.GetColorU32(ImGuiCol.ButtonActive));
-                    if(ImGui.Button($"{words[k]}##dangleside{label}{k}", new Vector2(k == 2 ? 0 : ImGui.GetFrameHeight(), 0)) && !picked) {
-                        config.DangleNoLeft = k == 1 ? config.DangleNoLeft | bit : config.DangleNoLeft & ~bit;
-                        config.DangleNoRight = k == 0 ? config.DangleNoRight | bit : config.DangleNoRight & ~bit;
+                    var lit = k == 0 ? !noLeft : !noRight;
+                    if(lit) ImGui.PushStyleColor(ImGuiCol.Button, ImGui.GetColorU32(ImGuiCol.ButtonActive));
+                    if(ImGui.Button($"{(k == 0 ? "L" : "R")}##dangleside{label}{k}", new Vector2(ImGui.GetFrameHeight(), 0))) {
+                        if(k == 0) config.DangleNoLeft ^= bit; else config.DangleNoRight ^= bit;
                         result = true;
                     }
-                    if(picked) ImGui.PopStyleColor();
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip(k == 0 ? $"Left {label.ToLowerInvariant()} only" : k == 1 ? $"Right {label.ToLowerInvariant()} only" : $"Both {label.ToLowerInvariant()}");
+                    if(lit) ImGui.PopStyleColor();
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip($"{(k == 0 ? "Left" : "Right")} {label.ToLowerInvariant()}: {(lit ? "loose" : "left as it is")}");
                 }
+                ImGui.PopStyleVar(2);
             }
             return result;
         }

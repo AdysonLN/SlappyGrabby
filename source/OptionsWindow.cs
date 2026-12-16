@@ -543,6 +543,8 @@ public sealed partial class Plugin {
             }
             if(DpsSection(11, "Dangling limbs###dpsdangle", false)) {
                 ImGui.Indent();
+                changed |= ImGui.Checkbox("Perma Dangle##dpspermadangle", ref config.PermaDangle);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your loose limbs stay on: STOP ALL and /slappy stop leave them be.");
                 changed |= plugin.DrawDangleParts(110f);
                 ImGui.Unindent();
             }
