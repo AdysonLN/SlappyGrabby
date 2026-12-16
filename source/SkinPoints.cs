@@ -1253,8 +1253,14 @@ public sealed partial class Plugin {
             if(!any) continue;
             pickPointsSeen += pickScratch.Count;
             using var onScreen = Time("pick: on screen");
+            // (your own arm and hand that's reaching or resting somewhere: not there to the mouse - what's under it is, so
+            // the same hand can be put again where it already lies, and never takes itself)
+            var ownBody = who == pickSelf;
+            var busyLeft = ownBody && hands[0] is { Releasing: false };
+            var busyRight = ownBody && hands[1] is { Releasing: false };
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, _, partKind) = pickScratch[i];
+                if((busyLeft || busyRight) && pickWhich[i] is { } own && ArmOrHandSide(own.PartBone) is var limb and >= 0 && (limb == 0 ? busyLeft : busyRight)) continue;
                 // (put on the screen once: near the mouse or not at all)
                 var world = at + Vector3.Transform(model * scale, turn);
                 if(!GameGui.WorldToScreen(world, out var screen)) continue;

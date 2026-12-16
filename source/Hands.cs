@@ -312,7 +312,7 @@ public sealed partial class Plugin {
         // you pressed is the hand, always: that hand's own arm, nothing's grabbed (the other hand never takes it instead)
         if(pick.Count == 1 && pick[0].Zone == ZoneDef.SkinZone && pick[0].Actor == self.Address && clicked >= 0 &&
             skins.TryGetValue(self.Address, out var ownSkin) && ownSkin.Done && clicked < ownSkin.Vertices.Count &&
-            ArmSide(ownSkin.Vertices[clicked].PartBone) is var armSide and >= 0) {
+            ArmOrHandSide(ownSkin.Vertices[clicked].PartBone) is var armSide and >= 0) {
             if(onlySide is { } pressed) { if(pressed == armSide) return false; }
             else sides[0] = 1 - armSide;
         }
@@ -1174,6 +1174,21 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which arm a bone belongs to (0 left, 1 right; -1 not an arm): the upper arm, forearm and their helpers.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> limbSides = new();
+
+    /// <summary>An arm's bone or its hand's or fingers': which side's (0 left, 1 right) - neither: -1.</summary>
+    internal static int ArmOrHandSide(string bone) {
+        if(limbSides.TryGetValue(bone, out var known)) return known;
+        var side = ArmSide(bone);
+        if(side < 0 && (bone.StartsWith("j_te_", StringComparison.Ordinal) || bone.StartsWith("n_hte_", StringComparison.Ordinal) || bone.StartsWith("j_hito_", StringComparison.Ordinal) ||
+                        bone.StartsWith("j_naka_", StringComparison.Ordinal) || bone.StartsWith("j_kusu_", StringComparison.Ordinal) || bone.StartsWith("j_ko_", StringComparison.Ordinal) ||
+                        bone.StartsWith("j_oya_", StringComparison.Ordinal) || bone.StartsWith("iv_hito_", StringComparison.Ordinal) || bone.StartsWith("iv_naka_", StringComparison.Ordinal) ||
+                        bone.StartsWith("iv_kusu_", StringComparison.Ordinal) || bone.StartsWith("iv_ko_", StringComparison.Ordinal) || bone.StartsWith("iv_oya_", StringComparison.Ordinal)))
+            side = bone.EndsWith("_l", StringComparison.Ordinal) ? 0 : bone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
+        if(limbSides.Count < 2048) limbSides[bone] = side;
+        return side;
+    }
+
     internal static int ArmSide(string bone) {
         if(!(bone.StartsWith("j_ude_", StringComparison.Ordinal) || bone.StartsWith("n_hte_", StringComparison.Ordinal) ||
              bone.StartsWith("n_hhiji_", StringComparison.Ordinal) || bone.StartsWith("n_hkata_", StringComparison.Ordinal) ||
