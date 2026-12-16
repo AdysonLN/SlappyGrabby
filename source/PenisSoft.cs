@@ -431,8 +431,10 @@ public sealed partial class Plugin {
             s.BendWas[k] = k == 0 ? s.Bend[0] : Quaternion.Normalize(s.Bend[k] * s.BendWas[k - 1]);
             s.Bend[k] = Quaternion.Normalize(Quaternion.Slerp(s.Bend[k], Quaternion.Identity, back));
         }
+        var logging = bendLog != null && bendLog.Length < 2_000_000;
+        int logPasses = 0, logFirst = -1, logLast = -1, logClamps = 0; float logFirstDeep = 0f, logLeft = 0f;
         if(bodies) {
-            for(var pass = 0; pass < 12; pass++) {
+            for(var pass = 0; pass < (logging ? 13 : 12); pass++) {
                 // (the worst of it this pass: the joint furthest into a body)
                 var worst = -1; var deep = 1e-5f; Vector3 worstAt = default, worstEnd = default, worstOut = default;
                 var at = swingPosed[0];
@@ -453,7 +455,10 @@ public sealed partial class Plugin {
                     }
                     at = end;
                 }
-                if(worst < 0) break;
+                if(pass == 0) { logFirst = worst; logFirstDeep = worst < 0 ? 0f : deep; }
+                logLeft = worst < 0 ? 0f : deep;
+                if(worst < 0 || pass >= 12) break;
+                logPasses++; logLast = worst;
                 // (its base gives its share - the whole shaft turned about it; the joint before where it's touched the rest)
                 Vector3 fromBase = worstEnd - swingPosed[0], toBase = worstOut - swingPosed[0];
                 if(fromBase.LengthSquared() > 1e-8f && toBase.LengthSquared() > 1e-8f) {
@@ -472,7 +477,7 @@ public sealed partial class Plugin {
             for(var k = 0; k < 5; k++) {
                 var most = k == 0 ? 2.1f : jointMost;
                 var bent = 2f * MathF.Acos(Math.Clamp(MathF.Abs(s.Bend[k].W), 0f, 1f));
-                if(bent > most) s.Bend[k] = Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, s.Bend[k], most / bent));
+                if(bent > most) { s.Bend[k] = Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, s.Bend[k], most / bent)); logClamps++; }
                 if(!float.IsFinite(s.Bend[k].W) || !float.IsFinite(s.Bend[k].X)) s.Bend[k] = Quaternion.Identity;
             }
         }
@@ -530,6 +535,7 @@ public sealed partial class Plugin {
             s.Spin[k] = spin;
             swingAt[k + 1] = swingAt[k] + d * length;
         }
+        if(logging) BendLogLine(actor, dt, eased, physics, ownObstacles, rootAt, s, logPasses, logFirst, logFirstDeep, logLast, logLeft, logClamps);
         // (the bones turned, base first, so each points at where the next one's swung to)
         for(var k = 0; k < 5; k++) {
             if(!Read(pose, swingBones[k], out var from, out _) || !Read(pose, swingBones[k + 1], out var next, out _)) break;

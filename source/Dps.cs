@@ -228,6 +228,10 @@ public sealed partial class Plugin {
         }
         if(parts.Length == 1 && DpsWord(first) is var spot and >= 0) { DpsCommand(spot, false); return true; }   // (the spot alone: top)
         if(arg.Equals("dps stop", StringComparison.OrdinalIgnoreCase)) { DpsStopAll(); return true; }
+        if(first == "bend" && parts.Length >= 2 && parts[1].Equals("log", StringComparison.OrdinalIgnoreCase)) {
+            BendLogStart(parts.Length >= 3 && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var bendSeconds) ? bendSeconds : 3f);
+            return true;
+        }
         if(first == "dps" && parts.Length >= 2 && parts[1].Equals("log", StringComparison.OrdinalIgnoreCase)) {
             DpsLogStart(parts.Length >= 3 && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds) ? seconds : 3f);
             return true;
@@ -503,6 +507,7 @@ public sealed partial class Plugin {
         DpsWindowFollow(self.Address);
         foreach(var (shaft, _, _, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); }
         DpsLogTick();
+        BendLogTick();
         if(dpsLeft.Count > 0) foreach(var key in dpsLeft.Keys.ToArray()) if(!active.Any(a => a.Item1 == key)) { dpsLeft.Remove(key); dpsAfter.Remove(key); }
         if(dpsWeight.Count > 0) foreach(var key in dpsWeight.Keys.ToArray()) if(!active.Any(a => a.Item1 == key)) dpsWeight.Remove(key);
         // (whoever stopped asking: their "once" is used up)

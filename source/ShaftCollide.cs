@@ -338,3 +338,62 @@ public sealed partial class Plugin {
         }
     }
 }
+
+public sealed partial class Plugin {
+    // ---------------------------------------------------------------- a recording (/slappy bend log): off unless asked for
+
+    private System.Text.StringBuilder? bendLog;
+    private long bendLogUntil;
+
+    /// <summary>(/slappy bend log [seconds]) What a shaft's bend off bodies does, frame by frame, for a few seconds: into a
+    /// file and onto the clipboard.</summary>
+    private void BendLogStart(float seconds) {
+        if(bendLog != null) { Say("[Slappy & Grabby] Bend: already recording."); return; }
+        seconds = float.IsFinite(seconds) ? Math.Clamp(seconds, 0.5f, 10f) : 3f;
+        var log = new System.Text.StringBuilder();
+        log.Append("bend log ").Append(typeof(Plugin).Assembly.GetName().Version).Append(" - f frame, who, dt, soft, phys | own/others: what it's kept off (its own, other bodies) | pass: how many it took, first joint in + how deep (m), last joint put out, still in after (m), joints at their limit | base, root | bend: each joint's, degrees | axis: the base's | tip: as bent, as left | near: the body ball nearest its tip (which, how far from its skin, where, across)\n");
+        bendLogUntil = Environment.TickCount64 + (long)(seconds * 1000);
+        bendLog = log;
+        Say($"[Slappy & Grabby] Bend: recording for {seconds:0.#} s...");
+    }
+
+    private void BendLogTick() {
+        if(bendLog == null || Environment.TickCount64 < bendLogUntil) return;
+        var text = bendLog.ToString();
+        bendLog = null;
+        try {
+            var path = System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "bend_log.txt");
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+            System.IO.File.WriteAllText(path, text);
+            Say($"[Slappy & Grabby] Bend: recorded ({text.Length / 1024} KB) - in {path}");
+        } catch(Exception ex) { Say($"[Slappy & Grabby] Bend: the recording couldn't be saved - {ex.Message}"); }
+    }
+
+    /// <summary>(Render) One shaft's frame into the recording.</summary>
+    private void BendLogLine(nint actor, float dt, float eased, bool physics, int own, Vector3 rootAt, SoftState s, int passes, int first, float firstDeep, int last, float left, int clamps) {
+        var log = bendLog;
+        if(log == null) return;
+        var others = softObstacles.Count - own;
+        // (as bent: its joints from the bends alone - before the swing)
+        var bentTip = swingPosed[0];
+        for(var k = 0; k < 5; k++) bentTip += Vector3.Transform(swingPosed[k + 1] - swingPosed[k], s.BendNow[k]);
+        log.Append("f=").Append(renderFrame).Append(" who=").Append(((long)actor & 0xFFFF).ToString("X4")).Append(" dt=").Append(LogN(dt)).Append(" soft=").Append(LogN(eased)).Append(" phys=").Append(physics ? 1 : 0)
+           .Append(" | own=").Append(own).Append(" others=").Append(others)
+           .Append(" | pass=").Append(passes).Append(" first=").Append(first).Append('/').Append(LogN(firstDeep)).Append(" last=").Append(last).Append(" left=").Append(LogN(left)).Append(" lim=").Append(clamps)
+           .Append(" | base=").Append(LogV(swingPosed[0])).Append(" root=").Append(LogV(rootAt)).Append(" | bend=[");
+        for(var k = 0; k < 5; k++) log.Append(k > 0 ? "," : string.Empty).Append(LogN(2f * MathF.Acos(Math.Clamp(MathF.Abs(s.Bend[k].W), 0f, 1f)) * 180f / MathF.PI));
+        var axis = new Vector3(s.Bend[0].X, s.Bend[0].Y, s.Bend[0].Z);
+        log.Append("] axis=").Append(LogV(axis.LengthSquared() > 1e-10f ? Vector3.Normalize(axis) * MathF.Sign(s.Bend[0].W == 0f ? 1f : s.Bend[0].W) : Vector3.Zero))
+           .Append(" | tip=").Append(LogV(bentTip)).Append(' ').Append(LogV(swingAt[5]));
+        int nearest = -1; var nearestBy = float.MaxValue;
+        for(var o = own; o < softObstacles.Count; o++) {
+            var (a, b, r, r2) = softObstacles[o];
+            var ab = b - a;
+            var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(swingAt[5] - a, ab) / ab.LengthSquared(), 0f, 1f);
+            var by = (swingAt[5] - (a + ab * t)).Length() - (r + (r2 - r) * t);
+            if(by < nearestBy) { nearestBy = by; nearest = o; }
+        }
+        if(nearest >= 0) log.Append(" | near=").Append(nearest - own).Append(' ').Append(LogN(nearestBy)).Append(' ').Append(LogV(softObstacles[nearest].Item1)).Append(' ').Append(LogN(softObstacles[nearest].Item3));
+        log.Append('\n');
+    }
+}
