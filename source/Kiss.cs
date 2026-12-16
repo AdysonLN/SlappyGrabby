@@ -156,7 +156,7 @@ public sealed partial class Plugin {
         if(!Allowed(obj) || DrawnLalafell(obj.Address)) return false;
         // (said no to your kiss: nothing of theirs to kiss at all, for a while)
         if(RemoteFor(obj.Address) is { } said && kissNoFrom.TryGetValue(said.Uid, out var noTill) && noTill > DateTime.UtcNow) return false;
-        if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && !IsPair(obj.Address) && !StrangersTest && obj.Address != testClone) return false;
+        if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && !IsPair(obj.Address) && !StrangersTest && !LocalOne(obj.Address)) return false;
         return Vector3.Distance(self.Position, obj.Position) <= KissWithin;
     }
 

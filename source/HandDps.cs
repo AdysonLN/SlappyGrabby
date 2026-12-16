@@ -22,7 +22,8 @@ public sealed partial class Plugin {
     /// <summary>The hands that hold for this one: yours; in GPose, another actor's kept set (GPose.cs).</summary>
     private HandHold?[]? HandSetOf(nint on, nint me) {
         if(on == me) return hands;
-        if(!Client.IsGPosing) return null;
+        // (GPose's actors - or, out of it, an actor of your own: no game of its own to hold for it)
+        if(!Client.IsGPosing && !LocalOne(on)) return null;
         if(!gposeHands.TryGetValue(on, out var set)) gposeHands[on] = set = new HandHold?[2];
         return set;
     }
@@ -233,7 +234,7 @@ public sealed partial class Plugin {
         var wantedAnal = new HashSet<(nint On, int Side)>();   // (those on the butthole: fingering it, whatever's in front)
         if(me != 0 && config.Enabled && PenisZone >= 0)
             foreach(var (from, on, which, _) in dpsNow) {
-                if(!DpsHand(which) || on == 0 || (on != me && !Client.IsGPosing)) continue;
+                if(!DpsHand(which) || on == 0 || (on != me && !Client.IsGPosing && !LocalOne(on))) continue;
                 if(!wanted.TryGetValue(on, out var both)) wanted[on] = both = new nint[2];
                 both[which == DpsLeftHand ? 0 : 1] = from;
                 if(DpsAnal(from, on, which)) wantedAnal.Add((on, which == DpsLeftHand ? 0 : 1));
@@ -416,7 +417,7 @@ public sealed partial class Plugin {
             var side = which == DpsLeftHand ? 0 : 1;
             HandHold? hold = null;
             if(on == me) hold = hands[side];
-            else if(Client.IsGPosing && gposeHands.TryGetValue(on, out var gposeSet)) hold = gposeSet[side];
+            else if((Client.IsGPosing || LocalOne(on)) && gposeHands.TryGetValue(on, out var gposeSet)) hold = gposeSet[side];
             else if(RemoteFor(on) is { } remote) {
                 // (that side's hand - both can be on the one: each its own)
                 if(remote.Hands[side] is { Releasing: false } sided && sided.Actor == from && sided.Zone == PenisZone) hold = sided;

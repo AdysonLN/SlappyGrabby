@@ -124,10 +124,10 @@ public sealed partial class Plugin {
         if(!posing) {
             if(gposeProfilesWas) { CleanUpCum(); gposeFilled.Clear(); fillDrips.Clear(); }   // (out of GPose: the fluid there gone - it's not where it was)
             // (an actor of your own out here keeps its own settings while it's there - Actors.cs; GPose's go with GPose)
-            if(gposeProfilesWas || (testClone == 0 && !gposeSettings.IsEmpty)) { gposeSettings.Clear(); gposeStyles.Clear(); gposeEditing = 0; }
+            if(gposeProfilesWas || (!SceneMode && !gposeSettings.IsEmpty)) { gposeSettings.Clear(); gposeStyles.Clear(); gposeEditing = 0; }
             else if(!gposeSettings.IsEmpty)
-                foreach(var gone in gposeSettings.Keys.Where(a => a != testClone || !ObjectAlive(a)).ToList()) { gposeSettings.TryRemove(gone, out _); gposeStyles.TryRemove(gone, out _); }
-            if(gposeEditing != 0 && gposeEditing != testClone) gposeEditing = 0;
+                foreach(var gone in gposeSettings.Keys.Where(a => !IsActor(a) || !ObjectAlive(a)).ToList()) { gposeSettings.TryRemove(gone, out _); gposeStyles.TryRemove(gone, out _); }
+            if(gposeEditing != 0 && !IsActor(gposeEditing)) gposeEditing = 0;
             // (out of GPose: yours as they were before it)
             if(gposeMineBefore != null) { GposeMineRestore(mainConfig); gposeMineBefore = null; Save(); }
             gposeProfilesWas = false;
@@ -206,7 +206,7 @@ public sealed partial class Plugin {
             ImGui.EndCombo();
         }
         if(ImGui.IsItemHovered()) ImGui.SetTooltip(Client.IsGPosing ? "GPose only: yours and each actor's DPS settings - changes here are put back when GPose ends.\nSave them with the preset bar while they're picked."
-            : "Whose DPS settings these are: yours, or your actor's own.\nThe actor's aren't kept - save them with the preset bar while it's picked.");
+            : "Whose DPS settings these are: yours, or an actor's own.\nAn actor's aren't kept - save them with the preset bar while it's picked.");
         if(gposeEditing != 0 && gposeSettings.ContainsKey(gposeEditing)) {
             ImGui.SameLine();
             if(ImGui.Button("Same as mine##gposereset")) { gposeSettings[gposeEditing] = CopyOfMySettings(); RebuildStyle(gposeEditing); }

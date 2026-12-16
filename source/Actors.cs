@@ -1,35 +1,29 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.ImGuiFileDialog;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using CharacterStruct = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
-// An actor of your own (the DPS window's pink tab): a character beside you, on your screen only - a clone of you, or a
+// Actors of your own (the DPS window's pink tab): characters beside you, on your screen only - each a clone of you, or a
 // look somebody saved to an MCDF file (its mods through a Penumbra collection of its own, its outfit and body through
-// Glamourer, its sizes through Customize+). It's the copy (TestClone.cs), so everything that takes a copy takes it:
-// grabbed, held by the hand, leashed, carried - walked along with you then - and a DPS. It can be put into your
-// animation (Copy Anim), and moved a little from where it stands (Clone Offset - gone again once it's led anywhere).
+// Glamourer, its sizes through Customize+). Several at once. Each is one of our own client characters, as the test copy
+// is - so everything that takes a copy takes them: grabbed, held by the hand, leashed, carried - walked along with you
+// then, and left where you let go - and a DPS: with you (Give / Receive on one targeted), or between any of you (the
+// panel's Scene: who gives, who receives, where - as GPose's list). Each can have DPS settings and holes of its own
+// (picked above the presets), be put into your animation (Copy Anim), have you targeted (its head follows you), and be
+// moved a little from where it stands (Clone Offset - gone again once it's led anywhere).
 public sealed partial class Plugin {
-    /// <summary>Actors about (or GPose): each can have DPS settings of its own - picked above the presets, kept only while
-    /// it's there (save them as a preset) - as GPose's actors do.</summary>
-    internal bool SceneMode => Client.IsGPosing || testClone != 0;
-
-    /// <summary>What an actor of yours is called in the lists.</summary>
-    internal string ActorLabel => actorLook is { } look ? (look.Read?.Description is { Length: > 0 and <= 40 } about ? about : Path.GetFileNameWithoutExtension(look.File)) : "Clone of you";
-
-    internal bool actorDrawerOpen;
-    internal bool actorTargetsYou;   // (the actor has you targeted: its head and eyes on you, as anyone's on their target)
-    internal float actorDrawerShown;
-    private readonly FileDialogManager actorFiles = new();
-
     // (a look from a file: read in the background, then put on - Penumbra first, then, once it's drawn, the rest)
     private sealed class ActorLook {
         public string File = string.Empty, Folder = string.Empty;
@@ -37,45 +31,133 @@ public sealed partial class Plugin {
         public McdfLook? Read;
         public Guid Collection;
         public Guid Sizes;         // (its Customize+ profile, as put on it - taken off with it)
-        public bool Named;         // (it has a name of its own: the other plugins take it for itself, not for you)
         public int Stage;          // (1 being read - not drawn yet; 2 its mods on, waiting to be drawn; 3 all on)
         public double Since;
     }
-    private ActorLook? actorLook;
-    private const string ActorModTag = "SlappyActor";
 
-    /// <summary>The actor's busy with you - hand in hand, on your leash, carried, or being walked along: where it is is
-    /// yours then, not its offset's.</summary>
-    private bool ActorLed() {
-        if(testClone == 0) return false;
-        if(IHoldHandOf(testClone) || MyLeashOn(testClone) || led.ContainsKey(LedKey(testClone))) return true;
-        foreach(var c in carries) if(c.On && c.Target == testClone) return true;
+    private sealed class ActorOne {
+        public nint Address;
+        public ushort Index = ushort.MaxValue;
+        public bool Drawn, Failed;
+        public string Name = string.Empty;    // (a name of its own - a look from a file; none: a clone of you, yours to the other plugins)
+        public string Label = string.Empty;   // (what it's called in the lists)
+        public string Note = string.Empty;
+        public Vector3 Offset;                // (moved: cm - its left, up, forward, as it faces)
+        public float Turn;                    // (turned: degrees)
+        public ushort Anim;                   // (the animation it's locked into - 0: its own)
+        public bool TargetsYou;
+        public ActorLook? Look;
+    }
+
+    private const int ActorsMost = 6;
+    // (each with a look of its own needs a name of its own: who it is to Penumbra, Glamourer and Customize+)
+    private static readonly string[] ActorNames = { "Slappy Actor", "Slappy Doll", "Slappy Muse", "Slappy Mate", "Slappy Friend", "Slappy Guest" };
+    private const string ActorModTag = "SlappyActor";
+    private readonly List<ActorOne> actors = new();                       // (the UI's)
+    private volatile nint[] actorAddresses = Array.Empty<nint>();         // (...who they are, for anything on any thread)
+    private volatile ActorOne[] actorsShown = Array.Empty<ActorOne>();    // (...and for the bone update: their offsets)
+    private readonly FileDialogManager actorFiles = new();
+    internal bool actorDrawerOpen;
+    internal float actorDrawerShown;
+    private string actorSaid = string.Empty;   // (the last thing to say about spawning one, when there's none to say it on)
+
+    internal bool IsActor(nint who) {
+        if(who == 0) return false;
+        foreach(var a in actorAddresses) if(a == who) return true;
         return false;
     }
 
+    /// <summary>One of our own client characters standing in for a person: an actor - or the test copy.</summary>
+    internal bool LocalOne(nint who) => who != 0 && (who == testClone || IsActor(who));
+
+    /// <summary>Actors about (or GPose): each can have DPS settings of its own - picked above the presets, kept only while
+    /// it's there (save them as a preset) - and who's in whom is picked by hand (the Scene), as GPose's actors are.</summary>
+    internal bool SceneMode => Client.IsGPosing || actorAddresses.Length > 0;
+
+    private ActorOne? ActorOfMine(nint who) { foreach(var a in actors) if(a.Address == who) return a; return null; }
+
+    /// <summary>The actor targeted - none targeted and only one about: that one.</summary>
+    private ActorOne? ActorPicked() => Targets.Target is { } target && ActorOfMine(target.Address) is { } aimed ? aimed : actors.Count == 1 ? actors[0] : null;
+
+    private void ActorsChanged() {
+        // (the same name twice in the lists: numbered)
+        var seen = new Dictionary<string, int>();
+        foreach(var a in actors) {
+            var name = a.Look is { } look ? (look.Read?.Description is { Length: > 0 and <= 28 } about ? about : Path.GetFileNameWithoutExtension(look.File)) : "Clone of you";
+            if(name.Length > 28) name = name[..28];
+            seen[name] = seen.TryGetValue(name, out var n) ? n + 1 : 1;
+            a.Label = seen[name] > 1 ? $"{name} ({seen[name]})" : name;
+        }
+        actorAddresses = actors.Select(a => a.Address).ToArray();
+        actorsShown = actors.ToArray();
+    }
+
+    /// <summary>The actor's busy with you - hand in hand, on your leash, carried, or being walked along: where it is is
+    /// yours then, not its offset's.</summary>
+    private bool ActorLed(nint who) {
+        if(who == 0) return false;
+        if(IHoldHandOf(who) || MyLeashOn(who) || led.ContainsKey(LedKey(who))) return true;
+        foreach(var c in carries) if(c.On && c.Target == who) return true;
+        return false;
+    }
+
+    /// <summary>A new actor: one of our own client characters, made from you - a clone of you (yours to the other plugins:
+    /// your mods, your outfit, your sizes) or, for a look of its own, nobody's: named, and no longer a copy of anyone.</summary>
+    private unsafe ActorOne? ActorSpawn(bool ownLook) {
+        if(Objects.LocalPlayer is not { } self) { actorSaid = "No character."; return null; }
+        if(actors.Count >= ActorsMost) { actorSaid = $"{ActorsMost} actors at most."; return null; }
+        if(Client.IsGPosing) { actorSaid = "Not in GPose."; return null; }
+        var com = ClientObjectManager.Instance();
+        if(com == null) { actorSaid = "The game has no room for one right now."; return null; }
+        var index = com->CreateBattleCharacter();
+        if(index == 0xFFFFFFFF) { actorSaid = "No free slot for an actor."; return null; }
+        cloneIndices.Add((ushort)index);   // (taken away with every other copy of ours, whatever happens)
+        var clone = com->GetObjectByIndex((ushort)index);
+        if(clone == null) { DeleteCloneIndex((ushort)index); actorSaid = "The game made no character."; return null; }
+        var source = (CharacterStruct*)self.Address;
+        var made = (CharacterStruct*)clone;
+        var copy = (GameObjectStruct*)clone;
+        made->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position);
+        var actor = new ActorOne { Address = (nint)clone, Index = (ushort)index };
+        if(ownLook) {
+            // (copied once more, from itself: whoever keeps track of whose copy a character is - Penumbra, Glamourer,
+            // Customize+ each do - has it down as nobody's now. Still a copy of you, what's put on it lands on you)
+            made->CharacterSetup.CopyFromCharacter(made, CharacterSetupContainer.CopyFlags.None);
+            Unparent(copy->ObjectIndex);
+            var name = ActorNames.FirstOrDefault(n => actors.All(a => a.Name != n)) ?? string.Empty;
+            if(name.Length > 0 && NameActor(actor.Address, name)) actor.Name = name;
+        } else LinkCopy(copy->ObjectIndex, ((GameObjectStruct*)self.Address)->ObjectIndex);   // (your mods on it too)
+        ApplyLook(made, LookOf(source));
+        // (in front of you, facing you - each new one a step further to a side)
+        var turn = self.Rotation;
+        var forward = new Vector3(MathF.Sin(turn), 0, MathF.Cos(turn));
+        var left = new Vector3(forward.Z, 0, -forward.X);
+        var aside = (actors.Count % 2 == 0 ? 1f : -1f) * ((actors.Count + 1) / 2) * 0.7f;
+        var at = self.Position + forward * 0.8f + left * aside;
+        copy->SetPosition(at.X, at.Y, at.Z);
+        copy->SetRotation(turn + MathF.PI);
+        actors.Add(actor);
+        ActorsChanged();
+        actorSaid = string.Empty;
+        if(LoggingOn) Log.Warning($"[actor] made: slot {index}, object {copy->ObjectIndex}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
+        return actor;
+    }
+
     internal void SpawnActorClone() {
-        ActorLookDrop();
-        SpawnTestClone();
-        if(testClone != 0) testCloneNote = "A clone of you.";
+        if(ActorSpawn(false) is { } actor) actor.Note = "A clone of you.";
     }
 
-    internal unsafe void SpawnActorFromFile(string path) {
-        ActorLookDrop();
-        if(string.IsNullOrWhiteSpace(path) || !File.Exists(path)) { testCloneNote = "That file isn't there."; return; }
-        SpawnTestClone();
-        if(testClone == 0) return;
-        // (not your mods on it: its own, from the file - and a name of its own: unnamed, the other plugins take it for you,
-        // and what's put on it lands on you)
-        Unparent(((GameObjectStruct*)testClone)->ObjectIndex);
-        var named = NameActor(testClone, ActorName);
+    internal void SpawnActorFromFile(string path) {
+        if(string.IsNullOrWhiteSpace(path) || !File.Exists(path)) { actorSaid = "That file isn't there."; return; }
+        if(ActorSpawn(true) is not { } actor) return;
         var folder = Path.Combine(Path.GetTempPath(), "GrabbySlappy", "actor_" + Guid.NewGuid().ToString("N"));
-        var look = new ActorLook { File = path, Folder = folder, Stage = 1, Since = clock.Elapsed.TotalSeconds, Named = named };
-        look.Reading = Task.Run(() => { McdfReader.SweepOld(Path.GetDirectoryName(folder)!, folder); return McdfReader.Load(path, folder); });
-        actorLook = look;
-        testCloneNote = "Reading the file...";
+        var keep = actors.Where(a => a.Look != null).Select(a => a.Look!.Folder).Append(folder).ToArray();
+        var look = new ActorLook { File = path, Folder = folder, Stage = 1, Since = clock.Elapsed.TotalSeconds };
+        look.Reading = Task.Run(() => { McdfReader.SweepOld(Path.GetDirectoryName(folder)!, keep); return McdfReader.Load(path, folder); });
+        actor.Look = look;
+        actor.Note = "Reading the file...";
+        ActorsChanged();
     }
-
-    private const string ActorName = "Slappy Actor";
 
     /// <summary>A name of its own (and your home world) on an actor of ours: who it is to Penumbra, Glamourer and
     /// Customize+. False: it couldn't be given one - or it would be yours.</summary>
@@ -92,10 +174,10 @@ public sealed partial class Plugin {
         } catch(Exception ex) { Log.Warning($"[actor] no name for it: {ex.Message}"); return false; }
     }
 
-    /// <summary>The look from a file taken off again: its collection gone from Penumbra, its files deleted.</summary>
-    private void ActorLookDrop() {
-        if(actorLook is not { } look) return;
-        actorLook = null;
+    /// <summary>An actor's look from a file taken off again: its sizes and collection gone, its files deleted.</summary>
+    private void ActorLookDrop(ActorOne actor) {
+        if(actor.Look is not { } look) return;
+        actor.Look = null;
         if(look.Sizes != Guid.Empty)
             try { Interface.GetIpcSubscriber<Guid, int>("CustomizePlus.Profile.DeleteTemporaryProfileByUniqueId").InvokeFunc(look.Sizes); } catch(Exception) { }
         if(look.Collection != Guid.Empty)
@@ -108,44 +190,129 @@ public sealed partial class Plugin {
         });
     }
 
-    /// <summary>(Every frame, before the copy's drawn) a look from a file on its way: read - its mods given to Penumbra for
-    /// this actor alone - then, drawn, what it wears and its body through Glamourer, its sizes through Customize+.
+    internal void ActorRemove(nint who) {
+        if(ActorOfMine(who) is not { } actor) return;
+        ActorLookDrop(actor);
+        actors.Remove(actor);
+        ActorsChanged();
+        if(actor.Index != ushort.MaxValue) DeleteCloneIndex(actor.Index);
+    }
+
+    /// <summary>(The plugin going) every actor gone, and what their looks took with them.</summary>
+    private void ActorsRemoveAll() {
+        foreach(var actor in actors.ToArray()) { ActorLookDrop(actor); if(actor.Index != ushort.MaxValue) DeleteCloneIndex(actor.Index); }
+        actors.Clear();
+        ActorsChanged();
+    }
+
+    /// <summary>(Every frame, UI) each actor: gone (a zone change, the game cleared it) - forgotten; its look from a file on
+    /// its way; drawn once it's ready; you targeted or not; its offset gone while it's led; kept in its locked animation.</summary>
+    private unsafe void UpdateActors() {
+        if(actors.Count == 0) return;
+        var com = ClientObjectManager.Instance();
+        var changed = false;
+        for(var i = actors.Count - 1; i >= 0; i--) {
+            var a = actors[i];
+            if(com == null || (nint)com->GetObjectByIndex(a.Index) != a.Address) { ActorLookDrop(a); actors.RemoveAt(i); changed = true; continue; }
+            var waits = UpdateActorLook(a);
+            if(a.Failed) { actorSaid = a.Note; ActorLookDrop(a); actors.RemoveAt(i); DeleteCloneIndex(a.Index); changed = true; continue; }
+            var obj = (GameObjectStruct*)a.Address;
+            var chara = (CharacterStruct*)a.Address;
+            if(!a.Drawn && !waits) { obj->EnableDraw(); a.Drawn = true; }
+            // (it has you targeted, or not: its head turns to its target by itself)
+            if(Objects.LocalPlayer is { } self) {
+                var wanted = a.TargetsYou ? self.GameObjectId : 0xE0000000UL;
+                if((ulong)chara->TargetId != wanted) chara->TargetId = wanted;
+            }
+            // (hand in hand, leashed, carried: where it is is yours - its own offset gone)
+            var walked = led.ContainsKey(LedKey(a.Address));
+            if((a.Offset != Vector3.Zero || a.Turn != 0f) && ActorLed(a.Address)) { a.Offset = Vector3.Zero; a.Turn = 0f; }
+            // (locked into an animation: kept in it - but walked along, its walk)
+            if(a.Anim != 0 && !walked) {
+                if(chara->Timeline.BaseOverride != a.Anim) chara->Timeline.BaseOverride = a.Anim;
+                if(chara->Timeline.TimelineSequencer.GetSlotTimeline(0) != a.Anim) chara->Timeline.TimelineSequencer.PlayTimeline(a.Anim);
+            }
+        }
+        if(changed) ActorsChanged();
+    }
+
+    /// <summary>The actor locked into the animation you're in now - it stays in it whatever you do after, till it's let go.</summary>
+    private unsafe void ActorCopyAnim(ActorOne actor) {
+        if(Objects.LocalPlayer is not { } self) return;
+        var mine = ((CharacterStruct*)self.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
+        if(mine == 0) { actor.Note = "No animation of yours to copy."; return; }
+        var chara = (CharacterStruct*)actor.Address;
+        actor.Anim = mine;
+        chara->Timeline.BaseOverride = mine;
+        chara->Timeline.TimelineSequencer.PlayTimeline(mine);
+    }
+
+    private unsafe void ActorFreeAnim(ActorOne actor) {
+        actor.Anim = 0;
+        ((CharacterStruct*)actor.Address)->Timeline.BaseOverride = 0;
+    }
+
+    /// <summary>(The bone update, first) each actor moved off where it stands by its offset: its whole model, round its feet.</summary>
+    private unsafe void LayActors() {
+        var shown = actorsShown;
+        if(shown.Length == 0) return;
+        foreach(var a in shown) {
+            if(!a.Drawn || (a.Offset == Vector3.Zero && a.Turn == 0f) || !IsActor(a.Address)) continue;
+            var copy = (GameObjectStruct*)a.Address;
+            var draw = copy->DrawObject;
+            if(draw == null) continue;
+            var pose = Pose(a.Address, out var skeleton);
+            if(pose == null || skeleton == null) continue;
+            var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, copy->Rotation);
+            var turn = Quaternion.Normalize(yaw * Quaternion.CreateFromAxisAngle(Vector3.UnitY, a.Turn * MathF.PI / 180f));
+            var at = (Vector3)copy->Position + Vector3.Transform(a.Offset / 100f, yaw);
+            if(!float.IsFinite(at.X + at.Y + at.Z) || !float.IsFinite(turn.W)) continue;
+            draw->Object.Position = at;
+            draw->Object.Rotation = turn;
+            skeleton->Transform.Position = at;
+            skeleton->Transform.Rotation = turn;
+        }
+    }
+
+    /// <summary>(Every frame, before an actor's drawn) its look from a file on its way: read - its mods given to Penumbra
+    /// for this actor alone - then, drawn, what it wears and its body through Glamourer, its sizes through Customize+.
     /// True: not to be drawn yet.</summary>
-    private unsafe bool UpdateActorLook() {
-        if(actorLook is not { } look) return false;
-        if(testClone == 0) { ActorLookDrop(); return false; }
+    private unsafe bool UpdateActorLook(ActorOne actor) {
+        if(actor.Look is not { } look) return false;
         var now = clock.Elapsed.TotalSeconds;
-        var index = ((GameObjectStruct*)testClone)->ObjectIndex;
+        var index = ((GameObjectStruct*)actor.Address)->ObjectIndex;
         if(look.Stage == 1) {
             if(look.Reading is not { IsCompleted: true } reading) return true;
             if(reading.IsFaulted || reading.IsCanceled) {
                 var why = reading.Exception?.GetBaseException().Message ?? "it couldn't be read";
                 Log.Warning($"[actor] the look file couldn't be read: {why}");
-                RemoveTestClone();
-                testCloneNote = $"That file couldn't be read: {why}";
+                actor.Note = $"That file couldn't be read: {why}";
+                actor.Failed = true;
                 return false;
             }
             look.Read = reading.Result;
+            ActorsChanged();   // (its description: its name in the lists)
             // (no name of its own: nothing put on it - it'd land on you)
-            if(!look.Named) {
+            if(actor.Name.Length == 0) {
                 Log.Warning("[actor] the actor has no name of its own - the look left off");
                 look.Stage = 3;
-                testCloneNote = "Couldn't set it up for a look of its own - shown as a clone of you.";
+                actor.Note = "Couldn't set it up for a look of its own - shown as you.";
                 return false;
             }
             // (its mods: a collection of its own in Penumbra, this actor's alone)
+            actor.Note = string.Empty;
             try {
-                var (made, collection) = PenumbraFunc<string, string, (int, Guid)>("Penumbra.CreateTemporaryCollection.V6", "GrabbySlappy", "Slappy Actor");
+                var (made, collection) = PenumbraFunc<string, string, (int, Guid)>("Penumbra.CreateTemporaryCollection.V6", "GrabbySlappy", actor.Name);
                 if(made == 0 && collection != Guid.Empty) {
                     look.Collection = collection;
                     var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", ActorModTag, collection, look.Read.Redirects, look.Read.Manipulations, 0);
                     var assigned = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, index, true);
                     if(LoggingOn || added != 0 || assigned != 0) Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {assigned} (0: taken)");
-                    if(added != 0 || assigned != 0) testCloneNote = $"Penumbra didn't take its mods ({added}/{assigned}).";
+                    if(added != 0 || assigned != 0) actor.Note = $"Penumbra didn't take its mods ({added}/{assigned}).";
                 } else Log.Warning($"[actor] Penumbra made no collection for the look ({made})");
             } catch(Exception ex) {
                 Log.Warning($"[actor] Penumbra couldn't take the look's mods: {ex.Message}");
-                testCloneNote = "Penumbra isn't there - shown without the file's mods.";
+                actor.Note = "Penumbra isn't there - shown without the file's mods.";
             }
             look.Stage = 2;
             look.Since = now;
@@ -153,7 +320,7 @@ public sealed partial class Plugin {
         }
         if(look.Stage == 2) {
             // (drawn, and a moment after: what it wears, its body - then its sizes)
-            if(((GameObjectStruct*)testClone)->DrawObject == null || now - look.Since < 0.4) return false;
+            if(((GameObjectStruct*)actor.Address)->DrawObject == null || now - look.Since < 0.4) return false;
             var said = new List<string>();
             if(look.Read is { Glamourer.Length: > 0 } read)
                 try {
@@ -162,11 +329,22 @@ public sealed partial class Plugin {
                     if(LoggingOn || answer != 0) Log.Warning($"[actor] Glamourer answered {answer} to the look (0: taken)");
                     if(answer != 0) said.Add($"Glamourer wouldn't take its look ({answer})");
                 } catch(Exception ex) { said.Add("Glamourer isn't there"); Log.Warning($"[actor] Glamourer: {ex.Message}"); }
-            // (its sizes - a Customize+ profile: left off for now. Put on the actor it landed on you instead, and stayed)
+            if(look.Read is { CustomizePlus.Length: > 0 } sized && Objects.LocalPlayer is { } self)
+                try {
+                    var (code, profile) = Interface.GetIpcSubscriber<ushort, string, (int, Guid?)>("CustomizePlus.Profile.SetTemporaryProfileOnCharacter").InvokeFunc((ushort)index, sized.CustomizePlus);
+                    if(code == 0 && profile is { } put) {
+                        // (taken for you after all, and put on you instead: off again at once - never left on you)
+                        var (_, mine) = Interface.GetIpcSubscriber<ushort, (int, Guid?)>("CustomizePlus.Profile.GetActiveProfileIdOnCharacter").InvokeFunc(((GameObjectStruct*)self.Address)->ObjectIndex);
+                        if(mine == put) {
+                            Interface.GetIpcSubscriber<Guid, int>("CustomizePlus.Profile.DeleteTemporaryProfileByUniqueId").InvokeFunc(put);
+                            said.Add("Customize+ took it for you - its sizes left off");
+                            Log.Warning("[actor] Customize+ put the look's sizes on you, not the actor - taken off again");
+                        } else look.Sizes = put;
+                    } else Log.Warning($"[actor] Customize+ answered {code} to the look's sizes");
+                } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex.Message}"); }
             look.Stage = 3;
-            if(LoggingOn) Log.Warning($"[actor] look on: object {index}, named \"{NameOf(testClone)}\"");
-            if(!testCloneNote.StartsWith("Penumbra", StringComparison.Ordinal))
-                testCloneNote = said.Count > 0 ? string.Join(", ", said) + "." : look.Read?.Description is { Length: > 0 } about ? about : Path.GetFileNameWithoutExtension(look.File);
+            if(LoggingOn) Log.Warning($"[actor] look on: object {index}, named \"{NameOf(actor.Address)}\"");
+            if(said.Count > 0) actor.Note = string.Join(", ", said) + ".";
         }
         return false;
     }
@@ -174,9 +352,13 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the drawer (the DPS window's pink tab)
 
     private const float ActorTabDown = 44f;   // (under the align nudge's own tab)
+    private bool actorOffsetOpen, actorSceneOpen;
+    private nint sceneGiver, sceneReceiver;
+    private int sceneSpot;
+    private static readonly int[] SceneSpots = { 0, 2, 1, DpsTits, DpsLeftHand, DpsRightHand };
 
-    /// <summary>(The DPS window) a second tab under the align nudge's - pink, a white arrow: the actor's drawer.</summary>
-    internal void DrawActorDrawer(Vector2 windowAt, Vector2 windowSize) {
+    /// <summary>(The DPS window) a second tab under the align nudge's - pink, a white arrow: the actors' drawer.</summary>
+    internal unsafe void DrawActorDrawer(Vector2 windowAt, Vector2 windowSize) {
         actorFiles.Draw();
         if(Client.IsGPosing) { actorDrawerShown = 0f; return; }
         var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
@@ -187,10 +369,13 @@ public sealed partial class Plugin {
         var pad = 8f * scale;
         var row = ImGui.GetFrameHeight();
         var gap = style.ItemSpacing.Y;
-        var sliderWidth = 110f * scale;
-        var panel = pad + sliderWidth + style.ItemInnerSpacing.X + ImGui.CalcTextSize("Back / forward").X + pad;
-        var has = testClone != 0;
-        var rows = has ? 6 + (actorOffsetOpen ? 4 : 0) : 2;   // (the title, the buttons, a line or two of what it is, the offset)
+        var sliderWidth = 120f * scale;
+        var panel = pad + 270f * scale + pad;
+        var me = Objects.LocalPlayer?.Address ?? 0;
+        var picked = ActorPicked();
+        var said = picked?.Note is { Length: > 0 } note ? note : actorSaid;
+        // (as tall as what's in it: the title, the spawn row, each actor, what's said, the buttons, the two dropdowns)
+        var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (actors.Count > 0 ? 3 + (actorOffsetOpen ? 4 : 0) + (actorSceneOpen ? 4 + dpsPose.Count : 0) : 0);
         var height = pad + row * rows + gap * (rows - 1) + pad;
         var tab = 16f * scale;
         var tabHeight = 40f * scale;
@@ -215,6 +400,7 @@ public sealed partial class Plugin {
         var at = ImGui.GetWindowPos();
         var rounding = style.WindowRounding;
         var outerCorners = right ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersLeft;
+        var pink = new Vector4(0.86f, 0.36f, 0.63f, 1f);
         if(t > 0.01f) {
             var panelAt = at + new Vector2(right ? tab : 0f, 0f);
             var panelEnd = panelAt + new Vector2(panel * t, MathF.Max(height, tabHeight));
@@ -224,46 +410,63 @@ public sealed partial class Plugin {
             var inner = panel - pad * 2;
             ImGui.SetCursorPos(new Vector2(x, pad));
             ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted("Actor");
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("A character beside you, on your screen only.\nGrab it, hold its hand, leash or carry it - it walks along with you.");
-            if(has) {
-                var removeWidth = ImGui.CalcTextSize("Remove").X + style.FramePadding.X * 2;
-                ImGui.SameLine(x + inner - removeWidth);
-                if(ImGui.Button("Remove##actor")) { ActorLookDrop(); RemoveTestClone(); testCloneNote = string.Empty; }
-            }
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "Actors");
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Characters beside you, on your screen only.\nGrab one, hold its hand, leash or carry it - it walks along with you.");
             // (Spawn actor: not made yet - what it's to be picked first)
             ImGui.SetCursorPosX(x);
-            if(ImGui.Button(has ? "Spawn another##actor" : "Spawn actor##actor", new Vector2(has ? 0 : inner, 0))) ImGui.OpenPopup("##actorpick");
-            if(has && ImGui.IsItemHovered()) ImGui.SetTooltip("This one goes - one actor at a time.");
+            ImGui.BeginDisabled(actors.Count >= ActorsMost);
+            if(ImGui.Button("Spawn actor##actor", new Vector2(inner, 0))) ImGui.OpenPopup("##actorpick");
+            ImGui.EndDisabled();
             if(ImGui.BeginPopup("##actorpick")) {
                 if(ImGui.Selectable("A clone of you")) SpawnActorClone();
                 if(ImGui.Selectable("From an MCDF file..."))
                     actorFiles.OpenFileDialog("Pick an MCDF file", "MCDF{.mcdf}", (ok, path) => { if(ok && !string.IsNullOrEmpty(path)) SpawnActorFromFile(path); });
                 ImGui.EndPopup();
             }
-            if(has) {
-                // (your animation, as you are now - kept till it's let go)
-                ImGui.SameLine();
-                var copying = testCloneAnim != 0;
-                if(ImGui.Button(copying ? "Free Anim##actor" : "Copy Anim##actor")) { if(copying) FreeTestCloneAnim(); else LockTestCloneAnim(); }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(copying ? "Back to its own animation." : "Puts it in the animation you're in now - it stays in it.");
+            // (each one: clicked - targeted; the x: gone)
+            nint gone = 0;
+            var closeWidth = ImGui.CalcTextSize("x").X + style.FramePadding.X * 2;
+            foreach(var a in actors.ToArray()) {
                 ImGui.SetCursorPosX(x);
-                if(ImGui.Button(actorTargetsYou ? "Untarget you##actor" : "Target you##actor")) actorTargetsYou = !actorTargetsYou;
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(actorTargetsYou ? "It stops looking at you." : "It targets you: its head and eyes follow you.");
+                var isPicked = Targets.Target?.Address == a.Address;
+                if(isPicked) ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.6f, 0.85f, 1f));
+                var label = a.Look is { Stage: 1 } ? $"{a.Label} (reading...)" : a.Label;
+                if(ImGui.Selectable($"{label}##actorrow{a.Address}", isPicked, ImGuiSelectableFlags.None, new Vector2(inner - closeWidth - style.ItemSpacing.X, row)))
+                    try { foreach(var obj in Objects) if(obj.Address == a.Address) { Targets.Target = obj; break; } } catch(Exception) { }
+                if(isPicked) ImGui.PopStyleColor();
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click: target it - what's below is for the one targeted.");
+                ImGui.SameLine(x + inner - closeWidth);
+                if(ImGui.Button($"x##actorgone{a.Address}")) gone = a.Address;
+            }
+            if(gone != 0) ActorRemove(gone);
+            if(said.Length > 0) {
                 ImGui.SetCursorPosX(x);
                 ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + inner);
-                ImGui.TextDisabled(actorLook is { Stage: 1 } ? "Reading the file..." : testCloneNote.Length > 0 ? Clip(testCloneNote, inner) : "A clone of you.");
+                ImGui.TextDisabled(Clip(said, inner));
                 ImGui.PopTextWrapPos();
+            }
+            if(actors.Count > 0) {
+                // (the one targeted: your animation, as you are now - kept till it's let go; you targeted - its head on you)
+                ImGui.SetCursorPosX(x);
+                ImGui.BeginDisabled(picked == null);
+                var copying = picked is { Anim: not 0 };
+                if(ImGui.Button(copying ? "Free Anim##actor" : "Copy Anim##actor") && picked != null) { if(copying) ActorFreeAnim(picked); else ActorCopyAnim(picked); }
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "Target an actor first." : copying ? "Back to its own animation." : "Puts it in the animation you're in now - it stays in it.");
+                ImGui.SameLine();
+                var looking = picked is { TargetsYou: true };
+                if(ImGui.Button(looking ? "Untarget you##actor" : "Target you##actor") && picked != null) picked.TargetsYou = !looking;
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "Target an actor first." : looking ? "It stops looking at you." : "It targets you: its head and eyes follow you.");
+                ImGui.EndDisabled();
                 // (moved a little from where it stands - not while it's led: that puts it back)
                 ImGui.SetCursorPosX(x);
-                var ledNow = ActorLed();
                 ImGui.SetNextItemOpen(actorOffsetOpen);
                 actorOffsetOpen = ImGui.TreeNodeEx("Clone Offset##actoroffset", ImGuiTreeNodeFlags.NoTreePushOnOpen);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Moves it from where it stands.\nHeld by the hand, leashed or carried, it goes back to none.");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Moves the one targeted from where it stands.\nHeld by the hand, leashed or carried, it goes back to none.");
                 if(actorOffsetOpen) {
+                    var ledNow = picked == null || ActorLed(picked.Address);
                     ImGui.BeginDisabled(ledNow);
-                    var by = TestCloneOffset;
-                    var turn = TestCloneTurn.Y;
+                    var by = picked?.Offset ?? Vector3.Zero;
+                    var turn = picked?.Turn ?? 0f;
                     void Row(string label, string id, ref float value, float speed, string format) {
                         ImGui.SetCursorPosX(x);
                         ImGui.SetNextItemWidth(sliderWidth);
@@ -274,11 +477,56 @@ public sealed partial class Plugin {
                     Row("Back / forward", "actorz", ref by.Z, 0.1f, "%.1f cm");
                     Row("Left / right", "actorx", ref by.X, 0.1f, "%.1f cm");
                     Row("Turn", "actorturn", ref turn, 0.2f, "%.1f deg");
-                    if(!ledNow) {
-                        TestCloneOffset = Vector3.Clamp(by, new Vector3(-300f), new Vector3(300f));
-                        TestCloneTurn = new Vector3(TestCloneTurn.X, WrapDegrees(turn), TestCloneTurn.Z);
+                    if(!ledNow && picked != null) {
+                        picked.Offset = Vector3.Clamp(by, new Vector3(-300f), new Vector3(300f));
+                        picked.Turn = WrapDegrees(turn);
                     }
                     ImGui.EndDisabled();
+                }
+                // (who's in whom: picked by hand - you and every actor - as GPose's list)
+                ImGui.SetCursorPosX(x);
+                ImGui.SetNextItemOpen(actorSceneOpen);
+                actorSceneOpen = ImGui.TreeNodeEx("Scene##actorscene", ImGuiTreeNodeFlags.NoTreePushOnOpen);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Who gives, who receives, and where - between you and your actors.");
+                if(actorSceneOpen) {
+                    var cast = new List<(nint Address, string Name)>();
+                    if(me != 0) cast.Add((me, "You"));
+                    foreach(var a in actors) cast.Add((a.Address, a.Label));
+                    string CastName(nint who) { foreach(var (address, name) in cast) if(address == who) return name; return "..."; }
+                    if(CastName(sceneGiver) == "...") sceneGiver = me;
+                    if(CastName(sceneReceiver) == "...") sceneReceiver = actors.Count > 0 ? actors[0].Address : 0;
+                    void Pick(string label, ref nint who) {
+                        ImGui.SetCursorPosX(x);
+                        ImGui.SetNextItemWidth(inner - ImGui.CalcTextSize("Receiver").X - style.ItemInnerSpacing.X);
+                        if(!ImGui.BeginCombo(label, CastName(who))) return;
+                        foreach(var (address, name) in cast) if(ImGui.Selectable($"{name}##{label}{address}", address == who)) who = address;
+                        ImGui.EndCombo();
+                    }
+                    Pick("Giver##actorscene", ref sceneGiver);
+                    Pick("Receiver##actorscene", ref sceneReceiver);
+                    ImGui.SetCursorPosX(x);
+                    ImGui.SetNextItemWidth(inner - ImGui.CalcTextSize("Receiver").X - style.ItemInnerSpacing.X);
+                    if(ImGui.BeginCombo("Spot##actorscene", DpsNames[Math.Clamp(sceneSpot, 0, DpsNames.Length - 1)])) {
+                        foreach(var i in SceneSpots) if(ImGui.Selectable(DpsNames[i], i == sceneSpot)) sceneSpot = i;
+                        ImGui.EndCombo();
+                    }
+                    ImGui.SetCursorPosX(x);
+                    var ok = sceneGiver != 0 && sceneReceiver != 0 && (sceneGiver != sceneReceiver || DpsHand(sceneSpot));
+                    ImGui.BeginDisabled(!ok);
+                    if(ImGui.Button("Add##actorscene", new Vector2(70 * scale, 0))) { if(!config.DpsOn) { config.DpsOn = true; Save(); } DpsPoseAdd(sceneGiver, sceneReceiver, sceneSpot); }
+                    ImGui.EndDisabled();
+                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("The giver's goes into the receiver's spot.\nA hand: the receiver's hand on the giver's.");
+                    ImGui.SameLine();
+                    if(ImGui.Button("Clear all##actorscene")) dpsPose.Clear();
+                    var remove = -1;
+                    for(var i = 0; i < dpsPose.Count; i++) {
+                        var (giver, receiver, spot) = dpsPose[i];
+                        ImGui.SetCursorPosX(x);
+                        if(ImGui.SmallButton($"x##actorscenex{i}")) remove = i;
+                        ImGui.SameLine();
+                        ImGui.TextUnformatted(Clip($"{CastName(giver)} > {CastName(receiver)}: {DpsNames[Math.Clamp(spot, 0, DpsNames.Length - 1)]}", (inner - 30 * scale) / 2f));
+                    }
+                    if(remove >= 0 && remove < dpsPose.Count) dpsPose.RemoveAt(remove);
                 }
             }
         }
@@ -288,14 +536,12 @@ public sealed partial class Plugin {
         ImGui.SetCursorScreenPos(tabAt);
         if(ImGui.InvisibleButton("##actordrawertab", tabSize)) actorDrawerOpen = !actorDrawerOpen;
         var hovered = ImGui.IsItemHovered();
-        draw.AddRectFilled(tabAt, tabAt + tabSize, ImGui.GetColorU32(hovered ? new Vector4(0.95f, 0.45f, 0.72f, 1f) : new Vector4(0.86f, 0.36f, 0.63f, 1f)), rounding, outerCorners);
+        draw.AddRectFilled(tabAt, tabAt + tabSize, ImGui.GetColorU32(hovered ? new Vector4(0.95f, 0.45f, 0.72f, 1f) : pink), rounding, outerCorners);
         var pointsLeft = right ? actorDrawerOpen : !actorDrawerOpen;
         SettingsWindow.IconText(draw, tabAt + tabSize / 2, pointsLeft ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight, Vector4.One, 0.8f);
-        if(hovered) ImGui.SetTooltip(actorDrawerOpen ? "Put the actor's panel away" : "Actor: a clone of you, or a look from an MCDF file, beside you");
+        if(hovered) ImGui.SetTooltip(actorDrawerOpen ? "Put the actors' panel away" : "Actors: clones of you, or looks from MCDF files, beside you");
         ImGui.End();
     }
-
-    private bool actorOffsetOpen;
 
     private static string Clip(string text, float width) {
         if(ImGui.CalcTextSize(text).X <= width * 2f) return text;
@@ -397,12 +643,12 @@ internal static class McdfReader {
         } catch(Exception) { }
     }
 
-    /// <summary>What earlier sessions left behind: every look's folder but this one, more than a minute old.</summary>
-    public static void SweepOld(string parent, string keep) {
+    /// <summary>What earlier sessions left behind: every look's folder but the ones in use, more than a minute old.</summary>
+    public static void SweepOld(string parent, string[] keep) {
         try {
             if(!Directory.Exists(parent)) return;
             foreach(var folder in Directory.GetDirectories(parent, "actor_*"))
-                if(!string.Equals(folder, keep, StringComparison.OrdinalIgnoreCase) && (DateTime.UtcNow - Directory.GetCreationTimeUtc(folder)).TotalMinutes > 1) DeleteFolder(folder);
+                if(Array.FindIndex(keep, k => string.Equals(k, folder, StringComparison.OrdinalIgnoreCase)) < 0 && (DateTime.UtcNow - Directory.GetCreationTimeUtc(folder)).TotalMinutes > 1) DeleteFolder(folder);
         } catch(Exception) { }
     }
 

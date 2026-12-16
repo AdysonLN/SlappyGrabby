@@ -96,6 +96,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         var list = new List<nint> { me };
         if(testClone != 0) list.Add(testClone);
+        foreach(var actor in actorAddresses) list.Add(actor);
         foreach(var (from, on, _, _) in dpsNow) {
             if(from != me && on != me) continue;
             if(from != 0 && !list.Contains(from)) list.Add(from);
@@ -117,7 +118,7 @@ public sealed partial class Plugin {
         foreach(var grouped in cumGroupActors) if(grouped != 0 && !list.Contains(grouped)) list.Add(grouped);
         if(!cumAims.IsEmpty)
             foreach(var aim in cumAims.Values)
-                if(aim.Actor != 0 && !list.Contains(aim.Actor) && ObjectAlive(aim.Actor) && (aim.Actor == testClone || RemoteFor(aim.Actor) != null)) list.Add(aim.Actor);
+                if(aim.Actor != 0 && !list.Contains(aim.Actor) && ObjectAlive(aim.Actor) && (LocalOne(aim.Actor) || RemoteFor(aim.Actor) != null)) list.Add(aim.Actor);
         // (never on a Lalafell: nothing lands on one, nothing's aimed at one)
         list.RemoveAll(a => a != 0 && ObjectAlive(a) && DrawnLalafell(a));
         return list.ToArray();
@@ -355,6 +356,7 @@ public sealed partial class Plugin {
         // (the skin to land on: read ahead of time - your copy's, and yours while you stroke - so the first shot can stick)
         var stroking = StrokingYourself();
         if(testClone != 0) RequestSkin(testClone);
+        foreach(var actor in actorAddresses) RequestSkin(actor);
         // (yours kept read - looked at twice a second, read again only when what's worn changes: a penis put on or taken
         // off shows at once, not at the next DPS)
         if(config.DpsOn || stroking || ClimaxOn) RequestSkin(self.Address);
@@ -481,7 +483,7 @@ public sealed partial class Plugin {
         while(otherClimaxAsked.TryDequeue(out var asked)) {
             // (someone not in a DPS with you: seen only if you're close - and what's left of their last shrinks)
             var me0 = SelfActor()?.Address ?? 0;
-            var withYou = asked.Actor == testClone || DpsSpeedGroup().Contains(asked.Actor) || CumGroupHas(asked.Actor) ||
+            var withYou = LocalOne(asked.Actor) || DpsSpeedGroup().Contains(asked.Actor) || CumGroupHas(asked.Actor) ||
                 (me0 != 0 && cumAims.TryGetValue(asked.Actor, out var atYou) && atYou.Actor == me0);   // (in your group; or aimed at you: you're shown it)
             if(withYou) foreignShooters.Remove(asked.Actor);
             else {

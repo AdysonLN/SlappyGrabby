@@ -229,9 +229,9 @@ public sealed partial class Plugin {
             Say("[Slappy & Grabby] too far away - stand right by them to pick them up.");
             return;
         }
-        if(who == testClone && testClone != 0) {
+        if(LocalOne(who)) {
             var copy = CarryStart(who, string.Empty, wantSlot);
-            Say($"[Slappy & Grabby] carrying your copy: {CarryData.Names[copy.Kind]}. /slappy cpose: another way. /slappy carry on them: put down.");
+            Say($"[Slappy & Grabby] carrying your {(IsActor(who) ? "actor" : "copy")}: {CarryData.Names[copy.Kind]}. /slappy cpose: another way. /slappy carry on them: put down.");
             return;
         }
         // an NPC: just picked up (nobody to ask) - on your screen only, like one led by the hand

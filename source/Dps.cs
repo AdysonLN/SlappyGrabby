@@ -104,7 +104,7 @@ public sealed partial class Plugin {
     internal unsafe List<(nint Address, string Name)> DpsPoseActors() {
         var list = new List<(nint, string)>();
         // (out of GPose: an actor of your own - Actors.cs)
-        if(!Client.IsGPosing) { if(testClone != 0 && ObjectAlive(testClone)) list.Add((testClone, ActorLabel)); return list; }
+        if(!Client.IsGPosing) { foreach(var a in actors) if(ObjectAlive(a.Address)) list.Add((a.Address, a.Label)); return list; }
         var seen = new Dictionary<string, int>();
         foreach(var obj in Objects) {
             if(obj.ObjectIndex < 200 || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) continue;
@@ -155,7 +155,7 @@ public sealed partial class Plugin {
         if(which == DpsTits) return DpsTitsSpot;
         // (GPose: an actor with settings of its own - its own spots)
         if(SceneMode && !gposeSettings.IsEmpty && gposeSettings.TryGetValue(actor, out var own)) return HoleIn(own, which);
-        if(actor == testClone && testClone != 0) return MyHole(which);   // (an actor of yours with none of its own: as yours)
+        if(LocalOne(actor)) return MyHole(which);   // (an actor of yours, your copy, with none of its own: as yours)
         var name = NameOf(actor);
         if(Objects.LocalPlayer is { } self && (actor == self.Address || name == self.Name.TextValue)) return MyHole(which);
         foreach(var remote in remotes.Values)
@@ -313,7 +313,7 @@ public sealed partial class Plugin {
         if(which != 2 && !bottom && !DpsChain(self.Address, out _) && !(DpsHand(which) && (dpsAnalNext || Fingered(self.Address) == true))) { Say("[Slappy & Grabby] your body has no shaft bones to bend (it needs a body mod with them) - /slappy bot is theirs into yours."); return; }
         if(which != 2 && bottom && !DpsChain(who, out _) && !(DpsHand(which) && (dpsAnalNext || Fingered(who) == true))) { Say($"[Slappy & Grabby] {NameOf(who)}'s body has no shaft bones to bend - /slappy top is yours into theirs."); return; }
         string ident;
-        if(who == testClone && testClone != 0) ident = string.Empty;
+        if(LocalOne(who)) ident = string.Empty;
         else if(IsHumanizedPet(who)) ident = string.Empty;   // (a pet drawn as a person: nobody to ask - on your screen only)
         else {
             if(IdentOf(who) is not { Length: > 0 } id) { Say("[Slappy & Grabby] only your pairs (and your test copy)."); return; }
@@ -354,7 +354,7 @@ public sealed partial class Plugin {
         myDps.Add(new MyDps { Target = who, To = ident, Hole = which, Bottom = bottom, AskedAt = clock.Elapsed.TotalSeconds, Anal = lineUpAnal });
         lineUpAnal = false;
         if(who == me) what = behind ? $"you finger your own butthole with your {DpsNames[which]}" : fingers ? $"you finger yourself with your {DpsNames[which]}" : $"your own in your {DpsNames[which]}";
-        Say(ident.Length == 0 ? $"[Slappy & Grabby] DPS: {what}{(who == testClone ? " (your copy)" : string.Empty)}. /slappy stop ends it."
+        Say(ident.Length == 0 ? $"[Slappy & Grabby] DPS: {what}{(who == testClone ? " (your copy)" : IsActor(who) ? " (your actor)" : string.Empty)}. /slappy stop ends it."
             : $"[Slappy & Grabby] DPS: {what} - they're asked first, unless they ticked DPS for you. /slappy stop ends it.");
         if(config.DpsAutoOpen) dpsWindow.IsOpen = true;
     }
@@ -371,7 +371,7 @@ public sealed partial class Plugin {
     /// animations not started over, the SimpleHeels offset left as it is.</summary>
     internal void SwitchDps(nint from, nint on, int which, int hole) {
         if(hole is < 0 or > 5 || hole == which || MyDpsOf(from, on, which) is not { } m) return;
-        if(!m.Bottom && m.Target != testClone && (RemoteFor(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
+        if(!m.Bottom && !LocalOne(m.Target) && (RemoteFor(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
             Say($"[Slappy & Grabby] {NameOf(m.Target)} has no {DpsNames[hole]} set up for DPS.");
             return;
         }
@@ -458,7 +458,7 @@ public sealed partial class Plugin {
 
         // yours: gone, too far for a moment, or ended by them - over
         foreach(var m in myDps.ToArray()) {
-            if(m.Target == testClone || m.Target == self.Address) { if(!ObjectAlive(m.Target)) { DpsStop(m, "stopped - they're gone."); continue; } }
+            if(LocalOne(m.Target) || m.Target == self.Address) { if(!ObjectAlive(m.Target)) { DpsStop(m, "stopped - they're gone."); continue; } }
             else if(!ObjectAlive(m.Target) || RemoteFor(m.Target) == null) {
                 // (gone for a moment: paused - only gone a while is it over)
                 if(m.GoneSince < 0) m.GoneSince = now;
@@ -474,9 +474,9 @@ public sealed partial class Plugin {
             var countWas = active.Count;
             void MarkMine() { if(m.Anal && active.Count > countWas) analNow.Add((active[^1].Item1, active[^1].Item2, m.Hole)); }
             if(m.Target == self.Address) active.Add((self.Address, self.Address, m.Hole, MyHole(m.Hole)));
-            else if(m.Target == testClone) active.Add(m.Bottom ? (testClone, self.Address, m.Hole, MyHole(m.Hole)) : (self.Address, testClone, m.Hole, DpsHoleFor(testClone, m.Hole)));
+            else if(LocalOne(m.Target)) active.Add(m.Bottom ? (m.Target, self.Address, m.Hole, MyHole(m.Hole)) : (self.Address, m.Target, m.Hole, DpsHoleFor(m.Target, m.Hole)));
             MarkMine();
-            if(m.Target == self.Address || m.Target == testClone) continue;
+            if(m.Target == self.Address || LocalOne(m.Target)) continue;
             if(RemoteFor(m.Target) is { } theirs) {
                 // (not said yes to: told no - or no answer for a while; the ask's over, not asked again and again)
                 if(!m.WasOn && !theirs.Dps.Accepts.Contains(mine)) {
@@ -561,7 +561,8 @@ public sealed partial class Plugin {
                 d.Said.RemoveWhere(k => !d.Links.Any(l => l.To == mine && $"{l.Hole}{(l.Bottom ? 'b' : 't')}" == k));
             }
         // GPose: who's posed into whom there (picked in the DPS tab) - on your screen only, as all of GPose is
-        if(!Client.IsGPosing) { if(dpsPose.Count > 0) dpsPose.Clear(); }
+        // (...and out of it, between you and actors of your own - the actors' panel's Scene)
+        if(!SceneMode) { if(dpsPose.Count > 0) dpsPose.Clear(); }
         else if(config.DpsOn)
             for(var i = dpsPose.Count - 1; i >= 0; i--) {
                 var (giver, receiver, spot) = dpsPose[i];

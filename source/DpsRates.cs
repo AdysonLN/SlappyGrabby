@@ -62,7 +62,7 @@ public sealed partial class Plugin {
     /// <summary>(The row) whose it is: yours to set (your hand, your mouth - your copy's mouth goes by yours).</summary>
     internal bool RateMine(nint owner, int kind) {
         var me = SelfActor()?.Address ?? 0;
-        return owner != 0 && (owner == me || (owner == testClone && testClone != 0 && kind >= RateBob));
+        return owner != 0 && (owner == me || (LocalOne(owner) && kind >= RateBob));
     }
 
     /// <summary>(The row) a slider for it: yours - or a pair's whose plugin takes it.</summary>
@@ -131,7 +131,7 @@ public sealed partial class Plugin {
         var used = new bool[4];
         foreach(var (from, on, which, _) in dpsNow) {
             if(on == me && DpsHand(which)) used[which == DpsLeftHand ? RateLeftHand : RateRightHand] = true;
-            if(which == 2 && (on == me || (on == testClone && testClone != 0))) used[RateBob] = used[RateLick] = true;
+            if(which == 2 && (on == me || LocalOne(on))) used[RateBob] = used[RateLick] = true;
         }
         if(DpsPropInHands) used[RateLeftHand] = used[RateRightHand] = true;
         for(var kind = 0; kind < 4; kind++) if(!used[kind] && !float.IsNaN(rateLive[kind])) rateLive[kind] = float.NaN;
