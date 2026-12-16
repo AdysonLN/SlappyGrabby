@@ -40,6 +40,7 @@ public sealed partial class Plugin {
                 if(config.GposeAutoOpen) dpsWindow.IsOpen = true;
                 gposeDrawerOpen = true;
                 actorDrawerOpen = true;   // (...and the actors' panel)
+                gposeLockWas = handLock;
                 handLock = true; GposeSaveHands(); GposeSceneEnter();
             } else {
                 if(gposeOpenedDps) dpsWindow.IsOpen = false;   // (up only for GPose: away with it)
@@ -47,7 +48,7 @@ public sealed partial class Plugin {
                 heartForced = gposeHeartWas;
                 sceneCarries.Clear();
                 sceneHoldPicks.Clear();
-                gposeWindow.IsOpen = false; GposeClear(); handLock = false; GposeGiveHandsBack(); GposeSceneLeave();
+                gposeWindow.IsOpen = false; GposeClear(); handLock = gposeLockWas; GposeGiveHandsBack(); GposeSceneLeave();
             }
         }
         if(!gposing) return;
@@ -152,6 +153,7 @@ public sealed partial class Plugin {
             if(onto == 0) continue;
             gposeHandTaken[s] = true;
             if(mine[s] == null) mine[s] = Taken(h, onto);
+            gposeCrouch = true;   // (as it was going: the legs down to it there too - Crouch to reach)
         }
         // your pairs'
         foreach(var remote in remotes.Values) {
@@ -177,13 +179,14 @@ public sealed partial class Plugin {
             else if(onto != 0) {
                 gposeKissTaken = true;
                 kissMine = (onto, kiss.Vertex); kissTilt = preGposeKissTilt; kissLocked = true;
+                gposeCrouch = true;
             }
         }
         if(!missing && LoggingOn) Log.Warning("[gpose] grabs, hands held and kisses going: taken into GPose");
         return !missing;
     }
 
-    private bool gposeDrawerOpen, gposeOpenedDps, gposeHeartWas;
+    private bool gposeDrawerOpen, gposeOpenedDps, gposeHeartWas, gposeLockWas;
     private float gposeDrawerShown;
 
     /// <summary>(The DPS window, GPose) a third tab at its side - a cogwheel, under the actors': GPose's own settings (the
@@ -271,7 +274,8 @@ public sealed partial class Plugin {
                 try { ApplyHandSet(who, set, true, followed, true); } finally { handsScoped = null; selfScoped = null; }
                 continue;
             }
-            ApplyHandSet(who, set, false, followed);
+            // (anyone else's kept there - an actor's of yours, let go of the mouse: the body still leans and turns to the reach)
+            ApplyHandSet(who, set, false, followed, true);
         }
         if(done != null) foreach(var who in done) gposeHands.Remove(who);
     }

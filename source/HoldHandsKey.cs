@@ -82,7 +82,9 @@ public sealed partial class Plugin {
             if(pressed && config.Enabled && !Client.IsGPosing && Objects.LocalPlayer is { } presser) HoldHandsTogglePress(presser);
             on = holdHandsMode.On;
         } else on = KeyOn(holdHandsMode, config.HoldHandsKey, false);
-        var down = config.Enabled && !Client.IsGPosing && on;
+        // (GPose: left as it is - the hand held going in is held there, and still held coming out)
+        if(Client.IsGPosing) return;
+        var down = config.Enabled && on;
         if(!down) {
             if(holdHandsDown && holdHandsWith != 0) {
                 if(leashReachTo == holdHandsWith && !leashReachClipped) leashReachTo = 0;   // (let go mid-reach: not clipped on)
