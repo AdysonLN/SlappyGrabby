@@ -44,7 +44,7 @@ public sealed partial class Plugin {
         new("hj_cut", "Handjob (cut from long takes)", 1, DemoWhen.EveryStroke, DemoHands, 3f, 3),
         new("rubbing", "Rubbing", 1, DemoWhen.EveryStroke, DemoHands, 3f, 3),
         new("throb", "Throbs", 2, DemoWhen.ClimaxThrob, DemoHoles | DemoTits | DemoHands | DemoMouth, 4f),
-        new("balls_heartbeat", "Balls heartbeat", 2, DemoWhen.Heartbeat, 0, 30f, 3),
+        new("balls_heartbeat", "Balls heartbeat", 2, DemoWhen.Heartbeat, 0, 30f, 3),   // (in your ears: no distance)
         new("heartbeat", "Heartbeat", 2, DemoWhen.Heartbeat, 0, 30f),
     };
 
@@ -78,13 +78,27 @@ public sealed partial class Plugin {
         var folder = DemoFolder;
         Task.Run(() => {
             try {
-                var ogg = Path.Combine(folder, sound.Id + ".ogg");
-                var list = Path.Combine(folder, sound.Id + ".txt");
-                if(!File.Exists(ogg) || !File.Exists(list)) return;
                 float[] all;
-                using(var stream = File.OpenRead(ogg)) all = OggSamples(stream);
+                string[] lines;
+                if(sound.Id.StartsWith("res:", StringComparison.Ordinal)) {
+                    // (one of the plugin's own: in the dll)
+                    var name = sound.Id[4..];
+                    using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.ogg");
+                    using var listStream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.txt");
+                    if(stream == null || listStream == null) return;
+                    all = OggSamples(stream);
+                    using var reader = new StreamReader(listStream);
+                    lines = reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                } else {
+                    var ogg = Path.Combine(folder, sound.Id + ".ogg");
+                    var list = Path.Combine(folder, sound.Id + ".txt");
+                    if(!File.Exists(ogg) || !File.Exists(list)) return;
+                    using(var stream = File.OpenRead(ogg)) all = OggSamples(stream);
+                    lines = File.ReadAllLines(list);
+                }
                 var takes = new DemoTakes();
-                foreach(var line in File.ReadAllLines(list)) {
+                foreach(var raw in lines) {
+                    var line = raw.TrimEnd('\r');
                     var parts = line.Split('\t');
                     if(parts.Length >= 2 && parts[0] == "sets") { takes.Sets = parts[1..]; continue; }
                     if(parts.Length < 4 || !int.TryParse(parts[0], out var start) || !int.TryParse(parts[1], out var length) ||
@@ -104,7 +118,13 @@ public sealed partial class Plugin {
     /// <summary>One of a set's takes played - its variation as picked (or by <paramref name="speed"/>, 0 slow .. 1 fast),
     /// going <paramref name="way"/> where it has takes for that (0 either, 1 in, 2 out).</summary>
     private void DemoPlay(DemoSound sound, SoundDemoSet set, Vector3? at, float loud, float speed, int way) {
-        if(DemoTakesOf(sound) is not { } takes) return;
+        if(DemoTake(sound, set, speed, way) is { } clip)
+            demoQueue.Enqueue((clip, at, Math.Clamp(set.Volume, 0f, 2f) * loud, Math.Clamp(set.Far, 0.5f, 40f), config.RoomEcho));
+    }
+
+    /// <summary>One of a set's takes, picked (null: not read yet).</summary>
+    private float[]? DemoTake(DemoSound sound, SoundDemoSet set, float speed, int way) {
+        if(DemoTakesOf(sound) is not { } takes) return null;
         var count = takes.Sets.Length;
         int pick;
         if(set.Variant >= 0 && set.Variant < count) pick = set.Variant;
@@ -115,18 +135,20 @@ public sealed partial class Plugin {
             var choices = new List<int>();
             for(var i = 0; i < takes.Takes.Count; i++) if(takes.Takes[i].Set == pick && (way == 0 || takes.Takes[i].Way == 0 || takes.Takes[i].Way == way)) choices.Add(i);
             if(choices.Count == 0) for(var i = 0; i < takes.Takes.Count; i++) if(takes.Takes[i].Set == pick) choices.Add(i);
-            if(choices.Count == 0) return;
+            if(choices.Count == 0) return null;
             var take = choices[demoRandom.Next(choices.Count)];
             if(choices.Count > 1 && take == takes.Last) take = choices[(choices.IndexOf(take) + 1) % choices.Count];
             takes.Last = take;
             clip = takes.Takes[take].Clip;
         }
-        demoQueue.Enqueue((clip, at, Math.Clamp(set.Volume, 0f, 2f) * loud, Math.Clamp(set.Far, 0.5f, 40f), config.RoomEcho));
+        return clip;
     }
 
     /// <summary>Something happened: every set that's on and plays then, there, played.</summary>
-    private void DemoEvent(DemoWhen when, int where, Vector3? at, float loud, float speed, int way) {
-        if(!config.Enabled || !config.SoundDps || soundBroken || mainConfig.SoundDemo is not { Count: > 0 } sets) return;
+    private void DemoEvent(DemoWhen when, int where, Vector3? at, float loud, float speed, int way, (nint On, int Which)? hole = null) {
+        if(!config.Enabled || !config.SoundDps || soundBroken) return;
+        DpsSoundEvent(when, where, at, loud, way, hole);
+        if(mainConfig.SoundDemo is not { Count: > 0 } sets) return;
         foreach(var sound in DemoSounds) {
             if(!sets.TryGetValue(sound.Id, out var set) || set is not { On: true }) continue;
             var plays = DemoWhenOf(sound, set);
@@ -147,18 +169,18 @@ public sealed partial class Plugin {
     }
     private readonly Dictionary<(nint From, nint On), DemoThrust> demoThrusts = new();
     // (where a shaft was last in something - its throbs there, as it comes)
-    private readonly Dictionary<nint, (Vector3 At, int Where, double When)> demoShaftAt = new();
+    private readonly Dictionary<nint, (Vector3 At, int Where, double When, nint On, int Which)> demoShaftAt = new();
 
     private static int DemoWhereOfSpot(int which) => which switch { 2 => DemoMouth, DpsTits => DemoTits, DpsLeftHand or DpsRightHand => DemoHands, _ => DemoHoles };
 
     /// <summary>(The bone update, each shaft in a spot, every frame) how far its base is from the opening against how long
     /// it is: going in, coming back, all the way out.</summary>
     private void DemoThrustNote(nint from, nint on, int which, float far, float length, float weight, Vector3 holeAt) {
-        if(mainConfig.SoundDemo is not { Count: > 0 } || !float.IsFinite(far) || !float.IsFinite(length) || length < 0.01f) return;
+        if(!float.IsFinite(far) || !float.IsFinite(length) || length < 0.01f) return;
         var now = clock.Elapsed.TotalSeconds;
         var where = DemoWhereOfSpot(which);
         if(demoShaftAt.Count > 32) demoShaftAt.Clear();
-        demoShaftAt[from] = (holeAt, where, now);
+        demoShaftAt[from] = (holeAt, where, now, on, which);
         if(!demoThrusts.TryGetValue((from, on), out var t) || now - t.Seen > 1.0) {
             if(demoThrusts.Count > 32) demoThrusts.Clear();
             demoThrusts[(from, on)] = t = new DemoThrust { FarWas = far, Turned = far, InsideWas = length - far, Seen = now };
@@ -172,18 +194,18 @@ public sealed partial class Plugin {
         var loud = Math.Clamp(0.65f + speed * 0.6f, 0.65f, 1.2f);
         var bySpeed = Math.Clamp((t.Rate - 40f) / 120f, 0f, 1f);
         // (in and out: the tip past the opening, or back out of it)
-        if(t.InsideWas <= 0.003f && inside > 0.003f) DemoEvent(DemoWhen.GoesIn, where, holeAt, loud, bySpeed, 1);
-        if(t.InsideWas > 0.01f && inside <= 0f) DemoEvent(DemoWhen.PullsOut, where, holeAt, loud, bySpeed, 2);
+        if(t.InsideWas <= 0.003f && inside > 0.003f) DemoEvent(DemoWhen.GoesIn, where, holeAt, loud, bySpeed, 1, (on, which));
+        if(t.InsideWas > 0.01f && inside <= 0f) DemoEvent(DemoWhen.PullsOut, where, holeAt, loud, bySpeed, 2, (on, which));
         // (turned round - a few millimetres the other way: pushing in, or pulling back)
         const float Turn = 0.004f;
         if(t.Way != 1 && far < t.Turned - Turn) {
             t.Way = 1;
             if(t.PushedAt > 0) { var gap = now - t.PushedAt; if(gap > 0.15 && gap < 4) t.Rate = t.Rate <= 0 ? (float)(60 / gap) : t.Rate + ((float)(60 / gap) - t.Rate) * 0.4f; }
             t.PushedAt = now;
-            if(inside > -0.03f) DemoEvent(DemoWhen.PushIn, where, holeAt, loud, bySpeed, 1);
+            if(inside > -0.03f) DemoEvent(DemoWhen.PushIn, where, holeAt, loud, bySpeed, 1, (on, which));
         } else if(t.Way != 2 && far > t.Turned + Turn) {
             t.Way = 2;
-            if(inside > 0f) DemoEvent(DemoWhen.PullBack, where, holeAt, loud, bySpeed, 2);
+            if(inside > 0f) DemoEvent(DemoWhen.PullBack, where, holeAt, loud, bySpeed, 2, (on, which));
         }
         if(t.Way == 1) t.Turned = MathF.Min(t.Turned, far); else if(t.Way == 2) t.Turned = MathF.Max(t.Turned, far); else t.Turned = far;
         t.FarWas = far;
@@ -196,10 +218,10 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, each stroking hand, every frame) up and down the shaft: each turn a stroke. Down to the
     /// base: "in"; up to the tip: "out".</summary>
     private void DemoStrokeNote(HandHold hold) {
-        if(mainConfig.SoundDemo is not { Count: > 0 } || hold.Finger || !float.IsFinite(hold.GripT)) return;
+        if(hold.Finger || !float.IsFinite(hold.GripT)) return;
         var now = clock.Elapsed.TotalSeconds;
         if(demoShaftAt.Count > 32) demoShaftAt.Clear();
-        demoShaftAt[hold.Actor] = (hold.GripPointWorld, DemoHands, now);
+        demoShaftAt[hold.Actor] = (hold.GripPointWorld, DemoHands, now, 0, -1);
         if(!demoStrokes.TryGetValue(hold, out var s) || now - s.Seen > 1.0) {
             if(demoStrokes.Count > 16) demoStrokes.Clear();
             demoStrokes[hold] = s = new DemoStroke { GripWas = hold.GripT, Turned = hold.GripT, Seen = now };
@@ -224,7 +246,6 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, every frame, after the climax) the throbs of anyone coming: played where their shaft was
     /// last in something - a hole, the breasts, a hand, a mouth.</summary>
     private void SoundDemoTick() {
-        if(mainConfig.SoundDemo is not { Count: > 0 }) return;
         var now = clock.Elapsed.TotalSeconds;
         void Throbs(nint who, double startedAt, ref int done) {
             var t = now - startedAt;
@@ -234,7 +255,7 @@ public sealed partial class Plugin {
             done = due;
             if(!demoShaftAt.TryGetValue(who, out var spot) || now - spot.When > 1.5) return;
             if(!DpsSoundHeard(who)) return;
-            DemoEvent(DemoWhen.ClimaxThrob, spot.Where, spot.At, 1f, 0.5f, 0);
+            DemoEvent(DemoWhen.ClimaxThrob, spot.Where, spot.At, 1f, 0.5f, 0, spot.On != 0 ? (spot.On, spot.Which) : null);
         }
         if(SelfActor() is { } me && ClimaxOn) {
             if(demoMyClimax != climaxAt) { demoMyClimax = climaxAt; demoMyThrobs = 0; }
@@ -249,41 +270,29 @@ public sealed partial class Plugin {
         }
     }
 
-    private double demoBeatNext, demoBeatUntil = -100, demoBeatCalmFrom;
+    private double demoBeatNext;
 
     /// <summary>(Every frame, UI) the heartbeat sets: as you come - quickening through the climax sequence, pounding as
     /// you come, slowing as you rest; alone (the heart's Cum, or coming as you're taken), while you come and a little after.</summary>
     private void SoundDemoBeat() {
-        if(mainConfig.SoundDemo is not { Count: > 0 } || SelfActor() is not { } me) return;
+        // (only the climax you started - not coming alone, not one you're watching; only you hear it, in your ears)
+        if(!SequenceOn || SequenceWatching || SelfLalafell) return;
         var now = clock.Elapsed.TotalSeconds;
+        var t = now - seqAt;
+        double build = 0, came = 0, rest = 0;
+        var i = 0;
+        for(; i < TestSequence.Length && TestSequence[i].Mode != 2; i++) build += TestSequence[i].Length;
+        if(i < TestSequence.Length) came = TestSequence[i].Length;
+        if(i + 1 < TestSequence.Length) rest = TestSequence[i + 1].Length;
+        if(t > build + came + rest) return;
         float gap, loud;
-        if(SequenceOn) {
-            var t = now - seqAt;
-            double build = 0, came = 0, rest = 0;
-            var i = 0;
-            for(; i < TestSequence.Length && TestSequence[i].Mode != 2; i++) build += TestSequence[i].Length;
-            if(i < TestSequence.Length) came = TestSequence[i].Length;
-            if(i + 1 < TestSequence.Length) rest = TestSequence[i + 1].Length;
-            if(t > build + came + rest) return;
-            if(t < build) { var k = (float)(t / Math.Max(build, 0.1)); gap = (float)(BeatCalm + (BeatFast - BeatCalm) * k); loud = 0.55f + 0.45f * k; }
-            else if(t < build + came) { gap = (float)BeatFast * 0.95f; loud = 1f; }
-            else { var k = (float)((t - build - came) / Math.Max(rest, 0.1)); gap = (float)(BeatFast + (BeatSlow - BeatFast) * k); loud = 1f - 0.85f * k; }
-            demoBeatUntil = -100;
-        } else {
-            if(ClimaxOn || ReceiverClimaxOn) {
-                if(now > demoBeatUntil) demoBeatNext = now;
-                demoBeatUntil = now + BeatAfter;
-                demoBeatCalmFrom = now;
-            }
-            if(now >= demoBeatUntil) return;
-            var calm = (float)Math.Clamp((now - demoBeatCalmFrom) / BeatAfter, 0, 1);
-            gap = (float)(BeatFast + (BeatSlow - BeatFast) * calm);
-            loud = 1f - 0.85f * calm;
-        }
+        if(t < build) { var k = (float)(t / Math.Max(build, 0.1)); gap = (float)(BeatCalm + (BeatFast - BeatCalm) * k); loud = 0.55f + 0.45f * k; }
+        else if(t < build + came) { gap = (float)BeatFast * 0.95f; loud = 1f; }
+        else { var k = (float)((t - build - came) / Math.Max(rest, 0.1)); gap = (float)(BeatFast + (BeatSlow - BeatFast) * k); loud = 1f - 0.85f * k; }
+        if(t < 0.05) demoBeatNext = now;
         if(now < demoBeatNext) return;
-        // (by how fast it beats: slow .. fast)
         var bySpeed = Math.Clamp((float)((BeatSlow - gap) / (BeatSlow - BeatFast)), 0f, 1f);
-        DemoEvent(DemoWhen.Heartbeat, 0, HeadWorld(me.Address), loud, bySpeed, 0);
+        DemoEvent(DemoWhen.Heartbeat, 0, null, loud, bySpeed, 0);
         demoBeatNext = now + gap * (0.95 + 0.1 * demoRandom.NextDouble());
     }
 

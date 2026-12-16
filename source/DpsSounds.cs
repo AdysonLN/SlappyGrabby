@@ -1,0 +1,77 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+
+namespace GrabbySlappy;
+
+// The DPS's own sounds beyond the impacts and moans: a hand stroking a shaft, a shaft between breasts, wet squelches in a
+// hole (more of them, louder, the wetter it's got), throbs as it comes, and a heartbeat - in your ears only - through the
+// climax you start. Heard close up only (4 m from the camera); each on its own tick and loudness (DPS settings, Sounds).
+public sealed partial class Plugin {
+    private const float DpsSoundFar = 4f;
+    private static readonly DemoSound DpsStrokeSound = new("res:dps_stroke", "Stroking", 1, DemoWhen.EveryStroke, DemoHands | DemoTits, DpsSoundFar);
+    private static readonly DemoSound DpsSquelchSound = new("res:dps_squelch", "Wet", 0, DemoWhen.PullBack, DemoHoles, DpsSoundFar);
+    private static readonly DemoSound DpsThrobSound = new("res:dps_throb", "Throbs", 2, DemoWhen.ClimaxThrob, DemoHoles | DemoTits | DemoHands | DemoMouth, DpsSoundFar);
+    private static readonly DemoSound DpsHeartSound = new("res:dps_heart", "Heartbeat", 2, DemoWhen.Heartbeat, 0, 30f);
+    private static readonly SoundDemoSet DpsSoundPick = new() { Variant = 0 };
+
+    // (each hole's wetness, 0..1: up with every stroke, more when it's come in - drying off over ten minutes)
+    private readonly Dictionary<(nint On, int Which), (float Wet, double At)> holeWet = new();
+    private const float WetPerStroke = 0.025f, WetPerThrob = 0.06f;
+    private const double WetDriesIn = 600;
+
+    private float HoleWetness((nint On, int Which) hole, double now, float add = 0f) {
+        var (wet, at) = holeWet.TryGetValue(hole, out var known) ? known : (0f, now);
+        wet = Math.Clamp(wet - (float)((now - at) / WetDriesIn) + add, 0f, 1f);
+        if(holeWet.Count > 32) holeWet.Clear();
+        holeWet[hole] = (wet, now);
+        return wet;
+    }
+
+    /// <summary>(Any thread) the DPS's own sounds for what just happened: as loud as set, heard close up.</summary>
+    private void DpsSoundEvent(DemoWhen when, int where, Vector3? at, float loud, int way, (nint On, int Which)? hole) {
+        var now = clock.Elapsed.TotalSeconds;
+        var stroke = when is DemoWhen.PushIn or DemoWhen.PullBack;
+        if(stroke && where == DemoHands && config.SndStrokeOn) DpsSoundPlay(DpsStrokeSound, at, config.SndStrokeVolume * loud, way);
+        if(stroke && where == DemoTits && config.SndTitsOn) DpsSoundPlay(DpsStrokeSound, at, config.SndTitsVolume * loud, way);
+        if(when == DemoWhen.PullBack && where == DemoHoles && hole is { } h) {
+            // (wetter: more often, and louder)
+            var wet = HoleWetness(h, now, WetPerStroke);
+            if(config.SndSquelchOn && random.NextSingle() < 0.35f + 0.65f * wet)
+                DpsSoundPlay(DpsSquelchSound, at, config.SndSquelchVolume * loud * (0.45f + 0.55f * wet), 0);
+        }
+        if(when == DemoWhen.ClimaxThrob) {
+            if(where == DemoHoles && hole is { } filled) HoleWetness(filled, now, WetPerThrob);
+            if(config.SndThrobOn) DpsSoundPlay(DpsThrobSound, at, config.SndThrobVolume * loud, 0);
+        }
+        if(when == DemoWhen.Heartbeat && config.SndHeartOn) DpsSoundPlay(DpsHeartSound, null, config.SndHeartVolume * loud, 0);
+    }
+
+    private void DpsSoundPlay(DemoSound sound, Vector3? at, float volume, int way) {
+        if(volume <= 0.001f || DemoTake(sound, DpsSoundPick, 0.5f, way) is not { } clip) return;
+        demoQueue.Enqueue((clip, at, Math.Clamp(volume, 0f, 2f), sound.Far, config.RoomEcho));
+    }
+
+    /// <summary>(DPS settings, Sounds) each one on or off, and how loud.</summary>
+    internal bool DpsSoundSettings(Settings config, float scale) {
+        var changed = false;
+        void Row(string label, string id, ref bool on, ref float volume, string tip) {
+            changed |= ImGui.Checkbox($"##{id}on", ref on);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+            ImGui.SameLine();
+            if(!on) ImGui.BeginDisabled();
+            ImGui.SetNextItemWidth(140 * scale);
+            var percent = Math.Clamp(volume, 0f, 2f) * 100f;
+            if(ImGui.SliderFloat($"{label}##{id}", ref percent, 0f, 200f, "%.0f%%")) { volume = percent / 100f; changed = true; }
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+            if(!on) ImGui.EndDisabled();
+        }
+        Row("Stroking", "sndstroke", ref config.SndStrokeOn, ref config.SndStrokeVolume, "A hand stroking a shaft - each stroke, both ways. Heard close up.");
+        Row("Titjob", "sndtits", ref config.SndTitsOn, ref config.SndTitsVolume, "A shaft between breasts - each stroke, both ways. Heard close up.");
+        Row("Wet holes", "sndsquelch", ref config.SndSquelchOn, ref config.SndSquelchVolume, "Squelches pulling back in a hole - more and louder the wetter it gets.\nHeard close up.");
+        Row("Throbs", "sndthrob", ref config.SndThrobOn, ref config.SndThrobVolume, "Each throb while coming in a hole, between breasts, in a hand or a mouth.\nHeard close up.");
+        Row("Heartbeat", "sndheart", ref config.SndHeartOn, ref config.SndHeartVolume, "Your heartbeat through a climax you start - only you hear it.");
+        return changed;
+    }
+}

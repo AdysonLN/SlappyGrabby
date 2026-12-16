@@ -346,6 +346,11 @@ public sealed partial class Plugin {
                 if(!config.PlapOn) ImGui.EndDisabled();
                 ImGui.Unindent();
             }
+            if(DpsSection(17, "Sounds###dpssounds", takingLow || givingLow || givingHand || titsBusy || TakingIn(DpsTits) || plugin.ClimaxOn, isNew: true)) {
+                ImGui.Indent();
+                changed |= plugin.DpsSoundSettings(config, Scale);
+                ImGui.Unindent();
+            }
             if(DpsSection(3, "Jiggle###dpsjiggle", takingLow || givingLow)) {
                 ImGui.Indent();
                 JiggleSettings(config);
@@ -567,12 +572,12 @@ public sealed partial class Plugin {
         // no bars - and each one's "in use" kept for the list)
         internal int dpsDetail = -1;
         internal static readonly string[] DpsSectionNames = { "Hands", "", "Impact sounds", "Jiggle", "Bulge", "Blowjob", "Anus", "Pussy", "Faces", "Moans", "Knot", "Dangling limbs", "Cum", "Penis", "Climax", "Licking" };
-        internal readonly bool[] dpsSectionLit = new bool[17];
+        internal readonly bool[] dpsSectionLit = new bool[18];
 
         /// <summary>One of the DPS settings' sections: its bar (lit while in use) - or, the window showing one at a time,
         /// whether it's the one picked.</summary>
         internal bool DpsSection(int index, string label, bool lit, Vector4? litColour = null, bool isNew = false) {
-            if(index is >= 0 and < 17) dpsSectionLit[index] = lit;
+            if(index is >= 0 and < 18) dpsSectionLit[index] = lit;
             if(dpsDetail >= 0) return index == dpsDetail;
             var colour = litColour ?? new Vector4(0.75f, 0.25f, 0.55f, 0.85f);
             if(lit) {
