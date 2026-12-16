@@ -2179,8 +2179,17 @@ public sealed partial class Plugin {
     private readonly List<(nint Who, HandHold?[] Set, bool Local)> handsAfterKiss = new();
 
     private bool HandsAfterKissFor(nint actor, HandHold?[] set) {
-        if(!kissWeight.ContainsKey(actor) && !kissStances.ContainsKey(actor)) return false;
-        foreach(var h in set) if(h is { Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != actor) return true;
+        var kissed = kissWeight.ContainsKey(actor) || kissStances.ContainsKey(actor);
+        // (a mouth on a shaft or a pussy: crouched or kneeling for it after the hands - a hand on your own shaft or pussy
+        // meanwhile reaches it where the body's gone down to, not where it stood)
+        var mouth = false;
+        foreach(var o in oralNow) if(o.On == actor || o.From == actor) { mouth = true; break; }
+        if(!kissed && !mouth) return false;
+        foreach(var h in set) {
+            if(h is not { Leash: false }) continue;
+            if(kissed && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != actor) return true;
+            if(h.Actor == actor && h.Stroking && !h.Releasing) return true;
+        }
         return false;
     }
 
