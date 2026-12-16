@@ -142,6 +142,13 @@ public sealed partial class Plugin {
         List<nint>? done = null;
         foreach(var (who, set) in gposeHands) {
             if(!ObjectAlive(who) || (set[0] == null && set[1] == null)) { (done ??= new()).Add(who); continue; }
+            // (the actor whose hands the mouse has - Actor Hands: posed as yours are, as its own)
+            if(who == actorHandsShown && actorHandsObject is { } asActor && asActor.Address == who) {
+                if(HandsAfterKissFor(who, set)) { handsAfterKiss.Add((who, set, true)); continue; }
+                handsScoped = set; selfScoped = asActor;
+                try { ApplyHandSet(who, set, true, followed, true); } finally { handsScoped = null; selfScoped = null; }
+                continue;
+            }
             ApplyHandSet(who, set, false, followed);
         }
         if(done != null) foreach(var who in done) gposeHands.Remove(who);

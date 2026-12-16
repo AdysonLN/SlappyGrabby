@@ -207,7 +207,13 @@ public sealed partial class Plugin {
         if(angle != 0) RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(axis, angle * MathF.PI / 180), touched);
     }
 
-    private readonly HandHold?[] hands = new HandHold?[2];
+    // (your hands. Actor Hands on - Actors.cs: while the mouse's grabs are worked out, and while that actor's hands are
+    // posed, "the hands" are the actor's own - on that thread, for that long, only. Everywhere else - what's sent to your
+    // pairs too - they're yours, as ever)
+    private readonly HandHold?[] handsOwn = new HandHold?[2];
+    [ThreadStatic] private static HandHold?[]? handsScoped;
+    [ThreadStatic] private static IGameObject? selfScoped;
+    private HandHold?[] hands => handsScoped ?? handsOwn;
     private readonly HandDebug[] handDebug = new HandDebug[2];
     private float lastDt, lastDtReal;
     private static readonly string[] Fingers = { "hito", "naka", "kusu", "ko" };
@@ -215,6 +221,7 @@ public sealed partial class Plugin {
 
     /// <summary>You - or in GPose, your GPose copy.</summary>
     private static IGameObject? SelfActor() {
+        if(selfScoped != null) return selfScoped;   // (Actor Hands: the actor, while its grabs are worked out or posed)
         var self = Objects.LocalPlayer;
         if(self == null || !Client.IsGPosing) return self;
         // (your GPose target, while it does the grabbing - GPose.cs)
@@ -2289,7 +2296,13 @@ public sealed partial class Plugin {
         if(handsAfterKiss.Count == 0) return;
         var followed = new List<nint>();
         foreach(var (who, set, local) in handsAfterKiss)
-            if(ObjectAlive(who)) using(Time("hands: after the kiss")) ApplyHandSet(who, set, local, followed, false, true);
+            if(ObjectAlive(who)) using(Time("hands: after the kiss")) {
+                // (the actor whose hands the mouse has: as its own, as yours are - Actors.cs)
+                if(local && who == actorHandsShown && actorHandsObject is { } asActor && asActor.Address == who) {
+                    handsScoped = set; selfScoped = asActor;
+                    try { ApplyHandSet(who, set, true, followed, false, true); } finally { handsScoped = null; selfScoped = null; }
+                } else ApplyHandSet(who, set, local, followed, false, true);
+            }
         handsAfterKiss.Clear();
         foreach(var who in followed) kissDone.Add(who);   // (noted with the kiss's: KissRecord)
     }

@@ -323,6 +323,13 @@ public sealed partial class Plugin {
                 Say($"[Slappy & Grabby] {NameOf(mineNow.Actor)} said no to the kiss.");
             } else if(theirs.KissAccepts.Contains(mine)) (all ??= new()).Add((kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
         }
+        // (your actors' own kisses - Actor Hands: on you, on each other, on anyone who isn't a pair; your screen only)
+        foreach(var a in actorsShown) {
+            if(a.KissMine is not { } theirKiss) continue;
+            if(!ObjectAlive(a.Address) || !ObjectAlive(theirKiss.Actor) || theirKiss.Actor == a.Address) { a.KissMine = null; a.KissLocked = false; continue; }
+            if(RemoteFor(theirKiss.Actor) != null || DrawnLalafell(a.Address) || DrawnLalafell(theirKiss.Actor)) continue;
+            (all ??= new()).Add((a.Address, theirKiss.Actor, theirKiss.Vertex, a.KissTilt, KissHow));
+        }
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || remote.KissTo.Length == 0 || (remote.KissVertex < 0 && remote.KissVertex != KissLipsVertex) || DrawnLalafell(remote.Owner)) continue;
             nint whom;

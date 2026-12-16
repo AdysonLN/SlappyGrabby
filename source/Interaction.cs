@@ -411,7 +411,9 @@ public sealed partial class Plugin {
             // in GPose the world's characters stay behind, hidden, under the GPose copies: only the copies count
             if(Client.IsGPosing && obj.ObjectIndex < 200) continue;
             if(HiddenForClone(obj.Address)) continue;   // (an NPC hidden while its copy walks with you)
-            var isSelf = self != null && (obj.Address == self.Address || (Client.IsGPosing && obj.ObjectIndex >= 200 && obj.Name.TextValue == self.Name.TextValue));
+            // (Actor Hands: "yourself" is the actor whose hands they are)
+            var isSelf = selfScoped != null ? obj.Address == selfScoped.Address
+                : self != null && (obj.Address == self.Address || (Client.IsGPosing && obj.ObjectIndex >= 200 && obj.Name.TextValue == self.Name.TextValue));
             if(isSelf ? !config.Self : !config.Others) continue;
             // other players: only your pairs (GPose's own copies aside); NPCs: anyone
             if(!isSelf && obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter &&

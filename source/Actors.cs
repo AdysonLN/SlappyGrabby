@@ -50,6 +50,15 @@ public sealed partial class Plugin {
         public float Turn;                    // (turned: degrees)
         public ushort Anim;                   // (the animation it's locked into - 0: its own)
         public float Crouch;                  // (down as the crouch key has you: 0 standing - CrouchMost)
+        // (Actor Hands: the mouse's grabs, slaps and kisses are this one's - its own hands, its own kiss, what the mouse
+        // was doing with them last; none of it is yours, none of it is sent)
+        public bool HandsOn;
+        public readonly HandHold?[] Hands = new HandHold?[2];
+        public Press? Press;
+        public (nint Actor, int Vertex)? KissMine;
+        public Vector2 KissTilt, KissPressMouse;
+        public bool KissLocked, KissHeldDown;
+        public int WorldGrabSide = -1;
         public float Lift;                    // (a clone of you: drawn this much above where it stands - as your heels had you when it was made, m)
         public int AnimHold;                  // (frames left out of it: started over once they're up)
         public int AnimRestarts;
@@ -88,6 +97,63 @@ public sealed partial class Plugin {
 
     /// <summary>How far down an actor of yours is crouched (any thread) - not one of yours: none.</summary>
     private float ActorCrouchOf(nint who) { foreach(var a in actorsShown) if(a.Address == who) return a.Crouch; return 0f; }
+
+    // (Actor Hands - for the bone update: whose, and the game's object for it)
+    private volatile nint actorHandsShown;
+    private volatile Dalamud.Game.ClientState.Objects.Types.IGameObject? actorHandsObject;
+    private ActorOne? actorHandsLast;   // (whose they were last frame: no longer - let go of, unless the hand lock's on)
+
+    /// <summary>The actor whose hands the mouse has now: the one picked, Actor Hands ticked - not in GPose (there, your
+    /// GPose target's are).</summary>
+    private ActorOne? ActorHandsNow() => !Client.IsGPosing && ActorPicked() is { HandsOn: true, Drawn: true } a ? a : null;
+
+    /// <summary>(Every frame, UI) the mouse's grabs, slaps and kisses worked out - for you, or, Actor Hands on, for the
+    /// actor picked: "you" and "your hands" are the actor and its own for just that long (on this thread), and what the
+    /// mouse was doing - the grab held, the kiss - is kept apart for each. Yours stay as they are meanwhile, and are all
+    /// your pairs are ever sent.</summary>
+    private void UpdateInteractionAs() {
+        var a = ActorHandsNow();
+        Dalamud.Game.ClientState.Objects.Types.IGameObject? obj = null;
+        if(a != null) foreach(var o in Objects) if(o.Address == a.Address && o is Dalamud.Game.ClientState.Objects.Types.ICharacter) { obj = o; break; }
+        if(obj == null) a = null;
+        if(actorHandsLast != null && actorHandsLast != a) { if(!handLock) ActorHandsDrop(actorHandsLast); actorHandsLast = null; }
+        if(a == null || obj == null) {
+            if(actorHandsShown != 0) { actorHandsShown = 0; actorHandsObject = null; }
+            UpdateInteraction();
+            return;
+        }
+        actorHandsObject = obj;
+        actorHandsShown = a.Address;
+        actorHandsLast = a;
+        void Swap() {
+            (press, a.Press) = (a.Press, press);
+            (kissMine, a.KissMine) = (a.KissMine, kissMine);
+            (kissTilt, a.KissTilt) = (a.KissTilt, kissTilt);
+            (kissPressMouse, a.KissPressMouse) = (a.KissPressMouse, kissPressMouse);
+            (kissLocked, a.KissLocked) = (a.KissLocked, kissLocked);
+            (kissHeldDown, a.KissHeldDown) = (a.KissHeldDown, kissHeldDown);
+            (worldGrabSide, a.WorldGrabSide) = (a.WorldGrabSide, worldGrabSide);
+        }
+        Swap();
+        handsScoped = a.Hands;
+        selfScoped = obj;
+        try { UpdateInteraction(); }
+        finally {
+            handsScoped = null;
+            selfScoped = null;
+            Swap();
+            // (its hands: kept with the other kept grabs - seen by everything that looks at whose hand is where, and posed)
+            if(a.Hands[0] != null || a.Hands[1] != null) gposeHands[a.Address] = a.Hands;
+        }
+    }
+
+    /// <summary>An actor's own hands and kiss let go of (Actor Hands unticked with the hand lock off, the actor gone).</summary>
+    private void ActorHandsDrop(ActorOne a) {
+        for(var s = 0; s < 2; s++) if(a.Hands[s] is { Releasing: false } hold) hold.Releasing = true;
+        a.Press = null;
+        a.KissMine = null; a.KissLocked = a.KissHeldDown = false; a.KissTilt = default;
+        a.WorldGrabSide = -1;
+    }
 
     /// <summary>What an actor of yours is called in the lists - not one of yours: none.</summary>
     private string? ActorLabelOf(nint who) { foreach(var a in actorsShown) if(a.Address == who) return a.Label.Length > 0 ? a.Label : null; return null; }
@@ -337,6 +403,8 @@ public sealed partial class Plugin {
 
     internal void ActorRemove(nint who) {
         if(ActorOfMine(who) is not { } actor) return;
+        ActorHandsDrop(actor);
+        gposeHands.Remove(actor.Address);
         ActorLookDrop(actor);
         GlamourerForget(actor.Name);
         actors.Remove(actor);
@@ -833,6 +901,16 @@ public sealed partial class Plugin {
                 var looking = picked is { TargetsYou: true };
                 if(ImGui.Button(looking ? "Untarget you##actor" : "Target you##actor") && picked != null) picked.TargetsYou = !looking;
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "Click an actor above first." : looking ? "It stops looking at you." : "It targets you: its head and eyes follow you.");
+                // (the mouse's grabs, slaps and kisses: this actor's, while it's picked - off unless ticked)
+                if(picked != null) {
+                    ImGui.SameLine();
+                    var theirHands = picked.HandsOn;
+                    if(ImGui.Checkbox("Actor Hands##actor", ref theirHands)) {
+                        picked.HandsOn = theirHands;
+                        if(!theirHands && !handLock) ActorHandsDrop(picked);
+                    }
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("Grabs, slaps and kisses with the mouse are this actor's, not yours, while it's picked.\nYour own hands stay as they are. On your screen only - your pairs never see it.");
+                }
                 ImGui.EndDisabled();
                 // (a clone of you stays as you were when it was made - made you again, as you are now, only when asked)
                 if(picked is { Look.FromYou: true }) {
