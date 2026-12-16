@@ -225,10 +225,16 @@ public sealed partial class Plugin {
         var actors = DpsPoseActors();
         string NameHere(nint who) { foreach(var (address, name) in actors) if(address == who) return name; return NameOf(who); }
         if(gposeEditing != 0 && !actors.Any(a => a.Address == gposeEditing)) gposeEditing = 0;
-        ImGui.TextUnformatted("Editing:");
+        // (an actor's, not yours: said so, in the actors' pink)
+        var theirs = gposeEditing != 0;
+        var pink = new System.Numerics.Vector4(1f, 0.45f, 0.75f, 1f);
+        if(theirs) ImGui.TextColored(pink, "Editing Actor:"); else ImGui.TextUnformatted("Editing:");
         ImGui.SameLine();
         ImGui.SetNextItemWidth(220 * scale);
-        if(ImGui.BeginCombo("##gposeediting", gposeEditing == 0 ? "You" : NameHere(gposeEditing) + (gposeSettings.ContainsKey(gposeEditing) ? "" : " (yours)"))) {
+        if(theirs) { ImGui.PushStyleColor(ImGuiCol.FrameBg, new System.Numerics.Vector4(0.55f, 0.18f, 0.38f, 0.75f)); ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new System.Numerics.Vector4(0.7f, 0.25f, 0.5f, 0.85f)); }
+        var open = ImGui.BeginCombo("##gposeediting", gposeEditing == 0 ? "You" : NameHere(gposeEditing) + (gposeSettings.ContainsKey(gposeEditing) ? "" : " (yours)"));
+        if(theirs) ImGui.PopStyleColor(2);
+        if(open) {
             if(ImGui.Selectable("You", gposeEditing == 0)) gposeEditing = 0;
             foreach(var (address, name) in actors)
                 if(ImGui.Selectable($"{name}{(gposeSettings.ContainsKey(address) ? " *" : "")}##gposeactor{address}", gposeEditing == address)) {
@@ -239,11 +245,6 @@ public sealed partial class Plugin {
         }
         if(ImGui.IsItemHovered()) ImGui.SetTooltip(Client.IsGPosing ? "GPose only: yours and each actor's DPS settings - changes here are put back when GPose ends.\nSave them with the preset bar while they're picked."
             : "Whose DPS settings these are: yours, or an actor's own.\nAn actor's aren't kept - save them with the preset bar while it's picked.");
-        if(gposeEditing != 0 && gposeSettings.ContainsKey(gposeEditing)) {
-            ImGui.SameLine();
-            if(ImGui.Button("Same as mine##gposereset")) { gposeSettings[gposeEditing] = CopyOfMySettings(); RebuildStyle(gposeEditing); }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("This actor's settings made a copy of yours again.");
-        }
         ImGui.Spacing();
     }
 

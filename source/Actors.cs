@@ -197,6 +197,9 @@ public sealed partial class Plugin {
         actors.Add(actor);
         ActorsChanged();
         actorSaid = string.Empty;
+        // (settings of its own from the start - a copy of yours: its sounds, its shaft, all of it go by them at once - and
+        // the DPS settings turned to it: what's changed there now is this actor's)
+        GposeEditActor(actor.Address);
         if(LoggingOn) Log.Warning($"[actor] made: slot {index}, object {copy->ObjectIndex}, kind {copy->ObjectKind}/{copy->SubKind}, targetable 0x{(byte)copy->TargetableStatus:X2}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
         return actor;
     }
