@@ -417,7 +417,7 @@ public sealed partial class Plugin {
         // past where it touches goes on straight the way it's turned, not back to where it pointed)
         var pivotWant = Quaternion.Identity;
         if(softObstacles.Count > ownObstacles) {
-            for(var pass = 0; pass < 6; pass++) {
+            for(var pass = 0; pass < 8; pass++) {
                 var hit = false;
                 var at = swingPosed[0];
                 for(var k = 0; k < 5 && !hit; k++) {
