@@ -22,7 +22,8 @@ public sealed partial class Plugin {
     private bool heartArmed;                // (the heart's been hovered and the mouse hasn't left round it since: the buttons out)
     private float heartGrow;                // (the heart itself, hovered: 0 - 1)
     private double groupClimaxReadyAt;      // (the group climax again from then)
-    private int heartBindAsked, heartBindShown = 19;   // (right-clicked: the heart 19, Cum 20, Aimed cum 21)
+    private int heartBindAsked, heartBindShown = 19;
+    private double heartCameFor = -1;   // (the climax whose coming the wait's been started from)   // (right-clicked: the heart 19, Cum 20, Aimed cum 21)
     private bool sequenceWasOn;             // (the climax sequence playing last frame - its end starts the wait)
     private readonly double[] soloBeats = new double[6];
     private int soloBeatNext = 6;
@@ -99,7 +100,14 @@ public sealed partial class Plugin {
                 config.HeartAt += ImGui.GetIO().MouseDelta;
             }
             // (the wait: 15 seconds from when the group climax is over - while it plays, nothing to click, nothing greyed)
-            if(sequenceWasOn && !SequenceOn) groupClimaxReadyAt = now + 15;
+            // (the climax's build-up: how long till you come - once you have, the wait starts from then)
+            double build = 0;
+            foreach(var part in TestSequence) { if(part.Mode == 2) break; build += part.Length; }
+            var sinceStart = now - seqAt;
+            var building = SequenceOn && !SequenceWatching && sinceStart < build;
+            if(SequenceOn && !SequenceWatching && sinceStart >= build && heartCameFor != seqAt) { heartCameFor = seqAt; groupClimaxReadyAt = seqAt + build + 15; }
+            if(sequenceWasOn && !SequenceOn && heartCameFor < 0) groupClimaxReadyAt = now + 15;   // (stopped before coming)
+            if(!SequenceOn) heartCameFor = -1;
             sequenceWasOn = SequenceOn;
             var cooling = inDps && now < groupClimaxReadyAt;
             var playing = SequenceOn || ClimaxOn;
@@ -118,6 +126,12 @@ public sealed partial class Plugin {
             Image(draw, "heart_base", centre, heart, 1f);
             Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling || idle ? 0.55f : 1f);
             // (the wait after a group climax: a ring going round as it passes)
+            if(building) {
+                // (pressed: a white ring running out as it builds - gone, you come)
+                var toCome = (float)Math.Clamp(1.0 - sinceStart / Math.Max(build, 0.1), 0, 1);
+                draw.PathArcTo(centre, heart * 0.52f, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * toCome, 48);
+                draw.PathStroke(ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.95f)), ImDrawFlags.None, 3f * scale);
+            }
             if(cooling) {
                 var left = (float)((groupClimaxReadyAt - now) / 15.0);
                 draw.PathArcTo(centre, heart * 0.52f, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * left, 48);
