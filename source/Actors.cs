@@ -50,6 +50,7 @@ public sealed partial class Plugin {
         public float Turn;                    // (turned: degrees)
         public ushort Anim;                   // (the animation it's locked into - 0: its own)
         public float Crouch;                  // (down as the crouch key has you: 0 standing - CrouchMost)
+        public float Lift;                    // (a clone of you: drawn this much above where it stands - as your heels had you when it was made, m)
         public int AnimHold;                  // (frames left out of it: started over once they're up)
         public int AnimRestarts;
         public readonly Dictionary<string, string> AnimLent = new(StringComparer.OrdinalIgnoreCase);   // (your animation mods' files lent to its collection: game path - file)
@@ -205,12 +206,23 @@ public sealed partial class Plugin {
     /// telling what you're drawn with: a plain copy of you instead - that one does follow your look.)</summary>
     internal void SpawnActorClone() {
         if(LookOfYou() is not { } yours) {
-            if(ActorSpawn(false) is { } linked) linked.Note = "A clone of you - it follows your look (Penumbra didn't say what you're drawn with).";
+            if(ActorSpawn(false) is { } linked) { linked.Lift = LiftOfYou(); linked.Note = "A clone of you - it follows your look (Penumbra didn't say what you're drawn with)."; }
             return;
         }
         if(ActorSpawn(true) is not { } actor) return;
+        actor.Lift = LiftOfYou();
         actor.Look = new ActorLook { FromYou = true, Stage = 1, Since = clock.Elapsed.TotalSeconds, Reading = Task.FromResult(yours) };
         ActorsChanged();
+    }
+
+    /// <summary>How high you're drawn above where you stand right now (a heels plugin's offset for your shoes): a clone of
+    /// you is drawn as high. Not while you're swimming or lined up for a DPS (that's moved you too).</summary>
+    private unsafe float LiftOfYou() {
+        if(Objects.LocalPlayer is not { } self || SelfSwim() != 0 || lineUp != null || linedUpFor != null) return 0f;
+        var me = (GameObjectStruct*)self.Address;
+        if(me->DrawObject == null) return 0f;
+        var lift = me->DrawObject->Object.Position.Y - me->Position.Y;
+        return float.IsFinite(lift) && MathF.Abs(lift) > 0.002f ? Math.Clamp(lift, -0.1f, 0.6f) : 0f;
     }
 
     /// <summary>A clone of you made you again, as you are now.</summary>
@@ -224,6 +236,7 @@ public sealed partial class Plugin {
         obj->DisableDraw();
         actor.Drawn = false;
         ApplyLook((CharacterStruct*)actor.Address, LookOf((CharacterStruct*)self.Address));
+        actor.Lift = LiftOfYou();
         actor.Look = new ActorLook { FromYou = true, Stage = 1, Since = clock.Elapsed.TotalSeconds, Reading = Task.FromResult(yours) };
         actor.Note = string.Empty;
         ActorsChanged();
@@ -562,7 +575,7 @@ public sealed partial class Plugin {
         var shown = actorsShown;
         if(shown.Length == 0) return;
         foreach(var a in shown) {
-            if(!a.Drawn || (a.Offset == Vector3.Zero && a.Turn == 0f) || !IsActor(a.Address)) continue;
+            if(!a.Drawn || (a.Offset == Vector3.Zero && a.Turn == 0f && a.Lift == 0f) || !IsActor(a.Address)) continue;
             var copy = (GameObjectStruct*)a.Address;
             var draw = copy->DrawObject;
             if(draw == null) continue;
@@ -570,7 +583,7 @@ public sealed partial class Plugin {
             if(pose == null || skeleton == null) continue;
             var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, copy->Rotation);
             var turn = Quaternion.Normalize(yaw * Quaternion.CreateFromAxisAngle(Vector3.UnitY, a.Turn * MathF.PI / 180f));
-            var at = (Vector3)copy->Position + Vector3.Transform(a.Offset / 100f, yaw);
+            var at = (Vector3)copy->Position + Vector3.Transform(a.Offset / 100f, yaw) + new Vector3(0f, a.Lift, 0f);
             if(!float.IsFinite(at.X + at.Y + at.Z) || !float.IsFinite(turn.W)) continue;
             draw->Object.Position = at;
             draw->Object.Rotation = turn;
