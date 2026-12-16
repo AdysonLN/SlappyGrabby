@@ -555,8 +555,8 @@ public sealed partial class Plugin {
             }
         // (GPose's own: one actor carried by another, picked there - GposeActions.cs)
         if(sceneCarries.Count > 0) {
-            sceneCarries.RemoveAll(c => !Client.IsGPosing || !ObjectAlive(c.Carrier) || !ObjectAlive(c.Carried));
-            foreach(var (carrier, carried, kind) in sceneCarries) active.Add((carrier, carried, kind, null));
+            sceneCarries.RemoveAll(c => !Client.IsGPosing || !ObjectAlive(c.Carrier) || !ObjectAlive(c.One.Target));
+            foreach(var c in sceneCarries) active.Add((c.Carrier, c.One.Target, c.One.Kind, c.One.Fit));
         }
         // (whoever stopped asking: their "yes" is used up)
         if(carryOnce.Count > 0) carryOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || !r.Carry.Has(mine));
@@ -596,6 +596,12 @@ public sealed partial class Plugin {
             Array.Clear(carryReachOff);
             carrySeatMoved = 0;
         }
+        // (GPose's own: the same - and moved / turned as its row's sliders have it)
+        foreach(var c in sceneCarries)
+            if(carryEase.TryGetValue((c.Carrier, c.One.Target), out var posedEase) && posedEase.W > 0) {
+                CarryFitUpdate(c.One, posedEase);
+                if(c.One.Fit != null) { c.One.Fit.Nudge = c.Nudge; c.One.Fit.Turn = c.Turn; }
+            }
         // (yours: where the holding hands go, worked out here - once - and sent along)
         foreach(var one in carries)
             if(one.On && carryEase.TryGetValue((self.Address, one.Target), out var mineEase) && mineEase.W > 0) {

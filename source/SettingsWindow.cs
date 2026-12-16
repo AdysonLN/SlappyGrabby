@@ -1356,6 +1356,7 @@ public sealed partial class Plugin {
         // height's left). Every piece drawn the same way: rounded, the window's own colours, no raw widgets among them.
 
         private readonly Dictionary<int, (string[] Names, int Current, Action<int> Set)> rowPicks = new();
+        private readonly Dictionary<int, Action> rowCogs = new();
         private static string[] CarryOrderNames => carryOrderNames ??= Array.ConvertAll(CarryData.Order, k => CarryData.Names[k]);
         private static string[]? carryOrderNames;
         private static readonly string[] DpsWindowSpots = { "Pussy", "Anus", "Oral", "Left hand", "Right hand", "Titjob" };
@@ -1573,11 +1574,28 @@ public sealed partial class Plugin {
             }
             // (GPose: the other things posed there - one carried, a leash, a balloon: ended here too)
             rowPicks.Clear();
+            rowCogs.Clear();
             if(Client.IsGPosing) {
-                foreach(var (carrier, carried, kind) in plugin.sceneCarries.ToArray()) {
-                    var (c, d) = (carrier, carried);
+                foreach(var carry in plugin.sceneCarries.ToArray()) {
+                    var (c, d, sc) = (carry.Carrier, carry.One.Target, carry);
                     // (the way of carrying: picked here - the carrier's own list isn't up for an actor)
-                    rowPicks[rows.Count] = (CarryOrderNames, Math.Max(Array.IndexOf(CarryData.Order, kind), 0), to => plugin.SceneCarryKind(c, d, CarryData.Order[to]));
+                    rowPicks[rows.Count] = (CarryOrderNames, Math.Max(Array.IndexOf(CarryData.Order, sc.One.Kind), 0), to => sc.One.Kind = CarryData.Order[to]);
+                    // (the cog: where the carried one is, off where that way has them - as the carry window's sliders)
+                    rowCogs[rows.Count] = () => {
+                        void Slide(string label, ref float value, float most, string format) {
+                            ImGui.SetNextItemWidth(150 * Scale);
+                            ImGui.SliderFloat(label, ref value, -most, most, format);
+                        }
+                        ImGui.TextDisabled("Carried one: moved");
+                        Slide("Left / right##scx", ref sc.Nudge.X, 2f, "%.3f m");
+                        Slide("Up / down##scy", ref sc.Nudge.Y, 2f, "%.3f m");
+                        Slide("Forward / back##scz", ref sc.Nudge.Z, 2f, "%.3f m");
+                        ImGui.TextDisabled("Turned");
+                        Slide("Tip fwd / back##scrx", ref sc.Turn.X, 180f, "%.0f\u00b0");
+                        Slide("Turn##scry", ref sc.Turn.Y, 180f, "%.0f\u00b0");
+                        Slide("Roll##scrz", ref sc.Turn.Z, 180f, "%.0f\u00b0");
+                        if(ImGui.Button("Reset##screset")) { sc.Nudge = default; sc.Turn = default; }
+                    };
                     rows.Add(($"{plugin.ShownNameOf(c)}  →  {plugin.ShownNameOf(d)}", Teal, -1, null, null, null, () => plugin.SceneCarryRemove(c, d), null, "Carry"));
                 }
                 foreach(var (giver, receiver, hold) in plugin.GposeHandHolds()) {
@@ -1587,6 +1605,38 @@ public sealed partial class Plugin {
                 }
                 foreach(var (holder, line) in plugin.poseLeashes.ToArray()) {
                     var (h, l) = (holder, line.Actor);
+                    var ln = line;
+                    // (the cog: this leash's own - its length, the hand it's in, its look, its clip - and the chain's, all of them)
+                    rowCogs[rows.Count] = () => {
+                        var config = plugin.config;
+                        var length = Math.Max((int)MathF.Round(ln.Length * 100), 10);
+                        ImGui.SetNextItemWidth(150 * Scale);
+                        if(ImGui.SliderInt(ln.Balloon ? "String length##plen" : "Chain length##plen", ref length, 10, 100, "%d%%")) ln.Length = Math.Clamp(length / 100f, 0.1f, 1f);
+                        if(ImGui.Button($"{(ln.Side == 0 ? "Left hand" : "Right hand")}##pside")) { ln.Side = 1 - ln.Side; plugin.PoseLeashesChanged(); }
+                        Tip("The hand it's in - click for the other");
+                        if(!ln.Balloon) {
+                            ImGui.SetNextItemWidth(150 * Scale);
+                            if(ImGui.BeginCombo("Look##plook", LeashSkinName(ln.Skin))) {
+                                foreach(var (skinId, skinName, _) in LeashSkins)
+                                    if(ImGui.Selectable(skinName, skinId == SkinPart(ln.Skin)) && skinId != SkinPart(ln.Skin))
+                                        plugin.PoseLeashAdd(h, l, ln.Side, KnownSkin(LookKey(TypePart(ln.Skin), skinId, HandlePart(ln.Skin))));
+                                ImGui.EndCombo();
+                            }
+                            if(ln.SpotRest != null && ImGui.Button("Clip back##pclip")) { ln.SpotRest = null; ln.SpotOut = 0; }
+                        }
+                        ImGui.Separator();
+                        var size = (int)MathF.Round(Math.Clamp(config.LeashChainScale, 0.5f, 2f) * 100);
+                        ImGui.SetNextItemWidth(150 * Scale);
+                        if(ImGui.SliderInt(ln.Balloon ? "String scale##pscale" : "Chain scale##pscale", ref size, 50, 200, "%d%%")) config.LeashChainScale = Math.Clamp(size / 100f, 0.5f, 2f);
+                        if(ImGui.IsItemDeactivatedAfterEdit()) plugin.Save();
+                        if(!ln.Balloon) {
+                            var off = (int)MathF.Round(config.LeashClearance * 100);
+                            ImGui.SetNextItemWidth(150 * Scale);
+                            if(ImGui.SliderInt("Keeps off the body##pclear", ref off, 0, 50, "%d cm")) config.LeashClearance = Math.Clamp(off / 100f, 0f, 0.5f);
+                            if(ImGui.IsItemDeactivatedAfterEdit()) plugin.Save();
+                            ImGui.TextDisabled("Ctrl + click / drag on the leashed one: where it's clipped on.");
+                        }
+                    };
                     rows.Add(($"{plugin.ShownNameOf(h)}  →  {plugin.ShownNameOf(l)}", Teal, -1, null, null, null, () => plugin.GposeLeashRemove(h, l), null, line.Balloon ? "Balloon" : "Leash"));
                 }
             }
@@ -1635,6 +1685,22 @@ public sealed partial class Plugin {
                     spotWidth = chip.X;
                 }
                 x += spotWidth + 14 * Scale;
+                // (the cog: this one's own settings - a carry's, a leash's)
+                if(rowCogs.TryGetValue(i, out var cogBody)) {
+                    var cog = 20 * Scale;
+                    var cogAt = new Vector2(x - 6 * Scale, at.Y + (height - cog) / 2);
+                    ImGui.SetCursorScreenPos(cogAt);
+                    if(ImGui.InvisibleButton($"##dpsnowcog{i}", new Vector2(cog, cog))) ImGui.OpenPopup($"##dpsnowcogpop{i}");
+                    if(ImGui.IsItemHovered()) draw.AddCircleFilled(cogAt + new Vector2(cog / 2, cog / 2), cog / 2, ImGui.GetColorU32(TileHover), 20);
+                    IconText(draw, cogAt + new Vector2(cog / 2, cog / 2), FontAwesomeIcon.Cog, ImGui.IsItemHovered() ? White : Muted, 0.8f);
+                    Tip("Settings for this one");
+                    ImGui.PushStyleVar(ImGuiStyleVar.PopupRounding, 8 * Scale);
+                    ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2);
+                    ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, ImGui.GetFrameHeight() / 2);
+                    if(ImGui.BeginPopup($"##dpsnowcogpop{i}")) { cogBody(); ImGui.EndPopup(); }
+                    ImGui.PopStyleVar(3);
+                    x += cog + 4 * Scale;
+                }
                 // (the x: this one over)
                 var close = 20 * Scale;
                 var closeAt = new Vector2(at.X + width - close - 6 * Scale, at.Y + (height - close) / 2);

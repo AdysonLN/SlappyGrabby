@@ -26,15 +26,21 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- carried
 
-    internal readonly List<(nint Carrier, nint Carried, int Kind)> sceneCarries = new();
+    /// <summary>One actor carried by another: how (its own way of carrying, and where the hands go) and moved / turned off that.</summary>
+    private sealed class SceneCarry {
+        public nint Carrier;
+        public CarryOne One = null!;        // (Target: the carried one)
+        public Vector3 Nudge, Turn;         // (left / up / forward, metres - tipped / turned / rolled, degrees: as the carry window's sliders)
+    }
+    private readonly List<SceneCarry> sceneCarries = new();
 
     internal void SceneCarryAdd(nint carrier, nint carried) {
         if(carrier == 0 || carried == 0 || carrier == carried) return;
-        sceneCarries.RemoveAll(c => c.Carried == carried || (c.Carrier == carried && c.Carried == carrier));   // (carried by one at a time - never by the one they carry)
-        if(sceneCarries.Count < 8) sceneCarries.Add((carrier, carried, CarryFirstKind[0]));
+        sceneCarries.RemoveAll(c => c.One.Target == carried || (c.Carrier == carried && c.One.Target == carrier));   // (carried by one at a time - never by the one they carry)
+        if(sceneCarries.Count < 8) sceneCarries.Add(new SceneCarry { Carrier = carrier, One = new CarryOne { Target = carried, Kind = CarryFirstKind[0], On = true } });
     }
 
-    internal void SceneCarryRemove(nint carrier, nint carried) => sceneCarries.RemoveAll(c => c.Carrier == carrier && c.Carried == carried);
+    internal void SceneCarryRemove(nint carrier, nint carried) => sceneCarries.RemoveAll(c => c.Carrier == carrier && c.One.Target == carried);
 
     // ---------------------------------------------------------------- a hand held
 
@@ -91,11 +97,6 @@ public sealed partial class Plugin {
     internal void SceneHoldPickSet(nint giver, nint receiver, int step) {
         if(sceneHoldPicks.Count > 32) sceneHoldPicks.Clear();
         sceneHoldPicks[(giver, receiver)] = step;
-    }
-
-    internal void SceneCarryKind(nint carrier, nint carried, int kind) {
-        for(var i = 0; i < sceneCarries.Count; i++)
-            if(sceneCarries[i].Carrier == carrier && sceneCarries[i].Carried == carried) sceneCarries[i] = (carrier, carried, kind);
     }
 
     // ---------------------------------------------------------------- a leash, a balloon
