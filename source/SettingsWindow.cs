@@ -612,6 +612,7 @@ public sealed partial class Plugin {
             foreach(var (which, letter, name) in CompactSpots) {
                 ImGui.SetCursorScreenPos(start + new Vector2(x, (height - round) / 2));
                 if(which == DpsRightHand) continue;   // (drawn with the left: one button, split)
+                if(which == DpsTits) continue;        // (no room for it folded: with the rest, opened out)
                 if(which == DpsLeftHand) {
                     // (the hands: one round button split down the middle - L | R)
                     var litL = bottom ? plugin.ReceivingIn(DpsLeftHand) : plugin.GivingIn(DpsLeftHand);
