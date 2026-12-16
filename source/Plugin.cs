@@ -134,6 +134,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool LipsOffsetSet;
     public bool PermaDangle;                    // (the loose limbs stay on - STOP ALL doesn't take them off)
     public int DangleParts;                     // loose limbs on yourself (/slappy dangle): arms 1, legs 2, torso 8, hips 16, penis 32, head 64, hands 128, fingers 256, feet 512, tail 1024
+    public int DangleNoLeft, DangleNoRight;     // ...of those with two (arms, hands, fingers, legs, feet): the left one, the right one left out
     public bool DangleNpcs;                     // ...and on the NPCs near the camera - cutscene actors too
     public int ClimaxKey, CumKey, CumAimKey;    // press: as the climax heart / its Cum / its Aimed cum. 0 = not set
     public bool HeartHideWithUi = true;         // the climax heart hidden with the game's UI
