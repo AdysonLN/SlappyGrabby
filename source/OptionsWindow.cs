@@ -462,8 +462,8 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.TitsBob = 0.25f; changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How much your body bobs with them (right-click: 25%)");
                 ImGui.SetNextItemWidth(160 * Scale);
-                var titsDepth = Math.Clamp(config.TitsDepth, -0.04f, 0.04f) * 100f;
-                if(ImGui.SliderFloat("Depth##titsdepth", ref titsDepth, -4f, 4f, "%.1f cm")) { config.TitsDepth = Math.Clamp(titsDepth / 100f, -0.04f, 0.04f); changed = true; }
+                var titsDepth = Math.Clamp(config.TitsDepth, -0.1f, 0.04f) * 100f;
+                if(ImGui.SliderFloat("Depth##titsdepth", ref titsDepth, -10f, 4f, "%.1f cm")) { config.TitsDepth = Math.Clamp(titsDepth / 100f, -0.1f, 0.04f); changed = true; }
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.TitsDepth = 0f; changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How deep between them it sits: more, closer to your chest (right-click: 0)");
                 ImGui.Unindent();

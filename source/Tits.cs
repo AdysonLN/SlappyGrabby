@@ -286,7 +286,7 @@ public sealed partial class Plugin {
         static float In(float v, float most, float otherwise) => float.IsFinite(v) ? Math.Clamp(v, 0f, most) : otherwise;
         // (posed in GPose with settings of its own: those)
         if(!MineFor(actor) && StyleFor(actor) is { } remote) return remote.Tits ?? (0.5f, 0.25f, 0f, false);
-        return (In(config.TitsMove, 2f, 0.5f), In(config.TitsBob, 3f, 0.25f), float.IsFinite(config.TitsDepth) ? Math.Clamp(config.TitsDepth, -0.04f, 0.04f) : 0f, config.TitsMirror);
+        return (In(config.TitsMove, 2f, 0.5f), In(config.TitsBob, 3f, 0.25f), float.IsFinite(config.TitsDepth) ? Math.Clamp(config.TitsDepth, -0.1f, 0.04f) : 0f, config.TitsMirror);
     }
 
     private unsafe string TitsTorsoBob(nint actor, float w, float strokeNow) {
