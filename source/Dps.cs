@@ -143,7 +143,9 @@ public sealed partial class Plugin {
         // (put there again: not the other plugin's any more - its IPC add marks it again after this, Ipc.cs)
         dpsPoseByIpc.Remove((giver, receiver));
         // (a giver's one shaft goes one place - but both of someone's hands may be on it at once)
-        dpsPose.RemoveAll(p => p.Giver == giver && !(DpsHand(hole) && DpsHand(p.Hole) && p.Receiver == receiver && p.Hole != hole));
+        // (...and it may be between several pairs of breasts at once)
+        dpsPose.RemoveAll(p => p.Giver == giver && !(DpsHand(hole) && DpsHand(p.Hole) && p.Receiver == receiver && p.Hole != hole) &&
+                               !(hole == DpsTits && p.Hole == DpsTits && p.Receiver != receiver));
         if(dpsPose.Count < 16) dpsPose.Add((giver, receiver, hole));
         DpsPoseByIpcPrune();
     }
@@ -348,6 +350,8 @@ public sealed partial class Plugin {
         foreach(var old in myDps.ToArray()) {
             // (both hands at once - on one shaft, yours or theirs: the other hand goes on)
             if(DpsHand(which) && DpsHand(old.Hole) && old.Hole != which && old.Target == who && old.Bottom == bottom) continue;
+            // (yours between someone's breasts, and someone else's too: both at once - Tits.cs)
+            if(which == DpsTits && old.Hole == DpsTits && !bottom && !old.Bottom && old.Target != who) continue;
             if((!bottom && !old.Bottom) || (bottom && old.Bottom && old.Hole == which) || old.Target == who) DpsStop(old, string.Empty);
         }
         if(myDps.Count >= 6) DpsStop(myDps[0], string.Empty);
@@ -575,6 +579,7 @@ public sealed partial class Plugin {
         // (the same one twice - both sides started it: once)
         dpsNow = active.Distinct().ToArray();
         dpsAnal = analNow;
+        TitsLeadsFind();
         if(!Client.IsGPosing) dpsBeforeGpose = dpsNow;   // (what's going, should GPose come next - GposeScene.cs)
         DpsWindowFollow(self.Address);
         foreach(var (shaft, _, _, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); }
@@ -780,7 +785,8 @@ public sealed partial class Plugin {
             if(titsCleavage.TryGetValue(actor, out var fromSkin)) spot = boneAt + Vector3.Transform(fromSkin, boneTurn);
             else if(TitsCleavage(body, pose, boneTurn, out var cleavage, out _)) spot = cleavage;
             // (deeper in between them, or further out, as its owner set it: along the chest's own front)
-            var sunk = TitsSetOf(actor).Depth;
+            // (several on the one shaft: as the first of them set it, for all)
+            var sunk = TitsSetOf(TitsLeadFor(actor)).Depth;
             if(sunk != 0f) {
                 var up = SafeNormal(Vector3.Transform(hole.Way, boneTurn), Vector3.UnitY);
                 var front = spot - boneAt;
@@ -858,8 +864,8 @@ public sealed partial class Plugin {
             if(from == 0 || on == 0 || DpsHand(which)) continue;   // (a hand: held and stroked - HandDps.cs)
             // (a mouth on her pussy: no shaft to bend into it - Oral.cs; its ease starts from nothing if it turns to a bob)
             if(which == 2 && OralOnPussy(from, on)) { dpsWeight.Remove(from); continue; }
-            // (one shaft between two pairs of breasts: bent into the first one's)
-            if(which == DpsTits && !titsBent.Add(from)) continue;
+            // (one shaft between several pairs of breasts: bent into the first one's - the first to start)
+            if(which == DpsTits && ((titsLead.TryGetValue(from, out var lead) && lead != on) || !titsBent.Add(from))) continue;
             try { DpsBend(from, on, which, hole); }
             catch(Exception ex) { Log.Warning($"[dps] {ex.Message}"); }
         }
