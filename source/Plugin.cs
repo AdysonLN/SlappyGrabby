@@ -296,6 +296,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool DpsAutoOpen = true;             // (a DPS starting opens the DPS window)
     public bool TogetherOpen = true, FunOpen = true;   // the main window's Together / Fun cards: unfolded (all folded: the compact window)
     public bool CompactBottom;                  // the compact DPS row's TOP / BOT: theirs into yours (bot) - or yours into theirs          // the main window's DPS section: unfolded (kept as last left)
+    public Dictionary<string, SoundDemoSet>? SoundDemo = new();   // (/slappy sound demo) each demo sound's settings - off till ticked
     public Dictionary<string, float> WindowZooms = new();   // per window: how much bigger it was made (ZoomWindow.cs)
     public float LastWindowZoom = 1f;           // the size last picked for any window: what windows not sized yet open at
     public bool DpsDefaults3;                   // (the pussy's and butthole's defaults moved on once)
@@ -874,6 +875,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(leashPickWindow);
         introWindow = new IntroWindow(this);
         windows.AddWindow(introWindow);
+        soundDemoWindow = new SoundDemoWindow(this);
+        windows.AddWindow(soundDemoWindow);
         // Dalamud hides plugin drawing in GPose by default - and the grab / slap overlay is drawing, so keep it on there
         Interface.UiBuilder.DisableGposeUiHide = true;
         Interface.UiBuilder.DisableCutsceneUiHide = true;   // and in cutscenes
@@ -942,6 +945,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                         if(MeHasPenis) receiverShootAt = clock.Elapsed.TotalSeconds + ReceiverBuild;   // (shooting as it hits)
                     }
                 }
+                else if(arg.Equals("sound demo", StringComparison.OrdinalIgnoreCase) || arg.Equals("sounddemo", StringComparison.OrdinalIgnoreCase)) soundDemoWindow.Toggle();
                 else if(arg.Equals("clean", StringComparison.OrdinalIgnoreCase) || arg.Equals("clean all", StringComparison.OrdinalIgnoreCase)) {
                     CleanUpCum();
                     Chat.Print("[Slappy & Grabby] all cleaned up");
@@ -1212,6 +1216,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("rope grounds", UpdateRopeGrounds);
         Step("moans", UpdateMoans);
         Step("mouth sounds", UpdateMouthSounds);
+        Step("sound demo", SoundDemoBeat);
         Step("sounds", UpdateSounds);
         Step("leash actors", UpdateLeashActors);
         Step("phone", UpdatePhone);
@@ -1293,6 +1298,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("faces")) ApplyFaceMoods();
             using(Time("mouth")) { ApplyMouths(); ApplyHoles(); ApplyClits(); }
             using(Time("climax")) { ApplyClimax(); ApplyFlood(); ApplyStringDrip(); ApplyPullOut(); TidyDripPools(); ApplyKeptCum(); ApplyCumEyes(); ApplyReceiverClimax(); CaptureFrame(); }   // (last: the bodies as drawn - jiggle and all - for the shots to land on)
+            using(Time("sound demo")) SoundDemoTick();
             GposeExportFrame();
             WatchSnaps();
             LegTrace("dps");

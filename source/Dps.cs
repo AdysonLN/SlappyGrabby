@@ -856,6 +856,7 @@ public sealed partial class Plugin {
         eased = Math.Clamp(eased + (reach > 0 ? 1 : -1) * Math.Clamp(lastDt, 0f, 0.1f) / 0.35f, 0f, 1f);
         dpsWeight[from] = eased;
         var weight = SmoothStep(reach) * SmoothStep(eased);
+        DemoThrustNote(from, on, which, far * size, length * size, weight, holeAt);
         if(which != DpsTits) JiggleNote(from, on, which, far * size, length * size, weight, Vector3.Transform(toEntry, rootTurn), holeAt, (Vector3.Distance(entry, between) + Vector3.Distance(between, deepest)) * size);
         var thin = 1f;   // (the mouth: how thick it's kept in it, across, against as it is)
         {

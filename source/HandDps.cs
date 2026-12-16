@@ -516,6 +516,7 @@ public sealed partial class Plugin {
         hold.StrokeKnown = true;
         hold.GripPointWorld = rootAt + Vector3.Transform(hold.StrokeAt * size, rootTurn);
         hold.ShaftDirWorld = SafeNormal(Vector3.Transform(hold.StrokeDir, rootTurn), dir);
+        DemoStrokeNote(hold);
     }
 
     /// <summary>Where along the shaft a stroking hand is, that far into its stroke - the same sum on every screen.</summary>
