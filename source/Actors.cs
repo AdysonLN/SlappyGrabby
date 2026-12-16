@@ -21,7 +21,7 @@ namespace GrabbySlappy;
 // is - so everything that takes a copy takes them: grabbed, held by the hand, leashed, carried - walked along with you
 // then, and left where you let go - and a DPS: with you (Give / Receive on one targeted), or between any of you (the
 // panel's Scene: who gives, who receives, where - as GPose's list). Each can have DPS settings and holes of its own
-// (picked above the presets), be put into your animation (Copy Anim), have you targeted (its head follows you), and be
+// (picked above the presets), be put into your animation (Set Anim), have you targeted (its head follows you), and be
 // moved a little from where it stands, crouched (Actor Offset - gone again once it's led anywhere).
 public sealed partial class Plugin {
     // (a look from a file: read in the background, then put on - Penumbra first, then, once it's drawn, the rest)
@@ -92,9 +92,8 @@ public sealed partial class Plugin {
     /// <summary>What an actor of yours is called in the lists - not one of yours: none.</summary>
     private string? ActorLabelOf(nint who) { foreach(var a in actorsShown) if(a.Address == who) return a.Label.Length > 0 ? a.Label : null; return null; }
 
-    /// <summary>The actor targeted - none targeted: the one last clicked in the panel; only one about: that one.</summary>
-    private ActorOne? ActorPicked() =>
-        Targets.Target is { } target && ActorOfMine(target.Address) is { } aimed ? aimed : ActorOfMine(actorClicked) is { } clicked ? clicked : actors.Count == 1 ? actors[0] : null;
+    /// <summary>The actor picked in the panel (its row clicked - clicked again: none; a new one: picked as it's made).</summary>
+    private ActorOne? ActorPicked() => ActorOfMine(actorClicked);
     private nint actorClicked;   // (the row last clicked in the panel: the one picked, whether or not the game took it as your target)
 
     /// <summary>An actor made your target where the usual way didn't take it.</summary>
@@ -200,6 +199,7 @@ public sealed partial class Plugin {
         // (settings of its own from the start - a copy of yours: its sounds, its shaft, all of it go by them at once - and
         // the DPS settings turned to it: what's changed there now is this actor's)
         GposeEditActor(actor.Address);
+        actorClicked = actor.Address;
         if(LoggingOn) Log.Warning($"[actor] made: slot {index}, object {copy->ObjectIndex}, kind {copy->ObjectKind}/{copy->SubKind}, targetable 0x{(byte)copy->TargetableStatus:X2}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
         return actor;
     }
@@ -733,7 +733,7 @@ public sealed partial class Plugin {
         var picked = ActorPicked();
         var said = picked?.Note is { Length: > 0 } note ? note : actorSaid;
         // (as tall as what's in it: the title, the spawn row, each actor, what's said, the buttons, the two dropdowns)
-        var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (actors.Count > 0 ? 3 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 5 : 0) + (actorSceneOpen ? 4 + dpsPose.Count : 0) : 0);
+        var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (picked != null ? 3 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 5 : 0) + (actorSceneOpen ? 4 + dpsPose.Count : 0) : 0);
         var height = pad + row * rows + gap * (rows - 1) + pad;
         var tab = 16f * scale;
         var tabHeight = 40f * scale;
@@ -743,28 +743,34 @@ public sealed partial class Plugin {
         var top = windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + MathF.Max(ActorTabDown * scale, alignOut);
         var view = ImGui.GetMainViewport();
         var right = windowAt.X - (tab + panel) < view.Pos.X;
-        ImGui.SetNextWindowPos(new Vector2(right ? windowAt.X + windowSize.X : windowAt.X - width, top), ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(width, t > 0.01f ? MathF.Max(height, tabHeight) : tabHeight), ImGuiCond.Always);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0, 0, 0, 0));
         const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoScrollWithMouse;
-        var shown = ImGui.Begin("##dpsactordrawer", flags);
-        ImGui.PopStyleColor();
-        ImGui.PopStyleVar(2);
-        if(!shown) { ImGui.End(); return; }
-        var draw = ImGui.GetWindowDrawList();
-        var at = ImGui.GetWindowPos();
+        // (the panel: its own window, beside the tab's strip - only while it's out)
+        var panelOn = t > 0.01f;
+        var shown = false;
+        if(panelOn) {
+            ImGui.SetNextWindowPos(new Vector2(right ? windowAt.X + windowSize.X + tab : windowAt.X - width, top), ImGuiCond.Always);
+            ImGui.SetNextWindowSize(new Vector2(MathF.Max(panel * t, 1f), MathF.Max(height, tabHeight)), ImGuiCond.Always);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
+            ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0, 0, 0, 0));
+            shown = ImGui.Begin("##dpsactordrawer", flags);
+            ImGui.PopStyleColor();
+            ImGui.PopStyleVar(3);
+        }
+        ImDrawListPtr draw = default;
+        var at = Vector2.Zero;
+        if(shown) { draw = ImGui.GetWindowDrawList(); at = ImGui.GetWindowPos(); }
         var rounding = style.WindowRounding;
         var outerCorners = right ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersLeft;
         var pink = new Vector4(0.86f, 0.36f, 0.63f, 1f);
-        if(t > 0.01f) {
-            var panelAt = at + new Vector2(right ? tab : 0f, 0f);
+        if(shown) {
+            var panelAt = at;
             var panelEnd = panelAt + new Vector2(panel * t, MathF.Max(height, tabHeight));
             draw.AddRectFilled(panelAt, panelEnd, ImGui.GetColorU32(ImGuiCol.WindowBg), rounding, outerCorners);
             if(style.WindowBorderSize > 0) draw.AddRect(panelAt, panelEnd, ImGui.GetColorU32(ImGuiCol.Border), rounding, outerCorners, style.WindowBorderSize);
-            var x = right ? tab + pad - panel * (1f - t) : pad - panel * (1f - t);
+            var x = pad - panel * (1f - t);
             var inner = panel - pad * 2;
             ImGui.SetCursorPos(new Vector2(x, pad));
             ImGui.AlignTextToFramePadding();
@@ -791,14 +797,21 @@ public sealed partial class Plugin {
                 var label = a.Look is { Stage: 1, FromYou: false } ? $"{a.Label} (reading...)" : a.Label;
                 if(ImGui.Selectable($"{label}##actorrow{a.Address}", isPicked, ImGuiSelectableFlags.None, new Vector2(inner - closeWidth - style.ItemSpacing.X, row)))
                 {
-                    actorClicked = a.Address;
-                    try { foreach(var obj in Objects) if(obj.Address == a.Address) { Targets.Target = obj; break; } } catch(Exception) { }
-                    // (not taken that way: put there as it is)
-                    try { ActorTargetStraight(a.Address); } catch(Exception) { }
+                    if(isPicked) {
+                        // (clicked again: let go of - the DPS settings yours again)
+                        actorClicked = 0;
+                        if(gposeEditing == a.Address) GposeEditActor(0);
+                    } else {
+                        actorClicked = a.Address;
+                        GposeEditActor(a.Address);   // (...and the DPS settings its own)
+                        try { foreach(var obj in Objects) if(obj.Address == a.Address) { Targets.Target = obj; break; } } catch(Exception) { }
+                        // (not taken that way: put there as it is)
+                        try { ActorTargetStraight(a.Address); } catch(Exception) { }
+                    }
                 }
                 if(isPicked) ImGui.PopStyleColor();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(a.GameTargets || !a.Drawn ? "Click: picked (and targeted) - what's below is for this one."
-                    : $"Click: picked - what's below is for this one.\nThe game won't target it ({a.GameSays}).");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(isPicked ? "Click: let go of." : a.GameTargets || !a.Drawn ? "Click: picked (and targeted) - its settings show below."
+                    : $"Click: picked - its settings show below.\nThe game won't target it ({a.GameSays}).");
                 ImGui.SameLine(x + inner - closeWidth);
                 if(ImGui.Button($"x##actorgone{a.Address}")) gone = a.Address;
             }
@@ -809,12 +822,12 @@ public sealed partial class Plugin {
                 ImGui.TextDisabled(Clip(said, inner));
                 ImGui.PopTextWrapPos();
             }
-            if(actors.Count > 0) {
+            if(picked != null && actors.Contains(picked)) {
                 // (the one targeted: your animation, as you are now - kept till it's let go; you targeted - its head on you)
                 ImGui.SetCursorPosX(x);
                 ImGui.BeginDisabled(picked == null);
                 var copying = picked is { Anim: not 0 };
-                if(ImGui.Button(copying ? "Free Anim##actor" : "Copy Anim##actor") && picked != null) { if(copying) ActorFreeAnim(picked); else ActorCopyAnim(picked); }
+                if(ImGui.Button(copying ? "Free Anim##actor" : "Set Anim##actor") && picked != null) { if(copying) ActorFreeAnim(picked); else ActorCopyAnim(picked); }
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "Click an actor above first." : copying ? "Back to its own animation." : "Puts it in the animation you're in now - it stays in it.");
                 ImGui.SameLine();
                 var looking = picked is { TargetsYou: true };
@@ -910,9 +923,23 @@ public sealed partial class Plugin {
                 }
             }
         }
-        // the tab: pink, a white person
-        var tabAt = at + new Vector2(right ? 0f : width - tab, 0f);
+        if(panelOn) ImGui.End();
+        // the tab: pink, a white person - a window of its own, always where it is (the panel goes down under the align
+        // nudge's while that's out; the tab doesn't)
         var tabSize = new Vector2(tab, tabHeight);
+        var tabTop = windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + ActorTabDown * scale;
+        ImGui.SetNextWindowPos(new Vector2(right ? windowAt.X + windowSize.X : windowAt.X - tab, tabTop), ImGuiCond.Always);
+        ImGui.SetNextWindowSize(tabSize, ImGuiCond.Always);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0, 0, 0, 0));
+        var tabShown = ImGui.Begin("##dpsactortab", flags);
+        ImGui.PopStyleColor();
+        ImGui.PopStyleVar(3);
+        if(!tabShown) { ImGui.End(); return; }
+        draw = ImGui.GetWindowDrawList();
+        var tabAt = ImGui.GetWindowPos();
         ImGui.SetCursorScreenPos(tabAt);
         if(ImGui.InvisibleButton("##actordrawertab", tabSize)) actorDrawerOpen = !actorDrawerOpen;
         var hovered = ImGui.IsItemHovered();
