@@ -566,7 +566,7 @@ public sealed partial class Plugin {
                 d = Slerp(d, want, 1f - MathF.Exp(-dt * 10f), want);
             }
             var kept = SwingLimit(d, e, bodyUp, up, low, side);
-            if(kept != d) spin *= 0.3f;   // (at the limit: stopped there, not bounced off it)
+            if(kept != d) { spin *= 0.3f; softLogLimits++; }   // (at the limit: stopped there, not bounced off it)
             d = kept;
             // (off the balls and legs: pushed out to the gap)
             // (someone else's body: bent off it already, above)
@@ -580,13 +580,14 @@ public sealed partial class Plugin {
                 // shaft as thick as it's really drawn)
                 var need = o < ownObstacles ? r + ShaftRadius + gap : r + (r2 - r) * t + shaftAcross;
                 var off = tip - near;
-                if(off.LengthSquared() < need * need && off.LengthSquared() > 1e-10f) { d = SafeNormal(near + Vector3.Normalize(off) * need - swingAt[k], d); spin *= 0.3f; }
+                if(off.LengthSquared() < need * need && off.LengthSquared() > 1e-10f) { softLogPushes++; d = SafeNormal(near + Vector3.Normalize(off) * need - swingAt[k], d); spin *= 0.3f; }
             }
             if(!float.IsFinite(d.X + d.Y + d.Z + spin.X + spin.Y + spin.Z)) { d = e; spin = Vector3.Zero; }
             s.Dir[k] = d;
             s.Spin[k] = spin;
             swingAt[k + 1] = swingAt[k] + d * length;
         }
+        if(softLog != null) SoftLogLine(actor, s, eased, dt, free, physics, ownObstacles, shove, hang, stiff);
         if(logging) BendLogLine(actor, dt, eased, physics, ownObstacles, rootAt, s, logPasses, logFirst, logFirstDeep, logLast, logLeft, logClamps);
         // (the bones turned, base first, so each points at where the next one's swung to)
         for(var k = 0; k < 5; k++) {
