@@ -26,6 +26,7 @@ public sealed partial class Plugin {
     /// <summary>(Every frame, UI.) In and out of GPose; whose hands yours are.</summary>
     private void GposeTick() {
         var gposing = Client.IsGPosing;
+        GposeStanceTick();   // (everyone's legs as they were, onto their actors there - GposeStance.cs)
         if(gposing != wasGposing) {
             wasGposing = gposing;
             // (going in: the window, and the hand lock on - grabs stay where they're put)

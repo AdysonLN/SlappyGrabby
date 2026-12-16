@@ -351,7 +351,8 @@ public sealed partial class Plugin {
             }
         }
         // (GPose, Crouch to reach off: no legs for it - anyone down gets back up; down by hand, the crouch key: left be)
-        if(GposeNoCrouch && CrouchLevelOf(actor) <= 0.001f) {
+        // (...nor a mouth's own DPS - a bob knelt to, a lick: its legs are the DPS's, there as anywhere)
+        if(GposeNoCrouch && CrouchLevelOf(actor) <= 0.001f && !kissLegsPaced && !(oralLegs.TryGetValue(actor, out var oralHas) && oralHas.Frame >= renderFrame - 2)) {
             if(stance == null) return kissing;
             kissing = false; stance.Held = false; stance.KissedFrame = -100;
         }

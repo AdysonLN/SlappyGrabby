@@ -87,6 +87,7 @@ public sealed partial class Plugin {
     /// hand reaches for the shaft where the crouch has put it, not where it was standing.</summary>
     private unsafe void CrouchBeforeHands() {
         crouchedEarly.Clear();
+        if(!stanceMoves.IsEmpty) StanceMovesRun();   // (into GPose / out: the legs as they were, onto the actors - GposeStance.cs)
         var now = DateTime.UtcNow;
         static bool Stroking(HandHold?[]? set) { if(set != null) foreach(var h in set) if(h is { Stroking: true, Releasing: false }) return true; return false; }
         if(SelfActor() is { } self && Stroking(hands)) { NoteCrouchPosed(self.Address, CrouchOne(self.Address, crouchLevel, now, true)); crouchedEarly.Add(self.Address); }
