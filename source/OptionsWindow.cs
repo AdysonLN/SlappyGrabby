@@ -475,6 +475,8 @@ public sealed partial class Plugin {
                 if(ImGui.SliderFloat("Breast movement##titsmove", ref titsMove, 0f, 200f, "%.0f%%")) { config.TitsMove = Math.Clamp(titsMove / 100f, 0f, 2f); changed = true; }
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.TitsMove = 0.5f; changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far your breasts go up and down it (right-click: 50%)");
+                changed |= ImGui.Checkbox("Mirror tits##titsmirror", ref config.TitsMirror);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("One goes up as the other goes down.");
                 ImGui.SetNextItemWidth(160 * Scale);
                 var titsBob = Math.Clamp(config.TitsBob, 0f, 3f) * 100f;
                 if(ImGui.SliderFloat("Body bob##titsbob", ref titsBob, 0f, 300f, "%.0f%%")) { config.TitsBob = Math.Clamp(titsBob / 100f, 0f, 3f); changed = true; }

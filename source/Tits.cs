@@ -282,10 +282,10 @@ public sealed partial class Plugin {
 
     /// <summary>How far one's breasts go, how much their torso bobs (of what's usual): yours as set, a pair's as they
     /// sent it (none sent: as usual), anyone else's as you have it.</summary>
-    private (float Move, float Bob, float Depth) TitsSetOf(nint actor) {
+    private (float Move, float Bob, float Depth, bool Mirror) TitsSetOf(nint actor) {
         static float In(float v, float most, float otherwise) => float.IsFinite(v) ? Math.Clamp(v, 0f, most) : otherwise;
-        if(!MineFor(actor) && RemoteFor(actor) is { } remote) return remote.Tits ?? (0.5f, 0.25f, 0f);
-        return (In(config.TitsMove, 2f, 0.5f), In(config.TitsBob, 3f, 0.25f), float.IsFinite(config.TitsDepth) ? Math.Clamp(config.TitsDepth, -0.04f, 0.04f) : 0f);
+        if(!MineFor(actor) && RemoteFor(actor) is { } remote) return remote.Tits ?? (0.5f, 0.25f, 0f, false);
+        return (In(config.TitsMove, 2f, 0.5f), In(config.TitsBob, 3f, 0.25f), float.IsFinite(config.TitsDepth) ? Math.Clamp(config.TitsDepth, -0.04f, 0.04f) : 0f, config.TitsMirror);
     }
 
     private unsafe string TitsTorsoBob(nint actor, float w, float strokeNow) {
@@ -448,7 +448,9 @@ public sealed partial class Plugin {
             }
             // the pull: up and down the cleavage's way with the stroke (a beat ahead of the body), pressed in to the middle
             if(!DpsHoleWorld(me, DpsTits, DpsTitsSpot, out _, out var way)) continue;
-            var stroke = way * (run.Reach * -run.Stroke);
+            // (mirrored: the right one the other way - up as the left goes down; held at the end, both together still)
+            var strokeNow = side == 1 && TitsSetOf(me).Mirror ? 2f * run.Hold - run.Stroke : run.Stroke;
+            var stroke = way * (run.Reach * -strokeNow);
             var spring = SpringFor(BodyFor(me), zone);
             spring.Held = true;
             // (the grab gives a breast only so much of a pull - about 0.43 of what's asked: asked for more, so it really goes)
