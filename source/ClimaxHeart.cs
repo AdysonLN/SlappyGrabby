@@ -121,14 +121,15 @@ public sealed partial class Plugin {
             if(hovered && inDps && ImGui.GetIO().MouseWheel != 0) {
                 DpsSpeedSet = MathF.Round((DpsSpeedSet + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f;
             }
-            var beating = ClimaxOn || SequenceOn;
+            var beating = ClimaxOn || SequenceOn || SoloSeqOn;
             var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)(now - climaxAt) * 12f)) : 1f;
             Image(draw, "heart_base", centre, heart, 1f);
             Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling || idle ? 0.55f : 1f);
             // (the wait after a group climax: a ring going round as it passes)
-            if(building) {
+            var soloToCome = SoloSeqToCome;
+            if(building || soloToCome >= 0f) {
                 // (pressed: a white ring running out as it builds - gone, you come)
-                var toCome = (float)Math.Clamp(1.0 - sinceStart / Math.Max(build, 0.1), 0, 1);
+                var toCome = soloToCome >= 0f ? soloToCome : (float)Math.Clamp(1.0 - sinceStart / Math.Max(build, 0.1), 0, 1);
                 draw.PathArcTo(centre, heart * 0.52f, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * toCome, 48);
                 draw.PathStroke(ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.95f)), ImDrawFlags.None, 3f * scale);
             }
@@ -280,6 +281,8 @@ public sealed partial class Plugin {
     /// otherwise you come.</summary>
     private void HeartClimax(bool inDps, double now) {
         if(inDps) { if(!SequenceOn && !ClimaxOn && now >= groupClimaxReadyAt) { SequenceStart(); climaxSyncCount++; } }
+        // (fingering yourself: built up to - SoloClimax.cs)
+        else if(SoloSeqOn || FingeringYourself()) SoloSeqStart();
         else if(!ClimaxOn) { ClimaxStart(); if(ClimaxOn) CountClimax(); }   // (the big heart: a climax for the stats)
     }
 
@@ -320,7 +323,7 @@ public sealed partial class Plugin {
     /// <summary>You come - just you, the DPS going on as it was: in a hole, it throbs in there; taking it, your body goes;
     /// your face and voice, harder, on each throb.</summary>
     private void SoloClimax(nint me, double now) {
-        if(ClimaxOn) return;
+        if(ClimaxOn || SoloSeqOn) return;   // (your own climax building already: it comes when it's built)
         // (between someone's breasts: they go quicker first - then this, again)
         if(TitsComeLater(me, () => SoloClimax(me, clock.Elapsed.TotalSeconds))) return;
         var givingInHole = false; var giving = false; var taking = false;

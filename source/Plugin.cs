@@ -1215,6 +1215,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("kept cum", UpdateKeptOwners);
         Step("timeline partner", UpdateTimelinePartner);
         Step("timeline sequence", UpdateSequence);
+        Step("solo climax", UpdateSoloSeq);
         Step("dps speed", UpdateDpsSpeed);
         Step("receiver shoot", UpdateReceiverShoot);
         Step("carry", UpdateCarry);

@@ -47,6 +47,9 @@ public sealed partial class Plugin {
         return PenisModeOf(actor) == PenisNone;
     }
 
+    /// <summary>That hand DPS fingers (not strokes): on the butthole - or no penis there.</summary>
+    private bool HandFingers(nint from, nint on, int which) => DpsHand(which) && (DpsAnal(from, on, which) || Fingered(from) == true);
+
     /// <summary>For the words only (asked before the models are read): fingered - or, not known yet, a woman.</summary>
     private bool FingeredInWords(nint actor) => Fingered(actor) ?? (actor != 0 && DrawnFemale(actor) && !DrawnLalafell(actor));
 
@@ -332,18 +335,24 @@ public sealed partial class Plugin {
                 var going = handDps[key];
                 var stroke = HandStrokeOf(side, SettingsFor(on));
                 var phase = handDpsPhase.TryGetValue(key, out var p) ? p : 0;
-                phase += dt * Math.Clamp(stroke.Speed, 10f, 240f) / 60.0 * Math.PI * 2;
+                // (your own climax, fingering yourself: quicker as it builds, slow after - SoloClimax.cs)
+                var speedNow = Math.Clamp(Math.Clamp(stroke.Speed, 10f, 240f) * (on == me && from == me ? SoloStrokeSpeed(me) : 1f), 10f, 240f);
+                phase += dt * speedNow / 60.0 * Math.PI * 2;
                 if(phase > Math.PI * 2) phase -= Math.PI * 2;
                 handDpsPhase[key] = phase;
                 // (both hands on the one shaft - not one of them fingering the butthole meanwhile)
                 var two = both[0] != 0 && both[0] == both[1] && !(handDps.TryGetValue((on, 1 - side), out var otherHand) && otherHand.Hold.Finger);
                 // (climaxing - your own hand on your own: down at the base, held there till it's over)
-                var climaxHold = on == me && from == me && ClimaxHoldsHand;
+                var climaxHold = on == me && from == me && ClimaxHoldsHand && !going.Hold.Finger;
                 if(climaxHold) { phase = 0; handDpsPhase[key] = 0; }
+                // (...fingering yourself, coming: pushed in deep and held - in again on each wave)
+                var heldAt = 0.0;
+                var soloHold = on == me && from == me && going.Hold.Finger && SoloHoldPhase(me, out heldAt);
+                if(soloHold) { phase = heldAt; handDpsPhase[key] = phase; }
                 // (fingering: how deep - 0 just in .. 1 as deep as it goes)
                 var gripWanted = going.Hold.Finger ? FingerStroke(phase) : StrokeGripAt(going.Hold, phase, stroke.Amount, two, side);
-                going.Hold.GripT = climaxHold && !going.Hold.Finger ? going.Hold.GripT + (gripWanted - going.Hold.GripT) * MathF.Min(1f, dt * 10f) : gripWanted;
-                going.Hold.StrokeSpeed = Math.Clamp(stroke.Speed, 10f, 240f);
+                going.Hold.GripT = climaxHold || soloHold ? going.Hold.GripT + (gripWanted - going.Hold.GripT) * MathF.Min(1f, dt * 10f) : gripWanted;
+                going.Hold.StrokeSpeed = speedNow;
                 going.Hold.StrokeAmount = Math.Clamp(stroke.Amount, 0.1f, 1f);
                 going.Hold.StrokePhase = phase;
                 going.Hold.StartT = going.Hold.GripT;
@@ -364,6 +373,14 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values)
             for(var side = 0; side < 2; side++) {
                 if(remote.Hands[side] is not { Stroking: true, StrokeRunHere: true, Releasing: false } h) continue;
+                // (their own climax, fingering themselves: coming - held deep here as on theirs)
+                if(h.Finger && h.Actor == remote.Owner && SoloHoldPhase(remote.Owner, out var heldThere)) {
+                    h.StrokePhase = heldThere;
+                    h.StrokePhaseFix = 0;
+                    h.GripT += (FingerStroke(heldThere) - h.GripT) * MathF.Min(1f, dt * 10f);
+                    h.GripGoal = float.NaN;
+                    continue;
+                }
                 var fix = h.StrokePhaseFix * Math.Min(1.0, dt * 3);
                 h.StrokePhaseFix -= fix;
                 h.StrokePhase += dt * h.StrokeSpeed / 60.0 * Math.PI * 2 + fix;

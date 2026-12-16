@@ -104,7 +104,7 @@ public sealed partial class Plugin {
             if(!inIt.Contains(hit.Actor) || !moanVoices.TryGetValue(hit.Actor, out var v)) continue;
             // (an impact: likelier the harder - after a breath - unless one's still going or was just now)
             if(v.PlayAt >= 0 || now < v.BusyUntil) continue;
-            var rate = Math.Clamp(MoanSettingsOf(hit.Actor).Rate, 0.1f, 2f) * 2f * (moanPaced.Contains(hit.Actor) ? moanPace : 1f);   // (50%: as it first came)
+            var rate = Math.Clamp(MoanSettingsOf(hit.Actor).Rate, 0.1f, 2f) * 2f * (moanPaced.Contains(hit.Actor) ? moanPace : SoloPaceOf(hit.Actor));   // (50%: as it first came)
             if(random.NextDouble() < Math.Min(0.95, (0.35 + 0.3 * Math.Min(hit.Speed, 1.5f) / 1.5f) * rate)) v.PlayAt = now + 0.06 + random.NextDouble() * 0.25;
         }
         // (a moan now: on the wave - over a pause, not over one that's only just begun)
@@ -115,7 +115,7 @@ public sealed partial class Plugin {
         if(gone != null) foreach(var actor in gone) moanVoices.Remove(actor);
         foreach(var actor in inIt) {
             var (enabled, voice, volume, often) = MoanSettingsOf(actor);
-            often = Math.Clamp(often, 0.1f, 2f) * 2f * (moanPaced.Contains(actor) ? moanPace : 1f);
+            often = Math.Clamp(often, 0.1f, 2f) * 2f * (moanPaced.Contains(actor) ? moanPace : SoloPaceOf(actor));
             if(!enabled || volume <= 0.001f || DrawnLalafell(actor)) { moanVoices.Remove(actor); continue; }
             if(!moanVoices.TryGetValue(actor, out var v)) {
                 if(moanVoices.Count > 32) moanVoices.Clear();

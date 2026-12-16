@@ -68,6 +68,7 @@ public sealed partial class Plugin {
         public int? PenisMode;                               // (their penis now: -1 none, 0 erect, 1 flaccid)
         public CumStyle? CumStyle;                           // (how they come - their Cum settings)
         public int ClimaxCount = -1;
+        public int SoloSeqSeen = -1;                         // (their own climax, fingering themselves: the one shown here - SoloClimax.cs)
         public (int Count, Vector3 At, uint On, Vector3 Local)? ClimaxAim;   // (their aimed climax, as sent: which of theirs, where - on whose skin)
         public string[]? CumGroup;   // (who they've grouped with, no DPS - CumGroup.cs)
         public int ClimaxStarts = -1;                        // (how often they came - a new one: their shots shown here)                         // (how often they pressed the heart in a DPS - a new one: it plays here too)

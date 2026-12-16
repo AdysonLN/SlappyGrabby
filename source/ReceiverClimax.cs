@@ -51,10 +51,18 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         captureTargets.Clear();
         if(receiverClimaxAsked) { receiverClimaxAsked = false; receiverClimaxAt = now; receiverWaveNext = 0; }
+        // (fingering yourself, the heart pressed: the build-up's own moving first - SoloClimax.cs; pairs' too)
+        ApplySoloBodies(now);
         var t = now - receiverClimaxAt;
         if(t > ReceiverBuild + ReceiverPeak + ReceiverAfter || t < 0) return;
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
-        var me = self.Address;
+        ReceiverBody(self.Address, hands, t, ref receiverWaveNext, true);
+    }
+
+    /// <summary>The climax on one body, <paramref name="t"/> seconds into it - yours (<paramref name="mine"/>), or
+    /// someone's shown here (a pair's, your copy's: SoloClimax.cs). Their hands' holds: left to those - but one fingering
+    /// its own body goes with the hips, so the fingers stay where they are in it.</summary>
+    private unsafe void ReceiverBody(nint me, HandHold?[]? handSet, double t, ref int waveNext, bool mine) {
         var pose = Pose(me, out _);
         if(pose == null || pose->ModelInSync == 0) return;
         var body = HandBody(me);
@@ -89,10 +97,11 @@ public sealed partial class Plugin {
         }
         // (where the hands and feet are - as the animation has them - and the head: kept, the body moved under them)
         var hold = new List<(string Upper, string Lower, string End, Vector3 At, Quaternion Turn)>();
+        var follow = HipsFollowers(me, body, pose, handSet);
         foreach(var (upper, lower, end, side) in ReceiverLimbs) {
-            if(side >= 0 && hands[side] != null) continue;   // (a hand that's holding something: left to that)
+            if(side >= 0 && handSet != null && handSet[side] != null) continue;   // (a hand that's holding something: left to that)
             var e = BoneIndex(body, pose, end);
-            if(e >= 0 && Read(pose, e, out var endAt, out var endTurn)) { hold.Add((upper, lower, end, endAt, endTurn)); captureTargets.Add((end, endAt)); }
+            if(e >= 0 && Read(pose, e, out var endAt, out var endTurn)) { hold.Add((upper, lower, end, endAt, endTurn)); if(mine) captureTargets.Add((end, endAt)); }
         }
         var kao = BoneIndex(body, pose, "j_kao");
         Vector3 headWas = default;
@@ -115,9 +124,11 @@ public sealed partial class Plugin {
         var curl = 0.35f * tension + 0.65f * MathF.Min(1f, wave * 1.4f);
         Turn("j_asi_e_l", Vector3.UnitX, 28f * curl * deg);
         Turn("j_asi_e_r", Vector3.UnitX, 28f * curl * deg);
-        foreach(var finger in ReceiverFingers) TurnLocal(finger, Vector3.UnitZ, 14f * curl * deg);
+        // (not a hand that's holding something: its fingers are the hold's)
+        foreach(var finger in ReceiverFingers) if(handSet?[finger.EndsWith("_r") ? 1 : 0] == null) TurnLocal(finger, Vector3.UnitZ, 14f * curl * deg);
         // the hands and feet back where they were - the arms and legs bending to reach them
         foreach(var (upper, lower, end, at, turn) in hold) ReachLimb(body, pose, upper, lower, end, at, turn);
+        HipsFollow(body, pose, follow);
         // the face's own skeleton moved as the body's head was (it doesn't follow it by itself - the ears did, the face stayed)
         if(headKnown && Read(pose, kao, out var headNow, out var headTurnNow))
             MoveOtherHeads(me, headWas, headNow, Quaternion.Normalize(headTurnNow * Quaternion.Inverse(headTurnWas)));
@@ -126,11 +137,31 @@ public sealed partial class Plugin {
         var loose = 0.35f * MathF.Max(0f, 1f - clench * 2f) * tension;
         if(loose > 0.01f) { HoleNote(me, 0, 0.02f * loose, 1f, 1.2f); HoleNote(me, 1, 0.02f * loose, 1f, 1.2f); }
         // the waves: a moan and the face with each (the stronger ones)
-        if(sincePeak >= 0 && receiverWaveNext < ReceiverWaves.Length && sincePeak >= ReceiverWaves[receiverWaveNext]) {
-            var strength = ReceiverWaveStrength[receiverWaveNext];
+        if(sincePeak >= 0 && waveNext < ReceiverWaves.Length && sincePeak >= ReceiverWaves[waveNext]) {
+            var strength = ReceiverWaveStrength[waveNext];
             MoanImpact(me, 1.5f + 3f * strength);
-            receiverWaveNext++;
+            waveNext++;
         }
+    }
+
+    /// <summary>The hands fingering their own body (pussy, butthole): where each is against the hips now - before the
+    /// body's moved.</summary>
+    private unsafe List<(string Upper, string Lower, string End, Vector3 Local, Quaternion Rel)> HipsFollowers(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, HandHold?[]? handSet) {
+        var follow = new List<(string, string, string, Vector3, Quaternion)>();
+        if(handSet == null || !Read(pose, BoneIndex(body, pose, "j_kosi"), out var hipsAt, out var hipsTurn)) return follow;
+        var back = Quaternion.Inverse(hipsTurn);
+        foreach(var (upper, lower, end, side) in ReceiverLimbs) {
+            if(side < 0 || side >= handSet.Length || handSet[side] is not { Finger: true, Releasing: false } h || h.Actor != actor) continue;
+            if(Read(pose, BoneIndex(body, pose, end), out var at, out var turn)) follow.Add((upper, lower, end, Vector3.Transform(at - hipsAt, back), Quaternion.Normalize(back * turn)));
+        }
+        return follow;
+    }
+
+    /// <summary>...and after: each brought back to the same spot against the hips, the arm bending to it.</summary>
+    private unsafe void HipsFollow(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, List<(string Upper, string Lower, string End, Vector3 Local, Quaternion Rel)> follow) {
+        if(follow.Count == 0 || !Read(pose, BoneIndex(body, pose, "j_kosi"), out var hipsAt, out var hipsTurn)) return;
+        foreach(var (upper, lower, end, local, rel) in follow)
+            ReachLimb(body, pose, upper, lower, end, hipsAt + Vector3.Transform(local, hipsTurn), Quaternion.Normalize(hipsTurn * rel));
     }
 
     // (arms: upper, lower, hand - and which hand it is; legs: thigh, knee, foot)
