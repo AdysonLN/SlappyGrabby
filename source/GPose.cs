@@ -29,10 +29,11 @@ public sealed partial class Plugin {
         if(gposing != wasGposing) {
             wasGposing = gposing;
             // (going in: the window, and the hand lock on - grabs stay where they're put)
-            if(gposing) { if(config.GposeAutoOpen) gposeWindow.IsOpen = true; handLock = true; GposeSaveHands(); }
-            else { gposeWindow.IsOpen = false; GposeClear(); handLock = false; GposeGiveHandsBack(); }
+            if(gposing) { if(config.GposeAutoOpen) gposeWindow.IsOpen = true; handLock = true; GposeSaveHands(); GposeSceneEnter(); }
+            else { gposeWindow.IsOpen = false; GposeClear(); handLock = false; GposeGiveHandsBack(); GposeSceneLeave(); }
         }
         if(!gposing) return;
+        GposeSceneTick();   // (a DPS going as you went in: onto the actors here - GposeScene.cs)
         // (the hands you held going in: onto the GPose actors - they turn up a moment after going in, so tried for a while)
         if(gposeTakeFor > 0) {
             gposeTakeFor -= Math.Clamp(ImGui.GetIO().DeltaTime, 0, 0.1f);

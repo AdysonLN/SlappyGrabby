@@ -109,7 +109,7 @@ public sealed partial class Plugin {
         foreach(var obj in Objects) {
             if(obj.ObjectIndex < 200 || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) continue;
             if(Pose(obj.Address, out _) == null || DrawnLalafell(obj.Address) || IsStandIn(obj.Address)) continue;   // (people only - not our own stand-ins (fluid, leashes...), minions, props)
-            var name = obj.Name.TextValue;
+            var name = ActorLabelOf(obj.Address) ?? obj.Name.TextValue;   // (an actor of your own: as its panel calls it)
             if(name.Length == 0) name = $"Actor {obj.ObjectIndex}";
             seen[name] = seen.TryGetValue(name, out var n) ? n + 1 : 1;
             list.Add((obj.Address, seen[name] > 1 ? $"{name} ({seen[name]})" : name));
@@ -454,7 +454,8 @@ public sealed partial class Plugin {
         var small = SelfLalafell;
         if(small) dpsPicking = -1;
         var off = !config.DpsOn || NoFollowHere || Client.IsGPosing;
-        if((off || small) && myDps.Count > 0) DpsStop("stopped.");
+        // (GPose: not over - left as it is for the pair, shown there on the actors (GposeScene.cs), and going on after)
+        if((!config.DpsOn || NoFollowHere || small) && myDps.Count > 0) DpsStop("stopped.");
 
         // yours: gone, too far for a moment, or ended by them - over
         foreach(var m in myDps.ToArray()) {
@@ -574,6 +575,7 @@ public sealed partial class Plugin {
         // (the same one twice - both sides started it: once)
         dpsNow = active.Distinct().ToArray();
         dpsAnal = analNow;
+        if(!Client.IsGPosing) dpsBeforeGpose = dpsNow;   // (what's going, should GPose come next - GposeScene.cs)
         DpsWindowFollow(self.Address);
         foreach(var (shaft, _, _, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); }
         DpsLogTick();

@@ -871,7 +871,8 @@ public sealed partial class Plugin {
             ImGui.Separator();
             if(!Client.IsGPosing) { ImGui.TextDisabled("In GPose, who gives and who receives is picked here."); return; }
             var actors = plugin.DpsPoseActors();
-            if(actors.Count < 2) { ImGui.TextDisabled("Two characters are needed in GPose."); return; }
+            // (a DPS brought in with someone who has no actor here is listed all the same)
+            if(actors.Count < 2 && plugin.dpsPose.Count == 0) { ImGui.TextDisabled("Two characters are needed in GPose."); return; }
             string NameOfActor(nint a) { foreach(var (address, name) in actors) if(address == a) return name; return "..."; }
             void Pick(string label, ref nint picked) {
                 // (the eye: that one targeted in GPose - to see who's who)
@@ -910,7 +911,7 @@ public sealed partial class Plugin {
                 var (giver, receiver, spot) = plugin.dpsPose[i];
                 if(ImGui.SmallButton($"x##dpsposex{i}")) remove = i;
                 ImGui.SameLine();
-                ImGui.TextUnformatted($"{NameOfActor(giver)}  ->  {NameOfActor(receiver)}'s {DpsNames[spot]}");
+                ImGui.TextUnformatted($"{plugin.GposeActorName(giver)}  ->  {plugin.GposeActorName(receiver)}'s {DpsNames[spot]}");
                 // (how deep it is now: a bar and the centimetres)
                 if(!DpsHand(spot) && plugin.DpsInsideNow(giver, receiver, spot) is { } inside) {
                     ImGui.SameLine();

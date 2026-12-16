@@ -52,7 +52,8 @@ public sealed partial class Plugin {
 
     /// <summary>What this actor's settings are, as a pair's come: its own in GPose - else the pair's (or none).</summary>
     private RemotePlayer? StyleFor(nint actor) =>
-        actor != 0 && !gposeStyles.IsEmpty && SceneMode && gposeStyles.TryGetValue(actor, out var own) ? own : RemoteFor(actor);
+        actor != 0 && !gposeStyles.IsEmpty && SceneMode && gposeStyles.TryGetValue(actor, out var own) ? own :
+        RemoteFor(actor) ?? (actor != 0 && !gposePairs.IsEmpty && gposePairs.TryGetValue(actor, out var pair) ? pair : null);
 
     /// <summary>(GPose) Whether this actor's penis is dynamic: its own settings say so - or, your own character there (no
     /// settings of its own), yours. Anyone else: left as their model has it.</summary>
@@ -127,10 +128,13 @@ public sealed partial class Plugin {
         if(!posing) {
             if(gposeProfilesWas) { CleanUpCum(); gposeFilled.Clear(); fillDrips.Clear(); }   // (out of GPose: the fluid there gone - it's not where it was)
             // (an actor of your own out here keeps its own settings while it's there - Actors.cs; GPose's go with GPose)
-            if(gposeProfilesWas || (!SceneMode && !gposeSettings.IsEmpty)) { gposeSettings.Clear(); gposeStyles.Clear(); gposeEditing = 0; }
-            else if(!gposeSettings.IsEmpty)
+            // (...an actor of yours keeps its own through GPose and out again - the rest are forgotten)
+            if(!gposeSettings.IsEmpty)
                 foreach(var gone in gposeSettings.Keys.Where(a => !IsActor(a) || !ObjectAlive(a)).ToList()) { gposeSettings.TryRemove(gone, out _); gposeStyles.TryRemove(gone, out _); }
+            if(!gposeStyles.IsEmpty)
+                foreach(var gone in gposeStyles.Keys.Where(a => !gposeSettings.ContainsKey(a)).ToList()) gposeStyles.TryRemove(gone, out _);
             if(gposeEditing != 0 && !IsActor(gposeEditing)) gposeEditing = 0;
+            if(!gposePairs.IsEmpty) gposePairs.Clear();
             // (out of GPose: yours as they were before it)
             if(gposeMineBefore != null) { GposeMineRestore(mainConfig); gposeMineBefore = null; Save(); }
             gposeProfilesWas = false;
@@ -141,6 +145,31 @@ public sealed partial class Plugin {
         if(!gposeSettings.IsEmpty)
             foreach(var gone in gposeSettings.Keys.Where(a => !ObjectAlive(a)).ToList()) { gposeSettings.TryRemove(gone, out _); gposeStyles.TryRemove(gone, out _); if(gposeEditing == gone) gposeEditing = 0; }
         if(gposeEditing != 0 && !ObjectAlive(gposeEditing)) gposeEditing = 0;
+        GposePairsFind();
+    }
+
+    // (GPose: a pair's actor there - the same name - goes by that pair's settings, as they sent them; till it's given
+    // settings of its own there)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, RemotePlayer> gposePairs = new();
+    private double gposePairsAt = -10;
+
+    /// <summary>(GPose, now and then) which actors there are your pairs' - by name.</summary>
+    private void GposePairsFind() {
+        var now = clock.Elapsed.TotalSeconds;
+        if(now - gposePairsAt < 0.5) return;
+        gposePairsAt = now;
+        Dictionary<string, RemotePlayer>? byName = null;
+        foreach(var remote in remotes.Values) {
+            if(remote.Owner == 0 || !ObjectAlive(remote.Owner)) continue;
+            var name = NameOf(remote.Owner);
+            if(name.Length > 0) (byName ??= new())[name] = remote;
+        }
+        var found = new Dictionary<nint, RemotePlayer>();
+        if(byName != null)
+            foreach(var obj in Objects)
+                if(obj.ObjectIndex >= 200 && obj is Dalamud.Game.ClientState.Objects.Types.ICharacter && !IsActor(obj.Address) && byName.TryGetValue(obj.Name.TextValue, out var theirs)) found[obj.Address] = theirs;
+        foreach(var gone in gposePairs.Keys) if(!found.ContainsKey(gone)) gposePairs.TryRemove(gone, out _);
+        foreach(var (actor, theirs) in found) gposePairs[actor] = theirs;
     }
 
     /// <summary>A copy of your settings, for an actor to start from.</summary>
