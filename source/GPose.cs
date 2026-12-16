@@ -218,16 +218,24 @@ public sealed partial class Plugin {
             $"\"Position\":\"{F3(at)}\",\"Rotation\":\"{Q4(turn)}\",\"Scale\":\"{F3(scale)}\"}}";
     }
 
-    private sealed class GposeWindow : ZoomWindow {
+    // (a plain window, not a ZoomWindow: resizing it gives what's in it more or less room - text and buttons keep Dalamud's size)
+    private sealed class GposeWindow : Window {
+        private readonly Plugin plugin;
 
-        public GposeWindow(Plugin plugin) : base(plugin, "Slappy & Grabby - GPose###GrabbySlappyGpose", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
-            // (no wider than this: what's in it wraps / scrolls - it grew as wide as its widest dropdown)
-            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(380, 100), MaximumSize = new Vector2(520, 4000) };
+        public GposeWindow(Plugin plugin) : base("Slappy & Grabby - GPose###GrabbySlappyGpose", ImGuiWindowFlags.NoCollapse) {
+            this.plugin = plugin;
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(380, 200), MaximumSize = new Vector2(4000, 4000) };
+            Size = new Vector2(480, 560);
+            SizeCondition = ImGuiCond.FirstUseEver;
         }
 
+        // (fields as wide as before, not stretched with the window)
+        public override void Draw() {
+            ImGui.PushItemWidth(ImGui.GetFontSize() * 16f);
+            try { DrawBody(); } finally { ImGui.PopItemWidth(); }
+        }
 
-
-        protected override void DrawBody() {
+        private void DrawBody() {
             if(!Client.IsGPosing) { ImGui.TextDisabled("Only in GPose."); return; }
             // which actor: picked here, they're your GPose target (who grabs and kisses)
             var current = Targets.GPoseTarget is ICharacter t && t.ObjectIndex >= 200 ? t : null;
