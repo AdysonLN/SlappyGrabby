@@ -8,14 +8,15 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-// A shaft in nobody bends off the bodies it meets, instead of going through them: everyone near stood in for by a few
-// rounded sticks (the trunk, the upper and lower legs, the head), and the shaft's own swing (PenisSoft.cs) kept out of
-// them - hard or soft, its physics on or not. Not off whoever it's in a DPS or a stroke with: that has it.
-// How thick each stick is: measured, once per body, off its own skin as its models have it at rest - each end of each
-// stick its own - then grown each frame as that bone is drawn (Customize+, the body's sliders). Where the sticks are:
-// the bones as drawn (after Customize+ & co), looked at every frame by the UI - a frame old by the bone update, which
-// bodies standing about don't show. The shaft: as thick as its own model was measured, as drawn. Each screen works it
-// out by itself; nothing's measured every frame.
+// A shaft in nobody bends off the bodies it meets, instead of going through them - hard or soft, its physics on or
+// not. Not off whoever it's in a DPS or a stroke with: that has it.
+// What a body is, to a shaft: its own skin, thinned out - one point for every few centimetres of it (its models read
+// once per look), each carried every frame by the bones that carry the skin there, by their weights, as they're drawn
+// (so Customize+, the body's sliders, a breast held, a belly swollen all show), with a ball tucked under the skin at
+// each: together, the body's own shape to within a few millimetres. Arms, hands, face and hair left out. And a shown
+// shaft: a stick from joint to joint, as thick as its model was measured - another's bends off it.
+// Looked at by the UI every frame (a frame old to the bone update, which bodies standing about don't show); each
+// screen works it out by itself. A shaft only ever looks at what's within its own length of its base.
 public sealed partial class Plugin {
     private volatile nint[] collideBodies = Array.Empty<nint>();   // (who's near enough to bump into - the UI's, read by the bone update)
     private const float CollideNear = 4f;        // (m from you: looked at)
@@ -24,8 +25,10 @@ public sealed partial class Plugin {
 
     private sealed class CollideShape {
         public (Vector3 A, Vector3 B, float RA, float RB)[] Sticks = Array.Empty<(Vector3, Vector3, float, float)>();   // (its own model space, as drawn)
+        public Vector4[] Balls = Array.Empty<Vector4>();   // (its skin: each ball's middle and how big - its own model space, as drawn)
+        public int BallCount;
+        public Vector4[] Spare = Array.Empty<Vector4>();   // (last frame's, written over next)
         public float ShaftR;   // (its shaft, half across - model; 0: not known)
-        public int ShaftFrom;  // (which of its sticks are its shaft's: from this one on)
     }
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, CollideShape> collideShapes = new();
     private bool collideMeasuredNow;
@@ -37,15 +40,15 @@ public sealed partial class Plugin {
         ("j_asi_b_l", "j_asi_d_l", 0.045f), ("j_asi_b_r", "j_asi_d_r", 0.045f),
     };
 
-    /// <summary>One measured piece of a body: a rounded stick from a point by one bone to a point by another (each in its
-    /// bone's own space, at rest), as thick at each end as the skin round it stands off it - or a ball (both ends one).</summary>
-    private sealed class CollidePart {
-        public string BoneA = string.Empty, BoneB = string.Empty;
-        public Vector3 LocalA, LocalB;
-        public float RA, RB;
-        public string What = string.Empty;
+    /// <summary>A body's skin thinned out, at rest: the points, each with the bones that carry it.</summary>
+    private sealed class CollideSkin {
+        public int[] Bones = Array.Empty<int>();            // (the bones any point's on: into the cloud's names)
+        public (int From, int Count, Vector3 Normal, int Main)[] Points = Array.Empty<(int, int, Vector3, int)>();
+        public (int Bone, float Weight, Vector3 Local)[] Carried = Array.Empty<(int, float, Vector3)>();   // (each point's bones: which of Bones, how much, where against it)
     }
-    private readonly Dictionary<SkinCloud, List<CollidePart>> collideParts = new();
+    private readonly Dictionary<SkinCloud, CollideSkin> collideSkins = new();
+    private const float CollideCell = 0.04f;    // (m: one point for each stretch of skin this big)
+    private const float CollideBall = 0.03f;    // (m: the ball under each)
 
     /// <summary>(Every frame, UI) the characters near you - players, your copy, the actors posed in GPose - and each
     /// one's sticks as it's drawn now.</summary>
@@ -55,13 +58,13 @@ public sealed partial class Plugin {
             if(!collideShapes.IsEmpty) collideShapes.Clear();
             return;
         }
-        var near = new List<(nint Who, float Far)>();
+        var near = new List<(nint Who, float Far, Vector3 At)>();
         foreach(var obj in Objects) {
             if(obj is not ICharacter || obj.Address == 0) continue;
             var isCopy = obj.Address == testClone;
             if(!isCopy && obj is not IPlayerCharacter && !(Client.IsGPosing && obj.ObjectIndex >= 200)) continue;
             var far = Vector3.Distance(obj.Position, self.Position);
-            if(far <= CollideNear) near.Add((obj.Address, far));
+            if(far <= CollideNear) near.Add((obj.Address, far, obj.Position));
         }
         near.Sort((a, b) => a.Far.CompareTo(b.Far));
         if(near.Count > CollideMost) near.RemoveRange(CollideMost, near.Count - CollideMost);
@@ -73,8 +76,13 @@ public sealed partial class Plugin {
         // (nobody near but you: nothing to bump into, nothing looked at)
         if(list.Length < 2 && !collideShown) { if(!collideShapes.IsEmpty) collideShapes.Clear(); return; }
         collideMeasuredNow = false;
-        foreach(var who in list) {
-            try { CollideShapeOf(who); } catch(Exception ex) { if(LoggingOn) Log.Warning($"[collide] {ex.Message}"); }
+        // (a body's skin is only worked out while someone else's shown shaft is near it - or the dev's view is up)
+        var shafted = new bool[near.Count];
+        for(var i = 0; i < near.Count; i++) shafted[i] = PenisShown(near[i].Who) == true;
+        for(var i = 0; i < near.Count; i++) {
+            var wanted = collideShown;
+            for(var o = 0; o < near.Count && !wanted; o++) wanted = o != i && shafted[o] && Vector3.Distance(near[o].At, near[i].At) < 2.4f;
+            try { CollideShapeOf(near[i].Who, wanted); } catch(Exception ex) { if(LoggingOn) Log.Warning($"[collide] {ex.Message}"); }
         }
         if(collideShapes.Count > list.Length) foreach(var key in collideShapes.Keys) if(Array.IndexOf(list, key) < 0) collideShapes.TryRemove(key, out _);
         if(collideShown) DrawCollideShapes();
@@ -92,6 +100,13 @@ public sealed partial class Plugin {
             var colour = (n++ % 3) switch { 0 => 0xFF40E0FFu, 1 => 0xFFFF9040u, _ => 0xFF60FF60u };
             Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
             var size = MathF.Max(rootScale.Y, 0.01f);
+            for(var i = 0; i < Math.Min(shape.BallCount, shape.Balls.Length); i++) {
+                var ball = shape.Balls[i];
+                var at = World(new Vector3(ball.X, ball.Y, ball.Z));
+                if(!GameGui.WorldToScreen(at, out var centre) || !GameGui.WorldToScreen(at + Vector3.UnitY * (ball.W * size), out var edge)) continue;
+                var pixels = Vector2.Distance(centre, edge);
+                if(pixels is > 1f and < 2000f) draw.AddCircle(centre, pixels, colour & 0x80FFFFFFu, 14, 1f);
+            }
             foreach(var (a, b, ra, rb) in shape.Sticks) {
                 Vector3 wa = World(a), wb = World(b);
                 if(GameGui.WorldToScreen(wa, out var sa) && GameGui.WorldToScreen(wb, out var sb)) draw.AddLine(sa, sb, colour, 1.5f);
@@ -111,176 +126,133 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>(UI) one body's pieces as drawn: each measured piece carried by its bones as they are now, grown as each
-    /// is drawn against how it rests (Customize+, the body's sliders); the head; and its shaft, joint to joint.</summary>
-    private unsafe void CollideShapeOf(nint who) {
+    /// <summary>(UI) one body as drawn: its thinned-out skin carried by its bones as they are now, a ball under each
+    /// point; and its shaft, joint to joint. Its skin not read yet: a few plain sticks meanwhile.</summary>
+    private unsafe void CollideShapeOf(nint who, bool wanted) {
         var pose = Pose(who, out _);
         if(pose == null || pose->Skeleton == null) { collideShapes.TryRemove(who, out _); return; }
         var body = HandBody(who);
-        // (its skin, read once per look - asked for here, measured when it's there: one body a frame at the most)
+        collideShapes.TryGetValue(who, out var before);
+        // (its skin, read once per look - asked for here, thinned out when it's there: one body a frame at the most)
         RequestSkin(who);
-        List<CollidePart>? parts = null;
-        if(skins.TryGetValue(who, out var cloud) && cloud.Done && !collideParts.TryGetValue(cloud, out parts) && !collideMeasuredNow) {
+        CollideSkin? skin = null;
+        if(skins.TryGetValue(who, out var cloud) && cloud.Done && !collideSkins.TryGetValue(cloud, out skin) && !collideMeasuredNow) {
             collideMeasuredNow = true;
-            if(collideParts.Count > 48) collideParts.Clear();
-            collideParts[cloud] = parts = CollideMeasure(cloud);
+            if(collideSkins.Count > 48) collideSkins.Clear();
+            collideSkins[cloud] = skin = CollideThin(cloud);
         }
-        var sticks = new List<(Vector3, Vector3, float, float)>(24);
-        if(parts != null && parts.Count > 0 && cloud != null) {
-            bool End(string bone, Vector3 local, float r, out Vector3 at, out float thick) {
-                at = default; thick = r;
-                if(!CurrentTransform(who, body, bone, out var boneAt, out var turn, out var scale)) return false;
-                var grow = Vector3.One;
-                if(cloud.Rest.TryGetValue(bone, out var rest))
-                    grow = new Vector3(Math.Clamp(MathF.Abs(scale.X) / MathF.Max(MathF.Abs(rest.Scale.X), 0.05f), 0.3f, 4f), Math.Clamp(MathF.Abs(scale.Y) / MathF.Max(MathF.Abs(rest.Scale.Y), 0.05f), 0.3f, 4f),
-                        Math.Clamp(MathF.Abs(scale.Z) / MathF.Max(MathF.Abs(rest.Scale.Z), 0.05f), 0.3f, 4f));
-                at = boneAt + Vector3.Transform(local * grow, turn);
-                thick = r * Mean(grow);
-                return float.IsFinite(at.X + at.Y + at.Z + thick);
+        var sticks = new List<(Vector3, Vector3, float, float)>(8);
+        var balls = before?.Spare ?? Array.Empty<Vector4>();
+        var count = 0;
+        if(!wanted) { }   // (no shaft near it but its own: nothing would bump into it - its skin left alone)
+        else if(skin != null && skin.Points.Length > 0 && cloud != null) {
+            var n = skin.Bones.Length;
+            if(collideAt.Length < n) { collideAt = new Vector3[n]; collideTurn = new Quaternion[n]; collideGrow = new Vector3[n]; collideSpin = new Quaternion[n]; collideOk = new bool[n]; }
+            for(var b = 0; b < n; b++) {
+                var name = cloud.BoneNames[skin.Bones[b]];
+                collideOk[b] = cloud.Rest.TryGetValue(name, out var rest) & CurrentTransform(who, body, name, out collideAt[b], out collideTurn[b], out var sc);
+                if(!collideOk[b]) continue;
+                collideGrow[b] = new Vector3(sc.X / MathF.Max(rest.Scale.X, 1e-4f), sc.Y / MathF.Max(rest.Scale.Y, 1e-4f), sc.Z / MathF.Max(rest.Scale.Z, 1e-4f));
+                collideSpin[b] = Quaternion.Normalize(collideTurn[b] * Quaternion.Inverse(rest.Turn));
             }
-            foreach(var p in parts)
-                if(End(p.BoneA, p.LocalA, p.RA, out var a, out var ra) && End(p.BoneB, p.LocalB, p.RB, out var b, out var rb)) sticks.Add((a, b, ra, rb));
+            if(balls.Length < skin.Points.Length) balls = new Vector4[skin.Points.Length];
+            foreach(var (first, many, normal, main) in skin.Points) {
+                var at = Vector3.Zero;
+                var total = 0f;
+                for(var k = first; k < first + many; k++) {
+                    var (b, w, local) = skin.Carried[k];
+                    if(!collideOk[b]) continue;
+                    at += (collideAt[b] + Vector3.Transform(local * collideGrow[b], collideTurn[b])) * w;
+                    total += w;
+                }
+                if(total < 0.3f || !collideOk[main]) continue;
+                at /= total;
+                var facing = Vector3.Transform(normal, collideSpin[main]);   // (which way it faces: as its main bone's turned)
+                var r = CollideBall * Math.Clamp(collideOk[main] ? Mean(collideGrow[main]) : 1f, 0.5f, 3f);
+                var middle = at - Vector3.Normalize(facing) * r;
+                if(float.IsFinite(middle.X + middle.Y + middle.Z)) balls[count++] = new Vector4(middle, r);
+            }
         } else {
             foreach(var (a, b, usual) in CollideSticks)
                 if(CurrentTransform(who, body, a, out var pa, out _, out _) && CurrentTransform(who, body, b, out var pb, out _, out _)) sticks.Add((pa, pb, usual, usual));
+            if(CurrentTransform(who, body, "j_kao", out var head, out _, out _)) sticks.Add((head + Vector3.UnitY * 0.07f, head + Vector3.UnitY * 0.07f, 0.095f, 0.095f));
         }
-        // (the head: a ball above its bone)
-        if(CurrentTransform(who, body, "j_kao", out var head, out var headTurn, out var headScale)) {
-            var top = head + Vector3.Transform(Vector3.UnitY * 0.07f, Quaternion.Identity);
-            sticks.Add((top, top, 0.095f * Math.Clamp(Mean(headScale), 0.5f, 2f), 0.095f * Math.Clamp(Mean(headScale), 0.5f, 2f)));
-        }
-        // (its shaft: as thick as its model was measured, grown as its middle's drawn - and, shown, a stick from joint to
-        // joint of it: another's shaft bends off it too)
+        // (its shaft: as thick as its model was measured (asked for here), grown as its middle's drawn - and, shown, a
+        // stick from joint to joint of it: another's shaft bends off it too)
         var shaft = 0f;
+        var shown = PenisShown(who) == true && PenisModeOf(who) == PenisErect;
         if(MeasuredRadius(who) is var r0 and > 0.002f && CurrentTransform(who, body, ErectBones[2], out _, out _, out var ms)) {
             var across = (MathF.Abs(ms.X) + MathF.Abs(ms.Y) + MathF.Abs(ms.Z) - MathF.Max(MathF.Abs(ms.X), MathF.Max(MathF.Abs(ms.Y), MathF.Abs(ms.Z)))) / 2f;
             if(float.IsFinite(across)) shaft = r0 * Math.Clamp(across, 0.3f, 5f);
         }
-        var shaftFrom = sticks.Count;
-        if(shaft > 0f && PenisShown(who) == true && PenisModeOf(who) == PenisErect) {
+        if(shown) {
+            var thick = shaft > 0f ? shaft : ShaftRadius;
             var was = Vector3.Zero;
             var any = false;
             for(var k = 0; k < ErectBones.Length; k++) {
                 if(!CurrentTransform(who, body, ErectBones[k], out var at, out _, out _)) break;
-                if(any) sticks.Add((was, at, shaft, shaft));
+                if(any) sticks.Add((was, at, thick, thick));
                 // (past the last joint: the tip)
-                if(k == ErectBones.Length - 1 && any && Vector3.Distance(was, at) > 1e-4f) sticks.Add((at, at + Vector3.Normalize(at - was) * 0.03f, shaft, shaft * 0.9f));
+                if(k == ErectBones.Length - 1 && any && Vector3.Distance(was, at) > 1e-4f) sticks.Add((at, at + Vector3.Normalize(at - was) * 0.03f, thick, thick * 0.9f));
                 was = at; any = true;
             }
         }
-        collideShapes[who] = new CollideShape { Sticks = sticks.ToArray(), ShaftR = shaft, ShaftFrom = shaftFrom };
+        collideShapes[who] = new CollideShape { Sticks = sticks.ToArray(), Balls = balls, BallCount = count, Spare = before?.Balls ?? Array.Empty<Vector4>(), ShaftR = shaft };
     }
+    private Vector3[] collideAt = Array.Empty<Vector3>(), collideGrow = Array.Empty<Vector3>();
+    private Quaternion[] collideTurn = Array.Empty<Quaternion>(), collideSpin = Array.Empty<Quaternion>();
+    private bool[] collideOk = Array.Empty<bool>();
 
     private static float Mean(Vector3 v) => (MathF.Abs(v.X) + MathF.Abs(v.Y) + MathF.Abs(v.Z)) / 3f;
 
-    /// <summary>A body's skin measured, at rest, into pieces that follow it:
-    /// - each breast and each buttock (the skin their own bones carry): a ball round its middle;
-    /// - the trunk, lower and upper, each side of it its own stick (a trunk's wider than it's deep - one stick round all
-    ///   of it stood well out in front and behind); each thigh, each shin: a stick;
-    /// each stick put where its skin's middle is (not on the bone - the spine's at the back of a body, not its middle),
-    /// each end as thick as most of the skin round that half stands off it. Arms, hands, hair, ears, tails left out.</summary>
-    private List<CollidePart> CollideMeasure(SkinCloud cloud) {
-        var parts = new List<CollidePart>();
+    /// <summary>A body's skin thinned out, at rest: its points gathered a few centimetres at a time (each side of a thin
+    /// part - facing the other way - its own), one point for each lot: where their middle is, which way they face, and
+    /// the bones that carry them (the four that carry most). Arms, hands, face, hair, ears, tails and its own shaft
+    /// left out.</summary>
+    private CollideSkin CollideThin(SkinCloud cloud) {
         var names = cloud.BoneNames;
-        // (what each bone's skin is)
-        const int Skip = -1, Trunk = 0, LegL = 1, LegR = 2, BreastL = 3, BreastR = 4, ButtL = 5, ButtR = 6;
-        var kind = new int[names.Count];
-        for(var b = 0; b < kind.Length; b++) {
+        var skip = new bool[names.Count];
+        for(var b = 0; b < skip.Length; b++) {
             var n = names[b];
-            bool left = n.EndsWith("_l", StringComparison.Ordinal), right = n.EndsWith("_r", StringComparison.Ordinal);
-            if(n.Contains("ude") || n.Contains("_te_") || n.Contains("yubi") || n.Contains("sako") || n.Contains("kata") || n.Contains("kami") || n.Contains("sippo") || n.Contains("mimi") ||
-               n.Contains("ochinko") || n.Contains("kougan") || n.StartsWith("j_f_", StringComparison.Ordinal) || n.Contains("kao") || n.Contains("ago") || n.Contains("kubi")) kind[b] = Skip;
-            else if(n.Contains("mune") && (left || right)) kind[b] = left ? BreastL : BreastR;
-            else if(n.Contains("shiri") && (left || right)) kind[b] = left ? ButtL : ButtR;
-            else if(n.Contains("asi") && (left || right)) kind[b] = left ? LegL : LegR;
-            else kind[b] = Trunk;
+            skip[b] = n.Contains("ude") || n.Contains("_te_") || n.Contains("yubi") || n.Contains("sako") || n.Contains("kata") || n.Contains("kami") || n.Contains("sippo") || n.Contains("mimi") ||
+                n.Contains("ochinko") || n.Contains("kougan") || n.StartsWith("j_f_", StringComparison.Ordinal) || n.Contains("kao") || n.Contains("ago");
         }
-        Vector3 Local(string bone, Vector3 model) => cloud.Rest.TryGetValue(bone, out var rest) ? Vector3.Transform(model - rest.At, Quaternion.Inverse(rest.Turn)) : model;
-        // ---- the balls
-        var ballPoints = new List<Vector3>[4];
-        for(var i = 0; i < 4; i++) ballPoints[i] = new List<Vector3>();
-        // ---- the sticks: (from, to, whose skin, each side of it its own)
-        var defs = new (string A, string B, int Kind, bool Sides)[] {
-            ("j_kosi", "j_sebo_b", Trunk, true), ("j_sebo_b", "j_kubi", Trunk, true),
-            ("j_asi_a_l", "j_asi_b_l", LegL, false), ("j_asi_b_l", "j_asi_d_l", LegL, false),
-            ("j_asi_a_r", "j_asi_b_r", LegR, false), ("j_asi_b_r", "j_asi_d_r", LegR, false),
-        };
-        var from = new Vector3[defs.Length]; var to = new Vector3[defs.Length]; var ok = new bool[defs.Length];
-        for(var i = 0; i < defs.Length; i++)
-            if(cloud.Rest.TryGetValue(defs[i].A, out var ra) && cloud.Rest.TryGetValue(defs[i].B, out var rb) && Vector3.Distance(ra.At, rb.At) > 0.03f) { from[i] = ra.At; to[i] = rb.At; ok[i] = true; }
-        // (per stick, per side (0: all / left, 1: right), per half: each skin point's place off the stick's line)
-        var off = new List<Vector3>[defs.Length, 2, 2];
-        for(var i = 0; i < defs.Length; i++) for(var s2 = 0; s2 < 2; s2++) for(var h = 0; h < 2; h++) off[i, s2, h] = new List<Vector3>();
+        var cells = new Dictionary<(int, int, int, int), (Vector3 At, Vector3 Normal, int Count, Dictionary<int, float> Bones)>();
         foreach(var v in cloud.Vertices) {
             var main = -1; var most = 0f;
             for(var k = 0; k < v.Bones.Length; k++) if(v.Weights[k] > most) { most = v.Weights[k]; main = v.Bones[k]; }
-            if(main < 0 || main >= kind.Length || kind[main] == Skip) continue;
-            var what = kind[main];
-            // (a breast's, a buttock's: carried a good part by its own bones - wherever most of it hangs)
-            var soft = -1; var softMost = 0.3f;
-            for(var which = BreastL; which <= ButtR; which++) {
-                var w = 0f;
-                for(var k = 0; k < v.Bones.Length; k++) if(v.Bones[k] < kind.Length && kind[v.Bones[k]] == which) w += v.Weights[k];
-                if(w > softMost) { softMost = w; soft = which; }
+            if(main < 0 || main >= skip.Length || skip[main] || v.Kind == ZoneKind.Penis) continue;
+            var facing = (v.RestNormal.X < 0 ? 1 : 0) | (v.RestNormal.Y < 0 ? 2 : 0) | (v.RestNormal.Z < 0 ? 4 : 0);
+            var key = ((int)MathF.Floor(v.Rest.X / CollideCell), (int)MathF.Floor(v.Rest.Y / CollideCell), (int)MathF.Floor(v.Rest.Z / CollideCell), facing);
+            if(!cells.TryGetValue(key, out var c)) c = (Vector3.Zero, Vector3.Zero, 0, new Dictionary<int, float>());
+            for(var k = 0; k < v.Bones.Length; k++) c.Bones[v.Bones[k]] = (c.Bones.TryGetValue(v.Bones[k], out var w) ? w : 0f) + v.Weights[k];
+            cells[key] = (c.At + v.Rest, c.Normal + v.RestNormal, c.Count + 1, c.Bones);
+        }
+        var used = new List<int>();
+        var points = new List<(int, int, Vector3, int)>();
+        var carried = new List<(int, float, Vector3)>();
+        foreach(var c in cells.Values) {
+            if(c.Normal.LengthSquared() < 1e-6f) continue;
+            var at = c.At / c.Count;
+            var top = new List<KeyValuePair<int, float>>(c.Bones);
+            top.Sort((x, y) => y.Value.CompareTo(x.Value));
+            if(top.Count > 4) top.RemoveRange(4, top.Count - 4);
+            var sum = 0f;
+            foreach(var t in top) sum += t.Value;
+            if(sum <= 0f) continue;
+            var first = carried.Count;
+            var mainAt = -1;
+            foreach(var t in top) {
+                if(!cloud.Rest.TryGetValue(names[t.Key], out var rest)) continue;
+                var slot = used.IndexOf(t.Key);
+                if(slot < 0) { slot = used.Count; used.Add(t.Key); }
+                if(mainAt < 0) mainAt = slot;
+                carried.Add((slot, t.Value / sum, Vector3.Transform(at - rest.At, Quaternion.Inverse(rest.Turn))));
             }
-            if(soft >= 0) { ballPoints[soft - BreastL].Add(v.Rest); continue; }
-            if(what >= BreastL) what = Trunk;
-            var best = -1; var bestFar = 0.35f; var bestT = 0f; var bestOff = Vector3.Zero;
-            for(var i = 0; i < defs.Length; i++) {
-                if(!ok[i] || defs[i].Kind != what) continue;
-                var ab = to[i] - from[i];
-                var t = Math.Clamp(Vector3.Dot(v.Rest - from[i], ab) / ab.LengthSquared(), -0.15f, 1.15f);
-                var away = v.Rest - (from[i] + ab * t);
-                if(away.Length() < bestFar) { bestFar = away.Length(); best = i; bestT = t; bestOff = away; }
-            }
-            if(best < 0) continue;
-            var side = defs[best].Sides && bestOff.X < 0f ? 1 : 0;
-            off[best, side, bestT < 0.5f ? 0 : 1].Add(bestOff);
+            if(carried.Count > first) points.Add((first, carried.Count - first, Vector3.Normalize(c.Normal), mainAt));
         }
-        string[] ballBones = { "j_mune_l", "j_mune_r", "iv_shiri_l", "iv_shiri_r" };
-        string[] ballNames = { "breast", "breast", "buttock", "buttock" };
-        for(var i = 0; i < 4; i++) {
-            var pts = ballPoints[i];
-            if(pts.Count < 12 || !cloud.Rest.ContainsKey(ballBones[i])) continue;
-            var mid = Vector3.Zero;
-            foreach(var p in pts) mid += p;
-            mid /= pts.Count;
-            var far = new List<float>(pts.Count);
-            foreach(var p in pts) far.Add(Vector3.Distance(p, mid));
-            far.Sort();
-            var r = far[far.Count * 4 / 5];
-            if(r is < 0.02f or > 0.3f) continue;
-            var local = Local(ballBones[i], mid);
-            parts.Add(new CollidePart { BoneA = ballBones[i], BoneB = ballBones[i], LocalA = local, LocalB = local, RA = r, RB = r, What = ballNames[i] });
-        }
-        for(var i = 0; i < defs.Length; i++) {
-            if(!ok[i]) continue;
-            for(var side = 0; side < (defs[i].Sides ? 2 : 1); side++) {
-                var ends = new Vector3[2]; var thick = new float[2]; var good = true;
-                for(var h = 0; h < 2 && good; h++) {
-                    var list = off[i, side, h];
-                    if(list.Count < 10) { good = false; break; }
-                    var mid = Vector3.Zero;
-                    foreach(var o in list) mid += o;
-                    mid /= list.Count;
-                    var far = new List<float>(list.Count);
-                    foreach(var o in list) far.Add(Vector3.Distance(o, mid));
-                    far.Sort();
-                    thick[h] = far[far.Count * 7 / 10];
-                    ends[h] = (h == 0 ? from[i] : to[i]) + mid;
-                    if(thick[h] is < 0.012f or > 0.25f) good = false;
-                }
-                if(!good) continue;
-                parts.Add(new CollidePart { BoneA = defs[i].A, BoneB = defs[i].B, LocalA = Local(defs[i].A, ends[0]), LocalB = Local(defs[i].B, ends[1]), RA = thick[0], RB = thick[1],
-                    What = defs[i].Kind == Trunk ? (i == 0 ? "belly" : "chest") : (i is 2 or 4 ? "thigh" : "shin") });
-            }
-        }
-        if(LoggingOn) {
-            var text = new System.Text.StringBuilder();
-            foreach(var p in parts) text.Append(FormattableString.Invariant($" {p.What} {p.RA * 100:0.0}/{p.RB * 100:0.0}"));
-            Log.Warning($"[collide] a body measured ({cloud.Vertices.Count} skin points, {parts.Count} pieces, cm thick):{text}");
-        }
-        return parts;
+        if(LoggingOn) Log.Warning($"[collide] a body's skin thinned out: {cloud.Vertices.Count} points to {points.Count}, on {used.Count} bones");
+        return new CollideSkin { Bones = used.ToArray(), Points = points.ToArray(), Carried = carried.ToArray() };
     }
 
     /// <summary>Whether anyone's near enough to this one's shaft to bump into (not itself, not who it's with).</summary>
@@ -301,22 +273,36 @@ public sealed partial class Plugin {
     /// <summary>(The bone update) how thick this one's own shaft is, half across - its model's measure (0: not known, the usual).</summary>
     private float CollideShaftRadius(nint actor) => collideShapes.TryGetValue(actor, out var mine) ? mine.ShaftR : 0f;
 
-    /// <summary>(The bone update, a shaft's swing) the others near it, as sticks in this one's own model space - added to
-    /// what its swing keeps out of.</summary>
-    private void CollideObstacles(nint actor, Vector3 rootAt, Quaternion toModel, float size, Vector3 baseAt) {
+    /// <summary>(The bone update, a shaft's swing) what of the others is within this shaft's own length of its base, in
+    /// this one's own model space - added to what its swing keeps out of.</summary>
+    private void CollideObstacles(nint actor, Vector3 rootAt, Quaternion toModel, float size, Vector3 baseAt, float shaftLong) {
         if(!config.PenisCollides) return;
         var bodies = collideBodies;
-        var reach = CollideReach / MathF.Max(size, 0.3f);
+        var baseWorld = rootAt + Vector3.Transform(baseAt * size, Quaternion.Inverse(toModel));
+        var reachWorld = shaftLong * size * 1.15f + 0.05f;
         foreach(var other in bodies) {
             if(other == actor || other == 0 || !collideShapes.TryGetValue(other, out var shape) || !ObjectAlive(other) || CollideWith(actor, other)) continue;
             if(!Root(other, out var theirAt, out var theirTurn, out var theirScale)) continue;
-            if(Vector3.Distance(Vector3.Transform(theirAt - rootAt, toModel) / size, baseAt) > 2.4f / MathF.Max(size, 0.3f)) continue;
-            var grow = MathF.Max(theirScale.Y, 0.01f) / size;
+            if(Vector3.Distance(theirAt, baseWorld) > 2.6f) continue;
+            var theirSize = MathF.Max(theirScale.Y, 0.01f);
+            var grow = theirSize / size;
+            // (looked for in their own space: only what's near is brought over)
+            var baseTheirs = Vector3.Transform(baseWorld - theirAt, Quaternion.Inverse(theirTurn)) / theirSize;
+            var reachTheirs = reachWorld / theirSize;
+            var balls = shape.Balls;
+            var count = Math.Min(shape.BallCount, balls.Length);
+            for(var i = 0; i < count && softObstacles.Count < 256; i++) {
+                var ball = balls[i];
+                var at = new Vector3(ball.X, ball.Y, ball.Z);
+                if(Vector3.DistanceSquared(at, baseTheirs) > (reachTheirs + ball.W) * (reachTheirs + ball.W)) continue;
+                var mine = Vector3.Transform(theirAt + Vector3.Transform(at * theirScale, theirTurn) - rootAt, toModel) / size;
+                softObstacles.Add((mine, mine, ball.W * grow, ball.W * grow));
+            }
             foreach(var (a, b, ra, rb) in shape.Sticks) {
+                if(MathF.Min(Vector3.Distance(a, baseTheirs), Vector3.Distance(b, baseTheirs)) > reachTheirs + Vector3.Distance(a, b) + MathF.Max(ra, rb)) continue;
                 var ma = Vector3.Transform(theirAt + Vector3.Transform(a * theirScale, theirTurn) - rootAt, toModel) / size;
                 var mb = Vector3.Transform(theirAt + Vector3.Transform(b * theirScale, theirTurn) - rootAt, toModel) / size;
-                if(MathF.Min(Vector3.Distance(ma, baseAt), Vector3.Distance(mb, baseAt)) > reach + Vector3.Distance(ma, mb)) continue;
-                if(softObstacles.Count < 96) softObstacles.Add((ma, mb, ra * grow, rb * grow));
+                if(softObstacles.Count < 256) softObstacles.Add((ma, mb, ra * grow, rb * grow));
             }
         }
     }

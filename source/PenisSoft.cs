@@ -412,12 +412,14 @@ public sealed partial class Plugin {
         if(clear && eased > 0.3f) SoftObstacles(body, pose, ground); else softObstacles.Clear();   // (hard: where the animation puts it)
         var ownObstacles = softObstacles.Count;
         var shaftAcross = CollideShaftRadius(actor) is var measuredShaft and > 0.002f ? measuredShaft : ShaftRadius;
-        CollideObstacles(actor, rootAt, toModel, size, swingPosed[0]);   // (and whoever's near: bent off them - ShaftCollide.cs)
+        var shaftLong = 0f;
+        for(var k = 0; k < 5; k++) shaftLong += Vector3.Distance(swingPosed[k], swingPosed[k + 1]);
+        CollideObstacles(actor, rootAt, toModel, size, swingPosed[0], shaftLong);   // (and whoever's near: bent off them - ShaftCollide.cs)
         // (off someone's body: the whole of it turned at its base, as one piece, by the least that clears them - what's
         // past where it touches goes on straight the way it's turned, not back to where it pointed)
         var pivotWant = Quaternion.Identity;
         if(softObstacles.Count > ownObstacles) {
-            for(var pass = 0; pass < 8; pass++) {
+            for(var pass = 0; pass < 12; pass++) {
                 var hit = false;
                 var at = swingPosed[0];
                 for(var k = 0; k < 5 && !hit; k++) {
