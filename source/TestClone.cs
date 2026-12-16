@@ -148,6 +148,12 @@ public sealed partial class Plugin {
         var waits = UpdateActorLook();
         if(testClone == 0) return;
         if(!testCloneDrawn && !waits) { ((GameObjectStruct*)testClone)->EnableDraw(); testCloneDrawn = true; }
+        // (it has you targeted, or not: its head turns to its target by itself)
+        if(Objects.LocalPlayer is { } looked) {
+            var wanted = actorTargetsYou ? looked.GameObjectId : 0xE0000000UL;
+            var mine = (CharacterStruct*)testClone;
+            if((ulong)mine->TargetId != wanted) mine->TargetId = wanted;
+        }
         // (hand in hand, leashed, carried: where it is is yours - its own offset gone)
         var ledNow = ActorLed();
         if(ledNow && (TestCloneOffset != Vector3.Zero || TestCloneTurn != Vector3.Zero)) { TestCloneOffset = Vector3.Zero; TestCloneTurn = Vector3.Zero; }

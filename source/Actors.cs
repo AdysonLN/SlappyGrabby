@@ -19,6 +19,7 @@ namespace GrabbySlappy;
 // animation (Copy Anim), and moved a little from where it stands (Clone Offset - gone again once it's led anywhere).
 public sealed partial class Plugin {
     internal bool actorDrawerOpen;
+    internal bool actorTargetsYou;   // (the actor has you targeted: its head and eyes on you, as anyone's on their target)
     internal float actorDrawerShown;
     private readonly FileDialogManager actorFiles = new();
 
@@ -28,6 +29,8 @@ public sealed partial class Plugin {
         public Task<McdfLook>? Reading;
         public McdfLook? Read;
         public Guid Collection;
+        public Guid Sizes;         // (its Customize+ profile, as put on it - taken off with it)
+        public bool Named;         // (it has a name of its own: the other plugins take it for itself, not for you)
         public int Stage;          // (1 being read - not drawn yet; 2 its mods on, waiting to be drawn; 3 all on)
         public double Since;
     }
@@ -54,19 +57,40 @@ public sealed partial class Plugin {
         if(string.IsNullOrWhiteSpace(path) || !File.Exists(path)) { testCloneNote = "That file isn't there."; return; }
         SpawnTestClone();
         if(testClone == 0) return;
-        // (not your mods on it: its own, from the file)
+        // (not your mods on it: its own, from the file - and a name of its own: unnamed, the other plugins take it for you,
+        // and what's put on it lands on you)
         Unparent(((GameObjectStruct*)testClone)->ObjectIndex);
+        var named = NameActor(testClone, ActorName);
         var folder = Path.Combine(Path.GetTempPath(), "GrabbySlappy", "actor_" + Guid.NewGuid().ToString("N"));
-        var look = new ActorLook { File = path, Folder = folder, Stage = 1, Since = clock.Elapsed.TotalSeconds };
+        var look = new ActorLook { File = path, Folder = folder, Stage = 1, Since = clock.Elapsed.TotalSeconds, Named = named };
         look.Reading = Task.Run(() => { McdfReader.SweepOld(Path.GetDirectoryName(folder)!, folder); return McdfReader.Load(path, folder); });
         actorLook = look;
         testCloneNote = "Reading the file...";
+    }
+
+    private const string ActorName = "Slappy Actor";
+
+    /// <summary>A name of its own (and your home world) on an actor of ours: who it is to Penumbra, Glamourer and
+    /// Customize+. False: it couldn't be given one - or it would be yours.</summary>
+    private unsafe bool NameActor(nint actor, string name) {
+        if(actor == 0 || Objects.LocalPlayer is not { } self || string.Equals(self.Name.TextValue, name, StringComparison.OrdinalIgnoreCase)) return false;
+        try {
+            var bytes = Encoding.UTF8.GetBytes(name);
+            var into = ((GameObjectStruct*)actor)->Name;
+            if(bytes.Length == 0 || bytes.Length >= into.Length) return false;
+            into.Clear();
+            bytes.AsSpan().CopyTo(into);
+            ((CharacterStruct*)actor)->HomeWorld = ((CharacterStruct*)self.Address)->HomeWorld;
+            return true;
+        } catch(Exception ex) { Log.Warning($"[actor] no name for it: {ex.Message}"); return false; }
     }
 
     /// <summary>The look from a file taken off again: its collection gone from Penumbra, its files deleted.</summary>
     private void ActorLookDrop() {
         if(actorLook is not { } look) return;
         actorLook = null;
+        if(look.Sizes != Guid.Empty)
+            try { Interface.GetIpcSubscriber<Guid, int>("CustomizePlus.Profile.DeleteTemporaryProfileByUniqueId").InvokeFunc(look.Sizes); } catch(Exception) { }
         if(look.Collection != Guid.Empty)
             try { PenumbraFunc<Guid, int>("Penumbra.DeleteTemporaryCollection.V5", look.Collection); } catch(Exception) { }
         var folder = look.Folder;
@@ -95,6 +119,13 @@ public sealed partial class Plugin {
                 return false;
             }
             look.Read = reading.Result;
+            // (no name of its own: nothing put on it - it'd land on you)
+            if(!look.Named) {
+                Log.Warning("[actor] the actor has no name of its own - the look left off");
+                look.Stage = 3;
+                testCloneNote = "Couldn't set it up for a look of its own - shown as a clone of you.";
+                return false;
+            }
             // (its mods: a collection of its own in Penumbra, this actor's alone)
             try {
                 var (made, collection) = PenumbraFunc<string, string, (int, Guid)>("Penumbra.CreateTemporaryCollection.V6", "GrabbySlappy", "Slappy Actor");
@@ -102,7 +133,8 @@ public sealed partial class Plugin {
                     look.Collection = collection;
                     var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", ActorModTag, collection, look.Read.Redirects, look.Read.Manipulations, 0);
                     var assigned = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, index, true);
-                    if(LoggingOn) Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {assigned}");
+                    if(LoggingOn || added != 0 || assigned != 0) Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {assigned} (0: taken)");
+                    if(added != 0 || assigned != 0) testCloneNote = $"Penumbra didn't take its mods ({added}/{assigned}).";
                 } else Log.Warning($"[actor] Penumbra made no collection for the look ({made})");
             } catch(Exception ex) {
                 Log.Warning($"[actor] Penumbra couldn't take the look's mods: {ex.Message}");
@@ -120,14 +152,17 @@ public sealed partial class Plugin {
                 try {
                     // (what it wears and its body both - not locked, not "once": Glamourer keeps it on through a redraw)
                     var answer = Interface.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState").InvokeFunc(read.Glamourer, index, 0u, 6ul);
-                    if(answer != 0) { said.Add("Glamourer wouldn't take its look"); Log.Warning($"[actor] Glamourer answered {answer} to the look"); }
+                    if(LoggingOn || answer != 0) Log.Warning($"[actor] Glamourer answered {answer} to the look (0: taken)");
+                    if(answer != 0) said.Add($"Glamourer wouldn't take its look ({answer})");
                 } catch(Exception ex) { said.Add("Glamourer isn't there"); Log.Warning($"[actor] Glamourer: {ex.Message}"); }
             if(look.Read is { CustomizePlus.Length: > 0 } sized)
                 try {
-                    var (code, _) = Interface.GetIpcSubscriber<ushort, string, (int, Guid?)>("CustomizePlus.Profile.SetTemporaryProfileOnCharacter").InvokeFunc((ushort)index, sized.CustomizePlus);
-                    if(code != 0) Log.Warning($"[actor] Customize+ answered {code} to the look's sizes");
+                    var (code, profile) = Interface.GetIpcSubscriber<ushort, string, (int, Guid?)>("CustomizePlus.Profile.SetTemporaryProfileOnCharacter").InvokeFunc((ushort)index, sized.CustomizePlus);
+                    if(code == 0 && profile is { } put) look.Sizes = put;
+                    else Log.Warning($"[actor] Customize+ answered {code} to the look's sizes");
                 } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex.Message}"); }
             look.Stage = 3;
+            if(LoggingOn) Log.Warning($"[actor] look on: object {index}, named \"{NameOf(testClone)}\"");
             if(!testCloneNote.StartsWith("Penumbra", StringComparison.Ordinal))
                 testCloneNote = said.Count > 0 ? string.Join(", ", said) + "." : look.Read?.Description is { Length: > 0 } about ? about : Path.GetFileNameWithoutExtension(look.File);
         }
@@ -153,7 +188,7 @@ public sealed partial class Plugin {
         var sliderWidth = 110f * scale;
         var panel = pad + sliderWidth + style.ItemInnerSpacing.X + ImGui.CalcTextSize("Back / forward").X + pad;
         var has = testClone != 0;
-        var rows = has ? 5 + (actorOffsetOpen ? 4 : 0) : 2;   // (the title, the buttons, a line or two of what it is, the offset)
+        var rows = has ? 6 + (actorOffsetOpen ? 4 : 0) : 2;   // (the title, the buttons, a line or two of what it is, the offset)
         var height = pad + row * rows + gap * (rows - 1) + pad;
         var tab = 16f * scale;
         var tabHeight = 40f * scale;
@@ -210,6 +245,9 @@ public sealed partial class Plugin {
                 var copying = testCloneAnim != 0;
                 if(ImGui.Button(copying ? "Free Anim##actor" : "Copy Anim##actor")) { if(copying) FreeTestCloneAnim(); else LockTestCloneAnim(); }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip(copying ? "Back to its own animation." : "Puts it in the animation you're in now - it stays in it.");
+                ImGui.SetCursorPosX(x);
+                if(ImGui.Button(actorTargetsYou ? "Untarget you##actor" : "Target you##actor")) actorTargetsYou = !actorTargetsYou;
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(actorTargetsYou ? "It stops looking at you." : "It targets you: its head and eyes follow you.");
                 ImGui.SetCursorPosX(x);
                 ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + inner);
                 ImGui.TextDisabled(actorLook is { Stage: 1 } ? "Reading the file..." : testCloneNote.Length > 0 ? Clip(testCloneNote, inner) : "A clone of you.");
