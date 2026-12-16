@@ -148,6 +148,11 @@ public sealed partial class Plugin {
     /// <summary>The one with the shaft (or the one licked), down by hand: crouched now, before the mouth's goal is measured
     /// from their body - not from where they'd be standing up. Once a frame (not again after, ApplyCrouch).</summary>
     private void OralCrouchOwner(nint from) {
+        // (still down on their knees from their own mouth's reach - a bob, a lick, a kiss: their legs put there now too)
+        // (...their own mouth still going on someone: that has their legs - before this, or after: not both)
+        var busy = false;
+        foreach(var (key, run) in oralRuns) if(key.On == from && run.Frame == renderFrame) { busy = true; break; }
+        if(!busy) KissStanceHoldOne(from);
         if(crouchedEarly.Contains(from)) return;
         var level = CrouchLevelOf(from);
         if(level <= 0.001f) return;
@@ -181,6 +186,12 @@ public sealed partial class Plugin {
         }
         oralScratch.Clear();
         foreach(var key in oralRuns.Keys) oralScratch.Add(key);
+        // (one whose mouth is on someone while another's is on them: their own first - knelt to it before they're measured)
+        if(oralScratch.Count > 1) {
+            var owners = new HashSet<nint>();
+            foreach(var key in oralScratch) owners.Add(key.From);
+            oralScratch.Sort((a, b) => (owners.Contains(b.On) ? 1 : 0) - (owners.Contains(a.On) ? 1 : 0));
+        }
         oralPosedOn.Clear();
         foreach(var key in oralScratch) {
             var run = oralRuns[key];
