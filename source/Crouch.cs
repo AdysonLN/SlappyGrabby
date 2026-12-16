@@ -45,6 +45,11 @@ public sealed partial class Plugin {
         var held = CapturingKey == 0 && config.CrouchKey != 0 && ComboDown(config.CrouchKey);
         crouchWheelWanted = held;
         var notches = System.Threading.Interlocked.Exchange(ref crouchWheel, 0) / 120f;
+        // (Actor Controls: the wheel has the actor you control - yours stays as it is)
+        if(held && notches != 0f && ActorHandsNow() is { } controlled) {
+            if(!ActorLed(controlled.Address)) controlled.Crouch = Math.Clamp(controlled.Crouch - notches * 0.1f, 0f, CrouchMost);
+            return;
+        }
         if(held && notches != 0f) crouchLevel = Math.Clamp(crouchLevel - notches * 0.1f, 0f, CrouchMost);   // (down: down)
         // (walked off: up, and standing once they stop - the key still held: kept down, moving or not)
         if(!held && crouchLevel > 0f && kissMoves.TryGetValue(self.Address, out var move) && move.Moved > 0 && move.Moved >= renderFrame - 2) crouchLevel = 0f;

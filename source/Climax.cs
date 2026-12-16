@@ -345,7 +345,8 @@ public sealed partial class Plugin {
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
         // (the marker: only while the DPS window's open on the Penis dropdown)
         if(penisSettingsSeen) DrawClickedTip();
-        if(config.CumShowTip && penisSettingsSeen && PenisTipWorld(self.Address, false, out var tip, out var tipDir)) {
+        // (an actor's settings shown: on the actor, as it has it set)
+        if(EditingSettings.CumShowTip && penisSettingsSeen && PenisTipWorld(EditingAnActor ? gposeEditing : self.Address, false, out var tip, out var tipDir)) {
             var draw = ImGui.GetForegroundDrawList();
             if(GameGui.WorldToScreen(tip, out var screen)) {
                 draw.AddCircleFilled(screen, 5f * UiScale, 0xFFB469FF, 16);
