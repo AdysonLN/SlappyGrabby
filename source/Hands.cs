@@ -133,7 +133,10 @@ public sealed partial class Plugin {
         public string AwayWhy = string.Empty;   // (why it last let go for now - for the log)
         public bool Finger;                 // a hand DPS on a pussy (HandDps.cs): fingering her - her DPS spot, no shaft (Zone stays the penis's)
         public DpsHole? FingerHole;
-        public int FingerWhich;              // (...her pussy (0) - or the butthole (1), from behind)         // (...her pussy's spot as set up - found on the UI side)
+        public int FingerWhich;              // (...her pussy (0) - or the butthole (1), from behind)
+        public Vector3 FollowLocal;          // (...where the wrist was posed against her hips (their frame, metres) - FingerFollow)
+        public Quaternion FollowRel = Quaternion.Identity;   // (...and the hand's turn against them)
+        public int FollowFrame = -1;         // (...the frame that's from)         // (...her pussy's spot as set up - found on the UI side)
         public float FingerDepth, FingerOff; // (...the middle fingertip as posed: how far past her entrance along the way in, how far from where the hand's shape puts it - metres)
         public bool FingerIn;               // (...and so in her: where the shape puts it)
         public int FingerInFrame = -1;      // (...the frame that was measured in)
@@ -404,6 +407,49 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Any hand holding this part - yours or a paired player's.</summary>
+    /// <summary>(The bone update, once every body's where it's going to be this frame) the hands fingering someone -
+    /// themselves, or another: posed with the rest of the hands, but the body they're in may have moved since (a mouth
+    /// bobbing or leaning to a DPS, a crouch) - each put back where it was posed against those hips, the arm bending to it.</summary>
+    private unsafe void ApplyFingerFollow() {
+        if(!config.Enabled) return;
+        if(SelfActor() is { } self) FingerFollow(self.Address, hands);
+        foreach(var remote in remotes.Values)
+            if(remote.Owner != 0 && (remote.Hands[0] is { Finger: true } || remote.Hands[1] is { Finger: true }) && ObjectAlive(remote.Owner)) FingerFollow(remote.Owner, remote.Hands);
+    }
+
+    private unsafe void FingerFollow(nint actor, HandHold?[] set) {
+        for(var side = 0; side < 2 && side < set.Length; side++) {
+            if(set[side] is not { Finger: true, Releasing: false, Away: false } hold || hold.FollowFrame != renderFrame || hold.Weight < 0.99f) continue;
+            var pose = Pose(actor, out _);
+            if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
+            var herPose = hold.Actor == actor ? pose : Pose(hold.Actor, out _);
+            if(herPose == null || herPose->ModelInSync == 0 || !Root(hold.Actor, out var herAt, out var herTurn, out var herScale)) continue;
+            if(!Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_kosi"), out var hipsModel, out var hipsModelTurn)) continue;
+            var hipsTurn = Quaternion.Normalize(herTurn * hipsModelTurn);
+            var wantWorld = herAt + Vector3.Transform(hipsModel * herScale, herTurn) + Vector3.Transform(hold.FollowLocal, hipsTurn);
+            var toMine = Quaternion.Inverse(rootTurn);
+            var want = Vector3.Transform(wantWorld - rootAt, toMine) / rootScale;
+            var wantTurn = Quaternion.Normalize(toMine * hipsTurn * hold.FollowRel);
+            var body = HandBody(actor);
+            var s = SideName[side];
+            var upper = BoneIndex(body, pose, $"j_ude_a_{s}");
+            if(upper < 0 || !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wristNow, out _)) continue;
+            // (where it is already - or so far off something else is wrong: left)
+            var off = Vector3.Distance(wristNow, want);
+            if(!(off > 0.0003f) || off > 0.3f || !float.IsFinite(wantTurn.W)) continue;
+            var arm = Subtree(body, pose, upper);
+            var before = new hkQsTransformf[arm.Length];
+            for(var i = 0; i < arm.Length; i++) { var bone = BoneAt(pose, arm[i], hkaPose.PropagateOrNot.DontPropagate); if(bone != null) before[i] = *bone; }
+            ReachLimb(body, pose, $"j_ude_a_{s}", $"j_ude_b_{s}", $"j_te_{s}", want, wantTurn);
+            // (the hands' own record of these bones kept true to what's drawn: a frozen pose is still put back right)
+            for(var i = 0; i < arm.Length; i++) {
+                var bone = BoneAt(pose, arm[i], hkaPose.PropagateOrNot.DontPropagate);
+                if(bone != null && body.Last.TryGetValue(arm[i], out var last) && last.Valid && SameBone(last.Result, before[i])) body.Last[arm[i]] = new Written { Valid = true, Base = last.Base, Result = *bone };
+            }
+            if(LoggingOn && renderFrame % 120 == 0 && off > 0.005f) Log.Warning(FormattableString.Invariant($"[hands] fingering hand put back on the hips it's in: {off * 100f:0.0} cm off after the body moved (side {side})"));
+        }
+    }
+
     /// <summary>The first hand fingering that one's pussy (0) or butthole (1) - yours, a pair's, a GPose actor's.</summary>
     private HandHold? FingerHandOn(nint actor, int which) {
         bool Is(HandHold? h) => h != null && !h.Releasing && !h.Away && h.Actor == actor && h.Finger && h.FingerWhich == which;
@@ -3110,6 +3156,15 @@ public sealed partial class Plugin {
                 else if(fingering) {
                     FingeringHand(body, pose, side, fingerMiddleAt, fingerLastAt, fingerTipAt, fingerIndexBeside,
                         FingerKnuckleBend * MathF.PI / 180, FingerMiddleBend * MathF.PI / 180, FingerLastBend * MathF.PI / 180, touched);
+                    // (where the hand is against her hips now: whatever moves her - or you - later this frame (a bob, a
+                    // lean, a crouch), the hand's put back there after it: FingerFollow)
+                    if(herPose != null && Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wristPosed, out var handPosed) && Root(hold.Actor, out var hipsRootAt, out var hipsRootTurn, out var hipsRootScale) &&
+                       Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_kosi"), out var hipsModel, out var hipsModelTurn)) {
+                        var hipsBack = Quaternion.Inverse(Quaternion.Normalize(hipsRootTurn * hipsModelTurn));
+                        hold.FollowLocal = Vector3.Transform(ToWorld(wristPosed) - (hipsRootAt + Vector3.Transform(hipsModel * hipsRootScale, hipsRootTurn)), hipsBack);
+                        hold.FollowRel = Quaternion.Normalize(hipsBack * Quaternion.Normalize(rootTurn * handPosed));
+                        hold.FollowFrame = renderFrame;
+                    }
                     // the middle fingertip as posed (and drawn): on her or not - her opening and the strokes go by it, not by
                     // where it was wanted (out of reach - the arm straight - it isn't on her: nothing happens)
                     if(FingerTip(body, pose, side, out var tipNow)) {

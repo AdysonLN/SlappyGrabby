@@ -1324,6 +1324,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             LegTrace("kiss");
             using(Time("dangle")) ApplyDangle(false);
             using(Time("limits")) ApplyJointLimits();
+            using(Time("finger follow")) ApplyFingerFollow();   // (the bodies are where they'll be: fingering hands back on the hips they're in)
             using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyDripTest(); }   // (in your hands: again - its bones written last, as before)
             using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); }
             using(Time("faces")) ApplyFaceMoods();
