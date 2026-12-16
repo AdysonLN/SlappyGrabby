@@ -611,6 +611,9 @@ public sealed partial class Plugin {
             var style = config.CumDroplets ? 1 : 0;
             if(ImGui.Combo("Style##cum", ref style, CumStyleNames, CumStyleNames.Length)) { config.CumDroplets = style == 1; changed = true; }
             ImGui.SetNextItemWidth(220 * Scale);
+            var shape = config.CumSplats ? 1 : 0;
+            if(ImGui.Combo("Shape##cum", ref shape, CumShapeNames, CumShapeNames.Length)) { config.CumSplats = shape == 1; changed = true; }
+            ImGui.SetNextItemWidth(220 * Scale);
             var thick = (int)MathF.Round(config.CumThickness * 100f);
             if(ImGui.SliderInt("Thickness##cum", ref thick, 40, 200, "%d%%")) { config.CumThickness = Math.Clamp(thick / 100f, 0.4f, 2f); changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("How big the drops and drips are.");
@@ -657,6 +660,7 @@ public sealed partial class Plugin {
         }
 
         private static readonly string[] CumStyleNames = { "Ropes", "Ropes+Droplets" };
+        private static readonly string[] CumShapeNames = { "Smooth", "Splats" };
 
         /// <summary>The Penis dropdown: whether you shoot taking it - and the tip's opening, where the shots come from.</summary>
         private bool PenisSettings(Settings config) {

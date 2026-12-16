@@ -31,7 +31,7 @@ public sealed partial class Plugin {
         "TitsMove", "TitsBob", "TitsDepth", "OralBob", "OralBobSpeed", "OralBobFrom", "OralBobTo", "OralLick", "OralLickSpeed", "OralLickLength", "OralTongue", "OralLickVolume",
         "FacesOn", "FaceStrength", "MoanOn", "MoanVoice", "MoanVoiceMale", "MoanGender", "MoanVolume", "MoanRate",
         "KnotOn", "KnotAtCm", "KnotGiveCm", "DangleParts", "DangleStrength", "DangleStyle", "HandStrokes", "DpsHoles",
-        "CumColor", "CumGlow", "CumThickness", "CumRopeThickMin", "CumRopeThickMax", "CumDistanceMin", "CumDistanceMax", "CumEyeClose", "CumDroplets", "CumAmount", "CumSpread", "DpsSpeed",
+        "CumColor", "CumGlow", "CumThickness", "CumRopeThickMin", "CumRopeThickMax", "CumDistanceMin", "CumDistanceMax", "CumEyeClose", "CumDroplets", "CumSplats", "CumAmount", "CumSpread", "DpsSpeed",
     };
     private static readonly JsonSerializerOptions DpsPresetJson = new() { IncludeFields = true };
 

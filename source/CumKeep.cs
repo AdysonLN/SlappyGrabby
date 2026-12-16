@@ -16,7 +16,7 @@ public sealed partial class Plugin {
     private const float KeptShowWithin = 25f, KeptHideBeyond = 35f, KeptFloorCell = 4f;
     private const int KeptBlobsMost = 600, KeptStrandsMost = 120;
     // (each one's own: past these, their oldest let go - however much they come, it never piles up past it)
-    private const int KeptBlobsEach = 200, KeptStrandsEach = 24;
+    private const int KeptBlobsEach = 240, KeptStrandsEach = 40;   // (two stand-ins' worth)
     // (someone's not in a DPS with you: seen only if you were this close as they came; gone after five minutes - or at
     // once, your character this far from it; each time they come again, what's left of theirs shrinks to a tenth)
     private const float ForeignSeen = 15f, ForeignGone = 25f;

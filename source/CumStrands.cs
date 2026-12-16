@@ -14,10 +14,11 @@ namespace GrabbySlappy;
 // thrown at someone would; what's past an edge hangs from the last one pinned. On the floor: they lie where they fall.
 public sealed partial class Plugin {
     internal const string CumStrandType = "cumstrand";
-    // (the strands are on the same stand-ins as the blobs - the one cum model: 34 blobs on j_leash_00..33, then 6 flat
-    // tubes of five bones each on j_leash_34..63)
+    // (the strands are on the same stand-ins as the blobs - the one cum model: 128 blobs on j_leash_00..127, then 24 flat
+    // tubes of five bones each on j_leash_128..247)
     private static nint[] CumStrandSlots => CumShotSlots;
-    private const int StrandTubes = 6, StrandBoneBase = ShotPerStandIn;
+    private const int StrandTubes = 24, StrandBoneBase = ShotPerStandIn;
+    private const int CumBones = ShotPerStandIn + StrandTubes * 5;
     private const int StrandPoints = 5, StrandsMost = 6;
     private const float StrandModelSpacing = 0.02f, StrandModelRadius = 0.0035f;
     private string CumStrandLook => CumShotLook;

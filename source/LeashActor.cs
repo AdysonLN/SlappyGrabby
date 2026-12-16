@@ -136,9 +136,9 @@ public sealed partial class Plugin {
             }
             paths[LeashModelPath] = file;
             if(CumType(type)) { paths[DripNormalPath] = WriteDripNormal(); paths[CumIdPath] = WriteCumId(); }
-            // (the cum model - blobs and strands in one: on the cum skeleton, the leash's own with 48 more bones,
-            // j_leash_00..63; only its look's collection gets it, the leash keeps its 16)
-            if(type == CumShotType) paths[LeashSkeletonPath] = WriteCumSkeleton();
+            // (the cum model - blobs and strands in one: on the cum skeleton, the leash's own with many more bones,
+            // j_leash_00..247; only its look's collection gets it, the leash keeps its 16)
+            if(CumBigType(type)) paths[LeashSkeletonPath] = WriteCumSkeleton();
         }
         return paths;
     }
@@ -147,7 +147,7 @@ public sealed partial class Plugin {
     private const string LeashSkeletonPath = "chara/monster/m8146/skeleton/base/b0001/skl_m8146b0001.sklb";
     private bool cumSkeletonWritten;
 
-    /// <summary>The 64-bone cum skeleton written out (once a session) - its file.</summary>
+    /// <summary>The cum skeleton (248 leash bones) written out (once a session) - its file.</summary>
     private string WriteCumSkeleton() {
         var file = Path.Combine(Interface.GetPluginConfigDirectory(), "leash", "skl_m8146b0001_cum.sklb");
         if(!File.Exists(file) || !cumSkeletonWritten) {
@@ -281,11 +281,11 @@ public sealed partial class Plugin {
                 if(!a.Dumped) { a.Dumped = true; DumpStandIn(a); }
             }
             // (a blob or strand stand-in drawn with the leash's 16-bone skeleton - its files mixed up with another's: its
-            // pieces past the 16th would sit where the model was built, in a heap. Hidden till it has all 64)
-            if(!leashModAll && !config.LeashVanillaTest && TypePart(a.Skin) == CumShotType) {
+            // pieces past the 16th would sit where the model was built, in a heap. Hidden till it has them all)
+            if(!leashModAll && !config.LeashVanillaTest && CumBigType(TypePart(a.Skin))) {
                 unsafe {
                     var pose = MinionPose(a.Address, out _);
-                    if(pose == null || LeashBoneN(pose, 63) < 0) return false;
+                    if(pose == null || LeashBoneN(pose, CumBones - 1) < 0) return false;
                 }
             }
             if(a.FileChecked || leashModAll || config.LeashVanillaTest) return true;
