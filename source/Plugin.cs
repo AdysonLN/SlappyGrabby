@@ -282,7 +282,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool CumDroplets = true;              // (...droplets with the ropes - off: ropes only)
     public bool CumOn = true;                    // (off: no cum at all on your screen - yours or anyone's: no shots, gush, drips, puddles, leftovers)
     public float CumSurfaceOffset = -2f;          // (...what someone's lying on, taken as a floor: this much higher / lower - cm)            // (...the drip puddle's widest - cm across)                 // (...settled cum kept till a zone change - drawn near the camera only)
-    public float CumAmount = 1f;                 // (...how much: blobs, strands and thickness - 1 as it was)
+    public float CumAmount = 2f;                 // (...how much: blobs, strands and thickness - 1 as it was)
     public float CumSpread = 0.75f;               // (...how scattered: 0 straight, 1 all over)
     public float DripSolid = 0.5f;
     public System.Numerics.Vector2 HeartAt = new(-1, -1);   // (the climax heart on the screen - where it was left; -1: not placed yet)
@@ -537,6 +537,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(config.PenisDefaults < 7) { config.CumDroplets = true; config.PenisDefaults = 7; }
         // (once: ropes with droplets, as splats - everyone's, whatever they had picked; theirs to change again after)
         if(config.PenisDefaults < 8) { config.CumDroplets = true; config.CumSplats = true; config.PenisDefaults = 8; }
+        // (how much, to start from: twice what it was - for whoever never changed it; once)
+        if(config.PenisDefaults < 9) { if(MathF.Abs(config.CumAmount - 1f) < 0.001f) config.CumAmount = 2f; config.PenisDefaults = 9; }
         // (the new hand loop - a real leash's, riveted, lined: made the size it should be, so the old loop's stretching
         // goes back to none, once)
         config.VanillaFollow = false;   // (its tick's gone: the plugin does the walking)
