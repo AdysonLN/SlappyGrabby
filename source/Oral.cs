@@ -36,6 +36,18 @@ public sealed partial class Plugin {
         return PairSentNone(actor) ? default : OralMine();
     }
 
+    /// <summary>How much further off the skin (cm; under 0: closer in) this one's licking mouth keeps - on a pussy, or a
+    /// rimjob: whose settings as OralSetOf.</summary>
+    private float LickGapOf(nint actor, bool rim) {
+        if(!MineFor(actor)) {
+            if(StyleFor(actor)?.LickGap is { } theirs) return rim ? theirs.Rim : theirs.Pussy;
+            if(PairSentNone(actor) || RemoteFor(actor) != null) return 0f;
+        }
+        var set = SettingsFor(actor);
+        var gap = rim ? set.OralRimGap : set.OralLickGap;
+        return float.IsFinite(gap) ? Math.Clamp(gap, -3f, 6f) : 0f;
+    }
+
     /// <summary>The mouth on this one is on a pussy, not a shaft: no shaft bones at all - or a woman with no penis drawn
     /// (the bones alone aren't one - IVCS has them always; not known yet: a pussy still). A man with the bones: a shaft,
     /// shown or not (dressed, it's hidden). Being measured again (a second or so after an outfit change): as last measured.</summary>
@@ -105,6 +117,7 @@ public sealed partial class Plugin {
         public float Phase;           // (where in its bob / lick it is, radians - this screen's own)
         public float Weight;          // (how far into it: eased in, and out once it's over)
         public bool Lick, Rim;
+        public float Gap;             // (a lick: the mouth this much further off the skin, cm - the one licking's own setting)
         public DpsHole MouthHole = null!;
         public OralSet Set;
         public int Frame;             // (the last frame it was going)
@@ -183,6 +196,7 @@ public sealed partial class Plugin {
             var rim = false;
             foreach(var r in oralRims) if(r.From == o.From && r.On == o.On) { rim = true; break; }
             if(run.Rim != rim) { run.Rim = rim; run.Weight = 0f; }
+            run.Gap = LickGapOf(o.On, rim);
         }
         oralScratch.Clear();
         foreach(var key in oralRuns.Keys) oralScratch.Add(key);
@@ -408,7 +422,7 @@ public sealed partial class Plugin {
         var outward = new Vector3(MathF.Sin(tilt), -MathF.Cos(tilt), 0f);
         var up = new Vector3(outward.Y, -outward.X, 0f);
         if(up.X > 0f) up = -up;
-        var cm = middle + outward * (run.Set.Tongue ? OralLickNear : OralLickNearBare);
+        var cm = middle + outward * ((run.Set.Tongue ? OralLickNear : OralLickNearBare) + run.Gap);
         var hers = kosiAt + Vector3.Transform(cm * (raceScale / 100f), kosiTurn);
         goal = herAt + Vector3.Transform(hers * herScale, herTurn);
         facing = Vector3.Transform(Vector3.Transform(outward, kosiTurn), herTurn);
@@ -425,7 +439,7 @@ public sealed partial class Plugin {
         goal = facing = along = default;
         if(!DpsHoleWorld(from, 1, DpsHoleFor(from, 1), out var at, out var way) || !Root(from, out _, out var turn, out var scale)) return false;
         var outward = -SafeNormal(way, Vector3.UnitZ);
-        var near = (run.Set.Tongue ? OralLickNear : OralLickNearBare) / 100f * scale.Y;
+        var near = ((run.Set.Tongue ? OralLickNear : OralLickNearBare) + run.Gap) / 100f * scale.Y;
         goal = at + outward * near;
         facing = outward;
         // (up their back: their up, square to the way out)

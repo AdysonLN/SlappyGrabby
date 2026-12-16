@@ -499,6 +499,19 @@ public sealed partial class Plugin {
                 if(ImGui.SliderFloat("Lick sounds##orallickvolume", ref lickPercent, 0f, 200f, "%.0f%%")) { config.OralLickVolume = Math.Clamp(lickPercent / 100f, 0f, 2f); changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How loud the licks are. Higher = louder, Lower = quieter.");
                 if(!config.OralLick) ImGui.EndDisabled();
+                // (how close the mouth gets - each its own: a pussy, a rimjob; whether it licks by itself or not)
+                ImGui.SetCursorPosX(130 * Scale);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var gapFront = Math.Clamp(config.OralLickGap, -3f, 6f);
+                if(ImGui.SliderFloat("Distance, pussy##orallickgap", ref gapFront, -3f, 6f, "%.1f cm")) { config.OralLickGap = Math.Clamp(gapFront, -3f, 6f); changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your mouth further off her pussy, or (below 0) pressed in closer. Right-click: back to 0.");
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.OralLickGap = 0f; changed = true; }
+                ImGui.SetCursorPosX(130 * Scale);
+                ImGui.SetNextItemWidth(160 * Scale);
+                var gapBehind = Math.Clamp(config.OralRimGap, -3f, 6f);
+                if(ImGui.SliderFloat("Distance, anus##oralrimgap", ref gapBehind, -3f, 6f, "%.1f cm")) { config.OralRimGap = Math.Clamp(gapBehind, -3f, 6f); changed = true; }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your mouth further off their anus in a rimjob, or (below 0) pressed in closer. Right-click: back to 0.");
+                if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.OralRimGap = 0f; changed = true; }
                 ImGui.Unindent();
             }
             // (the butthole, the pussy: they open round it - each lit while something's in it)
