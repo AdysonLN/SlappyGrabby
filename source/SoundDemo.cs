@@ -253,8 +253,13 @@ public sealed partial class Plugin {
             while(due < ClimaxPulses.Length && t >= ClimaxPulses[due]) due++;
             if(due <= done) return;
             done = due;
-            if(!demoShaftAt.TryGetValue(who, out var spot) || now - spot.When > 1.5) return;
             if(!DpsSoundHeard(who)) return;
+            if(!demoShaftAt.TryGetValue(who, out var spot) || now - spot.When > 1.5) {
+                // (in nothing - coming on their own: at the tip)
+                if(!PenisTipWorld(who, false, out var tip, out _)) return;
+                DemoEvent(DemoWhen.ClimaxThrob, DemoHands, tip, 1f, 0.5f, 0);
+                return;
+            }
             DemoEvent(DemoWhen.ClimaxThrob, spot.Where, spot.At, 1f, 0.5f, 0, spot.On != 0 ? (spot.On, spot.Which) : null);
         }
         if(SelfActor() is { } me && ClimaxOn) {

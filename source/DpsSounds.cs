@@ -33,17 +33,17 @@ public sealed partial class Plugin {
     private void DpsSoundEvent(DemoWhen when, int where, Vector3? at, float loud, int way, (nint On, int Which)? hole) {
         var now = clock.Elapsed.TotalSeconds;
         var stroke = when is DemoWhen.PushIn or DemoWhen.PullBack;
-        if(stroke && where == DemoHands && config.SndStrokeOn) DpsSoundPlay(DpsStrokeSound, at, config.SndStrokeVolume * loud, way, mainConfig.SndStrokeFar);
+        if(stroke && where == DemoHands && config.SndStrokeOn) DpsSoundPlay(DpsStrokeSound, at, config.SndStrokeVolume * loud, way, HeardWithin(mainConfig.SndStrokeFar, 8f));
         if(stroke && where == DemoTits && config.SndTitsOn) DpsSoundPlay(DpsStrokeSound, at, config.SndTitsVolume * loud, way, mainConfig.SndTitsFar);
         if(when == DemoWhen.PullBack && where == DemoHoles && hole is { } h) {
             // (wetter: more often, and louder)
             var wet = HoleWetness(h, now, WetPerStroke);
             if(config.SndSquelchOn && random.NextSingle() < 0.35f + 0.65f * wet)
-                DpsSoundPlay(DpsSquelchSound, at, config.SndSquelchVolume * loud * (0.45f + 0.55f * wet), 0, mainConfig.SndSquelchFar);
+                DpsSoundPlay(DpsSquelchSound, at, config.SndSquelchVolume * loud * (0.45f + 0.55f * wet), 0, HeardWithin(mainConfig.SndSquelchFar, 3f));
         }
         if(when == DemoWhen.ClimaxThrob) {
             if(where == DemoHoles && hole is { } filled) HoleWetness(filled, now, WetPerThrob);
-            if(config.SndThrobOn) DpsSoundPlay(DpsThrobSound, at, config.SndThrobVolume * loud, 0, mainConfig.SndThrobFar);
+            if(config.SndThrobOn) DpsSoundPlay(DpsThrobSound, at, config.SndThrobVolume * loud, 0, HeardWithin(mainConfig.SndThrobFar, 10f));
         }
         if(when == DemoWhen.Heartbeat && config.SndHeartOn) DpsSoundPlay(DpsHeartSound, null, config.SndHeartVolume * loud, 0, 30f);
     }
@@ -78,10 +78,10 @@ public sealed partial class Plugin {
             if(!on) ImGui.EndDisabled();
         }
         var none = 0f;
-        Row("Stroking", "sndstroke", ref config.SndStrokeOn, ref config.SndStrokeVolume, "A hand stroking a shaft - each stroke, both ways.", ref mine.SndStrokeFar, 5f, strokeNow);
+        Row("Stroking", "sndstroke", ref config.SndStrokeOn, ref config.SndStrokeVolume, "A hand stroking a shaft - each stroke, both ways.", ref mine.SndStrokeFar, 8f, strokeNow);
         Row("Titjob", "sndtits", ref config.SndTitsOn, ref config.SndTitsVolume, "A shaft between breasts - each stroke, both ways.", ref mine.SndTitsFar, 5f, titsNow);
-        Row("Wet holes", "sndsquelch", ref config.SndSquelchOn, ref config.SndSquelchVolume, "Squelches pulling back in a hole - more and louder the wetter it gets.", ref mine.SndSquelchFar, 5f, holesNow);
-        Row("Throbs", "sndthrob", ref config.SndThrobOn, ref config.SndThrobVolume, "Each throb while coming in a hole, between breasts, in a hand or a mouth.", ref mine.SndThrobFar, 5f, throbNow);
+        Row("Wet holes", "sndsquelch", ref config.SndSquelchOn, ref config.SndSquelchVolume, "Squelches pulling back in a hole - more and louder the wetter it gets.", ref mine.SndSquelchFar, 3f, holesNow);
+        Row("Cum", "sndthrob", ref config.SndThrobOn, ref config.SndThrobVolume, "Each throb while coming - in a hole, between breasts, in a hand, a mouth, or on its own.", ref mine.SndThrobFar, 10f, throbNow);
         Row("Heartbeat", "sndheart", ref config.SndHeartOn, ref config.SndHeartVolume, "Your heartbeat through a climax you start - only you hear it.", ref none, 0f, heartNow, false);
         return changed;
     }
