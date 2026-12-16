@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // hole (more of them, louder, the wetter it's got), throbs as it comes, and a heartbeat - in your ears only - through the
 // climax you start. Heard close up only (4 m from the camera); each on its own tick and loudness (DPS settings, Sounds).
 public sealed partial class Plugin {
-    private const float DpsSoundFar = 4f;
+    private const float DpsSoundFar = 5f;
     private static readonly DemoSound DpsStrokeSound = new("res:dps_stroke", "Stroking", 1, DemoWhen.EveryStroke, DemoHands | DemoTits, DpsSoundFar);
     private static readonly DemoSound DpsSquelchSound = new("res:dps_squelch", "Wet", 0, DemoWhen.PullBack, DemoHoles, DpsSoundFar);
     private static readonly DemoSound DpsThrobSound = new("res:dps_throb", "Throbs", 2, DemoWhen.ClimaxThrob, DemoHoles | DemoTits | DemoHands | DemoMouth, DpsSoundFar);
@@ -56,43 +56,44 @@ public sealed partial class Plugin {
     /// <summary>A "heard within" distance as set - something wrong with it: as it comes.</summary>
     private static float HeardWithin(float set, float otherwise) => float.IsFinite(set) && set >= 0.5f ? MathF.Min(set, 40f) : otherwise;
 
-    /// <summary>(DPS settings, Sounds) each one on or off, and how loud.</summary>
+    /// <summary>(DPS settings, Sounds) each one on or off, how loud - and how far off it's heard (yours alone).</summary>
     internal bool DpsSoundSettings(Settings config, float scale) {
         var changed = false;
-        void Row(string label, string id, ref bool on, ref float volume, string tip) {
+        var mine = mainConfig;
+        void Row(string label, string id, ref bool on, ref float volume, string tip, ref float far, float farOtherwise, bool hasFar = true) {
             changed |= ImGui.Checkbox($"##{id}on", ref on);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
             ImGui.SameLine();
             if(!on) ImGui.BeginDisabled();
-            ImGui.SetNextItemWidth(140 * scale);
+            ImGui.SetNextItemWidth(120 * scale);
             var percent = Math.Clamp(volume, 0f, 2f) * 100f;
-            if(ImGui.SliderFloat($"{label}##{id}", ref percent, 0f, 200f, "%.0f%%")) { volume = percent / 100f; changed = true; }
+            if(ImGui.SliderFloat($"##{id}", ref percent, 0f, 200f, "%.0f%%")) { volume = percent / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+            if(hasFar) {
+                ImGui.SameLine();
+                changed |= SoundFarSlider($"##{id}far", ref far, farOtherwise, scale, 90f);
+            }
+            ImGui.SameLine();
+            ImGui.TextUnformatted(label);
             if(!on) ImGui.EndDisabled();
         }
-        Row("Stroking", "sndstroke", ref config.SndStrokeOn, ref config.SndStrokeVolume, "A hand stroking a shaft - each stroke, both ways. Heard close up.");
-        Row("Titjob", "sndtits", ref config.SndTitsOn, ref config.SndTitsVolume, "A shaft between breasts - each stroke, both ways. Heard close up.");
-        Row("Wet holes", "sndsquelch", ref config.SndSquelchOn, ref config.SndSquelchVolume, "Squelches pulling back in a hole - more and louder the wetter it gets.\nHeard close up.");
-        Row("Throbs", "sndthrob", ref config.SndThrobOn, ref config.SndThrobVolume, "Each throb while coming in a hole, between breasts, in a hand or a mouth.\nHeard close up.");
-        Row("Heartbeat", "sndheart", ref config.SndHeartOn, ref config.SndHeartVolume, "Your heartbeat through a climax you start - only you hear it.");
-        // (how far off each is heard - yours alone, whoever's settings are shown above)
-        ImGui.Spacing();
-        ImGui.TextDisabled("Heard within (from the camera - just for you):");
-        var mine = mainConfig;
-        void Far(string label, string id, ref float far, float otherwise) {
-            ImGui.SetNextItemWidth(140 * scale);
-            var metres = HeardWithin(far, otherwise);
-            if(ImGui.SliderFloat($"{label}##{id}far", ref metres, 0.5f, 40f, "%.1f m")) { far = metres; changed = true; }
-            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { far = otherwise; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Full loudness up to a quarter of this, fading out to it. Right-click: {otherwise:0} m.");
-        }
-        Far("Impacts", "plap", ref mine.PlapFar, 12f);
-        Far("Moans", "moan", ref mine.MoanFar, 10f);
-        Far("Sucks, gags, licks", "mouth", ref mine.MouthFar, 5f);
-        Far("Stroking", "sndstroke", ref mine.SndStrokeFar, 4f);
-        Far("Titjob", "sndtits", ref mine.SndTitsFar, 4f);
-        Far("Wet holes", "sndsquelch", ref mine.SndSquelchFar, 4f);
-        Far("Throbs", "sndthrob", ref mine.SndThrobFar, 4f);
+        var none = 0f;
+        Row("Stroking", "sndstroke", ref config.SndStrokeOn, ref config.SndStrokeVolume, "A hand stroking a shaft - each stroke, both ways.", ref mine.SndStrokeFar, 5f);
+        Row("Titjob", "sndtits", ref config.SndTitsOn, ref config.SndTitsVolume, "A shaft between breasts - each stroke, both ways.", ref mine.SndTitsFar, 5f);
+        Row("Wet holes", "sndsquelch", ref config.SndSquelchOn, ref config.SndSquelchVolume, "Squelches pulling back in a hole - more and louder the wetter it gets.", ref mine.SndSquelchFar, 5f);
+        Row("Throbs", "sndthrob", ref config.SndThrobOn, ref config.SndThrobVolume, "Each throb while coming in a hole, between breasts, in a hand or a mouth.", ref mine.SndThrobFar, 5f);
+        Row("Heartbeat", "sndheart", ref config.SndHeartOn, ref config.SndHeartVolume, "Your heartbeat through a climax you start - only you hear it.", ref none, 0f, false);
+        return changed;
+    }
+
+    /// <summary>A "heard within" slider: how far from the camera it's still heard - yours alone, never sent.</summary>
+    internal bool SoundFarSlider(string label, ref float far, float otherwise, float scale, float width = 140f) {
+        var changed = false;
+        ImGui.SetNextItemWidth(width * scale);
+        var metres = HeardWithin(far, otherwise);
+        if(ImGui.SliderFloat(label, ref metres, 0.5f, 40f, "%.1f m")) { far = metres; changed = true; }
+        if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { far = otherwise; changed = true; }
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Heard within this far of the camera - just for you. Full loudness right up close, dropping off quickly with distance, gone at it.\nRight-click: {otherwise:0} m.");
         return changed;
     }
 }

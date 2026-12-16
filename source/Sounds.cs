@@ -132,8 +132,16 @@ public sealed partial class Plugin {
             var distance = Vector3.Distance(camera, spot);
             heard = distance;
             var heardTo = far ?? Math.Clamp(config.SoundDistance, 5f, 35f);
-            var near = heardTo * (far == null ? 0.1f : 0.25f);
-            gain *= Math.Clamp(1 - (distance - near) / (heardTo - near), 0, 1);
+            if(far == null) {
+                var near = heardTo * 0.1f;
+                gain *= Math.Clamp(1 - (distance - near) / (heardTo - near), 0, 1);
+            } else {
+                // (set for its kind: full only right up close, then dropping off quickly - half by a quarter of the way,
+                // gone at the distance)
+                var near = MathF.Min(1f, heardTo * 0.15f);
+                var left = Math.Clamp(1 - (distance - near) / MathF.Max(heardTo - near, 0.01f), 0f, 1f);
+                gain *= left * left;
+            }
             if(GameGui.WorldToScreen(spot, out var onScreen)) {
                 var width = Dalamud.Bindings.ImGui.ImGui.GetMainViewport().Size.X;
                 if(width > 0) pan = Math.Clamp((onScreen.X / width) * 2 - 1, -1, 1) * Math.Clamp(config.SfxPan, 0f, 1f);

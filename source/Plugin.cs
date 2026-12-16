@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 
 [Serializable]
 public sealed class Settings : IPluginConfiguration {
-    public int Version { get; set; } = 35;
+    public int Version { get; set; } = 36;
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
     public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start)
@@ -298,7 +298,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool CompactBottom;                  // the compact DPS row's TOP / BOT: theirs into yours (bot) - or yours into theirs          // the main window's DPS section: unfolded (kept as last left)
     public bool SndStrokeOn = true, SndTitsOn = true, SndSquelchOn = true, SndThrobOn = true, SndHeartOn = true;   // (DPS settings, Sounds)
     // how far from the camera each kind is still heard (m) - yours alone, never sent
-    public float PlapFar = 12f, MoanFar = 10f, MouthFar = 5f, SndStrokeFar = 4f, SndTitsFar = 4f, SndSquelchFar = 4f, SndThrobFar = 4f;
+    public float PlapFar = 12f, MoanFar = 10f, MouthFar = 7f, SndStrokeFar = 5f, SndTitsFar = 5f, SndSquelchFar = 5f, SndThrobFar = 5f;
     public float SndStrokeVolume = 0.1f, SndTitsVolume = 0.1f, SndSquelchVolume = 0.5f, SndThrobVolume = 0.5f, SndHeartVolume = 0.6f;
     public Dictionary<string, SoundDemoSet>? SoundDemo = new();   // (/slappy sound demo) each demo sound's settings - off till ticked
     public Dictionary<string, float> WindowZooms = new();   // per window: how much bigger it was made (ZoomWindow.cs)
@@ -843,6 +843,16 @@ public sealed partial class Plugin : IDalamudPlugin {
             // (the selfie / back camera straight down as tuned in game)
             if(MathF.Abs(config.PhoneCamHeight) < 1e-5f) config.PhoneCamHeight = -0.274f;
             config.Version = 35;
+            Save();
+        }
+        if(config.Version < 36) {
+            // (the close-up sounds a little further off than first set)
+            if(MathF.Abs(config.MouthFar - 5f) < 0.01f) config.MouthFar = 7f;
+            if(MathF.Abs(config.SndStrokeFar - 4f) < 0.01f) config.SndStrokeFar = 5f;
+            if(MathF.Abs(config.SndTitsFar - 4f) < 0.01f) config.SndTitsFar = 5f;
+            if(MathF.Abs(config.SndSquelchFar - 4f) < 0.01f) config.SndSquelchFar = 5f;
+            if(MathF.Abs(config.SndThrobFar - 4f) < 0.01f) config.SndThrobFar = 5f;
+            config.Version = 36;
             Save();
         }
         settingsWindow = new SettingsWindow(this);
