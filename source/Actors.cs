@@ -804,7 +804,7 @@ public sealed partial class Plugin {
         var picked = ActorPicked();
         var said = picked?.Note is { Length: > 0 } note ? note : actorSaid;
         // (as tall as what's in it: the title, the spawn row, each actor, what's said, the buttons, the two dropdowns)
-        var rows = 2 + (Client.IsGPosing ? DpsPoseActors().Count : actors.Count) + (said.Length > 0 ? 2 : 0) + (picked != null ? 2 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 5 : 0) : 0) +
+        var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (picked != null ? 2 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 5 : 0) : 0) +
             (picked != null && !Client.IsGPosing ? 1 + (actorSceneOpen ? 5 + dpsPose.Count : 0) : 0);
         var height = pad + row * rows + gap * (rows - 1) + pad;
         var tab = 16f * scale;
@@ -867,17 +867,23 @@ public sealed partial class Plugin {
             // kisses the mouse's are, whose settings show - as the GPose window's own list was)
             if(posing) {
                 var posedAs = Targets.GPoseTarget?.Address ?? 0;
+                var yourself = GposeSelfCopy();
                 foreach(var (address, name) in DpsPoseActors()) {
+                    var ours = ActorOfMine(address);
+                    if(ours == null) continue;   // (your own actors only - anyone else there is still in the giver / receiver lists)
                     ImGui.SetCursorPosX(x);
                     var chosen = address == posedAs;
-                    var ours = ActorOfMine(address);
                     if(chosen) ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.6f, 0.85f, 1f));
-                    if(ImGui.Selectable($"{name}##actorrowg{address}", chosen, ImGuiSelectableFlags.None, new Vector2(inner - closeWidth - style.ItemSpacing.X, row)) && !chosen) {
-                        try { foreach(var obj in Objects) if(obj.Address == address) { Targets.GPoseTarget = obj; break; } } catch(Exception) { }
-                        if(ours != null) actorClicked = address;
+                    if(ImGui.Selectable($"{name}##actorrowg{address}", chosen, ImGuiSelectableFlags.None, new Vector2(inner - closeWidth - style.ItemSpacing.X, row))) {
+                        // (clicked again: yourself again)
+                        if(chosen) { try { if(yourself != null) Targets.GPoseTarget = yourself; } catch(Exception) { } }
+                        else {
+                            try { foreach(var obj in Objects) if(obj.Address == address) { Targets.GPoseTarget = obj; break; } } catch(Exception) { }
+                            actorClicked = address;
+                        }
                     }
                     if(chosen) ImGui.PopStyleColor();
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip(chosen ? "The one you pose as: its grabs and kisses, its settings, the heart." : "Click: pose as this one.");
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip(chosen ? "The one you pose as: its grabs and kisses, its settings, the heart.\nClick: yourself again." : "Click: pose as this one.");
                     if(ours != null) {
                         ImGui.SameLine(x + inner - closeWidth);
                         if(ImGui.Button($"x##actorgoneg{address}")) gone = address;

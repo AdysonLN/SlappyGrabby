@@ -157,8 +157,9 @@ public sealed partial class Plugin {
     /// it out - your nudge on the line-up's offset, moved and turned. Out by itself when a line-up's done; in again by the
     /// arrow. Drawn in the theme's own colours, as small as what's in it.</summary>
     internal void DrawAlignDrawer(Vector2 windowAt, Vector2 windowSize) {
-        // (GPose: it moves the actor whose settings are shown - yours there, none picked - as it stands (SceneAlign.cs))
-        var posing = Client.IsGPosing;
+        // (GPose: none - actors are placed there with a posing tool)
+        if(Client.IsGPosing) { alignDrawerShown = 0f; return; }
+        var posing = false;
         var subject = posing ? SceneNudgeFor() : 0;
         var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
         var style = ImGui.GetStyle();

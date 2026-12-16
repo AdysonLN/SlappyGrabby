@@ -38,7 +38,18 @@ public sealed partial class Plugin {
         draw.AddCircle(mouse, 9 * UiScale, 0xFFFFFFFF, 24, 1.5f);
         draw.AddLine(mouse - new Vector2(13 * UiScale, 0), mouse + new Vector2(13 * UiScale, 0), 0xFFFFFFFF, 1.2f);
         draw.AddLine(mouse - new Vector2(0, 13 * UiScale), mouse + new Vector2(0, 13 * UiScale), 0xFFFFFFFF, 1.2f);
-        if(ImGui.GetIO().WantCaptureMouse) return true;
+        // (a see-through window over the whole screen while it's aimed: the click is ours - never the game's too (in GPose
+        // it'd target whoever's clicked on). The mouse on another window of ours over it: that window's)
+        var viewport = Dalamud.Interface.Utility.ImGuiHelpers.MainViewport;
+        ImGui.SetNextWindowPos(viewport.Pos);
+        ImGui.SetNextWindowSize(viewport.Size);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        var overlay = ImGui.Begin("##GrabbySlappyAimOverlay", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove |
+            ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav);
+        ImGui.PopStyleVar();
+        var onIt = overlay && ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+        ImGui.End();
+        if(!onIt) return true;
         // (the skin under the mouse - the nearest of it to the camera: whoever it could land on, and you)
         var found = false;
         var hit = Vector3.Zero;
