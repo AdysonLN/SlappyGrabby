@@ -15,6 +15,8 @@ namespace GrabbySlappy;
 // Everything is done on your own bones after the game has posed you, like the jiggles.
 public sealed partial class Plugin {
     private sealed class HandHold {
+        /// <summary>The same hold, as its own (GPose: taken onto the actors there - the one going is left as it is).</summary>
+        public HandHold Copy() => (HandHold)MemberwiseClone();
         public DateTime SlidAt;              // (dragged over the skin: when it last landed again - at most ~12 a second)
         public DateTime PlacedAt = DateTime.UtcNow;   // (when it took hold: the one placed last is the undress key's)
         public int Side;                    // 0 = left hand, 1 = right hand

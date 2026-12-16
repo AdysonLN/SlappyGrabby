@@ -72,7 +72,7 @@ public sealed partial class Plugin {
         else hands[0] = hands[1] = null;
         press = null;
         worldGrabSide = -1;
-        kissMine = null; kissLocked = false; kissTilt = default;
+        if(now != was) { kissMine = null; kissLocked = false; kissTilt = default; }   // (the same one still - your own actor, named as the target: its kiss stays)
         Log.Warning($"[gpose] your hands are {(now == 0 ? "nobody's" : NameOf(now))} now");
     }
 
@@ -101,43 +101,85 @@ public sealed partial class Plugin {
 
     private float gposeTakeFor;   // (s left to try taking the hands over)
 
+    private (nint Actor, int Vertex)? preGposeKiss;   // (the kiss you were in going in - and how the head was tilted)
+    private Vector2 preGposeKissTilt;
+    private bool preGposeKissLocked, gposeKissTaken;
+    private readonly bool[] gposeHandTaken = new bool[2];
+    private readonly HashSet<(nint Owner, int Side)> gposeOthersTaken = new();
+    private readonly List<(HandHold Hold, nint Was)> gposeRetargeted = new();   // (an actor's hand on you: on your actor there - and back)
+
     private void GposeSaveHands() {
-        for(var s = 0; s < 2; s++) { preGposeHands[s] = hands[s]; hands[s] = null; }
-        var any = false;
-        foreach(var h in preGposeHands) if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) any = true;
-        if(Objects.LocalPlayer is { } me) foreach(var remote in remotes.Values) if(remote.Owner != 0 && HoldsMyHandOnly(remote, me.Address)) any = true;
-        gposeTakeFor = any ? 4f : 0f;
+        for(var s = 0; s < 2; s++) { preGposeHands[s] = hands[s]; hands[s] = null; gposeHandTaken[s] = false; }
+        preGposeKiss = kissMine; preGposeKissTilt = kissTilt; preGposeKissLocked = kissLocked; gposeKissTaken = false;
+        gposeOthersTaken.Clear();
+        gposeRetargeted.Clear();
+        // (every grab, hand held and kiss going - yours, your pairs', your actors': taken in, tried for a while)
+        gposeTakeFor = 4f;
     }
 
-    /// <summary>True: done (every hand held going in found its GPose actor).</summary>
+    /// <summary>What's going as you go in - your grabs and the hands you hold, the kiss you're in, your pairs' hands, your
+    /// actors' hands on you - put onto the actors there, each as it was. True: done (everyone found there).</summary>
     private bool GposeTakeHands() {
-        var self = Objects.LocalPlayer;
+        if(Objects.LocalPlayer is not { } self) return true;
+        // (your own actor there turns up a moment after going in)
+        if(GposeSelfCopy() is not { } me || SelfActor() is not { ObjectIndex: >= 200 } posedAs) return false;
         var missing = false;
-        for(var s = 0; s < 2; s++) {
-            if(hands[s] != null) continue;
-            if(preGposeHands[s] is not { Releasing: false } h || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Leash || self == null || h.Actor == self.Address) continue;
-            var copy = GposeCopyOf(PairOfCopy(h.Actor) is var r and not 0 ? r : h.Actor);
-            if(copy == 0 || SelfActor() is not { } me || me.ObjectIndex < 200) { missing = true; continue; }
-            hands[s] = new HandHold { Side = s, Actor = copy, Zone = h.Zone, HasTarget = true, Size = h.Size, Weight = 1,
-                SurfaceWorld = h.SurfaceWorld, OutwardWorld = h.OutwardWorld, UpWorld = h.UpWorld };
-            StartGrip(hands[s]!, hands[s]!.SurfaceWorld);
+        nint There(nint who) {
+            if(who == 0) return 0;
+            if(who == self.Address) return me.Address;
+            if(IsActor(who)) return ObjectAlive(who) ? who : 0;
+            var copy = GposeCopyOf(PairOfCopy(who) is var r and not 0 ? r : who);
+            if(copy == 0) missing = true;
+            return copy;
         }
-        // (a pair holding your hand: your hand holds theirs here - their GPose actor's arm comes to it)
-        if(self != null)
-            foreach(var remote in remotes.Values) {
-                if(remote.Owner == 0) continue;
-                foreach(var t in remote.Hands) {
-                    if(t is not { Releasing: false, Leash: false } || t.Actor != self.Address || ZoneDef.All[t.Zone].Kind != ZoneKind.Hand) continue;
-                    var mySide = ZoneDef.HandSideOf(t.Zone);
-                    if(hands[mySide] != null) continue;
-                    var copy = GposeCopyOf(PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner);
-                    if(copy == 0 || SelfActor() is not { } me || me.ObjectIndex < 200) { missing = true; continue; }
-                    hands[mySide] = new HandHold { Side = mySide, Actor = copy, Zone = ZoneDef.HandZone(t.Side), HasTarget = true, Size = 1, Weight = 1,
-                        SurfaceWorld = t.SurfaceWorld, OutwardWorld = t.OutwardWorld, UpWorld = t.UpWorld };
-                    StartGrip(hands[mySide]!, hands[mySide]!.SurfaceWorld);
-                }
+        // (whose hands are "the hands" there: the one you pose as - anyone else's are kept beside)
+        HandHold?[] SetOf(nint owner) {
+            if(owner == posedAs.Address) return hands;
+            if(!gposeHands.TryGetValue(owner, out var set)) gposeHands[owner] = set = new HandHold?[2];
+            return set;
+        }
+        HandHold? Taken(HandHold h, nint onto) {
+            var copy = h.Copy();
+            copy.Actor = onto;
+            copy.Releasing = false;
+            return copy;
+        }
+        // yours
+        var mine = SetOf(me.Address);
+        for(var s = 0; s < 2; s++) {
+            if(gposeHandTaken[s] || preGposeHands[s] is not { Releasing: false, Leash: false, Slap: false } h) continue;
+            var onto = There(h.Actor);
+            if(onto == 0) continue;
+            gposeHandTaken[s] = true;
+            if(mine[s] == null) mine[s] = Taken(h, onto);
+        }
+        // your pairs'
+        foreach(var remote in remotes.Values) {
+            if(remote.Owner == 0) continue;
+            for(var s = 0; s < 2; s++) {
+                if(remote.Hands[s] is not { Releasing: false, Leash: false, Slap: false } h || gposeOthersTaken.Contains((remote.Owner, s))) continue;
+                var owner = There(remote.Owner);
+                var onto = There(h.Actor);
+                if(owner == 0 || onto == 0) continue;
+                gposeOthersTaken.Add((remote.Owner, s));
+                var set = SetOf(owner);
+                if(set[s] == null) set[s] = Taken(h, onto);
             }
-        if(!missing && (hands[0] != null || hands[1] != null)) Log.Warning("[gpose] holding hands: taken into GPose");
+        }
+        // your actors' hands on you: on your actor there
+        foreach(var a in actorsShown)
+            for(var s = 0; s < 2; s++)
+                if(a.Hands[s] is { Releasing: false } h && h.Actor == self.Address) { gposeRetargeted.Add((h, h.Actor)); h.Actor = me.Address; }
+        // the kiss
+        if(!gposeKissTaken && preGposeKiss is { } kiss) {
+            var onto = There(kiss.Actor);
+            if(onto != 0 && posedAs.Address != me.Address) missing = true;   // (posed as someone else just now: once it's you again)
+            else if(onto != 0) {
+                gposeKissTaken = true;
+                kissMine = (onto, kiss.Vertex); kissTilt = preGposeKissTilt; kissLocked = true;
+            }
+        }
+        if(!missing && LoggingOn) Log.Warning("[gpose] grabs, hands held and kisses going: taken into GPose");
         return !missing;
     }
 
@@ -201,6 +243,11 @@ public sealed partial class Plugin {
             hands[s] = preGposeHands[s] is { } h && ObjectAlive(h.Actor) ? h : null;
             preGposeHands[s] = null;
         }
+        foreach(var (hold, was) in gposeRetargeted) if(ObjectAlive(was)) hold.Actor = was;
+        gposeRetargeted.Clear();
+        // (the kiss you were in: back in it)
+        if(preGposeKiss is { } kiss && ObjectAlive(kiss.Actor)) { kissMine = kiss; kissTilt = preGposeKissTilt; kissLocked = preGposeKissLocked; }
+        preGposeKiss = null;
     }
 
     private void GposeClear() {
