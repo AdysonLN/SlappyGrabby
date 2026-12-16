@@ -427,34 +427,44 @@ public sealed partial class Plugin {
         var baseShare = 0.8f - 0.6f * eased;           // (how much of a bend its base takes)
         var jointMost = 0.35f + 0.9f * eased;          // (radians: the most any joint past the base gives)
         var back = 1f - MathF.Exp(-dt * (bodies ? 3f : 9f));
+        const float CollideIn = 0.0005f;   // (metres into a body that's let be: nothing's put right for less)
+        // (the joint furthest into a body, as it's bent now - how far in, none: 0)
+        float Deepest(out int worst, out Vector3 worstAt, out Vector3 worstEnd, out Vector3 worstOut) {
+            worst = -1; var deep = CollideIn; worstAt = default; worstEnd = default; worstOut = default;
+            var at = swingPosed[0];
+            var turn = Quaternion.Identity;
+            for(var k = 0; k < 5; k++) {
+                turn = Quaternion.Normalize(s.Bend[k] * turn);
+                var end = at + Vector3.Transform(swingPosed[k + 1] - swingPosed[k], turn);
+                for(var o = ownObstacles; o < softObstacles.Count; o++) {
+                    var (a, b, r, r2) = softObstacles[o];
+                    var ab = b - a;
+                    var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(end - a, ab) / ab.LengthSquared(), 0f, 1f);
+                    var near = a + ab * t;
+                    var need = r + (r2 - r) * t + shaftAcross;
+                    var off = end - near;
+                    var far = off.Length();
+                    if(far >= need || far < 1e-5f || need - far <= deep) continue;
+                    deep = need - far; worst = k; worstAt = at; worstEnd = end; worstOut = near + off / far * need;
+                }
+                at = end;
+            }
+            return worst < 0 ? 0f : deep;
+        }
+        // (back toward straight, a joint at a time - only where that doesn't put it into a body: against one it stays as
+        // it lies, still, rather than eased in and pushed out again every frame)
         for(var k = 0; k < 5; k++) {
             s.BendWas[k] = k == 0 ? s.Bend[0] : Quaternion.Normalize(s.Bend[k] * s.BendWas[k - 1]);
-            s.Bend[k] = Quaternion.Normalize(Quaternion.Slerp(s.Bend[k], Quaternion.Identity, back));
+            if(MathF.Abs(s.Bend[k].W) > 0.9999999f) { s.Bend[k] = Quaternion.Identity; continue; }
+            var was = s.Bend[k];
+            s.Bend[k] = Quaternion.Normalize(Quaternion.Slerp(was, Quaternion.Identity, back));
+            if(bodies && Deepest(out _, out _, out _, out _) > 0f) s.Bend[k] = was;
         }
         var logging = bendLog != null && bendLog.Length < 2_000_000;
         int logPasses = 0, logFirst = -1, logLast = -1, logClamps = 0; float logFirstDeep = 0f, logLeft = 0f;
         if(bodies) {
             for(var pass = 0; pass < (logging ? 13 : 12); pass++) {
-                // (the worst of it this pass: the joint furthest into a body)
-                var worst = -1; var deep = 1e-5f; Vector3 worstAt = default, worstEnd = default, worstOut = default;
-                var at = swingPosed[0];
-                var turn = Quaternion.Identity;
-                for(var k = 0; k < 5; k++) {
-                    turn = Quaternion.Normalize(s.Bend[k] * turn);
-                    var end = at + Vector3.Transform(swingPosed[k + 1] - swingPosed[k], turn);
-                    for(var o = ownObstacles; o < softObstacles.Count; o++) {
-                        var (a, b, r, r2) = softObstacles[o];
-                        var ab = b - a;
-                        var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(end - a, ab) / ab.LengthSquared(), 0f, 1f);
-                        var near = a + ab * t;
-                        var need = r + (r2 - r) * t + shaftAcross;
-                        var off = end - near;
-                        var far = off.Length();
-                        if(far >= need || far < 1e-5f || need - far <= deep) continue;
-                        deep = need - far; worst = k; worstAt = at; worstEnd = end; worstOut = near + off / far * need;
-                    }
-                    at = end;
-                }
+                var deep = Deepest(out var worst, out var worstAt, out var worstEnd, out var worstOut);
                 if(pass == 0) { logFirst = worst; logFirstDeep = worst < 0 ? 0f : deep; }
                 logLeft = worst < 0 ? 0f : deep;
                 if(worst < 0 || pass >= 12) break;
