@@ -76,6 +76,9 @@ public sealed partial class Plugin {
     private readonly HashSet<int> softTouched = new();
     private readonly Dictionary<HandHold, (float GripT, bool Slapped)> softHands = new();   // (each hand on a shaft: where it was along it, its slap counted)
 
+    /// <summary>An actor with settings of its own (GPose's, or one of yours out of it) kept soft by them.</summary>
+    private bool ActorPermaSoft(nint actor) => SceneMode && gposeSettings.TryGetValue(actor, out var own) && own.PenisPermaSoft;
+
     private (bool Softens, bool Shrinks) PenisSoftOf(nint actor) {
         if(MineFor(actor)) return (config.PenisSoftens, config.BallsShrink);
         if(StyleFor(actor)?.PenisSoft is { } theirs) return theirs;
@@ -177,6 +180,8 @@ public sealed partial class Plugin {
         // (nobody else's touched outside GPose - a pair's is as they have it set up, sent; in GPose, the actors you pose:
         // as you've set them)
         if(Client.IsGPosing) foreach(var near in softNearby) if(softStates.Count < 24 && near != me && GposePenisOn(near)) SoftStateOf(near, now);
+        // (...and, out of it, actors of your own - Actors.cs: as you've set each)
+        else foreach(var actor in actorAddresses) if(softStates.Count < 24 && (GposePenisOn(actor) || ActorPermaSoft(actor))) SoftStateOf(actor, now);
         // (each hand on a shaft - yours or anyone's: a stroke's worth of sliding along it, or a slap, makes it harder)
         var touches = new Dictionary<nint, float>();
         void Hand(HandHold? hold) {
@@ -208,7 +213,8 @@ public sealed partial class Plugin {
         foreach(var (actor, s) in softStates) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor)) { (gone ??= new()).Add(actor); continue; }
             // (GPose: an actor's only while it has it on - its own, or yours on your own character there)
-            if(Client.IsGPosing && actor != me && RemoteFor(actor) == null && !GposePenisOn(actor)) { (gone ??= new()).Add(actor); continue; }
+            // (...and an actor of your own, out of it: the same)
+            if((Client.IsGPosing || IsActor(actor)) && actor != me && RemoteFor(actor) == null && !GposePenisOn(actor) && !ActorPermaSoft(actor)) { (gone ??= new()).Add(actor); continue; }
             var (softens, shrinks) = PenisSoftOf(actor);
             var after = (float)(now - s.CameAt - ClimaxLength);
             var spentFor = (float)(now - s.SpentAt - ClimaxLength);
@@ -252,7 +258,8 @@ public sealed partial class Plugin {
                 var idle = (float)(now - s.TouchedAt);
                 if(SettingsFor(actor).PenisRests && idle > Math.Clamp(SettingsFor(actor).PenisStaysHard, 0.5f, 60f) * 60f) s.Hard = MathF.Max(0f, s.Hard - dt / RestsOver);
             }
-            var want = s.Held || (actor == me && mainConfig.PenisPermaSoft) ? 1f : 1f - s.Hard;   // (perma soft: yours soft whatever)
+            // (perma soft: soft whatever - yours, or an actor's with settings of its own)
+            var want = s.Held || (MineFor(actor) ? mainConfig.PenisPermaSoft : ActorPermaSoft(actor)) ? 1f : 1f - s.Hard;
             if(actor == me) penisSoftSent = want;
             // (a pair's own, sent: shown as they have it)
             else if(RemoteFor(actor) is { PenisSoftNow: { } theirs }) {
@@ -260,7 +267,7 @@ public sealed partial class Plugin {
                 if(!s.Seen) s.Soft = theirs;   // (first seen - a new zone: as they have it, not easing over from hard)
             }
             // (anyone else - a pair whose plugin doesn't send it, someone who's no pair: left as their model has it)
-            else if(!Client.IsGPosing) want = 0f;
+            else if(!Client.IsGPosing && !IsActor(actor)) want = 0f;
             s.Seen = true;
             s.Soft += (want - s.Soft) * (1 - MathF.Exp(-dt * (want < s.Soft ? 1.2f : 1.5f)));
             // (in someone: the shaft goes where it's put - the droop eased off, not snapped)

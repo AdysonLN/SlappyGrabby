@@ -118,6 +118,9 @@ public sealed partial class Plugin {
     /// <summary>The settings the DPS window shows now: the GPose actor picked's own - else yours.</summary>
     private Settings EditingSettings => gposeEditing != 0 && SceneMode && gposeSettings.TryGetValue(gposeEditing, out var own) ? own : mainConfig;
 
+    /// <summary>The DPS settings shown now are an actor's own - not yours.</summary>
+    internal bool EditingAnActor => gposeEditing != 0 && SceneMode && gposeSettings.ContainsKey(gposeEditing);
+
     /// <summary>(UI, every frame) GPose over: every actor's own settings forgotten.</summary>
     private void UpdateGposeProfiles() {
         var posing = Client.IsGPosing;

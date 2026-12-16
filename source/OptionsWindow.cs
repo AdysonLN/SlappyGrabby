@@ -657,14 +657,19 @@ public sealed partial class Plugin {
             var changed = false;
             changed |= ImGui.Checkbox("Dynamic penis##penisrests", ref config.PenisRests);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Goes soft when left alone, hard when touched.");
-            changed |= ImGui.Checkbox("Perma soft##penispermasoft", ref plugin.mainConfig.PenisPermaSoft);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Yours stays soft always - touched, used, whatever happens.");
+            changed |= ImGui.Checkbox("Perma soft##penispermasoft", ref config.PenisPermaSoft);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stays soft always - touched, used, whatever happens.");
             changed |= ImGui.Checkbox("Penis physics##penisphysicson", ref config.PenisPhysicsOn);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Swings and bounces as you move - a little when hard, more when soft.");
             // (which one you wear - read off your body, looked at again now: only its opening shown)
-            var mode = SelfActor() is { } self ? plugin.PenisModeOf(self.Address) : PenisNone;
-            if(SelfActor() is { } me) plugin.RequestSkin(me.Address);
-            ImGui.TextUnformatted(mode switch { PenisErect => "You have an erect penis on.", PenisFlaccid => "You have a flaccid penis on.", _ => "No penis on - taking it, you won't shoot." });
+            // (an actor's settings shown: its body's, not yours)
+            var theirs = plugin.EditingAnActor;
+            var whose = theirs ? plugin.HoleActor : SelfActor()?.Address ?? 0;
+            var mode = whose != 0 ? plugin.PenisModeOf(whose) : PenisNone;
+            if(whose != 0) plugin.RequestSkin(whose);
+            ImGui.TextUnformatted(theirs
+                ? mode switch { PenisErect => "It has an erect penis on.", PenisFlaccid => "It has a flaccid penis on.", _ => "No penis on it - taking it, it won't shoot." }
+                : mode switch { PenisErect => "You have an erect penis on.", PenisFlaccid => "You have a flaccid penis on.", _ => "No penis on - taking it, you won't shoot." });
             if(mode == PenisNone) return false;
             if(mode == PenisErect) {
                 changed |= ImGui.Checkbox("Goes soft after cumming after##penissoftens", ref config.PenisSoftens);
@@ -710,8 +715,11 @@ public sealed partial class Plugin {
             plugin.penisSettingsSeenAt = Environment.TickCount64;   // (its marker: only while this is open)
             // (the very end: clicked on your model - where drips come out)
             var tipSet = mode == PenisFlaccid ? config.PenisTipSetF : config.PenisTipSet;
+            // (picked on your own character only: an actor's is as it was copied off yours)
+            ImGui.BeginDisabled(theirs);
             if(ImGui.Button(plugin.penisTipPicking ? "Click the tip on your character...##picktip" : tipSet ? "Pick the tip again##picktip" : "Pick the tip##picktip")) plugin.penisTipPicking = !plugin.penisTipPicking;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click the very end of your penis on your character: drips come out there (blue dot).");
+            ImGui.EndDisabled();
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(theirs ? "Picked on your own character only - pick \"You\" above first." : "Click the very end of your penis on your character: drips come out there (blue dot).");
             ImGui.SameLine();
             if(mode == PenisFlaccid) { if(tipSet && ImGui.Button("Clear##cleartip")) { config.PenisTipSetF = false; changed = true; } }
             else if(ImGui.Button("Default##cleartip")) { config.PenisTip = Settings.DefaultPenisTip; config.PenisTipSet = true; changed = true; }
@@ -809,7 +817,7 @@ public sealed partial class Plugin {
                 var picking = plugin.dpsPicking == i;
                 if(ImGui.Button(picking ? $"Click it on you... (Esc)###dpsset{i}" : $"Click where it is###dpsset{i}", new Vector2(190 * Scale, 0)))
                 { plugin.dpsPicking = picking ? -1 : i; plugin.dpsPickActor = plugin.HoleActor; plugin.dpsPickSettings = config; }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(Client.IsGPosing ? $"Then click the {DpsNames[i]} on the actor: its start is put there." : $"Then click your {DpsNames[i]} on your own character: its start is put there.");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(Client.IsGPosing || plugin.EditingAnActor ? $"Then click the {DpsNames[i]} on the actor: its start is put there." : $"Then click your {DpsNames[i]} on your own character: its start is put there.");
                 ImGui.SameLine();
                 if(ImGui.Button($"Clear##dpsclear{i}")) { config.DpsHoles![i] = DpsDefault(i); hole = config.DpsHoles[i]; changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Back to how it comes.");

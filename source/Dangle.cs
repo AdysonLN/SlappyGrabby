@@ -305,8 +305,8 @@ public sealed partial class Plugin {
         if(SelfActor() is { } self && MineFor(self.Address) && !BalloonDangles(self.Address)) DangleOne(self.Address, InPvPMatch ? 0 : (config.DangleParts & only) | MySideBits, DangleStrengths(config), now, runs, config.DangleStyle);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && (remote.Dangle & only) != 0 && !BalloonDangles(remote.Owner) && ObjectAlive(remote.Owner)) DangleOne(remote.Owner, (remote.Dangle & only) | remote.DangleSides, remote.DangleStrength, now, runs, remote.DangleStyle);
-        // (GPose: actors with their own settings - their dangling as they're set)
-        if(Client.IsGPosing && !InPvPMatch)
+        // (GPose: actors with their own settings - their dangling as they're set; and, out of it, actors of your own)
+        if(SceneMode && !InPvPMatch)
             foreach(var style in gposeStyles.Values)
                 if(style.Owner != 0 && (style.Dangle & only) != 0 && ObjectAlive(style.Owner)) DangleOne(style.Owner, (style.Dangle & only) | style.DangleSides, style.DangleStrength, now, runs, style.DangleStyle);
         // (on the NPCs nearby too, as you have it set - and the actors in a cutscene: the nearest few to the camera)
@@ -336,7 +336,7 @@ public sealed partial class Plugin {
             var kind = obj.ObjectKind;
             var cutsceneActor = obj.ObjectIndex >= 200;
             if(!cutsceneActor && !IsHumanizedPet(obj.Address) && kind is not (Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc or Dalamud.Game.ClientState.Objects.Enums.ObjectKind.BattleNpc)) continue;
-            if(Client.IsGPosing && cutsceneActor) continue;   // (GPose's own copies: as you've posed them)
+            if((Client.IsGPosing && cutsceneActor) || IsActor(obj.Address)) continue;   // (GPose's own copies: as you've posed them - an actor of your own, the same)
             var far = Vector3.Distance(camera, obj.Position);
             if(far >= CarryLooseWithin && !cutscene) continue;
             var isPair = false;

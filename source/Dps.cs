@@ -1342,8 +1342,9 @@ public sealed partial class Plugin {
         var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
         var pressed = down && !dpsMouseWas;
         dpsMouseWas = down;
-        // (whose: yours - in GPose, the actor picked when it was asked for, into its own settings there)
-        var gpose = Client.IsGPosing;
+        // (whose: yours - in GPose, the actor picked when it was asked for, into its own settings there; out of it, an
+        // actor of your own picked the same way)
+        var gpose = Client.IsGPosing || (IsActor(dpsPickActor) && dpsPickSettings != null);
         var whoAt = gpose ? dpsPickActor : Objects.LocalPlayer?.Address ?? 0;
         if(whoAt == 0 || !ObjectAlive(whoAt) || (gpose && (dpsPickSettings == null || DrawnLalafell(whoAt))) || KeyDown(VirtualKey.ESCAPE)) { dpsPicking = -1; return false; }
         var spots = gpose ? dpsPickSettings! : config;
@@ -1409,7 +1410,7 @@ public sealed partial class Plugin {
             Save();
             dpsPicking = -1;
             if(gpose && spots != mainConfig && dpsPickActor != 0) RebuildStyle(dpsPickActor);
-            Say(gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"[Slappy & Grabby] {GposeActorName(whoAt)}'s {DpsNames[which]} is set (GPose only)." : $"[Slappy & Grabby] your {DpsNames[which]} is set.");
+            Say(gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"[Slappy & Grabby] {GposeActorName(whoAt)}'s {DpsNames[which]} is set ({(Client.IsGPosing ? "GPose only" : "while it's there")})." : $"[Slappy & Grabby] your {DpsNames[which]} is set.");
         }
         return true;
     }
