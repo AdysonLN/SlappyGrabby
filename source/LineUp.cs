@@ -30,7 +30,7 @@ public sealed partial class Plugin {
     }
 
     private LineUpJob? lineUp;
-    private (nint Partner, int Which, bool Bottom)? linedUpFor;   // (the offset in place for this DPS - gone when it ends)
+    private (nint Partner, int Which, bool Bottom)? linedUpFor;   // (the offset in place for this DPS - left as it is when it ends)
     private bool lineUpHeelsMissingSaid;
     // (what the render hook saw last: your bone and theirs, and which way each faces)
     private readonly object lineUpGate = new();
@@ -209,12 +209,11 @@ public sealed partial class Plugin {
         Heels(alignNudgeOwn || linedUpFor != null ? HeelsSet(b.Auto + alignNudge / 100f, WrapDegrees(b.Rotation + alignNudgeTurn)) : HeelsReset);
     }
 
-    /// <summary>(Every frame) a DPS of yours begun: the nudge from none; all over: a nudge of its own taken off.</summary>
+    /// <summary>(Every frame) a DPS of yours begun: the nudge from none; all over: the nudge forgotten (you stay where you are).</summary>
     private void WatchAlignNudge() {
         var inDps = myDps.Count > 0 || lineUp != null;
         if(inDps && !alignInDpsWas && linedUpFor == null) { alignNudge = Vector3.Zero; alignNudgeTurn = 0f; }
         if(!inDps && alignInDpsWas) {
-            if(alignNudgeOwn && linedUpFor == null) Heels(HeelsReset);
             alignNudgeOwn = false;
             alignNudge = Vector3.Zero;
             alignNudgeTurn = 0f;
@@ -326,8 +325,12 @@ public sealed partial class Plugin {
         // (the DPS it was for: over - the offset goes)
         WatchDpsStarts();
         WatchAlignNudge();
-        if(lineUp == null && linedUpFor is { } done && !myDps.Any(m => m.Target == done.Partner && m.Hole == done.Which && m.Bottom == done.Bottom))
-            ResetLineUpOffset();
+        // (the DPS it was for, over: you stay where it put you - the offset's left as it is, only no longer ours to nudge)
+        if(lineUp == null && linedUpFor is { } done && !myDps.Any(m => m.Target == done.Partner && m.Hole == done.Which && m.Bottom == done.Bottom)) {
+            linedUpFor = null;
+            alignBase = null;
+            alignNudgeOwn = false;
+        }
         if(lineUp is not { } job) return;
         var me = Objects.LocalPlayer;
         if(me == null || !ObjectAlive(job.Partner) || Client.IsGPosing || NoFollowHere) { Fail("they're gone."); return; }
