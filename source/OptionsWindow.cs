@@ -671,6 +671,8 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Yours stays soft always - touched, used, whatever happens.");
             changed |= ImGui.Checkbox("Penis physics##penisphysicson", ref config.PenisPhysicsOn);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Swings and bounces as you move - a little when hard, more when soft.");
+            changed |= ImGui.Checkbox("Bends off bodies##peniscollides", ref config.PenisCollides);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Bumps into people instead of going through them.");
             // (which one you wear - read off your body, looked at again now: only its opening shown)
             var mode = SelfActor() is { } self ? plugin.PenisModeOf(self.Address) : PenisNone;
             if(SelfActor() is { } me) plugin.RequestSkin(me.Address);
@@ -774,6 +776,8 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(160 * Scale);
             var percent = Math.Clamp(strength, 0f, 2f) * 100f;
             if(ImGui.SliderFloat($"##holestrength{which}", ref percent, 0f, 200f, "%.0f%%")) { strength = Math.Clamp(percent / 100f, 0f, 2f); changed = true; }
+            changed |= ImGui.Checkbox($"Fits what's in it##holesfit{which}", ref plugin.mainConfig.HolesFit);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Opens as wide as it's thick.");
             changed |= ImGui.Checkbox($"Stays open after##holegapes{which}", ref gapes);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("After a climax inside, or 2+ minutes of use.");
             if(belly != null) {

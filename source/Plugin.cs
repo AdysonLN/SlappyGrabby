@@ -311,6 +311,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool BellyFills = true;              // DPS: come in your butthole: your belly swells with it (till pushed out)
     public bool PenisRests;              // dynamic penis: left alone a while your shaft goes soft (touched: firms up again)...
     public bool PenisPermaSoft;                  // (yours kept soft always - touched, used, whatever; off unless turned on)
+    public bool PenisCollides = true;    // a shaft in nobody bends off the bodies it meets (yours and everyone's, on your screen)
+    public bool HolesFit = true;         // a pussy / butthole opens as wide as what's in it is thick (measured on the skin), not by guess
     public bool PenisPhysicsOn;          // the shaft moves as the body does (hard a little, soft a lot)
     public float PenisStaysHard = 5f;           // ...after this long (minutes)
     public bool BallPhysics = true;             // ball physics: they swing and droop...
@@ -1165,6 +1167,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("oral", UpdateOral);
         Step("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); });
         Step("group", UpdateCumGroup);
+        Step("collide", UpdateCollideBodies);
+        Step("hole fit", UpdateHoleFits);
         Step("hand dps", UpdateHandDps);
         Step("gpose settings", UpdateGposeProfiles);
         Step("climax", UpdateClimax);

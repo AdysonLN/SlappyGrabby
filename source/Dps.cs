@@ -870,7 +870,17 @@ public sealed partial class Plugin {
             // wider round it than that)
             if(which == 2) thin = MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
             if(which == 2) MouthNote(on, (length - far) * size, weight, girth * thin);
-            else HoleNote(on, which, (length - far) * size, weight, girth);
+            else {
+                HoleNote(on, which, (length - far) * size, weight, girth);
+                // (how thick it really is there - as its model was measured, as its bones scale it, as big as its body is:
+                // the opening's made to fit that - HoleFit.cs)
+                if(MeasuredRadius(from) is var measured and > 0f && mid >= 0 && mid < pose->ModelPose.Length) {
+                    var ms = pose->ModelPose[mid].Scale;
+                    var crossNow = (MathF.Abs(ms.X) + MathF.Abs(ms.Y) + MathF.Abs(ms.Z) - MathF.Max(MathF.Abs(ms.X), MathF.Max(MathF.Abs(ms.Y), MathF.Abs(ms.Z)))) / 2f;
+                    if(model != null && chain.Length / 2 < model.Grow.Length && model.Grow[chain.Length / 2] is var after and > 0.2f and < 5f) crossNow *= after;
+                    if(weight > 0.5f && length - far > 0f) HoleFitNote(on, which, measured * crossNow * size);
+                }
+            }
         }
         var keptAll = new float[count];
         Array.Fill(keptAll, 1f);

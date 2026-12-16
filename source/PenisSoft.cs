@@ -342,7 +342,8 @@ public sealed partial class Plugin {
             }
             // (hard or soft, it moves - hard: a little, stiffly - eased off while it's in someone)
             var physics = PenisPhysicsOf(actor);
-            if(free >= 0.01f && (physics || eased > 0.002f)) SoftSwing(actor, body, pose, state, eased, dt, free, physics);
+            if(free >= 0.01f && (physics || eased > 0.002f || CollideAnyNear(actor))) SoftSwing(actor, body, pose, state, eased, dt, free, physics);
+            else state.ChainOn = false;   // (not swung: started over from where it is, next time)
             var thin = 1f - 0.08f * soft;
             if(soft >= 0.002f) foreach(var name in ErectBones) {
                 var bone = BoneAt(pose, BoneIndex(body, pose, name), hkaPose.PropagateOrNot.DontPropagate);
@@ -407,6 +408,8 @@ public sealed partial class Plugin {
         // (the body speeding up or slowing: swung the other way - as far as that would tip a weight hanging, scaled)
         var shove = -Vector3.Transform(s.Accel, toModel) * ((HardInertia + (profile.Inertia - HardInertia) * eased) * stiff / LimpGravity);
         if(clear && eased > 0.3f) SoftObstacles(body, pose, ground); else softObstacles.Clear();   // (hard: where the animation puts it)
+        var ownObstacles = softObstacles.Count;
+        CollideObstacles(actor, rootAt, toModel, size, swingPosed[0]);   // (and whoever's near: bent off them - ShaftCollide.cs)
         swingAt[0] = swingPosed[0];
         for(var k = 0; k < 5; k++) {
             var hard = swingPosed[k + 1] - swingPosed[k];
@@ -429,12 +432,13 @@ public sealed partial class Plugin {
             if(kept != d) spin *= 0.3f;   // (at the limit: stopped there, not bounced off it)
             d = kept;
             // (off the balls and legs: pushed out to the gap)
-            foreach(var (a, b, r) in softObstacles) {
+            for(var o = 0; o < softObstacles.Count; o++) {
+                var (a, b, r) = softObstacles[o];
                 var tip = swingAt[k] + d * length;
                 var ab = b - a;
                 var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(tip - a, ab) / ab.LengthSquared(), 0f, 1f);
                 var near = a + ab * t;
-                var need = r + ShaftRadius + gap;
+                var need = r + ShaftRadius + (o < ownObstacles ? gap : 0f);   // (someone else's body: right up against it)
                 var off = tip - near;
                 if(off.LengthSquared() < need * need && off.LengthSquared() > 1e-10f) { d = SafeNormal(near + Vector3.Normalize(off) * need - swingAt[k], d); spin *= 0.3f; }
             }
