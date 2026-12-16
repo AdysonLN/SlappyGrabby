@@ -324,11 +324,16 @@ public sealed partial class Plugin {
             var givingLow = plugin.GivingIn(0) || plugin.GivingIn(1);
             var givingHand = plugin.GivingIn(DpsLeftHand) || plugin.GivingIn(DpsRightHand);
             var titsBusy = plugin.GivingIn(DpsTits);   // (yours between someone's breasts)   // (yours in a hand - someone's, or your own)
-            if(DpsSection(17, "Sounds###dpssounds", takingLow || givingLow || givingHand || titsBusy || TakingIn(DpsTits) || plugin.ClimaxOn, isNew: true)) {
+            // (what's going on with you now - which sounds are in use: their names lit)
+            var handNow = givingHand || TakingIn(DpsLeftHand) || TakingIn(DpsRightHand);
+            var titsNow = titsBusy || TakingIn(DpsTits);
+            var mouthNow = TakingIn(2) || plugin.GivingIn(2) || plugin.LickingNow();
+            var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
+            if(DpsSection(17, "Sounds###dpssounds", anyNow || plugin.ClimaxOn || plugin.SequenceOn, isNew: true)) {
                 ImGui.Indent();
-                changed |= plugin.DpsSoundSettings(config, Scale);
+                changed |= plugin.DpsSoundSettings(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn);
                 // (the impacts, moans and mouth sounds: each its own dropdown in here)
-                if(ImGui.TreeNode("Plap impact sounds##sndimpacts")) {
+                if(LitTreeNode("Plap impact sounds##sndimpacts", takingLow || givingLow)) {
                 const string offReceiver = "Impacts sound off the one being entered - their sound, as loud as they set it.\nThe mouth has none.";
                 changed |= ImGui.Checkbox("##plapon", ref config.PlapOn);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip(offReceiver);
@@ -348,12 +353,12 @@ public sealed partial class Plugin {
                     changed |= plugin.SoundFarSlider("Heard within##plapfar", ref plugin.mainConfig.PlapFar, 12f, Scale);
                     ImGui.TreePop();
                 }
-                if(ImGui.TreeNode("Moans (voice volume)##sndmoans")) {
+                if(LitTreeNode("Moans (voice volume)##sndmoans", anyNow)) {
                     changed |= plugin.DrawMoans();
                     changed |= plugin.SoundFarSlider("Heard within##moanfar", ref plugin.mainConfig.MoanFar, 10f, Scale);
                     ImGui.TreePop();
                 }
-                if(ImGui.TreeNode("Blowjob sucks and gags##sndmouth")) {
+                if(LitTreeNode("Blowjob sucks and gags##sndmouth", mouthNow)) {
                 // (its sounds: sucking, and gagging past where the throat starts - each on or off, which, how loud)
                 changed |= ImGui.Checkbox("Sucks##bjsucks", ref config.BjSucks);
                 ImGui.SameLine(130 * Scale);
@@ -578,6 +583,15 @@ public sealed partial class Plugin {
         internal int dpsDetail = -1;
         internal static readonly string[] DpsSectionNames = { "Hands", "", "Impact sounds", "Jiggle", "Bulge", "Blowjob", "Anus", "Pussy", "Faces", "Moans", "Knot", "Dangling limbs", "Cum", "Penis", "Climax", "Licking" };
         internal readonly bool[] dpsSectionLit = new bool[18];
+        internal static readonly Vector4 SoundLit = new(1f, 0.55f, 0.82f, 1f);
+
+        /// <summary>A dropdown inside a section - its name lit while it's in use.</summary>
+        private static bool LitTreeNode(string label, bool lit) {
+            if(lit) ImGui.PushStyleColor(ImGuiCol.Text, SoundLit);
+            var open = ImGui.TreeNode(label);
+            if(lit) ImGui.PopStyleColor();
+            return open;
+        }
 
         /// <summary>One of the DPS settings' sections: its bar (lit while in use) - or, the window showing one at a time,
         /// whether it's the one picked.</summary>

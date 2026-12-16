@@ -57,10 +57,10 @@ public sealed partial class Plugin {
     private static float HeardWithin(float set, float otherwise) => float.IsFinite(set) && set >= 0.5f ? MathF.Min(set, 40f) : otherwise;
 
     /// <summary>(DPS settings, Sounds) each one on or off, how loud - and how far off it's heard (yours alone).</summary>
-    internal bool DpsSoundSettings(Settings config, float scale) {
+    internal bool DpsSoundSettings(Settings config, float scale, bool strokeNow = false, bool titsNow = false, bool holesNow = false, bool throbNow = false, bool heartNow = false) {
         var changed = false;
         var mine = mainConfig;
-        void Row(string label, string id, ref bool on, ref float volume, string tip, ref float far, float farOtherwise, bool hasFar = true) {
+        void Row(string label, string id, ref bool on, ref float volume, string tip, ref float far, float farOtherwise, bool lit, bool hasFar = true) {
             changed |= ImGui.Checkbox($"##{id}on", ref on);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
             ImGui.SameLine();
@@ -74,15 +74,15 @@ public sealed partial class Plugin {
                 changed |= SoundFarSlider($"##{id}far", ref far, farOtherwise, scale, 90f);
             }
             ImGui.SameLine();
-            ImGui.TextUnformatted(label);
+            if(lit) ImGui.TextColored(OptionsWindow.SoundLit, label); else ImGui.TextUnformatted(label);
             if(!on) ImGui.EndDisabled();
         }
         var none = 0f;
-        Row("Stroking", "sndstroke", ref config.SndStrokeOn, ref config.SndStrokeVolume, "A hand stroking a shaft - each stroke, both ways.", ref mine.SndStrokeFar, 5f);
-        Row("Titjob", "sndtits", ref config.SndTitsOn, ref config.SndTitsVolume, "A shaft between breasts - each stroke, both ways.", ref mine.SndTitsFar, 5f);
-        Row("Wet holes", "sndsquelch", ref config.SndSquelchOn, ref config.SndSquelchVolume, "Squelches pulling back in a hole - more and louder the wetter it gets.", ref mine.SndSquelchFar, 5f);
-        Row("Throbs", "sndthrob", ref config.SndThrobOn, ref config.SndThrobVolume, "Each throb while coming in a hole, between breasts, in a hand or a mouth.", ref mine.SndThrobFar, 5f);
-        Row("Heartbeat", "sndheart", ref config.SndHeartOn, ref config.SndHeartVolume, "Your heartbeat through a climax you start - only you hear it.", ref none, 0f, false);
+        Row("Stroking", "sndstroke", ref config.SndStrokeOn, ref config.SndStrokeVolume, "A hand stroking a shaft - each stroke, both ways.", ref mine.SndStrokeFar, 5f, strokeNow);
+        Row("Titjob", "sndtits", ref config.SndTitsOn, ref config.SndTitsVolume, "A shaft between breasts - each stroke, both ways.", ref mine.SndTitsFar, 5f, titsNow);
+        Row("Wet holes", "sndsquelch", ref config.SndSquelchOn, ref config.SndSquelchVolume, "Squelches pulling back in a hole - more and louder the wetter it gets.", ref mine.SndSquelchFar, 5f, holesNow);
+        Row("Throbs", "sndthrob", ref config.SndThrobOn, ref config.SndThrobVolume, "Each throb while coming in a hole, between breasts, in a hand or a mouth.", ref mine.SndThrobFar, 5f, throbNow);
+        Row("Heartbeat", "sndheart", ref config.SndHeartOn, ref config.SndHeartVolume, "Your heartbeat through a climax you start - only you hear it.", ref none, 0f, heartNow, false);
         return changed;
     }
 
