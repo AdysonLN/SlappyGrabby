@@ -872,6 +872,25 @@ public sealed partial class Plugin {
             // (a DPS brought in with someone who has no actor here is listed all the same)
             if(actors.Count < 2 && plugin.dpsPose.Count == 0) { ImGui.TextDisabled("Two characters are needed in GPose."); return; }
             string NameOfActor(nint a) { foreach(var (address, name) in actors) if(address == a) return name; return "..."; }
+            // (the room to the right of it: the climax heart, brought up and put away)
+            {
+                var back = ImGui.GetCursorPos();
+                var side = ImGui.GetFrameHeight() * 2 + ImGui.GetStyle().ItemSpacing.Y;
+                var rightEdge = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
+                if(rightEdge - side > back.X + 330 * Scale) {
+                    ImGui.SetCursorPos(new Vector2(rightEdge - side, back.Y));
+                    var up = plugin.heartForced;
+                    ImGui.PushStyleColor(ImGuiCol.Button, up ? new Vector4(0.86f, 0.36f, 0.63f, 1f) : new Vector4(0.86f, 0.36f, 0.63f, 0.35f));
+                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.95f, 0.45f, 0.72f, 1f));
+                    SharpFonts.PushIcon();
+                    var pressed = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Heart)}##dpsposeheart", new Vector2(side));
+                    ImGui.PopFont();
+                    ImGui.PopStyleColor(2);
+                    if(pressed) plugin.HeartToggle();
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip(up ? "Put the climax heart away" : "Bring up the climax heart");
+                    ImGui.SetCursorPos(back);
+                }
+            }
             void Pick(string label, ref nint picked) {
                 // (the eye: that one targeted in GPose - to see who's who)
                 var known = picked != 0 && NameOfActor(picked) != "...";

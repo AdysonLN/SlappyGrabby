@@ -60,6 +60,9 @@ public sealed partial class Plugin {
             var within = 12f * UiScale;
             var bodies = new List<nint>(ShotTargets());
             if(!bodies.Contains(me)) bodies.Add(me);
+            // (GPose: any actor there - yourself too, whoever you pose as; an actor of yours controlled: you)
+            if(Client.IsGPosing) { foreach(var (address, _) in DpsPoseActors()) if(!bodies.Contains(address)) bodies.Add(address); }
+            else if(Objects.LocalPlayer is { } real && !bodies.Contains(real.Address)) bodies.Add(real.Address);
             foreach(var body in bodies) {
                 if(body == 0 || !ObjectAlive(body) || !Root(body, out var rootAt, out var rootTurn, out var rootScale)) continue;
                 if(Vector3.Distance(rootAt, camera) > 12f) continue;

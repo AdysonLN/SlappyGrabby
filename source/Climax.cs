@@ -97,6 +97,8 @@ public sealed partial class Plugin {
         var list = new List<nint> { me };
         if(testClone != 0) list.Add(testClone);
         foreach(var actor in actorAddresses) list.Add(actor);
+        // (GPose, posing as someone else: yourself there can be landed on too)
+        if(Client.IsGPosing && GposeSelfCopy() is { } yourself && !list.Contains(yourself.Address)) list.Add(yourself.Address);
         foreach(var (from, on, _, _) in dpsNow) {
             if(from != me && on != me) continue;
             if(from != 0 && !list.Contains(from)) list.Add(from);

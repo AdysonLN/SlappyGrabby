@@ -35,6 +35,7 @@ public sealed partial class Plugin {
                 gposeOpenedDps = config.GposeAutoOpen && !dpsWindow.IsOpen;
                 if(config.GposeAutoOpen) dpsWindow.IsOpen = true;
                 gposeDrawerOpen = true;
+                actorDrawerOpen = true;   // (...and the actors' panel)
                 handLock = true; GposeSaveHands(); GposeSceneEnter();
             } else {
                 if(gposeOpenedDps) dpsWindow.IsOpen = false;   // (up only for GPose: away with it)
