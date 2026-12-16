@@ -645,7 +645,7 @@ public sealed partial class Plugin {
 
     /// <summary>A paired player (sync) - they follow you for real.</summary>
     /// <summary>Walked along with your own walking animation: a pair - or (test) a player who isn't, held by us.</summary>
-    private bool WalksLikePair(nint actor) => IsPair(actor) || (StrangersTest && held.ContainsKey(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
+    private bool WalksLikePair(nint actor) => IsPair(actor) || (actor == testClone && testClone != 0) || (StrangersTest && held.ContainsKey(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
 
     private bool IsPair(nint actor) {
         if(PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)

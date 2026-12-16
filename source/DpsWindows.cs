@@ -25,7 +25,7 @@ public sealed partial class Plugin {
         }
 
         // (closed - even mid DPS: the align nudge in again; opened again it starts in)
-        public override void OnClose() { plugin.alignDrawerOpen = false; plugin.alignDrawerShown = 0f; }
+        public override void OnClose() { plugin.alignDrawerOpen = false; plugin.alignDrawerShown = 0f; plugin.actorDrawerOpen = false; plugin.actorDrawerShown = 0f; }
 
         public override void Draw() {
             var was = UiZoom;
@@ -43,6 +43,7 @@ public sealed partial class Plugin {
             var fit = MathF.Min(MathF.Ceiling(want + ImGui.GetStyle().WindowPadding.Y), cap);
             if(MathF.Abs(fit - size.Y) > 0.5f) ImGui.SetWindowSize(new Vector2(size.X, fit));
             plugin.DrawAlignDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+            plugin.DrawActorDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
         }
     }
 

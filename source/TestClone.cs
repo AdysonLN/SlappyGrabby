@@ -125,6 +125,9 @@ public sealed partial class Plugin {
     }
 
     internal void RemoveTestClone() {
+        ActorLookDrop();   // (a look from a file on it: its collection and files gone with it - Actors.cs)
+        TestCloneOffset = Vector3.Zero;
+        TestCloneTurn = Vector3.Zero;
         if(testCloneIndex != ushort.MaxValue) DeleteCloneIndex(testCloneIndex);
         testClone = 0;
         testCloneIndex = ushort.MaxValue;
@@ -138,12 +141,20 @@ public sealed partial class Plugin {
         var com = ClientObjectManager.Instance();
         if(com == null || (nint)com->GetObjectByIndex(testCloneIndex) != testClone) {
             testClone = 0; testCloneIndex = ushort.MaxValue; testCloneAnim = 0; testCloneNote = "the copy's gone";
+            ActorLookDrop();
             return;
         }
-        if(!testCloneDrawn) { ((GameObjectStruct*)testClone)->EnableDraw(); testCloneDrawn = true; }
+        // (a look from a file: not drawn till it's read and its mods are on - Actors.cs)
+        var waits = UpdateActorLook();
+        if(testClone == 0) return;
+        if(!testCloneDrawn && !waits) { ((GameObjectStruct*)testClone)->EnableDraw(); testCloneDrawn = true; }
+        // (hand in hand, leashed, carried: where it is is yours - its own offset gone)
+        var ledNow = ActorLed();
+        if(ledNow && (TestCloneOffset != Vector3.Zero || TestCloneTurn != Vector3.Zero)) { TestCloneOffset = Vector3.Zero; TestCloneTurn = Vector3.Zero; }
         FreezeTestClone();
         // (locked into an animation: kept in it - played again if the game's put it back in another)
-        if(testCloneAnim != 0) {
+        // (...walked along: its walk, not the one it's locked into)
+        if(testCloneAnim != 0 && !led.ContainsKey(LedKey(testClone))) {
             var copy = (CharacterStruct*)testClone;
             if(copy->Timeline.BaseOverride != testCloneAnim) copy->Timeline.BaseOverride = testCloneAnim;
             if(copy->Timeline.TimelineSequencer.GetSlotTimeline(0) != testCloneAnim) copy->Timeline.TimelineSequencer.PlayTimeline(testCloneAnim);
