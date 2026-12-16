@@ -258,22 +258,12 @@ public sealed partial class Plugin {
                 }
                 ImGui.EndCombo();
             }
+            // (the DPS: its own window - the same one as out of GPose, with the actors' panel beside it)
+            ImGui.SameLine();
+            if(ImGui.Button("DPS window##gposedps")) plugin.dpsWindow.IsOpen = !plugin.dpsWindow.IsOpen;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("DPS settings, each actor's own - and, in its pink panel, who gives and receives here.");
             if(!ImGui.BeginTabBar("##gposetabs")) return;
             if(ImGui.BeginTabItem("Grab & Kiss")) { GrabKiss(); ImGui.EndTabItem(); }
-            var showDps = plugin.gposeShowDps;
-            plugin.gposeShowDps = false;
-            if(ImGui.BeginTabItem("DPS", showDps ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None)) {
-                // (the DPS settings - the target buttons left out in GPose - and who gives / receives here)
-                // (the actor picked above: its own settings - you, or nobody picked: yours. GPose's only, all of it)
-                plugin.FollowGposeTarget();   // (targeted another: theirs shown)
-                ImGui.TextDisabled(plugin.gposeEditing == 0 ? "Your settings (GPose only - put back when it ends)" : $"{plugin.GposeActorName(plugin.gposeEditing)}'s own settings (GPose only)");
-                // (their spots: a hole preset - and Configure Holes to set them up by clicking on them)
-                plugin.HolePresetsBar(UiScale);
-                ImGui.SameLine();
-                if(ImGui.Button("Configure Holes##gposeholes")) plugin.dpsConfigWindow.Toggle();
-                if(plugin.DrawDpsSettingsFor(c => plugin.optionsWindow.Dps(c))) plugin.Save();   // (who gives / receives at its end)
-                ImGui.EndTabItem();
-            }
             ImGui.EndTabBar();
         }
 

@@ -1305,7 +1305,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             LayTestClone();
             LayActors();
             using(Time("balloon")) ApplyBalloons();   // (first: everything after poses the body where it's drawn)
-            using(Time("lineup")) LineUpRender();
+            using(Time("lineup")) { LineUpRender(); SceneAlignRender(); }
             using(Time("dangle")) ApplyDangle(true);
             using(Time("physics")) StepAndApply();
             LegTrace("physics");

@@ -786,7 +786,7 @@ public sealed partial class Plugin {
     /// <summary>(The DPS window) a second tab under the align nudge's - pink, a white person: the actors' drawer.</summary>
     internal unsafe void DrawActorDrawer(Vector2 windowAt, Vector2 windowSize) {
         actorFiles.Draw();
-        if(Client.IsGPosing) { actorDrawerShown = 0f; return; }
+        var posing = Client.IsGPosing;   // (GPose: the same panel - its DPS Scene is who gives and receives there, among every actor)
         var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
         var style = ImGui.GetStyle();
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.1f);
@@ -801,7 +801,8 @@ public sealed partial class Plugin {
         var picked = ActorPicked();
         var said = picked?.Note is { Length: > 0 } note ? note : actorSaid;
         // (as tall as what's in it: the title, the spawn row, each actor, what's said, the buttons, the two dropdowns)
-        var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (picked != null ? 3 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 5 : 0) + (actorSceneOpen ? 4 + dpsPose.Count : 0) : 0);
+        var rows = 2 + actors.Count + (said.Length > 0 ? 2 : 0) + (picked != null ? 2 + (picked is { Look.FromYou: true } ? 1 : 0) + (actorOffsetOpen ? 5 : 0) : 0) +
+            (picked != null || Client.IsGPosing ? 1 + (actorSceneOpen ? 5 + dpsPose.Count : 0) : 0);
         var height = pad + row * rows + gap * (rows - 1) + pad;
         var tab = 16f * scale;
         var tabHeight = 40f * scale;
@@ -847,9 +848,10 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Characters beside you, on your screen only.\nGrab one, hold its hand, leash or carry it - it walks along with you.");
             // (Spawn actor: not made yet - what it's to be picked first)
             ImGui.SetCursorPosX(x);
-            ImGui.BeginDisabled(actors.Count >= ActorsMost);
+            ImGui.BeginDisabled(actors.Count >= ActorsMost || posing);
             if(ImGui.Button("Spawn actor##actor", new Vector2(inner, 0))) ImGui.OpenPopup("##actorpick");
             ImGui.EndDisabled();
+            if(posing && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Not in GPose - spawn it before going in: it comes along.");
             if(ImGui.BeginPopup("##actorpick")) {
                 if(ImGui.Selectable("A clone of you")) SpawnActorClone();
                 if(ImGui.Selectable("From an MCDF file..."))
@@ -891,7 +893,9 @@ public sealed partial class Plugin {
                 ImGui.TextDisabled(Clip(said, inner));
                 ImGui.PopTextWrapPos();
             }
-            if(picked != null && actors.Contains(picked)) {
+            var hasPicked = picked != null && actors.Contains(picked);
+            if(hasPicked || posing) {
+              if(hasPicked) {
                 // (the one targeted: your animation, as you are now - kept till it's let go; you targeted - its head on you)
                 ImGui.SetCursorPosX(x);
                 ImGui.BeginDisabled(picked == null);
@@ -955,6 +959,7 @@ public sealed partial class Plugin {
                     }
                     ImGui.EndDisabled();
                 }
+              }
                 // (who's in whom: picked by hand - you and every actor - as GPose's list)
                 ImGui.SetCursorPosX(x);
                 ImGui.SetNextItemOpen(actorSceneOpen);
@@ -962,11 +967,16 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Who gives, who receives, and where - between you and your actors.");
                 if(actorSceneOpen) {
                     var cast = new List<(nint Address, string Name)>();
-                    if(me != 0) cast.Add((me, "You"));
-                    foreach(var a in actors) cast.Add((a.Address, a.Label));
+                    // (GPose: every actor there - you among them, by name)
+                    if(posing) { cast.AddRange(DpsPoseActors()); me = GposeSelfCopy()?.Address ?? 0; }
+                    else {
+                        if(me != 0) cast.Add((me, "You"));
+                        foreach(var a in actors) cast.Add((a.Address, a.Label));
+                    }
                     string CastName(nint who) { foreach(var (address, name) in cast) if(address == who) return name; return "..."; }
+                    string ShownName(nint who) => CastName(who) is var known && known != "..." ? known : GposeActorName(who);   // (someone with no actor there - a pair brought in: by name)
                     if(CastName(sceneGiver) == "...") sceneGiver = me;
-                    if(CastName(sceneReceiver) == "...") sceneReceiver = actors.Count > 0 ? actors[0].Address : 0;
+                    if(CastName(sceneReceiver) == "...") sceneReceiver = cast.FirstOrDefault(c => c.Address != sceneGiver).Address;
                     void Pick(string label, ref nint who) {
                         ImGui.SetCursorPosX(x);
                         ImGui.SetNextItemWidth(inner - ImGui.CalcTextSize("Receiver").X - style.ItemInnerSpacing.X);
@@ -990,13 +1000,18 @@ public sealed partial class Plugin {
                     if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("The giver's goes into the receiver's spot.\nA hand: the receiver's hand on the giver's.");
                     ImGui.SameLine();
                     if(ImGui.Button("Clear all##actorscene")) dpsPose.Clear();
+                    // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)
+                    ImGui.SetCursorPosX(x);
+                    var auto = config.AutoAlign;
+                    if(ImGui.Checkbox("Auto align##actorscene", ref auto)) { config.AutoAlign = auto; Save(); }
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("A pussy or a butthole added: the giver is moved and turned onto it (it can't be - it's you, out of GPose: the receiver).\nThe align nudge moves it from there, in GPose.");
                     var remove = -1;
                     for(var i = 0; i < dpsPose.Count; i++) {
                         var (giver, receiver, spot) = dpsPose[i];
                         ImGui.SetCursorPosX(x);
                         if(ImGui.SmallButton($"x##actorscenex{i}")) remove = i;
                         ImGui.SameLine();
-                        ImGui.TextUnformatted(Clip($"{CastName(giver)} > {CastName(receiver)}: {DpsNames[Math.Clamp(spot, 0, DpsNames.Length - 1)]}", (inner - 30 * scale) / 2f));
+                        ImGui.TextUnformatted(Clip($"{ShownName(giver)} > {ShownName(receiver)}: {DpsNames[Math.Clamp(spot, 0, DpsNames.Length - 1)]}", (inner - 30 * scale) / 2f));
                     }
                     if(remove >= 0 && remove < dpsPose.Count) dpsPose.RemoveAt(remove);
                 }

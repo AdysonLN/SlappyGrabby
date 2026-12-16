@@ -121,12 +121,7 @@ public sealed partial class Plugin {
 
     /// <summary>The DPS settings opened: the DPS window - in GPose, the GPose window at its DPS tab.</summary>
     internal void OpenDps(bool toggle = false) {
-        if(Client.IsGPosing) {
-            if(toggle && gposeWindow.IsOpen) { gposeWindow.IsOpen = false; return; }
-            gposeWindow.IsOpen = true;
-            gposeShowDps = true;
-            return;
-        }
+        // (GPose: the same window - its actors' panel has who gives and receives there)
         if(toggle) dpsWindow.Toggle(); else dpsWindow.IsOpen = true;
     }
 
@@ -148,6 +143,7 @@ public sealed partial class Plugin {
                                !(hole == DpsTits && p.Hole == DpsTits && p.Receiver != receiver));
         if(dpsPose.Count < 16) dpsPose.Add((giver, receiver, hole));
         DpsPoseByIpcPrune();
+        SceneAlignAsk(giver, receiver, hole);   // (auto align on: the one that can be moved, put there - SceneAlign.cs)
     }
 
     /// <summary>Whose spot that is: yours on your own character (and its GPose copy), a pair's as they've set theirs up,
