@@ -184,8 +184,29 @@ public sealed partial class Plugin {
         }
     }
 
+    private long gposeSelfMirroredAt;
+
+    /// <summary>(GPose, every frame.) Your own character there while you pose as someone else: just another actor then,
+    /// with no settings to go by - so it goes by yours (the very same ones: changed, it follows). Posed as again: yours
+    /// as ever, and this is taken off.</summary>
+    private void GposeSelfMirror() {
+        if(GposeSelfCopy() is not { } me) return;
+        var mirrored = gposeSettings.TryGetValue(me.Address, out var has) && ReferenceEquals(has, mainConfig);
+        if(SelfActor()?.Address == me.Address) {
+            if(mirrored) { gposeSettings.TryRemove(me.Address, out _); gposeStyles.TryRemove(me.Address, out _); }
+            return;
+        }
+        if(has != null && !mirrored) return;   // (given settings of its own: those)
+        var now = Environment.TickCount64;
+        if(mirrored && gposeStyles.ContainsKey(me.Address) && now - gposeSelfMirroredAt < 500) return;
+        gposeSelfMirroredAt = now;
+        gposeSettings[me.Address] = mainConfig;
+        RebuildStyle(me.Address, true);
+    }
+
     /// <summary>That actor's settings, put in the form a pair's come in - what the bodies go by.</summary>
-    private void RebuildStyle(nint actor) {
+    private string gposeSelfMirrorJson = string.Empty;
+    private void RebuildStyle(nint actor, bool mirror = false) {
         if(!gposeSettings.TryGetValue(actor, out var own)) { gposeStyles.TryRemove(actor, out _); return; }
         string json;
         var saved = config;
@@ -193,6 +214,11 @@ public sealed partial class Plugin {
         try {
             json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + TipState() + MoanState() + FaceMoodState() + DpsSpeedState() + CumStyleState() + PenisSoftState() + LipsState() + "}";
         } finally { config = saved; }
+        // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
+        if(mirror) {
+            if(json == gposeSelfMirrorJson && gposeStyles.ContainsKey(actor)) return;
+            gposeSelfMirrorJson = json;
+        }
         try {
             using var doc = JsonDocument.Parse(json);
             var d = doc.RootElement;
