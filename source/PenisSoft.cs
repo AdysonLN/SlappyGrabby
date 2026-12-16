@@ -34,6 +34,7 @@ public sealed partial class Plugin {
         public bool Spent, Held;     // (came: firms up only after a while more of it - /slappy soft: kept soft)
         public readonly Vector3[] Dir = new Vector3[5], Spin = new Vector3[5];   // (the soft shaft: each stretch's way, and how fast it's turning - the body's own space)
         public bool ChainOn, Seen;
+        public Quaternion Pivot = Quaternion.Identity;   // (bent off someone's body: the whole shaft turned at its base by this - the body's own space, eased)
     }
     private SoftState? mySoft;   // (yours: kept through zone changes)
     private volatile nint[] softNearby = Array.Empty<nint>();   // (the players near the camera - the UI's, a second old at most)
@@ -357,7 +358,7 @@ public sealed partial class Plugin {
     private const float ShaftRadius = 0.012f;   // (m, model: how thick the shaft is round its bones - on the thin side)
     private const float BallRadius = 0.018f;    // (each ball - round a point a little below its bone)
     private const float ThighRadius = 0.045f;   // (the upper leg, hip to knee)
-    private readonly List<(Vector3 A, Vector3 B, float R)> softObstacles = new();
+    private readonly List<(Vector3 A, Vector3 B, float R, float R2)> softObstacles = new();   // (a rounded stick: as thick as R at A, R2 at B)
 
     /// <summary>A pair's soft shaft: how far up and down it may swing off where it'd point hard (deg), how loose it is,
     /// and the gap kept from balls and legs (m) - none kept: off. Yours as set.</summary>
@@ -400,6 +401,7 @@ public sealed partial class Plugin {
         if(!s.ChainOn) {
             for(var k = 0; k < 5; k++) { s.Dir[k] = SafeNormal(swingPosed[k + 1] - swingPosed[k], Vector3.UnitZ); s.Spin[k] = Vector3.Zero; }
             s.ChainOn = true;
+            s.Pivot = Quaternion.Identity;
         }
         var profile = Swing;
         var hang = eased * profile.Hang;
@@ -409,10 +411,56 @@ public sealed partial class Plugin {
         var shove = -Vector3.Transform(s.Accel, toModel) * ((HardInertia + (profile.Inertia - HardInertia) * eased) * stiff / LimpGravity);
         if(clear && eased > 0.3f) SoftObstacles(body, pose, ground); else softObstacles.Clear();   // (hard: where the animation puts it)
         var ownObstacles = softObstacles.Count;
+        var shaftAcross = CollideShaftRadius(actor) is var measuredShaft and > 0.002f ? measuredShaft : ShaftRadius;
         CollideObstacles(actor, rootAt, toModel, size, swingPosed[0]);   // (and whoever's near: bent off them - ShaftCollide.cs)
+        // (off someone's body: the whole of it turned at its base, as one piece, by the least that clears them - what's
+        // past where it touches goes on straight the way it's turned, not back to where it pointed)
+        var pivotWant = Quaternion.Identity;
+        if(softObstacles.Count > ownObstacles) {
+            for(var pass = 0; pass < 6; pass++) {
+                var hit = false;
+                var at = swingPosed[0];
+                for(var k = 0; k < 5 && !hit; k++) {
+                    at += Vector3.Transform(swingPosed[k + 1] - swingPosed[k], pivotWant);
+                    for(var o = ownObstacles; o < softObstacles.Count; o++) {
+                        var (a, b, r, r2) = softObstacles[o];
+                        var ab = b - a;
+                        var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(at - a, ab) / ab.LengthSquared(), 0f, 1f);
+                        var near = a + ab * t;
+                        var need = r + (r2 - r) * t + shaftAcross;
+                        var off = at - near;
+                        if(off.LengthSquared() >= need * need || off.LengthSquared() < 1e-10f) continue;
+                        Vector3 was = at - swingPosed[0], to = near + Vector3.Normalize(off) * (need * 1.02f) - swingPosed[0];
+                        if(was.LengthSquared() < 1e-8f || to.LengthSquared() < 1e-8f) continue;
+                        var by = FromTo(Vector3.Normalize(was), Vector3.Normalize(to));
+                        if(!float.IsFinite(by.W) || !float.IsFinite(by.X)) continue;
+                        pivotWant = Quaternion.Normalize(by * pivotWant);
+                        hit = true;
+                        break;
+                    }
+                }
+                if(!hit) break;
+            }
+            // (no further than a shaft bends: 120 degrees)
+            var turned = 2f * MathF.Acos(Math.Clamp(MathF.Abs(pivotWant.W), 0f, 1f));
+            if(turned > 2.1f) pivotWant = Quaternion.Slerp(Quaternion.Identity, pivotWant, 2.1f / turned);
+        }
+        // (out of the way at once - back again softly)
+        var pivotWas = s.Pivot;
+        var pivotBack = 2f * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(s.Pivot, pivotWant)), 0f, 1f)) < 1e-4f;
+        s.Pivot = pivotBack ? pivotWant : Quaternion.Normalize(Quaternion.Slerp(s.Pivot, pivotWant, 1f - MathF.Exp(-dt * (pivotWant == Quaternion.Identity ? 7f : 30f))));
+        if(!float.IsFinite(s.Pivot.W) || !float.IsFinite(s.Pivot.X)) s.Pivot = Quaternion.Identity;
+        var pivoted = s.Pivot != Quaternion.Identity;
+        // (every stretch of it goes with the turn, at once: one piece - none left behind to catch up, bent the other way)
+        if(s.Pivot != pivotWas) {
+            var turnedBy = Quaternion.Normalize(s.Pivot * Quaternion.Inverse(pivotWas));
+            if(float.IsFinite(turnedBy.W) && float.IsFinite(turnedBy.X))
+                for(var k = 0; k < 5; k++) { s.Dir[k] = SafeNormal(Vector3.Transform(s.Dir[k], turnedBy), s.Dir[k]); s.Spin[k] = Vector3.Transform(s.Spin[k], turnedBy); }
+        }
         swingAt[0] = swingPosed[0];
         for(var k = 0; k < 5; k++) {
             var hard = swingPosed[k + 1] - swingPosed[k];
+            if(pivoted) hard = Vector3.Transform(hard, s.Pivot);
             var length = hard.Length();
             var e = SafeNormal(hard, Vector3.UnitZ);
             var want = SwingLimit(Slerp(e, ground, hang * (0.8f + 0.05f * k), bodyUp), e, bodyUp, up, low, side);
@@ -432,13 +480,16 @@ public sealed partial class Plugin {
             if(kept != d) spin *= 0.3f;   // (at the limit: stopped there, not bounced off it)
             d = kept;
             // (off the balls and legs: pushed out to the gap)
-            for(var o = 0; o < softObstacles.Count; o++) {
-                var (a, b, r) = softObstacles[o];
+            // (someone else's body: the turn at the base has it clear of them - joint by joint only a soft one, draped on them)
+            for(var o = 0; o < (eased > 0.5f ? softObstacles.Count : ownObstacles); o++) {
+                var (a, b, r, r2) = softObstacles[o];
                 var tip = swingAt[k] + d * length;
                 var ab = b - a;
                 var t = ab.LengthSquared() < 1e-10f ? 0f : Math.Clamp(Vector3.Dot(tip - a, ab) / ab.LengthSquared(), 0f, 1f);
                 var near = a + ab * t;
-                var need = r + ShaftRadius + (o < ownObstacles ? gap : 0f);   // (someone else's body: right up against it)
+                // (its own balls and legs: off them by the gap, as ever; someone else's body: right up against it, the
+                // shaft as thick as it's really drawn)
+                var need = o < ownObstacles ? r + ShaftRadius + gap : r + (r2 - r) * t + shaftAcross;
                 var off = tip - near;
                 if(off.LengthSquared() < need * need && off.LengthSquared() > 1e-10f) { d = SafeNormal(near + Vector3.Normalize(off) * need - swingAt[k], d); spin *= 0.3f; }
             }
@@ -598,11 +649,11 @@ public sealed partial class Plugin {
             if(ball < 0) ball = BoneIndex(body, pose, BallBoneNames[side][1]);
             if(ball >= 0 && Read(pose, ball, out var at, out _)) {
                 var centre = at + down * 0.022f;
-                softObstacles.Add((centre, centre, BallRadius));
+                softObstacles.Add((centre, centre, BallRadius, BallRadius));
             }
             int hip = BoneIndex(body, pose, side == 0 ? "j_asi_a_l" : "j_asi_a_r"), knee = BoneIndex(body, pose, side == 0 ? "j_asi_b_l" : "j_asi_b_r");
             if(hip >= 0 && knee >= 0 && Read(pose, hip, out var hipAt, out _) && Read(pose, knee, out var kneeAt, out _))
-                softObstacles.Add((hipAt, kneeAt, ThighRadius));
+                softObstacles.Add((hipAt, kneeAt, ThighRadius, ThighRadius));
         }
     }
 
