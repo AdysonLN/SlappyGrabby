@@ -53,6 +53,18 @@ public sealed partial class Plugin {
 
     // ---- every frame (UI): who's bobbing, who's licking - and how, as the mouth's owner has it
 
+    /// <summary>Whose mouth it is licks the butthole instead - from behind (a rimjob): their setting - yours, a pair's as sent
+    /// (an older version: never), anyone else's as you have it.</summary>
+    private bool OralRimOf(nint mouth) {
+        if(mouth == 0) return false;
+        if(MineFor(mouth)) return config.OralRim;
+        if(StyleFor(mouth) is { } theirs) return theirs.OralRim;
+        return !PairSentNone(mouth) && config.OralRim;
+    }
+
+    // (the mouths licking a butthole - made on the UI's side, read by the bone update)
+    private (nint From, nint On)[] oralRims = Array.Empty<(nint, nint)>();
+
     // (made on the UI's side, read by the bone update - never changed once made)
     internal (nint From, nint On, bool Lick, DpsHole MouthHole, OralSet Set)[] oralNow = Array.Empty<(nint, nint, bool, DpsHole, OralSet)>();
     // (every mouth on a pussy, licking or not: no shaft bent into it - IVCS has the bones always; Dps.cs)
@@ -67,9 +79,13 @@ public sealed partial class Plugin {
         List<(nint, nint, bool, DpsHole, OralSet)>? now = null;
         List<(nint, nint)>? onPussy = null;
         var licking = false;
+        List<(nint, nint)>? rims = null;
         foreach(var (from, on, which, hole) in dpsNow) {
             if(which != 2 || from == 0 || on == 0 || from == on) continue;
-            var lick = OralLickOf(from);
+            // (a rimjob: the butthole licked - whatever they have in front)
+            var rim = OralRimOf(on);
+            var lick = rim || OralLickOf(from);
+            if(rim) (rims ??= new()).Add((from, on));
             if(lick) (onPussy ??= new()).Add((from, on));
             if(lick && on == self && self != 0) licking = true;
             var set = OralSetOf(on);
@@ -79,6 +95,8 @@ public sealed partial class Plugin {
         oralLickingMe = licking;
         if(now != null) oralNow = now.ToArray();
         else if(oralNow.Length > 0) oralNow = Array.Empty<(nint, nint, bool, DpsHole, OralSet)>();
+        if(rims != null) oralRims = rims.ToArray();
+        else if(oralRims.Length > 0) oralRims = Array.Empty<(nint, nint)>();
         if(onPussy != null) oralOnPussy = onPussy.ToArray();
         else if(oralOnPussy.Length > 0) oralOnPussy = Array.Empty<(nint, nint)>();
     }
@@ -94,7 +112,7 @@ public sealed partial class Plugin {
     private sealed class OralRun {
         public float Phase;           // (where in its bob / lick it is, radians - this screen's own)
         public float Weight;          // (how far into it: eased in, and out once it's over)
-        public bool Lick;
+        public bool Lick, Rim;
         public DpsHole MouthHole = null!;
         public OralSet Set;
         public int Frame;             // (the last frame it was going)
@@ -155,6 +173,9 @@ public sealed partial class Plugin {
                 oralRuns[(o.From, o.On)] = run = new OralRun();
             }
             run.Lick = o.Lick; run.MouthHole = o.MouthHole; run.Set = o.Set; run.Frame = renderFrame;
+            var rim = false;
+            foreach(var r in oralRims) if(r.From == o.From && r.On == o.On) { rim = true; break; }
+            if(run.Rim != rim) { run.Rim = rim; run.Weight = 0f; }
         }
         oralScratch.Clear();
         foreach(var key in oralRuns.Keys) oralScratch.Add(key);
@@ -194,7 +215,7 @@ public sealed partial class Plugin {
                 var fresh = run.Weight <= 0f;   // (eased in again from nothing - a lick's reach for her too: KissLean)
                 if(run.Lick) {
                     var s = 0.5f - 0.5f * MathF.Cos(run.Phase);
-                    found = OralLickGoal(from, run, out goal, out facing, out along);
+                    found = run.Rim ? OralRimGoal(from, run, out goal, out facing, out along) : OralLickGoal(from, run, out goal, out facing, out along);
                     nod = along * ((s - 0.5f) * 0.25f * run.Set.LickLength);
                     sway = (2f * s - 1f) * MathF.Min(KissLickSwayPerMetre * run.Set.LickLength, KissLickSwayMost);
                 } else {
@@ -381,5 +402,21 @@ public sealed partial class Plugin {
         along = Vector3.Transform(Vector3.Transform(up, kosiTurn) * herScale, herTurn);
         return float.IsFinite(goal.X) && float.IsFinite(goal.Y) && float.IsFinite(goal.Z) && float.IsFinite(facing.X) && facing.LengthSquared() > 1e-6f &&
             float.IsFinite(along.X) && float.IsFinite(along.Y) && float.IsFinite(along.Z);
+    }
+
+    /// <summary>A rimjob: where the lips go - on their butthole as it's set up (its entrance), from behind: held off the skin
+    /// about as far as the tongue reaches; the skin there faces out of them, back; <paramref name="along"/>: up their back,
+    /// across the way in (world - a metre of theirs).</summary>
+    private bool OralRimGoal(nint from, OralRun run, out Vector3 goal, out Vector3 facing, out Vector3 along) {
+        goal = facing = along = default;
+        if(!DpsHoleWorld(from, 1, DpsHoleFor(from, 1), out var at, out var way) || !Root(from, out _, out var turn, out var scale)) return false;
+        var outward = -SafeNormal(way, Vector3.UnitZ);
+        var near = (run.Set.Tongue ? OralLickNear : OralLickNearBare) / 100f * scale.Y;
+        goal = at + outward * near;
+        facing = outward;
+        // (up their back: their up, square to the way out)
+        var up = Vector3.Transform(Vector3.UnitY, turn);
+        along = SafeNormal(up - outward * Vector3.Dot(up, outward), up) * scale.Y;
+        return float.IsFinite(goal.X) && float.IsFinite(goal.Y) && float.IsFinite(goal.Z) && float.IsFinite(along.X) && along.LengthSquared() > 1e-6f;
     }
 }
