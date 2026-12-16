@@ -290,11 +290,12 @@ public sealed partial class Plugin {
                         outward = SafeNormal(Vector3.Cross(along, Vector3.Transform(Vector3.UnitX, toy.Turn)), Vector3.UnitZ);
                         size = GripSize;
                     } else if(finger) {
-                        // (no shaft: her pussy - not with a Lalafell's hand, not while a DPS is in it, and one hand in her only)
+                        // (no shaft: her pussy - not with a Lalafell's hand, not while a DPS is in it, and one hand in it only:
+                        // the other can be in her butthole meanwhile)
                         var said = LoggingOn && renderFrame % 120 == 0;
                         if(DrawnLalafell(on)) continue;
                         if(HoleTaken(from, anal ? 1 : 0)) { if(said) Log.Warning($"[hand dps] {NameOf(from)}'s {(anal ? "butthole" : "pussy")} has a DPS in it - the {SideName[side]} hand leaves it"); continue; }
-                        if(handDps.TryGetValue((on, 1 - side), out var other) && other.From == from && other.Hold.Finger) {
+                        if(handDps.TryGetValue((on, 1 - side), out var other) && other.From == from && other.Hold.Finger && other.Hold.FingerWhich == (anal ? 1 : 0)) {
                             if(said) Log.Warning($"[hand dps] {NameOf(on)}'s other hand is in {NameOf(from)} already - the {SideName[side]} hand does nothing");
                             continue;
                         }
@@ -334,7 +335,8 @@ public sealed partial class Plugin {
                 phase += dt * Math.Clamp(stroke.Speed, 10f, 240f) / 60.0 * Math.PI * 2;
                 if(phase > Math.PI * 2) phase -= Math.PI * 2;
                 handDpsPhase[key] = phase;
-                var two = both[0] != 0 && both[0] == both[1];
+                // (both hands on the one shaft - not one of them fingering the butthole meanwhile)
+                var two = both[0] != 0 && both[0] == both[1] && !(handDps.TryGetValue((on, 1 - side), out var otherHand) && otherHand.Hold.Finger);
                 // (climaxing - your own hand on your own: down at the base, held there till it's over)
                 var climaxHold = on == me && from == me && ClimaxHoldsHand;
                 if(climaxHold) { phase = 0; handDpsPhase[key] = 0; }
@@ -366,7 +368,7 @@ public sealed partial class Plugin {
                 h.StrokePhaseFix -= fix;
                 h.StrokePhase += dt * h.StrokeSpeed / 60.0 * Math.PI * 2 + fix;
                 h.StrokePhase -= Math.Floor(h.StrokePhase / (Math.PI * 2)) * Math.PI * 2;
-                var two = remote.Hands[1 - side] is { Stroking: true, Releasing: false } o && o.Actor == h.Actor;
+                var two = remote.Hands[1 - side] is { Stroking: true, Finger: false, Releasing: false } o && o.Actor == h.Actor;
                 h.GripT = h.Finger ? FingerStroke(h.StrokePhase) : StrokeGripAt(h, h.StrokePhase, h.StrokeAmount, two, side);
                 h.GripGoal = float.NaN;
             }
@@ -396,7 +398,11 @@ public sealed partial class Plugin {
             HandHold? hold = null;
             if(on == me) hold = hands[side];
             else if(Client.IsGPosing && gposeHands.TryGetValue(on, out var gposeSet)) hold = gposeSet[side];
-            else if(RemoteFor(on) is { } remote) foreach(var h in remote.Hands) if(h is { Releasing: false } && h.Actor == from && h.Zone == PenisZone) { hold = h; break; }
+            else if(RemoteFor(on) is { } remote) {
+                // (that side's hand - both can be on the one: each its own)
+                if(remote.Hands[side] is { Releasing: false } sided && sided.Actor == from && sided.Zone == PenisZone) hold = sided;
+                else foreach(var h in remote.Hands) if(h is { Releasing: false } && h.Actor == from && h.Zone == PenisZone) { hold = h; break; }
+            }
             if(hold == null || hold.Actor != from || hold.Zone != PenisZone) continue;
             var grip = hold.GripT;
             hold.Stroking = true;

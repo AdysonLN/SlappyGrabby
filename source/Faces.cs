@@ -78,7 +78,8 @@ public sealed partial class Plugin {
             foreach(var (from, on, which, _) in dpsNow) {
                 if(!DpsHand(which)) Mood(on, false, which == 2);   // (a hand's owner: no face for it)
                 // (a hand on a pussy: she's the one taking it - whether or not the fingers are in her yet)
-                Mood(from, !(DpsHand(which) && Fingered(from) == true), false);
+                // (...or fingering the butthole, whatever's in front)
+                Mood(from, !(DpsHand(which) && (DpsAnal(from, on, which) || Fingered(from) == true)), false);
             }
         // (strokes this game wasn't told the DPS of - a pair on themselves: their face too; fingered: hers is the taking face)
         if(config.Enabled) foreach(var (from, _, _, finger) in handStrokesNow) Mood(from, !finger, false);

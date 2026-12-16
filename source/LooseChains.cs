@@ -659,7 +659,7 @@ public sealed partial class Plugin {
     private HandHold? PairHandOn(nint actor, int zone) {
         foreach(var remote in remotes.Values)
             foreach(var hold in remote.Hands)
-                if(hold != null && !hold.Releasing && !hold.Away && hold.Actor == actor && hold.Zone == zone) return hold;
+                if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
         return null;
     }
 

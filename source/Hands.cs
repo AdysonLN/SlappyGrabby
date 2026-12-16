@@ -404,17 +404,32 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Any hand holding this part - yours or a paired player's.</summary>
+    /// <summary>The first hand fingering that one's pussy (0) or butthole (1) - yours, a pair's, a GPose actor's.</summary>
+    private HandHold? FingerHandOn(nint actor, int which) {
+        bool Is(HandHold? h) => h != null && !h.Releasing && !h.Away && h.Actor == actor && h.Finger && h.FingerWhich == which;
+        foreach(var hold in hands) if(Is(hold)) return hold;
+        foreach(var remote in remotes.Values)
+            foreach(var hold in remote.Hands) if(Is(hold)) return hold;
+        if(gposeHands.Count > 0)
+            try {
+                foreach(var set in gposeHands.Values)
+                    foreach(var hold in set) if(Is(hold)) return hold;
+            } catch(InvalidOperationException) { }
+        return null;
+    }
+
     private HandHold? AnyHandOn(nint actor, int zone) {
+        // (never a fingering hand: it has the hole, not the part - a shaft there too is left as it is)
         if(HandOn(actor, zone) is { } mine) return mine;
         foreach(var remote in remotes.Values)
             foreach(var hold in remote.Hands)
-                if(hold != null && !hold.Releasing && !hold.Away && hold.Actor == actor && hold.Zone == zone) return hold;
+                if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
         // (GPose: the other actors' hands too - the part they hold is held the same whoever's targeted)
         if(gposeHands.Count > 0)
             try {
                 foreach(var set in gposeHands.Values)
                     foreach(var hold in set)
-                        if(hold != null && !hold.Releasing && !hold.Away && hold.Actor == actor && hold.Zone == zone) return hold;
+                        if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
             } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
         return null;
     }
@@ -423,12 +438,12 @@ public sealed partial class Plugin {
     /// <summary>The hand on it - that side's hand first when both are (the mouse button's: left click your left hand,
     /// right click your right), else whichever is.</summary>
     private HandHold? HandOn(nint actor, int zone, int preferSide) {
-        if(preferSide is 0 or 1 && hands[preferSide] is { Releasing: false, Away: false } preferred && preferred.Actor == actor && preferred.Zone == zone)
+        if(preferSide is 0 or 1 && hands[preferSide] is { Releasing: false, Away: false, Finger: false } preferred && preferred.Actor == actor && preferred.Zone == zone)
             return preferred;
         return HandOn(actor, zone);
     }
     private HandHold? HandOn(nint actor, int zone) {
-        foreach(var hold in hands) if(hold != null && !hold.Releasing && !hold.Away && hold.Actor == actor && hold.Zone == zone) return hold;
+        foreach(var hold in hands) if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
         return null;
     }
 
@@ -1699,6 +1714,8 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, int> bendFrame = new();   // (the frame each one's bend last ran in)
     private static readonly float[] BendShare = { 0.4f, 0.35f, 0.25f };   // (j_sebo_a, b, c - TwistJoints)
     private const float BendMost = 45f * MathF.PI / 180f;
+    private const float BendBehind = 20f * MathF.PI / 180f;  // (fingering your own butthole: leant forward this far)
+    private const float FingerBehindTilt = 25f * MathF.PI / 180f;   // (...the hand turned this far toward its own arm: the wrist less bent)
     private const float BendSpeed = 60f * MathF.PI / 180f;   // (a second, at most)
     private const float BendKeep = 3f * MathF.PI / 180f;     // (a new want only once it's this far from the one kept: no hunting)
     private const float BendNeckBack = 0.3f;                 // (the neck gives that much of it back: she looks at what she's doing, not the floor)
@@ -1727,6 +1744,8 @@ public sealed partial class Plugin {
     private unsafe bool FingerReachBend(nint actor, Body body, hkaPose* pose, HandHold?[] hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, HashSet<int> touched) {
         using var timing = Time("hands: reach bend");
         var on = !Seated(actor) && !carryPosed.Contains(actor) && !carryCarriers.Contains(actor) && !kissWeight.ContainsKey(actor);
+        // (their mouth on someone: the body's where the mouth needs it - a bend would take the head off it)
+        foreach(var o in oralNow) if(o.On == actor) { on = false; break; }
         var spine = new int[3];
         for(var j = 0; j < 3; j++) { spine[j] = BoneIndex(body, pose, TwistJoints[j]); if(spine[j] < 0) on = false; }
         float most = 0;
@@ -1758,11 +1777,14 @@ public sealed partial class Plugin {
             left = SafeNormal(hipLeft - hipRight, Vector3.UnitX);
         // how far it wants: each fingering hand still reaching, to where its knuckles go at the deepest
         float solved = 0;
-        bool reaching = false, wellIn = true;
+        bool reaching = false, wellIn = true, ownBehind = false, ownFront = false;
         for(var side = 0; side < 2 && on; side++) {
             var hold = hands[side];
             // (out of reach for now still counts: unbending then would only keep it out of reach)
             if(hold == null || !hold.Finger || hold.Releasing || hold.FingerReachFrame < renderFrame - 2 || hold.FingerReachWorld == Vector3.Zero) continue;
+            // (their own butthole: behind them - bending forward only takes the shoulder off it; leant a little instead, below)
+            if(hold.Actor == actor && hold.FingerWhich == 1) { reaching = true; ownBehind = true; continue; }
+            if(hold.Actor == actor) ownFront = true;
             var s = SideName[side];
             if(!Read(pose, BoneIndex(body, pose, $"j_ude_a_{s}"), out var shoulder, out _) || !Read(pose, BoneIndex(body, pose, $"j_ude_b_{s}"), out var elbow, out _) ||
                !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _) || !Read(pose, BoneIndex(body, pose, $"j_naka_a_{s}"), out var knuckle, out _)) continue;
@@ -1784,6 +1806,13 @@ public sealed partial class Plugin {
                 angle = hi;
             }
             solved = MathF.Max(solved, angle);
+        }
+        // (only their own butthole: leant forward some - the hand's behind them)
+        // (not in a DPS with someone: the body's where that needs it)
+        if(ownBehind && !ownFront) {
+            var withSomeone = false;
+            foreach(var d in dpsNow) if((d.From == actor || d.On == actor) && d.From != d.On) { withSomeone = true; break; }
+            if(!withSomeone) solved = MathF.Max(solved, BendBehind);
         }
         // (kept: a new one only once it's clearly different - and none, only once well in reach unbent; nothing reaching: none)
         var kept = had ? state.Kept : 0f;
@@ -2476,7 +2505,8 @@ public sealed partial class Plugin {
                 // (the butthole: the same hand, turned round her (half a turn about her spine) and moved from her pussy to it -
                 // from behind)
                 var analTurn = Quaternion.Identity;
-                Vector3 analPivot = Vector3.Zero, analShift = Vector3.Zero;
+                var analTilt = Quaternion.Identity;
+                Vector3 analPivot = Vector3.Zero, analShift = Vector3.Zero, analTip = Vector3.Zero;
                 if(hold.FingerWhich == 1 && DpsHoleWorld(hold.Actor, 0, DpsHoleFor(hold.Actor, 0), out var frontWorld, out _) && DpsHoleWorld(hold.Actor, 1, hold.FingerHole, out var backWorld, out _)) {
                     Vector3 Mine(Vector3 world) => Vector3.Transform(world - rootAt, toMine) / rootScale;
                     var spine = Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_sebo_c"), out var herChest, out _) ? herChest - kosiAt : Vector3.UnitY;
@@ -2484,15 +2514,25 @@ public sealed partial class Plugin {
                     analTurn = Quaternion.CreateFromAxisAngle(upMine, MathF.PI);
                     analPivot = Mine(frontWorld);
                     analShift = Mine(backWorld) - analPivot;
+                    // (and toward the side its arm comes from - round her front-to-back line, about the fingertip: the wrist
+                    // in line with the forearm, not bent hard across)
+                    if(Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_asi_a_l"), out var herHipLeft, out _) && Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_asi_a_r"), out var herHipRight, out _)) {
+                        var leftMine = SafeNormal(Vector3.Transform(Vector3.Transform(herHipLeft - herHipRight, herTurn), toMine), Vector3.UnitX);
+                        var frontMine = SafeNormal(Vector3.Cross(leftMine, upMine), Vector3.UnitZ);
+                        var aside = Vector3.Dot(shoulder - Mine(backWorld), leftMine);
+                        analTilt = Quaternion.CreateFromAxisAngle(frontMine, -FingerBehindTilt * Math.Clamp(aside / 0.08f, -1f, 1f));
+                    }
                 }
-                Vector3 Anal(Vector3 at) => hold.FingerWhich == 1 ? analPivot + analShift + Vector3.Transform(at - analPivot, analTurn) : at;
-                Vector3 KosiWay(Vector3 v) => Vector3.Transform(SafeNormal(KosiTurned(new Vector3(v.X, v.Y, v.Z * mirrorZ)), Vector3.UnitY), analTurn);
+                Vector3 AnalTurned(Vector3 at) => analPivot + analShift + Vector3.Transform(at - analPivot, analTurn);
+                Vector3 Anal(Vector3 at) => hold.FingerWhich == 1 ? analTip + Vector3.Transform(AnalTurned(at) - analTip, analTilt) : at;
+                Vector3 KosiWay(Vector3 v) => Vector3.Transform(Vector3.Transform(SafeNormal(KosiTurned(new Vector3(v.X, v.Y, v.Z * mirrorZ)), Vector3.UnitY), analTurn), analTilt);
                 // (moved by the fingering's own left, up and forward (metres, her height's): her left, up her, her front)
                 var moved = hold.Stroking ? KosiTurned(new Vector3(-hold.FingerHigh, -hold.StrokeNudge.Y, hold.StrokeNudge.X)) * (herScale.Y * unitF) : Vector3.Zero;
                 // through the stroke: rubbing her (out) to in her (in) - as far in as the amount takes it
                 var shapeT = Math.Clamp(hold.GripT, 0f, 1f) * Math.Clamp(hold.StrokeAmount, 0.1f, 1f);
                 var rub = FingerRubbing;
                 var inside = FingerInside;
+                if(hold.FingerWhich == 1) analTip = AnalTurned(KosiAt(Vector3.Lerp(rub.Tip, inside.Tip, shapeT)) + moved);
                 var knuckleAt = Anal(KosiAt(Vector3.Lerp(rub.Knuckle, inside.Knuckle, shapeT)) + moved);
                 var middleAt = Anal(KosiAt(Vector3.Lerp(rub.Middle, inside.Middle, shapeT)) + moved);
                 var lastAt = Anal(KosiAt(Vector3.Lerp(rub.Last, inside.Last, shapeT)) + moved);
@@ -2510,7 +2550,7 @@ public sealed partial class Plugin {
                 fingerMiddleAt = knuckleAt + (middleAt - knuckleAt) * fingerScale;
                 fingerLastAt = knuckleAt + (lastAt - knuckleAt) * fingerScale;
                 fingerTipAt = knuckleAt + (tipAt - knuckleAt) * fingerScale;
-                fingerIndexBeside = Vector3.Transform(KosiTurned(new Vector3(FingerIndexBeside.X, FingerIndexBeside.Y, FingerIndexBeside.Z * mirrorZ)) * (raceScale / 100f * herScale.Y * unitF), analTurn);
+                fingerIndexBeside = Vector3.Transform(Vector3.Transform(KosiTurned(new Vector3(FingerIndexBeside.X, FingerIndexBeside.Y, FingerIndexBeside.Z * mirrorZ)) * (raceScale / 100f * herScale.Y * unitF), analTurn), analTilt);
                 fingerTipWanted = fingerTipAt;
                 // (the hand's line and the palm's way, the palm squared to it)
                 fingerWay = KosiWay(Vector3.Lerp(rub.Forward, inside.Forward, shapeT));
@@ -2528,7 +2568,7 @@ public sealed partial class Plugin {
                 // her pussy opened a little round them (HoleOpen.cs) - by the one hand in her, never as well as a DPS into it
                 // (nor the test toy in your own: DpsProp.cs opens it then) - and only once they're really in her, as deep as
                 // they are (last frame's: measured once posed, below)
-                if(FingersIn(hold) && AnyHandOn(hold.Actor, hold.Zone) == hold && !HoleTaken(hold.Actor, hold.FingerWhich) && !(DpsPropWorking() == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
+                if(FingersIn(hold) && FingerHandOn(hold.Actor, hold.FingerWhich) == hold && !HoleTaken(hold.Actor, hold.FingerWhich) && !(DpsPropWorking() == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
                     HoleNote(hold.Actor, hold.FingerWhich, MathF.Max(hold.FingerDepth, 0f), FingerOpen * SmoothStep(hold.Weight), 1f);
             }
             // breasts / butt: the hand as in the example poses

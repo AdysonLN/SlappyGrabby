@@ -297,7 +297,7 @@ public sealed partial class Plugin {
         if(DpsHand(which) && (Targets.Target == null || Targets.Target.Address == self.Address)) {
             if(myDps.FirstOrDefault(m => m.Target == self.Address && m.Hole == which) is { } own) { DpsStop(own, "stopped."); return; }
             // (no shaft, but a pussy: fingered - HandDps.cs)
-            if(!DpsChain(self.Address, out _) && Fingered(self.Address) != true) { Say("[Slappy & Grabby] your body has no shaft bones (it needs a body mod with them)."); return; }
+            if(!dpsAnalNext && !DpsChain(self.Address, out _) && Fingered(self.Address) != true) { Say("[Slappy & Grabby] your body has no shaft bones (it needs a body mod with them)."); return; }
             lineUpAnal = dpsAnalNext;
             DpsBegin(self.Address, string.Empty, which, false);
             return;
@@ -308,8 +308,8 @@ public sealed partial class Plugin {
         if(myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && m.Bottom == bottom) is { } again) { DpsStop(again, "stopped."); return; }
         if(DrawnLalafell(who)) return;
         // (a hand on a woman with no shaft: fingering her - HandDps.cs; the mouth: no shaft there is a pussy to lick - Oral.cs)
-        if(which != 2 && !bottom && !DpsChain(self.Address, out _) && !(DpsHand(which) && Fingered(self.Address) == true)) { Say("[Slappy & Grabby] your body has no shaft bones to bend (it needs a body mod with them) - /slappy bot is theirs into yours."); return; }
-        if(which != 2 && bottom && !DpsChain(who, out _) && !(DpsHand(which) && Fingered(who) == true)) { Say($"[Slappy & Grabby] {NameOf(who)}'s body has no shaft bones to bend - /slappy top is yours into theirs."); return; }
+        if(which != 2 && !bottom && !DpsChain(self.Address, out _) && !(DpsHand(which) && (dpsAnalNext || Fingered(self.Address) == true))) { Say("[Slappy & Grabby] your body has no shaft bones to bend (it needs a body mod with them) - /slappy bot is theirs into yours."); return; }
+        if(which != 2 && bottom && !DpsChain(who, out _) && !(DpsHand(which) && (dpsAnalNext || Fingered(who) == true))) { Say($"[Slappy & Grabby] {NameOf(who)}'s body has no shaft bones to bend - /slappy top is yours into theirs."); return; }
         string ident;
         if(who == testClone && testClone != 0) ident = string.Empty;
         else if(IsHumanizedPet(who)) ident = string.Empty;   // (a pet drawn as a person: nobody to ask - on your screen only)
@@ -332,6 +332,7 @@ public sealed partial class Plugin {
     private void DpsBegin(nint who, string ident, int which, bool bottom) {
         var what = bottom ? $"{NameOf(who)}'s into your {DpsNames[which]}" : $"yours into {NameOf(who)}'s {DpsNames[which]}";
         var me = Objects.LocalPlayer?.Address ?? 0;
+        var behind = lineUpAnal && (which == 2 || DpsHand(which));
         // (the mouth on one with no shaft: on their pussy)
         if(which == 2 && OralLickOf(bottom ? who : me)) what = bottom ? $"your mouth on {NameOf(who)}'s pussy" : $"{NameOf(who)}'s mouth on your pussy";
         // (a hand on a pussy: fingering)
@@ -350,7 +351,7 @@ public sealed partial class Plugin {
         if(myDps.Count >= 6) DpsStop(myDps[0], string.Empty);
         myDps.Add(new MyDps { Target = who, To = ident, Hole = which, Bottom = bottom, AskedAt = clock.Elapsed.TotalSeconds, Anal = lineUpAnal });
         lineUpAnal = false;
-        if(who == me) what = fingers ? $"you finger yourself with your {DpsNames[which]}" : $"your own in your {DpsNames[which]}";
+        if(who == me) what = behind ? $"you finger your own butthole with your {DpsNames[which]}" : fingers ? $"you finger yourself with your {DpsNames[which]}" : $"your own in your {DpsNames[which]}";
         Say(ident.Length == 0 ? $"[Slappy & Grabby] DPS: {what}{(who == testClone ? " (your copy)" : string.Empty)}. /slappy stop ends it."
             : $"[Slappy & Grabby] DPS: {what} - they're asked first, unless they ticked DPS for you. /slappy stop ends it.");
         if(config.DpsAutoOpen) dpsWindow.IsOpen = true;
@@ -524,8 +525,15 @@ public sealed partial class Plugin {
                         else continue;
                         if(d.Anal.Contains((to, hole, bottom))) analNow.Add((active[^1].Item1, active[^1].Item2, hole));
                         if(d.Said.Add($"{hole}{(bottom ? 'b' : 't')}")) {
+                            // (the mouth, a hand on the butthole)
+                            if(d.Anal.Contains((to, hole, bottom)) && hole == 2)
+                                Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} has their mouth on your butthole. /slappy stop ends it."
+                                    : $"[Slappy & Grabby] DPS: your mouth is on {NameOf(remote.Owner)}'s butthole. /slappy stop ends it.");
+                            else if(d.Anal.Contains((to, hole, bottom)) && DpsHand(hole))
+                                Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} is fingering your butthole with their {DpsNames[hole]}. /slappy stop ends it."
+                                    : $"[Slappy & Grabby] DPS: you're fingering {NameOf(remote.Owner)}'s butthole with your {DpsNames[hole]}. /slappy stop ends it.");
                             // (the mouth, and the shaft's side has none: on a pussy)
-                            if(hole == 2 && OralLickOf(bottom ? self.Address : remote.Owner))
+                            else if(hole == 2 && OralLickOf(bottom ? self.Address : remote.Owner))
                                 Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} has their mouth on your pussy. /slappy stop ends it."
                                     : $"[Slappy & Grabby] DPS: your mouth is on {NameOf(remote.Owner)}'s pussy. /slappy stop ends it.");
                             // (a hand on a pussy: fingering - you, or them)
@@ -603,8 +611,14 @@ public sealed partial class Plugin {
         ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
         ImGui.SameLine(0, 4);
         var spotName = DpsNames[Math.Clamp(dpsAskingHole, 0, DpsNames.Length - 1)];
+        // (the mouth, a hand on the butthole)
+        var askedBehind = remote.Dps.Anal.Contains((MyIdent(), dpsAskingHole, dpsAskingBottom));
+        if(askedBehind && dpsAskingHole == 2)
+            ImGui.TextUnformatted(dpsAskingBottom ? "wants their mouth on your butthole (DPS)." : "wants your mouth on their butthole (DPS).");
+        else if(askedBehind && DpsHand(dpsAskingHole))
+            ImGui.TextUnformatted(dpsAskingBottom ? $"wants to finger your butthole with their {spotName} (DPS)." : $"wants you to finger their butthole with your {spotName} (DPS).");
         // (the mouth, and the shaft's side has none: a pussy - yours if they want yours, theirs if they want theirs in)
-        if(dpsAskingHole == 2 && OralLickOf(dpsAskingBottom ? Objects.LocalPlayer?.Address ?? 0 : remote.Owner))
+        else if(dpsAskingHole == 2 && OralLickOf(dpsAskingBottom ? Objects.LocalPlayer?.Address ?? 0 : remote.Owner))
             ImGui.TextUnformatted(dpsAskingBottom ? "wants to go down on you (DPS)." : "wants your mouth on their pussy (DPS).");
         // (a hand on a pussy: fingering - you, or them)
         else if(DpsHand(dpsAskingHole) && FingeredInWords(dpsAskingBottom ? (SelfActor()?.Address ?? 0) : remote.Owner))
