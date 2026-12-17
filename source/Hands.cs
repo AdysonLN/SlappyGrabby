@@ -426,6 +426,17 @@ public sealed partial class Plugin {
             if(remote.Owner != 0 && (remote.Hands[0] is { Finger: true } || remote.Hands[1] is { Finger: true }) && ObjectAlive(remote.Owner)) FingerFollow(remote.Owner, remote.Hands);
     }
 
+    /// <summary>Where a fingering wrist is against the hips it's in (their frame), as set now - FingerFollow puts it back there.</summary>
+    private unsafe void FingerFollowNote(HandHold hold, Body body, hkaPose* pose, int side, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
+        var herPose = Pose(hold.Actor, out _);
+        if(herPose == null || !Read(pose, BoneIndex(body, pose, $"j_te_{SideName[side]}"), out var wrist, out var handTurn) || !Root(hold.Actor, out var hipsRootAt, out var hipsRootTurn, out var hipsRootScale) ||
+           !Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_kosi"), out var hipsModel, out var hipsModelTurn)) return;
+        var hipsBack = Quaternion.Inverse(Quaternion.Normalize(hipsRootTurn * hipsModelTurn));
+        var wristWorld = rootAt + Vector3.Transform(wrist * rootScale, rootTurn);
+        hold.FollowLocal = Vector3.Transform(wristWorld - (hipsRootAt + Vector3.Transform(hipsModel * hipsRootScale, hipsRootTurn)), hipsBack);
+        hold.FollowRel = Quaternion.Normalize(hipsBack * Quaternion.Normalize(rootTurn * handTurn));
+    }
+
     private unsafe void FingerFollow(nint actor, HandHold?[] set) {
         for(var side = 0; side < 2 && side < set.Length; side++) {
             if(set[side] is not { Finger: true, Releasing: false, Away: false } hold || hold.FollowFrame != renderFrame || hold.Weight < 0.99f) continue;
@@ -3422,6 +3433,10 @@ public sealed partial class Plugin {
                         if(bone == null) continue;
                         *bone = Blend(plain[k], *bone, w);
                     }
+                // (fingering: where the wrist is against her hips taken again - as set now, Customize+'s turns undone. Taken
+                // before that, putting the hand back on her hips later undid the undoing: the hand drawn a clavicle's
+                // stretch off - and past 30 cm left as it was, so it flicked between the two)
+                if(hold.Finger && hold.FollowFrame == renderFrame) FingerFollowNote(hold, body, pose, side, rootAt, rootTurn, rootScale);
             }
             if(hold.Releasing && hold.Weight <= 0) {
                 hands[side] = null;
