@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace GrabbySlappy;
@@ -145,6 +146,12 @@ public sealed partial class Plugin {
         return vertex >= 0;
     }
 
+    /// <summary>The hands' pace while the one they're on comes: a little quicker as it builds, slow after.</summary>
+    private float GrabTitsClimaxPace(nint on) {
+        var pace = SoloStrokeSpeed(on);
+        return pace > 1f ? 1f + (pace - 1f) * 0.55f : pace;
+    }
+
     private static int GrabTitsZone(int side) {
         for(var i = 0; i < ZoneDef.All.Length; i++)
             if(ZoneDef.All[i].Kind == ZoneKind.Breasts && SideOf(i) == side) return i;
@@ -163,7 +170,7 @@ public sealed partial class Plugin {
         }
         var now = clock.Elapsed.TotalSeconds;
         // (the motions' clock: on at the speed set - changed meanwhile, on from where it is, no jump)
-        if(grabTitsLast >= 0) grabTitsT += Math.Clamp(now - grabTitsLast, 0, 0.25) * Math.Clamp(config.GrabTitsSpeed, 0.25f, 3f);
+        if(grabTitsLast >= 0) grabTitsT += Math.Clamp(now - grabTitsLast, 0, 0.25) * Math.Clamp(config.GrabTitsSpeed, 0.25f, 3f) * GrabTitsClimaxPace(grabTitsOf);
         grabTitsLast = now;
         int zoneL = GrabTitsZone(0), zoneR = GrabTitsZone(1);
         if(zoneL < 0 || zoneR < 0 || !TargetFor(who, zoneL, out var targetL) || !TargetFor(who, zoneR, out var targetR)) return;
@@ -291,5 +298,80 @@ public sealed partial class Plugin {
                 return (new Vector3(0, 0.018f * lift, 0) + outward * 0.004f * MathF.Abs(lift), 0.7f);
             }
         }
+    }
+
+    // ---------------------------------------------------------------- everyone's: whose hands on whose, faces, moans, milk, coming
+
+    // (every Grab Tits going that this screen knows of - yours, your pairs': whose hands, on whose breasts - the UI's, read by the bone update)
+    private volatile (nint From, nint On)[] grabTitsNow = Array.Empty<(nint, nint)>();
+    private int grabTitsClimaxCount;      // (the heart pressed while your hands are on a pair's: counted, sent - they come)
+    private readonly List<(nint On, double At)> grabTitsComeDue = new();   // (one of yours here - a copy, an NPC: coming then)
+
+    /// <summary>Someone's hands on these breasts by Grab Tits now (yours, or a pair's).</summary>
+    internal bool GrabbedTitsNow(nint on) {
+        if(on == 0) return false;
+        foreach(var (_, o) in grabTitsNow) if(o == on) return true;
+        return false;
+    }
+
+    /// <summary>Sent with your hands: whose breasts yours are on by Grab Tits ("self": your own) - and the times you've
+    /// pressed the heart for them since.</summary>
+    private string GrabTitsState() {
+        if(grabTitsOf == 0 || SelfActor() is not { } me) return string.Empty;
+        var to = grabTitsOf == me.Address ? "self" : IdentOf(grabTitsOf);
+        return to.Length == 0 ? string.Empty : $",\"gt\":[\"{to}\",{grabTitsClimaxCount}]";
+    }
+
+    private void ReceiveGrabTits(RemotePlayer remote, System.Text.Json.JsonElement d) {
+        if(d.TryGetProperty("gt", out var g) && g.ValueKind == System.Text.Json.JsonValueKind.Array && g.GetArrayLength() == 2 &&
+           g[0].ValueKind == System.Text.Json.JsonValueKind.String && g[0].GetString() is { Length: > 0 and < 80 } to && g[1].TryGetInt32(out var count)) {
+            remote.GrabTitsTo = to;
+            // (the heart pressed for them since we last heard: the first heard isn't one)
+            if(remote.GrabTitsClimaxSeen >= 0 && count != remote.GrabTitsClimaxSeen) remote.GrabTitsClimaxNew = true;
+            remote.GrabTitsClimaxSeen = count;
+        } else { remote.GrabTitsTo = null; remote.GrabTitsClimaxSeen = -1; }
+    }
+
+    /// <summary>(Every frame, UI) who's at it: yours and your pairs' - and a pair's heart for you: you come.</summary>
+    private void UpdateGrabTitsEveryone() {
+        var me = SelfActor()?.Address ?? 0;
+        var list = new List<(nint, nint)>();
+        if(grabTitsOf != 0 && me != 0 && (grabTitsHad[0] || grabTitsHad[1])) list.Add((me, grabTitsOf));
+        if(config.Enabled && config.DpsOn)
+            foreach(var remote in remotes.Values) {
+                if(remote.Owner == 0 || remote.GrabTitsTo is not { } to) continue;
+                var on = to == "self" ? remote.Owner : byIdent.TryGetValue(to, out var found) ? found : 0;
+                if(on == 0 || DrawnLalafell(on)) continue;
+                list.Add((remote.Owner, on));
+                // (their heart pressed for you, their hands on yours: you come - built up to, as on your own)
+                if(remote.GrabTitsClimaxNew) {
+                    remote.GrabTitsClimaxNew = false;
+                    if(on == me && !SoloSeqOn) SoloSeqStart();
+                }
+            }
+        grabTitsNow = list.ToArray();
+        // (one of yours here coming: now's the time)
+        var now = clock.Elapsed.TotalSeconds;
+        for(var i = grabTitsComeDue.Count - 1; i >= 0; i--) {
+            if(now < grabTitsComeDue[i].At) continue;
+            var on = grabTitsComeDue[i].On;
+            grabTitsComeDue.RemoveAt(i);
+            if(!ObjectAlive(on)) continue;
+            if(FluidActor(on) && SettingsFor(on).LactateOnClimax) ActorMilkStart(on);
+        }
+    }
+
+    /// <summary>The heart pressed, your hands on someone else's breasts: they come - built up to, the hands quicker; milk
+    /// with it if they have it on. A pair: sent (their game brings it on). Yours here (your copy, an NPC): here.</summary>
+    internal bool GrabTitsClimax() {
+        var me = SelfActor()?.Address ?? 0;
+        var on = grabTitsOf;
+        if(on == 0 || on == me || DrawnLalafell(on) || SoloT(on) >= 0) return false;
+        if(RemoteFor(on) != null) { grabTitsClimaxCount++; return true; }
+        if(soloRuns.Count > 32) soloRuns.Clear();
+        var now = clock.Elapsed.TotalSeconds;
+        soloRuns[on] = new SoloRun { At = now };
+        grabTitsComeDue.Add((on, now + SoloBuild));
+        return true;
     }
 }

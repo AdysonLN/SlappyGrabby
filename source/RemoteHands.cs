@@ -142,6 +142,9 @@ public sealed partial class Plugin {
         public (bool On, float Strength)? Faces;                       // (their reactive faces - Faces.cs)
         public (bool On, int Voice, float Volume, float Rate)? Moan;    // (their moans - Moans.cs)
         public (bool On, float At, float Give)? Knot;        // (their shaft's knot - Knot.cs)
+        public string? GrabTitsTo;                           // (their hands on someone's breasts by Grab Tits: whose - "self" their own)
+        public int GrabTitsClimaxSeen = -1;
+        public bool GrabTitsClimaxNew;
         public int SquirtStarts = -1, MilkStarts = -1;       // (their squirting / milk started - counted: a new one, shown - FluidSync.cs)
         public bool MilkDripping, PussyDripping;             // (dripping on and on, as they say)
         public FluidLook? Fluids;                            // (their liquids' spots, thickness, aim, power)

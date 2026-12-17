@@ -1233,7 +1233,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("lineup", UpdateLineUp);
         Step("dps", UpdateDps);
         Step("oral", UpdateOral);
-        Step("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); });
+        Step("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); });
         Step("group", UpdateCumGroup);
         Step("collide", UpdateCollideBodies);
         Step("hole fit", UpdateHoleFits);

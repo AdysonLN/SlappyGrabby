@@ -83,6 +83,8 @@ public sealed partial class Plugin {
             }
         // (strokes this game wasn't told the DPS of - a pair on themselves: their face too; fingered: hers is the taking face)
         if(config.Enabled) foreach(var (from, _, _, finger) in handStrokesNow) Mood(from, !finger, false);
+        // (their breasts played with by Grab Tits: the taking face)
+        if(config.Enabled) foreach(var (_, on) in grabTitsNow) Mood(on, false, false);
         // (the test prop in one of your spots: your face as for a pair's)
         if(config.Enabled && DpsPropWorking() is >= 0 and <= 2 and var propSpot && SelfActor() is { } propOn) Mood(propOn.Address, false, propSpot == 2);
         // (taking it - from anyone - wins over giving it: that's the face)

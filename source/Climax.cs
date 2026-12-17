@@ -310,13 +310,14 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> climaxAsked = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
-    private string ClimaxSyncState() => FloodSyncState() + HoleDripState() + FluidSyncState() + (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
+    private string ClimaxSyncState() => FloodSyncState() + HoleDripState() + FluidSyncState() + GrabTitsState() + (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
         (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]") + (SelfLalafell ? string.Empty : CumAimState()) + CumGroupState() + SoloSeqState() + ReceiverState();
 
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         ReceiveFloodSync(remote, d);
         ReceiveHoleDrip(remote, d);
         ReceiveFluidSync(remote, d);
+        ReceiveGrabTits(remote, d);
         ReceiveCumAim(remote, d);
         ReceiveCumGroup(remote, d);
         ReceiveSoloSeq(remote, d);
@@ -388,7 +389,7 @@ public sealed partial class Plugin {
         var inDps = DpsSpeedGroup().Count > 0;
         // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
         // (fingering yourself: the heart too - its climax is your own, built up to)
-        var going = stroking || FingeringYourself() || SoloSeqOn || inDps || CumGroupCount > 0 || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
+        var going = stroking || FingeringYourself() || GrabbingTits || GrabbedTitsNow(SelfActor()?.Address ?? 0) || SoloSeqOn || inDps || CumGroupCount > 0 || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
         // (GPose with any fluid about: the heart out - its Clean up there for all of it)
         var gposeFluid = GposeFluid || GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
         // (an actor of yours controlled - Actor Controls: the heart out, its own)

@@ -158,6 +158,7 @@ public sealed partial class Plugin {
 
     /// <summary>A shaft between your breasts.</summary>
     private bool TakingTits(nint me) {
+        if(GrabbedTitsNow(me)) return true;   // (hands on them by Grab Tits: as a titjob)
         foreach(var (_, on, which, _) in dpsNow) if(on == me && which == DpsTits) return true;
         return false;
     }

@@ -331,6 +331,7 @@ public sealed partial class Plugin {
         if(!Client.IsGPosing && HeartGposeActor() is var controlled and not 0) { GposeActorClimax(controlled, SelfActor()?.Address ?? 0, now); return; }
         if(inDps) { if(!SequenceOn && !ClimaxOn && now >= groupClimaxReadyAt) { SequenceStart(); climaxSyncCount++; } }
         // (fingering or stroking yourself: built up to - SoloClimax.cs)
+        else if(GrabbingTits && GrabTitsClimax()) { }   // (your hands on someone's breasts: they come - GrabTits.cs)
         else if(SoloSeqOn || OnYourself()) SoloSeqStart();
         else if(!ClimaxOn) { ClimaxStart(); if(ClimaxOn) CountClimax(); }   // (the big heart: a climax for the stats)
     }

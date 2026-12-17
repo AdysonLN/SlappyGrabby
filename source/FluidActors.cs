@@ -61,6 +61,7 @@ public sealed partial class Plugin {
         var ok = config.Enabled && CumOn;
         var inOne = new HashSet<nint>();
         foreach(var (from, on, _, _) in dpsNow) { inOne.Add(from); inOne.Add(on); }
+        foreach(var (_, on) in grabTitsNow) inOne.Add(on);   // (Grab Tits on one: drips as in a titjob)
         foreach(var who in inOne) {
             if(!FluidActor(who)) continue;
             var s = SettingsFor(who);
