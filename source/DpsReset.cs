@@ -126,6 +126,7 @@ public sealed partial class Plugin {
             "PenisSoftOut", "PenisSoftUp", "BallPhysics", "BallsShrink", "BallDroop", "BallDroopMost", "BallLower", "CumShowTip", "PenisTip", "PenisTipSet", "PenisTipSetF",
             "DripTipAlong", "DripTipUp", "DripTipSide", "CumTipAlong", "CumTipUp", "CumTipSide", "CumTipPitch", "CumTipYaw",
             "CumTipAlongF", "CumTipUpF", "CumTipSideF", "CumTipPitchF", "CumTipYawF" },
+        [18] = new[] { "M:MilkDrips", "M:MilkDripsDps", "M:LactateOnClimax", "M:PussyDrips", "M:SquirtOnClimax", "M:MilkThickness", "M:SquirtThickness" },
         [11] = new[] { "PermaDangle", "DangleStyle", "DangleParts", "DangleStrength", "DangleNoLeft", "DangleNoRight" },
     };
 

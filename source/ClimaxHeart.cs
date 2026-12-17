@@ -230,7 +230,7 @@ public sealed partial class Plugin {
                     }
                 }
                 // (Cum, hovered - yours, alone: a second button out beside it - aimed: click it, then where it's to go)
-                if(b == 0) {   // (Aimed cum: yours - or the actor's you control; GPose: whoever you pose as)
+                if(b == 0 && !pussy) {   // (Aimed cum: yours - or the actor's you control; GPose: whoever you pose as. Squirting: none)
                     if(over || heartAimOver) heartAimKeep = now + 0.45;
                     heartAimOpen += ((now < heartAimKeep && ease > 0.8f ? 1f : 0f) - heartAimOpen) * (1f - MathF.Exp(-dt * 14f));
                     heartAimOver = false;

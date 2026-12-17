@@ -548,11 +548,6 @@ public sealed partial class Plugin {
             }
             if(DpsSection(14, "Climax###dpsclimax", plugin.ClimaxOn, isNew: true)) {
                 ImGui.Indent();
-                changed |= ImGui.Checkbox("Squirt when coming##squirtclimax", ref plugin.mainConfig.SquirtOnClimax);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("With a pussy: coming makes you squirt - a stream, or bursting round what's in it. Only on your screen.");
-                ImGui.SameLine();
-                changed |= ImGui.Checkbox("Lactate when coming##lactateclimax", ref plugin.mainConfig.LactateOnClimax);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Coming makes your breasts squirt milk. Only on your screen.");
                 changed |= ImGui.Checkbox("Enable Climax UI##climaxui", ref config.ClimaxUi);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("The heart button: cum, settings, clean up, push out - and the DPS speed on its wheel.");
                 ImGui.SameLine();
@@ -568,6 +563,38 @@ public sealed partial class Plugin {
                 if(ImGui.SliderInt("Climax UI Opacity##climaxui", ref heartOpacity, 10, 100, "%d%%")) { config.HeartOpacity = Math.Clamp(heartOpacity / 100f, 0.1f, 1f); changed = true; }
                 changed |= plugin.ResetIcon("HeartOpacity");
                 if(!config.ClimaxUi) ImGui.EndDisabled();
+                ImGui.Unindent();
+            }
+            if(DpsSection(18, "Liquids###dpsliquids", plugin.SquirtBusy || plugin.MilkBusy, isNew: true)) {
+                ImGui.Indent();
+                // (where the milk comes out - clicked on a nipple, the other mirrored)
+                if(ImGui.Button(plugin.fluidPicking == 2 ? "Picking... (Esc: cancel)##liqnipple" : "Pick nipple spot##liqnipple")) plugin.fluidPicking = plugin.fluidPicking == 2 ? 0 : 2;
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on one of your nipples - the other gets the same spot. Not picked: the breasts' tips.");
+                if(plugin.mainConfig.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##liqnipple")) { plugin.mainConfig.MilkSpotSet = false; changed = true; } }
+                ImGui.SetNextItemWidth(160 * Scale);
+                var milkThick = Math.Clamp(plugin.mainConfig.MilkThickness, 0.3f, 6f) * 100f;
+                if(ImGui.SliderFloat("Milk thickness##milkthick", ref milkThick, 30f, 600f, "%.0f%%")) { plugin.mainConfig.MilkThickness = Math.Clamp(milkThick / 100f, 0.3f, 6f); changed = true; }
+                changed |= plugin.ResetIconMine("MilkThickness");
+                changed |= ImGui.Checkbox("Dripping milk##milkdrips", ref plugin.mainConfig.MilkDrips);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your nipples drip milk while your breasts are round a shaft.");
+                changed |= ImGui.Checkbox("Dripping milk in DPS##milkdripsdps", ref plugin.mainConfig.MilkDripsDps);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Half a minute into any DPS using your mouth, anus, pussy or penis, your nipples start dripping milk - till it's over.");
+                changed |= ImGui.Checkbox("Breast milk squirt climax##lactateclimax", ref plugin.mainConfig.LactateOnClimax);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Coming makes your breasts squirt milk.");
+                // (where squirting and the drips come out - clicked on your pussy)
+                if(ImGui.Button(plugin.fluidPicking == 1 ? "Picking... (Esc: cancel)##liqpussy" : "Pick pussy liquid spot##liqpussy")) plugin.fluidPicking = plugin.fluidPicking == 1 ? 0 : 1;
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on yourself where it comes out. Not picked: the pussy's hole (Configure Holes).");
+                if(plugin.mainConfig.SquirtSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##liqpussy")) { plugin.mainConfig.SquirtSpotSet = false; changed = true; } }
+                ImGui.SetNextItemWidth(160 * Scale);
+                var pussyThick = Math.Clamp(plugin.mainConfig.SquirtThickness, 0.3f, 6f) * 100f;
+                if(ImGui.SliderFloat("Pussy liquid thickness##squirtthick", ref pussyThick, 30f, 600f, "%.0f%%")) { plugin.mainConfig.SquirtThickness = Math.Clamp(pussyThick / 100f, 0.3f, 6f); changed = true; }
+                changed |= plugin.ResetIconMine("SquirtThickness");
+                changed |= ImGui.Checkbox("Pussy drip##pussydrips", ref plugin.mainConfig.PussyDrips);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Fingered for half a minute, your pussy starts dripping - till the fingers are out.");
+                changed |= ImGui.Checkbox("Pussy squirt climax##squirtclimax", ref plugin.mainConfig.SquirtOnClimax);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("With a pussy: coming makes you squirt - a stream, or bursting round what's in it.");
+                ImGui.TextDisabled("Only on your screen for now.");
+                plugin.DrawFluidSpots();   // (the picked spots shown while this is open)
                 ImGui.Unindent();
             }
             if(DpsSection(12, "Cum###dpscum", plugin.DripTestBusy || plugin.ClimaxOn || takingLow || givingLow || givingHand || plugin.GivingIn(2) || titsBusy, isNew: true)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
@@ -595,7 +622,7 @@ public sealed partial class Plugin {
         // no bars - and each one's "in use" kept for the list)
         internal int dpsDetail = -1;
         internal static readonly string[] DpsSectionNames = { "Hands", "", "Impact sounds", "Jiggle", "Bulge", "Blowjob", "Anus", "Pussy", "Faces", "Moans", "Knot", "Dangling limbs", "Cum", "Penis", "Climax", "Licking" };
-        internal readonly bool[] dpsSectionLit = new bool[18];
+        internal readonly bool[] dpsSectionLit = new bool[20];
         internal bool dpsResetDone;   // (a dropdown's Reset clicked: saved like any change)
         internal static readonly Vector4 SoundLit = new(1f, 0.55f, 0.82f, 1f);
 
@@ -610,7 +637,7 @@ public sealed partial class Plugin {
         /// <summary>One of the DPS settings' sections: its bar (lit while in use) - or, the window showing one at a time,
         /// whether it's the one picked.</summary>
         internal bool DpsSection(int index, string label, bool lit, Vector4? litColour = null, bool isNew = false) {
-            if(index is >= 0 and < 18) dpsSectionLit[index] = lit;
+            if(index is >= 0 and < 20) dpsSectionLit[index] = lit;
             if(dpsDetail >= 0) return index == dpsDetail;
             var colour = litColour ?? new Vector4(0.75f, 0.25f, 0.55f, 0.85f);
             if(lit) {

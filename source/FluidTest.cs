@@ -44,6 +44,7 @@ public sealed partial class Plugin {
         public readonly FluidJet[] JetList;
         public double Start = -100, Until = -100, LastAt, NextDrop, DripUntil = -100, NextDrip;
         public bool Burst;   // (squirting with something in the pussy: bursting out round it in drops, no stream)
+        public bool Steady;  // (dripping on and on - a titjob, fingered a while: a drop every so often, not slowing)
         public float Strength;   // (eased: how hard it's coming now)
         public int Streams => Jets / Segments;
         public readonly int Segments = 4;
@@ -108,6 +109,26 @@ public sealed partial class Plugin {
         if(mainConfig.LactateOnClimax && !milkRun.Flowing(at - delay) && milkPendingAt < 0) milkPendingAt = at;
     }
 
+    private double pussyFingeredSince = -1, dpsMilkSince = -1;
+
+    /// <summary>Your mouth, anus or pussy in use - or your penis.</summary>
+    private bool InOwnDps(nint me) {
+        foreach(var (from, on, which, _) in dpsNow) if(from == me || (on == me && which is 0 or 1 or 2)) return true;
+        return false;
+    }
+
+    /// <summary>A shaft between your breasts.</summary>
+    private bool TakingTits(nint me) {
+        foreach(var (_, on, which, _) in dpsNow) if(on == me && which == DpsTits) return true;
+        return false;
+    }
+
+    /// <summary>Fingers in your pussy - anyone's, yours.</summary>
+    private bool PussyFingered(nint me) {
+        foreach(var (from, on, which, _) in dpsNow) if(from == me && DpsHand(which) && HandFingers(from, on, which) && !DpsAnal(from, on, which)) return true;
+        return false;
+    }
+
     /// <summary>A pussy to squirt from: a female body (or fingered as set), not a Lalafell.</summary>
     internal bool MeHasPussy => SelfActor() is { } me && FingeredInWords(me.Address);
 
@@ -117,13 +138,27 @@ public sealed partial class Plugin {
             var t = clock.Elapsed.TotalSeconds;
             if(squirtPendingAt >= 0 && t >= squirtPendingAt) { squirtPendingAt = -1; SquirtStart(); }
             if(milkPendingAt >= 0 && t >= milkPendingAt) { milkPendingAt = -1; MilkStart(); }
+            // (dripping on and on: milk while your breasts are round a shaft; your pussy once fingered half a minute)
+            var me = SelfActor()?.Address ?? 0;
+            var ok = me != 0 && config.Enabled && CumOn && !SelfLalafell;
+            var titjob = ok && mainConfig.MilkDrips && TakingTits(me);
+            var inDps = ok && mainConfig.MilkDripsDps && InOwnDps(me);
+            if(!inDps) dpsMilkSince = -1;
+            else if(dpsMilkSince < 0) dpsMilkSince = t;
+            milkRun.Steady = titjob || (inDps && t - dpsMilkSince >= 30);
+            if(milkRun.Steady) milkRun.DripUntil = Math.Max(milkRun.DripUntil, t + 0.5);
+            var fingered = ok && mainConfig.PussyDrips && MeHasPussy && PussyFingered(me);
+            if(!fingered) pussyFingeredSince = -1;
+            else if(pussyFingeredSince < 0) pussyFingeredSince = t;
+            squirtRun.Steady = fingered && t - pussyFingeredSince >= 30;
+            if(squirtRun.Steady && (mainConfig.SquirtSpotSet || MyHole(0) is { Set: true })) squirtRun.DripUntil = Math.Max(squirtRun.DripUntil, t + 0.5);
         }
         ApplyFluid(squirtRun, squirtLoop);
         ApplyFluid(milkRun, milkLoop);
         // (the spots follow your skin as it's really drawn - Customize+ and all - only for whoever's measured each frame:
         // you, while they're in use or shown. Not measured, the last measure was used - from another pose: off the spot)
         var now = clock.Elapsed.TotalSeconds;
-        var using_ = fluidPicking != 0 || dpsDevWindow.IsOpen || squirtRun.Busy(now) || milkRun.Busy(now);
+        var using_ = fluidPicking != 0 || dpsDevWindow.IsOpen || renderFrame - fluidSpotsShownFrame < 10 || squirtRun.Busy(now) || milkRun.Busy(now);
         if(using_ && (mainConfig.SquirtSpotSet || mainConfig.MilkSpotSet) && SelfActor() is { } self) {
             RecordPre(self.Address);
             if(Array.IndexOf(deltaActors, self.Address) < 0) deltaActors = [.. deltaActors, self.Address];
@@ -211,6 +246,7 @@ public sealed partial class Plugin {
         WantLeashActor(who, run.Slot, LookKey(run.Type, "silver", colour));
         if(!Root(who, out var standFrom, out _, out var bodyScale)) return;
         var size = Math.Clamp(MathF.Max(bodyScale.Y, 0.3f), 0.3f, 3f);
+        var thick = run.Type == SquirtType ? Math.Clamp(mainConfig.SquirtThickness, 0.3f, 6f) : Math.Clamp(mainConfig.MilkThickness, 0.3f, 6f);   // (the slider: how thick)
         var gravity = new Vector3(0, -9.8f, 0);
         var at = new Vector3[sources];
         var dir = new Vector3[sources];
@@ -254,7 +290,7 @@ public sealed partial class Plugin {
                 var spread = run.Type == SquirtType ? (j == 0 ? 0.015f : 0.06f) : 0.12f;
                 jet.Aim = new Vector3((float)fluidRandom.NextDouble() - 0.5f, (float)fluidRandom.NextDouble() - 0.5f, (float)fluidRandom.NextDouble() - 0.5f) * 2f * spread;
                 jet.Speed = (run.Type == SquirtType ? 2.6f : 1.25f) * power * (0.92f + 0.16f * (float)fluidRandom.NextDouble()) * (j == 0 ? 1f : 0.85f);
-                jet.Width = (run.Type == SquirtType ? (j == 0 ? 1.6f : 1.0f) : 1.15f) * size * (0.9f + 0.2f * (float)fluidRandom.NextDouble());
+                jet.Width = (run.Type == SquirtType ? (j == 0 ? 1.6f : 1.0f) : 1.15f) * size * thick * (0.9f + 0.2f * (float)fluidRandom.NextDouble());
             } else if(!want && on) jet.Stop = now;
         }
 
@@ -276,7 +312,7 @@ public sealed partial class Plugin {
                 d.On = true; d.Down = false; d.Since = now; d.HangUntil = 0; d.Source = s;
                 d.At = at[s];
                 d.Speed = SafeNormal(aim + jitter, aim) * speed;
-                d.Size = (run.Type == SquirtType ? 0.8f + 0.6f * (float)fluidRandom.NextDouble() : 0.7f + 0.5f * (float)fluidRandom.NextDouble()) * size;
+                d.Size = (run.Type == SquirtType ? 0.8f + 0.6f * (float)fluidRandom.NextDouble() : 0.7f + 0.5f * (float)fluidRandom.NextDouble()) * size * thick;
                 d.Floor = run.Floor[s];
             }
         }
@@ -292,13 +328,13 @@ public sealed partial class Plugin {
                 d.On = true; d.Down = false; d.Since = now; d.HangUntil = 0; d.Source = 0;
                 d.At = at[0];
                 d.Speed = way * (0.8f + 1.6f * (float)fluidRandom.NextDouble()) * power * (0.5f + 0.5f * run.Strength);
-                d.Size = (0.6f + 0.7f * (float)fluidRandom.NextDouble()) * size;
+                d.Size = (0.6f + 0.7f * (float)fluidRandom.NextDouble()) * size * thick;
                 d.Floor = run.Floor[0];
             }
         }
         // (after: it drips - from the opening / each nipple, a drop at a time hanging there, growing, then falling)
         if(!run.Flowing(now) && now < run.DripUntil && now >= run.NextDrip) {
-            var left = (float)((run.DripUntil - now) / (run.Type == SquirtType ? 5.0 : 7.0));
+            var left = run.Steady ? 0.6f : (float)((run.DripUntil - now) / (run.Type == SquirtType ? 5.0 : 7.0));
             run.NextDrip = now + (0.35 + fluidRandom.NextDouble() * 0.7) / Math.Max(left, 0.25f) / sources;
             var free = Array.FindIndex(run.DropList, d => !d.On);
             if(free >= 0) {
@@ -308,7 +344,7 @@ public sealed partial class Plugin {
                 d.HangUntil = now + 0.45 + fluidRandom.NextDouble() * 0.6;
                 d.At = at[d.Source];
                 d.Speed = Vector3.Zero;
-                d.Size = (run.Type == SquirtType ? 1.0f : 1.2f) * (0.7f + 0.5f * (float)fluidRandom.NextDouble()) * size;
+                d.Size = (run.Type == SquirtType ? 1.0f : 1.2f) * (0.7f + 0.5f * (float)fluidRandom.NextDouble()) * size * thick;
                 d.Floor = run.Floor[d.Source];
             }
         }

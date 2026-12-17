@@ -109,7 +109,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The DPS dev window open) the picked spots shown: a cyan dot each.</summary>
+    private volatile int fluidSpotsShownFrame = -100;
+
     internal void DrawFluidSpots() {
+        fluidSpotsShownFrame = renderFrame;
         if(SelfActor() is not { } self) return;
         var draw = ImGui.GetForegroundDrawList();
         void Dot(Vector3 at) {
