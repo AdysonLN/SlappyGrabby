@@ -509,7 +509,7 @@ public sealed partial class Plugin {
                     if(over >= 0 && ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) ImGui.SetTooltip(over == 0 ? "Left hand" : "Right hand");
                     continue;
                 }
-                var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
+                var lit = (bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);
                 var spot = Array.Find(CompactSpots, s => s.Which == which);
                 if(names ? TextTile($"{key}{which}", DpsShortSpots[which], w, round, lit, wordLit) : RoundTile($"dps{key}{which}", null, spot.Letter, round, lit, Amber, AmberLit))
                     DpsSpotClicked(which, bottom);
@@ -601,7 +601,7 @@ public sealed partial class Plugin {
 
         /// <summary>A spot's tile clicked: the mouth and hands ask which part first - the rest start at once.</summary>
         private void DpsSpotClicked(int which, bool bottom) {
-            if(which != 2 && !DpsHand(which)) { plugin.DpsCommand(which, bottom); return; }
+            if(which != 2 && !DpsHand(which) && which != DpsTits) { plugin.DpsCommand(which, bottom); return; }
             partPickWhich = which;
             partPickBottom = bottom;
             partPickOpen = true;
@@ -612,6 +612,16 @@ public sealed partial class Plugin {
             if(partPickOpen) { ImGui.OpenPopup("##dpspart"); partPickOpen = false; }
             if(!ImGui.BeginPopup("##dpspart")) return;
             var which = partPickWhich;
+            // (the breasts: your hands on them - or a titjob)
+            if(which == DpsTits) {
+                ImGui.TextDisabled("Tits");
+                var titjob = partPickBottom ? plugin.ReceivingIn(DpsTits) : plugin.GivingIn(DpsTits);
+                if(ImGui.Selectable("Grab Tits##titsgrab", plugin.GrabbingTits)) { plugin.ToggleGrabTits(); ImGui.CloseCurrentPopup(); }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(plugin.GrabbingTits ? "Let go." : "Both your hands on your target's breasts - nobody targeted: your own -\nsqueezing, rolling, pulling and lifting them.");
+                if(ImGui.Selectable("Titjob##titsjob", titjob)) { plugin.DpsCommand(DpsTits, partPickBottom); ImGui.CloseCurrentPopup(); }
+                ImGui.EndPopup();
+                return;
+            }
             var going = plugin.DpsAnalGoing(which, partPickBottom);
             var front = plugin.DpsFrontWord(which, partPickBottom);
             ImGui.TextDisabled(which == 2 ? "Mouth on" : DpsHand(which) ? (which == DpsLeftHand ? "Left hand on" : "Right hand on") : DpsNames[which]);

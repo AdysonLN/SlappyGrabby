@@ -1,0 +1,147 @@
+using System;
+using System.Numerics;
+
+namespace GrabbySlappy;
+
+// Grab Tits (the DPS row's Tits: Grab Tits / Titjob): both your hands on a pair of breasts - your target's (a pair, your
+// test copy, an NPC), or your own with nobody targeted - playing with them: squeezing, rolling them round, pulling them
+// out, lifting and letting them bounce, round and round, each eased into the next. Grabs like any other: the pulls go to
+// your pairs with your hands, and theirs need Touch on for you, as any grab does.
+public sealed partial class Plugin {
+    private nint grabTitsOf;          // whose breasts (0: not grabbing)
+    private double grabTitsAt;        // (when it started - the motions' clock)
+    private bool grabTitsPlaced;      // (both hands have been on them - one gone since: over)
+
+    internal bool GrabbingTits => grabTitsOf != 0;
+
+    /// <summary>Grab Tits pressed: your target's (yours, nobody targeted) - pressed again: let go.</summary>
+    internal void ToggleGrabTits() {
+        if(grabTitsOf != 0) { StopGrabTits("let go."); return; }
+        if(Objects.LocalPlayer is not { } self || SelfActor() is not { } me) return;
+        if(!config.Enabled || !config.UseHands || SelfLalafell || NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] not now."); return; }
+        if(!config.DpsOn) { config.DpsOn = true; Save(); }   // (used: on)
+        var target = Targets.Target?.Address ?? 0;
+        var who = target == 0 || target == self.Address || target == me.Address ? me.Address : target;
+        if(who != me.Address) {
+            Dalamud.Game.ClientState.Objects.Types.IGameObject? obj = null;
+            foreach(var o in Objects) if(o.Address == who) { obj = o; break; }
+            if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) { Say("[Slappy & Grabby] target someone first - or nobody, for your own."); return; }
+            if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && !IsPair(who) && !LocalOne(who) && !StrangersTest) { Say("[Slappy & Grabby] only your pairs (and your test copy)."); return; }
+        }
+        if(DrawnLalafell(who)) return;
+        // (your own, between them for a titjob: that first)
+        if(who == me.Address && Array.Exists(dpsNow, d => d.Which == DpsTits && d.On == who)) { Say("[Slappy & Grabby] your breasts are busy with a titjob."); return; }
+        if(GrabTitsZone(0) < 0 || !TargetFor(who, GrabTitsZone(0), out _) || !TargetFor(who, GrabTitsZone(1), out _)) {
+            Say($"[Slappy & Grabby] {(who == me.Address ? "your" : NameOf(who) + "'s")} breasts can't be found (their body needs breast bones).");
+            return;
+        }
+        grabTitsOf = who;
+        grabTitsAt = clock.Elapsed.TotalSeconds;
+        grabTitsPlaced = false;
+        if(LoggingOn) Log.Warning($"[grab tits] on {NameOf(who)}");
+    }
+
+    private void StopGrabTits(string? why = null) {
+        foreach(var hold in hands) if(hold is { Fondle: true, Releasing: false }) { hold.Releasing = true; LetPartGo(hold); }
+        if(grabTitsOf != 0 && why != null && LoggingOn) Log.Warning($"[grab tits] {why}");
+        grabTitsOf = 0;
+        grabTitsPlaced = false;
+    }
+
+    private static int GrabTitsZone(int side) {
+        for(var i = 0; i < ZoneDef.All.Length; i++)
+            if(ZoneDef.All[i].Kind == ZoneKind.Breasts && SideOf(i) == side) return i;
+        return -1;
+    }
+
+    /// <summary>(Every frame, UI) the hands on them, and what they're doing now.</summary>
+    private void UpdateGrabTits() {
+        if(grabTitsOf == 0) return;
+        var me = SelfActor()?.Address ?? 0;
+        var who = grabTitsOf;
+        if(me == 0 || !config.Enabled || !config.UseHands || !config.DpsOn || SelfLalafell || Client.IsGPosing || !ObjectAlive(who) || DrawnLalafell(who) ||
+           (who == me && Array.Exists(dpsNow, d => d.Which == DpsTits && d.On == me))) {
+            StopGrabTits("over.");
+            return;
+        }
+        var own = who == me;
+        var now = clock.Elapsed.TotalSeconds;
+        var placed = 0;
+        for(var breast = 0; breast < 2; breast++) {
+            var zone = GrabTitsZone(breast);
+            if(zone < 0 || !TargetFor(who, zone, out var t)) continue;
+            // (your own: the left hand on the left one; someone facing you: their left one is on your right)
+            var side = own ? breast : 1 - breast;
+            var hold = hands[side];
+            if(hold is not { Fondle: true, Releasing: false }) {
+                // (a hand taken off them since - by the mouse, let go of everything: over)
+                if(grabTitsPlaced) { StopGrabTits("a hand was taken off."); return; }
+                // (busy with a titjob, a leash, in a hand DPS: waited for; a plain grab: let go of, for this)
+                if(hold is { Releasing: false } && (hold.Titjob || hold.Leash || hold.Finger || hold.Stroking || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand)) continue;
+                if(hold is { Releasing: false } busy) LetPartGo(busy);
+                var outward = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
+                if(!own && !HandReaches(me, side, t.Centre + outward * 0.03f, out _, out _)) {
+                    if(now - grabTitsAt > 0.5) { Say($"[Slappy & Grabby] {NameOf(who)}'s breasts are out of reach."); StopGrabTits("out of reach."); }
+                    return;
+                }
+                hands[side] = hold = new HandHold {
+                    Side = side, Actor = who, Zone = zone, SurfaceWorld = t.Centre, Fondle = true, OwnBody = own,
+                    OutwardWorld = outward, HasTarget = true,
+                    UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
+                    Weight = hold?.Weight ?? 0, Size = t.Size,
+                };
+                StartGrip(hold, t.Centre);
+            }
+            placed++;
+            if(hold.Away) continue;
+            // what the hand does to it now (model space: X the body's left, Y up, Z out the front)
+            var (pull, squeeze) = GrabTitsMotion(now - grabTitsAt, breast);
+            var spring = SpringFor(BodyFor(who), zone);
+            spring.Held = true;
+            // (a grab gives a breast only about 0.43 of the pull asked: asked for more, so it really moves)
+            var (offset, turn) = GrabRules.GrabTargets(spring.Zone, pull * 2.3f, t.Outward, t.SpinAxis, t.Size, Strength * MathF.Max(config.PullLimit, 3f), t.Lever);
+            spring.OffsetTarget = offset;
+            spring.TurnTarget = turn;
+            spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze * squeeze;
+        }
+        if(placed == 2) grabTitsPlaced = true;
+    }
+
+    // (each motion this long, eased into the next over the last part of it)
+    private const double GrabTitsMotionFor = 3.2, GrabTitsBlend = 0.7;
+
+    /// <summary>The pull on one breast (m, model space) and how hard it's squeezed (1: a grab's) this far in - the
+    /// motions in turn: squeezing, rolling round, pulled out, lifted and let bounce.</summary>
+    private static (Vector3 Pull, float Squeeze) GrabTitsMotion(double t, int breast) {
+        var index = (int)(t / GrabTitsMotionFor);
+        var into = t - index * GrabTitsMotionFor;
+        var now = GrabTitsOne(index % 4, into, breast);
+        if(into < GrabTitsMotionFor - GrabTitsBlend) return now;
+        var next = GrabTitsOne((index + 1) % 4, into - GrabTitsMotionFor, breast);
+        var k = SmoothStep((float)((into - (GrabTitsMotionFor - GrabTitsBlend)) / GrabTitsBlend));
+        return (Vector3.Lerp(now.Pull, next.Pull, k), now.Squeeze + (next.Squeeze - now.Squeeze) * k);
+    }
+
+    private static (Vector3 Pull, float Squeeze) GrabTitsOne(int motion, double t, int breast) {
+        var mirror = breast == 0 ? 1f : -1f;   // (toward the other one: the left one's +X is outward)
+        var tau = 2 * Math.PI;
+        switch(motion) {
+            case 0: {   // squeezing: kneaded in pulses, pressed in a little and together
+                var pulse = 0.5f + 0.5f * (float)Math.Sin(t * tau * 1.3);
+                return (new Vector3(-mirror * 0.008f * pulse, 0, -0.006f * pulse), 0.8f + 1.1f * pulse);
+            }
+            case 1: {   // rolled round: each in circles, the two opposite ways
+                var a = t * tau * 0.9;
+                return (new Vector3(mirror * 0.016f * (float)Math.Cos(a), 0.016f * (float)Math.Sin(a), 0.003f), 1.0f);
+            }
+            case 2: {   // pulled out and let back, in turn
+                var pull = 0.5f - 0.5f * (float)Math.Cos(t * tau * 0.75 + (breast == 0 ? 0 : Math.PI));
+                return (new Vector3(mirror * 0.006f * pull, -0.004f * pull, 0.03f * pull), 0.9f + 0.4f * pull);
+            }
+            default: {   // lifted and let bounce
+                var lift = (float)Math.Sin(t * tau * 1.4);
+                return (new Vector3(0, 0.018f * lift, 0.004f * MathF.Abs(lift)), 0.7f);
+            }
+        }
+    }
+}

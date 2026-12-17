@@ -39,6 +39,7 @@ public sealed partial class Plugin {
         public bool Releasing;
         public bool Test;                   // held from the Tuning window, not the mouse
         public bool Titjob;                 // on your own breast for a titjob (Tits.cs): only that ending lets go of it
+        public bool Fondle;                 // on a pair of breasts for Grab Tits (GrabTits.cs): only that ending lets go of it
         public readonly float[] CurlGoal = { float.NaN, float.NaN, float.NaN, float.NaN, float.NaN };   // (where each finger was last worked out to touch)
         public readonly float[] Curl = new float[5];   // (the four fingers, then the thumb)   // each finger's smoothed curl (0 = the example pose, 1 = wrapped in)
         public int ChainIndex = -1;         // penis: the chain the hand is on
@@ -543,7 +544,7 @@ public sealed partial class Plugin {
     private void ReleaseHands(bool tests = false, bool locked = false) {
         if(handLock && !locked) return;
         foreach(var hold in hands)
-            if(hold != null && (tests || !hold.Test) && (locked || !hold.Titjob)) {
+            if(hold != null && (tests || !hold.Test) && (locked || (!hold.Titjob && !hold.Fondle))) {
                 // (holding someone's hand: only the hold hands key / its window / let go of everything lets go of that)
                 if(!locked && SelfActor() is { } me && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && hold.Actor != me.Address) continue;
                 hold.Releasing = true;
