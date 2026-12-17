@@ -1708,6 +1708,59 @@ public sealed partial class Plugin {
         a.Translation.X == b.Translation.X && a.Translation.Y == b.Translation.Y && a.Translation.Z == b.Translation.Z &&
         a.Rotation.X == b.Rotation.X && a.Rotation.Y == b.Rotation.Y && a.Rotation.Z == b.Rotation.Z && a.Rotation.W == b.Rotation.W;
 
+    /// <summary>How much the head's kept on the one targeted (0 to 1, eased): targeting someone, not in a kiss or a mouth's
+    /// DPS (those have the head themselves).</summary>
+    private unsafe float HeadLookWeight(nint actor, float dt) {
+        var chara = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
+        var on = (ulong)chara->TargetId is not (0 or 0xE0000000UL) && !kissWeight.ContainsKey(actor);
+        if(on) foreach(var key in oralRuns.Keys) if(key.From == actor || key.On == actor) { on = false; break; }
+        var look = twistLook.TryGetValue(actor, out var was) ? was : 0f;
+        look = Math.Clamp(look + (on ? 1f : -1f) * Math.Clamp(dt, 0f, 0.1f) * 4f, 0f, 1f);
+        if(twistLook.Count > 64) twistLook.Clear();
+        if(look > 0f) twistLook[actor] = look; else twistLook.Remove(actor);
+        return SmoothStep(look);
+    }
+
+    /// <summary>The body turned, leant, bent or crouched to a reach carries the head with it - off the one the game has it
+    /// looking at. Given back by the neck and the head (half each, at most 80°): the head as the game had it, on them.</summary>
+    private unsafe void KeepHeadOnTarget(nint actor, Body body, hkaPose* pose, Quaternion was, float weight, HashSet<int> touched) {
+        var neck = BoneIndex(body, pose, "j_kubi");
+        var head = BoneIndex(body, pose, "j_kao");
+        if(neck < 0 || head < 0 || !Read(pose, head, out _, out var now) || !Read(pose, neck, out var neckAt, out _)) return;
+        var back = Quaternion.Normalize(was * Quaternion.Inverse(now));
+        if(back.W < 0) back = new Quaternion(-back.X, -back.Y, -back.Z, -back.W);   // (the short way round)
+        var angle = 2f * MathF.Acos(Math.Clamp(back.W, -1f, 1f));
+        if(!float.IsFinite(angle) || angle < 0.003f) return;
+        const float most = 80f * MathF.PI / 180f;
+        if(angle > most) back = Quaternion.Slerp(Quaternion.Identity, back, most / angle);
+        back = Quaternion.Slerp(Quaternion.Identity, back, Math.Clamp(weight, 0f, 1f));
+        var want = Quaternion.Normalize(back * now);
+        var tree = Subtree(body, pose, neck);
+        var bases = new Dictionary<int, hkQsTransformf>(tree.Length);
+        foreach(var index in tree) {
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null) return;
+            bases[index] = *bone;
+        }
+        var share = Quaternion.Slerp(Quaternion.Identity, back, 0.5f);
+        if(float.IsFinite(share.W)) RotateSubtree(body, pose, neck, neckAt, share, touched);
+        if(Read(pose, head, out var headAt, out var headNow)) {
+            var rest = Quaternion.Normalize(want * Quaternion.Inverse(headNow));
+            if(float.IsFinite(rest.W)) RotateSubtree(body, pose, head, headAt, rest, touched);
+        }
+        // (the face's, hair's, ears' skeletons hung on the head: with it)
+        MoveHungSkeletons(actor, pose, bases);
+        // (the legs' and the turn's record of these bones kept true to what's drawn)
+        foreach(var index in tree) {
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null) continue;
+            if(body.Last.TryGetValue(index, out var last) && last.Valid && SameBone(last.Result, bases[index]))
+                body.Last[index] = new Written { Valid = true, Base = last.Base, Result = *bone };
+            if(twistWritten.TryGetValue(actor, out var turned) && turned.TryGetValue(index, out var mine) && SameBone(mine.Result, bases[index]))
+                turned[index] = (mine.Base, *bone);
+        }
+    }
+
     /// <summary>Someone's back turned toward what their hands hold when it's off to one side or behind them - so
     /// grabbing someone and turning round, the body twists to keep them, not just the arm. Done after the legs (a crouch),
     /// before the arms are posed. True: turned some.</summary>
@@ -1761,21 +1814,6 @@ public sealed partial class Plugin {
             if(joint < 0 || !Read(pose, joint, out var pivot, out _)) continue;
             var turn = Quaternion.CreateFromAxisAngle(up, now * TwistShare[j]);
             if(float.IsFinite(turn.W)) RotateSubtree(body, pose, joint, pivot, turn, twistTouched);
-        }
-        // (someone targeted: the game has the head turned to them already - the back's turn on top of that took it past
-        // them, looking off to the side. The neck gives the turn back then, eased: the head stays on the one targeted)
-        {
-            var chara = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
-            var targeting = (ulong)chara->TargetId is not (0 or 0xE0000000UL);
-            var look = twistLook.TryGetValue(actor, out var lookWas) ? lookWas : 0f;
-            look = Math.Clamp(look + (targeting ? 1f : -1f) * Math.Clamp(dt, 0f, 0.1f) * 4f, 0f, 1f);
-            if(twistLook.Count > 64) twistLook.Clear();
-            if(look > 0f) twistLook[actor] = look; else twistLook.Remove(actor);
-            var neck = BoneIndex(body, pose, "j_kubi");
-            if(look > 0f && neck >= 0 && Read(pose, neck, out var neckAt, out _)) {
-                var back = Quaternion.CreateFromAxisAngle(up, -now * SmoothStep(look));
-                if(float.IsFinite(back.W)) RotateSubtree(body, pose, neck, neckAt, back, twistTouched);
-            }
         }
         // (the face's, hair's, ears' skeletons hung on the head moved with it - else the head stayed facing ahead)
         MoveHungSkeletons(actor, pose, bases);
@@ -2411,6 +2449,10 @@ public sealed partial class Plugin {
             }
         }
         // (a grab too low or too far for the arms: the legs first - stepped in, crouched, down on the knees, as for a kiss: KissLegs.cs)
+        // (someone targeted: the game has the head on them - noted before the body's turned, leant or bent to the reach)
+        var headLook = legs ? HeadLookWeight(actor, dt) : 0f;
+        var headWas = Quaternion.Identity;
+        if(headLook > 0f && !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out headWas)) headLook = 0f;
         if(legs) HandsLegs(actor, body, pose, hands, rootAt, rootTurn, rootScale);
         // (what a hand blends in from / out to: the arm as the body now has it - crouched, bowed. From the arm as it was
         // before the legs moved the body, a hand reaching from a crouch - or let go in one - jumped half a metre: to where
@@ -2418,6 +2460,7 @@ public sealed partial class Plugin {
         var twisted = legs && HandsTwist(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local);
         // (fingering out of the arm's reach - no legs for a hand DPS: bent forward at the lower back to it)
         var bent = FingerReachBend(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, touched);
+        if(headLook > 0f) KeepHeadOnTarget(actor, body, pose, headWas, headLook, touched);
         var blendFrom = starts;
         if(legs || twisted || bent) {
             blendFrom = new Dictionary<int, hkQsTransformf>(starts.Count);
