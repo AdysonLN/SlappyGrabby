@@ -65,6 +65,36 @@ public sealed partial class Plugin {
         grabTitsPlaced = false;
     }
 
+    /// <summary>The front of one breast on the skin (0 the left): its middle, the furthest forward - where a hand cups it.</summary>
+    private unsafe bool GrabTitsFrontVertex(nint actor, int breast, out SkinCloud? cloud, out int vertex) {
+        vertex = -1;
+        RequestSkin(actor);
+        if(!skins.TryGetValue(actor, out cloud) || !cloud.Done || !SkinNow(actor, cloud, titsSkin, ZoneKind.Breasts, which: titsSkinVerts) || titsSkin.Count != titsSkinVerts.Count) return false;
+        var pose = Pose(actor, out _);
+        if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return false;
+        var body = HandBody(actor);
+        if(!Read(pose, BoneIndex(body, pose, "j_mune_l"), out var l, out _) || !Read(pose, BoneIndex(body, pose, "j_mune_r"), out var r, out _)) return false;
+        var outward = SafeNormal((breast == 0 ? l : r) - (breast == 0 ? r : l), breast == 0 ? Vector3.UnitX : -Vector3.UnitX);
+        var middle = (l + r) * 0.5f;
+        // (its own skin: the points on its side of the middle line - their middle, left / right and up / down)
+        var sum = Vector3.Zero;
+        var count = 0;
+        foreach(var p in titsSkin) if(Vector3.Dot(p.Model - middle, outward) > 0.02f) { sum += p.Model; count++; }
+        if(count < 10) return false;
+        var centre = sum / count;
+        var best = float.MinValue;
+        SkinVertex? pick = null;
+        for(var i = 0; i < titsSkin.Count; i++) {
+            var d = titsSkin[i].Model - centre;
+            if(Vector3.Dot(titsSkin[i].Model - middle, outward) <= 0.02f) continue;
+            // (as far forward as it goes - kept near its middle, side to side and up and down)
+            var score = d.Z - 0.6f * MathF.Abs(Vector3.Dot(d, outward)) - 0.6f * MathF.Abs(d.Y);
+            if(score > best) { best = score; pick = titsSkinVerts[i]; }
+        }
+        if(pick != null) vertex = cloud.Vertices.IndexOf(pick);
+        return vertex >= 0;
+    }
+
     private static int GrabTitsZone(int side) {
         for(var i = 0; i < ZoneDef.All.Length; i++)
             if(ZoneDef.All[i].Kind == ZoneKind.Breasts && SideOf(i) == side) return i;
@@ -101,12 +131,16 @@ public sealed partial class Plugin {
                     if(now - grabTitsAt > 0.5) { Say($"[Slappy & Grabby] {NameOf(who)}'s breasts are out of reach."); StopGrabTits("out of reach."); }
                     return;
                 }
+                // (the skin point it lands on: the front of that breast, as a click there would - none yet: a moment more)
+                var found = GrabTitsFrontVertex(who, breast, out var cloud, out var vertex);
+                if(!found && now - grabTitsAt < 3) continue;
                 hands[side] = hold = new HandHold {
                     Side = side, Actor = who, Zone = zone, SurfaceWorld = t.Centre, Fondle = true, OwnBody = own,
                     OutwardWorld = outward, HasTarget = true,
                     UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
                     Weight = hold?.Weight ?? 0, Size = t.Size,
                 };
+                if(found) { hold.ClickedVertex = vertex; hold.ClickedCloud = cloud; }
                 StartGrip(hold, t.Centre);
             }
             placed++;
