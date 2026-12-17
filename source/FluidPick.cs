@@ -56,8 +56,9 @@ public sealed partial class Plugin {
         var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
         var pressed = down && !fluidPickMouseWas;
         fluidPickMouseWas = down;
-        if(SelfActor() is not { } self || KeyDown(VirtualKey.ESCAPE) || SelfLalafell) { fluidPicking = 0; return false; }
-        var me = self.Address;
+        var me = FluidPickWho();
+        if(me == 0 || KeyDown(VirtualKey.ESCAPE) || DrawnLalafell(me)) { fluidPicking = 0; return false; }
+        var set = EditingSettings;   // (yours - or the actor's being edited)
         var draw = ImGui.GetForegroundDrawList();
         var mouse = ImGui.GetMousePos();
         var hint = fluidPicking == 1 ? "Click where squirting comes out (Esc: cancel)" : "Click where milk comes out - a nipple (Esc: cancel)";
@@ -99,8 +100,8 @@ public sealed partial class Plugin {
             // (that very skin point, not the nearest by place: another one in the same spot can follow other bones)
             if(fluidVertexCache.Count > 32) fluidVertexCache.Clear();
             fluidVertexCache[(me, v.Rest)] = (cloud, v.Index);
-            if(fluidPicking == 1) { mainConfig.SquirtSpot = v.Rest; mainConfig.SquirtSpotSet = true; }
-            else { mainConfig.MilkSpot = v.Rest; mainConfig.MilkSpotSet = true; }
+            if(fluidPicking == 1) { set.SquirtSpot = v.Rest; set.SquirtSpotSet = true; }
+            else { set.MilkSpot = v.Rest; set.MilkSpotSet = true; }
             Save();
             Say(fluidPicking == 1 ? "[Slappy & Grabby] squirting comes out there now." : "[Slappy & Grabby] milk comes out there now - and the same spot on the other breast.");
             fluidPicking = 0;
@@ -111,19 +112,24 @@ public sealed partial class Plugin {
     /// <summary>(The DPS dev window open) the picked spots shown: a cyan dot each.</summary>
     private volatile int fluidSpotsShownFrame = -100;
 
+    /// <summary>Whose spots are picked and shown: the actor being edited - or you.</summary>
+    private nint FluidPickWho() => EditingAnActor ? gposeEditing : SelfActor()?.Address ?? 0;
+
     internal void DrawFluidSpots() {
         fluidSpotsShownFrame = renderFrame;
-        if(SelfActor() is not { } self) return;
+        var who = FluidPickWho();
+        if(who == 0) return;
+        var set = EditingSettings;
         var draw = ImGui.GetForegroundDrawList();
         void Dot(Vector3 at) {
             if(!GameGui.WorldToScreen(at, out var screen)) return;
             draw.AddCircleFilled(screen, 4f * UiScale, 0xFFFFE040, 16);
             draw.AddCircle(screen, 6.5f * UiScale, 0xFFFFFFFF, 20, 1.2f);
         }
-        if(mainConfig.SquirtSpotSet && FluidSpotNow(self.Address, mainConfig.SquirtSpot, false, out var s, out _)) Dot(s);
-        if(mainConfig.MilkSpotSet) {
-            if(FluidSpotNow(self.Address, mainConfig.MilkSpot, false, out var l, out _)) Dot(l);
-            if(FluidSpotNow(self.Address, mainConfig.MilkSpot, true, out var r, out _)) Dot(r);
+        if(set.SquirtSpotSet && FluidSpotNow(who, set.SquirtSpot, false, out var s, out _)) Dot(s);
+        if(set.MilkSpotSet) {
+            if(FluidSpotNow(who, set.MilkSpot, false, out var l, out _)) Dot(l);
+            if(FluidSpotNow(who, set.MilkSpot, true, out var r, out _)) Dot(r);
         }
     }
 }

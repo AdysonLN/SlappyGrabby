@@ -75,6 +75,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The heart's Cum, a GPose actor targeted) they come - in a hole, throbbing in it; else shooting.</summary>
     private void GposeActorClimax(nint actor, nint me = 0, double now = 0) {
+        ActorFluidsOnClimax(actor);   // (it comes - its liquids, whoever else comes in it)
         // (the one targeted only takes it - nothing of theirs in anyone: whoever's is in them, on them, comes - each one)
         if(!dpsNow.Any(d => d.From == actor && !OralLicked(d.From, d.On, d.Which))) {
             var came = new HashSet<nint>();
@@ -108,6 +109,7 @@ public sealed partial class Plugin {
         if(!Client.IsGPosing) return;
         var came = new HashSet<nint> { me, testClone };
         foreach(var (from, on, which, _) in dpsNow) {
+            ActorFluidsOnClimax(on); ActorFluidsOnClimax(from);   // (everyone in it: their liquids - each once)
             if(OralLicked(from, on, which) || !came.Add(from) || !GposeActorHasPenis(from)) continue;
             OtherClimaxStart(from, !DpsHand(which) && which != DpsTits);
         }

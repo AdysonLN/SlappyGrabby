@@ -69,15 +69,19 @@ public sealed partial class Plugin {
     }
 
     private FluidLook FluidLookOf(nint who) {
-        if(who == (SelfActor()?.Address ?? 0)) {
-            var c = mainConfig;
+        if(who == (SelfActor()?.Address ?? 0)) return FluidLookFrom(mainConfig);
+        if(FluidActor(who)) return FluidLookFrom(SettingsFor(who));   // (an actor of yours: its own settings)
+        return RemoteFor(who)?.Fluids ?? new FluidLook();
+    }
+
+    private static FluidLook FluidLookFrom(Settings c) {
+        {
             return new FluidLook {
                 SquirtSet = c.SquirtSpotSet, MilkSet = c.MilkSpotSet, SquirtSpot = c.SquirtSpot, MilkSpot = c.MilkSpot,
                 SquirtThick = c.SquirtThickness, MilkThick = c.MilkThickness, SquirtAim = c.SquirtAim, MilkAim = c.MilkAim,
                 SquirtSide = c.SquirtAimSide, MilkSide = c.MilkAimSide, SquirtPower = c.SquirtPower, MilkPower = c.MilkPower,
             };
         }
-        return RemoteFor(who)?.Fluids ?? new FluidLook();
     }
 
     private const float FluidSeenWithin = 8f;   // (m: someone else's liquids shown only this near you)
@@ -127,7 +131,12 @@ public sealed partial class Plugin {
     }
 
     private double squirtPendingAt = -1, milkPendingAt = -1;   // (asked by a climax: started then)
-    private bool fromHeartButton;   // (the climax coming from the heart's Cum / Squirt button - no milk with it)
+    private bool fromHeartButtonNow;   // (the climax coming from the heart's Cum / Squirt / Aimed cum button - no milk with it)
+    private double heartNoMilkUntil = -1;   // (...and a moment after: between the breasts, the climax comes a little later)
+    private bool fromHeartButton {
+        get => fromHeartButtonNow || clock.Elapsed.TotalSeconds < heartNoMilkUntil;
+        set { fromHeartButtonNow = value; if(value) heartNoMilkUntil = clock.Elapsed.TotalSeconds + TitsBuildFor + 0.5; }
+    }
 
     /// <summary>You came: squirting (a pussy - unless turned off), lactating (if ticked) - <paramref name="delay"/> seconds on,
     /// at the climax's peak. Each once, whichever way the climax came.</summary>
@@ -185,14 +194,20 @@ public sealed partial class Plugin {
         }
         ApplyFluid(squirtRun, squirtLoop);
         ApplyFluid(milkRun, milkLoop);
+        ApplyActorFluids();
         ApplyOthersFluids();
         // (the spots follow your skin as it's really drawn - Customize+ and all - only for whoever's measured each frame:
         // you, while they're in use or shown. Not measured, the last measure was used - from another pose: off the spot)
         var now = clock.Elapsed.TotalSeconds;
         var using_ = fluidPicking != 0 || dpsDevWindow.IsOpen || renderFrame - fluidSpotsShownFrame < 10 || squirtRun.Busy(now) || milkRun.Busy(now);
-        if(using_ && (mainConfig.SquirtSpotSet || mainConfig.MilkSpotSet) && SelfActor() is { } self) {
+        if(using_ && (mainConfig.SquirtSpotSet || mainConfig.MilkSpotSet || fluidPicking != 0) && SelfActor() is { } self) {
             RecordPre(self.Address);
             if(Array.IndexOf(deltaActors, self.Address) < 0) deltaActors = [.. deltaActors, self.Address];
+        }
+        // (the actor being edited: its spots measured the same, while they're picked or shown)
+        if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) {
+            RecordPre(edited);
+            if(Array.IndexOf(deltaActors, edited) < 0) deltaActors = [.. deltaActors, edited];
         }
     }
 
@@ -272,7 +287,7 @@ public sealed partial class Plugin {
         if(!run.Busy(now)) return;
         var who = run.Who != 0 ? run.Who : SelfActor()?.Address ?? 0;
         // (someone else's: only while they're near you)
-        var tooFar = run.Who != 0 && (!ObjectAlive(who) || Objects.LocalPlayer is not { } viewer || !Root(who, out var theirAt, out _, out _) || Vector3.Distance(theirAt, viewer.Position) > FluidSeenWithin);
+        var tooFar = run.Who != 0 && (!ObjectAlive(who) || !FluidActor(who) && (Objects.LocalPlayer is not { } viewer || !Root(who, out var theirAt, out _, out _) || Vector3.Distance(theirAt, viewer.Position) > FluidSeenWithin));   // (an actor of yours: wherever it is)
         if(who == 0 || tooFar || !config.Enabled || !CumOn || DrawnLalafell(who)) { run.Until = Math.Min(run.Until, now); run.DripUntil = Math.Min(run.DripUntil, now); foreach(var d in run.DropList) d.On = false; foreach(var j in run.JetList) j.Stop = Math.Min(j.Stop, now - 2); return; }
         var look = FluidLookOf(who);
         var sources = run.Type == SquirtType ? 1 : 2;

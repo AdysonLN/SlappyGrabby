@@ -383,14 +383,14 @@ public sealed partial class Plugin {
                     ImGui.SetNextItemWidth(90 * Scale);
                     var style = styles[j];
                     if(ImGui.Combo($"##jigglestyle{j}", ref style, JiggleStyleNames, JiggleStyleNames.Length)) { styles[j] = style; changed = true; }
-                    changed |= plugin.ResetIcon($"JiggleStrength[{j}]", $"JigglePartStyle[{j}]");
+                    changed |= plugin.ResetIcon($"JiggleOn[{j}]", $"JiggleStrength[{j}]", $"JigglePartStyle[{j}]");
                 }
                 changed |= ImGui.Checkbox("Body##react", ref config.ReactOn);
                 ImGui.SameLine(110 * Scale);
                 ImGui.SetNextItemWidth(160 * Scale);
                 var reactPercent = config.ReactStrength * 100f;
                 if(ImGui.SliderFloat("##reactstrength", ref reactPercent, 0f, 300f, "%.0f%%")) { config.ReactStrength = Math.Clamp(reactPercent / 100f, 0f, 3f); changed = true; }
-                changed |= plugin.ResetIcon("ReactStrength");
+                changed |= plugin.ResetIcon("ReactOn", "ReactStrength");
                 ImGui.Unindent();
             }
             if(DpsSection(4, "Bulge###dpsbulge", takingLow)) {
@@ -401,7 +401,7 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(160 * Scale);
                 var bellyPercent = config.JiggleStrength![belly] * 100f;
                 if(ImGui.SliderFloat($"##jigglestrength{belly}", ref bellyPercent, 0f, JiggleMostOf(belly) * 100f, "%.0f%%")) { config.JiggleStrength[belly] = Math.Clamp(bellyPercent / 100f, 0f, JiggleMostOf(belly)); changed = true; }
-                changed |= plugin.ResetIcon("JiggleStrength[3]");
+                changed |= plugin.ResetIcon("JiggleOn[3]", "JiggleStrength[3]");
                 // (the belly: from how deep in it starts, to how deep it's all the way)
                 var depthFrom = config.BellyDepthFrom * 100f;
                 var depthTo = config.BellyDepthTo * 100f;
@@ -426,7 +426,7 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(160 * Scale);
                 var bobSpeed = Math.Clamp(config.OralBobSpeed, 10f, 120f);
                 if(ImGui.SliderFloat("##oralbobspeed", ref bobSpeed, 10f, 120f, "%.0f a minute")) { config.OralBobSpeed = Math.Clamp(bobSpeed, 10f, 120f); changed = true; }
-                changed |= plugin.ResetIcon("OralBobSpeed");
+                changed |= plugin.ResetIcon("OralBob", "OralBobSpeed");
                 var bobFrom = config.OralBobFrom * 100f;
                 var bobTo = config.OralBobTo * 100f;
                 ImGui.SetCursorPosX(130 * Scale);
@@ -444,13 +444,13 @@ public sealed partial class Plugin {
                 // (how wide: 100% as the shape was made - kept as the jaw's degrees, 18 to the 100%)
                 var openPercent = Math.Clamp(config.MouthJaw / 18f, 0.25f, 2f) * 100f;
                 if(ImGui.SliderFloat("##mouthjaw", ref openPercent, 25f, 200f, "%.0f%%")) { config.MouthJaw = Math.Clamp(openPercent / 100f, 0.25f, 2f) * 18f; changed = true; }
-                changed |= plugin.ResetIcon("MouthJaw");
+                changed |= plugin.ResetIcon("MouthOpens", "MouthJaw");
                 changed |= ImGui.Checkbox("Throat bulge##throaton", ref config.ThroatOn);
                 ImGui.SameLine(130 * Scale);
                 ImGui.SetNextItemWidth(160 * Scale);
                 var throatPercent = config.ThroatStrength * 100f;
                 if(ImGui.SliderFloat("##throatstrength", ref throatPercent, 0f, 300f, "%.0f%%")) { config.ThroatStrength = Math.Clamp(throatPercent / 100f, 0f, 3f); changed = true; }
-                changed |= plugin.ResetIcon("ThroatStrength");
+                changed |= plugin.ResetIcon("ThroatOn", "ThroatStrength");
                 // (the throat: from how deep in it starts, to how deep it's all the way - its own, not the belly's)
                 var throatFrom = config.ThroatDepthFrom * 100f;
                 var throatTo = config.ThroatDepthTo * 100f;
@@ -475,8 +475,10 @@ public sealed partial class Plugin {
                 changed |= plugin.ResetIcon("TitsMove");
                 changed |= ImGui.Checkbox("Mirror tits##titsmirror", ref config.TitsMirror);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("One goes up as the other goes down.");
+                changed |= plugin.ResetIcon("TitsMirror");
                 changed |= ImGui.Checkbox("Crouch to the shaft##titscrouch", ref config.TitsCrouch);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("As it starts you go down so your chest is at the shaft.\nHold the crouch key and scroll to adjust.");
+                changed |= plugin.ResetIcon("TitsCrouch");
                 ImGui.SetNextItemWidth(160 * Scale);
                 var titsBob = Math.Clamp(config.TitsBob, 0f, 3f) * 100f;
                 if(ImGui.SliderFloat("Body bob##titsbob", ref titsBob, 0f, 300f, "%.0f%%")) { config.TitsBob = Math.Clamp(titsBob / 100f, 0f, 3f); changed = true; }
@@ -500,7 +502,7 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(160 * Scale);
                 var lickSpeed = Math.Clamp(config.OralLickSpeed, 10f, 150f);
                 if(ImGui.SliderFloat("##orallickspeed", ref lickSpeed, 10f, 150f, "%.0f a minute")) { config.OralLickSpeed = Math.Clamp(lickSpeed, 10f, 150f); changed = true; }
-                changed |= plugin.ResetIcon("OralLickSpeed");
+                changed |= plugin.ResetIcon("OralLick", "OralLickSpeed");
                 // (each lick this long: kept in m - the lips sweep half of it, the head nodding)
                 ImGui.SetCursorPosX(130 * Scale);
                 ImGui.SetNextItemWidth(160 * Scale);
@@ -514,7 +516,7 @@ public sealed partial class Plugin {
                 var lickPercent = Math.Clamp(config.OralLickVolume, 0f, 2f) * 100f;
                 if(ImGui.SliderFloat("Lick sounds##orallickvolume", ref lickPercent, 0f, 200f, "%.0f%%")) { config.OralLickVolume = Math.Clamp(lickPercent / 100f, 0f, 2f); changed = true; }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How loud the licks are. Higher = louder, Lower = quieter.");
-                changed |= plugin.ResetIcon("OralLickVolume");
+                changed |= plugin.ResetIcon("OralTongue", "OralLickVolume");
                 if(!config.OralLick) ImGui.EndDisabled();
                 // (how close the mouth gets - each its own: a pussy, a rimjob; whether it licks by itself or not)
                 ImGui.SetCursorPosX(130 * Scale);
@@ -550,9 +552,11 @@ public sealed partial class Plugin {
                 ImGui.Indent();
                 changed |= ImGui.Checkbox("Enable Climax UI##climaxui", ref config.ClimaxUi);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("The heart button: cum, settings, clean up, push out - and the DPS speed on its wheel.");
+                changed |= plugin.ResetIcon("ClimaxUi");
                 ImGui.SameLine();
                 changed |= ImGui.Checkbox("Hide with UI##heartuihide", ref plugin.mainConfig.HeartHideWithUi);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Hidden along with the game's own UI. Off: it stays up.");
+                changed |= plugin.ResetIconMine("HeartHideWithUi");
                 if(!config.ClimaxUi) ImGui.BeginDisabled();
                 ImGui.SetNextItemWidth(220 * Scale);
                 var heartSize = (int)MathF.Round(config.HeartScale * 100f);
@@ -569,31 +573,36 @@ public sealed partial class Plugin {
                 ImGui.Indent();
                 // (where the milk comes out - clicked on a nipple, the other mirrored)
                 if(ImGui.Button(plugin.fluidPicking == 2 ? "Picking... (Esc: cancel)##liqnipple" : "Pick nipple spot##liqnipple")) plugin.fluidPicking = plugin.fluidPicking == 2 ? 0 : 2;
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on one of your nipples - the other gets the same spot. Not picked: the breasts' tips.");
-                if(plugin.mainConfig.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##liqnipple")) { plugin.mainConfig.MilkSpotSet = false; changed = true; } }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on one of the nipples - the other gets the same spot. Not picked: the breasts' tips.");
+                if(config.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##liqnipple")) { config.MilkSpotSet = false; changed = true; } }
                 ImGui.SetNextItemWidth(160 * Scale);
-                var milkThick = Math.Clamp(plugin.mainConfig.MilkThickness, 0.3f, 6f) * 100f;
-                if(ImGui.SliderFloat("Milk thickness##milkthick", ref milkThick, 30f, 600f, "%.0f%%")) { plugin.mainConfig.MilkThickness = Math.Clamp(milkThick / 100f, 0.3f, 6f); changed = true; }
-                changed |= plugin.ResetIconMine("MilkThickness");
-                changed |= ImGui.Checkbox("Drip milk during titjob##milkdrips", ref plugin.mainConfig.MilkDrips);
+                var milkThick = Math.Clamp(config.MilkThickness, 0.3f, 6f) * 100f;
+                if(ImGui.SliderFloat("Milk thickness##milkthick", ref milkThick, 30f, 600f, "%.0f%%")) { config.MilkThickness = Math.Clamp(milkThick / 100f, 0.3f, 6f); changed = true; }
+                changed |= plugin.ResetIcon("MilkThickness");
+                changed |= ImGui.Checkbox("Drip milk during titjob##milkdrips", ref config.MilkDrips);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your nipples drip milk while your breasts are round a shaft.");
-                changed |= ImGui.Checkbox("Drip milk during penetration##milkdripsdps", ref plugin.mainConfig.MilkDripsDps);
+                changed |= plugin.ResetIcon("MilkDrips");
+                changed |= ImGui.Checkbox("Drip milk during penetration##milkdripsdps", ref config.MilkDripsDps);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Half a minute into any DPS using your mouth, anus, pussy or penis, your nipples start dripping milk - till it's over.");
-                changed |= ImGui.Checkbox("Breast milk squirt climax##lactateclimax", ref plugin.mainConfig.LactateOnClimax);
+                changed |= plugin.ResetIcon("MilkDripsDps");
+                changed |= ImGui.Checkbox("Breast milk squirt climax##lactateclimax", ref config.LactateOnClimax);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Coming makes your breasts squirt milk - and the heart gets a Shoot milk button beside Cum / Squirt\n(those two on their own don't bring milk).");
+                changed |= plugin.ResetIcon("LactateOnClimax");
                 // (where squirting and the drips come out - clicked on your pussy)
                 if(ImGui.Button(plugin.fluidPicking == 1 ? "Picking... (Esc: cancel)##liqpussy" : "Pick pussy liquid spot##liqpussy")) plugin.fluidPicking = plugin.fluidPicking == 1 ? 0 : 1;
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on yourself where it comes out. Not picked: the pussy's hole (Configure Holes).");
-                if(plugin.mainConfig.SquirtSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##liqpussy")) { plugin.mainConfig.SquirtSpotSet = false; changed = true; } }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on the body where it comes out. Not picked: the pussy's hole (Configure Holes).");
+                if(config.SquirtSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##liqpussy")) { config.SquirtSpotSet = false; changed = true; } }
                 ImGui.SetNextItemWidth(160 * Scale);
-                var pussyThick = Math.Clamp(plugin.mainConfig.SquirtThickness, 0.3f, 6f) * 100f;
-                if(ImGui.SliderFloat("Pussy liquid thickness##squirtthick", ref pussyThick, 30f, 600f, "%.0f%%")) { plugin.mainConfig.SquirtThickness = Math.Clamp(pussyThick / 100f, 0.3f, 6f); changed = true; }
-                changed |= plugin.ResetIconMine("SquirtThickness");
-                changed |= ImGui.Checkbox("Pussy drip##pussydrips", ref plugin.mainConfig.PussyDrips);
+                var pussyThick = Math.Clamp(config.SquirtThickness, 0.3f, 6f) * 100f;
+                if(ImGui.SliderFloat("Pussy liquid thickness##squirtthick", ref pussyThick, 30f, 600f, "%.0f%%")) { config.SquirtThickness = Math.Clamp(pussyThick / 100f, 0.3f, 6f); changed = true; }
+                changed |= plugin.ResetIcon("SquirtThickness");
+                changed |= ImGui.Checkbox("Pussy drip##pussydrips", ref config.PussyDrips);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Fingered for half a minute, your pussy starts dripping - till the fingers are out.");
-                changed |= ImGui.Checkbox("Pussy squirt climax##squirtclimax", ref plugin.mainConfig.SquirtOnClimax);
+                changed |= plugin.ResetIcon("PussyDrips");
+                changed |= ImGui.Checkbox("Pussy squirt climax##squirtclimax", ref config.SquirtOnClimax);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("With a pussy: coming makes you squirt - a stream, or bursting round what's in it.");
-                ImGui.TextDisabled("Your pairs see them within 8 m of you.");
+                changed |= plugin.ResetIcon("SquirtOnClimax");
+                ImGui.TextDisabled(plugin.EditingAnActor ? "This actor's - only on your screen." : "Your pairs see them within 8 m of you.");
                 plugin.DrawFluidSpots();   // (the picked spots shown while this is open)
                 ImGui.Unindent();
             }
@@ -611,6 +620,7 @@ public sealed partial class Plugin {
                 ImGui.Indent();
                 changed |= ImGui.Checkbox("Perma Dangle##dpspermadangle", ref config.PermaDangle);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your loose limbs stay on: STOP ALL and /slappy stop leave them be.");
+                changed |= plugin.ResetIcon("PermaDangle");
                 changed |= plugin.DrawDangleParts(110f);
                 ImGui.Unindent();
             }
@@ -688,6 +698,7 @@ public sealed partial class Plugin {
             var changed = false;
             changed |= ImGui.Checkbox("Cum##cumon", ref plugin.mainConfig.CumOn);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Off: no cum shown at all - yours or anyone's. Only on your screen.");
+            changed |= plugin.ResetIconMine("CumOn");
             ImGui.BeginDisabled(!plugin.mainConfig.CumOn);
             var colour = cumColourEdit ?? config.CumColor;
             ImGui.SetNextItemWidth(220 * Scale);
@@ -696,8 +707,8 @@ public sealed partial class Plugin {
                 config.CumColor = picked;
                 cumColourEdit = null;
                 changed = true;
-                changed |= plugin.ResetIcon("CumColor");
             }
+            if(plugin.ResetIcon("CumColor")) { cumColourEdit = null; changed = true; }
             // (ropes only, or droplets with them)
             ImGui.SetNextItemWidth(220 * Scale);
             var style = config.CumDroplets ? 1 : 0;
@@ -750,6 +761,7 @@ public sealed partial class Plugin {
             changed |= plugin.ResetIcon("CumSpread");
             if(ImGui.Checkbox("Eyes react to cum inside them##cum", ref config.CumEyeClose)) changed = true;
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Landing on or by an eye shuts that eye.");
+            changed |= plugin.ResetIcon("CumEyeClose");
             ImGui.SameLine();
             ImGui.BeginDisabled(plugin.KeptCount == 0);
             if(ImGui.Button("Clean up##cum")) plugin.CleanUpCum();
@@ -766,10 +778,13 @@ public sealed partial class Plugin {
             var changed = false;
             changed |= ImGui.Checkbox("Dynamic penis##penisrests", ref config.PenisRests);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Goes soft when left alone, hard when touched.");
+            changed |= plugin.ResetIcon("PenisRests");
             changed |= ImGui.Checkbox("Perma soft##penispermasoft", ref config.PenisPermaSoft);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stays soft always - touched, used, whatever happens.");
+            changed |= plugin.ResetIcon("PenisPermaSoft");
             changed |= ImGui.Checkbox("Penis physics##penisphysicson", ref config.PenisPhysicsOn);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Swings and bounces as you move - a little when hard, more when soft.");
+            changed |= plugin.ResetIcon("PenisPhysicsOn");
             // (which one you wear - read off your body, looked at again now: only its opening shown)
             // (an actor's settings shown: its body's, not yours)
             var theirs = plugin.EditingAnActor;
@@ -787,7 +802,7 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(90 * Scale);
                 var cums = config.PenisSoftAfterCums;
                 if(ImGui.InputInt("##penissoftcums", ref cums)) { config.PenisSoftAfterCums = Math.Clamp(cums, 1, 10); changed = true; }
-                changed |= plugin.ResetIcon("PenisSoftAfterCums");
+                changed |= plugin.ResetIcon("PenisSoftens", "PenisSoftAfterCums");
                 ImGui.SameLine();
                 ImGui.TextUnformatted(config.PenisSoftAfterCums == 1 ? "time" : "times");
                 if(config.PenisRests) {
@@ -817,6 +832,7 @@ public sealed partial class Plugin {
             ImGui.TextDisabled("Balls:");
             changed |= ImGui.Checkbox("Ball physics##ballphysics", ref config.BallPhysics);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("They swing as you move and droop toward the ground lying down or bent over.");
+            changed |= plugin.ResetIcon("BallPhysics");
             if(config.BallPhysics) {
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Droop##balldroop", ref config.BallDroop, 0f, 100f, "%.0f%%");
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far they fall toward the ground when you lie down or bend over.");
@@ -829,6 +845,7 @@ public sealed partial class Plugin {
             }
             changed |= ImGui.Checkbox("Draw in after cumming##ballsshrink", ref config.BallsShrink);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Back to normal after 3 minutes.");
+            changed |= plugin.ResetIcon("BallsShrink");
             ImGui.Spacing();
             if(!ImGui.TreeNode(mode == PenisFlaccid ? "Tip opening (flaccid)###penistip" : "Tip opening (erect)###penistip")) return changed;
             plugin.penisSettingsSeenAt = Environment.TickCount64;   // (its marker: only while this is open)
@@ -855,6 +872,7 @@ public sealed partial class Plugin {
             ImGui.TextDisabled("Where the shots come out (pink dot):");
             changed |= ImGui.Checkbox("Show it##cumtip", ref config.CumShowTip);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("A pink dot where the shots come out - with a line the way they go. Only while this is open.");
+            changed |= plugin.ResetIcon("CumShowTip");
             if(mode == PenisFlaccid) {
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Along##cumtipf", ref config.CumTipAlongF, -5f, 5f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipAlongF");
@@ -905,14 +923,17 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(160 * Scale);
             var percent = Math.Clamp(strength, 0f, 2f) * 100f;
             if(ImGui.SliderFloat($"##holestrength{which}", ref percent, 0f, 200f, "%.0f%%")) { strength = Math.Clamp(percent / 100f, 0f, 2f); changed = true; }
-            changed |= plugin.ResetIcon(which == 1 ? "ButtholeStrength" : "PussyStrength");
+            changed |= plugin.ResetIcon(which == 1 ? new[] { "ButtholeOpens", "ButtholeStrength" } : new[] { "PussyOpens", "PussyStrength" });
             changed |= ImGui.Checkbox($"Fits what's in it##holesfit{which}", ref plugin.mainConfig.HolesFit);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Opens as wide as it's thick.");
+            changed |= plugin.ResetIconMine("HolesFit");
             changed |= ImGui.Checkbox($"Stays open after##holegapes{which}", ref gapes);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("After a climax inside, or 2+ minutes of use.");
+            changed |= plugin.ResetIcon(which == 1 ? "ButtholeGapes" : "PussyGapes");
             if(belly != null) {
                 changed |= ImGui.Checkbox("Belly fills up##bellyfills", ref belly.BellyFills);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Swells with each climax inside. Push out to empty.");
+                changed |= plugin.ResetIcon("BellyFills");
             }
             ImGui.Unindent();
             return changed;
@@ -1198,7 +1219,7 @@ public sealed partial class Plugin {
             var plap = Math.Clamp(config.PlapSound, 0, PlapNames.Length - 1);
             if(ImGui.Combo("Impact sound##plap", ref plap, PlapNames, PlapNames.Length)) { config.PlapSound = plap; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip(offReceiver);
-            changed |= plugin.ResetIcon("PlapSound");
+            changed |= plugin.ResetIcon("PlapOn", "PlapSound");
             // (how loud: 100% is already twice the clips as they come - they're quiet - and it goes to twice that)
             ImGui.SameLine();
             ImGui.SetNextItemWidth(110 * Scale);
@@ -1222,7 +1243,7 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(160 * Scale);
             var suckPick = Math.Clamp(config.BjSuckSound, 0, BjSuckNames.Length - 1);
             if(ImGui.Combo("##bjsuckpick", ref suckPick, BjSuckNames, BjSuckNames.Length)) { config.BjSuckSound = suckPick; changed = true; }
-            changed |= plugin.ResetIcon("BjSuckSound");
+            changed |= plugin.ResetIcon("BjSucks", "BjSuckSound");
             ImGui.SameLine(0, 4 * Scale);
             ImGui.SetNextItemWidth(90 * Scale);
             var suckPercent = Math.Clamp(config.BjVolume, 0f, 2f) * 100f;
@@ -1234,7 +1255,7 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(160 * Scale);
             var gagPick = Math.Clamp(config.BjGagSound, 0, BjGagNames.Length - 1);
             if(ImGui.Combo("##bjgagpick", ref gagPick, BjGagNames, BjGagNames.Length)) { config.BjGagSound = gagPick; changed = true; }
-            changed |= plugin.ResetIcon("BjGagSound");
+            changed |= plugin.ResetIcon("BjGags", "BjGagSound");
             ImGui.SameLine(0, 4 * Scale);
             ImGui.SetNextItemWidth(90 * Scale);
             var gagPercent = Math.Clamp(config.BjGagVolume, 0f, 2f) * 100f;
@@ -1246,6 +1267,7 @@ public sealed partial class Plugin {
             }
             changed |= ImGui.Checkbox("Room echo##roomecho", ref config.RoomEcho);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your impact sounds (as the one being entered) with a space around them - a little echo, and duller further off.\nEveryone hears them so.");
+            changed |= plugin.ResetIcon("RoomEcho");
             return changed;
         }
 

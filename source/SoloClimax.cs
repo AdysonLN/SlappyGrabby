@@ -61,6 +61,7 @@ public sealed partial class Plugin {
     /// licked in a climax with you).</summary>
     private void OtherReceiverStart(nint actor) {
         if(actor == 0 || actor == (SelfActor()?.Address ?? 0) || DrawnLalafell(actor)) return;
+        ActorFluidsOnClimax(actor);   // (an actor of yours: its liquids)
         // (in their own climax, fingering themselves: its coming is this one - shown already, with the rest of it)
         if(soloRuns.TryGetValue(actor, out var going) && !going.SpasmOnly && clock.Elapsed.TotalSeconds - going.At < SoloLength) return;
         if(soloRuns.Count > 32) soloRuns.Clear();

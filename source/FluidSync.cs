@@ -103,8 +103,8 @@ public sealed partial class Plugin {
             ApplyFluid(runs.Squirt, false);
             ApplyFluid(runs.Milk, false);
             // (their spots on their skin as it's really drawn: measured while it's going)
-            var look = RemoteFor(who)?.Fluids;
-            if(look != null && (look.SquirtSet || look.MilkSet) && (runs.Squirt.Busy(now) || runs.Milk.Busy(now))) {
+            var look = FluidLookOf(who);
+            if((look.SquirtSet || look.MilkSet) && (runs.Squirt.Busy(now) || runs.Milk.Busy(now))) {
                 RecordPre(who);
                 if(Array.IndexOf(deltaActors, who) < 0) deltaActors = [.. deltaActors, who];
             }
