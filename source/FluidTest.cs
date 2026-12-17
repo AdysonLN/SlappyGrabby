@@ -134,7 +134,7 @@ public sealed partial class Plugin {
         if(SelfLalafell || !CumOn || SelfActor() is not { } me) return;
         var at = clock.Elapsed.TotalSeconds + delay;
         if(mainConfig.SquirtOnClimax && FingeredInWords(me.Address) && !squirtRun.Flowing(at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
-        if(mainConfig.LactateOnClimax && !milkRun.Flowing(at - delay) && milkPendingAt < 0) milkPendingAt = at;
+        // (milk: not with coming - its own button on the heart, Shoot milk)
     }
 
     private double pussyFingeredSince = -1, dpsMilkSince = -1;

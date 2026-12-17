@@ -18,7 +18,7 @@ public sealed partial class Plugin {
 
     private float heartOpen;                // (the little buttons: 0 in, 1 out)
     private float heartAllOpen; private bool heartAllOver; private double heartAllKeep;   // (Clean all: out beside Clean up while that's hovered)
-    private float heartAimOpen; private bool heartAimOver; private double heartAimKeep;   // (the aimed Cum's button: out beside Cum while that's hovered)
+    private float heartAimOpen; private bool heartAimOver, heartMilkOver; private double heartAimKeep;   // (the aimed Cum's button: out beside Cum while that's hovered)
     private bool heartArmed;                // (the heart's been hovered and the mouse hasn't left round it since: the buttons out)
     private float heartGrow;                // (the heart itself, hovered: 0 - 1)
     private double groupClimaxReadyAt;      // (the group climax again from then)
@@ -230,11 +230,36 @@ public sealed partial class Plugin {
                     }
                 }
                 // (Cum, hovered - yours, alone: a second button out beside it - aimed: click it, then where it's to go)
-                if(b == 0 && !pussy) {   // (Aimed cum: yours - or the actor's you control; GPose: whoever you pose as. Squirting: none)
-                    if(over || heartAimOver) heartAimKeep = now + 0.45;
+                // (and Shoot milk beside it, with milk on: its own - squirting or cumming doesn't bring milk)
+                var milkSide = actor == 0 && mainConfig.LactateOnClimax && !SelfLalafell;
+                if(b == 0 && (!pussy || milkSide)) {   // (Aimed cum: yours - or the actor's you control; GPose: whoever you pose as. Squirting: none)
+                    if(over || heartAimOver || heartMilkOver) heartAimKeep = now + 0.45;
                     heartAimOpen += ((now < heartAimKeep && ease > 0.8f ? 1f : 0f) - heartAimOpen) * (1f - MathF.Exp(-dt * 14f));
                     heartAimOver = false;
-                    if(heartAimOpen > 0.03f) {
+                    heartMilkOver = false;
+                    if(heartAimOpen > 0.03f && milkSide) {
+                        var milkEase = heartAimOpen * heartAimOpen * (3 - 2 * heartAimOpen);
+                        var milkSmall = small * 0.82f;
+                        var milkAt = at + (pussy ? new Vector2(small * 1.02f, -small * 0.62f) : new Vector2(small * 0.15f, -small * 1.3f)) * milkEase;
+                        ImGui.SetCursorScreenPos(milkAt - new Vector2(milkSmall / 2));
+                        ImGui.InvisibleButton("##heartbuttonmilk", new Vector2(milkSmall));
+                        heartMilkOver = ImGui.IsItemHovered() && milkEase > 0.8f;
+                        var milkSize = milkSmall * (heartMilkOver ? 1.08f : 1f) * (0.4f + 0.6f * milkEase);
+                        Image(draw, "cum_base", milkAt, milkSize, milkEase);
+                        SettingsWindow.IconText(draw, milkAt, Dalamud.Interface.FontAwesomeIcon.Tint, new Vector4(1f, 1f, 1f, milkEase), 0.95f);
+                        if(heartMilkOver) {
+                            const string milkLabel = "Shoot milk";
+                            var milkText = ImGui.CalcTextSize(milkLabel);
+                            var milkPill = new Vector2(milkText.X + 28f * scale, milkText.Y + 14f * scale);
+                            var milkPillAt = milkAt + new Vector2(0, -(milkSmall / 2 + milkPill.Y / 2 + 2f * scale));
+                            var milkWrap = HeartTexture("pill", milkPill.X).GetWrapOrEmpty();
+                            var over1 = ImGui.GetForegroundDrawList();
+                            over1.AddImage(milkWrap.Handle, milkPillAt - milkPill / 2, milkPillAt + milkPill / 2, Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)));
+                            over1.AddText(milkPillAt - milkText / 2, ImGui.GetColorU32(Vector4.One), milkLabel);
+                        }
+                        if(ImGui.IsItemClicked() && milkEase > 0.8f && !milkRun.Flowing(now)) MilkStart();
+                    }
+                    if(heartAimOpen > 0.03f && !pussy) {
                         var aimEase = heartAimOpen * heartAimOpen * (3 - 2 * heartAimOpen);
                         var aimSmall = small * 0.82f;
                         var aimAt = at + new Vector2(small * 1.02f, -small * 0.62f) * aimEase;
