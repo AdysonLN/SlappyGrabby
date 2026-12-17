@@ -1194,6 +1194,7 @@ public sealed partial class Plugin {
 
         private readonly Dictionary<int, (string[] Names, int Current, Action<int> Set)> rowPicks = new();
         private readonly Dictionary<int, Action> rowCogs = new();
+        private readonly Dictionary<int, (string[] Names, int Current, Action<int> Set)> rowModes = new();   // (a row's modes: where the depth goes - Grab Tits)
         private static string[] CarryOrderNames => carryOrderNames ??= Array.ConvertAll(CarryData.Order, k => CarryData.Names[k]);
         private static string[]? carryOrderNames;
         private static readonly string[] DpsWindowSpots = { "Pussy", "Anus", "Oral", "Left hand", "Right hand", "Titjob" };
@@ -1407,6 +1408,12 @@ public sealed partial class Plugin {
             // (GPose: the other things posed there - one carried, a leash, a balloon: ended here too)
             rowPicks.Clear();
             rowCogs.Clear();
+            rowModes.Clear();
+            // (Grab Tits: your hands on them - what they do, picked where the depth would be)
+            if(plugin.GrabbingTits) {
+                rowModes[rows.Count] = (Plugin.GrabTitsModeNames, plugin.config.GrabTitsMode, to => { plugin.SetGrabTitsMode(to); });
+                rows.Add((plugin.GrabTitsWho, Amber, -1, null, null, null, () => plugin.ToggleGrabTits(), null, "Grab Tits"));
+            }
             if(Client.IsGPosing) {
                 foreach(var carry in plugin.sceneCarries.ToArray()) {
                     var (c, d, sc) = (carry.Carrier, carry.One.Target, carry);
@@ -1543,7 +1550,19 @@ public sealed partial class Plugin {
                 Tip("End this one");
                 // (how deep - a bar and the centimetres - or how fast)
                 var metricRight = closeAt.X - 12 * Scale;
-                if(slide is { } sliding && metricRight - x > 44 * Scale) {
+                if(rowModes.TryGetValue(i, out var modes) && metricRight - x > 44 * Scale) {
+                    // (its modes: picked right here)
+                    var comboWidth = 0f;
+                    foreach(var name in modes.Names) comboWidth = MathF.Max(comboWidth, ImGui.CalcTextSize(name).X);
+                    comboWidth = MathF.Min(comboWidth + ImGui.GetFrameHeight() + 28 * Scale, metricRight - x);
+                    ImGui.SetCursorScreenPos(new Vector2(metricRight - comboWidth, at.Y + (height - ImGui.GetFrameHeight()) / 2));
+                    DpsComboStyle(true);
+                    ImGui.SetNextItemWidth(comboWidth);
+                    var current = modes.Current;
+                    if(ImGui.Combo($"##dpsnowmode{i}", ref current, modes.Names, modes.Names.Length) && current != modes.Current) modes.Set(current);
+                    DpsComboStyle(false);
+                    Tip("What the hands do - Cycle: each in turn");
+                } else if(slide is { } sliding && metricRight - x > 44 * Scale) {
                     // (its speed, set right here - by you or the one it's with: both see it)
                     var right = metricRight;
                     var sliderLeft = x;

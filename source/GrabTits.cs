@@ -5,7 +5,7 @@ namespace GrabbySlappy;
 
 // Grab Tits (the DPS row's Tits: Grab Tits / Titjob): both your hands on a pair of breasts - your target's (a pair, your
 // test copy, an NPC), or your own with nobody targeted - playing with them: squeezing, rolling them round, pulling them
-// out, lifting and letting them bounce, round and round, each eased into the next. Grabs like any other: the pulls go to
+// out, lifting and letting them bounce - one of those, or each in turn (picked on its row in the DPS window). Grabs like any other: the pulls go to
 // your pairs with your hands, and theirs need Touch on for you, as any grab does.
 public sealed partial class Plugin {
     private nint grabTitsOf;          // whose breasts (0: not grabbing)
@@ -13,6 +13,23 @@ public sealed partial class Plugin {
     private bool grabTitsPlaced;      // (both hands have been on them - one gone since: over)
 
     internal bool GrabbingTits => grabTitsOf != 0;
+
+    // (what the hands do - the DPS window's row picks it: one, or each in turn)
+    internal static readonly string[] GrabTitsModeNames = { "Cycle", "Squeeze", "Rotate", "Pull", "Bounce" };
+    private int grabTitsModeWas;        // (the one before a change - eased out of)
+    private double grabTitsModeAt = -10;
+
+    internal void SetGrabTitsMode(int mode) {
+        mode = Math.Clamp(mode, 0, GrabTitsModeNames.Length - 1);
+        if(mode == config.GrabTitsMode) return;
+        grabTitsModeWas = config.GrabTitsMode;
+        grabTitsModeAt = clock.Elapsed.TotalSeconds;
+        config.GrabTitsMode = mode;
+        Save();
+    }
+
+    /// <summary>(The DPS window's row) whose they are.</summary>
+    internal string GrabTitsWho => grabTitsOf == (SelfActor()?.Address ?? 0) ? "You, on yourself" : $"You  →  {ShownNameOf(grabTitsOf)}";
 
     /// <summary>Grab Tits pressed: your target's (yours, nobody targeted) - pressed again: let go.</summary>
     internal void ToggleGrabTits() {
@@ -95,7 +112,7 @@ public sealed partial class Plugin {
             placed++;
             if(hold.Away) continue;
             // what the hand does to it now (model space: X the body's left, Y up, Z out the front)
-            var (pull, squeeze) = GrabTitsMotion(now - grabTitsAt, breast);
+            var (pull, squeeze) = GrabTitsNow(now, breast);
             var spring = SpringFor(BodyFor(who), zone);
             spring.Held = true;
             // (a grab gives a breast only about 0.43 of the pull asked: asked for more, so it really moves)
@@ -106,6 +123,20 @@ public sealed partial class Plugin {
         }
         if(placed == 2) grabTitsPlaced = true;
     }
+
+    /// <summary>The pull and squeeze now, in the mode picked - just changed: eased over from the one before.</summary>
+    private (Vector3 Pull, float Squeeze) GrabTitsNow(double now, int breast) {
+        var t = now - grabTitsAt;
+        var mode = Math.Clamp(config.GrabTitsMode, 0, GrabTitsModeNames.Length - 1);
+        var wanted = GrabTitsInMode(mode, t, breast);
+        var since = now - grabTitsModeAt;
+        if(since >= 0.6) return wanted;
+        var was = GrabTitsInMode(Math.Clamp(grabTitsModeWas, 0, GrabTitsModeNames.Length - 1), t, breast);
+        var k = SmoothStep((float)Math.Clamp(since / 0.6, 0, 1));
+        return (Vector3.Lerp(was.Pull, wanted.Pull, k), was.Squeeze + (wanted.Squeeze - was.Squeeze) * k);
+    }
+
+    private static (Vector3 Pull, float Squeeze) GrabTitsInMode(int mode, double t, int breast) => mode == 0 ? GrabTitsMotion(t, breast) : GrabTitsOne(mode - 1, t, breast);
 
     // (each motion this long, eased into the next over the last part of it)
     private const double GrabTitsMotionFor = 3.2, GrabTitsBlend = 0.7;
