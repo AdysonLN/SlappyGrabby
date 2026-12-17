@@ -353,7 +353,10 @@ public sealed partial class Plugin {
 
     private void HeartButton(int button, nint me, bool inDps, double now) {
         switch(button) {
-            case 0: if(HeartGposeActor() is var actor and not 0 && actor != me) GposeActorClimax(actor, me, now); else SoloClimax(me, now); break;
+            case 0:
+                if(HeartGposeActor() is var actor and not 0 && actor != me) GposeActorClimax(actor, me, now);
+                else { fromHeartButton = true; try { SoloClimax(me, now); } finally { fromHeartButton = false; } }
+                break;
             case 1: OpenDps(true); break;
             case 2:
                 if(Client.IsGPosing) CleanUpCum();   // (GPose: every bit of it, everywhere)

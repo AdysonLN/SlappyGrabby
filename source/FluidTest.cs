@@ -127,6 +127,7 @@ public sealed partial class Plugin {
     }
 
     private double squirtPendingAt = -1, milkPendingAt = -1;   // (asked by a climax: started then)
+    private bool fromHeartButton;   // (the climax coming from the heart's Cum / Squirt button - no milk with it)
 
     /// <summary>You came: squirting (a pussy - unless turned off), lactating (if ticked) - <paramref name="delay"/> seconds on,
     /// at the climax's peak. Each once, whichever way the climax came.</summary>
@@ -134,7 +135,8 @@ public sealed partial class Plugin {
         if(SelfLalafell || !CumOn || SelfActor() is not { } me) return;
         var at = clock.Elapsed.TotalSeconds + delay;
         if(mainConfig.SquirtOnClimax && FingeredInWords(me.Address) && !squirtRun.Flowing(at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
-        // (milk: not with coming - its own button on the heart, Shoot milk)
+        // (milk: with coming as it builds, or together - not from the heart's Cum / Squirt: there it's its own button, Shoot milk)
+        if(mainConfig.LactateOnClimax && !fromHeartButton && !milkRun.Flowing(at - delay) && milkPendingAt < 0) milkPendingAt = at;
     }
 
     private double pussyFingeredSince = -1, dpsMilkSince = -1;

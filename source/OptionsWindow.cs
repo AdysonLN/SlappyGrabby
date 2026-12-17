@@ -580,7 +580,7 @@ public sealed partial class Plugin {
                 changed |= ImGui.Checkbox("Drip milk during penetration##milkdripsdps", ref plugin.mainConfig.MilkDripsDps);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Half a minute into any DPS using your mouth, anus, pussy or penis, your nipples start dripping milk - till it's over.");
                 changed |= ImGui.Checkbox("Breast milk squirt climax##lactateclimax", ref plugin.mainConfig.LactateOnClimax);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("A Shoot milk button beside the heart's Cum / Squirt: your breasts squirt milk.");
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Coming makes your breasts squirt milk - and the heart gets a Shoot milk button beside Cum / Squirt\n(those two on their own don't bring milk).");
                 // (where squirting and the drips come out - clicked on your pussy)
                 if(ImGui.Button(plugin.fluidPicking == 1 ? "Picking... (Esc: cancel)##liqpussy" : "Pick pussy liquid spot##liqpussy")) plugin.fluidPicking = plugin.fluidPicking == 1 ? 0 : 1;
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on yourself where it comes out. Not picked: the pussy's hole (Configure Holes).");
@@ -593,7 +593,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Fingered for half a minute, your pussy starts dripping - till the fingers are out.");
                 changed |= ImGui.Checkbox("Pussy squirt climax##squirtclimax", ref plugin.mainConfig.SquirtOnClimax);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("With a pussy: coming makes you squirt - a stream, or bursting round what's in it.");
-                ImGui.TextDisabled("Only on your screen for now.");
+                ImGui.TextDisabled("Your pairs see them within 8 m of you.");
                 plugin.DrawFluidSpots();   // (the picked spots shown while this is open)
                 ImGui.Unindent();
             }
