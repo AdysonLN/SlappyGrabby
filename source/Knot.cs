@@ -55,6 +55,7 @@ public sealed partial class Plugin {
         var scale = UiScale;
         changed |= ImGui.Checkbox("Knot##knot", ref config.KnotOn);
         if(ImGui.IsItemHovered()) ImGui.SetTooltip("On your shaft: at the opening it's held a moment - then it pops in.\nPairs see it on yours.");
+        changed |= ResetIcon("KnotOn");
         ImGui.SameLine();
         ImGui.TextColored(new System.Numerics.Vector4(1f, 0.25f, 0.25f, 1f), "(Experimental)");
         if(!config.KnotOn) ImGui.BeginDisabled();

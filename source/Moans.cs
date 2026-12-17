@@ -166,7 +166,7 @@ public sealed partial class Plugin {
         ImGui.SetNextItemWidth(160 * scale);
         var gender = Math.Clamp(config.MoanGender, 0, 2);
         if(ImGui.Combo("Gender##moangender", ref gender, MoanGenderNames, MoanGenderNames.Length)) { config.MoanGender = gender; changed = true; }
-        changed |= ResetIcon("MoanGender");
+        changed |= ResetIcon("MoanOn", "MoanGender");
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.X);
         ImGui.SetNextItemWidth(160 * scale);
         var male = MyVoiceMale();

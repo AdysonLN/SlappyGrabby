@@ -77,7 +77,7 @@ public sealed partial class Plugin {
             var percent = Math.Clamp(volume, 0f, 2f) * 100f;
             if(ImGui.SliderFloat($"##{id}", ref percent, 0f, 200f, "%.0f%%")) { volume = percent / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
-            if(volumeField != null && ResetIcon(volumeField)) { volume = (float)typeof(Settings).GetField(volumeField)!.GetValue(config)!; changed = true; }
+            if(volumeField != null && ResetIcon(volumeField, volumeField.Replace("Volume", "On"))) { volume = (float)typeof(Settings).GetField(volumeField)!.GetValue(config)!; changed = true; }
             if(hasFar) {
                 ImGui.SameLine();
                 changed |= SoundFarSlider($"##{id}far", ref far, farOtherwise, scale, 90f, farField);
