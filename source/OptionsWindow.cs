@@ -236,11 +236,19 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- consent
 
+        private static readonly string[] ConsentModes = { "Dalamud Toast", "Centered Window" };
+
         private static bool Consent(Settings config) {
+            var mode = (int)config.ConsentNotifications;
+            var changed = ImGui.Combo("Permission requests", ref mode, ConsentModes, ConsentModes.Length);
+            if(changed) config.ConsentNotifications = (Settings.ConsentDisplay)mode;
+            if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast)
+                ImGui.TextDisabled("Closing a toast declines the request.");
+            ImGui.Separator();
             ImGui.TextUnformatted("Default consent setting for everyone");
             ImGui.TextDisabled("Ticked: allowed without asking. Used for anyone you haven't set anything for yet.");
             ImGui.Spacing();
-            var changed = ImGui.Checkbox("Hands##defconsent", ref config.DefHandsOk); ConsentTip("Hands"); changed |= AutoDeny(config.DefHandsOk, "hands", ref config.AutoDenyHands);
+            changed |= ImGui.Checkbox("Hands##defconsent", ref config.DefHandsOk); ConsentTip("Hands"); changed |= AutoDeny(config.DefHandsOk, "hands", ref config.AutoDenyHands);
             changed |= ImGui.Checkbox("Leash##defconsent", ref config.DefLeashOk); ConsentTip("Leash"); changed |= AutoDeny(config.DefLeashOk, "leash", ref config.AutoDenyLeash);
             changed |= ImGui.Checkbox("Carry##defconsent", ref config.DefCarryOk); ConsentTip("Carry"); changed |= AutoDeny(config.DefCarryOk, "carry", ref config.AutoDenyCarry);
             changed |= ImGui.Checkbox("Kiss##defconsent", ref config.DefKissOk); ConsentTip("Kiss"); changed |= AutoDeny(config.DefKissOk, "kiss", ref config.AutoDenyKiss);

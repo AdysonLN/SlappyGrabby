@@ -1,16 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using System.Text;
 using System.Text.Json;
-using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 
 namespace GrabbySlappy;
 
 // Being put on a pair's leash only once it's agreed - like hand holding (HandConsent.cs): a pair who clips a leash on
-// you gets you asked - Accept Always (whitelisted: their leashes go on you from then on), Accept Once (till it comes
+// you gets you asked - Always Accept (whitelisted: their leashes go on you from then on), Accept Once (till it comes
 // off) or Deny (it comes off, and they can't ask again for a little while). Till you accept, it isn't on you on your
 // screen (nor anyone else's), and you don't walk with it. Not both ways: you whitelisting them doesn't let you leash
 // them. Each side sends whose leashes it accepts ("lk") and whose it just denied ("ln").
@@ -177,21 +175,10 @@ public sealed partial class Plugin {
             leashAsking = string.Empty;
             return;
         }
-        var viewport = ImGui.GetMainViewport();
-        ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
-        var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
-                    ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
-        if(!ImGui.Begin("##leashprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
-        ImGui.SameLine(0, 4);
-        ImGui.TextUnformatted(balloon ? "wants to make you their balloon - floating above their hand on a string, walked along after them (/slappy unleash slips it off)."
-            : $"wants to put you on their {what} - on it they walk your character (/slappy unleash slips it off).");
-        ImGui.Spacing();
-        var width = 120 * UiScale;
-        var row = width * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
-        var free = ImGui.GetContentRegionAvail().X - row;
-        if(free > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free / 2);
-        if(ImGui.Button("Accept Always", new Vector2(width, 0))) {
+        var message = balloon ? "wants to make you their balloon - floating above their hand on a string, walked along after them."
+            : $"wants to put you on their {what} - on it they walk your character.";
+        var answer = ConsentPrompt("leash", remote, name, message);
+        if(answer == ConsentChoice.Always) {
             // (a pair: its Leash tick; an auto pair: theirs - in the Auto-Pairs list)
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == leashAsking) is { } pair) { if(balloon) pair.CarryOk = true; else pair.LeashOk = true; }
             else if(AutoPrefMakeForUid(leashAsking, name) is { } auto) { if(balloon) auto.CarryOk = true; else auto.LeashOk = true; }
@@ -200,20 +187,17 @@ public sealed partial class Plugin {
             Log.Warning($"[leash] {name}: accepted always");
             leashAsking = string.Empty;
         }
-        ImGui.SameLine();
-        if(ImGui.Button("Accept Once", new Vector2(width, 0))) {
+        if(answer == ConsentChoice.Once) {
             leashOnce.Add(leashAsking);
             leashOnAt[leashAsking] = DateTime.UtcNow;
             Log.Warning($"[leash] {name}: accepted once");
             leashAsking = string.Empty;
         }
-        ImGui.SameLine();
-        if(ImGui.Button("Deny", new Vector2(width, 0))) {
+        if(answer == ConsentChoice.Deny) {
             leashDenied[leashAsking] = DateTime.UtcNow.AddSeconds(15);
             Log.Warning($"[leash] {name}: denied");
             leashAsking = string.Empty;
         }
-        ImGui.End();
     }
 
     /// <summary>Your leash just clipped on a pair who hasn't accepted yet: say so.</summary>

@@ -634,43 +634,30 @@ public sealed partial class Plugin {
         if(!remotes.TryGetValue(dpsAsking, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
         if(config.AutoDenyDps && !config.DefDpsOk) { dpsDenied[dpsAsking] = DateTime.UtcNow.AddSeconds(20); return; }
-        var viewport = ImGui.GetMainViewport();
-        ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
-        var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
-                    ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
-        if(!ImGui.Begin("##dpsprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
-        ImGui.SameLine(0, 4);
+        string message;
         var spotName = DpsNames[Math.Clamp(dpsAskingHole, 0, DpsNames.Length - 1)];
         // (the mouth, a hand on the butthole)
         var askedBehind = remote.Dps.Anal.Contains((MyIdent(), dpsAskingHole, dpsAskingBottom));
         if(askedBehind && dpsAskingHole == 2)
-            ImGui.TextUnformatted(dpsAskingBottom ? "wants their mouth on your anus (DPS)." : "wants your mouth on their anus (DPS).");
+            message = dpsAskingBottom ? "wants their mouth on your anus." : "wants your mouth on their anus.";
         else if(askedBehind && DpsHand(dpsAskingHole))
-            ImGui.TextUnformatted(dpsAskingBottom ? $"wants to finger your anus with their {spotName} (DPS)." : $"wants you to finger their anus with your {spotName} (DPS).");
+            message = dpsAskingBottom ? $"wants to finger your anus with their {spotName}." : $"wants you to finger their anus with your {spotName}.";
         // (the mouth, and the shaft's side has none: a pussy - yours if they want yours, theirs if they want theirs in)
         else if(dpsAskingHole == 2 && OralLickOf(dpsAskingBottom ? Objects.LocalPlayer?.Address ?? 0 : remote.Owner))
-            ImGui.TextUnformatted(dpsAskingBottom ? "wants to go down on you (DPS)." : "wants your mouth on their pussy (DPS).");
+            message = dpsAskingBottom ? "wants to go down on you." : "wants your mouth on their pussy.";
         // (a hand on a pussy: fingering - you, or them)
         else if(DpsHand(dpsAskingHole) && FingeredInWords(dpsAskingBottom ? (SelfActor()?.Address ?? 0) : remote.Owner))
-            ImGui.TextUnformatted(dpsAskingBottom ? $"wants to finger you with their {spotName} (DPS)." : $"wants you to finger them with your {spotName} (DPS).");
-        else ImGui.TextUnformatted(dpsAskingBottom ? $"wants yours in their {spotName} (DPS)." : $"wants to put theirs in your {spotName} (DPS).");
-        ImGui.Spacing();
-        var width = 120 * UiScale;
-        var row = width * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
-        var free = ImGui.GetContentRegionAvail().X - row;
-        if(free > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free / 2);
-        if(ImGui.Button("Accept Always", new Vector2(width, 0))) {
+            message = dpsAskingBottom ? $"wants to finger you with their {spotName}." : $"wants you to finger them with your {spotName}.";
+        else message = dpsAskingBottom ? $"wants yours in their {spotName}." : $"wants to put theirs in your {spotName}.";
+        var answer = ConsentPrompt("dps", remote, name, message);
+        if(answer == ConsentChoice.Always) {
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == dpsAsking) is { } pair) pair.DpsOk = true;
             else if(AutoPrefMakeForUid(dpsAsking, name) is { } auto) auto.DpsOk = true;
             else dpsOnce.Add(dpsAsking);
             Save();
         }
-        ImGui.SameLine();
-        if(ImGui.Button("Accept Once", new Vector2(width, 0))) dpsOnce.Add(dpsAsking);
-        ImGui.SameLine();
-        if(ImGui.Button("Deny", new Vector2(width, 0))) dpsDenied[dpsAsking] = DateTime.UtcNow.AddSeconds(20);
-        ImGui.End();
+        if(answer == ConsentChoice.Once) dpsOnce.Add(dpsAsking);
+        if(answer == ConsentChoice.Deny) dpsDenied[dpsAsking] = DateTime.UtcNow.AddSeconds(20);
     }
 
     // ---------------------------------------------------------------- sync

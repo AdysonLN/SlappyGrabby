@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using Dalamud.Bindings.ImGui;
@@ -9,16 +8,15 @@ using Dalamud.Interface.Utility;
 
 namespace GrabbySlappy;
 
-// Walking hand in hand with a pair only once it's agreed: a pair who takes your hand gets you asked (in the middle of
-// the screen) - Accept Always (whitelisted: never asked about them again - yours only, they still say yes on theirs),
-// Accept Once (till your hands part) or Deny (their hand lets go, and they can't ask again for a little while).
+// Accept Once lasts until your hands part. Always Accept saves your choice only, not theirs.
+// Deny releases the hand and blocks another request for a little while.
 // Each side sends who it accepts ("hk") and who it just denied ("hn") with its hands.
 public sealed partial class Plugin {
     private static readonly Dictionary<string, string> consentTips = new() {
         ["Hands"] = "Hand holding.\nTicked: they can take your hand and walk with you without asking.\nUnticked: you get asked each time.\nBoth of you need it ticked for it to skip the question.",
         ["Leash"] = "Leash.\nTicked: they can put you on their leash without asking.\nUnticked: you get asked each time.",
         ["Carry"] = "Carry.\nTicked: they can pick you up and carry you without asking.\nUnticked: you get asked each time.",
-        ["Kiss"] = "Kissing.\nTicked: they can kiss you without asking.\nUnticked: you get asked first - Accept Always, Accept Once or Deny.",
+        ["Kiss"] = "Kissing.\nTicked: they can kiss you without asking.\nUnticked: you get asked first - Accept Once, Always Accept or Deny.",
         ["Undress"] = "Undress.\nTicked: with a hand on you, their undress key takes that piece of your outfit off without asking.\nUnticked: you get asked first.\nIt happens in your own game through Glamourer; /slappy redress puts everything back.",
         ["DPS"] = "DPS.\nTicked: they can start DPS with you without asking.\nUnticked: you get asked each time.",
         ["Touch"] = "Touch.\nTicked: their grabs and slaps can land on you.\nUnticked: they can't grab or slap you at all, on anyone's screen.\nHand holding has its own setting.",
@@ -88,7 +86,7 @@ public sealed partial class Plugin {
         var accepts = Lists(d, "hk", syncUid);
         if(accepts && !remote.AcceptsMe) Log.Warning($"[hands] pair {remote.Uid} accepted holding hands with you");
         remote.AcceptsMe = accepts;
-        // they tick you (Accept Always): that's their yes only - yours is still asked (the prompt). They untick you:
+        // they tick you (Always Accept): that's their yes only - yours is still asked (the prompt). They untick you:
         // unticked on yours too
         var always = Lists(d, "ha", syncUid);
         var pair = config.SyncPairs.FirstOrDefault(p => p.Uid == remote.Uid);
@@ -204,21 +202,9 @@ public sealed partial class Plugin {
             handsAsking = string.Empty;
             return;
         }
-        var viewport = ImGui.GetMainViewport();
-        ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
-        var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
-                    ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
-        if(!ImGui.Begin("##handsprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
-        ImGui.SameLine(0, 4);
-        ImGui.TextUnformatted("wants to hold hands with you - holding hands, whoever moves last leads the other.");
-        ImGui.Spacing();
-        var width = 120 * UiScale;
-        // (the three buttons in the middle, under the question)
-        var row = width * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
-        var free = ImGui.GetContentRegionAvail().X - row;
-        if(free > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free / 2);
-        if(ImGui.Button("Accept Always", new Vector2(width, 0))) {
+        var message = "wants to hold hands with you.";
+        var answer = ConsentPrompt("hands", remote, name, message);
+        if(answer == ConsentChoice.Always) {
             // (a pair: its Hands tick; an auto pair: theirs - in the Auto-Pairs list)
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == handsAsking) is { } pair) pair.HandsOk = true;
             else if(AutoPrefMakeForUid(handsAsking, name) is { } auto) auto.HandsOk = true;
@@ -227,21 +213,18 @@ public sealed partial class Plugin {
             Log.Warning($"[hands] {name}: accepted always");
             handsAsking = string.Empty;
         }
-        ImGui.SameLine();
-        if(ImGui.Button("Accept Once", new Vector2(width, 0))) {
+        if(answer == ConsentChoice.Once) {
             handsOnce.Add(handsAsking);
             handsJoinedAt[handsAsking] = DateTime.UtcNow;
             Log.Warning($"[hands] {name}: accepted once");
             handsAsking = string.Empty;
         }
-        ImGui.SameLine();
-        if(ImGui.Button("Deny", new Vector2(width, 0))) {
+        if(answer == ConsentChoice.Deny) {
             handsDenied[handsAsking] = DateTime.UtcNow.AddSeconds(15);
             ReleaseHandsOn(remote.Owner);   // (and yours on theirs, if any)
             Log.Warning($"[hands] {name}: denied");
             handsAsking = string.Empty;
         }
-        ImGui.End();
     }
 
     private string NameOf(nint actor) {

@@ -195,20 +195,9 @@ public sealed partial class Plugin {
         // (one question at a time: hands, the leash, undressing - then this)
         if(handsAsking.Length > 0 || leashAsking.Length > 0 || undressAsking != null) return;
         var name = NameOf(remote.Owner);
-        var viewport = ImGui.GetMainViewport();
-        ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
-        var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
-                    ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
-        if(!ImGui.Begin("##fightprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
-        ImGui.SameLine(0, 4);
-        ImGui.TextUnformatted("wants to fight you - punches and kicks, a silly minigame (keys 1-5 and F while it lasts).");
-        ImGui.Spacing();
-        var width = 120 * UiScale;
-        var row = width * 2 + ImGui.GetStyle().ItemSpacing.X;
-        var free = ImGui.GetContentRegionAvail().X - row;
-        if(free > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free / 2);
-        if(ImGui.Button("Fight!", new Vector2(width, 0))) {
+        var message = "wants to fight you.";
+        var answer = ConsentPrompt("fight", remote, name, message);
+        if(answer == ConsentChoice.Once) {
             if(IdentOf(remote.Owner) is { Length: > 0 } ident) {
                 if(!fightOn) FightStart();
                 fightGone.Remove(ident);
@@ -217,12 +206,10 @@ public sealed partial class Plugin {
             }
             fightAsking = string.Empty;
         }
-        ImGui.SameLine();
-        if(ImGui.Button("No", new Vector2(width, 0))) {
+        if(answer == ConsentChoice.Deny) {
             fightDenied[fightAsking] = DateTime.UtcNow.AddSeconds(15);
             fightAsking = string.Empty;
         }
-        ImGui.End();
     }
 
     /// <summary>Knocked out: nothing to do but get up - once the wait's over.</summary>
