@@ -49,14 +49,38 @@ public sealed partial class Plugin {
         public int Streams => Jets / Segments;
         public readonly int Segments = 4;
         public readonly float[] Floor = new float[2];
-        public FluidRun(string type, nint slot, int drops, int jets) {
-            Type = type; Slot = slot; Drops = drops; Jets = jets; JetBase = drops;
+        public double FloorAt = -100;
+        public nint Who;   // (whose: 0 yours - else a pair's, shown here as they sent it)
+        public FluidRun(string type, nint slot, int drops, int jets, nint who = 0) {
+            Type = type; Slot = slot; Drops = drops; Jets = jets; JetBase = drops; Who = who;
             DropList = new FluidDrop[drops]; for(var i = 0; i < drops; i++) DropList[i] = new FluidDrop();
             JetList = new FluidJet[jets]; for(var i = 0; i < jets; i++) JetList[i] = new FluidJet();
         }
         public bool Flowing(double now) => now < Until;
         public bool Busy(double now) => Flowing(now) || now < DripUntil || Array.Exists(DropList, d => d.On) || Array.Exists(JetList, j => now - j.Stop < 1.0);
     }
+
+    /// <summary>How someone's liquids look and go: their spots, thickness, aim, power - yours from your settings, a pair's
+    /// as they sent them.</summary>
+    internal sealed class FluidLook {
+        public bool SquirtSet, MilkSet;
+        public Vector3 SquirtSpot, MilkSpot;
+        public float SquirtThick = 1f, MilkThick = 1f, SquirtAim, MilkAim, SquirtSide, MilkSide, SquirtPower = 1f, MilkPower = 1f;
+    }
+
+    private FluidLook FluidLookOf(nint who) {
+        if(who == (SelfActor()?.Address ?? 0)) {
+            var c = mainConfig;
+            return new FluidLook {
+                SquirtSet = c.SquirtSpotSet, MilkSet = c.MilkSpotSet, SquirtSpot = c.SquirtSpot, MilkSpot = c.MilkSpot,
+                SquirtThick = c.SquirtThickness, MilkThick = c.MilkThickness, SquirtAim = c.SquirtAim, MilkAim = c.MilkAim,
+                SquirtSide = c.SquirtAimSide, MilkSide = c.MilkAimSide, SquirtPower = c.SquirtPower, MilkPower = c.MilkPower,
+            };
+        }
+        return RemoteFor(who)?.Fluids ?? new FluidLook();
+    }
+
+    private const float FluidSeenWithin = 8f;   // (m: someone else's liquids shown only this near you)
 
     private readonly FluidRun squirtRun = new(SquirtType, SquirtSlot, 128, 12);
     private readonly FluidRun milkRun = new(MilkType, MilkSlot, 108, 16);
@@ -71,21 +95,25 @@ public sealed partial class Plugin {
     /// <summary>Squirting: a few gushes out of the pussy (false: its hole isn't set up, or not now).</summary>
     internal bool SquirtStart() {
         if(SelfLalafell || !CumOn || (!mainConfig.SquirtSpotSet && MyHole(0) is not { Set: true })) return false;
-        var now = clock.Elapsed.TotalSeconds;
-        squirtRun.Start = now;
-        squirtRun.Until = now + 3.4;
-        squirtRun.DripUntil = squirtRun.Until + 5;
+        RunStart(squirtRun);
+        squirtSent++;   // (sent: your pairs see it too)
         return true;
     }
 
     /// <summary>Lactating: both nipples squeezed a few times.</summary>
     internal bool MilkStart() {
         if(SelfLalafell || !CumOn) return false;
-        var now = clock.Elapsed.TotalSeconds;
-        milkRun.Start = now;
-        milkRun.Until = now + 4.6;
-        milkRun.DripUntil = milkRun.Until + 7;
+        RunStart(milkRun);
+        milkSent++;
         return true;
+    }
+
+    private void RunStart(FluidRun run) {
+        var now = clock.Elapsed.TotalSeconds;
+        run.Start = now;
+        run.Until = now + (run.Type == SquirtType ? 3.4 : 4.6);
+        run.DripUntil = run.Until + (run.Type == SquirtType ? 5 : 7);
+        run.FloorAt = -100;
     }
 
     internal void FluidStop() {
@@ -155,6 +183,7 @@ public sealed partial class Plugin {
         }
         ApplyFluid(squirtRun, squirtLoop);
         ApplyFluid(milkRun, milkLoop);
+        ApplyOthersFluids();
         // (the spots follow your skin as it's really drawn - Customize+ and all - only for whoever's measured each frame:
         // you, while they're in use or shown. Not measured, the last measure was used - from another pose: off the spot)
         var now = clock.Elapsed.TotalSeconds;
@@ -166,7 +195,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where it comes out (world) and which way, by source: the pussy's opening - or a nipple (0 left, 1 right).</summary>
-    private unsafe bool FluidSource(FluidRun run, nint who, int source, out Vector3 at, out Vector3 dir) {
+    private unsafe bool FluidSource(FluidRun run, nint who, FluidLook look, int source, out Vector3 at, out Vector3 dir) {
         at = dir = default;
         if(!Root(who, out _, out var turn, out var scale)) return false;
         var forward = Vector3.Transform(Vector3.UnitZ, turn);
@@ -181,19 +210,19 @@ public sealed partial class Plugin {
             }
         }
         // (a spot picked on the skin: out of it, the skin's way out - squirting bent forward, milk a little down)
-        if(run.Type == SquirtType ? mainConfig.SquirtSpotSet : mainConfig.MilkSpotSet) {
-            var rest = run.Type == SquirtType ? mainConfig.SquirtSpot : mainConfig.MilkSpot;
+        if(run.Type == SquirtType ? look.SquirtSet : look.MilkSet) {
+            var rest = run.Type == SquirtType ? look.SquirtSpot : look.MilkSpot;
             if(FluidSpotNow(who, rest, run.Type == MilkType && source == 1, out var spot, out var normal)) {
                 at = spot + normal * 0.003f * scale.Y;
-                dir = FluidAim(run, run.Type == SquirtType ? forward : SafeNormal(normal + forward, forward));
+                dir = FluidAim(run, look, run.Type == SquirtType ? forward : SafeNormal(normal + forward, forward));
                 return float.IsFinite(at.X + dir.X);
             }
         }
         if(run.Type == SquirtType) {
-            if(MyHole(0) is not { Set: true } hole || !DpsHoleWorld(who, 0, hole, out var opening, out var way)) return false;
+            if((run.Who == 0 ? MyHole(0) : DpsHoleFor(who, 0)) is not { Set: true } hole || !DpsHoleWorld(who, 0, hole, out var opening, out var way)) return false;
             var outward = SafeNormal(-way, -Vector3.UnitY);
             at = opening + outward * 0.004f * scale.Y;
-            dir = FluidAim(run, forward);
+            dir = FluidAim(run, look, forward);
             return float.IsFinite(at.X + dir.X);
         }
         var pose = Pose(who, out _);
@@ -207,13 +236,13 @@ public sealed partial class Plugin {
         if(Vector3.Dot(w, Vector3.UnitZ) < 0.2f) w = SafeNormal(w + Vector3.UnitZ, Vector3.UnitZ);
         var local = tipAt + w * (tipAt != baseAt ? 0.012f : 0.07f);
         at = rootAt + Vector3.Transform(local * scale, turn);
-        dir = FluidAim(run, SafeNormal(Vector3.Transform(w, turn) + forward, forward));
+        dir = FluidAim(run, look, SafeNormal(Vector3.Transform(w, turn) + forward, forward));
         return float.IsFinite(at.X + dir.X);
     }
 
     /// <summary>Something in the pussy: a shaft, fingers, a toy, a mouth on it.</summary>
     private bool PussyBusy(nint me) {
-        if(dpsPropOn && dpsPropShown == 0) return true;
+        if(me == (SelfActor()?.Address ?? 0) && dpsPropOn && dpsPropShown == 0) return true;
         foreach(var (from, on, which, _) in dpsNow) {
             if(on == me && which == 0) return true;
             if(from == me && DpsHand(which) && HandFingers(from, on, which) && !DpsAnal(from, on, which)) return true;
@@ -223,9 +252,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The way it shoots: the way given, tipped up or down by the aim set (degrees).</summary>
-    private Vector3 FluidAim(FluidRun run, Vector3 way) {
-        var pitch = (run.Type == SquirtType ? mainConfig.SquirtAim : mainConfig.MilkAim) * MathF.PI / 180f;
-        var yaw = (run.Type == SquirtType ? mainConfig.SquirtAimSide : mainConfig.MilkAimSide) * MathF.PI / 180f;
+    private static Vector3 FluidAim(FluidRun run, FluidLook look, Vector3 way) {
+        var pitch = (run.Type == SquirtType ? look.SquirtAim : look.MilkAim) * MathF.PI / 180f;
+        var yaw = (run.Type == SquirtType ? look.SquirtSide : look.MilkSide) * MathF.PI / 180f;
         var flat = SafeNormal(new Vector3(way.X, 0, way.Z), Vector3.UnitZ);
         flat = Vector3.Transform(flat, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw));   // (+: to its right)
         var tilt = MathF.Asin(Math.Clamp(way.Y, -1f, 1f)) + pitch;
@@ -239,19 +268,23 @@ public sealed partial class Plugin {
         run.LastAt = now;
         if(loop && !run.Flowing(now)) { if(run.Type == SquirtType) SquirtStart(); else MilkStart(); }
         if(!run.Busy(now)) return;
-        if(!config.Enabled || !CumOn || SelfLalafell || SelfActor() is not { } self) { run.Until = now; foreach(var d in run.DropList) d.On = false; return; }
-        var who = self.Address;
+        var who = run.Who != 0 ? run.Who : SelfActor()?.Address ?? 0;
+        // (someone else's: only while they're near you)
+        var tooFar = run.Who != 0 && (!ObjectAlive(who) || Objects.LocalPlayer is not { } viewer || !Root(who, out var theirAt, out _, out _) || Vector3.Distance(theirAt, viewer.Position) > FluidSeenWithin);
+        if(who == 0 || tooFar || !config.Enabled || !CumOn || DrawnLalafell(who)) { run.Until = Math.Min(run.Until, now); run.DripUntil = Math.Min(run.DripUntil, now); foreach(var d in run.DropList) d.On = false; foreach(var j in run.JetList) j.Stop = Math.Min(j.Stop, now - 2); return; }
+        var look = FluidLookOf(who);
         var sources = run.Type == SquirtType ? 1 : 2;
         var colour = run.Type == SquirtType ? SquirtColour : MilkColour;
         WantLeashActor(who, run.Slot, LookKey(run.Type, "silver", colour));
         if(!Root(who, out var standFrom, out _, out var bodyScale)) return;
         var size = Math.Clamp(MathF.Max(bodyScale.Y, 0.3f), 0.3f, 3f);
-        var thick = run.Type == SquirtType ? Math.Clamp(mainConfig.SquirtThickness, 0.3f, 6f) : Math.Clamp(mainConfig.MilkThickness, 0.3f, 6f);   // (the slider: how thick)
+        var thick = run.Type == SquirtType ? Math.Clamp(look.SquirtThick, 0.3f, 6f) : Math.Clamp(look.MilkThick, 0.3f, 6f);   // (the slider: how thick)
         var gravity = new Vector3(0, -9.8f, 0);
         var at = new Vector3[sources];
         var dir = new Vector3[sources];
-        for(var s = 0; s < sources; s++) if(!FluidSource(run, who, s, out at[s], out dir[s])) return;
-        if(now - run.Start < 0.05) for(var s = 0; s < sources; s++) run.Floor[s] = CumFloor(at[s], who);
+        for(var s = 0; s < sources; s++) if(!FluidSource(run, who, look, s, out at[s], out dir[s])) return;
+        // (the floor under it: found as it starts - and again every second, dripping on and on as they move about)
+        if(now - run.FloorAt > 1.0) { run.FloorAt = now; for(var s = 0; s < sources; s++) run.Floor[s] = CumFloor(at[s], who); }
 
         // how hard it's coming now (0..1) - squirting in gushes, each weaker; milk in squeezes
         var t = now - run.Start;
@@ -274,7 +307,7 @@ public sealed partial class Plugin {
         if(run.Type == SquirtType) run.Burst = PussyBusy(who);
         // (eased: a hose opening and closing, not a switch)
         run.Strength += (strength - run.Strength) * Math.Min(1f, dt * 14f);
-        var power = run.Type == SquirtType ? Math.Clamp(mainConfig.SquirtPower, 0.3f, 2.5f) : Math.Clamp(mainConfig.MilkPower, 0.3f, 2.5f);
+        var power = run.Type == SquirtType ? Math.Clamp(look.SquirtPower, 0.3f, 2.5f) : Math.Clamp(look.MilkPower, 0.3f, 2.5f);
 
         // the streams: each on while it's coming hard enough for it - the first always, the others only at its strongest;
         // nearly together (squirting: one gush, a stream or two beside it), milk fanned a little out of each nipple
