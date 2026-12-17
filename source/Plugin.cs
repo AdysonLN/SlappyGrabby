@@ -422,6 +422,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool LeashPlaceNow;                  // dev: the leashed ones put on their spots at once (standing too)
     public bool Sounds = true;                  // (no longer used: each kind of sound has its own switch below)
     public bool ServerInfoBar;                  // the server info bar (top right): pairs near you - an X while not connected / off
+    public System.Numerics.Vector3 GrabTitsSpot;   // Grab Tits: where the left breast's hand lands (the skin's rest pose) - kept from a grab of yours taken over
+    public bool GrabTitsSpotSet;
     public int GrabTitsMode;                    // Grab Tits (the DPS window's row): 0 cycle, 1 squeeze, 2 rotate, 3 pull, 4 bounce
     public bool PovHead;                        // POV (General tab): your head shrunk and moved down in first person - only on your screen
     public float PovHeadSink = 15f;             // ...moved down this far (cm)
@@ -1063,6 +1065,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("kiss target", StringComparison.OrdinalIgnoreCase)) KissTargetCommand();
                 else if(arg.Equals("hug", StringComparison.OrdinalIgnoreCase) || arg.Equals("hug target", StringComparison.OrdinalIgnoreCase)) HugCommand();
                 else if(arg.Equals("grabtits", StringComparison.OrdinalIgnoreCase) || arg.Equals("grab tits", StringComparison.OrdinalIgnoreCase)) ToggleGrabTits();
+                else if(arg.Equals("grabtits reset", StringComparison.OrdinalIgnoreCase)) ResetGrabTitsSpot();
                 else if(arg.Equals("balloon", StringComparison.OrdinalIgnoreCase)) BalloonCommand();
                 else if(arg.Equals("carries", StringComparison.OrdinalIgnoreCase)) {
                     if(carries.Count > 0) carryWindow.Toggle();

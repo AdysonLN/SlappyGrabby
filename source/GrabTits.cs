@@ -39,6 +39,14 @@ public sealed partial class Plugin {
         if(!config.DpsOn) { config.DpsOn = true; Save(); }   // (used: on)
         var target = Targets.Target?.Address ?? 0;
         var who = target == 0 || target == self.Address || target == me.Address ? me.Address : target;
+        // (both your hands on someone's breasts already - a group grab: those, as they are - and where they are kept for next time)
+        if(GrabTitsAdopt(out var held)) {
+            grabTitsOf = held;
+            grabTitsAt = clock.Elapsed.TotalSeconds;
+            grabTitsPlaced = true;
+            if(LoggingOn) Log.Warning($"[grab tits] took over your grab on {NameOf(held)}");
+            return;
+        }
         if(who != me.Address) {
             Dalamud.Game.ClientState.Objects.Types.IGameObject? obj = null;
             foreach(var o in Objects) if(o.Address == who) { obj = o; break; }
@@ -56,6 +64,31 @@ public sealed partial class Plugin {
         grabTitsAt = clock.Elapsed.TotalSeconds;
         grabTitsPlaced = false;
         if(LoggingOn) Log.Warning($"[grab tits] on {NameOf(who)}");
+    }
+
+    /// <summary>Both your hands on one pair of breasts by a grab of your own: they're Grab Tits' now - and the spot the
+    /// left breast's hand is on kept (your settings), for Grab Tits to land on from now on.</summary>
+    private bool GrabTitsAdopt(out nint who) {
+        who = 0;
+        int zoneL = GrabTitsZone(0), zoneR = GrabTitsZone(1);
+        if(zoneL < 0 || hands[0] is not { Releasing: false, Away: false, Titjob: false } a || hands[1] is not { Releasing: false, Away: false, Titjob: false } b) return false;
+        if(a.Actor != b.Actor || !((a.Zone == zoneL && b.Zone == zoneR) || (a.Zone == zoneR && b.Zone == zoneL)) || DrawnLalafell(a.Actor)) return false;
+        who = a.Actor;
+        a.Fondle = b.Fondle = true;
+        var onLeft = a.Zone == zoneL ? a : b;
+        if(onLeft.ClickedCloud is { } cloud && onLeft.ClickedVertex >= 0 && onLeft.ClickedVertex < cloud.Vertices.Count) {
+            mainConfig.GrabTitsSpot = cloud.Vertices[onLeft.ClickedVertex].Rest;
+            mainConfig.GrabTitsSpotSet = true;
+            Save();
+            Say("[Slappy & Grabby] Grab Tits takes hold there from now on (/slappy grabtits reset: back to its own spot).");
+        }
+        return true;
+    }
+
+    internal void ResetGrabTitsSpot() {
+        mainConfig.GrabTitsSpotSet = false;
+        Save();
+        Say("[Slappy & Grabby] Grab Tits takes hold at its own spot again.");
     }
 
     private void StopGrabTits(string? why = null) {
@@ -90,6 +123,14 @@ public sealed partial class Plugin {
             // (as far forward as it goes - kept near its middle, side to side and up and down)
             var score = d.Z - 0.6f * MathF.Abs(Vector3.Dot(d, outward)) - 0.6f * MathF.Abs(d.Y - 0.015f);   // (a little above its middle: the palm over it, fingers up)
             if(score > best) { best = score; pick = titsSkinVerts[i]; }
+        }
+        // (a spot of your own kept - from a grab taken over: the skin point nearest it, on that breast)
+        if(mainConfig.GrabTitsSpotSet && breast == 0) {
+            var nearest = float.MaxValue;
+            for(var i = 0; i < titsSkinVerts.Count; i++) {
+                var off = Vector3.DistanceSquared(titsSkinVerts[i].Rest, mainConfig.GrabTitsSpot);
+                if(off < nearest) { nearest = off; pick = titsSkinVerts[i]; }
+            }
         }
         if(pick != null) vertex = cloud.Vertices.IndexOf(pick);
         return vertex >= 0;
