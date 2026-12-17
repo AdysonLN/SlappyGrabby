@@ -88,7 +88,7 @@ public sealed partial class Plugin {
             var d = titsSkin[i].Model - centre;
             if(Vector3.Dot(titsSkin[i].Model - middle, outward) <= 0.02f) continue;
             // (as far forward as it goes - kept near its middle, side to side and up and down)
-            var score = d.Z - 0.6f * MathF.Abs(Vector3.Dot(d, outward)) - 0.6f * MathF.Abs(d.Y);
+            var score = d.Z - 0.6f * MathF.Abs(Vector3.Dot(d, outward)) - 0.6f * MathF.Abs(d.Y - 0.015f);   // (a little above its middle: the palm over it, fingers up)
             if(score > best) { best = score; pick = titsSkinVerts[i]; }
         }
         if(pick != null) vertex = cloud.Vertices.IndexOf(pick);
@@ -111,42 +111,38 @@ public sealed partial class Plugin {
             StopGrabTits("over.");
             return;
         }
-        var own = who == me;
         var now = clock.Elapsed.TotalSeconds;
+        int zoneL = GrabTitsZone(0), zoneR = GrabTitsZone(1);
+        if(zoneL < 0 || zoneR < 0 || !TargetFor(who, zoneL, out var targetL) || !TargetFor(who, zoneR, out var targetR)) return;
+        HandHold? Fondling(int zone) {
+            foreach(var h in hands) if(h is { Fondle: true, Releasing: false } && h.Actor == who && h.Zone == zone) return h;
+            return null;
+        }
+        if(Fondling(zoneL) == null || Fondling(zoneR) == null) {
+            // (a hand taken off them since - by the mouse, let go of everything: over)
+            if(grabTitsPlaced) { StopGrabTits("a hand was taken off."); return; }
+            // (busy with a titjob, a leash, in a hand DPS, holding a hand: waited for)
+            foreach(var h in hands)
+                if(h is { Releasing: false } && (h.Titjob || h.Leash || h.Finger || h.Stroking || ZoneDef.All[h.Zone].Kind == ZoneKind.Hand)) return;
+            // (the skin point the first lands on: the front of that breast - the other's the same, mirrored; none yet: a moment more)
+            var found = GrabTitsFrontVertex(who, 0, out _, out var vertex);
+            if(!found && now - grabTitsAt < 3) return;
+            // (taken as a group grab by the mouse would: the same hands, landing the same way)
+            if(!TryStartHands(targetL, targetR, null, found ? vertex : -1)) {
+                if(now - grabTitsAt > 0.5) { Say($"[Slappy & Grabby] {(who == me ? "your" : NameOf(who) + "'s")} breasts are out of reach."); StopGrabTits("out of reach."); }
+                return;
+            }
+            foreach(var h in hands) if(h is { Releasing: false } && h.Actor == who && (h.Zone == zoneL || h.Zone == zoneR)) h.Fondle = true;
+        }
         var placed = 0;
         for(var breast = 0; breast < 2; breast++) {
-            var zone = GrabTitsZone(breast);
-            if(zone < 0 || !TargetFor(who, zone, out var t)) continue;
-            // (your own: the left hand on the left one; someone facing you: their left one is on your right)
-            var side = own ? breast : 1 - breast;
-            var hold = hands[side];
-            if(hold is not { Fondle: true, Releasing: false }) {
-                // (a hand taken off them since - by the mouse, let go of everything: over)
-                if(grabTitsPlaced) { StopGrabTits("a hand was taken off."); return; }
-                // (busy with a titjob, a leash, in a hand DPS: waited for; a plain grab: let go of, for this)
-                if(hold is { Releasing: false } && (hold.Titjob || hold.Leash || hold.Finger || hold.Stroking || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand)) continue;
-                if(hold is { Releasing: false } busy) LetPartGo(busy);
-                var outward = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
-                if(!own && !HandReaches(me, side, t.Centre + outward * 0.03f, out _, out _)) {
-                    if(now - grabTitsAt > 0.5) { Say($"[Slappy & Grabby] {NameOf(who)}'s breasts are out of reach."); StopGrabTits("out of reach."); }
-                    return;
-                }
-                // (the skin point it lands on: the front of that breast, as a click there would - none yet: a moment more)
-                var found = GrabTitsFrontVertex(who, breast, out var cloud, out var vertex);
-                if(!found && now - grabTitsAt < 3) continue;
-                hands[side] = hold = new HandHold {
-                    Side = side, Actor = who, Zone = zone, SurfaceWorld = t.Centre, Fondle = true, OwnBody = own,
-                    OutwardWorld = outward, HasTarget = true,
-                    UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
-                    Weight = hold?.Weight ?? 0, Size = t.Size,
-                };
-                if(found) { hold.ClickedVertex = vertex; hold.ClickedCloud = cloud; }
-                StartGrip(hold, t.Centre);
-            }
+            var zone = breast == 0 ? zoneL : zoneR;
+            var t = breast == 0 ? targetL : targetR;
+            if(Fondling(zone) is not { } hold) continue;
             placed++;
             if(hold.Away) continue;
-            // what the hand does to it now (model space: X the body's left, Y up, Z out the front)
-            var (pull, squeeze) = GrabTitsNow(now, breast);
+            // what the hand does to it now (model space: X the body's left, Y up; out: the way the breast faces)
+            var (pull, squeeze) = GrabTitsNow(now, breast, SafeNormal(t.Outward, Vector3.UnitZ));
             var spring = SpringFor(BodyFor(who), zone);
             spring.Held = true;
             // (a grab gives a breast only about 0.43 of the pull asked: asked for more, so it really moves)
@@ -159,53 +155,58 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The pull and squeeze now, in the mode picked - just changed: eased over from the one before.</summary>
-    private (Vector3 Pull, float Squeeze) GrabTitsNow(double now, int breast) {
+    private (Vector3 Pull, float Squeeze) GrabTitsNow(double now, int breast, Vector3 outward) {
         var t = now - grabTitsAt;
         var mode = Math.Clamp(config.GrabTitsMode, 0, GrabTitsModeNames.Length - 1);
-        var wanted = GrabTitsInMode(mode, t, breast);
+        var wanted = GrabTitsInMode(mode, t, breast, outward);
         var since = now - grabTitsModeAt;
         if(since >= 0.6) return wanted;
-        var was = GrabTitsInMode(Math.Clamp(grabTitsModeWas, 0, GrabTitsModeNames.Length - 1), t, breast);
+        var was = GrabTitsInMode(Math.Clamp(grabTitsModeWas, 0, GrabTitsModeNames.Length - 1), t, breast, outward);
         var k = SmoothStep((float)Math.Clamp(since / 0.6, 0, 1));
         return (Vector3.Lerp(was.Pull, wanted.Pull, k), was.Squeeze + (wanted.Squeeze - was.Squeeze) * k);
     }
 
-    private static (Vector3 Pull, float Squeeze) GrabTitsInMode(int mode, double t, int breast) => mode == 0 ? GrabTitsMotion(t, breast) : GrabTitsOne(mode - 1, t, breast);
+    private static (Vector3 Pull, float Squeeze) GrabTitsInMode(int mode, double t, int breast, Vector3 outward) =>
+        mode == 0 ? GrabTitsMotion(t, breast, outward) : GrabTitsOne(mode - 1, t, breast, outward);
 
-    // (each motion this long, eased into the next over the last part of it)
-    private const double GrabTitsMotionFor = 3.2, GrabTitsBlend = 0.7;
+    // (each motion this long - one whole squeeze - eased into the next over the last part of it)
+    private const double GrabTitsMotionFor = 5.5, GrabTitsBlend = 0.7;
 
-    /// <summary>The pull on one breast (m, model space) and how hard it's squeezed (1: a grab's) this far in - the
-    /// motions in turn: squeezing, rolling round, pulled out, lifted and let bounce.</summary>
-    private static (Vector3 Pull, float Squeeze) GrabTitsMotion(double t, int breast) {
+    /// <summary>Cycle: the motions in turn - squeezed, rolled round, pulled out, lifted and let bounce.</summary>
+    private static (Vector3 Pull, float Squeeze) GrabTitsMotion(double t, int breast, Vector3 outward) {
         var index = (int)(t / GrabTitsMotionFor);
         var into = t - index * GrabTitsMotionFor;
-        var now = GrabTitsOne(index % 4, into, breast);
+        var now = GrabTitsOne(index % 4, into, breast, outward);
         if(into < GrabTitsMotionFor - GrabTitsBlend) return now;
-        var next = GrabTitsOne((index + 1) % 4, into - GrabTitsMotionFor, breast);
+        var next = GrabTitsOne((index + 1) % 4, into - GrabTitsMotionFor, breast, outward);
         var k = SmoothStep((float)((into - (GrabTitsMotionFor - GrabTitsBlend)) / GrabTitsBlend));
         return (Vector3.Lerp(now.Pull, next.Pull, k), now.Squeeze + (next.Squeeze - now.Squeeze) * k);
     }
 
-    private static (Vector3 Pull, float Squeeze) GrabTitsOne(int motion, double t, int breast) {
-        var mirror = breast == 0 ? 1f : -1f;   // (toward the other one: the left one's +X is outward)
+    /// <summary>One motion's pull on a breast (m, model space) and how hard it's squeezed (1: a grab's) this far in.</summary>
+    private static (Vector3 Pull, float Squeeze) GrabTitsOne(int motion, double t, int breast, Vector3 outward) {
+        var mirror = breast == 0 ? 1f : -1f;   // (the left one's +X is away from the other)
         var tau = 2 * Math.PI;
         switch(motion) {
-            case 0: {   // squeezing: kneaded in pulses, pressed in a little and together
-                var pulse = 0.5f + 0.5f * (float)Math.Sin(t * tau * 1.3);
-                return (new Vector3(-mirror * 0.008f * pulse, 0, -0.006f * pulse), 0.8f + 1.1f * pulse);
+            case 0: {   // squeezed: slowly in, held - moved about a little meanwhile - let back, a rest; again
+                const double period = 5.5;
+                var u = ((t % period) + period) % period;
+                var held = u < 1.1 ? SmoothStep((float)(u / 1.1)) : u < 3.6 ? 1f : u < 4.7 ? 1f - SmoothStep((float)((u - 3.6) / 1.1)) : 0f;
+                var about = new Vector3(mirror * (float)Math.Cos(u * tau * 0.45), (float)Math.Sin(u * tau * 0.45), 0) * 0.0035f * held;
+                return (-outward * 0.007f * held + new Vector3(-mirror * 0.006f * held, 0, 0) + about, 0.5f + 1.5f * held);
             }
             case 1: {   // rolled round: each in circles, the two opposite ways
                 var a = t * tau * 0.9;
-                return (new Vector3(mirror * 0.016f * (float)Math.Cos(a), 0.016f * (float)Math.Sin(a), 0.003f), 1.0f);
+                return (new Vector3(mirror * 0.016f * (float)Math.Cos(a), 0.016f * (float)Math.Sin(a), 0) + outward * 0.003f, 1.0f);
             }
-            case 2: {   // pulled out and let back, in turn
-                var pull = 0.5f - 0.5f * (float)Math.Cos(t * tau * 0.75 + (breast == 0 ? 0 : Math.PI));
-                return (new Vector3(mirror * 0.006f * pull, -0.004f * pull, 0.03f * pull), 0.9f + 0.4f * pull);
+            case 2: {   // pulled: straight out the way it faces and let back - one, then the other
+                var pull = 0.5f - 0.5f * (float)Math.Cos(t * tau * 0.5 + (breast == 0 ? 0 : Math.PI));
+                pull = SmoothStep(pull);
+                return (outward * 0.04f * pull, 0.9f + 0.5f * pull);
             }
             default: {   // lifted and let bounce
                 var lift = (float)Math.Sin(t * tau * 1.4);
-                return (new Vector3(0, 0.018f * lift, 0.004f * MathF.Abs(lift)), 0.7f);
+                return (new Vector3(0, 0.018f * lift, 0) + outward * 0.004f * MathF.Abs(lift), 0.7f);
             }
         }
     }
