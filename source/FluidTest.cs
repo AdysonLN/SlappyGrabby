@@ -97,8 +97,27 @@ public sealed partial class Plugin {
         }
     }
 
+    private double squirtPendingAt = -1, milkPendingAt = -1;   // (asked by a climax: started then)
+
+    /// <summary>You came: squirting (a pussy - unless turned off), lactating (if ticked) - <paramref name="delay"/> seconds on,
+    /// at the climax's peak. Each once, whichever way the climax came.</summary>
+    internal void FluidsOnClimax(double delay) {
+        if(SelfLalafell || !CumOn || SelfActor() is not { } me) return;
+        var at = clock.Elapsed.TotalSeconds + delay;
+        if(mainConfig.SquirtOnClimax && FingeredInWords(me.Address) && !squirtRun.Flowing(at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
+        if(mainConfig.LactateOnClimax && !milkRun.Flowing(at - delay) && milkPendingAt < 0) milkPendingAt = at;
+    }
+
+    /// <summary>A pussy to squirt from: a female body (or fingered as set), not a Lalafell.</summary>
+    internal bool MeHasPussy => SelfActor() is { } me && FingeredInWords(me.Address);
+
     /// <summary>(The bone update) both demos a frame on.</summary>
     private void ApplyFluidTest() {
+        {
+            var t = clock.Elapsed.TotalSeconds;
+            if(squirtPendingAt >= 0 && t >= squirtPendingAt) { squirtPendingAt = -1; SquirtStart(); }
+            if(milkPendingAt >= 0 && t >= milkPendingAt) { milkPendingAt = -1; MilkStart(); }
+        }
         ApplyFluid(squirtRun, squirtLoop);
         ApplyFluid(milkRun, milkLoop);
         // (the spots follow your skin as it's really drawn - Customize+ and all - only for whoever's measured each frame:

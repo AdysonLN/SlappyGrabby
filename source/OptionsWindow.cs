@@ -548,6 +548,11 @@ public sealed partial class Plugin {
             }
             if(DpsSection(14, "Climax###dpsclimax", plugin.ClimaxOn, isNew: true)) {
                 ImGui.Indent();
+                changed |= ImGui.Checkbox("Squirt when coming##squirtclimax", ref plugin.mainConfig.SquirtOnClimax);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("With a pussy: coming makes you squirt - a stream, or bursting round what's in it. Only on your screen.");
+                ImGui.SameLine();
+                changed |= ImGui.Checkbox("Lactate when coming##lactateclimax", ref plugin.mainConfig.LactateOnClimax);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Coming makes your breasts squirt milk. Only on your screen.");
                 changed |= ImGui.Checkbox("Enable Climax UI##climaxui", ref config.ClimaxUi);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("The heart button: cum, settings, clean up, push out - and the DPS speed on its wheel.");
                 ImGui.SameLine();

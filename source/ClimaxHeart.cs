@@ -166,8 +166,9 @@ public sealed partial class Plugin {
             var filled = Client.IsGPosing ? GposeActorFilled(actor) : holeFilled[0] || holeFilled[1];
             var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(1, 1) };
             var penis = actor != 0 ? GposeActorHasPenis(actor) : MeHasPenis;
+            var pussy = actor == 0 && !penis && MeHasPussy;   // (no penis, a pussy: the same button - it squirts)
             for(var b = 0; b < 4; b++) {
-                if(b == 0 && !penis) continue;   // (Cum: only with a penis on - nothing to come out of)
+                if(b == 0 && !penis && !pussy) continue;   // (Cum: only with something to come out of)
                 if(idle && (b == 1 || (b == 3 && !filled))) continue;   // (greyed: Cum and Clean up only - Push out too while full)
                 // (clean up: out by itself while you've cum on you)
                 var open = b == 2 && dirty ? 1f : heartOpen;
@@ -175,7 +176,7 @@ public sealed partial class Plugin {
                 var ease = open * open * (3 - 2 * open);
                 var at = centre + corners[b] * reach / MathF.Sqrt(2f) * ease * 1.25f;
                 var usable = b switch { 2 => dirty, 3 => filled, _ => true };
-                var (name, label) = b switch { 0 => ("cum", "Cum"), 1 => ("settings", "Settings"), 2 => ("clean", "Clean up"), _ => ("push", "Push out") };
+                var (name, label) = b switch { 0 => ("cum", pussy ? "Squirt" : "Cum"), 1 => ("settings", "Settings"), 2 => ("clean", "Clean up"), _ => ("push", "Push out") };
                 ImGui.SetCursorScreenPos(at - new Vector2(small / 2));
                 ImGui.InvisibleButton($"##heartbutton{b}", new Vector2(small));
                 var over = ImGui.IsItemHovered() && ease > 0.8f;
@@ -356,6 +357,7 @@ public sealed partial class Plugin {
             if(on == me && !DpsHand(which) && which != DpsTits) taking = true;
         }
         if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
+        else if(!MeHasPenis) ReceiverClimaxStart();   // (a pussy, nothing in it: your body comes - and squirts)
         if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
         else if((taking && MeHasPenis) || (!giving && !taking)) ClimaxStart();
         for(var i = 0; i < soloBeats.Length; i++) soloBeats[i] = ClimaxPulses[Math.Min(i, ClimaxPulses.Length - 1)];

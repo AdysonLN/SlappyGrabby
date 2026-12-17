@@ -354,6 +354,7 @@ public sealed class Settings : IPluginConfiguration {
     public float OralLickSpeed = 50f;           // ...licks a minute (10-150)...
     public System.Numerics.Vector3 SquirtSpot, MilkSpot;         // where squirting / milk comes out: a spot on your skin, rest pose (milk: the left breast's - the right mirrored)
     public bool SquirtSpotSet, MilkSpotSet;
+    public bool SquirtOnClimax = true, LactateOnClimax;   // coming: squirting (with a pussy) - and, if ticked, lactating
     public float SquirtAim, MilkAim;
     public float SquirtAimSide, MilkAimSide;    // ...turned to the right (+) or left (-), degrees            // ...tipped up (+) or down (-) from straight out, degrees
     public float SquirtPower = 1f, MilkPower = 1f;   // ...how hard it comes (how far it goes)

@@ -402,6 +402,7 @@ public sealed partial class Plugin {
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>
     internal void ClimaxStart(bool inside = false) {
         if(ClimaxOn || SelfLalafell || !MeHasPenis) return;   // (no penis on: nothing to shoot)
+        FluidsOnClimax(0.3);   // (a pussy too: it squirts with it - milk if ticked)
         Count(ref config.StatCame);
         cumSource = 0;
         climaxInside = inside;
