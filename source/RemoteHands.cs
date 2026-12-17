@@ -77,6 +77,7 @@ public sealed partial class Plugin {
         public float DpsSpeed = 1f;                          // (the speed they set their DPS to - 1 none)
         public int DpsSpeedSeq = -1;                         // (how many times they've changed it - -1 not sent: an older plugin)
         public int DpsSpeedSeqSeen = -1;
+        public long DpsSpeedChangedAt;                       // (when their last change of it came in here - ms; 0: none seen)
         public bool RatesTaken;                              // (their plugin takes a hand's, a mouth's speed asked of it - DpsRates.cs)
         public (string To, int Kind, float Value, int N)[]? RateWishes;   // (...and what they've asked of whose)                     // (...the last of those taken on here)
         public string Uid = string.Empty;                    // their sync code
