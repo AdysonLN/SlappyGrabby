@@ -207,8 +207,11 @@ public sealed partial class Plugin {
                 "are paired here too, while you're near each other - if they have this on as well.\n" +
                 "Not added to your pairs list. Hand holding and leashes still ask first.");
         if(!config.AutoPair) return changed;
+        var found = autoFound.Count > 0 ? $"({string.Join(", ", autoFound.Distinct())})" : "(no sync plugin found)";
         ImGui.SameLine();
-        ImGui.TextDisabled(autoFound.Count > 0 ? $"({string.Join(", ", autoFound.Distinct())})" : "(no sync plugin found)");
+        // (past the card's edge beside the toggle: under it)
+        if(layoutWidth > 0 && ImGui.CalcTextSize(found).X > ToCardEdge()) ImGui.NewLine();
+        ImGui.TextDisabled(found);
         return changed;
     }
 
@@ -265,7 +268,6 @@ public sealed partial class Plugin {
         var rows = AutoRows();
         var plain = rows.FindAll(r => !r.Set);
         var set = rows.FindAll(r => r.Set);
-        ImGui.Spacing();
         if(ImGui.CollapsingHeader($"Auto-Pairs ({plain.Count(r => r.Status == 0)})###autopairs")) {
             if(plain.Count == 0) ImGui.TextDisabled("Nobody synced with you around who has auto-pair on.");
             else changed |= DrawAutoTable("##autopairs", plain, false);

@@ -379,9 +379,20 @@ public sealed partial class Plugin {
     private float PairsTableWidth(float natural) {
         var avail = ImGui.GetContentRegionAvail().X;
         if(layoutWidth <= 0) return MathF.Min(natural, avail);
-        var toEdge = layoutLeft + layoutWidth - ImGui.GetCursorPosX() - 12f * SettingsWindow.Scale;
-        return MathF.Max(MathF.Min(toEdge, avail), 50f);
-    }   // (the settings window's: what its rows line up to - SettingsWindow.LayoutWidth)
+        return MathF.Max(MathF.Min(ToCardEdge(), avail), 50f);
+    }
+
+    // (from the cursor to the sync card's inner right edge)
+    private float ToCardEdge() => layoutLeft + layoutWidth - ImGui.GetCursorPosX() - 12f * SettingsWindow.Scale;
+
+    // (a text field on the sync card: a darker ground and an edge - the card is the theme's field colour, a plain field
+    // doesn't show on it)
+    private static void CardFieldBegin() {
+        ImGui.PushStyleColor(ImGuiCol.FrameBg, ImGui.GetColorU32(ImGuiCol.WindowBg));
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+    }
+
+    private static void CardFieldEnd() { ImGui.PopStyleVar(); ImGui.PopStyleColor(); }
 
     private float IconButtonWidth(FontAwesomeIcon icon) {
         SharpFonts.PushIcon();
@@ -398,20 +409,6 @@ public sealed partial class Plugin {
         var buttons = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + IconButtonWidth(FontAwesomeIcon.Trash) + style.ItemSpacing.X + 12 * scale + 12 * scale;
         var scrollbar = config.SyncPairs.Count > 15 ? style.ScrollbarSize : 0;
         return ImGui.CalcTextSize("XXXXX-XXXXX").X + 150 * scale + status + buttons + style.CellPadding.X * 8 + scrollbar;
-    }
-
-    /// <summary>(The settings window's width:) the sync section's widest row at its natural size.</summary>
-    internal float SyncLayoutWidth() {
-        var style = ImGui.GetStyle();
-        var scale = UiScale;
-        var width = ImGui.GetFrameHeight() + style.ItemInnerSpacing.X + ImGui.CalcTextSize("Connect to sync").X;
-        if(!config.SyncEnabled) return width;
-        var auto = ImGui.GetFrameHeight() + style.ItemInnerSpacing.X + ImGui.CalcTextSize("Auto-pair with sync plugin pairs around you").X;
-        if(config.AutoPair) auto += style.ItemSpacing.X + ImGui.CalcTextSize(autoFound.Count > 0 ? $"({string.Join(", ", autoFound.Distinct())})" : "(no sync plugin found)").X;
-        width = MathF.Max(width, auto);
-        width = MathF.Max(width, 140 * scale + style.ItemSpacing.X + ImGui.CalcTextSize("Add pair").X + style.FramePadding.X * 2);
-        if(config.SyncPairs.Count > 0) width = MathF.Max(width, PairsNaturalWidth());
-        return width;
     }
 
     /// <summary>The pairs' table: past 15 of them, 15 rows high with a scroll bar (not on down off the screen).</summary>
@@ -551,7 +548,9 @@ public sealed partial class Plugin {
         } else ImGui.TextDisabled("(after connecting)");
 
         ImGui.SetNextItemWidth(140 * UiScale);
+        CardFieldBegin();
         var enter = ImGui.InputTextWithHint("##addpair", "XXXXX-XXXXX", ref addPairText, 16, ImGuiInputTextFlags.EnterReturnsTrue);
+        CardFieldEnd();
         ImGui.SameLine();
         if(ImGui.IsItemHovered()) ImGui.SetTooltip("A friend's sync code. You both add each other's code - paired only once both have.");
         if(ImGui.Button("Add pair") || enter) {
@@ -573,7 +572,9 @@ public sealed partial class Plugin {
         // a search: only the pairs that match, whichever list they're in - the drop-downs out of the way meanwhile
         ImGui.Spacing();
         ImGui.SetNextItemWidth(-1);
+        CardFieldBegin();
         ImGui.InputTextWithHint("##pairsearch", "Search pairs (name, note or code)", ref pairSearch, 60);
+        CardFieldEnd();
         var find = pairSearch.Trim();
         if(find.Length > 0) {
             bool Match(string text) => text.Contains(find, StringComparison.OrdinalIgnoreCase);
