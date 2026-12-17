@@ -575,9 +575,9 @@ public sealed partial class Plugin {
                 var milkThick = Math.Clamp(plugin.mainConfig.MilkThickness, 0.3f, 6f) * 100f;
                 if(ImGui.SliderFloat("Milk thickness##milkthick", ref milkThick, 30f, 600f, "%.0f%%")) { plugin.mainConfig.MilkThickness = Math.Clamp(milkThick / 100f, 0.3f, 6f); changed = true; }
                 changed |= plugin.ResetIconMine("MilkThickness");
-                changed |= ImGui.Checkbox("Dripping milk##milkdrips", ref plugin.mainConfig.MilkDrips);
+                changed |= ImGui.Checkbox("Drip milk during titjob##milkdrips", ref plugin.mainConfig.MilkDrips);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your nipples drip milk while your breasts are round a shaft.");
-                changed |= ImGui.Checkbox("Dripping milk in DPS##milkdripsdps", ref plugin.mainConfig.MilkDripsDps);
+                changed |= ImGui.Checkbox("Drip milk during penetration##milkdripsdps", ref plugin.mainConfig.MilkDripsDps);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Half a minute into any DPS using your mouth, anus, pussy or penis, your nipples start dripping milk - till it's over.");
                 changed |= ImGui.Checkbox("Breast milk squirt climax##lactateclimax", ref plugin.mainConfig.LactateOnClimax);
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip("Coming makes your breasts squirt milk.");
