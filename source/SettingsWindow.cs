@@ -1562,6 +1562,23 @@ public sealed partial class Plugin {
                     if(ImGui.Combo($"##dpsnowmode{i}", ref current, modes.Names, modes.Names.Length) && current != modes.Current) modes.Set(current);
                     DpsComboStyle(false);
                     Tip("What the hands do - Cycle: each in turn");
+                    // (how fast: in the room left of the modes)
+                    var speedRight = metricRight - comboWidth - 8 * Scale;
+                    if(speedRight - x > 40 * Scale) {
+                        var speedWidth = MathF.Min(speedRight - x, 170 * Scale);
+                        ImGui.SetCursorScreenPos(new Vector2(speedRight - speedWidth, at.Y + (height - ImGui.GetFrameHeight()) / 2));
+                        ImGui.SetNextItemWidth(speedWidth);
+                        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2);
+                        ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, ImGui.GetFrameHeight() / 2);
+                        var speed = Math.Clamp(plugin.config.GrabTitsSpeed, 0.25f, 3f) * 100f;
+                        var speedFormat = ImGui.CalcTextSize("Speed 300%").X + 14 * Scale <= speedWidth ? "Speed %.0f%%" : "%.0f%%";
+                        if(ImGui.SliderFloat($"##dpsnowspeed{i}", ref speed, 25f, 300f, speedFormat)) plugin.config.GrabTitsSpeed = Math.Clamp(speed / 100f, 0.25f, 3f);
+                        if(ImGui.IsItemDeactivatedAfterEdit()) plugin.Save();
+                        if(ImGui.IsItemHovered() && ImGui.GetIO().MouseWheel != 0) { plugin.config.GrabTitsSpeed = Math.Clamp(MathF.Round((speed + ImGui.GetIO().MouseWheel * 5f) / 5f) * 5f / 100f, 0.25f, 3f); plugin.Save(); }
+                        if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { plugin.config.GrabTitsSpeed = 1f; plugin.Save(); }
+                        ImGui.PopStyleVar(2);
+                        Tip("How fast the hands go - right-click: back to 100%");
+                    }
                 } else if(slide is { } sliding && metricRight - x > 44 * Scale) {
                     // (its speed, set right here - by you or the one it's with: both see it)
                     var right = metricRight;

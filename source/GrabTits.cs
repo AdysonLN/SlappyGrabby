@@ -11,6 +11,7 @@ public sealed partial class Plugin {
     private nint grabTitsOf;          // whose breasts (0: not grabbing)
     private double grabTitsAt;        // (when it started - the motions' clock)
     private bool grabTitsPlaced;      // (both hands have been on them - one gone since: over)
+    private double grabTitsT, grabTitsLast = -1;   // (the motions' own clock - run at the speed set - and when it was last moved on)
 
     internal bool GrabbingTits => grabTitsOf != 0;
 
@@ -43,6 +44,7 @@ public sealed partial class Plugin {
         if(GrabTitsAdopt(out var held)) {
             grabTitsOf = held;
             grabTitsAt = clock.Elapsed.TotalSeconds;
+            grabTitsT = 0; grabTitsLast = -1;
             grabTitsPlaced = true;
             if(LoggingOn) Log.Warning($"[grab tits] took over your grab on {NameOf(held)}");
             return;
@@ -62,6 +64,7 @@ public sealed partial class Plugin {
         }
         grabTitsOf = who;
         grabTitsAt = clock.Elapsed.TotalSeconds;
+        grabTitsT = 0; grabTitsLast = -1;
         grabTitsPlaced = false;
         if(LoggingOn) Log.Warning($"[grab tits] on {NameOf(who)}");
     }
@@ -156,6 +159,9 @@ public sealed partial class Plugin {
             return;
         }
         var now = clock.Elapsed.TotalSeconds;
+        // (the motions' clock: on at the speed set - changed meanwhile, on from where it is, no jump)
+        if(grabTitsLast >= 0) grabTitsT += Math.Clamp(now - grabTitsLast, 0, 0.25) * Math.Clamp(config.GrabTitsSpeed, 0.25f, 3f);
+        grabTitsLast = now;
         int zoneL = GrabTitsZone(0), zoneR = GrabTitsZone(1);
         if(zoneL < 0 || zoneR < 0 || !TargetFor(who, zoneL, out var targetL) || !TargetFor(who, zoneR, out var targetR)) return;
         HandHold? Fondling(int zone) {
@@ -200,7 +206,7 @@ public sealed partial class Plugin {
 
     /// <summary>The pull and squeeze now, in the mode picked - just changed: eased over from the one before.</summary>
     private (Vector3 Pull, float Squeeze) GrabTitsNow(double now, int breast, Vector3 outward) {
-        var t = now - grabTitsAt;
+        var t = grabTitsT;
         var mode = Math.Clamp(config.GrabTitsMode, 0, GrabTitsModeNames.Length - 1);
         var wanted = GrabTitsInMode(mode, t, breast, outward);
         var since = now - grabTitsModeAt;
