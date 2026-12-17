@@ -295,7 +295,7 @@ public sealed partial class Plugin {
 
     /// <summary>A stand-in that's a prop of yours, not a leash on someone (the phone, the test toy, the drips): its "leashed" half
     /// a number of its own, not a character.</summary>
-    private static bool PropStandInSlot(nint leashed) => leashed == PhoneSlot || leashed == DpsPropSlot || leashed == DripSlot || leashed == PullRopeSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);
+    private static bool PropStandInSlot(nint leashed) => leashed == PhoneSlot || leashed == DpsPropSlot || leashed == DripSlot || leashed == PullRopeSlot || leashed == SquirtSlot || leashed == MilkSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);
 
     /// <summary>Every frame (UI): leashes made for those who need one, and taken away when they don't any more.</summary>
     private unsafe void UpdateLeashActors() {

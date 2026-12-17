@@ -24,8 +24,8 @@ public sealed partial class Plugin {
     internal const string CumSplatType = "cumsplat";   // (the other look: gobs with fingers, thrown-off droplets, uneven ropes - the same bones)
     private const int CumShotPieces = ShotPerStandIn * 2;
     private string CumShotLook => LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
-    private static bool CumType(string type) => type == DripType || type == CumShotType || type == CumSplatType || type == CumStrandType;
-    private static bool CumBigType(string type) => type == CumShotType || type == CumSplatType;   // (on the cum skeleton: all its bones)
+    private static bool CumType(string type) => type == DripType || type == CumShotType || type == CumSplatType || type == CumStrandType || type == SquirtType || type == MilkType;
+    private static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == SquirtType || type == MilkType;   // (on the cum skeleton: all its bones)
 
     private double climaxAt = -100;
     private const double ClimaxLength = 4.2;

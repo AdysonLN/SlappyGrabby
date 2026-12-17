@@ -1,0 +1,286 @@
+using System;
+using System.Numerics;
+using FFXIVClientStructs.Havok.Animation.Rig;
+using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
+
+namespace GrabbySlappy;
+
+// The fluids demo (DPS dev window, /slappy squirt, /slappy milk): on your screen only, to see the new models in game.
+//  - squirting: gushes out of the pussy's opening (its hole set up in Configure Holes) - a spray of thin jets arcing
+//    forward and down, and drops thrown off them, splashing on the floor (LeashFiles/m8146b0001_squirt.mdl: 128 drops
+//    drawn out behind, 12 round jets of five bones each);
+//  - lactating: both nipples squeezed in a rhythm - fine streams fanning out of each, and tiny drops (…_milk.mdl: 108
+//    drops, 16 streams of five bones).
+// Each a stand-in of the plugin's own on the cum skeleton. A jet's five bones lie along the arc its fluid flies - the
+// fluid that left 0, 1, 2.. steps ago - so it grows out of the opening when it starts and comes away from it when it stops.
+public sealed partial class Plugin {
+    internal const string SquirtType = "squirt", MilkType = "milk";
+    private static readonly nint SquirtSlot = 45, MilkSlot = 46;
+
+    private sealed class FluidDrop {
+        public bool On, Down;
+        public Vector3 At, Speed;
+        public float Size, Floor;
+        public double Since;
+    }
+
+    private sealed class FluidJet {
+        public double Start = -100, Stop = -100;   // (it flows between these)
+        public Vector3 Aim;                        // (off the source's way: its own)
+        public float Speed, Width;
+        public int Source;
+    }
+
+    private sealed class FluidRun {
+        public readonly string Type;
+        public readonly nint Slot;
+        public readonly int Drops, Jets, JetBase;
+        public readonly FluidDrop[] DropList;
+        public readonly FluidJet[] JetList;
+        public double Start = -100, Until = -100, LastAt, NextDrop;
+        public readonly float[] Floor = new float[2];
+        public FluidRun(string type, nint slot, int drops, int jets) {
+            Type = type; Slot = slot; Drops = drops; Jets = jets; JetBase = drops;
+            DropList = new FluidDrop[drops]; for(var i = 0; i < drops; i++) DropList[i] = new FluidDrop();
+            JetList = new FluidJet[jets]; for(var i = 0; i < jets; i++) JetList[i] = new FluidJet();
+        }
+        public bool Flowing(double now) => now < Until;
+        public bool Busy(double now) => Flowing(now) || Array.Exists(DropList, d => d.On) || Array.Exists(JetList, j => now - j.Stop < 1.0);
+    }
+
+    private readonly FluidRun squirtRun = new(SquirtType, SquirtSlot, 128, 12);
+    private readonly FluidRun milkRun = new(MilkType, MilkSlot, 108, 16);
+    private readonly Random fluidRandom = new();
+    private const float FluidTubeSpacing = 0.02f;
+    private static readonly Vector3 SquirtColour = new(0.86f, 0.9f, 0.95f), MilkColour = new(0.97f, 0.96f, 0.92f);
+
+    internal bool SquirtBusy => squirtRun.Busy(clock.Elapsed.TotalSeconds);
+    internal bool MilkBusy => milkRun.Busy(clock.Elapsed.TotalSeconds);
+    internal bool squirtLoop, milkLoop;
+
+    /// <summary>Squirting: a few gushes out of the pussy (false: its hole isn't set up, or not now).</summary>
+    internal bool SquirtStart() {
+        if(SelfLalafell || !CumOn || MyHole(0) is not { Set: true }) return false;
+        var now = clock.Elapsed.TotalSeconds;
+        squirtRun.Start = now;
+        squirtRun.Until = now + 3.4;
+        return true;
+    }
+
+    /// <summary>Lactating: both nipples squeezed a few times.</summary>
+    internal bool MilkStart() {
+        if(SelfLalafell || !CumOn) return false;
+        var now = clock.Elapsed.TotalSeconds;
+        milkRun.Start = now;
+        milkRun.Until = now + 4.6;
+        return true;
+    }
+
+    internal void FluidStop() {
+        squirtLoop = milkLoop = false;
+        var now = clock.Elapsed.TotalSeconds;
+        foreach(var run in new[] { squirtRun, milkRun }) {
+            run.Until = Math.Min(run.Until, now);
+            foreach(var j in run.JetList) if(j.Stop > now) j.Stop = now;
+        }
+    }
+
+    /// <summary>(The bone update) both demos a frame on.</summary>
+    private void ApplyFluidTest() {
+        ApplyFluid(squirtRun, squirtLoop);
+        ApplyFluid(milkRun, milkLoop);
+    }
+
+    /// <summary>Where it comes out (world) and which way, by source: the pussy's opening - or a nipple (0 left, 1 right).</summary>
+    private unsafe bool FluidSource(FluidRun run, nint who, int source, out Vector3 at, out Vector3 dir) {
+        at = dir = default;
+        if(!Root(who, out _, out var turn, out var scale)) return false;
+        var forward = Vector3.Transform(Vector3.UnitZ, turn);
+        if(run.Type == SquirtType) {
+            if(MyHole(0) is not { Set: true } hole || !DpsHoleWorld(who, 0, hole, out var opening, out var way)) return false;
+            var outward = SafeNormal(-way, -Vector3.UnitY);
+            at = opening + outward * 0.004f * scale.Y;
+            // (out and forward, a little up: it arcs out in front)
+            dir = SafeNormal(outward * 0.55f + forward * 0.8f + Vector3.UnitY * 0.12f, forward);
+            return float.IsFinite(at.X + dir.X);
+        }
+        var pose = Pose(who, out _);
+        if(pose == null || !Root(who, out var rootAt, out _, out _)) return false;
+        var body = HandBody(who);
+        var s = SideName[source];
+        if(!Read(pose, BoneIndex(body, pose, $"j_mune_{s}"), out var baseAt, out _)) return false;
+        var tipAt = baseAt;
+        var w = Vector3.UnitZ;
+        if(Read(pose, BoneIndex(body, pose, $"iv_c_mune_{s}"), out var tip, out _)) { tipAt = tip; w = SafeNormal(tip - baseAt, Vector3.UnitZ); }
+        if(Vector3.Dot(w, Vector3.UnitZ) < 0.2f) w = SafeNormal(w + Vector3.UnitZ, Vector3.UnitZ);
+        var local = tipAt + w * (tipAt != baseAt ? 0.012f : 0.07f);
+        at = rootAt + Vector3.Transform(local * scale, turn);
+        dir = SafeNormal(Vector3.Transform(w, turn) - Vector3.UnitY * 0.15f, forward);
+        return float.IsFinite(at.X + dir.X);
+    }
+
+    private unsafe void ApplyFluid(FluidRun run, bool loop) {
+        var now = clock.Elapsed.TotalSeconds;
+        var dt = (float)Math.Clamp(run.LastAt > 0 ? now - run.LastAt : 0, 0, 0.05);
+        run.LastAt = now;
+        if(loop && !run.Flowing(now)) { if(run.Type == SquirtType) SquirtStart(); else MilkStart(); }
+        if(!run.Busy(now)) return;
+        if(!config.Enabled || !CumOn || SelfLalafell || SelfActor() is not { } self) { run.Until = now; foreach(var d in run.DropList) d.On = false; return; }
+        var who = self.Address;
+        var sources = run.Type == SquirtType ? 1 : 2;
+        var colour = run.Type == SquirtType ? SquirtColour : MilkColour;
+        WantLeashActor(who, run.Slot, LookKey(run.Type, "silver", colour));
+        if(!Root(who, out var standFrom, out _, out var bodyScale)) return;
+        var size = Math.Clamp(MathF.Max(bodyScale.Y, 0.3f), 0.3f, 3f);
+        var gravity = new Vector3(0, -9.8f, 0);
+        var at = new Vector3[sources];
+        var dir = new Vector3[sources];
+        for(var s = 0; s < sources; s++) if(!FluidSource(run, who, s, out at[s], out dir[s])) return;
+        if(now - run.Start < 0.05) for(var s = 0; s < sources; s++) run.Floor[s] = CumFloor(at[s], who);
+
+        // how hard it's coming now (0..1) - squirting in gushes, each weaker; milk in squeezes
+        var t = now - run.Start;
+        float strength;
+        if(run.Type == SquirtType) {
+            double[] gush = { 0.0, 0.75, 1.4, 2.0, 2.55, 3.05 };
+            float[] power = { 1f, 0.9f, 0.75f, 0.6f, 0.45f, 0.3f };
+            strength = 0f;
+            for(var g = 0; g < gush.Length; g++) {
+                var into = t - gush[g];
+                if(into is >= 0 and < 0.45) strength = MathF.Max(strength, power[g] * (float)Math.Sin(Math.PI * Math.Min(into / 0.45, 1.0)) * 0.6f + power[g] * 0.4f);
+            }
+        } else {
+            var phase = t % 1.15;   // (a squeeze every 1.15 s, flowing for 0.55 of it)
+            strength = phase < 0.55 ? (float)Math.Sin(Math.PI * phase / 0.55) : 0f;
+        }
+        if(!run.Flowing(now)) strength = 0f;
+
+        // the jets: started with the flow, each its own aim; stopped when it eases off
+        for(var j = 0; j < run.Jets; j++) {
+            var jet = run.JetList[j];
+            var on = jet.Stop > now;
+            var want = strength > (run.Type == SquirtType ? 0.25f + 0.05f * (j % 4) : 0.2f + 0.04f * (j % 8));
+            if(want && !on) {
+                jet.Start = now; jet.Stop = now + 30;
+                jet.Source = j % sources;
+                var spread = run.Type == SquirtType ? 0.22f : 0.3f;
+                jet.Aim = new Vector3((float)fluidRandom.NextDouble() - 0.5f, (float)fluidRandom.NextDouble() - 0.5f, (float)fluidRandom.NextDouble() - 0.5f) * 2f * spread;
+                jet.Speed = (run.Type == SquirtType ? 2.2f : 1.1f) * (0.7f + 0.5f * (float)fluidRandom.NextDouble());
+                jet.Width = (0.75f + 0.5f * (float)fluidRandom.NextDouble()) * size;
+            } else if(!want && on) jet.Stop = now;
+        }
+
+        // the drops: thrown off while it flows - then flying, and on the floor a moment
+        var rate = run.Type == SquirtType ? 90f : 45f;
+        if(strength > 0.05f && now >= run.NextDrop) {
+            var count = Math.Max(1, (int)(rate * strength * Math.Max(dt, 0.016f)));
+            run.NextDrop = now + 1.0 / Math.Max(rate * strength, 1f);
+            for(var c = 0; c < count; c++) {
+                var free = Array.FindIndex(run.DropList, d => !d.On);
+                if(free < 0) break;
+                var d = run.DropList[free];
+                var s = fluidRandom.Next(sources);
+                var jitter = new Vector3((float)fluidRandom.NextDouble() - 0.5f, (float)fluidRandom.NextDouble() - 0.5f, (float)fluidRandom.NextDouble() - 0.5f) * (run.Type == SquirtType ? 0.7f : 0.8f);
+                var speed = (run.Type == SquirtType ? 2.0f : 0.9f) * (0.4f + 0.8f * (float)fluidRandom.NextDouble()) * (0.5f + 0.5f * strength);
+                d.On = true; d.Down = false; d.Since = now;
+                d.At = at[s];
+                d.Speed = SafeNormal(dir[s] + jitter, dir[s]) * speed;
+                d.Size = (0.6f + 0.8f * (float)fluidRandom.NextDouble()) * size;
+                d.Floor = run.Floor[s];
+            }
+        }
+        foreach(var d in run.DropList) {
+            if(!d.On) continue;
+            if(!d.Down) {
+                d.Speed += gravity * dt;
+                d.At += d.Speed * dt;
+                if(d.At.Y <= d.Floor + 0.001f) { d.Down = true; d.Since = now; d.At.Y = d.Floor + 0.0012f; }
+                else if(now - d.Since > 4) d.On = false;
+            } else if(now - d.Since > 1.4) d.On = false;
+        }
+
+        // onto the stand-in
+        var actor = LeashActorOf(who, run.Slot);
+        if(actor == 0) return;
+        var pose = MinionPose(actor, out var skeleton);
+        if(pose == null || skeleton == null) return;
+        var ready = StandInChecked(who, run.Slot);
+        if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
+            if(shown->IsVisible != ready) shown->IsVisible = ready;
+            var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
+            var fade = run.Type == SquirtType ? MathF.Min(CumSolid, 0.6f) : CumSolid;
+            if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
+        }
+        PlaceStandIn(actor, skeleton, standFrom, 2f);
+        var root = skeleton->Transform;
+        var standAt = (Vector3)root.Position;
+        var toModel = Quaternion.Inverse(root.Rotation);
+        var standScale = MathF.Max(root.Scale.Y, 0.01f);
+        var teardrop = run.Type == SquirtType;   // (its drops long along +Z; milk's round)
+        for(var k = 0; k < run.Drops; k++) {
+            var d = run.DropList[k];
+            if(!d.On) { PutShotBone(pose, k, standAt, toModel, standScale, standFrom, Quaternion.Identity, new Vector3(0.0001f)); continue; }
+            if(!d.Down) {
+                var fast = d.Speed.Length();
+                var way = SafeNormal(d.Speed, -Vector3.UnitY);
+                var longer = 1f + Math.Clamp(fast / 3f, 0f, 1f) * (teardrop ? 1.2f : 1.6f);
+                if(teardrop) PutShotBone(pose, k, standAt, toModel, standScale, d.At, FromTo(Vector3.UnitZ, way), new Vector3(d.Size, d.Size, d.Size * longer));
+                else PutShotBone(pose, k, standAt, toModel, standScale, d.At, FromTo(Vector3.UnitY, way), new Vector3(d.Size, d.Size * longer, d.Size));
+            } else {
+                // (on the floor: a flat splash, spreading then soaking away)
+                var into = (float)(now - d.Since);
+                var grow = Math.Min(1f, 0.4f + into / 0.25f) * (1f - 0.6f * Math.Clamp((into - 0.6f) / 0.8f, 0f, 1f));
+                var flat = new Vector3(d.Size * 2.4f * grow, d.Size * 0.12f, d.Size * 2.4f * grow);
+                PutShotBone(pose, k, standAt, toModel, standScale, d.At, Quaternion.Identity, flat);
+            }
+        }
+        // the jets: five points each along the arc its fluid flies - what left the opening 0, 1, 2, 3, 4 steps ago
+        var step = run.Type == SquirtType ? 0.055 : 0.05;
+        for(var j = 0; j < run.Jets; j++) {
+            var jet = run.JetList[j];
+            var s = jet.Source;
+            var flowing = now - jet.Stop < 1.0 && jet.Start > 0;
+            var aim = SafeNormal(dir[s] + jet.Aim, dir[s]);
+            var v0 = aim * jet.Speed * (0.55f + 0.45f * MathF.Max(strength, 0.3f));
+            var points = new Vector3[5];
+            for(var k = 0; k < 5; k++) {
+                // (its age along: no older than since it started, no younger than since it stopped)
+                var age = Math.Clamp(k * step, Math.Max(0, now - jet.Stop), now - jet.Start);
+                var a = (float)age;
+                var p = at[s] + v0 * a + 0.5f * gravity * a * a;
+                if(p.Y < run.Floor[s] + 0.002f) p.Y = run.Floor[s] + 0.002f;   // (on the floor: runs along it)
+                points[k] = p;
+            }
+            var visible = flowing && Vector3.Distance(points[0], points[4]) > 0.004f;
+            for(var k = 0; k < 5; k++) {
+                if(!visible) { PutFluidTubeBone(pose, run.JetBase + j * 5 + k, standAt, toModel, standScale, standFrom, Quaternion.Identity, 0.0001f, k); continue; }
+                var along = SafeNormal(points[Math.Min(k + 1, 4)] - points[Math.Max(k - 1, 0)], aim);
+                var up = Vector3.UnitY - along * Vector3.Dot(Vector3.UnitY, along);
+                if(up.LengthSquared() < 1e-6f) up = Vector3.Cross(along, Vector3.UnitX);
+                up = Vector3.Normalize(up);
+                var across = Vector3.Cross(up, along);
+                var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
+                // (thinner toward its far end - breaking up as it flies)
+                var grow = jet.Width * (1f - 0.12f * k) * (0.6f + 0.4f * MathF.Max(strength, 0.2f));
+                PutFluidTubeBone(pose, run.JetBase + j * 5 + k, standAt, toModel, standScale, points[k], turn, MathF.Max(grow, 0.0001f), k);
+            }
+        }
+    }
+
+    /// <summary>One jet bone: its ring (k along the model, a tube round the origin along +Z) on the point - as PutStrandBone,
+    /// for a model whose jets start past its drops' bones.</summary>
+    private static unsafe void PutFluidTubeBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
+        var index = LeashBoneN(pose, bone);
+        var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+        if(b == null) return;
+        var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
+        var at = point - Vector3.Transform(new Vector3(0, 0, ring * FluidTubeSpacing) * grow, turn);
+        var world = at + Vector3.Transform(boneRest * grow, turn);
+        var tr = Vector3.Transform(world - standAt, toModel) / standScale;
+        var q = Quaternion.Normalize(toModel * turn * boneRestTurn);
+        if(!float.IsFinite(tr.X + tr.Y + tr.Z + q.W)) return;
+        b->Translation.X = tr.X; b->Translation.Y = tr.Y; b->Translation.Z = tr.Z; b->Translation.W = 1;
+        b->Rotation.X = q.X; b->Rotation.Y = q.Y; b->Rotation.Z = q.Z; b->Rotation.W = q.W;
+        b->Scale.X = b->Scale.Y = b->Scale.Z = grow / standScale; b->Scale.W = 1;
+    }
+}

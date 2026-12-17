@@ -52,6 +52,20 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             ImGui.Checkbox("Keep going##stringdrip", ref p.stringLoop);
             if(p.StringDripOn) { ImGui.SameLine(); if(ImGui.Button("Stop##stringdrip")) p.StringDripStop(); }
+            // (the new fluids: squirting out of the pussy, milk out of both nipples)
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("Squirt");
+            ImGui.SameLine(110);
+            if(ImGui.Button("Go##squirt") && !p.SquirtStart()) Say("[Slappy & Grabby] set up the pussy's hole first (Configure Holes)");
+            ImGui.SameLine();
+            ImGui.Checkbox("Keep going##squirt", ref p.squirtLoop);
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("Lactate");
+            ImGui.SameLine(110);
+            if(ImGui.Button("Go##milk")) p.MilkStart();
+            ImGui.SameLine();
+            ImGui.Checkbox("Keep going##milk", ref p.milkLoop);
+            if(p.SquirtBusy || p.MilkBusy) { ImGui.SameLine(); if(ImGui.Button("Stop##fluids")) p.FluidStop(); }
             ImGui.TextDisabled("Only on your screen.");
             // (a copy of you to aim at - standing, or lying on its back or front)
             ImGui.Separator();
