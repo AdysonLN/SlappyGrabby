@@ -96,6 +96,9 @@ public sealed partial class Plugin {
             var v = fluidWhich[pick];
             // (milk: kept on the left breast - picked on the right, its mirror kept; the right one mirrors it back)
             if(fluidPicking == 2 && v.PartBone.EndsWith("_r", StringComparison.Ordinal) && MirroredVertex(cloud, v.Index) is var m and >= 0 && m < cloud.Vertices.Count) v = cloud.Vertices[m];
+            // (that very skin point, not the nearest by place: another one in the same spot can follow other bones)
+            if(fluidVertexCache.Count > 32) fluidVertexCache.Clear();
+            fluidVertexCache[(me, v.Rest)] = (cloud, v.Index);
             if(fluidPicking == 1) { mainConfig.SquirtSpot = v.Rest; mainConfig.SquirtSpotSet = true; }
             else { mainConfig.MilkSpot = v.Rest; mainConfig.MilkSpotSet = true; }
             Save();

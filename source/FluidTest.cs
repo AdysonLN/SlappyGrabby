@@ -89,6 +89,14 @@ public sealed partial class Plugin {
     private void ApplyFluidTest() {
         ApplyFluid(squirtRun, squirtLoop);
         ApplyFluid(milkRun, milkLoop);
+        // (the spots follow your skin as it's really drawn - Customize+ and all - only for whoever's measured each frame:
+        // you, while they're in use or shown. Not measured, the last measure was used - from another pose: off the spot)
+        var now = clock.Elapsed.TotalSeconds;
+        var using_ = fluidPicking != 0 || dpsDevWindow.IsOpen || squirtRun.Busy(now) || milkRun.Busy(now);
+        if(using_ && (mainConfig.SquirtSpotSet || mainConfig.MilkSpotSet) && SelfActor() is { } self) {
+            RecordPre(self.Address);
+            if(Array.IndexOf(deltaActors, self.Address) < 0) deltaActors = [.. deltaActors, self.Address];
+        }
     }
 
     /// <summary>Where it comes out (world) and which way, by source: the pussy's opening - or a nipple (0 left, 1 right).</summary>
