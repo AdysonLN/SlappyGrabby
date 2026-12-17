@@ -633,13 +633,13 @@ public sealed partial class Plugin {
             if(key != 0 && ImGui.BeginTable("##bindtable" + id, 4, ImGuiTableFlags.SizingFixedFit)) {
                 ImGui.TableSetupColumn("what", ImGuiTableColumnFlags.WidthFixed, 70 * Scale);
                 ImGui.TableSetupColumn("key", ImGuiTableColumnFlags.WidthFixed, 170 * Scale);
-                ImGui.TableSetupColumn("mode", ImGuiTableColumnFlags.WidthFixed, 1);
+                ImGui.TableSetupColumn("mode", ImGuiTableColumnFlags.WidthFixed, key == 15 ? 70 * Scale : 1);   // (the kiss: Hold / Toggle, as wide as in the keybinds tab)
                 ImGui.TableSetupColumn("clear", ImGuiTableColumnFlags.WidthFixed);
                 var none = false;
                 var changed = key switch {
                     5 => KeyRow(5, "Keybind", ref config.HoldHandsKey, true, false, ref none, "Your target: their hand taken - again: let go."),
                     13 => KeyRow(13, "Keybind", ref config.CarryKey, true, false, ref none, "Your target: picked up - or put down."),
-                    15 => KeyRow(15, "Keybind", ref config.LipKissKey, true, false, ref none, config.LipKissToggle ? "Press it: you kiss your target on the lips - again: the kiss ends." : "Hold it: you kiss your target on the lips."),
+                    15 => KeyRow(15, "Keybind", ref config.LipKissKey, true, true, ref config.LipKissToggle, "Hold it: you kiss your target on the lips. Let go: the kiss ends.\nToggle: press once to kiss, again to end it."),
                     16 => KeyRow(16, "Keybind", ref config.HugKey, true, false, ref none, "Your arms round your target - again: let go."),
                     14 => KeyRow(14, "Keybind", ref config.LeashKey, true, false, ref none, "The leash menu."),
                     _ => false,
