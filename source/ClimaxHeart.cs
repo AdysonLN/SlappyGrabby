@@ -330,8 +330,8 @@ public sealed partial class Plugin {
         // (an actor of yours controlled: it comes - or whoever's in it; nothing of yours started, nothing sent)
         if(!Client.IsGPosing && HeartGposeActor() is var controlled and not 0) { GposeActorClimax(controlled, SelfActor()?.Address ?? 0, now); return; }
         if(inDps) { if(!SequenceOn && !ClimaxOn && now >= groupClimaxReadyAt) { SequenceStart(); climaxSyncCount++; } }
-        // (fingering yourself: built up to - SoloClimax.cs)
-        else if(SoloSeqOn || FingeringYourself()) SoloSeqStart();
+        // (fingering or stroking yourself: built up to - SoloClimax.cs)
+        else if(SoloSeqOn || OnYourself()) SoloSeqStart();
         else if(!ClimaxOn) { ClimaxStart(); if(ClimaxOn) CountClimax(); }   // (the big heart: a climax for the stats)
     }
 
