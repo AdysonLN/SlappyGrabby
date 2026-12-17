@@ -1696,6 +1696,7 @@ public sealed partial class Plugin {
 
     // ---- the upper body turned toward what the hands hold, off to the side or round behind (each one's own: eased)
     private readonly Dictionary<nint, float> handsTwist = new();   // (radians, + to the left)
+    private volatile bool selfTargeting;                           // (you have someone targeted - from the game's update)
     private readonly Dictionary<nint, float> twistLook = new();    // (how much of the turn the neck gives back: someone targeted - 0 to 1)
     private readonly Dictionary<nint, Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>> twistWritten = new();
     private static readonly string[] TwistJoints = { "j_sebo_a", "j_sebo_b", "j_sebo_c" };
@@ -1712,7 +1713,10 @@ public sealed partial class Plugin {
     /// DPS (those have the head themselves).</summary>
     private unsafe float HeadLookWeight(nint actor, float dt) {
         var chara = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
-        var on = (ulong)chara->TargetId is not (0 or 0xE0000000UL) && !kissWeight.ContainsKey(actor);
+        // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
+        var targeting = Objects.LocalPlayer?.Address == actor || SelfActor()?.Address == actor && !Client.IsGPosing ? selfTargeting
+            : (ulong)chara->TargetId is not (0 or 0xE0000000UL);
+        var on = targeting && !kissWeight.ContainsKey(actor);
         if(on) foreach(var key in oralRuns.Keys) if(key.From == actor || key.On == actor) { on = false; break; }
         var look = twistLook.TryGetValue(actor, out var was) ? was : 0f;
         look = Math.Clamp(look + (on ? 1f : -1f) * Math.Clamp(dt, 0f, 0.1f) * 4f, 0f, 1f);
@@ -1730,6 +1734,8 @@ public sealed partial class Plugin {
         var back = Quaternion.Normalize(was * Quaternion.Inverse(now));
         if(back.W < 0) back = new Quaternion(-back.X, -back.Y, -back.Z, -back.W);   // (the short way round)
         var angle = 2f * MathF.Acos(Math.Clamp(back.W, -1f, 1f));
+        if(LoggingOn && renderFrame % 60 == 0 && (Objects.LocalPlayer?.Address == actor || SelfActor()?.Address == actor))
+            Log.Warning(FormattableString.Invariant($"[hands] head kept on the target: the reach took it {angle * 180 / MathF.PI:0}° off, given back {Math.Clamp(weight, 0f, 1f) * 100:0}%"));
         if(!float.IsFinite(angle) || angle < 0.003f) return;
         const float most = 80f * MathF.PI / 180f;
         if(angle > most) back = Quaternion.Slerp(Quaternion.Identity, back, most / angle);
@@ -2451,6 +2457,7 @@ public sealed partial class Plugin {
         // (a grab too low or too far for the arms: the legs first - stepped in, crouched, down on the knees, as for a kiss: KissLegs.cs)
         // (someone targeted: the game has the head on them - noted before the body's turned, leant or bent to the reach)
         var headLook = legs ? HeadLookWeight(actor, dt) : 0f;
+        if(legs && local && LoggingOn && renderFrame % 60 == 0) Log.Warning(FormattableString.Invariant($"[hands] head on the target: {headLook * 100:0}% (targeting {(selfTargeting ? "yes" : "no")})"));
         var headWas = Quaternion.Identity;
         if(headLook > 0f && !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out headWas)) headLook = 0f;
         if(legs) HandsLegs(actor, body, pose, hands, rootAt, rootTurn, rootScale);
