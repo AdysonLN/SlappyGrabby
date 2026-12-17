@@ -14,6 +14,8 @@ public sealed partial class Plugin {
     private HashSet<uint>? sweepTimelines;
     private double sweepCheckedAt;
     private readonly List<(Vector3 At, double Until)> sweptSpots = new();
+    private readonly Dictionary<nint, double> sweepingSince = new();
+    private const double SweepStartsAfter = 1.2, SweepWidensFor = 1.5;   // (s: the broom's going first - then out from the feet to a metre)
 
     /// <summary>The sweep emote's animations (its start and its loop).</summary>
     private HashSet<uint> SweepTimelines() {
@@ -40,22 +42,28 @@ public sealed partial class Plugin {
         if(now - sweepCheckedAt < 0.25) return;
         sweepCheckedAt = now;
         sweptSpots.RemoveAll(s => now >= s.Until);
-        if(keptGroups.Count == 0 && floodPools.Count == 0) return;
         var who = new HashSet<nint>();
         if(SelfActor() is { } self) who.Add(self.Address);
         foreach(var remote in remotes.Values) if(remote.Owner != 0) who.Add(remote.Owner);
         foreach(var actor in actorAddresses) who.Add(actor);
         foreach(var sweeper in who) {
-            if(!Sweeping(sweeper) || !Root(sweeper, out var at, out _, out _)) continue;
-            if(SweepFloor(at) && LoggingOn) Log.Warning($"[sweep] {sweeper:X} swept the floor at {at.X:0.0},{at.Z:0.0}");
+            if(!Sweeping(sweeper) || !Root(sweeper, out var at, out _, out _)) { sweepingSince.Remove(sweeper); continue; }
+            if(!sweepingSince.TryGetValue(sweeper, out var since)) sweepingSince[sweeper] = since = now;
+            // (a moment in, once the broom's going: from round the feet out to a metre, as it's swept)
+            var into = now - since - SweepStartsAfter;
+            if(into < 0) continue;
+            var reach = SweepReach * (float)Math.Clamp(0.25 + 0.75 * into / SweepWidensFor, 0, 1);
+            if(SweepFloor(at, reach) && LoggingOn) Log.Warning($"[sweep] {sweeper:X} swept the floor at {at.X:0.0},{at.Z:0.0} ({reach:0.00} m round)");
+            if(reach < SweepReach) continue;
             if(sweptSpots.Count > 32) sweptSpots.RemoveAt(0);
             sweptSpots.Add((at, now + SweptRemembered));
         }
+        foreach(var gone in new List<nint>(sweepingSince.Keys)) if(!who.Contains(gone)) sweepingSince.Remove(gone);
     }
 
-    /// <summary>The cum lying on the floor within a metre of here - gone (true: something was).</summary>
-    private bool SweepFloor(Vector3 at) {
-        bool Near(Vector3 p) => new Vector2(p.X - at.X, p.Z - at.Z).Length() <= SweepReach && MathF.Abs(p.Y - at.Y) < 1.5f;
+    /// <summary>The cum lying on the floor within <paramref name="reach"/> of here - gone (true: something was).</summary>
+    private bool SweepFloor(Vector3 at, float reach) {
+        bool Near(Vector3 p) => new Vector2(p.X - at.X, p.Z - at.Z).Length() <= reach && MathF.Abs(p.Y - at.Y) < 1.5f;
         var gone = new HashSet<object>();
         List<string>? empty = null;
         foreach(var (key, group) in keptGroups) {
