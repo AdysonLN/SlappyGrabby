@@ -6,25 +6,14 @@ using Skeleton = FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton;
 
 namespace GrabbySlappy;
 
-// Test (/slappy povhead): in first person your own head - hair, face, hat and all - shrunk to nothing, on your screen
-// only, so a first-person body view (POV+ and the like) sees the body and not the inside of the head. Nothing sent.
-// First person: the game's own - or any camera within 30 cm of your head (a plugin that puts it at your eyes).
+// POV (General tab): in first person your own head - hair, face, hat and all - shrunk and moved down into the neck, on
+// your screen only, so a first-person body view (POV+ and the like) sees the body and not the inside of the head. Nothing
+// sent. First person: the game's own - or a camera that close to your head (a plugin that puts it at your eyes).
 public sealed partial class Plugin {
-    private bool povHeadTest;
     private bool povHeadShrunk;   // (shrinking now - for the log: said when it starts and stops)
-    private float povHeadSink = 0.15f;   // (m: the shrunk head moved down this far, into the neck)
-
-    /// <summary>/slappy povhead - on / off; /slappy povhead 25 - on, sunk 25 cm.</summary>
-    private void TogglePovHead(string depth) {
-        if(depth.Length > 0 && float.TryParse(depth, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cm) && float.IsFinite(cm)) {
-            povHeadSink = Math.Clamp(cm, -50f, 100f) / 100f;
-            povHeadTest = true;
-        } else povHeadTest = !povHeadTest;
-        Chat.Print($"[Slappy & Grabby] head shrunk in first person: {(povHeadTest ? $"on, moved down {povHeadSink * 100:0} cm" : "off")} (a test - only on your screen)");
-    }
 
     /// <summary>The camera's in your head: the game's first person - or a camera put at your eyes.</summary>
-    private static unsafe bool CameraInHead(nint me, hkaPose* pose, int head, out string how) {
+    private static unsafe bool CameraInHead(nint me, hkaPose* pose, int head, float near, out string how) {
         how = string.Empty;
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
         var camera = manager != null ? manager->Camera : null;
@@ -38,7 +27,7 @@ public sealed partial class Plugin {
         var headAt = at + Vector3.Transform(ToVector(bone.Translation) * scale, turn);
         var off = Vector3.Distance(eye, headAt);
         how = $"the camera {off * 100:0} cm from your head";
-        return off < 0.3f;
+        return off < near;
     }
 
     private readonly System.Collections.Generic.Dictionary<(nint Pose, int Bone), (hkQsTransformf Base, hkQsTransformf Result)> povWritten = new();
@@ -54,9 +43,9 @@ public sealed partial class Plugin {
         Skeleton* skeleton = null;
         hkaPose* body = null;
         var head = -1;
-        if(povHeadTest && SelfActor() is { } self && (body = Pose(self.Address, out skeleton)) != null) {
+        if(mainConfig.PovHead && mainConfig.Enabled && SelfActor() is { } self && (body = Pose(self.Address, out skeleton)) != null) {
             head = BoneIndex(BodyFor(self.Address), body, "j_kao");
-            if(head >= 0 && head < body->ModelPose.Length) inHead = CameraInHead(self.Address, body, head, out how);
+            if(head >= 0 && head < body->ModelPose.Length) inHead = CameraInHead(self.Address, body, head, Math.Clamp(mainConfig.PovHeadNear, 0f, 100f) / 100f, out how);
         }
         SayPovHead(inHead, how);
         if(!inHead || skeleton == null) { PovHeadBack(); return; }
@@ -67,11 +56,11 @@ public sealed partial class Plugin {
             var tree = PovHeadTree(pose);
             if(tree.Length == 0) continue;
             var key = (nint)pose;
-            const float by = 0.01f;
+            var by = Math.Clamp(mainConfig.PovHeadSize, 1f, 100f) / 100f;
             var rootNow = BoneAt(pose, tree[0], hkaPose.PropagateOrNot.DontPropagate);
             if(rootNow == null) continue;
             var pivot = ToVector((povWritten.TryGetValue((key, tree[0]), out var rootWas) && Same(*rootNow, rootWas.Result) ? rootWas.Base : *rootNow).Translation);
-            var sunk = pivot - new Vector3(0, povHeadSink, 0);   // (where the shrunk head goes: down into the neck)
+            var sunk = pivot - new Vector3(0, Math.Clamp(mainConfig.PovHeadSink, -50f, 100f) / 100f, 0);   // (where the shrunk head goes: down into the neck)
             foreach(var index in tree) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;

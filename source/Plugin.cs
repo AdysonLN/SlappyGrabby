@@ -422,6 +422,10 @@ public sealed class Settings : IPluginConfiguration {
     public bool LeashPlaceNow;                  // dev: the leashed ones put on their spots at once (standing too)
     public bool Sounds = true;                  // (no longer used: each kind of sound has its own switch below)
     public bool ServerInfoBar;                  // the server info bar (top right): pairs near you - an X while not connected / off
+    public bool PovHead;                        // POV (General tab): your head shrunk and moved down in first person - only on your screen
+    public float PovHeadSink = 15f;             // ...moved down this far (cm)
+    public float PovHeadSize = 1f;              // ...shrunk to this (% of its size)
+    public float PovHeadNear = 30f;             // ...first person also: the camera this close to your head (cm - a first-person plugin's camera)
     public bool SoundLeash = true, SoundSlaps = true, SoundKiss = true, SoundDps = true;   // leash / chain, slaps, kisses, DPS (moans, impacts, sucks, gags)
     public bool SoundDpsOthers = true;          // the DPS sounds of other pairs' DPS (not part of yours) - off: only the scene you're in heard (you, who's in a DPS with you, who's in one with them...)
     public float SoundVolume = 0.75f;              // their loudness (on top of the game's sound effects volume)
@@ -930,7 +934,6 @@ public sealed partial class Plugin : IDalamudPlugin {
                 // (the dev's tools: only for the dev's character)
                 if(arg.Equals("floor", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) StartFloorProbe(); }
                 else if(arg.Equals("tuning", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) tuningWindow.Toggle(); }
-                else if(arg.Equals("povhead", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("povhead ", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) TogglePovHead(arg[7..].Trim()); }
                 else if(arg.Equals("freeze", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) ToggleFreezeTest(); }
                 else if(arg.Equals("cumactors", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SayCumActors(); }
                 else if(arg.Equals("sticks", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) { collideShown = !collideShown; Chat.Print($"[Slappy & Grabby] the bodies' sticks {(collideShown ? "shown" : "hidden")}"); } }
