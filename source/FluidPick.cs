@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Keys;
+
+namespace GrabbySlappy;
+
+// Where the fluids come out, clicked on your own skin (the DPS dev window's Pick): squirting - a spot at the pussy; milk -
+// a spot on one breast (the other mirrored). Kept as the skin point's rest-pose place, so it stays on that bit of skin
+// however the body moves. Not set: the pussy's hole (Configure Holes) / the breasts' tips.
+public sealed partial class Plugin {
+    internal int fluidPicking;   // (0 not, 1 squirting, 2 milk)
+    private bool fluidPickMouseWas = true;
+    private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> fluidScratch = new();
+    private readonly List<SkinVertex> fluidWhich = new();
+    private readonly Dictionary<(nint Actor, Vector3 Spot), (SkinCloud Cloud, int Vertex)> fluidVertexCache = new();
+
+    /// <summary>The skin point nearest a kept spot (its rest place) - cached.</summary>
+    private int FluidVertex(nint actor, Vector3 rest, out SkinCloud cloud) {
+        cloud = null!;
+        RequestSkin(actor);
+        if(!skins.TryGetValue(actor, out var c) || !c.Done) return -1;
+        cloud = c;
+        if(fluidVertexCache.TryGetValue((actor, rest), out var known) && known.Cloud == c) return known.Vertex;
+        var best = float.MaxValue;
+        var found = -1;
+        foreach(var v in c.Vertices) {
+            if(v.Kind is ZoneKind.Hand or ZoneKind.Hair or ZoneKind.Penis or ZoneKind.Balls) continue;
+            var d = Vector3.DistanceSquared(v.Rest, rest);
+            if(d < best) { best = d; found = v.Index; }
+        }
+        if(fluidVertexCache.Count > 32) fluidVertexCache.Clear();
+        fluidVertexCache[(actor, rest)] = (c, found);
+        return found;
+    }
+
+    /// <summary>A picked fluid spot now (world) and the skin's facing there - <paramref name="mirror"/>: the other side's.</summary>
+    private unsafe bool FluidSpotNow(nint actor, Vector3 rest, bool mirror, out Vector3 at, out Vector3 normal) {
+        at = normal = default;
+        var vertex = FluidVertex(actor, rest, out var cloud);
+        if(vertex < 0) return false;
+        if(mirror) vertex = MirroredVertex(cloud, vertex);
+        if(vertex < 0 || vertex >= cloud.Vertices.Count) return false;
+        var pose = Pose(actor, out _);
+        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        if(!SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[vertex], out var model, out var n)) return false;
+        at = rootAt + Vector3.Transform(model * rootScale, rootTurn);
+        normal = SafeNormal(Vector3.Transform(n, rootTurn), Vector3.UnitZ);
+        return float.IsFinite(at.X + normal.X);
+    }
+
+    /// <summary>Picking a fluid's spot: your skin under the mouse marked (milk: its mirror too), a click keeps it.</summary>
+    private unsafe bool UpdateFluidPick() {
+        if(fluidPicking == 0) { fluidPickMouseWas = true; return false; }
+        var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
+        var pressed = down && !fluidPickMouseWas;
+        fluidPickMouseWas = down;
+        if(SelfActor() is not { } self || KeyDown(VirtualKey.ESCAPE) || SelfLalafell) { fluidPicking = 0; return false; }
+        var me = self.Address;
+        var draw = ImGui.GetForegroundDrawList();
+        var mouse = ImGui.GetMousePos();
+        var hint = fluidPicking == 1 ? "Click where squirting comes out (Esc: cancel)" : "Click where milk comes out - a nipple (Esc: cancel)";
+        draw.AddText(mouse + new Vector2(19, 9), 0xE0000000, hint);
+        draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
+        if(ImGui.GetIO().WantCaptureMouse) return true;
+        if(!Root(me, out var rootAt, out var rootTurn, out var rootScale) || !CameraPosition(out var camera)) return true;
+        Vector3 ToWorld(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
+        RequestSkin(me);
+        if(!skins.TryGetValue(me, out var cloud) || !cloud.Done) return true;
+        if(!SkinNow(me, cloud, fluidScratch, fluidPicking == 2 ? ZoneKind.Breasts : null, which: fluidWhich,
+               keep: v => v.Kind is not (ZoneKind.Hand or ZoneKind.Hair or ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Ears or ZoneKind.Tail))) return true;
+        // (the skin under the mouse - the layer nearest the camera, the point nearest the mouse)
+        var wide = 22 * UiScale;
+        var nearest = float.MaxValue;
+        var candidates = new List<(int Index, float Depth, float Distance)>();
+        for(var i = 0; i < fluidScratch.Count; i++) {
+            var world = ToWorld(fluidScratch[i].Model);
+            if(!GameGui.WorldToScreen(world, out var screen)) continue;
+            var distance = Vector2.Distance(mouse, screen);
+            if(distance >= wide) continue;
+            var depth = Vector3.Distance(camera, world);
+            nearest = MathF.Min(nearest, depth);
+            candidates.Add((i, depth, distance));
+        }
+        var pick = -1;
+        var best = float.MaxValue;
+        foreach(var c in candidates)
+            if(c.Depth <= nearest + 0.02f && c.Distance < best) { best = c.Distance; pick = c.Index; }
+        if(pick < 0 || pick >= fluidWhich.Count) return true;
+        if(GameGui.WorldToScreen(ToWorld(fluidScratch[pick].Model), out var dot)) {
+            draw.AddCircleFilled(dot, 4 * UiScale, 0xE0FFFFFF);
+            draw.AddCircle(dot, 4 * UiScale, 0xC0000000, 16, 1.5f);
+        }
+        if(pressed) {
+            var v = fluidWhich[pick];
+            // (milk: kept on the left breast - picked on the right, its mirror kept; the right one mirrors it back)
+            if(fluidPicking == 2 && v.PartBone.EndsWith("_r", StringComparison.Ordinal) && MirroredVertex(cloud, v.Index) is var m and >= 0 && m < cloud.Vertices.Count) v = cloud.Vertices[m];
+            if(fluidPicking == 1) { mainConfig.SquirtSpot = v.Rest; mainConfig.SquirtSpotSet = true; }
+            else { mainConfig.MilkSpot = v.Rest; mainConfig.MilkSpotSet = true; }
+            Save();
+            Say(fluidPicking == 1 ? "[Slappy & Grabby] squirting comes out there now." : "[Slappy & Grabby] milk comes out there now - and the same spot on the other breast.");
+            fluidPicking = 0;
+        }
+        return true;
+    }
+
+    /// <summary>(The DPS dev window open) the picked spots shown: a cyan dot each.</summary>
+    internal void DrawFluidSpots() {
+        if(SelfActor() is not { } self) return;
+        var draw = ImGui.GetForegroundDrawList();
+        void Dot(Vector3 at) {
+            if(!GameGui.WorldToScreen(at, out var screen)) return;
+            draw.AddCircleFilled(screen, 4f * UiScale, 0xFFFFE040, 16);
+            draw.AddCircle(screen, 6.5f * UiScale, 0xFFFFFFFF, 20, 1.2f);
+        }
+        if(mainConfig.SquirtSpotSet && FluidSpotNow(self.Address, mainConfig.SquirtSpot, false, out var s, out _)) Dot(s);
+        if(mainConfig.MilkSpotSet) {
+            if(FluidSpotNow(self.Address, mainConfig.MilkSpot, false, out var l, out _)) Dot(l);
+            if(FluidSpotNow(self.Address, mainConfig.MilkSpot, true, out var r, out _)) Dot(r);
+        }
+    }
+}

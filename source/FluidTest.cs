@@ -60,7 +60,7 @@ public sealed partial class Plugin {
 
     /// <summary>Squirting: a few gushes out of the pussy (false: its hole isn't set up, or not now).</summary>
     internal bool SquirtStart() {
-        if(SelfLalafell || !CumOn || MyHole(0) is not { Set: true }) return false;
+        if(SelfLalafell || !CumOn || (!mainConfig.SquirtSpotSet && MyHole(0) is not { Set: true })) return false;
         var now = clock.Elapsed.TotalSeconds;
         squirtRun.Start = now;
         squirtRun.Until = now + 3.4;
@@ -96,6 +96,15 @@ public sealed partial class Plugin {
         at = dir = default;
         if(!Root(who, out _, out var turn, out var scale)) return false;
         var forward = Vector3.Transform(Vector3.UnitZ, turn);
+        // (a spot picked on the skin: out of it, the skin's way out - squirting bent forward, milk a little down)
+        if(run.Type == SquirtType ? mainConfig.SquirtSpotSet : mainConfig.MilkSpotSet) {
+            var rest = run.Type == SquirtType ? mainConfig.SquirtSpot : mainConfig.MilkSpot;
+            if(FluidSpotNow(who, rest, run.Type == MilkType && source == 1, out var spot, out var normal)) {
+                at = spot + normal * 0.003f * scale.Y;
+                dir = run.Type == SquirtType ? SafeNormal(normal * 0.6f + forward * 0.8f + Vector3.UnitY * 0.1f, forward) : SafeNormal(normal - Vector3.UnitY * 0.15f, forward);
+                return float.IsFinite(at.X + dir.X);
+            }
+        }
         if(run.Type == SquirtType) {
             if(MyHole(0) is not { Set: true } hole || !DpsHoleWorld(who, 0, hole, out var opening, out var way)) return false;
             var outward = SafeNormal(-way, -Vector3.UnitY);

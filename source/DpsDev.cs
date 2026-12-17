@@ -59,12 +59,21 @@ public sealed partial class Plugin {
             if(ImGui.Button("Go##squirt") && !p.SquirtStart()) Say("[Slappy & Grabby] set up the pussy's hole first (Configure Holes)");
             ImGui.SameLine();
             ImGui.Checkbox("Keep going##squirt", ref p.squirtLoop);
+            ImGui.SameLine();
+            if(ImGui.Button(p.fluidPicking == 1 ? "Picking...##squirtpick" : "Pick spot##squirtpick")) p.fluidPicking = p.fluidPicking == 1 ? 0 : 1;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on yourself where it comes out. Not picked: the pussy's hole (Configure Holes).");
+            if(p.mainConfig.SquirtSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##squirtpick")) { p.mainConfig.SquirtSpotSet = false; p.Save(); } }
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Lactate");
             ImGui.SameLine(110);
             if(ImGui.Button("Go##milk")) p.MilkStart();
             ImGui.SameLine();
             ImGui.Checkbox("Keep going##milk", ref p.milkLoop);
+            ImGui.SameLine();
+            if(ImGui.Button(p.fluidPicking == 2 ? "Picking...##milkpick" : "Pick spot##milkpick")) p.fluidPicking = p.fluidPicking == 2 ? 0 : 2;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on a nipple - the other breast gets the same spot. Not picked: the breasts' tips.");
+            if(p.mainConfig.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##milkpick")) { p.mainConfig.MilkSpotSet = false; p.Save(); } }
+            p.DrawFluidSpots();
             if(p.SquirtBusy || p.MilkBusy) { ImGui.SameLine(); if(ImGui.Button("Stop##fluids")) p.FluidStop(); }
             ImGui.TextDisabled("Only on your screen.");
             // (a copy of you to aim at - standing, or lying on its back or front)
