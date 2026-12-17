@@ -149,6 +149,7 @@ public sealed partial class Plugin {
             foreach(var (hole, at, width) in remote.Puddles) {
                 var key = RemotePoolKey(remote.Owner, hole);
                 var fresh = !dripPools.TryGetValue(key, out var pool) || Vector3.Distance(new Vector3(pool.Centre.X, 0, pool.Centre.Z), new Vector3(at.X, 0, at.Z)) > 0.35f || !KeptStillHas(pool);
+                if(fresh && SweptHere(at)) continue;   // (swept up here: not put back as it was)
                 if(!fresh && pool!.Wants >= width - 0.5f) continue;
                 DripIntoPool(key, at, 0f);
                 if(!dripPools.TryGetValue(key, out pool)) continue;

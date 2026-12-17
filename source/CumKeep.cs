@@ -287,6 +287,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } self || !CameraPosition(out var camera)) return;
         var now = clock.Elapsed.TotalSeconds;
         ExpireKept(self.Address, now);
+        UpdateSweeping(now);   // (the /sweep emote: the floor round whoever does it - SweepCum.cs)
         { var n = 0; foreach(var g in keptGroups.Values) n += g.Blobs.Count + g.Strands.Count; KeptCount = n; }
         // (someone cleaned themselves: off them here too)
         while(cleanAsked.TryDequeue(out var cleaned)) {
