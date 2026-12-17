@@ -332,6 +332,14 @@ public sealed partial class Plugin {
         LineUpThenDps(who, ident, which, bottom);
     }
 
+    /// <summary>One of yours (a top) that takes your shaft - not a mouth licking your pussy or anus, nor a hand fingering them.</summary>
+    private bool TopUsesShaft(int hole, bool anal) {
+        var me = Objects.LocalPlayer?.Address ?? 0;
+        if(hole == 2) return !(anal || OralLickOf(me));
+        if(DpsHand(hole)) return !(anal || FingeredInWords(me));
+        return true;
+    }
+
     /// <summary>The DPS itself, once you're lined up (or as you are).</summary>
     private void DpsBegin(nint who, string ident, int which, bool bottom) {
         var what = bottom ? $"{NameOf(who)}'s into your {DpsNames[which]}" : $"yours into {NameOf(who)}'s {DpsNames[which]}";
@@ -352,6 +360,9 @@ public sealed partial class Plugin {
             if(DpsHand(which) && DpsHand(old.Hole) && old.Hole != which && old.Target == who && old.Bottom == bottom) continue;
             // (yours between someone's breasts, and someone else's too: both at once - Tits.cs)
             if(which == DpsTits && old.Hole == DpsTits && !bottom && !old.Bottom && old.Target != who) continue;
+            // (your one shaft in one place - but a mouth or a hand on your pussy or anus isn't on it: a rimjob going on
+            // while you finger or stroke yourself, a hand on you while you're licked - both)
+            if(!bottom && !old.Bottom && old.Target != who && !(TopUsesShaft(which, behind) && TopUsesShaft(old.Hole, old.Anal))) continue;
             if((!bottom && !old.Bottom) || (bottom && old.Bottom && old.Hole == which) || old.Target == who) DpsStop(old, string.Empty);
         }
         if(myDps.Count >= 6) DpsStop(myDps[0], string.Empty);
