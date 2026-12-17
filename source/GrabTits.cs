@@ -76,20 +76,23 @@ public sealed partial class Plugin {
         who = a.Actor;
         a.Fondle = b.Fondle = true;
         var onLeft = a.Zone == zoneL ? a : b;
-        if(onLeft.ClickedCloud is { } cloud && onLeft.ClickedVertex >= 0 && onLeft.ClickedVertex < cloud.Vertices.Count) {
-            mainConfig.GrabTitsSpot = cloud.Vertices[onLeft.ClickedVertex].Rest;
+        // (the dev's: where that hand is kept - the spot, and off the middle of that breast's skin - to build the default from)
+        if(IsDev() && onLeft.ClickedCloud is { } cloud && onLeft.ClickedVertex >= 0 && onLeft.ClickedVertex < cloud.Vertices.Count) {
+            var spot = cloud.Vertices[onLeft.ClickedVertex].Rest;
+            var sum = Vector3.Zero;
+            var count = 0;
+            foreach(var v in cloud.Vertices) if(v.Kind == ZoneKind.Breasts && v.Rest.X > 0.02f) { sum += v.Rest; count++; }
+            mainConfig.GrabTitsSpot = spot;
+            mainConfig.GrabTitsSpotOff = count > 0 ? spot - sum / count : Vector3.Zero;
             mainConfig.GrabTitsSpotSet = true;
             Save();
-            Say("[Slappy & Grabby] Grab Tits takes hold there from now on (/slappy grabtits reset: back to its own spot).");
         }
         return true;
     }
 
-    internal void ResetGrabTitsSpot() {
-        mainConfig.GrabTitsSpotSet = false;
-        Save();
-        Say("[Slappy & Grabby] Grab Tits takes hold at its own spot again.");
-    }
+    // (where the left breast's hand lands as it comes: from a group grab by hand - the skin's rest pose, on the body it
+    // was taken on; a body shaped otherwise - no skin within 3 cm of it: the front of the breast instead)
+    private static readonly Vector3 GrabTitsDefaultSpot = new(0.10564797f, 1.1794565f, 0.10756397f);
 
     private void StopGrabTits(string? why = null) {
         foreach(var hold in hands) if(hold is { Fondle: true, Releasing: false }) { hold.Releasing = true; LetPartGo(hold); }
@@ -124,11 +127,11 @@ public sealed partial class Plugin {
             var score = d.Z - 0.6f * MathF.Abs(Vector3.Dot(d, outward)) - 0.6f * MathF.Abs(d.Y - 0.015f);   // (a little above its middle: the palm over it, fingers up)
             if(score > best) { best = score; pick = titsSkinVerts[i]; }
         }
-        // (a spot of your own kept - from a grab taken over: the skin point nearest it, on that breast)
-        if(mainConfig.GrabTitsSpotSet && breast == 0) {
-            var nearest = float.MaxValue;
+        // (the default spot: the skin point nearest it)
+        if(breast == 0) {
+            var nearest = 0.03f * 0.03f;
             for(var i = 0; i < titsSkinVerts.Count; i++) {
-                var off = Vector3.DistanceSquared(titsSkinVerts[i].Rest, mainConfig.GrabTitsSpot);
+                var off = Vector3.DistanceSquared(titsSkinVerts[i].Rest, GrabTitsDefaultSpot);
                 if(off < nearest) { nearest = off; pick = titsSkinVerts[i]; }
             }
         }
