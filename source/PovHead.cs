@@ -45,7 +45,7 @@ public sealed partial class Plugin {
         var head = -1;
         if(mainConfig.PovHead && mainConfig.Enabled && SelfActor() is { } self && (body = Pose(self.Address, out skeleton)) != null) {
             head = BoneIndex(BodyFor(self.Address), body, "j_kao");
-            if(head >= 0 && head < body->ModelPose.Length) inHead = CameraInHead(self.Address, body, head, Math.Clamp(mainConfig.PovHeadNear, 0f, 100f) / 100f, out how);
+            if(head >= 0 && head < body->ModelPose.Length) inHead = CameraInHead(self.Address, body, head, 0.3f, out how);
         }
         SayPovHead(inHead, how);
         if(!inHead || skeleton == null) { PovHeadBack(); return; }

@@ -151,7 +151,7 @@ public sealed partial class Plugin {
             ImGui.Separator();
             ImGui.Spacing();
             ImGui.TextDisabled("Idk the first person POV+ plugin i could still see parts of my head so made this optional here haha");
-            changed |= ImGui.Checkbox("POV", ref config.PovHead);
+            changed |= ImGui.Checkbox("POV+ Tweak (Hides your head in first person)", ref config.PovHead);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("In first person your own head (hair, face, ears, hat) is shrunk and moved down into your neck,\nso a first-person body view doesn't show the inside of your head. Only on your screen.");
             if(config.PovHead) {
                 ImGui.Indent();
@@ -161,10 +161,6 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(200 * Scale);
                 changed |= ImGui.SliderFloat("Head size##povsize", ref config.PovHeadSize, 1f, 100f, "%.0f%%");
                 changed |= plugin.ResetIconMine("PovHeadSize");
-                ImGui.SetNextItemWidth(200 * Scale);
-                changed |= ImGui.SliderFloat("Camera this close counts##povnear", ref config.PovHeadNear, 0f, 100f, "%.0f cm");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("The game's first person always counts. Also counted: the camera this close to your head\n(a first-person plugin that puts it at your eyes). 0: only the game's first person.");
-                changed |= plugin.ResetIconMine("PovHeadNear");
                 ImGui.Unindent();
             }
             return changed;
