@@ -116,6 +116,16 @@ public sealed partial class Plugin {
         at = dir = default;
         if(!Root(who, out _, out var turn, out var scale)) return false;
         var forward = Vector3.Transform(Vector3.UnitZ, turn);
+        // (squirting: the way the hips face as posed, not the character's - an idle with the hips turned sent it off to a side)
+        if(run.Type == SquirtType && Pose(who, out _) is var hipPose && hipPose != null) {
+            var hipBody = HandBody(who);
+            if(Read(hipPose, BoneIndex(hipBody, hipPose, "j_asi_a_l"), out var thighL, out _) && Read(hipPose, BoneIndex(hipBody, hipPose, "j_asi_a_r"), out var thighR, out _)) {
+                var across = thighL - thighR;   // (to the left: +X)
+                var hips = Vector3.Cross(across, Vector3.UnitY);
+                hips.Y = 0;
+                if(hips.LengthSquared() > 1e-6f) forward = SafeNormal(Vector3.Transform(Vector3.Normalize(hips), turn), forward);
+            }
+        }
         // (a spot picked on the skin: out of it, the skin's way out - squirting bent forward, milk a little down)
         if(run.Type == SquirtType ? mainConfig.SquirtSpotSet : mainConfig.MilkSpotSet) {
             var rest = run.Type == SquirtType ? mainConfig.SquirtSpot : mainConfig.MilkSpot;
@@ -161,7 +171,9 @@ public sealed partial class Plugin {
     /// <summary>The way it shoots: the way given, tipped up or down by the aim set (degrees).</summary>
     private Vector3 FluidAim(FluidRun run, Vector3 way) {
         var pitch = (run.Type == SquirtType ? mainConfig.SquirtAim : mainConfig.MilkAim) * MathF.PI / 180f;
+        var yaw = (run.Type == SquirtType ? mainConfig.SquirtAimSide : mainConfig.MilkAimSide) * MathF.PI / 180f;
         var flat = SafeNormal(new Vector3(way.X, 0, way.Z), Vector3.UnitZ);
+        flat = Vector3.Transform(flat, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw));   // (+: to its right)
         var tilt = MathF.Asin(Math.Clamp(way.Y, -1f, 1f)) + pitch;
         tilt = Math.Clamp(tilt, -1.4f, 1.4f);
         return SafeNormal(flat * MathF.Cos(tilt) + Vector3.UnitY * MathF.Sin(tilt), way);
