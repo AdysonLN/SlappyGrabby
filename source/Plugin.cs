@@ -930,7 +930,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 // (the dev's tools: only for the dev's character)
                 if(arg.Equals("floor", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) StartFloorProbe(); }
                 else if(arg.Equals("tuning", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) tuningWindow.Toggle(); }
-                else if(arg.Equals("povhead", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) TogglePovHead(); }
+                else if(arg.Equals("povhead", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("povhead ", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) TogglePovHead(arg[7..].Trim()); }
                 else if(arg.Equals("freeze", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) ToggleFreezeTest(); }
                 else if(arg.Equals("cumactors", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SayCumActors(); }
                 else if(arg.Equals("sticks", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) { collideShown = !collideShown; Chat.Print($"[Slappy & Grabby] the bodies' sticks {(collideShown ? "shown" : "hidden")}"); } }
