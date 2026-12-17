@@ -339,7 +339,9 @@ public sealed partial class Plugin {
                 // (your own climax, fingering yourself: quicker as it builds, slow after - SoloClimax.cs)
                 // (your hand: as fast as its row in the DPS window has it now - set there by you or the one it's on; DpsRates.cs)
                 var strokeSet = on == me && !Client.IsGPosing ? RateNow(side) : stroke.Speed;
-                var speedNow = Math.Clamp(Math.Clamp(strokeSet, 10f, 240f) * (on == me && from == me ? SoloStrokeSpeed(me) : 1f), 10f, 240f);
+                // (coming on: quicker - past 240 too, if it was at it already)
+                var buildUp = on == me && from == me ? SoloStrokeSpeed(me) : 1f;
+                var speedNow = Math.Clamp(Math.Clamp(strokeSet, 10f, 240f) * buildUp, 10f, 240f * MathF.Max(1f, buildUp));
                 phase += dt * speedNow / 60.0 * Math.PI * 2;
                 if(phase > Math.PI * 2) phase -= Math.PI * 2;
                 handDpsPhase[key] = phase;
