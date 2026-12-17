@@ -15,6 +15,19 @@ public sealed partial class Plugin {
             this.plugin = plugin;
         }
 
+        /// <summary>A fluid's aim (up / down) and power - under its row.</summary>
+        private void FluidSliders(string id, ref float aim, ref float power) {
+            ImGui.SetCursorPosX(110);
+            ImGui.SetNextItemWidth(150);
+            var changed = ImGui.SliderFloat($"Aim##{id}aim", ref aim, -60f, 60f, "%.0f\u00b0");
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { aim = 0f; changed = true; }
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(120);
+            changed |= ImGui.SliderFloat($"Power##{id}power", ref power, 0.3f, 2.5f, "%.2f");
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { power = 1f; changed = true; }
+            if(ImGui.IsItemDeactivatedAfterEdit() || changed && !ImGui.IsAnyItemActive()) plugin.Save();
+        }
+
         public override void Draw() {
             var p = plugin;
             // (drips out of a spot - on your screen only)
@@ -63,6 +76,7 @@ public sealed partial class Plugin {
             if(ImGui.Button(p.fluidPicking == 1 ? "Picking...##squirtpick" : "Pick spot##squirtpick")) p.fluidPicking = p.fluidPicking == 1 ? 0 : 1;
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on yourself where it comes out. Not picked: the pussy's hole (Configure Holes).");
             if(p.mainConfig.SquirtSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##squirtpick")) { p.mainConfig.SquirtSpotSet = false; p.Save(); } }
+            FluidSliders("squirt", ref p.mainConfig.SquirtAim, ref p.mainConfig.SquirtPower);
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Lactate");
             ImGui.SameLine(110);
@@ -73,6 +87,7 @@ public sealed partial class Plugin {
             if(ImGui.Button(p.fluidPicking == 2 ? "Picking...##milkpick" : "Pick spot##milkpick")) p.fluidPicking = p.fluidPicking == 2 ? 0 : 2;
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on a nipple - the other breast gets the same spot. Not picked: the breasts' tips.");
             if(p.mainConfig.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##milkpick")) { p.mainConfig.MilkSpotSet = false; p.Save(); } }
+            FluidSliders("milk", ref p.mainConfig.MilkAim, ref p.mainConfig.MilkPower);
             p.DrawFluidSpots();
             if(p.SquirtBusy || p.MilkBusy) { ImGui.SameLine(); if(ImGui.Button("Stop##fluids")) p.FluidStop(); }
             ImGui.TextDisabled("Only on your screen.");

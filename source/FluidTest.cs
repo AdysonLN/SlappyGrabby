@@ -31,6 +31,9 @@ public sealed partial class Plugin {
         public int Source;
     }
 
+    // (a stream: one jet of fluid from the opening to where it lands - its length made of several of the model's jets,
+    // end to end: the first the fluid of its first moments out, the next the fluid older than that...)
+
     private sealed class FluidRun {
         public readonly string Type;
         public readonly nint Slot;
@@ -38,6 +41,9 @@ public sealed partial class Plugin {
         public readonly FluidDrop[] DropList;
         public readonly FluidJet[] JetList;
         public double Start = -100, Until = -100, LastAt, NextDrop;
+        public float Strength;   // (eased: how hard it's coming now)
+        public int Streams => Jets / Segments;
+        public readonly int Segments = 4;
         public readonly float[] Floor = new float[2];
         public FluidRun(string type, nint slot, int drops, int jets) {
             Type = type; Slot = slot; Drops = drops; Jets = jets; JetBase = drops;
@@ -52,7 +58,7 @@ public sealed partial class Plugin {
     private readonly FluidRun milkRun = new(MilkType, MilkSlot, 108, 16);
     private readonly Random fluidRandom = new();
     private const float FluidTubeSpacing = 0.02f;
-    private static readonly Vector3 SquirtColour = new(0.86f, 0.9f, 0.95f), MilkColour = new(0.97f, 0.96f, 0.92f);
+    private static readonly Vector3 SquirtColour = new(0.9f, 0.94f, 1f), MilkColour = new(1f, 1f, 0.99f);
 
     internal bool SquirtBusy => squirtRun.Busy(clock.Elapsed.TotalSeconds);
     internal bool MilkBusy => milkRun.Busy(clock.Elapsed.TotalSeconds);
@@ -109,7 +115,7 @@ public sealed partial class Plugin {
             var rest = run.Type == SquirtType ? mainConfig.SquirtSpot : mainConfig.MilkSpot;
             if(FluidSpotNow(who, rest, run.Type == MilkType && source == 1, out var spot, out var normal)) {
                 at = spot + normal * 0.003f * scale.Y;
-                dir = run.Type == SquirtType ? SafeNormal(normal * 0.6f + forward * 0.8f + Vector3.UnitY * 0.1f, forward) : SafeNormal(normal - Vector3.UnitY * 0.15f, forward);
+                dir = FluidAim(run, run.Type == SquirtType ? forward : SafeNormal(normal + forward, forward));
                 return float.IsFinite(at.X + dir.X);
             }
         }
@@ -117,8 +123,7 @@ public sealed partial class Plugin {
             if(MyHole(0) is not { Set: true } hole || !DpsHoleWorld(who, 0, hole, out var opening, out var way)) return false;
             var outward = SafeNormal(-way, -Vector3.UnitY);
             at = opening + outward * 0.004f * scale.Y;
-            // (out and forward, a little up: it arcs out in front)
-            dir = SafeNormal(outward * 0.55f + forward * 0.8f + Vector3.UnitY * 0.12f, forward);
+            dir = FluidAim(run, forward);
             return float.IsFinite(at.X + dir.X);
         }
         var pose = Pose(who, out _);
@@ -132,8 +137,17 @@ public sealed partial class Plugin {
         if(Vector3.Dot(w, Vector3.UnitZ) < 0.2f) w = SafeNormal(w + Vector3.UnitZ, Vector3.UnitZ);
         var local = tipAt + w * (tipAt != baseAt ? 0.012f : 0.07f);
         at = rootAt + Vector3.Transform(local * scale, turn);
-        dir = SafeNormal(Vector3.Transform(w, turn) - Vector3.UnitY * 0.15f, forward);
+        dir = FluidAim(run, SafeNormal(Vector3.Transform(w, turn) + forward, forward));
         return float.IsFinite(at.X + dir.X);
+    }
+
+    /// <summary>The way it shoots: the way given, tipped up or down by the aim set (degrees).</summary>
+    private Vector3 FluidAim(FluidRun run, Vector3 way) {
+        var pitch = (run.Type == SquirtType ? mainConfig.SquirtAim : mainConfig.MilkAim) * MathF.PI / 180f;
+        var flat = SafeNormal(new Vector3(way.X, 0, way.Z), Vector3.UnitZ);
+        var tilt = MathF.Asin(Math.Clamp(way.Y, -1f, 1f)) + pitch;
+        tilt = Math.Clamp(tilt, -1.4f, 1.4f);
+        return SafeNormal(flat * MathF.Cos(tilt) + Vector3.UnitY * MathF.Sin(tilt), way);
     }
 
     private unsafe void ApplyFluid(FluidRun run, bool loop) {
@@ -160,11 +174,11 @@ public sealed partial class Plugin {
         float strength;
         if(run.Type == SquirtType) {
             double[] gush = { 0.0, 0.75, 1.4, 2.0, 2.55, 3.05 };
-            float[] power = { 1f, 0.9f, 0.75f, 0.6f, 0.45f, 0.3f };
+            float[] gushPower = { 1f, 0.9f, 0.75f, 0.6f, 0.45f, 0.3f };
             strength = 0f;
             for(var g = 0; g < gush.Length; g++) {
                 var into = t - gush[g];
-                if(into is >= 0 and < 0.45) strength = MathF.Max(strength, power[g] * (float)Math.Sin(Math.PI * Math.Min(into / 0.45, 1.0)) * 0.6f + power[g] * 0.4f);
+                if(into is >= 0 and < 0.45) strength = MathF.Max(strength, gushPower[g] * (float)Math.Sin(Math.PI * Math.Min(into / 0.45, 1.0)) * 0.6f + gushPower[g] * 0.4f);
             }
         } else {
             var phase = t % 1.15;   // (a squeeze every 1.15 s, flowing for 0.55 of it)
@@ -172,37 +186,47 @@ public sealed partial class Plugin {
         }
         if(!run.Flowing(now)) strength = 0f;
 
-        // the jets: started with the flow, each its own aim; stopped when it eases off
-        for(var j = 0; j < run.Jets; j++) {
+        // (eased: a hose opening and closing, not a switch)
+        run.Strength += (strength - run.Strength) * Math.Min(1f, dt * 14f);
+        var power = run.Type == SquirtType ? Math.Clamp(mainConfig.SquirtPower, 0.3f, 2.5f) : Math.Clamp(mainConfig.MilkPower, 0.3f, 2.5f);
+
+        // the streams: each on while it's coming hard enough for it - the first always, the others only at its strongest;
+        // nearly together (squirting: one gush, a stream or two beside it), milk fanned a little out of each nipple
+        var streams = run.Streams;
+        for(var j = 0; j < streams; j++) {
             var jet = run.JetList[j];
             var on = jet.Stop > now;
-            var want = strength > (run.Type == SquirtType ? 0.25f + 0.05f * (j % 4) : 0.2f + 0.04f * (j % 8));
+            var need = run.Type == SquirtType ? (j == 0 ? 0.12f : 0.45f + 0.2f * j) : (j < 2 ? 0.15f : 0.5f);
+            var want = strength > need;
             if(want && !on) {
                 jet.Start = now; jet.Stop = now + 30;
-                jet.Source = j % sources;
-                var spread = run.Type == SquirtType ? 0.22f : 0.3f;
+                jet.Source = run.Type == SquirtType ? 0 : j % 2;
+                var spread = run.Type == SquirtType ? (j == 0 ? 0.015f : 0.06f) : 0.12f;
                 jet.Aim = new Vector3((float)fluidRandom.NextDouble() - 0.5f, (float)fluidRandom.NextDouble() - 0.5f, (float)fluidRandom.NextDouble() - 0.5f) * 2f * spread;
-                jet.Speed = (run.Type == SquirtType ? 2.2f : 1.1f) * (0.7f + 0.5f * (float)fluidRandom.NextDouble());
-                jet.Width = (0.75f + 0.5f * (float)fluidRandom.NextDouble()) * size;
+                jet.Speed = (run.Type == SquirtType ? 2.6f : 1.25f) * power * (0.92f + 0.16f * (float)fluidRandom.NextDouble()) * (j == 0 ? 1f : 0.85f);
+                jet.Width = (run.Type == SquirtType ? (j == 0 ? 1.6f : 1.0f) : 1.15f) * size * (0.9f + 0.2f * (float)fluidRandom.NextDouble());
             } else if(!want && on) jet.Stop = now;
         }
 
-        // the drops: thrown off while it flows - then flying, and on the floor a moment
-        var rate = run.Type == SquirtType ? 90f : 45f;
-        if(strength > 0.05f && now >= run.NextDrop) {
-            var count = Math.Max(1, (int)(rate * strength * Math.Max(dt, 0.016f)));
+        // the drops: thrown off the streams as they break up - going the way the stream goes, a little apart
+        var rate = run.Type == SquirtType ? 45f : 18f;
+        if(strength > 0.1f && now >= run.NextDrop) {
             run.NextDrop = now + 1.0 / Math.Max(rate * strength, 1f);
+            var count = Math.Max(1, (int)(rate * strength * Math.Max(dt, 0.016f)));
             for(var c = 0; c < count; c++) {
                 var free = Array.FindIndex(run.DropList, d => !d.On);
                 if(free < 0) break;
+                var stream = run.JetList[fluidRandom.Next(Math.Max(1, run.Type == SquirtType ? 1 + (strength > 0.65f ? 2 : 0) : streams))];
+                if(stream.Stop <= now) stream = run.JetList[0];
                 var d = run.DropList[free];
-                var s = fluidRandom.Next(sources);
-                var jitter = new Vector3((float)fluidRandom.NextDouble() - 0.5f, (float)fluidRandom.NextDouble() - 0.5f, (float)fluidRandom.NextDouble() - 0.5f) * (run.Type == SquirtType ? 0.7f : 0.8f);
-                var speed = (run.Type == SquirtType ? 2.0f : 0.9f) * (0.4f + 0.8f * (float)fluidRandom.NextDouble()) * (0.5f + 0.5f * strength);
+                var s = stream.Source;
+                var aim = SafeNormal(dir[s] + stream.Aim, dir[s]);
+                var jitter = new Vector3((float)fluidRandom.NextDouble() - 0.5f, (float)fluidRandom.NextDouble() - 0.5f, (float)fluidRandom.NextDouble() - 0.5f) * (run.Type == SquirtType ? 0.14f : 0.1f);
+                var speed = MathF.Max(stream.Speed, 0.5f) * (0.82f + 0.2f * (float)fluidRandom.NextDouble()) * (0.55f + 0.45f * run.Strength);
                 d.On = true; d.Down = false; d.Since = now;
                 d.At = at[s];
-                d.Speed = SafeNormal(dir[s] + jitter, dir[s]) * speed;
-                d.Size = (0.6f + 0.8f * (float)fluidRandom.NextDouble()) * size;
+                d.Speed = SafeNormal(aim + jitter, aim) * speed;
+                d.Size = (run.Type == SquirtType ? 0.8f + 0.6f * (float)fluidRandom.NextDouble() : 0.7f + 0.5f * (float)fluidRandom.NextDouble()) * size;
                 d.Floor = run.Floor[s];
             }
         }
@@ -225,7 +249,7 @@ public sealed partial class Plugin {
         if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
             if(shown->IsVisible != ready) shown->IsVisible = ready;
             var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            var fade = run.Type == SquirtType ? MathF.Min(CumSolid, 0.6f) : CumSolid;
+            var fade = run.Type == SquirtType ? 0.35f : 1f;   // (squirting see-through; milk solid)
             if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
         }
         PlaceStandIn(actor, skeleton, standFrom, 2f);
@@ -251,24 +275,28 @@ public sealed partial class Plugin {
                 PutShotBone(pose, k, standAt, toModel, standScale, d.At, Quaternion.Identity, flat);
             }
         }
-        // the jets: five points each along the arc its fluid flies - what left the opening 0, 1, 2, 3, 4 steps ago
-        var step = run.Type == SquirtType ? 0.055 : 0.05;
+        // the streams: each its model jets end to end along the arc its fluid flies - jet n the fluid that left the
+        // opening between n and n+1 lengths of time ago (five points each); what left before it started, or after it
+        // stopped, isn't there: it grows out, and comes away and falls when it stops
+        var segment = run.Type == SquirtType ? 0.14 : 0.11;
         for(var j = 0; j < run.Jets; j++) {
-            var jet = run.JetList[j];
-            var s = jet.Source;
-            var flowing = now - jet.Stop < 1.0 && jet.Start > 0;
-            var aim = SafeNormal(dir[s] + jet.Aim, dir[s]);
-            var v0 = aim * jet.Speed * (0.55f + 0.45f * MathF.Max(strength, 0.3f));
+            var stream = run.JetList[j % streams];
+            var part = j / streams;
+            var s = stream.Source;
+            var flowing = now - stream.Stop < 1.2 && stream.Start > 0;
+            var aim = SafeNormal(dir[s] + stream.Aim, dir[s]);
+            var v0 = aim * stream.Speed * (0.55f + 0.45f * MathF.Max(run.Strength, 0.25f));
             var points = new Vector3[5];
+            var lo = Math.Max(0, now - stream.Stop);
+            var hi = now - stream.Start;
             for(var k = 0; k < 5; k++) {
-                // (its age along: no older than since it started, no younger than since it stopped)
-                var age = Math.Clamp(k * step, Math.Max(0, now - jet.Stop), now - jet.Start);
+                var age = Math.Clamp(segment * (part + k / 4.0), lo, Math.Max(lo, hi));
                 var a = (float)age;
                 var p = at[s] + v0 * a + 0.5f * gravity * a * a;
-                if(p.Y < run.Floor[s] + 0.002f) p.Y = run.Floor[s] + 0.002f;   // (on the floor: runs along it)
+                if(p.Y < run.Floor[s] + 0.002f) p.Y = run.Floor[s] + 0.002f;   // (on the floor: lies there)
                 points[k] = p;
             }
-            var visible = flowing && Vector3.Distance(points[0], points[4]) > 0.004f;
+            var visible = flowing && Vector3.Distance(points[0], points[4]) > 0.003f;
             for(var k = 0; k < 5; k++) {
                 if(!visible) { PutFluidTubeBone(pose, run.JetBase + j * 5 + k, standAt, toModel, standScale, standFrom, Quaternion.Identity, 0.0001f, k); continue; }
                 var along = SafeNormal(points[Math.Min(k + 1, 4)] - points[Math.Max(k - 1, 0)], aim);
@@ -277,8 +305,9 @@ public sealed partial class Plugin {
                 up = Vector3.Normalize(up);
                 var across = Vector3.Cross(up, along);
                 var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
-                // (thinner toward its far end - breaking up as it flies)
-                var grow = jet.Width * (1f - 0.12f * k) * (0.6f + 0.4f * MathF.Max(strength, 0.2f));
+                // (thinner the further it's flown - stretched out, breaking up - and with how hard it's coming)
+                var far = (part + k / 4f) / run.Segments;
+                var grow = stream.Width * (1f - 0.45f * far) * (0.65f + 0.35f * MathF.Max(run.Strength, 0.2f));
                 PutFluidTubeBone(pose, run.JetBase + j * 5 + k, standAt, toModel, standScale, points[k], turn, MathF.Max(grow, 0.0001f), k);
             }
         }
