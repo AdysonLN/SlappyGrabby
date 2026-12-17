@@ -11,7 +11,8 @@ public sealed partial class Plugin {
     private nint grabTitsOf;          // whose breasts (0: not grabbing)
     private double grabTitsAt;        // (when it started - the motions' clock)
     private bool grabTitsPlaced;      // (both hands have been on them - one gone since: over)
-    private double grabTitsT, grabTitsLast = -1;   // (the motions' own clock - run at the speed set - and when it was last moved on)
+    private double grabTitsT, grabTitsLast = -1;
+    private readonly bool[] grabTitsHad = new bool[2];   // (each hand: on them for Grab Tits since)   // (the motions' own clock - run at the speed set - and when it was last moved on)
 
     internal bool GrabbingTits => grabTitsOf != 0;
 
@@ -78,6 +79,7 @@ public sealed partial class Plugin {
         if(a.Actor != b.Actor || !((a.Zone == zoneL && b.Zone == zoneR) || (a.Zone == zoneR && b.Zone == zoneL)) || DrawnLalafell(a.Actor)) return false;
         who = a.Actor;
         a.Fondle = b.Fondle = true;
+        grabTitsHad[0] = grabTitsHad[1] = true;
         var onLeft = a.Zone == zoneL ? a : b;
         // (the dev's: where that hand is kept - the spot, and off the middle of that breast's skin - to build the default from)
         if(IsDev() && onLeft.ClickedCloud is { } cloud && onLeft.ClickedVertex >= 0 && onLeft.ClickedVertex < cloud.Vertices.Count) {
@@ -102,6 +104,7 @@ public sealed partial class Plugin {
         if(grabTitsOf != 0 && why != null && LoggingOn) Log.Warning($"[grab tits] {why}");
         grabTitsOf = 0;
         grabTitsPlaced = false;
+        grabTitsHad[0] = grabTitsHad[1] = false;
     }
 
     /// <summary>The front of one breast on the skin (0 the left): its middle, the furthest forward - where a hand cups it.</summary>
@@ -168,21 +171,50 @@ public sealed partial class Plugin {
             foreach(var h in hands) if(h is { Fondle: true, Releasing: false } && h.Actor == who && h.Zone == zone) return h;
             return null;
         }
-        if(Fondling(zoneL) == null || Fondling(zoneR) == null) {
-            // (a hand taken off them since - by the mouse, let go of everything: over)
-            if(grabTitsPlaced) { StopGrabTits("a hand was taken off."); return; }
-            // (busy with a titjob, a leash, in a hand DPS, holding a hand: waited for)
-            foreach(var h in hands)
-                if(h is { Releasing: false } && (h.Titjob || h.Leash || h.Finger || h.Stroking || ZoneDef.All[h.Zone].Kind == ZoneKind.Hand)) return;
+        // (each hand: on them, let go of - over -, busy with something else - the other one alone, or free)
+        var onIt = new bool[2];
+        var busy = new bool[2];
+        for(var side = 0; side < 2; side++) {
+            onIt[side] = hands[side] is { Fondle: true, Releasing: false } mine && mine.Actor == who;
+            if(!onIt[side] && grabTitsHad[side]) {
+                // (let go of by you - the x, let go of everything: over; taken for something else: the other goes on)
+                if(hands[side] is not { Releasing: false }) { StopGrabTits("a hand was taken off."); return; }
+                grabTitsHad[side] = false;
+            }
+            busy[side] = !onIt[side] && hands[side] is { Releasing: false };
+        }
+        if(busy[0] && busy[1] && !onIt[0] && !onIt[1]) {
+            // (both hands busy: placed before - over; not yet - waited for)
+            if(grabTitsPlaced) { StopGrabTits("both hands are busy."); return; }
+            return;
+        }
+        // (the breast each hand takes: your own - the left hand the left one; someone facing you - the other way round)
+        int BreastOf(int side) => who == me ? side : 1 - side;
+        if(!onIt[0] && !onIt[1] && !busy[0] && !busy[1]) {
+            // both hands free: taken as a group grab by the mouse would - the same hands, landing the same way
             // (the skin point the first lands on: the front of that breast - the other's the same, mirrored; none yet: a moment more)
             var found = GrabTitsFrontVertex(who, 0, out _, out var vertex);
             if(!found && now - grabTitsAt < 3) return;
-            // (taken as a group grab by the mouse would: the same hands, landing the same way)
             if(!TryStartHands(targetL, targetR, null, found ? vertex : -1)) {
                 if(now - grabTitsAt > 0.5) { Say($"[Slappy & Grabby] {(who == me ? "your" : NameOf(who) + "'s")} breasts are out of reach."); StopGrabTits("out of reach."); }
                 return;
             }
-            foreach(var h in hands) if(h is { Releasing: false } && h.Actor == who && (h.Zone == zoneL || h.Zone == zoneR)) h.Fondle = true;
+            for(var side = 0; side < 2; side++)
+                if(hands[side] is { Releasing: false } h && h.Actor == who && (h.Zone == zoneL || h.Zone == zoneR)) { h.Fondle = true; grabTitsHad[side] = true; }
+        } else {
+            // one hand busy (stroking, a leash, a hand held, another grab): the free one takes the breast on its side
+            for(var side = 0; side < 2; side++) {
+                if(onIt[side] || busy[side]) continue;
+                var breast = BreastOf(side);
+                var found = GrabTitsFrontVertex(who, 0, out var cloud, out var vertex);
+                if(!found && now - grabTitsAt < 3) continue;
+                if(found && breast == 1 && cloud != null) vertex = MirroredVertex(cloud, vertex);
+                if(!TryStartHands(breast == 0 ? targetL : targetR, null, side, vertex)) {
+                    if(now - grabTitsAt > 0.5 && !grabTitsPlaced) { Say($"[Slappy & Grabby] {(who == me ? "your" : NameOf(who) + "'s")} breasts are out of reach."); StopGrabTits("out of reach."); return; }
+                    continue;
+                }
+                if(hands[side] is { Releasing: false } h && h.Actor == who) { h.Fondle = true; grabTitsHad[side] = true; }
+            }
         }
         var placed = 0;
         for(var breast = 0; breast < 2; breast++) {
@@ -201,7 +233,7 @@ public sealed partial class Plugin {
             spring.TurnTarget = turn;
             spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze * squeeze;
         }
-        if(placed == 2) grabTitsPlaced = true;
+        if(placed > 0) grabTitsPlaced = true;
     }
 
     /// <summary>The pull and squeeze now, in the mode picked - just changed: eased over from the one before.</summary>
