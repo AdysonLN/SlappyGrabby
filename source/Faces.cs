@@ -336,6 +336,7 @@ public sealed partial class Plugin {
         if(!config.FacesOn) ImGui.BeginDisabled();
         var percent = Math.Clamp(config.FaceStrength, 0f, 1.5f) * 100f;
         if(ImGui.SliderFloat("##facestrength", ref percent, 0f, 150f, "%.0f%%")) { config.FaceStrength = Math.Clamp(percent / 100f, 0f, 1.5f); changed = true; }
+        changed |= ResetIcon("FaceStrength");
         if(!config.FacesOn) ImGui.EndDisabled();
         return changed;
     }

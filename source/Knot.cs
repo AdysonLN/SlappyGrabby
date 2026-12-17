@@ -61,9 +61,11 @@ public sealed partial class Plugin {
         ImGui.SetNextItemWidth(160 * scale);
         changed |= ImGui.SliderFloat("From the base##knotat", ref config.KnotAtCm, 0f, 40f, "%.1f cm");
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Where the knot is on the shaft.");
+        changed |= ResetIcon("KnotAtCm");
         ImGui.SetNextItemWidth(160 * scale);
         changed |= ImGui.SliderFloat("Pops in after##knotgive", ref config.KnotGiveCm, 0.5f, 10f, "%.1f cm");
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("How much further it's pushed, held at the opening, before it pops in - more: a longer squeeze.");
+        changed |= ResetIcon("KnotGiveCm");
         if(!config.KnotOn) ImGui.EndDisabled();
         return changed;
     }

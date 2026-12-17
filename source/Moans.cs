@@ -166,6 +166,7 @@ public sealed partial class Plugin {
         ImGui.SetNextItemWidth(160 * scale);
         var gender = Math.Clamp(config.MoanGender, 0, 2);
         if(ImGui.Combo("Gender##moangender", ref gender, MoanGenderNames, MoanGenderNames.Length)) { config.MoanGender = gender; changed = true; }
+        changed |= ResetIcon("MoanGender");
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.X);
         ImGui.SetNextItemWidth(160 * scale);
         var male = MyVoiceMale();
@@ -173,16 +174,19 @@ public sealed partial class Plugin {
         var voice = male ? Math.Clamp(config.MoanVoiceMale, 0, names.Length - 1) : Math.Clamp(config.MoanVoice, 0, names.Length - 1);
         if(ImGui.Combo("Voice##moanvoice", ref voice, names, names.Length)) { if(male) config.MoanVoiceMale = voice; else config.MoanVoice = voice; changed = true; }
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(tip);
+        changed |= ResetIcon(male ? "MoanVoiceMale" : "MoanVoice");
         ImGui.SameLine();
         ImGui.SetNextItemWidth(110 * scale);
         var percent = Math.Clamp(config.MoanVolume, 0f, 2f) * 100f;
         if(ImGui.SliderFloat("##moanvolume", ref percent, 0f, 200f, "%.0f%%")) { config.MoanVolume = Math.Clamp(percent / 100f, 0f, 2f); changed = true; }
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("How loud.");
+        changed |= ResetIcon("MoanVolume");
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.X);
         ImGui.SetNextItemWidth(160 * scale);
         var often = Math.Clamp(config.MoanRate, 0.1f, 2f) * 100f;
         if(ImGui.SliderFloat("How often##moanrate", ref often, 10f, 200f, "%.0f%%")) { config.MoanRate = Math.Clamp(often / 100f, 0.1f, 2f); changed = true; }
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Higher: moans come more often - lower: less.");
+        changed |= ResetIcon("MoanRate");
         ImGui.SameLine();
         if(ImGui.Button("Hear one##moantry") && SelfActor() is { } me) {
             var family = MoanFamilies[MyMoanVoice()];

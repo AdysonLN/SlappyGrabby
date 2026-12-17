@@ -598,10 +598,12 @@ public sealed partial class Plugin {
             var width = MathF.Min(200 * scale, ImGui.CalcItemWidth());   // (no wider than the pane it's in leaves room for the words)
             ImGui.SetNextItemWidth(width);
             changed |= ImGui.SliderFloat("Speed", ref set.Speed, 10f, 240f, "%.0f a minute");
+            changed |= ResetIconOf(set, HandStrokeDefault, "Speed");
             var amount = set.Amount * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Amount", ref amount, 10f, 100f, "%.0f%% of it")) { set.Amount = amount / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("On a shaft: how much of it the strokes take.\nOn a pussy: from rubbing her (low) to the fingers in (high).");
+            changed |= ResetIconOf(set, HandStrokeDefault, "Amount");
             // (fingering / stroking: each its own dropdown - the one the hand's doing now opened as it starts, and lit)
             var mode = !used[side] ? 0 : fingering[side] ? 1 : 2;
             var turned = mode != 0 && mode != handsModeWas[side];
@@ -616,14 +618,17 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Left / right##finger", ref fingerLeft, -5f, 5f, "%.1f cm")) { set.FingerLeft = fingerLeft / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Toward her left (+) or her right (-).");
+            changed |= ResetIconOf(set, HandStrokeDefault, "FingerLeft");
             var fingerHigh = set.FingerHigh * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Up / down##finger", ref fingerHigh, -5f, 5f, "%.1f cm")) { set.FingerHigh = fingerHigh / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Up her body (+) or down, toward her feet (-).");
+            changed |= ResetIconOf(set, HandStrokeDefault, "FingerHigh");
             var fingerForward = set.FingerForward * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Forward / back##finger", ref fingerForward, -5f, 5f, "%.1f cm")) { set.FingerForward = fingerForward / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Toward her front (+) or her back (-).");
+            changed |= ResetIconOf(set, HandStrokeDefault, "FingerForward");
             ImGui.TreePop();
             }
             if(turned) ImGui.SetNextItemOpen(mode == 2);
@@ -634,19 +639,24 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(width);
             changed |= ImGui.Combo("Grip from", ref set.From, HandStrokeFroms, HandStrokeFroms.Length);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stroking only.");
+            changed |= ResetIconOf(set, HandStrokeDefault, "From");
             ImGui.SetNextItemWidth(width);
             changed |= ImGui.Combo("Thumb toward", ref set.Thumb, HandThumbWays, HandThumbWays.Length);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stroking only.");
+            changed |= ResetIconOf(set, HandStrokeDefault, "Thumb");
             var left = set.Left * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Left / right", ref left, -10f, 10f, "%.1f cm")) { set.Left = left / 100f; changed = true; }
+            changed |= ResetIconOf(set, HandStrokeDefault, "Left");
             var up = set.Up * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Up / down", ref up, -10f, 10f, "%.1f cm")) { set.Up = up / 100f; changed = true; }
+            changed |= ResetIconOf(set, HandStrokeDefault, "Up");
             var thick = set.Thick * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Thickness", ref thick, -2f, 4f, "%+.1f cm")) { set.Thick = thick / 100f; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stroking only.");
+            changed |= ResetIconOf(set, HandStrokeDefault, "Thick");
             ImGui.TreePop();
             }
             ImGui.PopID();

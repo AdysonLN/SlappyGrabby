@@ -594,6 +594,7 @@ public sealed partial class Plugin {
                 }
                 ImGui.EndCombo();
             }
+            changed |= ResetIcon("DangleStyle");
             ImGui.Spacing();
         }
         changed |= Part("Head", LooseHead);
@@ -625,6 +626,7 @@ public sealed partial class Plugin {
                 strengths[slot] = Math.Clamp(percent / 100f, 0f, 2f);
                 result = true;
             }
+            result |= ResetIcon($"DangleStrength[{slot}]");
             // (two of them: the left, the right, or both)
             if((bit & LooseSided) != 0) {
                 var noLeft = (config.DangleNoLeft & bit) != 0;
