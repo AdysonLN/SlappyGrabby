@@ -23,11 +23,7 @@ public sealed partial class Plugin {
             how = "the game's first person";
             return true;
         }
-        if(!CameraPosition(out var eye) || !Root(me, out var at, out var turn, out var scale) || !PeekModel(pose, head, out var bone)) return false;
-        var headAt = at + Vector3.Transform(ToVector(bone.Translation) * scale, turn);
-        var off = Vector3.Distance(eye, headAt);
-        how = $"the camera {off * 100:0} cm from your head";
-        return off < near;
+        return false;   // (the game's first person only - a camera zoomed in close isn't it)
     }
 
     private readonly System.Collections.Generic.Dictionary<(nint Pose, int Bone), (hkQsTransformf Base, hkQsTransformf Result)> povWritten = new();
