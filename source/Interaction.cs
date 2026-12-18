@@ -550,7 +550,7 @@ public sealed partial class Plugin {
             var any = false;
             foreach(var spring in body.Springs) if(spring != null) { any = true; break; }
             if(!any && press?.Target.Actor != actor && hands[0]?.Actor != actor && hands[1]?.Actor != actor && !RemoteHolds(actor) &&
-                Array.IndexOf(deltaActors, actor) < 0 && body.Pre == null) bodies.Remove(actor);
+                Array.IndexOf(deltaActors, actor) < 0 && Array.IndexOf(fluidDeltaActors, actor) < 0 && body.Pre == null) bodies.Remove(actor);
         }
     }
 

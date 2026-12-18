@@ -123,7 +123,7 @@ public sealed partial class Plugin {
         foreach(var (actor, body) in bodies) {
             var any = false;
             foreach(var spring in body.Springs) if(spring != null) { any = true; break; }
-            if(!alive.Contains(actor) || (!any && Array.IndexOf(deltaActors, actor) < 0)) { (gone ??= new()).Add(actor); continue; }
+            if(!alive.Contains(actor) || (!any && Array.IndexOf(deltaActors, actor) < 0 && Array.IndexOf(fluidDeltaActors, actor) < 0)) { (gone ??= new()).Add(actor); continue; }
             if(!any) continue;   // (kept: Customize+ is measured on it - nothing to move)
             var pose = Pose(actor, out _);
             if(pose == null || pose->ModelInSync == 0) continue;

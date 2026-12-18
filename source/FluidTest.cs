@@ -201,16 +201,21 @@ public sealed partial class Plugin {
         // you, while they're in use or shown. Not measured, the last measure was used - from another pose: off the spot)
         var now = clock.Elapsed.TotalSeconds;
         var using_ = fluidPicking != 0 || dpsDevWindow.IsOpen || renderFrame - fluidSpotsShownFrame < 10 || squirtRun.Busy(now) || milkRun.Busy(now);
+        // (kept in a list of their own: the hands' list is made again each frame without them - measured only now and then, off)
+        var measured = new System.Collections.Generic.List<nint>(2);
         if(using_ && (mainConfig.SquirtSpotSet || mainConfig.MilkSpotSet || fluidPicking != 0) && SelfActor() is { } self) {
             RecordPre(self.Address);
-            if(Array.IndexOf(deltaActors, self.Address) < 0) deltaActors = [.. deltaActors, self.Address];
+            measured.Add(self.Address);
         }
         // (the actor being edited: its spots measured the same, while they're picked or shown)
         if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) {
             RecordPre(edited);
-            if(Array.IndexOf(deltaActors, edited) < 0) deltaActors = [.. deltaActors, edited];
+            measured.Add(edited);
         }
+        fluidDeltaActors = measured.Count == 0 ? Array.Empty<nint>() : measured.ToArray();
     }
+
+    private volatile nint[] fluidDeltaActors = Array.Empty<nint>();   // (measured for the liquids' spots - Customize+: the draw step's, with the hands')
 
     /// <summary>Where it comes out (world) and which way, by source: the pussy's opening - or a nipple (0 left, 1 right).</summary>
     private unsafe bool FluidSource(FluidRun run, nint who, FluidLook look, int source, out Vector3 at, out Vector3 dir) {

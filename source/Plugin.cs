@@ -1264,10 +1264,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         // reading a gone one's skeleton crashed the game)
         Step("C+ undo (draw)", () => {
             var followedNow = deltaActors;
-            if(followedNow.Length > 0) {
+            var fluidsNow = fluidDeltaActors;
+            if(followedNow.Length > 0 || fluidsNow.Length > 0) {
                 var alive = new System.Collections.Generic.HashSet<nint>();
                 foreach(var obj in Objects) alive.Add(obj.Address);
                 foreach(var followed in followedNow) if(alive.Contains(followed)) UpdateDelta(followed);
+                foreach(var followed in fluidsNow) if(alive.Contains(followed) && Array.IndexOf(followedNow, followed) < 0) UpdateDelta(followed);
             }
         });
         Step("refresh hands", RefreshHands);
