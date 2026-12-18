@@ -47,9 +47,18 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, double> dpsRedrawSyncAt = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint A, nint B)> animSyncs = new();
 
+    private void ClearDpsWatch() {
+        dpsNow = [];
+        dpsWereOn.Clear();
+        dpsDraws.Clear();
+        dpsRedrawSyncAt.Clear();
+        animSyncs.Clear();
+    }
+
     // Every DPS chain on your screen kept in step: a chain started, someone new in it, or one come into view - all of it
     // (only that chain: any other going near it left as it is) started over together. A pair switching spot isn't new.
     private void WatchDpsStarts() {
+        if(!WorldSteady()) return;
         var me = SelfActor()?.Address ?? 0;
         // (by the two of them, whichever spot)
         var now = new HashSet<(nint, nint)>();
@@ -66,8 +75,15 @@ public sealed partial class Plugin {
         }
         foreach(var gone in dpsWereOn.Where(e => at - e.Value >= 2).Select(e => e.Key).ToList()) dpsWereOn.Remove(gone);
         // (redrawn: their chain started over half a second on - the new model playing by then)
-        foreach(var (from, on) in now)
-            foreach(var actor in new[] { from, on }) {
+        // UpdateLineUp runs before UpdateDps. Either actor from the previous frame may already be gone.
+        // Only read models from the current object table, once per actor even in a chain.
+        if(now.Count > 0) {
+            var actors = new HashSet<nint>();
+            foreach(var (from, on) in now) { actors.Add(from); actors.Add(on); }
+            foreach(var obj in Objects) {
+                if(actors.Count == 0) break;
+                var actor = obj.Address;
+                if(!actors.Remove(actor)) continue;
                 var draw = DrawOf(actor);
                 if(draw == 0) continue;   // (mid redraw: the old one kept till the new one's there)
                 if(dpsDraws.TryGetValue(actor, out var was) && was.Draw != draw && at - was.Seen < 2) {
@@ -76,6 +92,7 @@ public sealed partial class Plugin {
                 }
                 dpsDraws[actor] = (draw, at);
             }
+        }
         foreach(var actor in dpsRedrawSyncAt.Where(e => at >= e.Value).Select(e => e.Key).ToList()) {
             dpsRedrawSyncAt.Remove(actor);
             if(ObjectAlive(actor)) fresh.Add(actor);

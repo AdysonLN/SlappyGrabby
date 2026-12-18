@@ -1318,6 +1318,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Try(gposeHands.Clear);
         Try(ActorAnimsUnlisten);
         Try(ActorsRemoveAll);
+        Try(ClearDpsWatch);
         Try(dpsPose.Clear);
         Try(dpsPoseByIpc.Clear);
         Try(DropAllRemotes);
