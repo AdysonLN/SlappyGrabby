@@ -447,6 +447,7 @@ public sealed partial class Plugin {
     /// for a while (their game ends it).</summary>
     internal void DpsStopAll() {
         var any = myDps.Count > 0;
+        if(grabTitsOf != 0) StopGrabTits("stopped.");   // (Grab Tits too)
         DpsStop(string.Empty);
         var mine = MyIdent();
         foreach(var remote in remotes.Values) {
