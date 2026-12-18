@@ -9,9 +9,11 @@ namespace GrabbySlappy;
 
 // Crouching by hand: the crouch key held, the mouse wheel takes you down a notch at a time - knees bent, then down on
 // both knees, then sat back on the heels - and back up. The same legs as a kiss's (KissLegs.cs), put where the wheel has
-// them, glided to; walked off: up again (the key held: kept down while moving). Pairs see it (how far down you are is sent).
+// them, glided to; walked off: up again (the key held: kept down while moving, and the wheel takes you up and down as you
+// go). Pairs see it (how far down you are is sent).
 public sealed partial class Plugin {
     private const float CrouchMost = 1.6f;     // (past 1: folded forward, sat on the heels)
+    private const float CrouchStep = 0.05f;    // (a notch of the wheel: 32 of them from standing to right down)
     private float crouchLevel;                 // (0: standing - 1: sat right back on the heels)
     private KissLegs? kissLegsManual;          // (the legs asked for next: just these - nothing worked out)
     // (GPose: each actor posed there keeps how far down it was put - the one you've picked is the one the wheel moves)
@@ -47,10 +49,10 @@ public sealed partial class Plugin {
         var notches = System.Threading.Interlocked.Exchange(ref crouchWheel, 0) / 120f;
         // (Actor Controls: the wheel has the actor you control - yours stays as it is)
         if(held && notches != 0f && ActorHandsNow() is { } controlled) {
-            if(!ActorLed(controlled.Address)) controlled.Crouch = Math.Clamp(controlled.Crouch - notches * 0.1f, 0f, CrouchMost);
+            if(!ActorLed(controlled.Address)) controlled.Crouch = Math.Clamp(controlled.Crouch - notches * CrouchStep, 0f, CrouchMost);
             return;
         }
-        if(held && notches != 0f) crouchLevel = Math.Clamp(crouchLevel - notches * 0.1f, 0f, CrouchMost);   // (down: down)
+        if(held && notches != 0f) crouchLevel = Math.Clamp(crouchLevel - notches * CrouchStep, 0f, CrouchMost);   // (down: down - moving or not)
         // (walked off: up, and standing once they stop - the key still held: kept down, moving or not)
         if(!held && crouchLevel > 0f && kissMoves.TryGetValue(self.Address, out var move) && move.Moved > 0 && move.Moved >= renderFrame - 2) crouchLevel = 0f;
     }
