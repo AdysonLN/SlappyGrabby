@@ -1085,6 +1085,7 @@ public sealed partial class Plugin {
     private unsafe bool KissLean(nint actor, Vector3 worldSpot, Vector3 worldFacing, float w, Vector2 tilt, float amount, bool legs) {
         if(Seated(actor)) legs = false;   // (sat down: only the upper body leans to it)
         using var timing = Time("kiss: lean");
+        var leanPhase = Time("lean: 1 before");
         var pose = Pose(actor, out _);
         kissLeanMiss = "";
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) { kissLeanMiss = "not posed"; return false; }
@@ -1142,6 +1143,7 @@ public sealed partial class Plugin {
             }
         }
 
+        Phase(ref leanPhase, "lean: 2 legs");
         // the legs first: stepped in, knees bent - or down on both knees, sat back as far as the spot's low (KissLegs.cs);
         // not for someone carried or carrying (their body's somewhere else already)
         kissFirstMost = KissMost[0];
@@ -1206,6 +1208,7 @@ public sealed partial class Plugin {
             if(LoggingOn && (DateTime.UtcNow - kissFarLogged).TotalSeconds > 1) { kissFarLogged = DateTime.UtcNow; Log.Warning($"[kiss] too far to lean to: {Vector3.Distance(from, goal) / unit:0.00} of a body away (0.75 at most), legs {legs}"); }
             return false;
         }
+        Phase(ref leanPhase, "lean: 3 reach, head");
         var aim = Vector3.Lerp(from, goal - hipsToGo - facing * (0.003f * unit), w);   // (the lips on the skin, pressed in a hair - eased there)
 
         // (a lick - kissLegsLick, Oral.cs: a lean of its own instead, its nod (kissLickNod) in this one's own axes)
@@ -1237,6 +1240,7 @@ public sealed partial class Plugin {
                 for(var pass = 0; pass < 3; pass++) KissReach(body, pose, head, restHead, lips, aim, w, KissChain.Length - 1, pass < 2 ? 0.5f : 1f, 10f);
             }
         }
+        Phase(ref leanPhase, "lean: 4 rock, arms");
         // (a bob: all of the above for the middle of it, the face down the shaft - then the body rocked for where it is now)
         if(!lick && kissBobStroke != Vector3.Zero) KissBobRock(body, pose, head, restHead, lips, Vector3.Transform(kissBobStroke, toMine) / rootScale * w);
 
@@ -1256,7 +1260,9 @@ public sealed partial class Plugin {
             CarryReachOnce(pose, body, kissArm, upper, foreBone[side], handBone[side], side, palmWas[side]);
             foreach(var index in kissArm.Touched) kissTouched.Add(index);
         }
+        Phase(ref leanPhase, "lean: 5 done");
         KissDone(actor, body, pose, count);
+        PhaseEnd(ref leanPhase);
         return true;
     }
 

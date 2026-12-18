@@ -768,7 +768,13 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame: where each held part is now (it moves with its animation).</summary>
     private void RefreshHands() {
-        foreach(var remote in remotes.Values) foreach(var hold in remote.Hands) RefreshHold(hold);
+        // (pairs' hands that aren't posed this frame - far off, off the screen: nothing looked up for them)
+        using(Time("refresh: pairs'"))
+            foreach(var remote in remotes.Values) {
+                if(remote.Hands[0] == null && remote.Hands[1] == null) continue;
+                if(remote.Owner != 0 && HandsDetail(remote.Owner, remote.Hands) >= 2) continue;
+                foreach(var hold in remote.Hands) RefreshHold(hold);
+            }
         foreach(var hold in hands) RefreshHold(hold);
         RefreshGposeHands();
     }
@@ -2312,7 +2318,7 @@ public sealed partial class Plugin {
 
     private bool handsCheapNow;                 // (the hands being posed right now: a pair's, some way off - without the fine work)
     private Vector2 viewAt, viewSize;           // (the screen, as the UI last had it)
-    private const float HandsFullWithin = 10f;  // metres from the camera: nearer, hands are posed in full
+    private const float HandsFullWithin = 8f;  // metres from the camera: nearer, hands are posed in full
     private const float HandsOffBeyond = 25f;   // ...and further than this, not at all
 
     /// <summary>How much of someone's hands is posed this frame: 0 in full, 1 without the fine work, 2 not at all - by

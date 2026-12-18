@@ -1195,6 +1195,16 @@ public sealed partial class Plugin : IDalamudPlugin {
         Say("[Slappy & Grabby] turned off - everything stopped, sync disconnected.");
     }
 
+    /// <summary>Whether to measure what Customize+ & co did to this one this frame: not while they're far off or off the
+    /// screen (nothing of theirs is posed by it then); some way off, every other frame (it's eased - it only settles a
+    /// little slower); you, and anyone near: every frame.</summary>
+    private bool DeltaDue(nint actor) {
+        if(Client.IsGPosing || actor == (SelfActor()?.Address ?? 0)) return true;
+        if(FarFromCamera(actor, 25f)) return false;
+        if(!FarAway(actor, 8f)) return true;
+        return ((renderFrame + (int)((actor >> 4) & 1)) & 1) == 0;
+    }
+
     private void OnDraw() {
         using var allUi = Time("all: ui");
         Step("frame start", () => {
@@ -1273,8 +1283,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             if(followedNow.Length > 0 || fluidsNow.Length > 0) {
                 var alive = new System.Collections.Generic.HashSet<nint>();
                 foreach(var obj in Objects) alive.Add(obj.Address);
-                foreach(var followed in followedNow) if(alive.Contains(followed)) UpdateDelta(followed);
-                foreach(var followed in fluidsNow) if(alive.Contains(followed) && Array.IndexOf(followedNow, followed) < 0) UpdateDelta(followed);
+                foreach(var followed in followedNow) if(alive.Contains(followed) && DeltaDue(followed)) UpdateDelta(followed);
+                foreach(var followed in fluidsNow) if(alive.Contains(followed) && Array.IndexOf(followedNow, followed) < 0 && DeltaDue(followed)) UpdateDelta(followed);
             }
         });
         Step("refresh hands", RefreshHands);
