@@ -7,13 +7,20 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-// Crouching by hand: the crouch key held, the mouse wheel takes you down a notch at a time - knees bent, then down on
-// both knees, then sat back on the heels - and back up. The same legs as a kiss's (KissLegs.cs), put where the wheel has
+// Crouching by hand: the crouch key held, the mouse wheel takes you down a notch at a time - squatting, then down on
+// both knees, then sat back on the heels, then folded over - and back up. The same legs as a kiss's (KissLegs.cs), put where the wheel has
 // them, glided to; walked off: up again (the key held: kept down while moving, and the wheel takes you up and down as you
 // go). Pairs see it (how far down you are is sent).
 public sealed partial class Plugin {
-    private const float CrouchMost = 1.6f;     // (past 1: folded forward, sat on the heels)
-    private const float CrouchStep = 0.05f;    // (a notch of the wheel: 32 of them from standing to right down)
+    // (0 to CrouchSquat: squatting, the feet flat - straight down, the knees bending, right down into a deep squat; to
+    // CrouchSat: down on the knees - as low as the squat left them, sat back onto the heels from there; to CrouchMost:
+    // folded forward over the knees)
+    private const float CrouchSquat = 1f, CrouchSat = 1.4f, CrouchMost = 2f;
+    private const float CrouchStep = 0.05f;    // (a notch of the wheel: 40 of them from standing to right down - 20 squatting)
+    private const float CrouchSquatDrop = 0.55f;   // (squatting all the way: the hips this far down, size 1 - a deep squat)
+    // (...on the knees from there: sat back this far already (as low as the deep squat - not up again to kneel upright),
+    // on to sat on the heels)
+    private const float CrouchKneelSitFrom = 50f, CrouchKneelSitMost = 68f;
     private float crouchLevel;                 // (0: standing - 1: sat right back on the heels)
     private KissLegs? kissLegsManual;          // (the legs asked for next: just these - nothing worked out)
     // (GPose: each actor posed there keeps how far down it was put - the one you've picked is the one the wheel moves)
@@ -88,13 +95,18 @@ public sealed partial class Plugin {
         remote.Crouch = d.TryGetProperty("cr", out var level) && level.ValueKind == JsonValueKind.Number && level.TryGetSingle(out var down) && float.IsFinite(down) ? Math.Clamp(down, 0f, CrouchMost) : 0f;
     }
 
-    /// <summary>How far down, as legs: the knees bent more and more - then on both knees, upright, and sat back from there.</summary>
+    /// <summary>How far down, as legs: squatting lower and lower (the feet flat, the body straight down - not leant, not
+    /// moved back) right down into a deep squat - then on both knees, as low as that, and sat back on the heels.</summary>
     private static KissLegs CrouchLegs(float level) {
         level = Math.Clamp(level, 0f, CrouchMost);
-        if(level <= 0.4f) return new KissLegs { Ok = true, Drop = 0.28f * level / 0.4f };
+        if(level <= CrouchSquat) {
+            var squat = level / CrouchSquat;
+            return new KissLegs { Ok = true, Drop = CrouchSquatDrop * squat, Straight = true };
+        }
         // (past sat on the heels: folded forward over the knees, little by little - right down, the face by the floor)
-        var sat = MathF.Min(level, 1f);
-        return new KissLegs { Ok = true, Kneel = true, KneeZ = 0.12f, Sit = (sat - 0.4f) / 0.6f * 68f * MathF.PI / 180f, Bow = MathF.Max(level - 1f, 0f) / (CrouchMost - 1f) * CrouchBowMost };
+        var sat = MathF.Min(level, CrouchSat);
+        var sit = CrouchKneelSitFrom + (sat - CrouchSquat) / (CrouchSat - CrouchSquat) * (CrouchKneelSitMost - CrouchKneelSitFrom);
+        return new KissLegs { Ok = true, Kneel = true, KneeZ = 0.12f, Sit = sit * MathF.PI / 180f, Bow = MathF.Max(level - CrouchSat, 0f) / (CrouchMost - CrouchSat) * CrouchBowMost };
     }
 
     /// <summary>The bone update: everyone who's down by hand - you, your pairs - unless a kiss or a grab has their legs
