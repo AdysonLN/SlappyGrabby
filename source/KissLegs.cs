@@ -345,7 +345,11 @@ public sealed partial class Plugin {
             if(move.Frame == renderFrame - 1 && Vector3.Distance(rootNow, move.At) > 0.004f) move.Moved = renderFrame;
             if(move.Frame != renderFrame) { move.At = rootNow; move.Frame = renderFrame; }
             kissMoves[actor] = move;
-            if(move.Moved > 0 && move.Moved >= renderFrame - 20) {
+            // (a mouth's own DPS - a bob knelt to, a lick - is never walked off: moved about while it's going (put right
+            // where they kneel), the knees eased out and the lean snapped back once they were gone. Too far off: the DPS
+            // lets go of it itself)
+            var oralHere = kissLegsPaced || (oralLegs.TryGetValue(actor, out var oralNow) && oralNow.Frame >= renderFrame - 2);
+            if(move.Moved > 0 && move.Moved >= renderFrame - 20 && !oralHere) {
                 if(stance == null) return kissing;
                 kissing = false; stance.Held = false; stance.KissedFrame = -100;
             }
