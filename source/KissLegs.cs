@@ -18,6 +18,7 @@ public sealed partial class Plugin {
         public float Step, Lean, Drop, Sit, KneeZ, Hinge, Miss;   // (lengths: of the body's size 1; Drop below 0: up on tiptoes by that much)
         public float Spread;                                      // (licking: each knee this far out to its side - size 1; 0: as ever)
         public float Bow;                                         // (down by hand, past sat on the heels: folded forward over the knees - radians at the hips)
+        public float Rise;                                        // (down by hand, on the knees, risen: the hips as high as a squat at this level of the wheel - 0: not)
         public float KneelT;                                      // (down by hand, on the knees: how far from as low as the squat had them to sat on the heels, 0..1)
         public bool Straight;                                     // (down by hand: the hips straight down over where they stand - squatting, not moved back as a kiss's bent knees have them; on the knees, the knees put forward of them as far as that takes)
         public float Cost;                                        // (how hard it is on the body: the least of the ways tried)
@@ -518,6 +519,12 @@ public sealed partial class Plugin {
             var level = (squatHip.Y - KissKneeUp + (heelsDrop + stance.CompKneel - stance.CompSquat) / unit) / MathF.Max(thighNow, 0.05f);
             var sitFrom = Math.Clamp(MathF.Acos(Math.Clamp(level, -1f, 1f)), 0f, CrouchKneelSitMost * MathF.PI / 180f);
             sitNow = sitFrom + (CrouchKneelSitMost * MathF.PI / 180f - sitFrom) * Math.Clamp(stance.To.KneelT, 0f, 1f);
+            // (risen on the knees: as high as the squat at that level - upright at the most)
+            if(stance.To.Rise > 0f) {
+                var riseHip = SideStanding(b, CrouchSquatDrop * stance.To.Rise / CrouchSquat, 0f, 0f, out _, true) + (b.Hip - b.Hara);
+                var riseLevel = (riseHip.Y - KissKneeUp + (heelsDrop + stance.CompKneel - stance.CompSquat) / unit) / MathF.Max(thighNow, 0.05f);
+                sitNow = MathF.Acos(Math.Clamp(riseLevel, -1f, 1f));
+            }
             // (...and the knees as far forward as keeps the hips where the squat had them - not the body moved back as it
             // goes from squatting onto them)
             kneeZ = squatHip.X + thighNow * MathF.Sin(sitNow);
@@ -533,14 +540,16 @@ public sealed partial class Plugin {
                 var thighHere = SideThigh(b, stance.To.Spread);
                 var lower = b.Hip.Y - (KissKneeUp + thighHere * MathF.Cos(sitNow));
                 asLevel = lower / CrouchSquatDrop * CrouchSquat;
-                if(asLevel > CrouchSquat) {
+                // (on the knees, higher than the deepest squat: risen on them - they stay on their knees)
+                if(asLevel <= CrouchSquat) asLevel = CrouchRisen + Math.Clamp(CrouchSquat - asLevel, 0f, CrouchKneelUp);
+                else {
                     var squatHipAt = SideStanding(b, CrouchSquatDrop, 0f, 0f, out _, true) + (b.Hip - b.Hara);
                     var from = MathF.Acos(Math.Clamp((squatHipAt.Y - KissKneeUp) / MathF.Max(thighHere, 0.05f), -1f, 1f));
                     var most = CrouchKneelSitMost * MathF.PI / 180f;
                     asLevel = CrouchSquat + Math.Clamp((sitNow - from) / MathF.Max(most - from, 0.01f), 0f, 1f) * (CrouchSat - CrouchSquat);
                 }
             }
-            selfLegsLevel = float.IsFinite(asLevel) ? Math.Clamp(asLevel, 0f, CrouchSat) * SmoothStep(stance.W) : 0f;
+            selfLegsLevel = float.IsFinite(asLevel) ? (stance.W >= 0.5f ? Math.Clamp(asLevel, 0f, CrouchTop) : 0f) : 0f;
             selfLegsLevelFrame = renderFrame;
         }
         var haraTo = forward * (hipsTo.X * unit) + Vector3.UnitY * (hipsTo.Y * unit - heelsDrop);

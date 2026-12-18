@@ -16,6 +16,24 @@ public sealed partial class Plugin {
     // CrouchSat: down on the knees - as low as the squat left them, sat back onto the heels from there; to CrouchMost:
     // folded forward over the knees)
     private const float CrouchSquat = 1f, CrouchSat = 1.4f, CrouchMost = 2f;
+    // (past CrouchMost: on the knees, risen - come back up from kneeling, they stay on their knees and straighten up on
+    // them, as high as a squat this much above the deepest one; higher than that, back onto the feet. CrouchRisen + (1 -
+    // the squat level as high): the same number on every screen)
+    private const float CrouchKneelUp = 0.25f, CrouchRisen = CrouchMost + 0.01f, CrouchTop = CrouchRisen + CrouchKneelUp;
+
+    /// <summary>The wheel turned: down by this much (up: below 0) from a level. Down: squatting all the way, then onto the
+    /// knees; up from the knees: risen on them first, then onto the feet.</summary>
+    private static float CrouchWheel(float level, float down) {
+        if(level > CrouchMost) {
+            var high = CrouchSquat - (level - CrouchRisen) + down;   // (as high as the squat at this level)
+            if(high > CrouchSquat + 1e-4f) return MathF.Min(high, CrouchMost);
+            if(high < CrouchSquat - CrouchKneelUp - 1e-4f) return MathF.Max(high, 0f);
+            return CrouchRisen + (CrouchSquat - high);
+        }
+        var next = level + down;
+        if(down < 0f && level > CrouchSquat + 1e-4f && next < CrouchSquat + 1e-4f) return CrouchRisen + Math.Clamp(CrouchSquat - next, 0f, CrouchKneelUp);
+        return Math.Clamp(next, 0f, CrouchMost);
+    }
     private const float CrouchStep = 0.05f;    // (a notch of the wheel: 40 of them from standing to right down - 20 squatting)
     private const float CrouchSquatDrop = 0.55f;   // (squatting all the way: the hips this far down, size 1 - a deep squat)
     // (...on the knees from there: sat back as far as puts the hips as low as the deep squat had them (worked out on the
@@ -56,13 +74,13 @@ public sealed partial class Plugin {
         var notches = System.Threading.Interlocked.Exchange(ref crouchWheel, 0) / 120f;
         // (Actor Controls: the wheel has the actor you control - yours stays as it is)
         if(held && notches != 0f && ActorHandsNow() is { } controlled) {
-            if(!ActorLed(controlled.Address)) controlled.Crouch = Math.Clamp(controlled.Crouch - notches * CrouchStep, 0f, CrouchMost);
+            if(!ActorLed(controlled.Address)) controlled.Crouch = CrouchWheel(controlled.Crouch, -notches * CrouchStep);
             return;
         }
         // (down already - a kiss, a mouth's DPS, a grab got you there: the wheel goes on from as low as that)
         if(held && notches != 0f && crouchLevel <= 0.001f && selfLegsLevelFrame >= renderFrame - 2 && selfLegsLevel > 0.02f)
-            crouchLevel = MathF.Round(selfLegsLevel / CrouchStep) * CrouchStep;
-        if(held && notches != 0f) crouchLevel = Math.Clamp(crouchLevel - notches * CrouchStep, 0f, CrouchMost);   // (down: down - moving or not)
+            crouchLevel = selfLegsLevel > CrouchMost ? CrouchRisen + MathF.Round((selfLegsLevel - CrouchRisen) / CrouchStep) * CrouchStep : MathF.Round(selfLegsLevel / CrouchStep) * CrouchStep;
+        if(held && notches != 0f) crouchLevel = CrouchWheel(crouchLevel, -notches * CrouchStep);   // (down: down - moving or not)
         // (walked off: up, and standing once they stop - the key still held: kept down, moving or not)
         if(!held && crouchLevel > 0f && kissMoves.TryGetValue(self.Address, out var move) && move.Moved > 0 && move.Moved >= renderFrame - 2) crouchLevel = 0f;
     }
@@ -122,13 +140,15 @@ public sealed partial class Plugin {
     private string CrouchState() => crouchLevel > 0.001f ? FormattableString.Invariant($",\"cr\":{crouchLevel:0.##}") : string.Empty;
 
     private static void ReceiveCrouch(RemotePlayer remote, JsonElement d) {
-        remote.Crouch = d.TryGetProperty("cr", out var level) && level.ValueKind == JsonValueKind.Number && level.TryGetSingle(out var down) && float.IsFinite(down) ? Math.Clamp(down, 0f, CrouchMost) : 0f;
+        remote.Crouch = d.TryGetProperty("cr", out var level) && level.ValueKind == JsonValueKind.Number && level.TryGetSingle(out var down) && float.IsFinite(down) ? Math.Clamp(down, 0f, CrouchTop) : 0f;
     }
 
     /// <summary>How far down, as legs: squatting lower and lower (the feet flat, the body straight down - not leant, not
     /// moved back) right down into a deep squat - then on both knees, as low as that, and sat back on the heels.</summary>
     private static KissLegs CrouchLegs(float level) {
-        level = Math.Clamp(level, 0f, CrouchMost);
+        level = Math.Clamp(level, 0f, CrouchTop);
+        // (risen on the knees: as high as the squat that far above the deepest - worked out on the body, KissLegs.cs)
+        if(level > CrouchMost) return new KissLegs { Ok = true, Kneel = true, KneeZ = 0.12f, Straight = true, Rise = Math.Clamp(CrouchSquat - (level - CrouchRisen), CrouchSquat - CrouchKneelUp, CrouchSquat) };
         if(level <= CrouchSquat) {
             var squat = level / CrouchSquat;
             return new KissLegs { Ok = true, Drop = CrouchSquatDrop * squat, Straight = true };
