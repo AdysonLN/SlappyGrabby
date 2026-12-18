@@ -30,7 +30,10 @@ public sealed partial class Plugin {
             if(high < CrouchSquat - CrouchKneelUp - 1e-4f) return MathF.Max(high, 0f);
             return CrouchRisen + (CrouchSquat - high);
         }
-        var next = level + down;
+        // (kept on the wheel's own notches: added up notch by notch, the deepest squat came out a hair past it - on the knees
+        // already, and up from there straight back onto the feet)
+        var next = MathF.Round((level + down) / CrouchStep) * CrouchStep;
+        level = MathF.Round(level / CrouchStep) * CrouchStep;
         if(down < 0f && level > CrouchSquat + 1e-4f && next < CrouchSquat + 1e-4f) return CrouchRisen + Math.Clamp(CrouchSquat - next, 0f, CrouchKneelUp);
         return Math.Clamp(next, 0f, CrouchMost);
     }
@@ -149,7 +152,8 @@ public sealed partial class Plugin {
         level = Math.Clamp(level, 0f, CrouchTop);
         // (risen on the knees: as high as the squat that far above the deepest - worked out on the body, KissLegs.cs)
         if(level > CrouchMost) return new KissLegs { Ok = true, Kneel = true, KneeZ = 0.12f, Straight = true, Rise = Math.Clamp(CrouchSquat - (level - CrouchRisen), CrouchSquat - CrouchKneelUp, CrouchSquat) };
-        if(level <= CrouchSquat) {
+        if(level <= CrouchSquat + 0.001f) {
+            level = MathF.Min(level, CrouchSquat);
             var squat = level / CrouchSquat;
             return new KissLegs { Ok = true, Drop = CrouchSquatDrop * squat, Straight = true };
         }
