@@ -203,19 +203,21 @@ public sealed partial class Plugin {
         var using_ = fluidPicking != 0 || dpsDevWindow.IsOpen || renderFrame - fluidSpotsShownFrame < 10 || squirtRun.Busy(now) || milkRun.Busy(now);
         // (kept in a list of their own: the hands' list is made again each frame without them - measured only now and then, off)
         var measured = new System.Collections.Generic.List<nint>(2);
-        if(using_ && (mainConfig.SquirtSpotSet || mainConfig.MilkSpotSet || fluidPicking != 0) && SelfActor() is { } self) {
-            RecordPre(self.Address);
-            measured.Add(self.Address);
-        }
+        if(using_ && (mainConfig.SquirtSpotSet || mainConfig.MilkSpotSet || fluidPicking != 0) && SelfActor() is { } self) measured.Add(self.Address);
         // (the actor being edited: its spots measured the same, while they're picked or shown)
-        if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) {
-            RecordPre(edited);
-            measured.Add(edited);
-        }
+        if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) measured.Add(edited);
         fluidDeltaActors = measured.Count == 0 ? Array.Empty<nint>() : measured.ToArray();
     }
 
-    private volatile nint[] fluidDeltaActors = Array.Empty<nint>();   // (measured for the liquids' spots - Customize+: the draw step's, with the hands')
+    private volatile nint[] fluidDeltaActors = Array.Empty<nint>();
+
+    /// <summary>(The bone update, last) the liquids' ones as we leave them - after the jiggle, the holes and all that
+    /// move the breasts and the pussy after the liquids are posed: taken before those, Customize+'s measure carried
+    /// them too, and the dots came out off by that. Held by the hands: theirs stands (it's measured with them).</summary>
+    private void FluidRecordPre() {
+        var followed = deltaActors;
+        foreach(var actor in fluidDeltaActors) if(Array.IndexOf(followed, actor) < 0 && ObjectAlive(actor)) RecordPre(actor);
+    }   // (measured for the liquids' spots - Customize+: the draw step's, with the hands')
 
     /// <summary>Where it comes out (world) and which way, by source: the pussy's opening - or a nipple (0 left, 1 right).</summary>
     private unsafe bool FluidSource(FluidRun run, nint who, FluidLook look, int source, out Vector3 at, out Vector3 dir) {

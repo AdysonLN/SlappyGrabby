@@ -1374,6 +1374,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             HoldHeldFacing();
             WatchFingers();
             ApplyPovHead();   // (a test: your head shrunk in first person - last, after everything that poses it)
+            FluidRecordPre();   // (the liquids' spots: Customize+ measured against the body as we leave it)
             }
         } catch(Exception ex) {
             Log.Error(ex, "Slappy & Grabby bone update failed; stopping it.");

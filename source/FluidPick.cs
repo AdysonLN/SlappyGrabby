@@ -50,6 +50,22 @@ public sealed partial class Plugin {
         return float.IsFinite(at.X + normal.X);
     }
 
+    private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> fluidDotScratch = new();
+
+    /// <summary>(The UI) a picked spot's dot: worked out just as the picking did - the skin as it's drawn now - so it's
+    /// where it was clicked.</summary>
+    private bool FluidDotNow(nint actor, Vector3 rest, bool mirror, out Vector3 at) {
+        at = default;
+        var vertex = FluidVertex(actor, rest, out var cloud);
+        if(vertex < 0) return false;
+        if(mirror) vertex = MirroredVertex(cloud, vertex);
+        if(vertex < 0 || vertex >= cloud.Vertices.Count || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        var target = cloud.Vertices[vertex];
+        if(!SkinNow(actor, cloud, fluidDotScratch, target.Kind, keep: v => ReferenceEquals(v, target)) || fluidDotScratch.Count == 0) return false;
+        at = rootAt + Vector3.Transform(fluidDotScratch[0].Model * rootScale, rootTurn);
+        return float.IsFinite(at.X);
+    }
+
     /// <summary>Picking a fluid's spot: your skin under the mouse marked (milk: its mirror too), a click keeps it.</summary>
     private unsafe bool UpdateFluidPick() {
         if(fluidPicking == 0) { fluidPickMouseWas = true; return false; }
@@ -126,10 +142,15 @@ public sealed partial class Plugin {
             draw.AddCircleFilled(screen, 4f * UiScale, 0xFFFFE040, 16);
             draw.AddCircle(screen, 6.5f * UiScale, 0xFFFFFFFF, 20, 1.2f);
         }
-        if(set.SquirtSpotSet && FluidSpotNow(who, set.SquirtSpot, false, out var s, out _)) Dot(s);
+        if(set.SquirtSpotSet && FluidDotNow(who, set.SquirtSpot, false, out var s)) {
+            Dot(s);
+            // (where the liquid itself comes out, against the dot - off by much: said, now and then)
+            if(LoggingOn && renderFrame % 120 == 0 && FluidSpotNow(who, set.SquirtSpot, false, out var source, out _))
+                Log.Warning($"[fluids] squirt: the liquid comes out {Vector3.Distance(source, s) * 100:0.0} cm from the dot");
+        }
         if(set.MilkSpotSet) {
-            if(FluidSpotNow(who, set.MilkSpot, false, out var l, out _)) Dot(l);
-            if(FluidSpotNow(who, set.MilkSpot, true, out var r, out _)) Dot(r);
+            if(FluidDotNow(who, set.MilkSpot, false, out var l)) Dot(l);
+            if(FluidDotNow(who, set.MilkSpot, true, out var r)) Dot(r);
         }
     }
 }
