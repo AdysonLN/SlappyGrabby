@@ -872,7 +872,14 @@ public sealed partial class Plugin {
         foreach(var (from, on, which, hole) in list) {
             if(from == 0 || on == 0 || DpsHand(which)) continue;   // (a hand: held and stroked - HandDps.cs)
             // (a mouth on her pussy: no shaft to bend into it - Oral.cs; its ease starts from nothing if it turns to a bob)
-            if(which == 2 && OralOnPussy(from, on)) { dpsWeight.Remove(from); continue; }
+            if(which == 2 && OralOnPussy(from, on)) {
+                // (its ease keyed by the one licked: theirs into someone else at the same time - a shaft in a mouth while
+                // they're rimmed - keeps its own; taken away every frame, that shaft never got into the mouth)
+                var shaftElsewhere = false;
+                foreach(var (f, o, w, _) in list) if(f == from && (o != on || w != which) && !DpsHand(w) && !(w == 2 && OralOnPussy(f, o))) { shaftElsewhere = true; break; }
+                if(!shaftElsewhere) dpsWeight.Remove(from);
+                continue;
+            }
             // (one shaft between several pairs of breasts: bent into the first one's - the first to start)
             if(which == DpsTits && ((titsLead.TryGetValue(from, out var lead) && lead != on) || !titsBent.Add(from))) continue;
             try { DpsBend(from, on, which, hole); }
