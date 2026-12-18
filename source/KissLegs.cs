@@ -468,7 +468,10 @@ public sealed partial class Plugin {
 
         // the hips: where this way of standing / kneeling has them
         var hipsTo = stance.To.Kneel ? SideKneeling(b, stance.To.KneeZ, stance.To.Sit, stance.To.Spread) : SideStanding(b, stance.To.Drop, stance.To.Lean, stance.To.Step, out _);
-        var haraTo = forward * (hipsTo.X * unit) + Vector3.UnitY * (hipsTo.Y * unit);
+        // (down on the knees: the feet off the floor - a heels plugin's lift for the shoes taken back off, the knees on the
+        // floor, not as high off it as the heels had them)
+        var heelsDrop = stance.To.Kneel ? HeelsLiftModel(actor) : 0f;
+        var haraTo = forward * (hipsTo.X * unit) + Vector3.UnitY * (hipsTo.Y * unit - heelsDrop);
         stance.HaraShown += (haraTo - stance.HaraShown) * glide;
         // (...and where they're going: taken as it is till a lick's reach for her has begun - a lick started on legs a kiss
         // left down plans for the hips' whole way too; then glided to as they are: a new way of kneeling worked out
@@ -491,7 +494,7 @@ public sealed partial class Plugin {
                 // feet a little in behind them)
                 var apart = legs.Spread > 0f ? MathF.CopySign(legs.Spread * unit, aside) : aside * (1f + 0.5f * Math.Clamp(legs.Sit / (68f * MathF.PI / 180f), 0f, 1f));
                 var inward = legs.Spread > 0f ? 0.2f * apart / unit : 0f;
-                kneeAt = left * apart + forward * (legs.KneeZ * unit) + Vector3.UnitY * (KissKneeUp * unit);
+                kneeAt = left * apart + forward * (legs.KneeZ * unit) + Vector3.UnitY * (KissKneeUp * unit - heelsDrop);
                 var flat = MathF.Sqrt(MathF.Max(b.Shin * b.Shin - (KissKneeUp - KissAnkleUp) * (KissKneeUp - KissAnkleUp) - inward * inward, 0f)) * unit;
                 ankleAt = kneeAt - forward * flat - left * (inward * unit) + Vector3.UnitY * ((KissAnkleUp - KissKneeUp) * unit);
                 footAt = SafeNormal(-forward * 0.11f - Vector3.UnitY * 0.03f, -forward);

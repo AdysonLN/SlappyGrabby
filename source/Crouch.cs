@@ -57,6 +57,22 @@ public sealed partial class Plugin {
         if(!held && crouchLevel > 0f && kissMoves.TryGetValue(self.Address, out var move) && move.Moved > 0 && move.Moved >= renderFrame - 2) crouchLevel = 0f;
     }
 
+    // (a heels plugin's lift taken off a body on its knees - only as much as shoes lift one: more is someone put up on
+    // something on purpose (SimpleHeels' own offset onto a bed, a ledge) - left as it is)
+    private const float HeelsDropMost = 0.2f;
+
+    /// <summary>How high a body's drawn above where it stands, in its own (model) size - a heels plugin's lift for its shoes;
+    /// none while you're lined up for a DPS or swimming (that's what's moved you), none past HeelsDropMost.</summary>
+    private unsafe float HeelsLiftModel(nint actor) {
+        if(actor == 0 || !Root(actor, out _, out _, out var scale)) return 0f;
+        var obj = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor;
+        if(obj->DrawObject == null) return 0f;
+        if(SelfActor() is { } me && me.Address == actor && (SelfSwim() != 0 || lineUp != null || linedUpFor != null)) return 0f;
+        var lift = obj->DrawObject->Object.Position.Y - obj->Position.Y;
+        if(!float.IsFinite(lift) || lift <= 0.002f || lift > HeelsDropMost) return 0f;
+        return lift / MathF.Max(scale.Y, 0.05f);
+    }
+
     /// <summary>Sat down - on the ground or a chair (the game's sitting): their legs stay as they are - nothing crouches or
     /// kneels for a kiss or a grab; the back and the head still turn to it.</summary>
     internal static unsafe bool Seated(nint actor) =>
