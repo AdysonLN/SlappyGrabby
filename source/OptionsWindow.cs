@@ -800,6 +800,9 @@ public sealed partial class Plugin {
         /// <summary>The Penis dropdown: whether you shoot taking it - and the tip's opening, where the shots come from.</summary>
         private bool PenisSettings(Settings config) {
             var changed = false;
+            changed |= ImGui.Checkbox(plugin.EditingAnActor ? "It has a penis##ihavepenis" : "I have a penis##ihavepenis", ref config.IHavePenis);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Always counted as having one, even if it isn't found on the body.\nOff: found on the body as usual.");
+            changed |= plugin.ResetIcon("IHavePenis");
             changed |= ImGui.Checkbox("Dynamic penis##penisrests", ref config.PenisRests);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Goes soft when left alone, hard when touched.");
             changed |= plugin.ResetIcon("PenisRests");

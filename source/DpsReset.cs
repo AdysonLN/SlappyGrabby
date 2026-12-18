@@ -122,7 +122,7 @@ public sealed partial class Plugin {
         [10] = new[] { "KnotOn", "KnotAtCm", "KnotGiveCm" },
         [14] = new[] { "ClimaxUi", "HeartScale", "HeartOpacity" },
         [12] = new[] { "CumColor", "CumDroplets", "CumSplats", "CumThickness", "CumRopeThickMin", "CumRopeThickMax", "CumAmount", "CumDistanceMin", "CumDistanceMax", "CumSpread", "CumEyeClose" },
-        [13] = new[] { "PenisPhysicsOn", "PenisRests", "PenisSoftens", "PenisPermaSoft", "PenisSoftAfterCums", "PenisStaysHard", "PenisSwingUp", "PenisSwingDown", "PenisSwingSides",
+        [13] = new[] { "IHavePenis", "PenisPhysicsOn", "PenisRests", "PenisSoftens", "PenisPermaSoft", "PenisSoftAfterCums", "PenisStaysHard", "PenisSwingUp", "PenisSwingDown", "PenisSwingSides",
             "PenisSoftOut", "PenisSoftUp", "BallPhysics", "BallsShrink", "BallDroop", "BallDroopMost", "BallLower", "CumShowTip", "PenisTip", "PenisTipSet", "PenisTipSetF",
             "DripTipAlong", "DripTipUp", "DripTipSide", "CumTipAlong", "CumTipUp", "CumTipSide", "CumTipPitch", "CumTipYaw",
             "CumTipAlongF", "CumTipUpF", "CumTipSideF", "CumTipPitchF", "CumTipYawF" },
