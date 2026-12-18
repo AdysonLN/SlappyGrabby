@@ -523,6 +523,26 @@ public sealed partial class Plugin {
             kneeZ = squatHip.X + thighNow * MathF.Sin(sitNow);
         }
         var hipsTo = stance.To.Kneel ? SideKneeling(b, kneeZ, sitNow, stance.To.Spread) : SideStanding(b, stance.To.Drop, stance.To.Lean, stance.To.Step, out _, stance.To.Straight);
+        // (yours, got down by a kiss, a mouth's DPS, a grab - not by hand: how far down that is on the crouch key's own
+        // wheel - as low as this, squatting, or sat back as far on the knees: the wheel takes it on from there, not from
+        // standing - Crouch.cs)
+        if(kissLegsManual == null && SelfActor() is { } wheelMe && wheelMe.Address == actor) {
+            float asLevel;
+            if(!stance.To.Kneel) asLevel = MathF.Max(stance.To.Drop, 0f) / CrouchSquatDrop * CrouchSquat;
+            else {
+                var thighHere = SideThigh(b, stance.To.Spread);
+                var lower = b.Hip.Y - (KissKneeUp + thighHere * MathF.Cos(sitNow));
+                asLevel = lower / CrouchSquatDrop * CrouchSquat;
+                if(asLevel > CrouchSquat) {
+                    var squatHipAt = SideStanding(b, CrouchSquatDrop, 0f, 0f, out _, true) + (b.Hip - b.Hara);
+                    var from = MathF.Acos(Math.Clamp((squatHipAt.Y - KissKneeUp) / MathF.Max(thighHere, 0.05f), -1f, 1f));
+                    var most = CrouchKneelSitMost * MathF.PI / 180f;
+                    asLevel = CrouchSquat + Math.Clamp((sitNow - from) / MathF.Max(most - from, 0.01f), 0f, 1f) * (CrouchSat - CrouchSquat);
+                }
+            }
+            selfLegsLevel = float.IsFinite(asLevel) ? Math.Clamp(asLevel, 0f, CrouchSat) * SmoothStep(stance.W) : 0f;
+            selfLegsLevelFrame = renderFrame;
+        }
         var haraTo = forward * (hipsTo.X * unit) + Vector3.UnitY * (hipsTo.Y * unit - heelsDrop);
         stance.HaraShown += (haraTo - stance.HaraShown) * glide;
         // (...and where they're going: taken as it is till a lick's reach for her has begun - a lick started on legs a kiss

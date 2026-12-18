@@ -59,6 +59,9 @@ public sealed partial class Plugin {
             if(!ActorLed(controlled.Address)) controlled.Crouch = Math.Clamp(controlled.Crouch - notches * CrouchStep, 0f, CrouchMost);
             return;
         }
+        // (down already - a kiss, a mouth's DPS, a grab got you there: the wheel goes on from as low as that)
+        if(held && notches != 0f && crouchLevel <= 0.001f && selfLegsLevelFrame >= renderFrame - 2 && selfLegsLevel > 0.02f)
+            crouchLevel = MathF.Round(selfLegsLevel / CrouchStep) * CrouchStep;
         if(held && notches != 0f) crouchLevel = Math.Clamp(crouchLevel - notches * CrouchStep, 0f, CrouchMost);   // (down: down - moving or not)
         // (walked off: up, and standing once they stop - the key still held: kept down, moving or not)
         if(!held && crouchLevel > 0f && kissMoves.TryGetValue(self.Address, out var move) && move.Moved > 0 && move.Moved >= renderFrame - 2) crouchLevel = 0f;
@@ -81,6 +84,9 @@ public sealed partial class Plugin {
     }
 
     private double crouchLoggedAt;
+    // (how far down your legs are when it isn't the crouch key that has them, as a level of its wheel - KissLegs.cs)
+    private volatile float selfLegsLevel;
+    private volatile int selfLegsLevelFrame = -10;
 
     /// <summary>(Debug logging on) your left leg crouched: where the game had the ankle and the toes, where the legs wanted
     /// the knee and the ankle, where they ended up - and, last frame, where they were left against where they were drawn
