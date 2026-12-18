@@ -146,6 +146,8 @@ public sealed partial class Plugin {
         public int GrabTitsClimaxSeen = -1;
         public bool GrabTitsClimaxNew;
         public int SquirtStarts = -1, MilkStarts = -1;       // (their squirting / milk started - counted: a new one, shown - FluidSync.cs)
+        public volatile int MilkByHand;                       // (their milk coming by hand now: which nipples - FluidSync.cs)
+        public volatile (string To, int Sides)[] MilkHands = Array.Empty<(string, int)>();   // (whose breasts their hands milk - MilkKey.cs)
         public bool MilkDripping, PussyDripping;             // (dripping on and on, as they say)
         public FluidLook? Fluids;                            // (their liquids' spots, thickness, aim, power)
         public (int Hole, System.Numerics.Vector3 At, float Width)[] Puddles = Array.Empty<(int, System.Numerics.Vector3, float)>();   // (their drip puddles as they lie)

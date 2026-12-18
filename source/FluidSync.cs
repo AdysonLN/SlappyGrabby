@@ -30,7 +30,10 @@ public sealed partial class Plugin {
         text.Append(c.SquirtSpotSet ? 1 : 0).Append(',').Append(F2(c.SquirtSpot.X)).Append(',').Append(F2(c.SquirtSpot.Y)).Append(',').Append(F2(c.SquirtSpot.Z)).Append(',');
         text.Append(c.MilkSpotSet ? 1 : 0).Append(',').Append(F2(c.MilkSpot.X)).Append(',').Append(F2(c.MilkSpot.Y)).Append(',').Append(F2(c.MilkSpot.Z)).Append(',');
         text.Append(F2(c.SquirtThickness)).Append(',').Append(F2(c.MilkThickness)).Append(',').Append(F2(c.SquirtAim)).Append(',').Append(F2(c.SquirtAimSide)).Append(',');
-        text.Append(F2(c.MilkAim)).Append(',').Append(F2(c.MilkAimSide)).Append(',').Append(F2(c.SquirtPower)).Append(',').Append(F2(c.MilkPower)).Append(']');
+        text.Append(F2(c.MilkAim)).Append(',').Append(F2(c.MilkAimSide)).Append(',').Append(F2(c.SquirtPower)).Append(',').Append(F2(c.MilkPower));
+        // (milked by hand right now: which nipples - 0: not)
+        var nowAt = clock.Elapsed.TotalSeconds;
+        text.Append(',').Append(nowAt < milkRun.HandUntil && nowAt >= milkRun.FullUntil ? milkRun.Sides & 3 : 0).Append(']');
         return text.ToString() + puddleState;
     }
 
@@ -46,6 +49,7 @@ public sealed partial class Plugin {
             remote.SquirtStarts = squirts;
             remote.MilkStarts = milks;
             remote.MilkDripping = At(2) != 0;
+            remote.MilkByHand = lq.GetArrayLength() >= 21 ? (int)At(20) & 3 : 0;
             remote.PussyDripping = At(3) != 0;
             Vector3 Spot(int i) => new(Math.Clamp(At(i), -3f, 3f), Math.Clamp(At(i + 1), -3f, 3f), Math.Clamp(At(i + 2), -3f, 3f));
             remote.Fluids = new FluidLook {
@@ -55,7 +59,7 @@ public sealed partial class Plugin {
                 MilkAim = Math.Clamp(At(16), -60f, 60f), MilkSide = Math.Clamp(At(17), -60f, 60f),
                 SquirtPower = Math.Clamp(At(18), 0.3f, 2.5f), MilkPower = Math.Clamp(At(19), 0.3f, 2.5f),
             };
-        } else if(remote.SquirtStarts < 0) { remote.SquirtStarts = 0; remote.MilkStarts = 0; }
+        } else { remote.MilkByHand = 0; if(remote.SquirtStarts < 0) { remote.SquirtStarts = 0; remote.MilkStarts = 0; } }
         // (their puddles: where, how wide - as they lie)
         if(d.TryGetProperty("pd", out var pd) && pd.ValueKind == JsonValueKind.Array) {
             var list = new List<(int Hole, Vector3 At, float Width)>();
@@ -90,6 +94,8 @@ public sealed partial class Plugin {
             RunStart(start.Milk ? runs.Milk : runs.Squirt);
         }
         foreach(var remote in remotes.Values) {
+            // (theirs milked by hand - their own plugin says so: shown as it goes)
+            if(remote.Owner != 0 && remote.MilkByHand != 0 && ObjectAlive(remote.Owner) && !DrawnLalafell(remote.Owner)) MilkByHand(OtherFluidsOf(remote.Owner).Milk, remote.MilkByHand);
             if(remote.Owner == 0 || !(remote.MilkDripping || remote.PussyDripping) && !otherFluids.ContainsKey(remote.Owner)) continue;
             var runs = OtherFluidsOf(remote.Owner);
             runs.Milk.Steady = remote.MilkDripping;

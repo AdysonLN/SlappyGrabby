@@ -1077,6 +1077,7 @@ public sealed partial class Plugin {
                     changed |= KeyRow(19, "Climax", ref config.ClimaxKey, true, false, ref none, "As the climax heart: in a DPS, the climax for everyone in it with you - otherwise you come.  (/slappy dps climax)");
                     changed |= KeyRow(20, "Cum", ref config.CumKey, true, false, ref none, "As the heart's Cum: just you come.  (/slappy cum)");
                     changed |= KeyRow(21, "Aimed cum", ref config.CumAimKey, true, false, ref none, "As the heart's Aimed cum: then click where it goes.  (/slappy cum aim)");
+                    changed |= KeyRow(22, "Milk", ref config.MilkKey, true, false, ref none, "Hold it with a hand on a breast - yours or someone else's: it's squeezed and milk comes out of it, for as long as you hold.\nOnly the breasts held, and only if their owner has milk on (Liquids).");
                 ImGui.EndTable();
             }
             if(Group("Phone", "##keysphone")) {
@@ -1180,6 +1181,7 @@ public sealed partial class Plugin {
             else if(which == 19) config.ClimaxKey = combo;
             else if(which == 20) config.CumKey = combo;
             else if(which == 21) config.CumAimKey = combo;
+            else if(which == 22) config.MilkKey = combo;
             else config.Key = combo;
             plugin.Save();
         }
