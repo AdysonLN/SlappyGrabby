@@ -325,6 +325,7 @@ public sealed class Settings : IPluginConfiguration {
     public float PenisBendMost = 60f;   // degrees: the most a hard shaft bends off a body, base to tip (on your screen)
     public bool PenisCollides = true;    // a shaft in nobody bends off the bodies it meets (yours and everyone's, on your screen)
     public bool HolesFit = true;         // a pussy / butthole opens as wide as what's in it is thick (measured on the skin), not by guess
+    public bool IHavePussy;              // DPS, Pussy: counted as having a pussy (and no penis) whatever's read off the body - IHavePenis turned off with it
     public bool IHavePenis;              // DPS, Penis: counted as having a penis whatever's read off the body (off: read off it, as ever)
     public bool PenisPhysicsOn;          // the shaft moves as the body does (hard a little, soft a lot)
     public float PenisStaysHard = 5f;           // ...after this long (minutes)

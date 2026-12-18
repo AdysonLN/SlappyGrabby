@@ -16,6 +16,7 @@ public sealed partial class Plugin {
     internal int PenisModeOf(nint actor) {
         if(actor == 0) return PenisNone;
         if(actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) is { PenisMode: { } sent }) return sent;   // (theirs: "I have a penis" counted in by them)
+        if(SaysHasPussy(actor)) return PenisNone;   // ("I have a pussy" ticked: no penis - a pussy - whatever's read)
         var read = PenisModeRead(actor);
         // ("I have a penis" ticked - yours, or an actor's: one, whatever's read off the skin - the shaft the body has the
         // bones of (erect if both, or none found); unticked: as read)
@@ -26,6 +27,9 @@ public sealed partial class Plugin {
     // (yours; an actor's own settings - never someone else's taken for yours)
     private bool SaysHasPenis(nint actor) =>
         actor == (SelfActor()?.Address ?? 0) ? mainConfig.IHavePenis : SceneMode && gposeSettings.TryGetValue(actor, out var own) && own.IHavePenis;
+
+    private bool SaysHasPussy(nint actor) =>
+        actor == (SelfActor()?.Address ?? 0) ? mainConfig.IHavePussy : SceneMode && gposeSettings.TryGetValue(actor, out var own) && own.IHavePussy;
 
     private int PenisModeRead(nint actor) {
         if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {

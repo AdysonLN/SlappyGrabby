@@ -117,7 +117,7 @@ public sealed partial class Plugin {
         [16] = new[] { "TitsMove", "TitsMirror", "TitsCrouch", "TitsBob", "TitsDepth" },
         [15] = new[] { "OralLick", "OralLickSpeed", "OralLickLength", "OralTongue", "OralLickVolume", "OralLickGap", "OralRimGap" },
         [6] = new[] { "ButtholeOpens", "ButtholeStrength", "ButtholeGapes", "BellyFills" },
-        [7] = new[] { "PussyOpens", "PussyStrength", "PussyGapes" },
+        [7] = new[] { "IHavePussy", "PussyOpens", "PussyStrength", "PussyGapes" },
         [8] = new[] { "FacesOn", "FaceStrength" },
         [10] = new[] { "KnotOn", "KnotAtCm", "KnotGiveCm" },
         [14] = new[] { "ClimaxUi", "HeartScale", "HeartOpacity" },

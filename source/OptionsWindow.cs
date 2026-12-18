@@ -561,7 +561,7 @@ public sealed partial class Plugin {
             }
             // (the butthole, the pussy: they open round it - each lit while something's in it)
             changed |= HoleHeader(6, "Anus###dpsbutthole", 1, ref config.ButtholeOpens, ref config.ButtholeStrength, ref config.ButtholeGapes, config);
-            changed |= HoleHeader(7, "Pussy###dpspussy", 0, ref config.PussyOpens, ref config.PussyStrength, ref config.PussyGapes, null);
+            changed |= HoleHeader(7, "Pussy###dpspussy", 0, ref config.PussyOpens, ref config.PussyStrength, ref config.PussyGapes, null, config);
             if(DpsSection(8, "Facial expressions###dpsfaces", takingLow || givingLow || plugin.GivingIn(2) || givingHand || titsBusy)) {
                 ImGui.Indent();
                 changed |= plugin.DrawFaces();
@@ -800,7 +800,10 @@ public sealed partial class Plugin {
         /// <summary>The Penis dropdown: whether you shoot taking it - and the tip's opening, where the shots come from.</summary>
         private bool PenisSettings(Settings config) {
             var changed = false;
-            changed |= ImGui.Checkbox(plugin.EditingAnActor ? "It has a penis##ihavepenis" : "I have a penis##ihavepenis", ref config.IHavePenis);
+            if(ImGui.Checkbox(plugin.EditingAnActor ? "It has a penis##ihavepenis" : "I have a penis##ihavepenis", ref config.IHavePenis)) {
+                if(config.IHavePenis) config.IHavePussy = false;   // (the two: one or the other)
+                changed = true;
+            }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Always counted as having one, even if it isn't found on the body.\nOff: found on the body as usual.");
             changed |= plugin.ResetIcon("IHavePenis");
             changed |= ImGui.Checkbox("Dynamic penis##penisrests", ref config.PenisRests);
@@ -941,10 +944,19 @@ public sealed partial class Plugin {
         }
 
         /// <summary>A spot's own dropdown: whether it opens round it, and how much - lit while something's in it.</summary>
-        private bool HoleHeader(int section, string label, int which, ref bool opens, ref float strength, ref bool gapes, Settings? belly) {
+        private bool HoleHeader(int section, string label, int which, ref bool opens, ref float strength, ref bool gapes, Settings? belly, Settings? pussyOf = null) {
             var changed = false;
             if(!DpsSection(section, label, TakingIn(which))) return false;
             ImGui.Indent();
+            // (the pussy's: counted as having one whatever's found on the body - and so no penis: "I have a penis" off)
+            if(pussyOf != null) {
+                if(ImGui.Checkbox(plugin.EditingAnActor ? "It has a pussy##ihavepussy" : "I have a pussy##ihavepussy", ref pussyOf.IHavePussy)) {
+                    if(pussyOf.IHavePussy) pussyOf.IHavePenis = false;
+                    changed = true;
+                }
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Always counted as having one (and no penis), even if it isn't found on the body.\nOff: found on the body as usual.");
+                changed |= plugin.ResetIcon("IHavePussy");
+            }
             changed |= ImGui.Checkbox($"Opens##holeopens{which}", ref opens);
             ImGui.SameLine(130 * Scale);
             ImGui.SetNextItemWidth(160 * Scale);
