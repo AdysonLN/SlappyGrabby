@@ -1336,42 +1336,59 @@ public sealed partial class Plugin : IDalamudPlugin {
             TimelineRecordFrame();
             FaceRecordFrame();
             LegTrace("start");
+            HeadTrace("start");
             LayTestClone();
             LayActors();
+            HeadTrace("lay");
             using(Time("balloon")) ApplyBalloons();   // (first: everything after poses the body where it's drawn)
             using(Time("lineup")) { LineUpRender(); SceneAlignRender(); }
             using(Time("dangle")) ApplyDangle(true);
             using(Time("physics")) StepAndApply();
             LegTrace("physics");
+            HeadTrace("physics");
             CrouchBeforeHands();
+            HeadTrace("crouch-first");
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
             using(Time("soft")) { ApplyPenisSoft(); ApplyCumAimShafts(); }   // (before the hands: a hand on a soft shaft holds it where it hangs)
             using(Time("hands")) ApplyHands();
             LegTrace("hands");
+            HeadTrace("hands");
             using(Time("leash")) ApplyLeashes();
             using(Time("fight")) ApplyFight();
             LegTrace("leash+fight");
+            HeadTrace("leash+fight");
             using(Time("carry")) ApplyCarry();
             HideCarriedWeapons();
             LegTrace("carry");
+            HeadTrace("carry");
             using(Time("kiss")) ApplyKiss();
             using(Time("pet")) ApplyPet();
             LegTrace("kiss");
+            HeadTrace("pet");
             using(Time("dangle")) ApplyDangle(false);
             using(Time("limits")) ApplyJointLimits();
+            HeadTrace("dangle+limits");
             using(Time("finger follow")) ApplyFingerFollow();   // (the bodies are where they'll be: fingering hands back on the hips they're in)
+            HeadTrace("finger-follow");
             using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyDripTest(); ApplyFluidTest(); }   // (in your hands: again - its bones written last, as before)
+            HeadTrace("dps");
             using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); }
+            HeadTrace("jiggle");
             using(Time("faces")) ApplyFaceMoods();
+            HeadTrace("faces");
             using(Time("mouth")) { ApplyMouths(); ApplyHoles(); ApplyClits(); }
+            HeadTrace("mouth");
             using(Time("climax")) { ApplyClimax(); ApplyFlood(); ApplyStringDrip(); ApplyPullOut(); TidyDripPools(); ApplyKeptCum(); ApplyCumEyes(); ApplyReceiverClimax(); CaptureFrame(); }   // (last: the bodies as drawn - jiggle and all - for the shots to land on)
             using(Time("sound demo")) SoundDemoTick();
+            HeadTrace("climax");
             GposeExportFrame();
             WatchSnaps();
             LegTrace("dps");
             HoldFrozenFacing();
             HoldHeldFacing();
+            HeadTrace("facing");
+            HeadWatchEnd(frozenStartsNow, frozenAfterOthersNow);   // (debug logging on: the head shaking while sucking - HeadWatch.cs)
             WatchFingers();
             ApplyPovHead();   // (a test: your head shrunk in first person - last, after everything that poses it)
             FluidRecordPre();   // (the liquids' spots: Customize+ measured against the body as we leave it)

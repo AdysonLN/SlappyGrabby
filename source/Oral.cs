@@ -128,6 +128,11 @@ public sealed partial class Plugin {
         public Vector3 Wanted, Along;
         public float DepthFix, Settled, FixLevel;
         public bool FixSat;
+        // (debug logging on - HeadWatch.cs: this frame's goal found, in reach, leant to; the goal, the shaft's base and the
+        // mouth spot it was worked out from (world); or why it was let be)
+        public bool Found, InReach, Leant;
+        public Vector3 Goal, Base, Entry;
+        public string Note = string.Empty;
     }
     private readonly Dictionary<(nint From, nint On), OralRun> oralRuns = new();
     private readonly List<(nint From, nint On)> oralScratch = new();
@@ -213,7 +218,9 @@ public sealed partial class Plugin {
             var going = run.Frame == renderFrame;
             if(!ObjectAlive(from) || !ObjectAlive(on)) { oralRuns.Remove(key); continue; }
             // (kissing: the kiss has the head; a Lalafell: none of it; one mouth, one at a time - the first)
+            run.Note = string.Empty;
             if(kissWeight.ContainsKey(on) || DrawnLalafell(on) || DrawnLalafell(from) || oralPosedOn.Contains(on)) {
+                run.Note = kissWeight.ContainsKey(on) ? "(let be: kissing)" : oralPosedOn.Contains(on) ? "(let be: the mouth's on another this frame)" : "(let be)";
                 // (let go meanwhile: eased back in after, not snapped back at full - a lick from nothing again, its lean's
                 // reach for her and all: it isn't posed meanwhile anyway)
                 run.Weight = run.Lick ? 0f : MathF.Max(0f, run.Weight - dt / (run.Kneel ? OralLickEase : OralEase));
@@ -253,6 +260,7 @@ public sealed partial class Plugin {
                 }
                 // (eased in while it's going and in reach - out once it's over, or out of reach)
                 var want = going && found && inReach;
+                run.Found = found; run.InReach = inReach; run.Goal = goal; run.Leant = false;
                 if(!run.Lick && going && !(found && inReach)) OralBobLog(oralBobMiss);
                 run.Weight = Math.Clamp(run.Weight + (want ? 1f : -1f) * dt / (run.Lick || run.Kneel ? OralLickEase : OralEase), 0f, 1f);
                 if(run.Weight <= 0f && !going) { oralRuns.Remove(key); continue; }
@@ -276,6 +284,7 @@ public sealed partial class Plugin {
                     kissLickFresh = run.Lick && fresh;
                     leant = KissLean(on, goal, facing, w, Vector2.Zero, 1f, legs);
                 } finally { kissLegsLick = false; kissLegsPaced = false; kissBobStroke = Vector3.Zero; kissLegsAt = null; kissLickNod = Vector3.Zero; kissLickSway = 0f; kissLickFresh = false; }
+                run.Leant = leant;
                 if(!leant) {
                     if(!run.Lick && LoggingOn) OralBobLog($"the lean failed: {kissLeanMiss}");
                     run.Weight = 0f;
@@ -348,6 +357,7 @@ public sealed partial class Plugin {
         // the mouth now: where the shaft goes in, and where a lean puts the lips
         if(!DpsHoleWorld(on, 2, run.MouthHole, out var entry, out var way)) { oralBobMiss = "no mouth spot"; return false; }
         if(!KissMouthWorld(on, out var lips)) { oralBobMiss = "no lips"; return false; }
+        run.Base = baseAt; run.Entry = entry;
         var toEntry = entry - baseAt;
         var far = toEntry.Length();
         if(!float.IsFinite(far)) { oralBobMiss = "the mouth spot not finite"; return false; }

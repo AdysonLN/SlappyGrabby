@@ -460,7 +460,7 @@ public sealed partial class Plugin {
 
     private unsafe void ApplyKiss() {
         var pairs = kissNow;
-        if(pairs.Length == 0 && kissWeight.Count == 0) { ApplyOral(); ApplyCrouch(); ApplyTits(); HandsBowsLeft(); KissStancesHold(); CarryHandsAfterKiss(kissDone); HandsAfterKiss(); KissRecord(); return; }
+        if(pairs.Length == 0 && kissWeight.Count == 0) { KissAfter(); return; }
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         kissSeen.Clear();
         foreach(var k in pairs) {
@@ -510,14 +510,25 @@ public sealed partial class Plugin {
                 PlaySoundOf(pack.Family, pack.Takes, kissSpotWorld, 0.9f);
             }
         }
-        // (the DPS mouth's own leans - bobbing, licking: as a kiss's, all that comes after a kiss goes for them too)
+        HeadTrace("kiss");
+        KissAfter();
+    }
+
+    /// <summary>After the kisses (or none): the DPS mouth's own leans - bobbing, licking: as a kiss's, all that comes after
+    /// a kiss goes for them too.</summary>
+    private void KissAfter() {
         ApplyOral();
+        HeadTrace("oral");
         ApplyCrouch();
+        HeadTrace("crouch");
         ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)
+        HeadTrace("tits");
         HandsBowsLeft();
         KissStancesHold();
+        HeadTrace("legs");
         CarryHandsAfterKiss(kissDone);
         HandsAfterKiss();
+        HeadTrace("hands-after");
         KissRecord();
     }
 
