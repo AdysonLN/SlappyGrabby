@@ -130,6 +130,7 @@ public sealed partial class Plugin {
         public bool FixSat;
         // (debug logging on - HeadWatch.cs: this frame's goal found, in reach, leant to; the goal, the shaft's base and the
         // mouth spot it was worked out from (world); or why it was let be)
+        public float Pace = 1f;       // (a bob: how much faster than set - the climax's sequence building up, eased)
         public float Come;            // (a bob: how far it's gone down to its deepest and held there - the shaft's owner coming in it, 0..1)
         public bool Found, InReach, Leant;
         public Vector3 Goal, Base, Entry;
@@ -152,6 +153,8 @@ public sealed partial class Plugin {
 
     // (the shaft's owner coming in the mouth: down to the bob's deepest in this long (s), back up to bobbing in this long after)
     private const float OralComeDown = 0.4f, OralComeUp = 0.8f;
+    // (how much of the climax's sequence's speeding up a bob takes: half - up to about 1.4 times as fast)
+    private const float OralSeqShare = 0.5f;
 
     /// <summary>Whether a shaft's owner is coming in what it's in right now - yours or anyone's (its throbs going, not shot out).</summary>
     private bool ShaftComingInside(nint owner) {
@@ -242,6 +245,14 @@ public sealed partial class Plugin {
             try {
                 // where it is in it: on by as many a minute as set - the top of each lick (halfway round) passed, heard
                 var speed = run.Lick ? run.Set.LickSpeed : run.Set.BobSpeed;
+                // (a bob in the climax's sequence: a little faster as it builds up to coming - some of the speeding up the
+                // rest of it does - and a little slower resting after)
+                if(!run.Lick) {
+                    var sequenced = seqOralGroup;
+                    var wanted = Array.IndexOf(sequenced, from) >= 0 || Array.IndexOf(sequenced, on) >= 0 ? 1f + (seqOralPace - 1f) * OralSeqShare : 1f;
+                    run.Pace += (wanted - run.Pace) * MathF.Min(1f, dt / 0.3f);
+                    if(float.IsFinite(run.Pace)) speed *= run.Pace; else run.Pace = 1f;
+                }
                 // (a bob: the shaft's owner coming in the mouth - down to as deep as it's set to go, and held there while
                 // it lasts, the bob stopped; back to bobbing after)
                 if(!run.Lick) run.Come = Math.Clamp(run.Come + (ShaftComingInside(from) ? dt / OralComeDown : -dt / OralComeUp), 0f, 1f);
