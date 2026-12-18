@@ -18,9 +18,9 @@ public sealed partial class Plugin {
     private const float CrouchSquat = 1f, CrouchSat = 1.4f, CrouchMost = 2f;
     private const float CrouchStep = 0.05f;    // (a notch of the wheel: 40 of them from standing to right down - 20 squatting)
     private const float CrouchSquatDrop = 0.55f;   // (squatting all the way: the hips this far down, size 1 - a deep squat)
-    // (...on the knees from there: sat back this far already (as low as the deep squat - not up again to kneel upright),
-    // on to sat on the heels)
-    private const float CrouchKneelSitFrom = 50f, CrouchKneelSitMost = 68f;
+    // (...on the knees from there: sat back as far as puts the hips as low as the deep squat had them (worked out on the
+    // body - KissLegs.cs), on to sat on the heels: this far back, degrees)
+    private const float CrouchKneelSitMost = 68f;
     private float crouchLevel;                 // (0: standing - 1: sat right back on the heels)
     private KissLegs? kissLegsManual;          // (the legs asked for next: just these - nothing worked out)
     // (GPose: each actor posed there keeps how far down it was put - the one you've picked is the one the wheel moves)
@@ -105,8 +105,8 @@ public sealed partial class Plugin {
         }
         // (past sat on the heels: folded forward over the knees, little by little - right down, the face by the floor)
         var sat = MathF.Min(level, CrouchSat);
-        var sit = CrouchKneelSitFrom + (sat - CrouchSquat) / (CrouchSat - CrouchSquat) * (CrouchKneelSitMost - CrouchKneelSitFrom);
-        return new KissLegs { Ok = true, Kneel = true, KneeZ = 0.12f, Straight = true, Sit = sit * MathF.PI / 180f, Bow = MathF.Max(level - CrouchSat, 0f) / (CrouchMost - CrouchSat) * CrouchBowMost };
+        var along = (sat - CrouchSquat) / (CrouchSat - CrouchSquat);
+        return new KissLegs { Ok = true, Kneel = true, KneeZ = 0.12f, Straight = true, KneelT = along, Sit = (50f + along * (CrouchKneelSitMost - 50f)) * MathF.PI / 180f, Bow = MathF.Max(level - CrouchSat, 0f) / (CrouchMost - CrouchSat) * CrouchBowMost };
     }
 
     /// <summary>The bone update: everyone who's down by hand - you, your pairs - unless a kiss or a grab has their legs

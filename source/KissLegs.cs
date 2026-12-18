@@ -18,6 +18,7 @@ public sealed partial class Plugin {
         public float Step, Lean, Drop, Sit, KneeZ, Hinge, Miss;   // (lengths: of the body's size 1; Drop below 0: up on tiptoes by that much)
         public float Spread;                                      // (licking: each knee this far out to its side - size 1; 0: as ever)
         public float Bow;                                         // (down by hand, past sat on the heels: folded forward over the knees - radians at the hips)
+        public float KneelT;                                      // (down by hand, on the knees: how far from as low as the squat had them to sat on the heels, 0..1)
         public bool Straight;                                     // (down by hand: the hips straight down over where they stand - squatting, not moved back as a kiss's bent knees have them; on the knees, the knees put forward of them as far as that takes)
         public float Cost;                                        // (how hard it is on the body: the least of the ways tried)
         public Vector2 Spot;                                      // (what it was worked out for)
@@ -468,13 +469,23 @@ public sealed partial class Plugin {
         }
 
         // the hips: where this way of standing / kneeling has them
-        // (down by hand, on the knees: the knees as far forward as keeps the hips over where they stand - not the body
-        // moved back as it goes from squatting onto them)
-        var kneeZ = stance.To.Kneel && stance.To.Straight ? b.Hip.X + SideThigh(b, stance.To.Spread) * MathF.Sin(stance.To.Sit) : stance.To.KneeZ;
-        var hipsTo = stance.To.Kneel ? SideKneeling(b, kneeZ, stance.To.Sit, stance.To.Spread) : SideStanding(b, stance.To.Drop, stance.To.Lean, stance.To.Step, out _, stance.To.Straight);
         // (down on the knees: the feet off the floor - a heels plugin's lift for the shoes taken back off, the knees on the
         // floor, not as high off it as the heels had them)
         var heelsDrop = stance.To.Kneel ? HeelsLiftModel(actor) : 0f;
+        // (down by hand, on the knees: from as low as the deepest squat has the hips - this body's own legs, its heels
+        // taken off - sat back on to the heels; not down a head's height the moment the knees touch)
+        var sitNow = stance.To.Sit;
+        if(stance.To.Kneel && stance.To.Straight) {
+            var thighNow = SideThigh(b, stance.To.Spread);
+            var squatLow = b.Hip.Y - CrouchSquatDrop;
+            var level = (squatLow - KissKneeUp + heelsDrop / unit) / MathF.Max(thighNow, 0.05f);
+            var sitFrom = Math.Clamp(MathF.Acos(Math.Clamp(level, -1f, 1f)), 0f, CrouchKneelSitMost * MathF.PI / 180f);
+            sitNow = sitFrom + (CrouchKneelSitMost * MathF.PI / 180f - sitFrom) * Math.Clamp(stance.To.KneelT, 0f, 1f);
+        }
+        // (down by hand, on the knees: the knees as far forward as keeps the hips over where they stand - not the body
+        // moved back as it goes from squatting onto them)
+        var kneeZ = stance.To.Kneel && stance.To.Straight ? b.Hip.X + SideThigh(b, stance.To.Spread) * MathF.Sin(sitNow) : stance.To.KneeZ;
+        var hipsTo = stance.To.Kneel ? SideKneeling(b, kneeZ, sitNow, stance.To.Spread) : SideStanding(b, stance.To.Drop, stance.To.Lean, stance.To.Step, out _, stance.To.Straight);
         var haraTo = forward * (hipsTo.X * unit) + Vector3.UnitY * (hipsTo.Y * unit - heelsDrop);
         stance.HaraShown += (haraTo - stance.HaraShown) * glide;
         // (...and where they're going: taken as it is till a lick's reach for her has begun - a lick started on legs a kiss
@@ -496,7 +507,7 @@ public sealed partial class Plugin {
             if(legs.Kneel) {
                 // (sat back: the knees a little apart - the other one's feet go between them; licking: spread wide, the
                 // feet a little in behind them)
-                var apart = legs.Spread > 0f ? MathF.CopySign(legs.Spread * unit, aside) : aside * (1f + 0.5f * Math.Clamp(legs.Sit / (68f * MathF.PI / 180f), 0f, 1f));
+                var apart = legs.Spread > 0f ? MathF.CopySign(legs.Spread * unit, aside) : aside * (1f + 0.5f * Math.Clamp(sitNow / (68f * MathF.PI / 180f), 0f, 1f));
                 var inward = legs.Spread > 0f ? 0.2f * apart / unit : 0f;
                 kneeAt = left * apart + forward * (kneeZ * unit) + Vector3.UnitY * (KissKneeUp * unit - heelsDrop);
                 var flat = MathF.Sqrt(MathF.Max(b.Shin * b.Shin - (KissKneeUp - KissAnkleUp) * (KissKneeUp - KissAnkleUp) - inward * inward, 0f)) * unit;
