@@ -249,6 +249,21 @@ public sealed partial class Plugin {
                 if(hips.LengthSquared() > 1e-6f) forward = SafeNormal(Vector3.Transform(Vector3.Normalize(hips), turn), forward);
             }
         }
+        // (milk: the way the chest faces as posed - not the character's way: turned, bent over, a twist of the upper body,
+        // the milk went off the way the character faced instead of the way the breasts do)
+        var chestModel = Vector3.UnitZ;
+        if(run.Type == MilkType && Pose(who, out _) is var chestPose && chestPose != null) {
+            var chestBody = HandBody(who);
+            var chest = BoneIndex(chestBody, chestPose, "j_sebo_c");
+            if(chest >= 0 && Read(chestPose, chest, out _, out var chestTurn)) {
+                var bent = Quaternion.Normalize(chestTurn * Quaternion.Inverse(RestTransform(chestPose, chest).Turn));
+                var facing = Vector3.Transform(Vector3.UnitZ, bent);
+                if(float.IsFinite(facing.X) && facing.LengthSquared() > 0.5f) {
+                    chestModel = Vector3.Normalize(facing);
+                    forward = SafeNormal(Vector3.Transform(chestModel, turn), forward);
+                }
+            }
+        }
         // (a spot picked on the skin: out of it, the skin's way out - squirting bent forward, milk a little down)
         if(run.Type == SquirtType ? look.SquirtSet : look.MilkSet) {
             var rest = run.Type == SquirtType ? look.SquirtSpot : look.MilkSpot;
@@ -273,7 +288,7 @@ public sealed partial class Plugin {
         var tipAt = baseAt;
         var w = Vector3.UnitZ;
         if(Read(pose, BoneIndex(body, pose, $"iv_c_mune_{s}"), out var tip, out _)) { tipAt = tip; w = SafeNormal(tip - baseAt, Vector3.UnitZ); }
-        if(Vector3.Dot(w, Vector3.UnitZ) < 0.2f) w = SafeNormal(w + Vector3.UnitZ, Vector3.UnitZ);
+        if(Vector3.Dot(w, chestModel) < 0.2f) w = SafeNormal(w + chestModel, chestModel);
         var local = tipAt + w * (tipAt != baseAt ? 0.012f : 0.07f);
         at = rootAt + Vector3.Transform(local * scale, turn);
         dir = FluidAim(run, look, SafeNormal(Vector3.Transform(w, turn) + forward, forward));
