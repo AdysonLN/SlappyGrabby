@@ -202,7 +202,8 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, float> dpsWeight = new();
     private readonly Dictionary<nint, float> dpsShaftMetres = new();   // (render: each shaft's length as last bent, m - eased)
     private readonly Dictionary<nint, float> dpsShaftRaw = new();      // (...as measured, not eased - debug logging)
-    private const float DpsShaftEase = 0.5f;   // (s to make up most of a change in it)
+    private readonly Dictionary<nint, int> dpsShaftSeen = new();       // (...the frame it was last measured)
+    private const float DpsShaftEase = 2f;   // (s to make up most of a change in it)
     // setting a spot up
     internal int dpsPicking = -1;
     internal nint dpsPickActor;          // (GPose: whose spot's being clicked...)
@@ -957,13 +958,16 @@ public sealed partial class Plugin {
         var length = along[count - 1] + tip;
         if(length < 0.01f || !float.IsFinite(length)) return;
         // (how long it is, m - for the head bobbing on it: Oral.cs)
-        if(dpsShaftMetres.Count > 64) { dpsShaftMetres.Clear(); dpsShaftRaw.Clear(); }
+        if(dpsShaftMetres.Count > 64) { dpsShaftMetres.Clear(); dpsShaftRaw.Clear(); dpsShaftSeen.Clear(); }
         var metres = length * size;
         dpsShaftRaw[from] = metres;
-        // (eased: the measure moves about a little from frame to frame - the shaft's own bounce, Customize+ - and a head
-        // bobbing on it (Oral.cs) went back and forth with it each frame. A new shaft or a new size: at once)
-        dpsShaftMetres[from] = dpsShaftMetres.TryGetValue(from, out var easedWas) && easedWas > 0.01f && float.IsFinite(easedWas) && MathF.Abs(metres - easedWas) < 0.5f * easedWas
+        // (eased: the measure moves about from frame to frame - with how deep it is, the shaft's own bounce, Customize+ -
+        // and a head bobbing on it (Oral.cs) went back and forth with it each frame. Never jumped to: only a shaft not
+        // measured for a moment starts from what it measures)
+        var recent = dpsShaftSeen.TryGetValue(from, out var seenAt) && seenAt >= renderFrame - 60;
+        dpsShaftMetres[from] = recent && dpsShaftMetres.TryGetValue(from, out var easedWas) && easedWas > 0.01f && float.IsFinite(easedWas)
             ? easedWas + (metres - easedWas) * MathF.Min(1f, Math.Clamp(lastDt, 0f, 0.1f) / DpsShaftEase) : metres;
+        dpsShaftSeen[from] = renderFrame;
         var baseAt = places[0];
         var toEntry = entry - baseAt;
         var far = toEntry.Length();
