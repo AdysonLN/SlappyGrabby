@@ -457,7 +457,8 @@ public sealed partial class Plugin {
             if(upper < 0 || !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wristNow, out _)) continue;
             // (where it is already - or so far off something else is wrong: left)
             var off = Vector3.Distance(wristNow, want);
-            if(!(off > 0.0003f) || off > 0.3f || !float.IsFinite(wantTurn.W)) continue;
+            // (a crouch or a kneel - theirs, or yours to a mouth - can take the hips half a metre or more: still followed)
+            if(!(off > 0.0003f) || off > 1.2f || !float.IsFinite(wantTurn.W)) continue;
             var arm = Subtree(body, pose, upper);
             var before = new hkQsTransformf[arm.Length];
             for(var i = 0; i < arm.Length; i++) { var bone = BoneAt(pose, arm[i], hkaPose.PropagateOrNot.DontPropagate); if(bone != null) before[i] = *bone; }
