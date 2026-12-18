@@ -1172,6 +1172,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     // seconds, not every frame)
     private readonly Dictionary<string, DateTime> stepFailedAt = new();
     private void Step(string name, Action step, Action? failed = null) {
+        var stepStart = System.Diagnostics.Stopwatch.GetTimestamp();
         try { using(Time(name)) step(); }
         catch(Exception ex) {
             if(!stepFailedAt.TryGetValue(name, out var said) || (DateTime.UtcNow - said).TotalSeconds > 5) {
@@ -1180,7 +1181,16 @@ public sealed partial class Plugin : IDalamudPlugin {
             }
             try { failed?.Invoke(); } catch(Exception) { }
         }
+        finally { SlowStep(name, stepStart); }
     }
+
+    /// <summary>Debug logging on: a part of the frame that held the game up (a hitch) named in the log.</summary>
+    private void SlowStep(string name, long start) {
+        if(!LoggingOn) return;
+        var ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        if(ms >= SlowStepMs) Log.Warning($"[hitch] '{name}' took {ms:0} ms");
+    }
+    private const double SlowStepMs = 40;
 
     private DateTime offAt;   // (when the plugin was turned off - default while it's on)
 
@@ -1196,13 +1206,11 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     /// <summary>Whether to measure what Customize+ & co did to this one this frame: not while they're far off or off the
-    /// screen (nothing of theirs is posed by it then); some way off, every other frame (it's eased - it only settles a
-    /// little slower); you, and anyone near: every frame.</summary>
+    /// screen (nothing of theirs is posed by it then); otherwise every frame - measured every other frame, the bones
+    /// "as drawn" were a frame old on the frames between, and a held arm some way off flicked between two poses.</summary>
     private bool DeltaDue(nint actor) {
         if(Client.IsGPosing || actor == (SelfActor()?.Address ?? 0)) return true;
-        if(FarFromCamera(actor, 25f)) return false;
-        if(!FarAway(actor, 8f)) return true;
-        return ((renderFrame + (int)((actor >> 4) & 1)) & 1) == 0;
+        return !FarFromCamera(actor, 25f);
     }
 
     private readonly HashSet<nint> deltaAlive = new();
@@ -1306,8 +1314,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("draw skin dots", DrawSkin);
         }
         // (the game's UI hidden: our windows hidden with it - the grabbing on bodies goes on; open again with the UI)
+        var windowsStart = System.Diagnostics.Stopwatch.GetTimestamp();
         if(!GameGui.GameUiHidden) windows.Draw();
         devWindows.Draw();
+        SlowStep("windows", windowsStart);
         Step("consent notifications", () => CloseConsentToasts());
         try { DrawPhoneScreen(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone screen failed."); PutPhoneAway(); }
         try { DrawPhoneNotice(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone notice failed."); phoneNoticeOpen = false; }
