@@ -82,6 +82,8 @@ public sealed partial class Plugin {
         public int WasStage;           // (kept: where it was - 2 the floor, 4 skin - for the one ahead of it to line up to)
         public nint OnActor;           // (on skin: whose, which of their skin points - and which way it lies, their model space)
         public int OnVertex = -1;
+        public int OnRead;             // (the skin's reading that point is a number in - read again since: put back by OnAnchor)
+        public KeptAnchor OnAnchor;    // (where it landed on the body at rest - CumKeep.cs)
         public int[] OnAround = Array.Empty<int>();   // (the skin points round it - their facing averaged: the skin's lie there, not one point's)
         public Vector3 OnLay;
         public Vector3 At, Speed, Lay;   // (Lay: which way it was going as it landed - a strand's piece lands as a streak)
@@ -130,9 +132,10 @@ public sealed partial class Plugin {
 
     /// <summary>A piece's path this frame against someone's skin: the skin point it hits (the nearest to the path, facing
     /// it, near enough) - its world spot and facing. Only the skin's patches near the path are looked through.</summary>
-    private unsafe bool ShotHitSkin(nint actor, Vector3 from, Vector3 to, float reach, bool self, out int vertex, out Vector3 at, out Vector3 normal) {
-        vertex = -1; at = normal = default;
+    private unsafe bool ShotHitSkin(nint actor, Vector3 from, Vector3 to, float reach, bool self, out int vertex, out Vector3 at, out Vector3 normal, out int read) {
+        vertex = -1; at = normal = default; read = 0;
         if(actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done) return false;
+        read = cloud.Read;   // (the reading the point found is a number in)
         if(cloud.Patches == null) MakePatches(cloud);   // (made the first time anything looks - the mouse did, before)
         if(cloud.Patches is not { } patches) return false;
         var pose = Pose(actor, out _);
@@ -150,17 +153,12 @@ public sealed partial class Plugin {
             return Vector3.Distance(p, a + ab * along);
         }
         var near = reach / size;
-        var genital = cloud.GenitalBone ??= cloud.BoneNames.Select(n => n.StartsWith("iv_ochinko", StringComparison.Ordinal) || n.StartsWith("iv_funyachin", StringComparison.Ordinal) ||
-                                                                       n.StartsWith("iv_kintama", StringComparison.Ordinal) || n.StartsWith("iv_tama", StringComparison.Ordinal)).ToArray();
         var best = float.MaxValue;
         var found = -1;
         Vector3 bestAt = default, bestNormal = default;
         void Look(int index) {
             var v = cloud.Vertices[index];
-            if(v.Kind is ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Hand) return;   // (no one's shaft, nor a hand on it: it never sticks there - it slides off, on by)
-            // (...nor anything hung on a penis's or testicle's bones - a flaccid one, the balls - whatever part it was read as)
-            for(var w = 0; w < v.Bones.Length; w++) if(v.Weights[w] > 0.25f && v.Bones[w] < genital.Length && genital[v.Bones[w]]) return;
-            if(v.Area == TouchArea.Hair || v.Kind is ZoneKind.Ears or ZoneKind.Tail) return;   // (hair, ears, tails: it passes them by - skin only)
+            if(!CumSticksTo(cloud, v)) return;
             if(!SkinPointNow(body, pose, cloud, v, out var p, out var n)) return;
             var d = Apart(p, out _);
             if(d > near || d >= best) return;
@@ -208,12 +206,27 @@ public sealed partial class Plugin {
         return true;
     }
 
+    /// <summary>A skin point cum can stick to: not a shaft, the balls or a hand (it slides off them, on by), nor anything
+    /// hung on a penis's or testicle's bones (a flaccid one, the balls - whatever part it was read as), nor hair, ears or
+    /// a tail (it passes them by - skin only).</summary>
+    private static bool CumSticksTo(SkinCloud cloud, SkinVertex v) {
+        if(v.Kind is ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Hand) return false;
+        var genital = cloud.GenitalBone ??= cloud.BoneNames.Select(n => n.StartsWith("iv_ochinko", StringComparison.Ordinal) || n.StartsWith("iv_funyachin", StringComparison.Ordinal) ||
+                                                                       n.StartsWith("iv_kintama", StringComparison.Ordinal) || n.StartsWith("iv_tama", StringComparison.Ordinal)).ToArray();
+        for(var w = 0; w < v.Bones.Length; w++) if(v.Weights[w] > 0.25f && v.Bones[w] < genital.Length && genital[v.Bones[w]]) return false;
+        return !(v.Area == TouchArea.Hair || v.Kind is ZoneKind.Ears or ZoneKind.Tail);
+    }
+
     /// <summary>The skin points nearest one (at rest, a couple of centimetres round it): for its smoothed facing.</summary>
-    private int[] SkinAround(nint actor, int vertex) {
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return Array.Empty<int>();
+    private int[] SkinAround(nint actor, int vertex) =>
+        skins.TryGetValue(actor, out var cloud) && cloud.Done ? SkinAround(cloud, vertex) : Array.Empty<int>();
+
+    /// <summary>The same, from the skin itself (its grid: the cubes round the point, not every point).</summary>
+    private static int[] SkinAround(SkinCloud cloud, int vertex) {
+        if(vertex < 0 || vertex >= cloud.Vertices.Count) return Array.Empty<int>();
         var centre = cloud.Vertices[vertex].Rest;
         var near = new List<(float D, int I)>();
-        for(var i = 0; i < cloud.Vertices.Count; i++) {
+        foreach(var i in cloud.RestGrid != null ? RestNear(cloud, centre) : Enumerable.Range(0, cloud.Vertices.Count)) {
             if(i == vertex) continue;
             var d = Vector3.DistanceSquared(cloud.Vertices[i].Rest, centre);
             if(d < 0.025f * 0.025f) near.Add((d, i));
@@ -584,12 +597,14 @@ public sealed partial class Plugin {
                     foreach(var target in shotTargets) {
                         var selfShot = target == (p.From != 0 ? p.From : me);
                         if(selfShot && ShooterTip(target, me, out var ownTip, out _) && Vector3.Distance(p.At, ownTip) < 0.035f) continue;   // (just out of the tip: not yet - by distance, not time: pressed against you, it lands at once)
-                        if(ShotHitSkin(target, was, p.At, 0.012f + 0.004f * p.Size, selfShot, out var vertex, out var hitAt, out var hitNormal)) {
+                        if(ShotHitSkin(target, was, p.At, 0.012f + 0.004f * p.Size, selfShot, out var vertex, out var hitAt, out var hitNormal, out var hitRead)) {
                             p.Stage = 4;
                             p.Since = now;
                             p.OnActor = target;
                             CumEyeHit(target, hitAt);
                             p.OnVertex = vertex;
+                            p.OnRead = hitRead;
+                            p.OnAnchor = SkinAnchorOf(target, hitRead, vertex);
                             p.OnAround = SkinAround(target, vertex);
                             p.At = hitAt;
                             // (which way it lies: along the way it was going, flat to the skin - kept in their own space)
@@ -611,6 +626,8 @@ public sealed partial class Plugin {
                     break;
                 }
                 case 4: {
+                    // (the body read again since it landed - a new outfit: put back where it sat, or let go)
+                    if(!SkinPointStill(p.OnActor, ref p.OnRead, ref p.OnVertex, ref p.OnAround, p.OnAnchor)) { p.Stage = 5; p.Since = now - 2; break; }
                     // (on skin: going with it - a while, then fading off; staying: kept, once the one behind it's down too)
                     if(ShotOnSkin(p, out var skinAt, out _, out _)) p.At = skinAt;
                     var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
@@ -622,7 +639,7 @@ public sealed partial class Plugin {
                     break;
                 }
                 case 5:
-                    if(ShotOnSkin(p, out var fadingAt, out _, out _)) p.At = fadingAt;
+                    if(SkinPointStill(p.OnActor, ref p.OnRead, ref p.OnVertex, ref p.OnAround, p.OnAnchor) && ShotOnSkin(p, out var fadingAt, out _, out _)) p.At = fadingAt;
                     if(now - p.Since > 2) { p.Stage = 0; p.Strand = -1; p.Next = -1; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
                     break;
                 case 2: {
@@ -757,7 +774,7 @@ public sealed partial class Plugin {
                     // surface at its edges - so it rests on the skin, not in it)
                     var halfWide = 0.005f * w;
                     var lift = 0.0012f + 0.005f * flat + halfWide * halfWide / (2f * 0.04f);
-                    if((behind is { Stage: 4 or 5 } || behind is { Stage: 6, WasStage: 4 }) && behind.OnActor == p.OnActor && behind.Strand == p.Strand && p.Strand >= 0 &&
+                    if((behind is { Stage: 4 or 5 } || behind is { Stage: 6, WasStage: 4 }) && behind.OnActor == p.OnActor && behind.OnRead == p.OnRead && behind.Strand == p.Strand && p.Strand >= 0 &&
                        ShotOnSkin(behind, out var behindAt, out var behindNormal, out _) && Vector3.Distance(behindAt, skinAt) is > 0.002f and < 0.06f) {
                         // (a line to the one behind: straight across, so lifted at its middle by how much the skin bulges
                         // between the two - from how far apart their facings are)
