@@ -206,6 +206,8 @@ public sealed partial class Plugin {
         if(using_ && (mainConfig.SquirtSpotSet || mainConfig.MilkSpotSet || fluidPicking != 0) && SelfActor() is { } self) measured.Add(self.Address);
         // (the actor being edited: its spots measured the same, while they're picked or shown)
         if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) measured.Add(edited);
+        // (debug logging on, crouched: you measured too - where your legs are drawn, for the crouch's log line)
+        if(LoggingOn && crouchLevel > 0.001f && SelfActor() is { } crouched && !measured.Contains(crouched.Address)) measured.Add(crouched.Address);
         fluidDeltaActors = measured.Count == 0 ? Array.Empty<nint>() : measured.ToArray();
     }
 

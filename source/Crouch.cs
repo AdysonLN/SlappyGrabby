@@ -80,6 +80,28 @@ public sealed partial class Plugin {
         return lift / MathF.Max(scale.Y, 0.05f);
     }
 
+    private double crouchLoggedAt;
+
+    /// <summary>(Debug logging on) your left leg crouched: where the game had the ankle and the toes, where the legs wanted
+    /// the knee and the ankle, where they ended up - and, last frame, where they were left against where they were drawn
+    /// (Customize+ & co after us). Model space, mm.</summary>
+    private unsafe void CrouchLog(nint who, Body body, hkaPose* pose, float level, Vector3 ankleGame, Vector3 toeGame) {
+        int hip = BoneIndex(body, pose, "j_asi_a_l"), knee = BoneIndex(body, pose, "j_asi_b_l"), ankle = BoneIndex(body, pose, "j_asi_d_l"), toe = BoneIndex(body, pose, "j_asi_e_l");
+        if(!Read(pose, hip, out var hipAt, out _) || !Read(pose, knee, out var kneeAt, out _) || !Read(pose, ankle, out var ankleAt, out _) || !Read(pose, toe, out var toeAt, out _)) return;
+        var legs = CrouchLegs(level);
+        var line = new System.Text.StringBuilder(FormattableString.Invariant($"[crouch] level {level:0.00} {(legs.Kneel ? "on the knees" : "squatting")} (drop {legs.Drop:0.000}), heels lift {HeelsLiftModel(who) * 1000f:0} mm"));
+        line.Append(" | left leg: hip ").Append(Mm(hipAt)).Append(" knee ").Append(Mm(kneeAt)).Append(" (wanted ").Append(Mm(kissLegKnee[0])).Append(')')
+            .Append(" ankle ").Append(Mm(ankleAt)).Append(" (wanted ").Append(Mm(kissLegAnkle[0])).Append(", the game's ").Append(Mm(ankleGame)).Append(')')
+            .Append(" toes ").Append(Mm(toeAt)).Append(" (the game's ").Append(Mm(toeGame)).Append(')');
+        var measured = BodyFor(who);
+        if(measured.Pre is { } pre && measured.Post is { } post && ankle < pre.Length && ankle < post.Length && toe < pre.Length && toe < post.Length)
+            line.Append(" | last frame, left by us -> drawn: ankle ").Append(Mm(pre[ankle].Translation)).Append(" -> ").Append(Mm(post[ankle].Translation))
+                .Append(", toes ").Append(Mm(pre[toe].Translation)).Append(" -> ").Append(Mm(post[toe].Translation))
+                .Append(", knee ").Append(Mm(pre[knee].Translation)).Append(" -> ").Append(Mm(post[knee].Translation));
+        else line.Append(" | as drawn: not measured yet");
+        Log.Warning(line.ToString());
+    }
+
     /// <summary>Sat down - on the ground or a chair (the game's sitting): their legs stay as they are - nothing crouches or
     /// kneels for a kiss or a grab; the back and the head still turn to it.</summary>
     internal static unsafe bool Seated(nint actor) =>
@@ -196,9 +218,14 @@ public sealed partial class Plugin {
             }
         kissTouched.Clear();
         ArmsNote(body, pose, count);
+        // (debug logging on: your left leg - as the game had it, as wanted, as left - written down now and then)
+        var crouchLog = LoggingOn && level > 0.001f && SelfActor() is { } meLogging && meLogging.Address == who && clock.Elapsed.TotalSeconds - crouchLoggedAt > 1.0;
+        Vector3 ankleGame = default, toeGame = default;
+        if(crouchLog) { Read(pose, BoneIndex(body, pose, "j_asi_d_l"), out ankleGame, out _); Read(pose, BoneIndex(body, pose, "j_asi_e_l"), out toeGame, out _); }
         kissLegsManual = CrouchLegs(level);
         try { KissLegsApply(who, body, pose, count, unit, KissLipsOf(who, pose, head, RestTransform(pose, head).Turn, unit), default, default, 0f, true, out _); }
         finally { kissLegsManual = null; }
+        if(crouchLog) { crouchLoggedAt = clock.Elapsed.TotalSeconds; CrouchLog(who, body, pose, level, ankleGame, toeGame); }
         ArmsPutBack(body, pose, count, SelfActor() is { } mine && mine.Address == who ? hands : RemoteFor(who)?.Hands);
         if(kissTouched.Count > 0) KissDone(who, body, pose, count);
         return fromStart;
