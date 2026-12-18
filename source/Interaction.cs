@@ -208,10 +208,18 @@ public sealed partial class Plugin {
                 pickedVertex = wristAt;
             }
             if(picked && TouchRefused(pickedActor)) picked = false;   // (their Touch off for you: nothing of theirs to grab)
-            // (the lock of hair's circle: kept over that same one's hair - the skin's pick left; over the face, a breast,
-            // someone else in front...: the skin's)
-            if(picked && hairHovered && pickedActor == targets[hovered].Actor && skins.TryGetValue(pickedActor, out var hairCloud) && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
-               hairCloud.Vertices[pickedVertex].Area == TouchArea.Hair) picked = false;
+            // the hair itself under the mouse: the lock that bit of it hangs from, taken there - anywhere on the hair, not
+            // only near a lock's bones. No lock for it: the lock of hair's circle kept over that same one's hair - the
+            // skin's pick left (over the face, a breast, someone else in front...: the skin's)
+            if(picked && skins.TryGetValue(pickedActor, out var hairCloud) && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
+               hairCloud.Vertices[pickedVertex].Area == TouchArea.Hair) {
+                if(config.ZoneOn(ZoneKind.Hair) && !HairRefused(pickedActor) && HairTarget(pickedActor, pickedVertex, pickCamera, out var hairTarget)) {
+                    targets.RemoveAll(t => t.Actor == pickedActor && t.Zone == HairZone);   // (their circle on the lock nearest the mouse: this one instead)
+                    targets.Add(hairTarget);
+                    hovered = targets.Count - 1;
+                    picked = false;
+                } else if((hairHovered && pickedActor == targets[hovered].Actor) || !config.UseHands) picked = false;   // (hands off: the hair's only picked for its locks)
+            }
             if(picked) {
                 meshVertex = pickedVertex;
                 // middle mouse held: the hand already on that part slides to this spot (the group key: both, mirrored)
@@ -308,7 +316,11 @@ public sealed partial class Plugin {
             // walking over to them: the hand tries again as you go - in reach, it takes hold
             if(press is { Grabbing: true, Approaching: true } walking) {
                 // (where the part is now - it may have moved: its circle as found this frame)
-                foreach(var t in targets) if(t.Actor == walking.Target.Actor && t.Zone == walking.Target.Zone) { walking.Target = t; walking.ActorAtPress = ActorAt(t.Actor); break; }
+                // (a lock of hair: that same lock, at that same spot along it - not whichever lock is nearest the mouse now)
+                if(walking.Target.Lock is { } walkLock && CameraPosition(out var walkCamera) &&
+                   HairTargetOn(walking.Target.Actor, walkLock, walking.Target.Along, walkCamera, out var hairNow)) { walking.Target = hairNow; walking.ActorAtPress = ActorAt(hairNow.Actor); }
+                else foreach(var t in targets)
+                    if(t.Actor == walking.Target.Actor && t.Zone == walking.Target.Zone && t.Lock == walking.Target.Lock) { walking.Target = t; walking.ActorAtPress = ActorAt(t.Actor); break; }
                 // (a little inside your reach - 10% - not at its very edge; got there and still not: as far as it does reach)
                 var factor = walking.ArrivedAt is { } got && (DateTime.UtcNow - got).TotalSeconds > 0.6 ? 1f : 0.9f;
                 if(TryStartHands(walking.Target, walking.Pair, walking.Pair == null ? (walking.Button == ImGuiMouseButton.Right ? 1 : 0) : null, walking.Vertex, factor)) {
@@ -422,6 +434,29 @@ public sealed partial class Plugin {
             pickActors.Add(obj.Address);
             AddTargets(obj.Address, camera, targets);
         }
+    }
+
+    private readonly List<Target> hairAimTargets = new();
+
+    /// <summary>The lock of hair a point of the hair mesh hangs from (HairAtVertex): its circle there, as AddTargets
+    /// makes hair's.</summary>
+    private bool HairTarget(nint actor, int vertex, Vector3 camera, out Target target) {
+        target = default;
+        return HairZone >= 0 && HairAtVertex(actor, vertex, out var key, out var along) && HairTargetOn(actor, key, along, camera, out target);
+    }
+
+    /// <summary>Hair's circle on that lock (by its tip bone), that far along it - as it is now.</summary>
+    private bool HairTargetOn(nint actor, string key, float along, Vector3 camera, out Target target) {
+        target = default;
+        if(HairZone < 0) return false;
+        hairAimTargets.Clear();
+        hairAim = (actor, key, along);
+        try { AddTargets(actor, camera, hairAimTargets); }
+        finally { hairAim = null; }
+        var found = hairAimTargets.FindIndex(t => t.Zone == HairZone);
+        if(found < 0) return false;
+        target = hairAimTargets[found];
+        return true;
     }
 
     private void AddTargets(nint actor, Vector3 camera, List<Target> into, bool everything = false) {

@@ -379,7 +379,13 @@ public sealed partial class Plugin {
                             continue;
                         }
                         // hair: only on the head, as skin to rest a hand on (pubic hair, fur: nothing)
-                        if(hairMesh && (top < 0 || weights[top] < 0.5f || !HeadBone(mesh.Bones[slots[top]]))) continue;
+                        // (on the head: mostly following its bones - one, or a few where a lock's bones meet)
+                        if(hairMesh) {
+                            var onHead = 0f;
+                            for(var k = 0; k < n; k++)
+                                if(weights[k] > 0 && slots[k] < mesh.Bones.Length && HeadBone(mesh.Bones[slots[k]])) onHead += weights[k];
+                            if(top < 0 || onHead < 0.5f) continue;
+                        }
                         // how much this vertex follows each part: its weights on that part's bones
                         ZoneKind? kind = null;
                         var partBone = string.Empty;
@@ -1301,7 +1307,9 @@ public sealed partial class Plugin {
                 // (a kiss: anywhere on the skin - the face, the belly, all of it; a hand: only the parts and the touch zones)
                 if(!pickNoHair) {
                     var touch = config.UseHands && ZoneDef.Touchable(partKind);
-                    if(!touch && (partKind is ZoneKind.Body or ZoneKind.Skin || !config.ZoneOn(partKind))) continue;
+                    // (the hair: its locks taken anywhere on it - hands or not)
+                    var hairLock = pickWhich[i].Area == TouchArea.Hair && config.ZoneOn(ZoneKind.Hair);
+                    if(!touch && !hairLock && (partKind is ZoneKind.Body or ZoneKind.Skin || !config.ZoneOn(partKind))) continue;
                     // (anywhere on the skin a hand can rest - the arms, the face, the hands, all of it; the belly's its own part)
                     if(partKind == ZoneKind.Belly) continue;
                 }
