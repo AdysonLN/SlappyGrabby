@@ -130,6 +130,7 @@ public sealed partial class Plugin {
         public bool FixSat;
         // (debug logging on - HeadWatch.cs: this frame's goal found, in reach, leant to; the goal, the shaft's base and the
         // mouth spot it was worked out from (world); or why it was let be)
+        public float Come;            // (a bob: how far it's gone down to its deepest and held there - the shaft's owner coming in it, 0..1)
         public bool Found, InReach, Leant;
         public Vector3 Goal, Base, Entry;
         public string Note = string.Empty;
@@ -147,6 +148,17 @@ public sealed partial class Plugin {
         if(!LoggingOn || (DateTime.UtcNow - oralBobLogged).TotalSeconds < 1) return;
         oralBobLogged = DateTime.UtcNow;
         Log.Warning($"[oral] bob not leant: {why}");
+    }
+
+    // (the shaft's owner coming in the mouth: down to the bob's deepest in this long (s), back up to bobbing in this long after)
+    private const float OralComeDown = 0.4f, OralComeUp = 0.8f;
+
+    /// <summary>Whether a shaft's owner is coming in what it's in right now - yours or anyone's (its throbs going, not shot out).</summary>
+    private bool ShaftComingInside(nint owner) {
+        if(SelfActor() is { } me && me.Address == owner) return ClimaxOn && cumSource == 0 && climaxInside;
+        var now = clock.Elapsed.TotalSeconds;
+        foreach(var o in otherClimaxes) if(o.Actor == owner && o.Inside && now - o.At < ClimaxLength) return true;
+        return false;
     }
 
     // (a bob starting with the mouth further off the shaft's base than this many of its lengths, and this far above it (m,
@@ -230,8 +242,12 @@ public sealed partial class Plugin {
             try {
                 // where it is in it: on by as many a minute as set - the top of each lick (halfway round) passed, heard
                 var speed = run.Lick ? run.Set.LickSpeed : run.Set.BobSpeed;
+                // (a bob: the shaft's owner coming in the mouth - down to as deep as it's set to go, and held there while
+                // it lasts, the bob stopped; back to bobbing after)
+                if(!run.Lick) run.Come = Math.Clamp(run.Come + (ShaftComingInside(from) ? dt / OralComeDown : -dt / OralComeUp), 0f, 1f);
+                var held = run.Lick ? 0f : SmoothStep(run.Come);
                 var before = run.Phase / (2f * MathF.PI);
-                var after = before + dt * Math.Clamp(speed, 1f, 200f) / 60f;
+                var after = before + dt * Math.Clamp(speed, 1f, 200f) / 60f * (1f - held);
                 var topped = MathF.Floor(after - 0.5f) > MathF.Floor(before - 0.5f);
                 after -= MathF.Floor(after);
                 run.Phase = float.IsFinite(after) ? after * 2f * MathF.PI : 0f;
@@ -388,7 +404,9 @@ public sealed partial class Plugin {
         // (the middle of it: halfway between the two depths - the lean's, and the knees' when knelt for it. As deep as it
         // is now: between the two, eased at each end - the stroke, off that middle)
         var middle = length * 0.5f * (run.Set.BobFrom + run.Set.BobTo);
-        var depth = length * (run.Set.BobFrom + (run.Set.BobTo - run.Set.BobFrom) * (0.5f - 0.5f * MathF.Cos(run.Phase)));
+        var down = 0.5f - 0.5f * MathF.Cos(run.Phase);
+        down += (1f - down) * SmoothStep(run.Come);   // (the shaft's owner coming: all the way down the bob, held)
+        var depth = length * (run.Set.BobFrom + (run.Set.BobTo - run.Set.BobFrom) * down);
         goal = lips + (baseAt + along * (length - middle) - entry);
         stroke = -along * (depth - middle);
         facing = along;

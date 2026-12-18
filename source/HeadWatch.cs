@@ -140,6 +140,7 @@ public sealed partial class Plugin {
             said.Append(FormattableString.Invariant($"{(run.Lick ? run.Rim ? "rim" : "lick" : "bob")} of {NameOf(key.From)}: w {run.Weight:0.00} phase {run.Phase:0.00}"));
             if(run.Frame != renderFrame) said.Append(" (not going)");
             if(run.Kneel) said.Append(" knelt");
+            if(run.Come > 0f) said.Append(FormattableString.Invariant($" coming {run.Come:0.00}"));
             said.Append(FormattableString.Invariant($" found {run.Found} reach {run.InReach} leant {run.Leant}"));
             if(run.Note.Length > 0) said.Append(' ').Append(run.Note);
             said.Append(" goal ").Append(Mm(run.Goal - rootAt));
