@@ -380,7 +380,13 @@ public sealed partial class Plugin {
                             continue;
                         }
                         // hair: only on the head, as skin to rest a hand on (pubic hair, fur: nothing)
-                        if(hairMesh && (top < 0 || weights[top] < 0.5f || !HeadBone(mesh.Bones[slots[top]]))) continue;
+                        // (on the head: mostly following its bones - one, or a few where a lock's bones meet)
+                        if(hairMesh) {
+                            var onHead = 0f;
+                            for(var k = 0; k < n; k++)
+                                if(weights[k] > 0 && slots[k] < mesh.Bones.Length && HeadBone(mesh.Bones[slots[k]])) onHead += weights[k];
+                            if(top < 0 || onHead < 0.5f) continue;
+                        }
                         // how much this vertex follows each part: its weights on that part's bones
                         ZoneKind? kind = null;
                         var partBone = string.Empty;
@@ -1195,6 +1201,7 @@ public sealed partial class Plugin {
     }
 
     private const float PickNearYou = 5f;
+    private const float PickUnderCursor = 9f;   // (px: skin this near the cursor is what's under it - the nearest of it to the camera is picked)
     private static readonly string[] OnScreenBones = { "j_kao", "j_sebo_c", "j_kosi", "j_te_l", "j_te_r", "j_asi_c_l", "j_asi_c_r", "j_asi_d_l", "j_asi_d_r" };
 
     /// <summary>Whether any of their body's main bones (head, chest, hips, hands, knees, feet) is on the screen.</summary>
@@ -1228,6 +1235,8 @@ public sealed partial class Plugin {
             if(!pickDepths.TryGetValue(key, out var was) || depth < was) pickDepths[key] = depth;
         }
         var nearestDepth = float.MaxValue;
+        var under = PickUnderCursor * UiScale;
+        var nearestUnder = float.MaxValue;   // (the nearest to the camera of the skin right under the cursor, found so far)
         // whose skin could be under the mouse, and how near the camera the nearest of it could be - then looked at
         // nearest first: once one's skin is found there, in front of anything the ones behind could have, those aren't
         // looked at at all (the one in front is the one picked - two close together cost one, not two)
@@ -1272,8 +1281,10 @@ public sealed partial class Plugin {
         }
         pickBodies.Sort((a, b) => a.Front.CompareTo(b.Front));
         foreach(var (who, cloud, at, turn, scale, front, state) in pickBodies) {
-            // (all this one could have is behind what's found already - by more than the front layer's depth: not it)
-            if(front > nearestDepth + 0.05f) break;
+            // (all this one could have is behind the skin found right under the cursor already: not it - skin in front a
+            // little way off the cursor doesn't rule out the one under it)
+            if(front > nearestUnder + 0.05f) break;
+            var firstCandidate = pickCandidates.Count;
             pickBodiesSeen++;
             pickPatchesAll += state.Near.Length;
             foreach(var isNear in state.Near) if(isNear) pickPatchesNear++;
@@ -1301,7 +1312,9 @@ public sealed partial class Plugin {
                 // (a kiss: anywhere on the skin - the face, the belly, all of it; a hand: only the parts and the touch zones)
                 if(!pickNoHair) {
                     var touch = config.UseHands && ZoneDef.Touchable(partKind);
-                    if(!touch && (partKind is ZoneKind.Body or ZoneKind.Skin || !config.ZoneOn(partKind))) continue;
+                    // (the hair: its locks taken anywhere on it - hands or not)
+                    var hairLock = pickWhich[i].Area == TouchArea.Hair && config.ZoneOn(ZoneKind.Hair);
+                    if(!touch && !hairLock && (partKind is ZoneKind.Body or ZoneKind.Skin || !config.ZoneOn(partKind))) continue;
                     // (anywhere on the skin a hand can rest - the arms, the face, the hands, all of it; the belly's its own part)
                     if(partKind == ZoneKind.Belly) continue;
                 }
@@ -1311,6 +1324,8 @@ public sealed partial class Plugin {
             }
             // someone else's hands: picked too - grabbed at the wrist (holding hands is the hold hands key's only)
             if(SelfActor() is { } me && who != me.Address) PickHands(who, cloud, at, turn, scale, mouse, camera, wide, ref nearestDepth);
+            for(var c = firstCandidate; c < pickCandidates.Count; c++)
+                if(pickCandidates[c].Distance < under) nearestUnder = MathF.Min(nearestUnder, pickCandidates[c].Depth);
         }
         // (hands: they cover what's behind them too)
         foreach(var c in pickCandidates) if(c.V == null) Cover(c.Screen, c.Depth);
@@ -1325,9 +1340,17 @@ public sealed partial class Plugin {
             return false;
         }
         (nint Who, SkinVertex? V, int HandSide)? pick = null;
-        var bestDistance = float.MaxValue;
+        // right under the cursor: the nearest to the camera of the skin there - what you see at that spot (not the most
+        // forward skin anywhere round it: your own shoulder, an arm in front, a breast's tip a few cm off took the pick)
+        // - but not one the whole body's in front of right by it (the far side, where the near side has no point this close)
+        var bestDepth = float.MaxValue;
         foreach(var (who, v, handSide, depth, distance, screen) in pickCandidates)
-            if(depth <= nearestDepth + 0.035f && distance < bestDistance && !Hidden(screen, depth)) { bestDistance = distance; pick = (who, v, handSide); }
+            if(distance < under && depth < bestDepth && !Hidden(screen, depth, PickThroughBody)) { bestDepth = depth; pick = (who, v, handSide); }
+        // none that close: of the skin near it, the front layer's nearest to the mouse
+        var bestDistance = float.MaxValue;
+        if(pick == null)
+            foreach(var (who, v, handSide, depth, distance, screen) in pickCandidates)
+                if(depth <= nearestDepth + 0.035f && distance < bestDistance && !Hidden(screen, depth)) { bestDistance = distance; pick = (who, v, handSide); }
         // (all of them hidden - something just in front of every one: the nearest to the camera, as before - but not one
         // the whole body's in front of: the breasts from behind aren't under the mouse on the back)
         if(pick == null)

@@ -513,6 +513,7 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, HairSet> hairSets = new();       // (asked from the bone update too)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, string> hairPicked = new();     // whose hair: the lock being pulled
     private static readonly int HairZone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Hair);
+    private (nint Actor, string Key, float Along)? hairAim;   // (the hair mesh under the mouse: the lock and spot HairSpot gives - see HairTarget)
 
     private static bool HairBone(string name) => name.StartsWith("j_kami", StringComparison.Ordinal) || name.StartsWith("j_ex_h", StringComparison.Ordinal);
 
@@ -690,6 +691,59 @@ public sealed partial class Plugin {
         return key;
     }
 
+    /// <summary>The lock a point of the hair mesh hangs from, and how far along it: the lock it's weighted to most (of
+    /// two about as much: the one passing nearer it, as posed now). None weighted to it - hair on the head bone only, the
+    /// crown: none (a hand rests there). With a hand on their hair already, only that lock.</summary>
+    private readonly Dictionary<string, float> hairVertexWeights = new();   // (HairAtVertex's: kept, not made each frame the mouse is on hair)
+    private readonly List<Vector3> hairVertexLine = new();
+    private unsafe bool HairAtVertex(nint actor, int vertex, out string key, out float along) {
+        key = string.Empty; along = 0.6f;
+        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
+        var v = cloud.Vertices[vertex];
+        if(v.Area != TouchArea.Hair) return false;
+        var pose = Pose(actor, out _);
+        if(pose == null || !SkinPointNow(BodyFor(actor), pose, cloud, v, out var spot, out _)) return false;
+        var weighted = hairVertexWeights;
+        weighted.Clear();
+        for(var k = 0; k < v.Bones.Length && k < v.Weights.Length; k++)
+            if(v.Weights[k] > 0 && v.Bones[k] >= 0 && v.Bones[k] < cloud.BoneNames.Count && HairBone(cloud.BoneNames[v.Bones[k]]))
+                weighted[cloud.BoneNames[v.Bones[k]]] = weighted.GetValueOrDefault(cloud.BoneNames[v.Bones[k]]) + v.Weights[k];
+        if(weighted.Count == 0) return false;
+        var only = hairPicked.TryGetValue(actor, out var pickedKey) && HandOnHairBut(actor, null) ? pickedKey : null;
+        const float AboutAsMuch = 0.1f;   // (weight: two locks this close in it - the nearer one)
+        var bestWeight = 0f;
+        var best = float.MaxValue;
+        var line = hairVertexLine;
+        foreach(var chain in HairChains(actor)) {
+            if(only != null && chain.Key != only) continue;
+            var weight = 0f;
+            foreach(var name in chain.Names) weight += weighted.GetValueOrDefault(name);
+            if(weight <= 0.05f || weight < bestWeight - AboutAsMuch) continue;
+            if(!ChainLine((hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
+            var total = 0f;
+            for(var k = 1; k < line.Count; k++) total += Vector3.Distance(line[k - 1], line[k]);
+            if(total < 1e-4f) continue;
+            // (the spot on it nearest the point)
+            float nearest = float.MaxValue, nearAlong = 0.6f, sofar = 0f;
+            for(var k = 1; k < line.Count; k++) {
+                var span = line[k] - line[k - 1];
+                var piece = span.Length();
+                var s = piece > 1e-6f ? Math.Clamp(Vector3.Dot(spot - line[k - 1], span) / (piece * piece), 0f, 1f) : 0f;
+                var distance = Vector3.Distance(spot, line[k - 1] + span * s);
+                if(distance < nearest) { nearest = distance; nearAlong = Math.Clamp((sofar + piece * s) / total, 0.1f, 1f); }
+                sofar += piece;
+            }
+            // (weighted to it clearly more: this one; about as much: the nearer)
+            if(weight > bestWeight + AboutAsMuch || nearest < best) {
+                bestWeight = MathF.Max(bestWeight, weight);
+                best = nearest;
+                key = chain.Key;
+                along = nearAlong;
+            }
+        }
+        return key.Length > 0;
+    }
+
     /// <summary>Hair's circle: the spot on a lock nearest the mouse, if it's within <paramref name="radius"/> (world) of it
     /// on the screen - where locks cross, the one nearer the camera; with a hand on their hair, only that lock. Or, with
     /// <paramref name="held"/>, on the lock being pulled (none: the first), a bit past its middle - where a hand on it is
@@ -701,6 +755,15 @@ public sealed partial class Plugin {
         if(chains.Count == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var picked = hairPicked.TryGetValue(actor, out var pickedKey) ? chains.Find(c => c.Key == pickedKey) : null;
         var line = new List<Vector3>();
+        // (the hair mesh under the mouse told the lock and how far along: that spot of it)
+        if(!held && hairAim is { } aim && aim.Actor == actor) {
+            var aimed = chains.Find(c => c.Key == aim.Key);
+            if(aimed == null || !ChainLine((hkaPose*)aimed.Pose, aimed.Links, ZoneKind.Hair, line) || !AlongLine(line, aim.Along, out at, out dir, out var aimLength)) return false;
+            key = aimed.Key;
+            along = aim.Along;
+            lever = aimLength * along;
+            return true;
+        }
         if(held) {
             var chain = picked ?? chains[0];
             if(!ChainLine((hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line) || !AlongLine(line, along, out at, out dir, out var length)) return false;
