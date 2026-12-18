@@ -363,13 +363,19 @@ public sealed partial class Plugin {
 
     /// <summary>The heart pressed, your hands on someone else's breasts: they come - built up to, the hands quicker; milk
     /// with it if they have it on. A pair: sent (their game brings it on). Yours here (your copy, an NPC): here.</summary>
+    private double grabTitsHeartAt = -100;   // (when the heart was last pressed for the one whose breasts your hands are on)
+    /// <summary>The heart, your hands on someone else's breasts: how far through their climax since you pressed it, s - below 0: not.</summary>
+    private double GrabTitsHeartT { get { var t = clock.Elapsed.TotalSeconds - grabTitsHeartAt; return GrabbingTits && t >= 0 && t < SoloLength ? t : -1; } }
+
     internal bool GrabTitsClimax() {
         var me = SelfActor()?.Address ?? 0;
         var on = grabTitsOf;
         if(on == 0 || on == me || DrawnLalafell(on) || SoloT(on) >= 0) return false;
+        var now = clock.Elapsed.TotalSeconds;
+        if(now - grabTitsHeartAt < SoloLength) return false;   // (theirs still going from the last press - a pair's too)
+        grabTitsHeartAt = now;   // (the heart: beating, its ring running as they build up, the wait after - ClimaxHeart.cs)
         if(RemoteFor(on) != null) { grabTitsClimaxCount++; return true; }
         if(soloRuns.Count > 32) soloRuns.Clear();
-        var now = clock.Elapsed.TotalSeconds;
         soloRuns[on] = new SoloRun { At = now };
         grabTitsComeDue.Add((on, now + SoloBuild));
         return true;
