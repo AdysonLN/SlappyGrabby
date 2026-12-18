@@ -196,9 +196,19 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Standing: where the hips' joint goes (and the knee, for what's in its way).</summary>
+    private const float SquatShinMost = 50f * MathF.PI / 180f;   // (squatting: the shins tipped forward at most this far, radians)
+
     private static Vector2 SideStanding(in KissSide b, float drop, float lean, float step, out Vector2 knee, bool straight = false) {
         var ankle = b.Ankle + new Vector2(step, 0f);
         var hip = ankle + Pitch(lean, b.Hip - b.Ankle) - new Vector2(straight ? 0f : 0.3f * drop, drop);
+        // (squatting straight down, deep: the feet flat - the shins tipped forward no further than an ankle bends; past
+        // that the hips go back as far as it takes. Straight down all the way, the shins ended up flat, the knees by the
+        // floor in front - and the heels pulled up off it with them)
+        if(straight && b.Thigh > 0.05f && b.Shin > 0.05f) {
+            var kneeMost = ankle + b.Shin * new Vector2(MathF.Sin(SquatShinMost), MathF.Cos(SquatShinMost));
+            var dy = hip.Y - kneeMost.Y;
+            if(MathF.Abs(dy) < b.Thigh) hip.X = MathF.Min(hip.X, kneeMost.X - MathF.Sqrt(b.Thigh * b.Thigh - dy * dy));
+        }
         var far = MathF.Min(Vector2.Distance(hip, ankle), b.Thigh + b.Shin - 1e-4f);
         var bend = MathF.Acos(Math.Clamp((b.Thigh * b.Thigh + far * far - b.Shin * b.Shin) / (2 * b.Thigh * far), -1f, 1f));
         knee = hip + b.Thigh * Pitch(-bend, (ankle - hip) / MathF.Max(far, 1e-4f));
@@ -475,16 +485,17 @@ public sealed partial class Plugin {
         // (down by hand, on the knees: from as low as the deepest squat has the hips - this body's own legs, its heels
         // taken off - sat back on to the heels; not down a head's height the moment the knees touch)
         var sitNow = stance.To.Sit;
+        var kneeZ = stance.To.KneeZ;
         if(stance.To.Kneel && stance.To.Straight) {
             var thighNow = SideThigh(b, stance.To.Spread);
-            var squatLow = b.Hip.Y - CrouchSquatDrop;
-            var level = (squatLow - KissKneeUp + heelsDrop / unit) / MathF.Max(thighNow, 0.05f);
+            var squatHip = SideStanding(b, CrouchSquatDrop, 0f, 0f, out _, true) + (b.Hip - b.Hara);   // (the hip's joint, squatting as deep as it goes)
+            var level = (squatHip.Y - KissKneeUp + heelsDrop / unit) / MathF.Max(thighNow, 0.05f);
             var sitFrom = Math.Clamp(MathF.Acos(Math.Clamp(level, -1f, 1f)), 0f, CrouchKneelSitMost * MathF.PI / 180f);
             sitNow = sitFrom + (CrouchKneelSitMost * MathF.PI / 180f - sitFrom) * Math.Clamp(stance.To.KneelT, 0f, 1f);
+            // (...and the knees as far forward as keeps the hips where the squat had them - not the body moved back as it
+            // goes from squatting onto them)
+            kneeZ = squatHip.X + thighNow * MathF.Sin(sitNow);
         }
-        // (down by hand, on the knees: the knees as far forward as keeps the hips over where they stand - not the body
-        // moved back as it goes from squatting onto them)
-        var kneeZ = stance.To.Kneel && stance.To.Straight ? b.Hip.X + SideThigh(b, stance.To.Spread) * MathF.Sin(sitNow) : stance.To.KneeZ;
         var hipsTo = stance.To.Kneel ? SideKneeling(b, kneeZ, sitNow, stance.To.Spread) : SideStanding(b, stance.To.Drop, stance.To.Lean, stance.To.Step, out _, stance.To.Straight);
         var haraTo = forward * (hipsTo.X * unit) + Vector3.UnitY * (hipsTo.Y * unit - heelsDrop);
         stance.HaraShown += (haraTo - stance.HaraShown) * glide;
