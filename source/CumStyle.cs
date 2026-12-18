@@ -7,13 +7,13 @@ namespace GrabbySlappy;
 // your Cum settings for yours, sent along so the others' plugins shoot yours the same; theirs, as they sent them, for
 // theirs (your copy - no plugin of its own - comes as you've set it).
 public sealed partial class Plugin {
-    private sealed record CumStyle(float Thickness, float Amount, float DistanceMin, float DistanceMax, float RopeMin, float RopeMax, bool Droplets, float Spread, System.Numerics.Vector3 Color, float Solid);
+    private sealed record CumStyle(float Thickness, float Amount, float DistanceMin, float DistanceMax, float RopeMin, float RopeMax, bool Droplets, float Spread, System.Numerics.Vector3 Color, float Solid, bool Splats = false);
 
     private CumStyle MyCumStyle() => new(
         Math.Clamp(config.CumThickness, 0.4f, 2f), Math.Clamp(config.CumAmount, 0.25f, 3f),
         Math.Clamp(MathF.Min(config.CumDistanceMin, config.CumDistanceMax), 0.1f, 1.5f), Math.Clamp(MathF.Max(config.CumDistanceMin, config.CumDistanceMax), 0.1f, 1.5f),
         Math.Clamp(MathF.Min(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f), Math.Clamp(MathF.Max(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f),
-        config.CumDroplets, Math.Clamp(config.CumSpread, 0f, 1f), config.CumColor, CumSolid);
+        config.CumDroplets, Math.Clamp(config.CumSpread, 0f, 1f), config.CumColor, CumSolid, config.CumSplats);
 
     // (each look's see-through: as its owner set it - the stand-ins of that look faded so)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, float> cumLookSolid = new();
@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     /// <summary>Whose cum it is - its look (its own colour, its own Penumbra collection): yours, or theirs as they set it.</summary>
     private string CumLookOf(nint from) {
         var style = CumStyleOf(from);
-        var look = LookKey(CumShotType, "silver", style.Color);
+        var look = LookKey(style.Splats ? CumSplatType : CumShotType, "silver", style.Color);
         cumLookSolid[look] = style.Solid;
         return look;
     }
@@ -52,7 +52,7 @@ public sealed partial class Plugin {
     private string CumStyleState() {
         if(!config.DpsOn || SelfLalafell) return string.Empty;
         var s = MyCumStyle();
-        return FormattableString.Invariant($",\"cs\":[{s.Thickness:0.##},{s.Amount:0.##},{s.DistanceMin:0.##},{s.DistanceMax:0.##},{s.RopeMin:0.##},{s.RopeMax:0.##},{(s.Droplets ? 1 : 0)},{s.Spread:0.##},{s.Color.X:0.###},{s.Color.Y:0.###},{s.Color.Z:0.###},{s.Solid:0.##}]");
+        return FormattableString.Invariant($",\"cs\":[{s.Thickness:0.##},{s.Amount:0.##},{s.DistanceMin:0.##},{s.DistanceMax:0.##},{s.RopeMin:0.##},{s.RopeMax:0.##},{(s.Droplets ? 1 : 0)},{s.Spread:0.##},{s.Color.X:0.###},{s.Color.Y:0.###},{s.Color.Z:0.###},{s.Solid:0.##}]") + (s.Splats ? ",\"csp\":1" : string.Empty);
     }
 
     private static void ReceiveCumStyle(RemotePlayer remote, JsonElement d) {
@@ -61,6 +61,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < c.GetArrayLength(); i++) if(!c[i].TryGetSingle(out v[i]) || !float.IsFinite(v[i])) { remote.CumStyle = null; return; }
         remote.CumStyle = new CumStyle(Math.Clamp(v[0], 0.4f, 2.5f), Math.Clamp(v[1], 0.25f, 3f), Math.Clamp(MathF.Min(v[2], v[3]), 0.1f, 1.5f), Math.Clamp(MathF.Max(v[2], v[3]), 0.1f, 1.5f),
             Math.Clamp(MathF.Min(v[4], v[5]), 0.3f, 2f), Math.Clamp(MathF.Max(v[4], v[5]), 0.3f, 2f), v[6] != 0, Math.Clamp(v[7], 0f, 1f),
-            new System.Numerics.Vector3(Math.Clamp(v[8], 0f, 1f), Math.Clamp(v[9], 0f, 1f), Math.Clamp(v[10], 0f, 1f)), Math.Clamp(v[11], 0.05f, 1f));
+            new System.Numerics.Vector3(Math.Clamp(v[8], 0f, 1f), Math.Clamp(v[9], 0f, 1f), Math.Clamp(v[10], 0f, 1f)), Math.Clamp(v[11], 0.05f, 1f),
+            d.TryGetProperty("csp", out var csp) && csp.ValueKind == JsonValueKind.Number && csp.TryGetInt32(out var splats) && splats != 0);
     }
 }

@@ -31,6 +31,8 @@ public sealed partial class Plugin {
         public Matrix4x4[]? LocalDelta;            // the same in each bone's own space (against its parent): Customize+'s
                                                    // own per-bone change, whatever the pose - it carries down the chain
         public nint PreSkeleton;
+        public int LegPostFrame = -10;             // (...and the LegPreFrame that Post was measured for)
+        public int LegPreFrame = -10;              // (the frame Pre was last taken at the very end of the bone update, for the legs - KissLegs.cs)
         public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)
         public int KissPosedFrame = -10;           // (the last frame a kiss - or its crouch, a stance held after it - posed them)
     }
@@ -113,6 +115,7 @@ public sealed partial class Plugin {
     private unsafe void StepAndApply() {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(now - lastStep, 0, 0.05);
+        lastDtReal = (float)Math.Clamp(now - lastStep, 0, 1);   // (as long as the frame really took: not cut short)
         lastStep = now;
         lastDt = dt;
         if(bodies.Count == 0) return;
@@ -122,7 +125,7 @@ public sealed partial class Plugin {
         foreach(var (actor, body) in bodies) {
             var any = false;
             foreach(var spring in body.Springs) if(spring != null) { any = true; break; }
-            if(!alive.Contains(actor) || (!any && Array.IndexOf(deltaActors, actor) < 0)) { (gone ??= new()).Add(actor); continue; }
+            if(!alive.Contains(actor) || (!any && Array.IndexOf(deltaActors, actor) < 0 && Array.IndexOf(fluidDeltaActors, actor) < 0)) { (gone ??= new()).Add(actor); continue; }
             if(!any) continue;   // (kept: Customize+ is measured on it - nothing to move)
             var pose = Pose(actor, out _);
             if(pose == null || pose->ModelInSync == 0) continue;

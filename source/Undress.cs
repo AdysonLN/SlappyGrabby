@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
-using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 
 namespace GrabbySlappy;
@@ -280,7 +279,8 @@ public sealed partial class Plugin {
                 else if(!TakePartOff(remote, NameOf(remote.Owner))) TakeOff(slot, NameOf(remote.Owner));
                 continue;
             }
-            undressAsking ??= (remote.Uid, remote.UndressWanted);
+            if(undressAsking == null || undressAsking.Value.Uid == remote.Uid)
+                undressAsking = (remote.Uid, remote.UndressWanted);
         }
         if(undressAsking is { } asking && (!remotes.TryGetValue(asking.Uid, out var asker) || asker.UndressWanted == 0)) undressAsking = null;
         // (one question at a time: hands, the leash, then this)
@@ -302,22 +302,11 @@ public sealed partial class Plugin {
             undressAsking = null;
             return;
         }
-        var viewport = ImGui.GetMainViewport();
-        ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
-        var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
-                    ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
-        if(!ImGui.Begin("##undressprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
-        ImGui.SameLine(0, 4);
-        ImGui.TextUnformatted(asking.Slot == UndressRedress ? "wants to put your clothes back on (what you wore before they came off)."
-            : PartialFor(remote) is { } part ? $"wants to take off PART OF your {UndressName(part.Slot)} (your mod's options - /slappy redress puts it back)."
-            : $"wants to take off your {UndressName(asking.Slot)} (Glamourer - /slappy redress puts it back).");
-        ImGui.Spacing();
-        var width = 120 * UiScale;
-        var row = width * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
-        var free = ImGui.GetContentRegionAvail().X - row;
-        if(free > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free / 2);
-        if(ImGui.Button("Accept Always", new Vector2(width, 0))) {
+        var message = asking.Slot == UndressRedress ? "wants to put your clothes back on."
+            : PartialFor(remote) is { } part ? $"wants to take off PART OF your {UndressName(part.Slot)}."
+            : $"wants to take off your {UndressName(asking.Slot)}.";
+        var answer = ConsentPrompt("undress", remote, name, message);
+        if(answer == ConsentChoice.Always) {
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == asking.Uid) is { } pair) pair.UndressOk = true;
             else if(AutoPrefMakeForUid(asking.Uid, name) is { } auto) auto.UndressOk = true;
             else undressOnce.Add(asking.Uid);
@@ -325,19 +314,16 @@ public sealed partial class Plugin {
             Log.Warning($"[undress] {name}: accepted always");
             undressAsking = null;
         }
-        ImGui.SameLine();
-        if(ImGui.Button("Accept Once", new Vector2(width, 0))) {
+        if(answer == ConsentChoice.Once) {
             undressOnce.Add(asking.Uid);
             Log.Warning($"[undress] {name}: accepted once");
             undressAsking = null;
         }
-        ImGui.SameLine();
-        if(ImGui.Button("Deny", new Vector2(width, 0))) {
+        if(answer == ConsentChoice.Deny) {
             undressDenied[asking.Uid] = DateTime.UtcNow.AddSeconds(15);
             remote.UndressWanted = 0;
             Log.Warning($"[undress] {name}: denied");
             undressAsking = null;
         }
-        ImGui.End();
     }
 }

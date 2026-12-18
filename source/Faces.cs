@@ -78,10 +78,13 @@ public sealed partial class Plugin {
             foreach(var (from, on, which, _) in dpsNow) {
                 if(!DpsHand(which)) Mood(on, false, which == 2);   // (a hand's owner: no face for it)
                 // (a hand on a pussy: she's the one taking it - whether or not the fingers are in her yet)
-                Mood(from, !(DpsHand(which) && Fingered(from) == true), false);
+                // (...or fingering the butthole, whatever's in front)
+                Mood(from, !(DpsHand(which) && (DpsAnal(from, on, which) || Fingered(from) == true)), false);
             }
         // (strokes this game wasn't told the DPS of - a pair on themselves: their face too; fingered: hers is the taking face)
         if(config.Enabled) foreach(var (from, _, _, finger) in handStrokesNow) Mood(from, !finger, false);
+        // (their breasts played with by Grab Tits: the taking face)
+        if(config.Enabled) foreach(var (_, on) in grabTitsNow) Mood(on, false, false);
         // (the test prop in one of your spots: your face as for a pair's)
         if(config.Enabled && DpsPropWorking() is >= 0 and <= 2 and var propSpot && SelfActor() is { } propOn) Mood(propOn.Address, false, propSpot == 2);
         // (taking it - from anyone - wins over giving it: that's the face)
@@ -188,6 +191,8 @@ public sealed partial class Plugin {
 
     /// <summary>The face as its mood has it: the steady face for how far gone, the reaction, the blink - each blended onto
     /// what the game has it doing, bone by bone; the bones hung on them moved along.</summary>
+    private readonly Dictionary<nint, Vector3[]> faceShapes = new();   // (each face's own moves - Customize+: off the game's plain face)
+
     private unsafe void WearFace(nint actor, FaceMood m, double now) {
         var pose = FacePose(actor);
         if(pose == null || pose->Skeleton == null) return;
@@ -212,11 +217,21 @@ public sealed partial class Plugin {
         }
         var names = FaceBoneIndex(pose);
         var skip = m.Mouth ? (mouthBones ??= MouthBoneSet()) : null;
+        // (the character's own face - Customize+ and the like: its sizes kept as they are; where it moves a bone, learned
+        // while no face is being worn, and kept too - the expressions go on top of that face, not the game's plain one)
+        if(!faceShapes.TryGetValue(actor, out var shape) || shape.Length != count) {
+            if(faceShapes.Count > 64) faceShapes.Clear();
+            faceShapes[actor] = shape = new Vector3[count];
+            for(var i = 0; i < count; i++) shape[i] = local[i].At - V(pose->Skeleton->ReferencePose[i].Translation);
+        } else if(show < 0.01f)
+            for(var i = 0; i < count; i++) shape[i] = Vector3.Lerp(shape[i], local[i].At - V(pose->Skeleton->ReferencePose[i].Translation), 0.05f);
+        var sizes = new Vector3[count];
+        for(var i = 0; i < count; i++) sizes[i] = local[i].Size;
         // (the animation's own expression taken off first - the face at rest, the eyes still looking where they look)
         for(var i = 0; i < count; i++) {
             if(parents[i] < 0 || parents[i] >= i || KeepFaceBone(pose, i)) continue;
             var rest = pose->Skeleton->ReferencePose[i];
-            local[i] = (Vector3.Lerp(local[i].At, V(rest.Translation), show), Quaternion.Slerp(local[i].Turn, Q(rest.Rotation), show), Vector3.Lerp(local[i].Size, V(rest.Scale), show));
+            local[i] = (Vector3.Lerp(local[i].At, V(rest.Translation) + shape[i], show), Quaternion.Slerp(local[i].Turn, Q(rest.Rotation), show), local[i].Size);
         }
         // the steady face: calm to strained, by how far gone
         if(m.Giver) {
@@ -265,7 +280,7 @@ public sealed partial class Plugin {
                 var rest = pose->Skeleton->ReferencePose[i];
                 var restTurn = Q(rest.Rotation);
                 var turn = push == 1f ? d.Turn : Quaternion.Slerp(Quaternion.Identity, d.Turn, push);
-                var wanted = (V(rest.Translation) + d.Move * push, Quaternion.Normalize(restTurn * turn), V(rest.Scale) * (Vector3.One + (d.Size - Vector3.One) * push));
+                var wanted = (V(rest.Translation) + shape[i] + d.Move * push, Quaternion.Normalize(restTurn * turn), sizes[i] * (Vector3.One + (d.Size - Vector3.One) * push));
                 local[i] = (Vector3.Lerp(local[i].At, wanted.Item1, weight), Quaternion.Slerp(local[i].Turn, wanted.Item2, weight), Vector3.Lerp(local[i].Size, wanted.Item3, weight));
             }
         }
@@ -335,6 +350,7 @@ public sealed partial class Plugin {
         if(!config.FacesOn) ImGui.BeginDisabled();
         var percent = Math.Clamp(config.FaceStrength, 0f, 1.5f) * 100f;
         if(ImGui.SliderFloat("##facestrength", ref percent, 0f, 150f, "%.0f%%")) { config.FaceStrength = Math.Clamp(percent / 100f, 0f, 1.5f); changed = true; }
+        changed |= ResetIcon("FacesOn", "FaceStrength");
         if(!config.FacesOn) ImGui.EndDisabled();
         return changed;
     }

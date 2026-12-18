@@ -43,10 +43,11 @@ public sealed partial class Plugin {
         return ParkedOn(actor);
     }
 
-    /// <summary>This pair's hand holds yours - or you're on one of their leashes.</summary>
+    /// <summary>This pair's hand holds yours - or you're on one of their leashes (not in free mode: on it, but nobody's
+    /// led, slowed or placed by it - each stays where they really are; a balloon's always is).</summary>
     private static bool HoldsMyHand(RemotePlayer remote, nint self) {
         if(HoldsMyHandOnly(remote, self)) return true;
-        foreach(var line in remote.LeashLines) if(line.Actor == self) return true;
+        foreach(var line in remote.LeashLines) if(line.Actor == self && (remote.LeashMode != 2 || line.Balloon)) return true;
         return false;
     }
 

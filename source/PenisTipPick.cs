@@ -11,6 +11,7 @@ namespace GrabbySlappy;
 // bone goes: bent, soft, Customize+ and all. Not set: worked out from how far the skin goes past the last bone.
 public sealed partial class Plugin {
     internal bool penisTipPicking;
+    internal nint penisTipFor;   // (0: yours - else the actor's whose settings were shown as it was asked for)
     private bool penisTipMouseWas = true;
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> tipScratch = new();
 
@@ -41,11 +42,14 @@ public sealed partial class Plugin {
         var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
         var pressed = down && !penisTipMouseWas;
         penisTipMouseWas = down;
-        if(SelfActor() is not { } self || KeyDown(VirtualKey.ESCAPE) || Client.IsGPosing || SelfLalafell) { penisTipPicking = false; return false; }
-        var me = self.Address;
+        // (whose: yours - or the actor's whose DPS settings are shown, picked when it was asked for: on its own shaft, into its own settings)
+        Settings? theirs = null;
+        var forActor = penisTipFor != 0 && SceneMode && ObjectAlive(penisTipFor) && gposeSettings.TryGetValue(penisTipFor, out theirs);
+        if(SelfActor() is not { } self || KeyDown(VirtualKey.ESCAPE) || (!forActor && (Client.IsGPosing || SelfLalafell))) { penisTipPicking = false; return false; }
+        var me = forActor ? penisTipFor : self.Address;
         var draw = ImGui.GetForegroundDrawList();
         var mouse = ImGui.GetMousePos();
-        const string hint = "Click the very tip of your penis (Esc: cancel)";
+        var hint = forActor ? "Click the very tip of the actor's penis (Esc: cancel)" : "Click the very tip of your penis (Esc: cancel)";
         draw.AddText(mouse + new Vector2(19, 9), 0xE0000000, hint);
         draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
         if(ImGui.GetIO().WantCaptureMouse) return true;
@@ -85,22 +89,26 @@ public sealed partial class Plugin {
             var b = BoneAt(pose, bone, FFXIVClientStructs.Havok.Animation.Rig.hkaPose.PropagateOrNot.DontPropagate);
             var grow = b != null ? new Vector3(MathF.Max(b->Scale.X, 1e-3f), MathF.Max(b->Scale.Y, 1e-3f), MathF.Max(b->Scale.Z, 1e-3f)) : Vector3.One;
             var local = Vector3.Transform(hit - boneAt, Quaternion.Inverse(boneTurn)) / grow;
-            if(mode == PenisFlaccid) { config.PenisTipF = local; config.PenisTipSetF = true; }
-            else { config.PenisTip = local; config.PenisTipSet = true; }
-            Save();
+            var into = forActor && theirs != null ? theirs : mainConfig;
+            if(mode == PenisFlaccid) { into.PenisTipF = local; into.PenisTipSetF = true; }
+            else { into.PenisTip = local; into.PenisTipSet = true; }
+            if(forActor) RebuildStyle(penisTipFor); else Save();
             penisTipPicking = false;
-            Say("[Slappy & Grabby] your penis tip is set - the drips come out there.");
+            Say(forActor ? "[Slappy & Grabby] the actor's penis tip is set - the drips come out there." : "[Slappy & Grabby] your penis tip is set - the drips come out there.");
         }
         return true;
     }
 
     /// <summary>(The Tip opening dropdown open) your clicked tip shown: a blue dot.</summary>
     private void DrawClickedTip() {
-        if(SelfActor() is not { } self || !PenisTipWorld(self.Address, true, out var tip, out var way, skinTip: true)) return;
+        // (an actor's settings shown: on its shaft, not yours)
+        var whose = EditingAnActor ? gposeEditing : SelfActor()?.Address ?? 0;
+        if(whose == 0 || !PenisTipWorld(whose, true, out var tip, out var way, skinTip: true)) return;
         var outward = SafeNormal(way, -Vector3.UnitY);
-        var up = Root(self.Address, out _, out var turn, out _) ? Vector3.Transform(Vector3.UnitY, turn) : Vector3.UnitY;
+        var up = Root(whose, out _, out var turn, out _) ? Vector3.Transform(Vector3.UnitY, turn) : Vector3.UnitY;
         up = SafeNormal(up - outward * Vector3.Dot(up, outward), Vector3.UnitY);
-        var at = tip + outward * (config.DripTipAlong / 100f) + up * (config.DripTipUp / 100f) + Vector3.Cross(outward, up) * (config.DripTipSide / 100f);
+        var set = EditingSettings;
+        var at = tip + outward * (set.DripTipAlong / 100f) + up * (set.DripTipUp / 100f) + Vector3.Cross(outward, up) * (set.DripTipSide / 100f);
         if(!GameGui.WorldToScreen(at, out var screen)) return;
         var draw = ImGui.GetForegroundDrawList();
         draw.AddCircleFilled(screen, 4f * UiScale, 0xFFFFB040, 16);

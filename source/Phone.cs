@@ -225,6 +225,8 @@ public sealed partial class Plugin {
     private unsafe void UpdatePhone() {
         ApplyFaces();   // (the face poses held - yours and pairs')
         UpdateTestClone();
+        UpdateActors();
+        UpdateSceneAlign();   // (the actors of your own - Actors.cs)
         ForceStandardMovement(followingPair);   // (legacy movement: standard while the phone's out, put back after)
         selfieMouseBlock = phoneUp && phoneCam == 0;   // (Selfie: the right mouse button kept from the game - PhoneMouse.cs)
         // (and a right click there swaps the phone's hand - not over the plugin's own windows, nor with the grab keys

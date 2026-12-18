@@ -16,7 +16,12 @@ public sealed partial class Plugin {
     internal const int LooseArms = 1, LooseLegs = 2, LooseTorso = 8, LooseHips = 16, LoosePenis = 32;   // (4: was the head - left unused, old settings may still have it)
     internal const int LooseHead = 64, LooseHands = 128, LooseFingers = 256, LooseFeet = 512, LooseTail = 1024;
     internal const int LooseAll = LooseArms | LooseLegs | LooseTorso | LooseHips | LoosePenis | LooseHead | LooseHands | LooseFingers | LooseFeet | LooseTail;
-    private const int LooseParts = 11;   // (how many strengths: one per bit, 4's unused)
+    private const int LooseParts = 11;
+    internal const int LooseSided = LooseArms | LooseLegs | LooseHands | LooseFingers | LooseFeet;   // (a left one and a right one)
+
+    /// <summary>The sides left out, as bits beside the parts' (not among them): a left one's 16 up, a right one's 21 up.</summary>
+    private static int DangleSideBits(int noLeft, int noRight) => ((noLeft & LooseSided) << 16) | ((noRight & LooseSided) << 21);
+    private int MySideBits => DangleSideBits(config.DangleNoLeft, config.DangleNoRight);   // (how many strengths: one per bit, 4's unused)
 
     /// <summary>One limp part: the bone, what its end is (two: halfway between), how fast its swinging dies down, how
     /// far off the animation it may get (degrees - a joint's reach, nothing more), and - a back, a head: it stands up off
@@ -252,7 +257,9 @@ public sealed partial class Plugin {
         if((config.DangleParts & LooseAll) == 0 || !config.Enabled) return string.Empty;
         var s = DangleStrengths(config);
         return FormattableString.Invariant($",\"dg\":{config.DangleParts & LooseAll},\"dgs\":[{string.Join(",", Array.ConvertAll(s, v => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)))}]") +
-            (config.DangleStyle > 0 ? $",\"dgy\":{Math.Clamp(config.DangleStyle, 0, LooseStyles.Length - 1)}" : string.Empty);
+            (config.DangleStyle > 0 ? $",\"dgy\":{Math.Clamp(config.DangleStyle, 0, LooseStyles.Length - 1)}" : string.Empty) +
+            ((config.DangleNoLeft & LooseSided) != 0 ? $",\"dgl\":{config.DangleNoLeft & LooseSided}" : string.Empty) +
+            ((config.DangleNoRight & LooseSided) != 0 ? $",\"dgr\":{config.DangleNoRight & LooseSided}" : string.Empty);
     }
 
     /// <summary>How limp each part is (0 to 2), one per bit: arms, legs, (unused), torso, hips, penis, head, hands, fingers, feet, tail.</summary>
@@ -278,6 +285,8 @@ public sealed partial class Plugin {
             }
         }
         remote.DangleStrength = strength;
+        int SideOff(string key) => d.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var bits) ? bits : 0;
+        remote.DangleSides = DangleSideBits(SideOff("dgl"), SideOff("dgr"));
         remote.DangleStyle = d.TryGetProperty("dgy", out var st) && st.ValueKind == JsonValueKind.Number && st.TryGetInt32(out var styleAt) ? Math.Clamp(styleAt, 0, LooseStyles.Length - 1) : 0;
     }
 
@@ -293,17 +302,17 @@ public sealed partial class Plugin {
         // (a balloon: its arms, legs, head hang loose as a ragdoll - not as its own are set)
         foreach(var (floating, b) in balloons)
             if(b.Weight > 0.25f && ObjectAlive(floating)) DangleOne(floating, BalloonLoose & only, BalloonLooseStrength, now, runs, Math.Max(BalloonLooseStyle, 0));
-        if(SelfActor() is { } self && MineFor(self.Address) && !BalloonDangles(self.Address)) DangleOne(self.Address, InPvPMatch ? 0 : config.DangleParts & only, DangleStrengths(config), now, runs, config.DangleStyle);
+        if(SelfActor() is { } self && MineFor(self.Address) && !BalloonDangles(self.Address)) DangleOne(self.Address, InPvPMatch ? 0 : (config.DangleParts & only) | MySideBits, DangleStrengths(config), now, runs, config.DangleStyle);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Dangle & only) != 0 && !BalloonDangles(remote.Owner) && ObjectAlive(remote.Owner)) DangleOne(remote.Owner, remote.Dangle & only, remote.DangleStrength, now, runs, remote.DangleStyle);
-        // (GPose: actors with their own settings - their dangling as they're set)
-        if(Client.IsGPosing && !InPvPMatch)
+            if(remote.Owner != 0 && (remote.Dangle & only) != 0 && !BalloonDangles(remote.Owner) && ObjectAlive(remote.Owner)) DangleOne(remote.Owner, (remote.Dangle & only) | remote.DangleSides, remote.DangleStrength, now, runs, remote.DangleStyle);
+        // (GPose: actors with their own settings - their dangling as they're set; and, out of it, actors of your own)
+        if(SceneMode && !InPvPMatch)
             foreach(var style in gposeStyles.Values)
-                if(style.Owner != 0 && (style.Dangle & only) != 0 && ObjectAlive(style.Owner)) DangleOne(style.Owner, style.Dangle & only, style.DangleStrength, now, runs, style.DangleStyle);
+                if(style.Owner != 0 && (style.Dangle & only) != 0 && ObjectAlive(style.Owner)) DangleOne(style.Owner, (style.Dangle & only) | style.DangleSides, style.DangleStrength, now, runs, style.DangleStyle);
         // (on the NPCs nearby too, as you have it set - and the actors in a cutscene: the nearest few to the camera)
         if(config.DangleNpcs && !InPvPMatch && (config.DangleParts & only) != 0) {
             var cutscene = InCutscene && !Client.IsGPosing;
-            foreach(var (npc, _) in DangleNpcsNear(cutscene)) if(!BalloonDangles(npc)) DangleOne(npc, config.DangleParts & only, DangleStrengths(config), now, runs, config.DangleStyle, cutscene);
+            foreach(var (npc, _) in DangleNpcsNear(cutscene)) if(!BalloonDangles(npc)) DangleOne(npc, (config.DangleParts & only) | MySideBits, DangleStrengths(config), now, runs, config.DangleStyle, cutscene);
         }
         if(runs.Count > 0) {
             List<nint>? gone = null;
@@ -327,7 +336,7 @@ public sealed partial class Plugin {
             var kind = obj.ObjectKind;
             var cutsceneActor = obj.ObjectIndex >= 200;
             if(!cutsceneActor && !IsHumanizedPet(obj.Address) && kind is not (Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc or Dalamud.Game.ClientState.Objects.Enums.ObjectKind.BattleNpc)) continue;
-            if(Client.IsGPosing && cutsceneActor) continue;   // (GPose's own copies: as you've posed them)
+            if((Client.IsGPosing && cutsceneActor) || IsActor(obj.Address)) continue;   // (GPose's own copies: as you've posed them - an actor of your own, the same)
             var far = Vector3.Distance(camera, obj.Position);
             if(far >= CarryLooseWithin && !cutscene) continue;
             var isPair = false;
@@ -354,7 +363,7 @@ public sealed partial class Plugin {
         }
         // (a hand on it - yours or a pair's: it stays just as it hung, still, and the grab moves it from there; let go: it swings on)
         var penisHeld = (mask & LoosePenis) != 0 && PenisZone >= 0 && AnyHandOn(actor, PenisZone) != null;
-        if(mask == 0) { looseRuns.Remove(actor); return; }
+        if((mask & LooseAll) == 0) { looseRuns.Remove(actor); return; }
         // (carried, or carrying: the carry's own swinging has them)
         if(carryPosed.Contains(actor) || carryCarriers.Contains(actor)) { looseRuns.Remove(actor); return; }
         var pose = Pose(actor, out _);
@@ -380,7 +389,12 @@ public sealed partial class Plugin {
         var remote = actor == self ? null : RemoteFor(actor);
         var handBusy = new bool[2];
         for(var side = 0; side < 2; side++) handBusy[side] = actor == self ? hands[side] != null : remote?.Hands[side] != null;
-        bool Skip(in LooseSpec l) => (l.Part & (LooseHands | LooseFingers)) != 0 && handBusy[l.Bone.EndsWith("_r") ? 1 : 0];
+        bool Skip(in LooseSpec l) {
+            var right = l.Bone.EndsWith("_r");
+            // (one side only: the other as the animation has it)
+            if((l.Part & LooseSided) != 0 && (right || l.Bone.EndsWith("_l")) && (mask & (l.Part << (right ? 21 : 16))) != 0) return true;
+            return (l.Part & (LooseHands | LooseFingers)) != 0 && handBusy[right ? 1 : 0];
+        }
 
         // every bone that may move, as the game has it this frame (or put back, if it didn't pose it again since)
         looseTree.Clear();
@@ -580,6 +594,7 @@ public sealed partial class Plugin {
                 }
                 ImGui.EndCombo();
             }
+            changed |= ResetIcon("DangleStyle");
             ImGui.Spacing();
         }
         changed |= Part("Head", LooseHead);
@@ -610,6 +625,28 @@ public sealed partial class Plugin {
             if(ImGui.SliderFloat("##dangles" + label, ref percent, 0f, 200f, "%.0f%%")) {
                 strengths[slot] = Math.Clamp(percent / 100f, 0f, 2f);
                 result = true;
+            }
+            result |= ResetIcon($"DangleStrength[{slot}]");
+            // (two of them: the left, the right, or both)
+            if((bit & LooseSided) != 0) {
+                var noLeft = (config.DangleNoLeft & bit) != 0;
+                var noRight = (config.DangleNoRight & bit) != 0;
+                // (each lit: that side goes loose - both lit: both; one put out: that one stays as it is)
+                var pad = ImGui.GetStyle().FramePadding;
+                ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(0, pad.Y));
+                ImGui.PushStyleVar(ImGuiStyleVar.ButtonTextAlign, new Vector2(0.5f, 0.5f));
+                for(var k = 0; k < 2; k++) {
+                    ImGui.SameLine(0, k == 0 ? 6 * scale : 2 * scale);
+                    var lit = k == 0 ? !noLeft : !noRight;
+                    if(lit) ImGui.PushStyleColor(ImGuiCol.Button, ImGui.GetColorU32(ImGuiCol.ButtonActive));
+                    if(ImGui.Button($"{(k == 0 ? "L" : "R")}##dangleside{label}{k}", new Vector2(ImGui.GetFrameHeight(), 0))) {
+                        if(k == 0) config.DangleNoLeft ^= bit; else config.DangleNoRight ^= bit;
+                        result = true;
+                    }
+                    if(lit) ImGui.PopStyleColor();
+                    if(ImGui.IsItemHovered()) ImGui.SetTooltip($"{(k == 0 ? "Left" : "Right")} {label.ToLowerInvariant()}: {(lit ? "loose" : "left as it is")}");
+                }
+                ImGui.PopStyleVar(2);
             }
             return result;
         }

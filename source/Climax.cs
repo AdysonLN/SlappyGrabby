@@ -17,13 +17,15 @@ namespace GrabbySlappy;
 // own ground, as the chains find it), spreading flat there, then soaking away. On your screen only.
 public sealed partial class Plugin {
     internal const string CumShotType = "cumshot";
-    // (the live shot's stand-ins: each 34 blobs and 6 strands - the one cum model; the second only when the Amount asks
-    // for more than one holds)
+    // (the live shot's stand-ins: each 128 blobs and 24 strands - the one cum model, four meshes of it (a mesh is skinned
+    // to 64 bones at most); the second only if more than one holds is out)
     private static readonly nint[] CumShotSlots = { 8, 9 };
-    private const int ShotPerStandIn = 34;
+    private const int ShotPerStandIn = 128;
+    internal const string CumSplatType = "cumsplat";   // (the other look: gobs with fingers, thrown-off droplets, uneven ropes - the same bones)
     private const int CumShotPieces = ShotPerStandIn * 2;
-    private string CumShotLook => LookKey(CumShotType, "silver", config.CumColor);
-    private static bool CumType(string type) => type == DripType || type == CumShotType || type == CumStrandType;
+    private string CumShotLook => LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
+    private static bool CumType(string type) => type == DripType || type == CumShotType || type == CumSplatType || type == CumStrandType || type == SquirtType || type == MilkType;
+    private static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == SquirtType || type == MilkType;   // (on the cum skeleton: all its bones)
 
     private double climaxAt = -100;
     private const double ClimaxLength = 4.2;
@@ -80,6 +82,8 @@ public sealed partial class Plugin {
         public int WasStage;           // (kept: where it was - 2 the floor, 4 skin - for the one ahead of it to line up to)
         public nint OnActor;           // (on skin: whose, which of their skin points - and which way it lies, their model space)
         public int OnVertex = -1;
+        public int OnRead;             // (the skin's reading that point is a number in - read again since: put back by OnAnchor)
+        public KeptAnchor OnAnchor;    // (where it landed on the body at rest - CumKeep.cs)
         public int[] OnAround = Array.Empty<int>();   // (the skin points round it - their facing averaged: the skin's lie there, not one point's)
         public Vector3 OnLay;
         public Vector3 At, Speed, Lay;   // (Lay: which way it was going as it landed - a strand's piece lands as a streak)
@@ -94,6 +98,9 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         var list = new List<nint> { me };
         if(testClone != 0) list.Add(testClone);
+        foreach(var actor in actorAddresses) list.Add(actor);
+        // (GPose, posing as someone else: yourself there can be landed on too)
+        if(Client.IsGPosing && GposeSelfCopy() is { } yourself && !list.Contains(yourself.Address)) list.Add(yourself.Address);
         foreach(var (from, on, _, _) in dpsNow) {
             if(from != me && on != me) continue;
             if(from != 0 && !list.Contains(from)) list.Add(from);
@@ -111,6 +118,13 @@ public sealed partial class Plugin {
             foreach(var remote in remotes.Values)
                 if(remote.Owner != 0 && !list.Contains(remote.Owner) && Root(remote.Owner, out var theirs, out _, out _) && Vector3.Distance(mine, theirs) <= CumPairsWithin)
                     list.Add(remote.Owner);
+        // (your group - no DPS needed - and whoever a shot's aimed at: you, your copy, a pair)
+        foreach(var grouped in cumGroupActors) if(grouped != 0 && !list.Contains(grouped)) list.Add(grouped);
+        if(!cumAims.IsEmpty)
+            foreach(var aim in cumAims.Values)
+                if(aim.Actor != 0 && !list.Contains(aim.Actor) && ObjectAlive(aim.Actor) && (LocalOne(aim.Actor) || RemoteFor(aim.Actor) != null)) list.Add(aim.Actor);
+        // (never on a Lalafell: nothing lands on one, nothing's aimed at one)
+        list.RemoveAll(a => a != 0 && ObjectAlive(a) && DrawnLalafell(a));
         return list.ToArray();
     }
 
@@ -118,9 +132,10 @@ public sealed partial class Plugin {
 
     /// <summary>A piece's path this frame against someone's skin: the skin point it hits (the nearest to the path, facing
     /// it, near enough) - its world spot and facing. Only the skin's patches near the path are looked through.</summary>
-    private unsafe bool ShotHitSkin(nint actor, Vector3 from, Vector3 to, float reach, bool self, out int vertex, out Vector3 at, out Vector3 normal) {
-        vertex = -1; at = normal = default;
+    private unsafe bool ShotHitSkin(nint actor, Vector3 from, Vector3 to, float reach, bool self, out int vertex, out Vector3 at, out Vector3 normal, out int read) {
+        vertex = -1; at = normal = default; read = 0;
         if(actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done) return false;
+        read = cloud.Read;   // (the reading the point found is a number in)
         if(cloud.Patches == null) MakePatches(cloud);   // (made the first time anything looks - the mouse did, before)
         if(cloud.Patches is not { } patches) return false;
         var pose = Pose(actor, out _);
@@ -138,17 +153,12 @@ public sealed partial class Plugin {
             return Vector3.Distance(p, a + ab * along);
         }
         var near = reach / size;
-        var genital = cloud.GenitalBone ??= cloud.BoneNames.Select(n => n.StartsWith("iv_ochinko", StringComparison.Ordinal) || n.StartsWith("iv_funyachin", StringComparison.Ordinal) ||
-                                                                       n.StartsWith("iv_kintama", StringComparison.Ordinal) || n.StartsWith("iv_tama", StringComparison.Ordinal)).ToArray();
         var best = float.MaxValue;
         var found = -1;
         Vector3 bestAt = default, bestNormal = default;
         void Look(int index) {
             var v = cloud.Vertices[index];
-            if(v.Kind is ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Hand) return;   // (no one's shaft, nor a hand on it: it never sticks there - it slides off, on by)
-            // (...nor anything hung on a penis's or testicle's bones - a flaccid one, the balls - whatever part it was read as)
-            for(var w = 0; w < v.Bones.Length; w++) if(v.Weights[w] > 0.25f && v.Bones[w] < genital.Length && genital[v.Bones[w]]) return;
-            if(v.Area == TouchArea.Hair || v.Kind is ZoneKind.Ears or ZoneKind.Tail) return;   // (hair, ears, tails: it passes them by - skin only)
+            if(!CumSticksTo(cloud, v)) return;
             if(!SkinPointNow(body, pose, cloud, v, out var p, out var n)) return;
             var d = Apart(p, out _);
             if(d > near || d >= best) return;
@@ -196,12 +206,27 @@ public sealed partial class Plugin {
         return true;
     }
 
+    /// <summary>A skin point cum can stick to: not a shaft, the balls or a hand (it slides off them, on by), nor anything
+    /// hung on a penis's or testicle's bones (a flaccid one, the balls - whatever part it was read as), nor hair, ears or
+    /// a tail (it passes them by - skin only).</summary>
+    private static bool CumSticksTo(SkinCloud cloud, SkinVertex v) {
+        if(v.Kind is ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Hand) return false;
+        var genital = cloud.GenitalBone ??= cloud.BoneNames.Select(n => n.StartsWith("iv_ochinko", StringComparison.Ordinal) || n.StartsWith("iv_funyachin", StringComparison.Ordinal) ||
+                                                                       n.StartsWith("iv_kintama", StringComparison.Ordinal) || n.StartsWith("iv_tama", StringComparison.Ordinal)).ToArray();
+        for(var w = 0; w < v.Bones.Length; w++) if(v.Weights[w] > 0.25f && v.Bones[w] < genital.Length && genital[v.Bones[w]]) return false;
+        return !(v.Area == TouchArea.Hair || v.Kind is ZoneKind.Ears or ZoneKind.Tail);
+    }
+
     /// <summary>The skin points nearest one (at rest, a couple of centimetres round it): for its smoothed facing.</summary>
-    private int[] SkinAround(nint actor, int vertex) {
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return Array.Empty<int>();
+    private int[] SkinAround(nint actor, int vertex) =>
+        skins.TryGetValue(actor, out var cloud) && cloud.Done ? SkinAround(cloud, vertex) : Array.Empty<int>();
+
+    /// <summary>The same, from the skin itself (its grid: the cubes round the point, not every point).</summary>
+    private static int[] SkinAround(SkinCloud cloud, int vertex) {
+        if(vertex < 0 || vertex >= cloud.Vertices.Count) return Array.Empty<int>();
         var centre = cloud.Vertices[vertex].Rest;
         var near = new List<(float D, int I)>();
-        for(var i = 0; i < cloud.Vertices.Count; i++) {
+        foreach(var i in cloud.RestGrid != null ? RestNear(cloud, centre) : Enumerable.Range(0, cloud.Vertices.Count)) {
             if(i == vertex) continue;
             var d = Vector3.DistanceSquared(cloud.Vertices[i].Rest, centre);
             if(d < 0.025f * 0.025f) near.Add((d, i));
@@ -298,12 +323,19 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> climaxAsked = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
-    private string ClimaxSyncState() => FloodSyncState() + HoleDripState() + (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
-        (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]");
+    private string ClimaxSyncState() => FloodSyncState() + HoleDripState() + FluidSyncState() + GrabTitsState() + MilkKeyState() + (climaxSyncCount == 0 ? string.Empty : $",\"cx\":{climaxSyncCount}") +
+        (climaxStartCount == 0 || SelfLalafell ? string.Empty : $",\"cl\":[{climaxStartCount},{(climaxStartInside ? 1 : 0)}]") + (SelfLalafell ? string.Empty : CumAimState()) + CumGroupState() + SoloSeqState() + ReceiverState();
 
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         ReceiveFloodSync(remote, d);
         ReceiveHoleDrip(remote, d);
+        ReceiveFluidSync(remote, d);
+        ReceiveGrabTits(remote, d);
+        ReceiveMilkKey(remote, d);
+        ReceiveCumAim(remote, d);
+        ReceiveCumGroup(remote, d);
+        ReceiveSoloSeq(remote, d);
+        ReceiveReceiver(remote, d);   // (after theirs fingering themselves: that one has its own coming in it)
         var count = d.TryGetProperty("cx", out var cx) && cx.TryGetInt32(out var n) ? n : 0;
         if(remote.ClimaxCount >= 0 && count > remote.ClimaxCount) climaxAsked.Enqueue(remote);
         remote.ClimaxCount = count;
@@ -331,7 +363,8 @@ public sealed partial class Plugin {
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
         // (the marker: only while the DPS window's open on the Penis dropdown)
         if(penisSettingsSeen) DrawClickedTip();
-        if(config.CumShowTip && penisSettingsSeen && PenisTipWorld(self.Address, false, out var tip, out var tipDir)) {
+        // (an actor's settings shown: on the actor, as it has it set)
+        if(EditingSettings.CumShowTip && penisSettingsSeen && PenisTipWorld(EditingAnActor ? gposeEditing : self.Address, false, out var tip, out var tipDir)) {
             var draw = ImGui.GetForegroundDrawList();
             if(GameGui.WorldToScreen(tip, out var screen)) {
                 draw.AddCircleFilled(screen, 5f * UiScale, 0xFFB469FF, 16);
@@ -342,6 +375,7 @@ public sealed partial class Plugin {
         // (the skin to land on: read ahead of time - your copy's, and yours while you stroke - so the first shot can stick)
         var stroking = StrokingYourself();
         if(testClone != 0) RequestSkin(testClone);
+        foreach(var actor in actorAddresses) RequestSkin(actor);
         // (yours kept read - looked at twice a second, read again only when what's worn changes: a penis put on or taken
         // off shows at once, not at the next DPS)
         if(config.DpsOn || stroking || ClimaxOn) RequestSkin(self.Address);
@@ -353,7 +387,7 @@ public sealed partial class Plugin {
         // (in a DPS - giving or taking: the heart plays the climax sequence for the pair - and theirs, a pair pressing it)
         UpdateRemoteFloods();   // (a pair's push-out: shown here too)
         while(remoteClimaxes.TryDequeue(out var came))
-            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) OtherClimaxStart(came.Remote.Owner, came.Inside);
+            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) CumAimFor(came.Remote); OtherClimaxStart(came.Remote.Owner, came.Inside); }
         while(climaxAsked.TryDequeue(out var asker))
             if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) {
                 Log.Warning("[climax] someone in the chain pressed the heart - the sequence");
@@ -368,22 +402,29 @@ public sealed partial class Plugin {
             }
         var inDps = DpsSpeedGroup().Count > 0;
         // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
-        var going = stroking || inDps || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
+        // (fingering yourself: the heart too - its climax is your own, built up to)
+        var going = stroking || FingeringYourself() || GrabbingTits || GrabbedTitsNow(SelfActor()?.Address ?? 0) || SoloSeqOn || inDps || CumGroupCount > 0 || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
         // (GPose with any fluid about: the heart out - its Clean up there for all of it)
         var gposeFluid = GposeFluid || GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
-        if(!going && !heartForced && !gposeFluid) return;
+        // (an actor of yours controlled - Actor Controls: the heart out, its own)
+        var controlling = ActorControlOn;
+        // (...out of GPose only: there, posing as another actor doesn't bring it up - the DPS window's heart button does)
+        var bringsUp = controlling && !Client.IsGPosing;
+        if(!going && !heartForced && !gposeFluid && !bringsUp) return;
         // (hidden with the game's own UI; /slappy climax or a heart button: shown even with the Climax UI off)
-        if(!GameGui.GameUiHidden && (config.ClimaxUi || heartForced || gposeFluid)) DrawClimaxHeart(self.Address, inDps, idle: !going);
+        if((!GameGui.GameUiHidden || !config.HeartHideWithUi) && (config.ClimaxUi || heartForced || gposeFluid || bringsUp)) DrawClimaxHeart(self.Address, inDps, idle: !going && !controlling);
     }
 
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>
     internal void ClimaxStart(bool inside = false) {
         if(ClimaxOn || SelfLalafell || !MeHasPenis) return;   // (no penis on: nothing to shoot)
+        FluidsOnClimax(0.3);   // (a pussy too: it squirts with it - milk if ticked)
         Count(ref config.StatCame);
         cumSource = 0;
         climaxInside = inside;
         climaxStartCount++;
         climaxStartInside = inside;
+        if(SelfActor() is { } aimer && !inside) CumAimStarted(aimer.Address);
         if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { holeCameIn.Enqueue(self.Address); MarkGposeFilled(self.Address); } }
         if(!inside) tipDripAt = clock.Elapsed.TotalSeconds + ClimaxLength;   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;
@@ -407,6 +448,7 @@ public sealed partial class Plugin {
     /// <summary>Someone else coming: their throbs and shots shown here, out of their own tip (in a hole: throbs only).</summary>
     internal void OtherClimaxStart(nint actor, bool inside) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;
+        ActorFluidsOnClimax(actor);   // (an actor of yours: its liquids - FluidActors.cs)
         // (coming inside your pussy or anus: it's full - push out)
         if(inside && !Client.IsGPosing && SelfActor() is { } me) {   // (GPose: kept by actor - GposeHeart.cs)
             var filledMe = false;
@@ -466,7 +508,8 @@ public sealed partial class Plugin {
         while(otherClimaxAsked.TryDequeue(out var asked)) {
             // (someone not in a DPS with you: seen only if you're close - and what's left of their last shrinks)
             var me0 = SelfActor()?.Address ?? 0;
-            var withYou = asked.Actor == testClone || DpsSpeedGroup().Contains(asked.Actor);
+            var withYou = LocalOne(asked.Actor) || DpsSpeedGroup().Contains(asked.Actor) || CumGroupHas(asked.Actor) ||
+                (me0 != 0 && cumAims.TryGetValue(asked.Actor, out var atYou) && atYou.Actor == me0);   // (in your group; or aimed at you: you're shown it)
             if(withYou) foreignShooters.Remove(asked.Actor);
             else {
                 if(!Root(me0, out var meAt0, out _, out _) || !Root(asked.Actor, out var themAt0, out _, out _) || Vector3.Distance(meAt0, themAt0) > ForeignSeen) continue;
@@ -517,9 +560,12 @@ public sealed partial class Plugin {
                 // (the strand's pieces almost the same way - a loose drop more scattered)
                 var jitter = Vector3.Normalize(new Vector3((float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f) + new Vector3(1e-4f));
                 var way = SafeNormal(tipDir + due.Aim + jitter * (0.1f + 0.3f * style.Spread) + Vector3.UnitY * 0.12f, tipDir);
+                // (aimed: thrown to land where you clicked - a little scatter left)
+                var speedNow = due.Speed;
+                if(CumAimWay(due.From, me, tip, ref speedNow, out var aimedWay)) way = SafeNormal(aimedWay + (due.Aim + jitter * (0.1f + 0.3f * style.Spread)) * CumAimSpread, aimedWay);
                 piece.Stage = 1;
                 piece.At = tip;
-                piece.Speed = way * due.Speed;
+                piece.Speed = way * speedNow;
                 piece.Size = due.Size * thick * RopeThickness(due.Strand, style) * (0.6f + 0.4f * due.Strength);
                 piece.Stretch = due.Stretch;
                 piece.Floor = floorHere;
@@ -551,12 +597,14 @@ public sealed partial class Plugin {
                     foreach(var target in shotTargets) {
                         var selfShot = target == (p.From != 0 ? p.From : me);
                         if(selfShot && ShooterTip(target, me, out var ownTip, out _) && Vector3.Distance(p.At, ownTip) < 0.035f) continue;   // (just out of the tip: not yet - by distance, not time: pressed against you, it lands at once)
-                        if(ShotHitSkin(target, was, p.At, 0.012f + 0.004f * p.Size, selfShot, out var vertex, out var hitAt, out var hitNormal)) {
+                        if(ShotHitSkin(target, was, p.At, 0.012f + 0.004f * p.Size, selfShot, out var vertex, out var hitAt, out var hitNormal, out var hitRead)) {
                             p.Stage = 4;
                             p.Since = now;
                             p.OnActor = target;
                             CumEyeHit(target, hitAt);
                             p.OnVertex = vertex;
+                            p.OnRead = hitRead;
+                            p.OnAnchor = SkinAnchorOf(target, hitRead, vertex);
                             p.OnAround = SkinAround(target, vertex);
                             p.At = hitAt;
                             // (which way it lies: along the way it was going, flat to the skin - kept in their own space)
@@ -578,6 +626,8 @@ public sealed partial class Plugin {
                     break;
                 }
                 case 4: {
+                    // (the body read again since it landed - a new outfit: put back where it sat, or let go)
+                    if(!SkinPointStill(p.OnActor, ref p.OnRead, ref p.OnVertex, ref p.OnAround, p.OnAnchor)) { p.Stage = 5; p.Since = now - 2; break; }
                     // (on skin: going with it - a while, then fading off; staying: kept, once the one behind it's down too)
                     if(ShotOnSkin(p, out var skinAt, out _, out _)) p.At = skinAt;
                     var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
@@ -589,7 +639,7 @@ public sealed partial class Plugin {
                     break;
                 }
                 case 5:
-                    if(ShotOnSkin(p, out var fadingAt, out _, out _)) p.At = fadingAt;
+                    if(SkinPointStill(p.OnActor, ref p.OnRead, ref p.OnVertex, ref p.OnAround, p.OnAnchor) && ShotOnSkin(p, out var fadingAt, out _, out _)) p.At = fadingAt;
                     if(now - p.Since > 2) { p.Stage = 0; p.Strand = -1; p.Next = -1; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
                     break;
                 case 2: {
@@ -724,7 +774,7 @@ public sealed partial class Plugin {
                     // surface at its edges - so it rests on the skin, not in it)
                     var halfWide = 0.005f * w;
                     var lift = 0.0012f + 0.005f * flat + halfWide * halfWide / (2f * 0.04f);
-                    if((behind is { Stage: 4 or 5 } || behind is { Stage: 6, WasStage: 4 }) && behind.OnActor == p.OnActor && behind.Strand == p.Strand && p.Strand >= 0 &&
+                    if((behind is { Stage: 4 or 5 } || behind is { Stage: 6, WasStage: 4 }) && behind.OnActor == p.OnActor && behind.OnRead == p.OnRead && behind.Strand == p.Strand && p.Strand >= 0 &&
                        ShotOnSkin(behind, out var behindAt, out var behindNormal, out _) && Vector3.Distance(behindAt, skinAt) is > 0.002f and < 0.06f) {
                         // (a line to the one behind: straight across, so lifted at its middle by how much the skin bulges
                         // between the two - from how far apart their facings are)

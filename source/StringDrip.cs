@@ -175,7 +175,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where the falling end lands: a puddle - kept with the rest if it stays.</summary>
-    private void StringPuddle(Vector3 at, float mass) => DripIntoPool(stringSpot + (stringActor != 0 ? 10 : 0), at, 0.45f + 0.5f * mass);   // (into the puddle under whoever's it is)
+    private void StringPuddle(Vector3 at, float mass) => DripIntoPool(stringActor != 0 ? RemotePoolKey(stringActor, stringSpot) : stringSpot, at, 0.45f + 0.5f * mass);   // (into the puddle under whoever's it is)
 
     /// <summary>The string as two tubes end to end (thick at the bead and the opening, thin where it's drawn out), the
     /// falling piece as a third.</summary>

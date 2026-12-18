@@ -190,9 +190,12 @@ public sealed partial class Plugin {
         }
         if(SelfActor() is { } self) Consider(self.Address, hands);
         foreach(var remote in remotes.Values) if(remote.Owner != 0) Consider(remote.Owner, remote.Hands);
+        // (the other actors' hands - GPose's, an actor's of yours: the hand they hold comes to meet theirs too)
+        foreach(var (owner, set) in gposeHands) Consider(owner, set);
         foreach(var ((who, side), (owner, by)) in wanted) {
             // (its own hand busy with something else: it stays with that)
             if(SelfActor() is { } me && who == me.Address && hands[side] != null) continue;
+            if(gposeHands.TryGetValue(who, out var own) && own[side] != null) continue;
             if(!partners.TryGetValue(who, out var set)) partners[who] = set = new HandHold?[2];
             var held = set[side];
             if(held == null || held.Releasing || held.Actor != owner || held.Zone != ZoneDef.HandZone(by.Side)) {

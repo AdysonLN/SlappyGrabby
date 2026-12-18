@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.ImGuiNotification;
+using Dalamud.Interface.ImGuiNotification.EventArgs;
+using Dalamud.IoC;
+using Dalamud.Plugin.Services;
+
+namespace GrabbySlappy;
+
+public sealed partial class Plugin {
+    [PluginService] public static INotificationManager Notifications { get; private set; } = null!;
+
+    private enum ConsentChoice { Pending, Once, Always, Deny }
+
+    private sealed class ConsentToast(RemotePlayer player, string name, string message, bool fight) {
+        private readonly nint actor = player.BoundActor;
+        private readonly IActiveNotification notification = Notifications.AddNotification(new Notification {
+            Title = fight ? "Fight invitation" : "Permission request",
+            MinimizedText = $"{name} {message}",
+            Content = $"{name} {message}",
+            Type = NotificationType.Info,
+            InitialDuration = TimeSpan.MaxValue,
+            ShowIndeterminateIfNoExpiry = false,
+            Minimized = false,
+            UserDismissable = true,
+        });
+
+        public bool Seen;
+        private ConsentChoice choice;
+
+        public bool Matches(RemotePlayer current, string currentName, string question) =>
+            current == player && actor == current.BoundActor && name == currentName && message == question;
+
+        public void Show() => notification.DrawActions += Draw;
+
+        private void Draw(INotificationDrawArgs _) {
+            if(notification.DismissReason != null || choice != ConsentChoice.Pending) return;
+            choice = ConsentButtons(fight, true);
+            if(choice != ConsentChoice.Pending) notification.DismissNow();
+        }
+
+        public ConsentChoice Answer => choice != ConsentChoice.Pending ? choice :
+            notification.DismissReason != null ? ConsentChoice.Deny : ConsentChoice.Pending;
+
+        public void Close() {
+            notification.DrawActions -= Draw;
+            if(notification.DismissReason == null) notification.DismissNow();
+        }
+    }
+
+    private readonly Dictionary<string, ConsentToast> consentToasts = new();
+
+    // Apply a button press only when the original request is still eligible on the next update.
+    private ConsentChoice ConsentPrompt(string id, RemotePlayer remote, string name, string message) {
+        var fight = id == "fight";
+        if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast) {
+            if(!consentToasts.TryGetValue(id, out var toast) || !toast.Matches(remote, name, message)) {
+                toast?.Close();
+                consentToasts[id] = toast = new ConsentToast(remote, name, message, fight);
+                toast.Show();
+            }
+            var answer = toast.Answer;
+            toast.Seen = answer == ConsentChoice.Pending;
+            return answer;
+        }
+
+        var viewport = ImGui.GetMainViewport();
+        ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
+        var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
+                    ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
+        var visible = ImGui.Begin($"##{id}prompt", flags);
+        try {
+            if(!visible) return ConsentChoice.Pending;
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
+            ImGui.SameLine(0, 4);
+            ImGui.TextUnformatted(message);
+            ImGui.Spacing();
+            return ConsentButtons(fight, false);
+        } finally { ImGui.End(); }
+    }
+
+    private void CloseConsentToasts(bool all = false) {
+        foreach(var (id, toast) in consentToasts) {
+            if(!all && config.Enabled && config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast && toast.Seen) {
+                toast.Seen = false;
+                continue;
+            }
+            consentToasts.Remove(id);
+            toast.Close();
+        }
+    }
+
+    private static ConsentChoice ConsentButtons(bool fight, bool toast) {
+        var count = fight ? 2 : 3;
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var available = ImGui.GetContentRegionAvail().X;
+        var width = 120 * UiScale;
+        var stack = false;
+        if(toast) {
+            width = (available - gap * (count - 1)) / count;
+            stack = width < ImGui.CalcTextSize(fight ? "Fight!" : "Always Accept").X + 2 * ImGui.GetStyle().FramePadding.X;
+            if(stack) width = available;
+        } else {
+            var free = available - width * count - gap * (count - 1);
+            if(free > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free / 2);
+        }
+        var size = new Vector2(width, 0);
+        if(fight ? ImGui.Button("Fight!", size) : ColoredButton("Accept Once", new Vector4(0.08f, 0.45f, 0.23f, 1)))
+            return ConsentChoice.Once;
+        if(!stack) ImGui.SameLine();
+        if(!fight) {
+            if(ColoredButton("Always Accept", new Vector4(1f, 0.82f, 0.18f, 1), true)) return ConsentChoice.Always;
+            if(!stack) ImGui.SameLine();
+        }
+        return ColoredButton(fight ? "No" : "Deny", new Vector4(0.69f, 0.15f, 0.18f, 1))
+            ? ConsentChoice.Deny : ConsentChoice.Pending;
+
+        bool ColoredButton(string label, Vector4 color, bool darkText = false) {
+            if(darkText) ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.1f, 0.08f, 0.02f, 1));
+            ImGui.PushStyleColor(ImGuiCol.Button, color);
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Vector4.Lerp(color, Vector4.One, 0.14f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonActive, color * new Vector4(0.8f, 0.8f, 0.8f, 1));
+            try { return ImGui.Button(label, size); }
+            finally { ImGui.PopStyleColor(darkText ? 4 : 3); }
+        }
+    }
+}

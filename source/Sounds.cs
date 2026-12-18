@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // UI thread.
 public sealed partial class Plugin {
     private readonly Dictionary<string, float[]> soundClips = new();
-    private readonly ConcurrentQueue<(string Name, Vector3? At, float Volume, float Offset, bool Fx, bool Voice)> soundQueue = new();
+    private readonly ConcurrentQueue<(string Name, Vector3? At, float Volume, float Offset, bool Fx, bool Voice, float? Far)> soundQueue = new();
     private IWavePlayer? soundOut;
     private volatile bool soundOutStopped;     // (the device changed or went away: opened again on the next sound)
     private string soundDeviceId = string.Empty;          // (the device our sounds go to now - none: the plain output)
@@ -59,9 +59,9 @@ public sealed partial class Plugin {
     /// <paramref name="offset"/> seconds into it.
     /// <paramref name="voice"/>: as loud as the game's voices are set (the moans) - anything else, its sound effects.
     /// <paramref name="dps"/>: a DPS sound whatever its name says (the licks: kisses' wet ones).</summary>
-    private void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false, bool dps = false) {
+    private void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false, bool dps = false, float? far = null) {
         if(soundBroken || !(dps ? config.SoundDps : SoundKindOn(name))) return;
-        soundQueue.Enqueue((name, at, volume, offset, fx, voice));
+        soundQueue.Enqueue((name, at, volume, offset, fx, voice, far));
     }
 
     /// <summary>Its kind turned on (Settings, Sound): by the sound's name - slaps, the leash's chains / clips / plugs,
@@ -104,15 +104,25 @@ public sealed partial class Plugin {
         SoundDeviceWatch();
         UpdateSoundHush();
         while(soundQueue.TryDequeue(out var s)) {
-            try { StartSound(s.Name, s.At, s.Volume, s.Offset, s.Fx, s.Voice); }
+            try { StartSound(s.Name, s.At, s.Volume, s.Offset, s.Fx, s.Voice, s.Far); }
+            catch(Exception ex) { soundBroken = true; Log.Error(ex, "Sound playback failed - sounds are off till the plugin's reloaded."); }
+        }
+        while(demoQueue.TryDequeue(out var d)) {
+            if(soundBroken || soundHush.Se) continue;
+            try { StartClip(d.Clip, d.At, d.Volume, 0f, d.Fx, false, d.Far); }
             catch(Exception ex) { soundBroken = true; Log.Error(ex, "Sound playback failed - sounds are off till the plugin's reloaded."); }
         }
     }
 
-    private void StartSound(string name, Vector3? at, float volume, float offset, bool fx, bool voice) {
+    private void StartSound(string name, Vector3? at, float volume, float offset, bool fx, bool voice, float? far = null) {
         if(voice ? soundHush.Voice : soundHush.Se) return;   // (tabbed out, and the game's quiet there too: not played at all)
         var clip = SoundClip(name);
         if(clip == null) return;
+        StartClip(clip, at, volume, offset, fx, voice, far);
+    }
+
+    /// <summary>A clip played: <paramref name="far"/> - heard up to this far from the camera (null: as set, Sound).</summary>
+    private void StartClip(float[] clip, Vector3? at, float volume, float offset, bool fx, bool voice, float? far) {
         EnsureSoundOut();
         var gain = volume * config.SoundVolume * GameSoundVolume(voice);
         var pan = 0f;
@@ -121,9 +131,17 @@ public sealed partial class Plugin {
             // (quieter with distance: full within a tenth of the set distance, nothing past it - 1.5 m and 15 m by default)
             var distance = Vector3.Distance(camera, spot);
             heard = distance;
-            var far = Math.Clamp(config.SoundDistance, 5f, 35f);
-            var near = far * 0.1f;
-            gain *= Math.Clamp(1 - (distance - near) / (far - near), 0, 1);
+            var heardTo = far ?? Math.Clamp(config.SoundDistance, 5f, 35f);
+            if(far == null) {
+                var near = heardTo * 0.1f;
+                gain *= Math.Clamp(1 - (distance - near) / (heardTo - near), 0, 1);
+            } else {
+                // (set for its kind: full only right up close, then dropping off quickly - half by a quarter of the way,
+                // gone at the distance)
+                var near = MathF.Min(1f, heardTo * 0.15f);
+                var left = Math.Clamp(1 - (distance - near) / MathF.Max(heardTo - near, 0.01f), 0f, 1f);
+                gain *= left * left;
+            }
             if(GameGui.WorldToScreen(spot, out var onScreen)) {
                 var width = Dalamud.Bindings.ImGui.ImGui.GetMainViewport().Size.X;
                 if(width > 0) pan = Math.Clamp((onScreen.X / width) * 2 - 1, -1, 1) * Math.Clamp(config.SfxPan, 0f, 1f);
@@ -309,7 +327,11 @@ public sealed partial class Plugin {
     /// <summary>A clip kept as .ogg in the dll (the longer ones - the moans): mono, 44.1 kHz.</summary>
     private static float[]? OggClip(string name) {
         using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.ogg");
-        if(stream == null) return null;
+        return stream == null ? null : OggSamples(stream);
+    }
+
+    /// <summary>An .ogg read whole: mono, 44.1 kHz.</summary>
+    private static float[] OggSamples(System.IO.Stream stream) {
         using var vorbis = new NVorbis.VorbisReader(stream, false);
         var channels = Math.Max(vorbis.Channels, 1);
         var list = new List<float>();

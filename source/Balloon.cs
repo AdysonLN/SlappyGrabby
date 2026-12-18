@@ -88,6 +88,11 @@ public sealed partial class Plugin {
     /// <summary>The balloons: everyone on a leash made one - yours, your pairs' (you too, on theirs) - with whose hand.</summary>
     private void BalloonLines(List<(nint Floating, nint Holder, int Side, float Length)> into) {
         into.Clear();
+        // (GPose: the leashes posed there - GposeActions.cs)
+        if(Client.IsGPosing) {
+            foreach(var (holder, line) in poseLeashesNow) if(line.Balloon && line.Actor != 0 && line.Actor != holder) into.Add((line.Actor, holder, line.Side, line.Length));
+            return;
+        }
         if(SelfActor() is { } me)
             foreach(var line in leashLines)
                 if(line.Balloon && line.Actor != 0 && (RemoteFor(line.Actor) == null || LeashAcceptedBy(line.Actor))) into.Add((line.Actor, me.Address, line.Side, line.Length));   // (a pair: once they've said yes)
@@ -130,7 +135,7 @@ public sealed partial class Plugin {
     }
 
     private unsafe void ApplyBalloons() {
-        if(Client.IsGPosing || !config.Enabled) {
+        if(!config.Enabled) {
             balloons.Clear(); balloonAway.Clear();
             foreach(var gone in balloonGone.Keys) if(ObjectAlive(gone) && ((GameObjectStruct*)gone)->DrawObject is var shown && shown != null) shown->IsVisible = true;
             balloonGone.Clear();
@@ -181,6 +186,7 @@ public sealed partial class Plugin {
             var away = false;
             if(held) balloonAway.Remove(actor);
             else if(OnAnyLeash(actor)) balloonAway.Remove(actor);
+            else if(Client.IsGPosing) balloonAway.Remove(actor);   // (GPose: nobody floats off - back down)
             else if(b.Weight > 0.25f || balloonAway.ContainsKey(actor)) {
                 if(!balloonAway.TryGetValue(actor, out var aw)) balloonAway[actor] = aw = (now, standAt, !IsPlayer(actor));
                 var timeUp = now - aw.Since > BalloonAwayFor;

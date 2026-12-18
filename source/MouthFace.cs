@@ -117,7 +117,7 @@ public sealed partial class Plugin {
                 var lickLength = SoundClip(lickName) is { Length: > 0 } lickClip ? lickClip.Length / (double)SoundRate : 0.5;
                 mouthSounds[s.On] = (now + Math.Min(lickLength, 0.9) + 0.05, lickName);
                 if(mouthSounds.Count > 32) mouthSounds.Clear();
-                PlaySound(lickName, HeadWorld(s.On), Math.Clamp(lickVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, dps: true);
+                PlaySound(lickName, HeadWorld(s.On), Math.Clamp(lickVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, dps: true, far: HeardWithin(mainConfig.MouthFar, 10f));
                 continue;
             }
             if(!prop) MoanImpact(s.From, s.Speed);
@@ -151,7 +151,7 @@ public sealed partial class Plugin {
             // (a long one cut short of the next stroke: no more than most of a second over it)
             mouthSounds[s.On] = (now + Math.Min(length, 0.9) + 0.05, name);
             if(mouthSounds.Count > 32) mouthSounds.Clear();
-            PlaySound(name, HeadWorld(s.On), Math.Clamp(gag ? gagVolume : suckVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo);
+            PlaySound(name, HeadWorld(s.On), Math.Clamp(gag ? gagVolume : suckVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, far: HeardWithin(mainConfig.MouthFar, 10f));
         }
     }
 

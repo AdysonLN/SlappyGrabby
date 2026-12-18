@@ -411,11 +411,13 @@ public sealed partial class Plugin {
             // in GPose the world's characters stay behind, hidden, under the GPose copies: only the copies count
             if(Client.IsGPosing && obj.ObjectIndex < 200) continue;
             if(HiddenForClone(obj.Address)) continue;   // (an NPC hidden while its copy walks with you)
-            var isSelf = self != null && (obj.Address == self.Address || (Client.IsGPosing && obj.ObjectIndex >= 200 && obj.Name.TextValue == self.Name.TextValue));
+            // (Actor Hands: "yourself" is the actor whose hands they are)
+            var isSelf = selfScoped != null ? obj.Address == selfScoped.Address
+                : self != null && (obj.Address == self.Address || (Client.IsGPosing && obj.ObjectIndex >= 200 && obj.Name.TextValue == self.Name.TextValue));
             if(isSelf ? !config.Self : !config.Others) continue;
             // other players: only your pairs (GPose's own copies aside); NPCs: anyone
             if(!isSelf && obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter &&
-               !(Client.IsGPosing && obj.ObjectIndex >= 200) && !IsPair(obj.Address) && !StrangersTest && obj.Address != testClone) continue;   // (test: anyone; your test copy)
+               !(Client.IsGPosing && obj.ObjectIndex >= 200) && !IsPair(obj.Address) && !StrangersTest && !LocalOne(obj.Address)) continue;   // (test: anyone; your test copy)
             if(Vector3.Distance(camera, obj.Position) > config.MaxDistance * 2.5f + 2) continue;
             pickActors.Add(obj.Address);
             AddTargets(obj.Address, camera, targets);
@@ -548,7 +550,7 @@ public sealed partial class Plugin {
             var any = false;
             foreach(var spring in body.Springs) if(spring != null) { any = true; break; }
             if(!any && press?.Target.Actor != actor && hands[0]?.Actor != actor && hands[1]?.Actor != actor && !RemoteHolds(actor) &&
-                Array.IndexOf(deltaActors, actor) < 0 && body.Pre == null) bodies.Remove(actor);
+                Array.IndexOf(deltaActors, actor) < 0 && Array.IndexOf(fluidDeltaActors, actor) < 0 && body.Pre == null) bodies.Remove(actor);
         }
     }
 

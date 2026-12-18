@@ -72,6 +72,7 @@ public sealed partial class Plugin {
             }
             dripPools.Remove(DevPuddleKey);   // (let go of: it stays where it lies, as a puddle left behind)
         }
+        SyncPuddles();   // (yours sent as they lie, theirs put down here - FluidSync.cs)
         if(dripPools.Count == 0) return;
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(now - dripPoolsLastAt, 0, 0.1);

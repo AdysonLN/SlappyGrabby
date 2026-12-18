@@ -14,10 +14,11 @@ namespace GrabbySlappy;
 // thrown at someone would; what's past an edge hangs from the last one pinned. On the floor: they lie where they fall.
 public sealed partial class Plugin {
     internal const string CumStrandType = "cumstrand";
-    // (the strands are on the same stand-ins as the blobs - the one cum model: 34 blobs on j_leash_00..33, then 6 flat
-    // tubes of five bones each on j_leash_34..63)
+    // (the strands are on the same stand-ins as the blobs - the one cum model: 128 blobs on j_leash_00..127, then 24 flat
+    // tubes of five bones each on j_leash_128..247)
     private static nint[] CumStrandSlots => CumShotSlots;
-    private const int StrandTubes = 6, StrandBoneBase = ShotPerStandIn;
+    private const int StrandTubes = 24, StrandBoneBase = ShotPerStandIn;
+    private const int CumBones = ShotPerStandIn + StrandTubes * 5;
     private const int StrandPoints = 5, StrandsMost = 6;
     private const float StrandModelSpacing = 0.02f, StrandModelRadius = 0.0035f;
     private string CumStrandLook => CumShotLook;
@@ -29,6 +30,8 @@ public sealed partial class Plugin {
         public float Width;
         public nint Actor;
         public int Vertex = -1;
+        public int Read;               // (on skin: the skin's reading that point is a number in)
+        public KeptAnchor Anchor;      // (...and where it landed on the body at rest - CumKeep.cs)
         public int[] Around = Array.Empty<int>();
     }
 
@@ -110,6 +113,14 @@ public sealed partial class Plugin {
             if(!s.On) continue;
             var age = now - s.Born;
             if(age > 11) { s.On = false; continue; }
+            // (a body under it read again since a point of it landed - a new outfit: those points put back where they
+            // sat - one with no place on it, and the strand's let go)
+            var lost = false;
+            for(var i = 0; i < s.Count && !lost; i++) {
+                var q = s.P[i];
+                if(q.State == 2) lost = !SkinPointStill(q.Actor, ref q.Read, ref q.Vertex, ref q.Around, q.Anchor);
+            }
+            if(lost) { s.On = false; continue; }
             // (staying: kept once it's all down - or, still hanging somewhere, after a while)
             if(CumStays && age > 3.5) {
                 var settled = true;
@@ -129,7 +140,10 @@ public sealed partial class Plugin {
                 var jitter = Vector3.Normalize(new Vector3((float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f) + new Vector3(1e-4f));
                 var spreadNow = CumStyleOf(s.From).Spread;
                 var snake = s.Wiggle * MathF.Sin(s.WigglePhase + i * 1.3f);
-                p.Speed = SafeNormal(tipDir + s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow) + Vector3.UnitY * 0.12f, tipDir) * p.Speed.X;
+                var strandSpeed = p.Speed.X;
+                p.Speed = CumAimWay(s.From, me, tip, ref strandSpeed, out var aimedWay)
+                    ? SafeNormal(aimedWay + (s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow)) * CumAimSpread, aimedWay) * strandSpeed
+                    : SafeNormal(tipDir + s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow) + Vector3.UnitY * 0.12f, tipDir) * strandSpeed;
                 p.State = 1;
                 if(float.IsNaN(s.Floor)) {
                     var ground = Root(s.From != 0 ? s.From : me, out var rootAt, out _, out _) ? rootAt.Y : tip.Y - 1f;
@@ -189,11 +203,13 @@ public sealed partial class Plugin {
                 foreach(var target in targets) {
                     var selfShot = target == (s.From != 0 ? s.From : me);
                     if(selfShot && tipKnown && Vector3.Distance(p.At, tip) < 0.035f) continue;
-                    if(ShotHitSkin(target, before[i], p.At, StrandModelRadius * p.Width + 0.006f, selfShot, out var vertex, out var hitAt, out var hitNormal)) {
+                    if(ShotHitSkin(target, before[i], p.At, StrandModelRadius * p.Width + 0.006f, selfShot, out var vertex, out var hitAt, out var hitNormal, out var hitRead)) {
                         p.State = 2;
                         p.Actor = target;
                         CumEyeHit(target, hitAt);
                         p.Vertex = vertex;
+                        p.Read = hitRead;
+                        p.Anchor = SkinAnchorOf(target, hitRead, vertex);
                         p.Around = SkinAround(target, vertex);
                         p.Normal = hitNormal;
                         p.At = hitAt + hitNormal * (StrandModelRadius * p.Width * 0.36f + 0.001f);

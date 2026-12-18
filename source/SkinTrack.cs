@@ -89,6 +89,7 @@ public sealed partial class Plugin {
             for(var i = 0; i < local.Length; i++) local[i] = Matrix4x4.Lerp(oldLocal[i], local[i], LocalDeltaEase);
         body.LocalDelta = local;
         body.Post = posts;
+        body.LegPostFrame = body.LegPreFrame;
         // eased a little (it's measured on last frame's pose: no jitter from frame to frame)
         var old = body.Delta;
         if(old != null && old.Length == delta.Length)

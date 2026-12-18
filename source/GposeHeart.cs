@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace GrabbySlappy;
 
@@ -10,8 +11,9 @@ public sealed partial class Plugin {
     private readonly ConcurrentDictionary<nint, bool[]> gposeFilled = new();   // (a GPose actor's pussy / anus: came in)
 
     /// <summary>The GPose actor you target - the one your hands are there too (0: none, or out of GPose).</summary>
+    // (...out of GPose: the actor of yours you control - Actor Controls, Actors.cs: the heart is its own the same way)
     private nint HeartGposeActor() =>
-        Client.IsGPosing && Targets.GPoseTarget is Dalamud.Game.ClientState.Objects.Types.ICharacter { ObjectIndex: >= 200 } t ? t.Address : 0;
+        Client.IsGPosing ? (Targets.GPoseTarget is Dalamud.Game.ClientState.Objects.Types.ICharacter { ObjectIndex: >= 200 } t ? t.Address : 0) : ActorHandsNow()?.Address ?? 0;
 
     /// <summary>That actor wears a penis - read off their skin (not read yet: asked for, and not till it is).</summary>
     private bool GposeActorHasPenis(nint actor) {
@@ -29,7 +31,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         foreach(var (from, on, which, _) in dpsNow) {
             if(from != giver || on == giver || which is not (0 or 1) || (on == me && !Client.IsGPosing)) continue;   // (GPose: whoever's yours as posed too - kept by actor)
-            if(Client.IsGPosing) gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;
+            if(Client.IsGPosing || IsActor(on)) gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;   // (an actor of yours, out of GPose: kept the same way)
             else if(RemoteFor(on) != null) continue;
             FillDripStart(on, which);
             if(LoggingOn) Log.Warning($"[fill] {NameOf(on)}: hole {which} filled");
@@ -72,9 +74,21 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The heart's Cum, a GPose actor targeted) they come - in a hole, throbbing in it; else shooting.</summary>
-    private void GposeActorClimax(nint actor) {
+    private void GposeActorClimax(nint actor, nint me = 0, double now = 0) {
+        ActorFluidsOnClimax(actor);   // (it comes - its liquids, whoever else comes in it)
+        // (the one targeted only takes it - nothing of theirs in anyone: whoever's is in them, on them, comes - each one)
+        if(!dpsNow.Any(d => d.From == actor && !OralLicked(d.From, d.On, d.Which))) {
+            var came = new HashSet<nint>();
+            foreach(var (from, on, which, _) in dpsNow) {
+                if(on != actor || from == actor || OralLicked(from, on, which) || !came.Add(from)) continue;
+                if(from == me && me != 0) SoloClimax(me, now);
+                else if(GposeActorHasPenis(from)) { var who = from; var into = !DpsHand(which) && which != DpsTits; if(!TitsComeLater(who, () => OtherClimaxStart(who, into))) OtherClimaxStart(who, into); }
+            }
+            if(came.Count > 0) return;
+        }
         var inside = false;
-        foreach(var (from, on, which, _) in dpsNow) if(from == actor && !DpsHand(which) && !OralLicked(from, on, which)) { inside = true; break; }
+        foreach(var (from, on, which, _) in dpsNow) if(from == actor && !DpsHand(which) && which != DpsTits && !OralLicked(from, on, which)) { inside = true; break; }
+        if(!inside && TitsComeLater(actor, () => OtherClimaxStart(actor, false))) return;
         OtherClimaxStart(actor, inside);
     }
 
@@ -95,8 +109,9 @@ public sealed partial class Plugin {
         if(!Client.IsGPosing) return;
         var came = new HashSet<nint> { me, testClone };
         foreach(var (from, on, which, _) in dpsNow) {
+            ActorFluidsOnClimax(on); ActorFluidsOnClimax(from);   // (everyone in it: their liquids - each once)
             if(OralLicked(from, on, which) || !came.Add(from) || !GposeActorHasPenis(from)) continue;
-            OtherClimaxStart(from, !DpsHand(which));
+            OtherClimaxStart(from, !DpsHand(which) && which != DpsTits);
         }
     }
 }

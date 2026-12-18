@@ -3,7 +3,7 @@ namespace GrabbySlappy;
 // Keys that do what a command does: the carry key (/slappy carry - your target picked up, or put down) and the leash
 // key (/slappy leash - the leash menu). Once per press.
 public sealed partial class Plugin {
-    private bool carryKeyWas, leashKeyWas, hugKeyWas;
+    private bool carryKeyWas, leashKeyWas, hugKeyWas, climaxKeyWas, cumKeyWas, cumAimKeyWas;
 
     private void UpdateCommandKeys() {
         var carry = config.CarryKey != 0 && CapturingKey == 0 && ComboDown(config.CarryKey);
@@ -15,7 +15,14 @@ public sealed partial class Plugin {
         hugKeyWas = hug;
         carryKeyWas = carry;
         leashKeyWas = leash;
+        bool Pressed(int combo, ref bool was) { var down = combo != 0 && CapturingKey == 0 && ComboDown(combo); var pressed = down && !was; was = down; return pressed; }
+        var climaxPressed = Pressed(config.ClimaxKey, ref climaxKeyWas);
+        var cumPressed = Pressed(config.CumKey, ref cumKeyWas);
+        var cumAimPressed = Pressed(config.CumAimKey, ref cumAimKeyWas);
         if(!config.Enabled || Objects.LocalPlayer == null) return;
+        if(climaxPressed) ClimaxCommand();
+        if(cumPressed) CumCommand();
+        if(cumAimPressed) CumAimCommand();
         if(carryPressed) CarryCommand();
         if(leashPressed) LeashCommand(null);
         if(hugPressed) HugCommand();

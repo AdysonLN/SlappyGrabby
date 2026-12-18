@@ -259,7 +259,8 @@ public sealed partial class Plugin {
                     // far you take them); pairs really follow you, so they're only nudged (a drawing offset)
                     // (another player who isn't your pair: drawn somewhere else instead - where the game puts them is
                     // put back every frame from what the server says, so moving them only drags them about)
-                    UsePosition = !IsPair(who) && obj->ObjectKind != ObjectKind.Pc,
+                    // (an actor of your own: yours to move - really moved, and left where you let it go)
+                    UsePosition = !IsPair(who) && (obj->ObjectKind != ObjectKind.Pc || LocalOne(who)),
                     Apart = Math.Clamp(Horizontal(real - at).Length(), 0.45f, 0.95f),
                 };
                 l.BaseApart = l.Apart;
@@ -276,7 +277,9 @@ public sealed partial class Plugin {
                 else if(config.RealPairs && obj->ObjectKind == ObjectKind.Pc && IsPair(who) && CloneOf(who) == null && HoldReal(who)) l.UsePosition = true;
                 else if(config.PairCopies && obj->ObjectKind == ObjectKind.Pc && IsPair(who) && CloneOf(who) == null) StartClone(who, true);
                 // (test: another player who isn't synced - held and placed by us like a real pair, on your screen only)
-                else if(StrangersTest && obj->ObjectKind == ObjectKind.Pc && !IsPair(who) && CloneOf(who) == null && HoldReal(who)) l.UsePosition = true;
+                // (never one of our own characters: nobody real under it to hold in place - held so, it only went back to where
+                // it stood when let go)
+                else if(StrangersTest && obj->ObjectKind == ObjectKind.Pc && !IsPair(who) && !LocalOne(who) && CloneOf(who) == null && HoldReal(who)) l.UsePosition = true;
             }
             l.Releasing = false;   // (walking, running, sprinting: they keep up)
             if(HoldSwapping && holdSwapSide.TryGetValue(who, out var swappedTo)) l.Side = swappedTo;
@@ -645,7 +648,7 @@ public sealed partial class Plugin {
 
     /// <summary>A paired player (sync) - they follow you for real.</summary>
     /// <summary>Walked along with your own walking animation: a pair - or (test) a player who isn't, held by us.</summary>
-    private bool WalksLikePair(nint actor) => IsPair(actor) || (StrangersTest && held.ContainsKey(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
+    private bool WalksLikePair(nint actor) => IsPair(actor) || LocalOne(actor) || (StrangersTest && held.ContainsKey(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
 
     private bool IsPair(nint actor) {
         if(PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
@@ -681,6 +684,8 @@ public sealed partial class Plugin {
             }
             // (a held real one: where the server has them is what they go back to)
             if(held.TryGetValue(who, out var heldOne)) l.Origin = HeldTrueSpot(who, heldOne);
+            // (an actor of your own, let go of: it stays where it is, facing as it does - nowhere to go back to)
+            if(LocalOne(who) && l.Releasing && l.UsePosition) { l.Origin = l.At; l.StartRotation = l.Facing; }
             var real = l.UsePosition ? l.Origin : (Vector3)obj->Position;
             // a copy let go far from where the real one stands: it just goes (the real one shows again, where it is)
             if(l.Releasing && Horizontal(l.At - real).Length() > 3 && CloneOf(who) != null) { (done ??= new()).Add(who); continue; }
@@ -1112,7 +1117,7 @@ public sealed partial class Plugin {
     }
 
     private unsafe void StartClone(nint original, bool pair = false) {
-        if(original == testClone && original != 0) return;   // (your test copy: no copy of a copy)
+        if(LocalOne(original)) return;   // (your test copy, an actor of yours: no copy of a copy)
         if(IsPetKind(original)) return;   // (a pet's data laid over a new battle character writes past its end - Humanized.cs)
         foreach(var c in npcClones)
             if(c.Original == original) {

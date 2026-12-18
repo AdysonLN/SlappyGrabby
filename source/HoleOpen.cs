@@ -163,7 +163,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(key.Actor)) { (gone ??= new()).Add(key); continue; }
             var (on, strength) = HoleSettingsOf(key.Actor, key.Which);
             if(!on || strength <= 0.001f || FarFromCamera(key.Actor)) continue;
-            try { HolePose(key.Actor, key.Which, SmoothStep(Math.Clamp(h.Open, 0f, 1f)) * Math.Clamp(strength, 0f, 2f), Math.Clamp((h.Girth - 1.2f) / 0.8f, 0f, 1f)); }
+            try { HolePose(key.Actor, key.Which, SmoothStep(Math.Clamp(h.Open, 0f, 1f)) * Math.Clamp(strength, 0f, 2f) * (inUse ? HoleFitOf(key, h.Open) : 1f), Math.Clamp((h.Girth - 1.2f) / 0.8f, 0f, 1f)); }
             catch(Exception ex) { Log.Warning($"[hole] {ex.Message}"); }
         }
         if(gone != null) foreach(var key in gone) holeStates.Remove(key);

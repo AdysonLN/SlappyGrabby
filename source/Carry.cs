@@ -229,9 +229,9 @@ public sealed partial class Plugin {
             Say("[Slappy & Grabby] too far away - stand right by them to pick them up.");
             return;
         }
-        if(who == testClone && testClone != 0) {
+        if(LocalOne(who)) {
             var copy = CarryStart(who, string.Empty, wantSlot);
-            Say($"[Slappy & Grabby] carrying your copy: {CarryData.Names[copy.Kind]}. /slappy cpose: another way. /slappy carry on them: put down.");
+            Say($"[Slappy & Grabby] carrying your {(IsActor(who) ? "actor" : "copy")}: {CarryData.Names[copy.Kind]}. /slappy cpose: another way. /slappy carry on them: put down.");
             return;
         }
         // an NPC: just picked up (nobody to ask) - on your screen only, like one led by the hand
@@ -553,6 +553,11 @@ public sealed partial class Plugin {
                 }
                 if(!withMe) side.Said = false;
             }
+        // (GPose's own: one actor carried by another, picked there - GposeActions.cs)
+        if(sceneCarries.Count > 0) {
+            sceneCarries.RemoveAll(c => !Client.IsGPosing || !ObjectAlive(c.Carrier) || !ObjectAlive(c.One.Target));
+            foreach(var c in sceneCarries) active.Add((c.Carrier, c.One.Target, c.One.Kind, c.One.Fit));
+        }
         // (whoever stopped asking: their "yes" is used up)
         if(carryOnce.Count > 0) carryOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || !r.Carry.Has(mine));
         carriedByOwner = by;
@@ -591,6 +596,12 @@ public sealed partial class Plugin {
             Array.Clear(carryReachOff);
             carrySeatMoved = 0;
         }
+        // (GPose's own: the same - and moved / turned as its row's sliders have it)
+        foreach(var c in sceneCarries)
+            if(carryEase.TryGetValue((c.Carrier, c.One.Target), out var posedEase) && posedEase.W > 0) {
+                CarryFitUpdate(c.One, posedEase);
+                if(c.One.Fit != null) { c.One.Fit.Nudge = c.Nudge; c.One.Fit.Turn = c.Turn; }
+            }
         // (yours: where the holding hands go, worked out here - once - and sent along)
         foreach(var one in carries)
             if(one.On && carryEase.TryGetValue((self.Address, one.Target), out var mineEase) && mineEase.W > 0) {
@@ -719,20 +730,9 @@ public sealed partial class Plugin {
             carryAsking = string.Empty;
             return;
         }
-        var viewport = ImGui.GetMainViewport();
-        ImGui.SetNextWindowPos(viewport.Pos + viewport.Size / 2, ImGuiCond.Always, new Vector2(0.5f, 0.5f));
-        var flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove |
-                    ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoCollapse;
-        if(!ImGui.Begin("##carryprompt", flags)) { ImGui.End(); return; }
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
-        ImGui.SameLine(0, 4);
-        ImGui.TextUnformatted("wants to pick you up and carry you - carried, they move your character (/slappy carry gets you down).");
-        ImGui.Spacing();
-        var width = 120 * UiScale;
-        var row = width * 3 + ImGui.GetStyle().ItemSpacing.X * 2;
-        var free = ImGui.GetContentRegionAvail().X - row;
-        if(free > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free / 2);
-        if(ImGui.Button("Accept Always", new Vector2(width, 0))) {
+        var message = "wants to pick you up and carry you.";
+        var answer = ConsentPrompt("carry", remote, name, message);
+        if(answer == ConsentChoice.Always) {
             // (a pair: its Carry tick; an auto pair: theirs - in the Auto-Pairs list)
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == carryAsking) is { } pair) pair.CarryOk = true;
             else if(AutoPrefMakeForUid(carryAsking, name) is { } auto) auto.CarryOk = true;
@@ -741,19 +741,16 @@ public sealed partial class Plugin {
             Log.Warning($"[carry] {remote.Uid}: accepted always");
             carryAsking = string.Empty;
         }
-        ImGui.SameLine();
-        if(ImGui.Button("Accept Once", new Vector2(width, 0))) {
+        if(answer == ConsentChoice.Once) {
             carryOnce.Add(carryAsking);
             Log.Warning($"[carry] {remote.Uid}: accepted");
             carryAsking = string.Empty;
         }
-        ImGui.SameLine();
-        if(ImGui.Button("Deny", new Vector2(width, 0))) {
+        if(answer == ConsentChoice.Deny) {
             carryDenied[carryAsking] = DateTime.UtcNow.AddSeconds(20);
             Log.Warning($"[carry] {remote.Uid}: denied");
             carryAsking = string.Empty;
         }
-        ImGui.End();
     }
 
     // ---------------------------------------------------------------- sync

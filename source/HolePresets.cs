@@ -26,13 +26,14 @@ public sealed partial class Plugin {
     /// <summary>One of these settings' spots - as it comes until set up.</summary>
     private static DpsHole HoleIn(Settings s, int which) {
         if(DpsHand(which)) return DpsHandSpot;
+        if(which == DpsTits) return DpsTitsSpot;
         if(s.DpsHoles == null || s.DpsHoles.Length != 3) s.DpsHoles = new DpsHole[3];
         if(s.DpsHoles[which] is not { Set: true }) s.DpsHoles[which] = DpsDefault(which);
         return s.DpsHoles[which];
     }
 
     /// <summary>Whose spots Configure Holes shows: in GPose the actor picked (or you there) - else yours.</summary>
-    internal nint HoleActor => Client.IsGPosing ? (gposeEditing != 0 ? gposeEditing : SelfActor()?.Address ?? 0) : Objects.LocalPlayer?.Address ?? 0;
+    internal nint HoleActor => gposeEditing != 0 && SceneMode ? gposeEditing : Client.IsGPosing ? SelfActor()?.Address ?? 0 : Objects.LocalPlayer?.Address ?? 0;
 
     /// <summary>(Configure Holes, the GPose window) pick a preset to load the spots, save them as one, delete one.</summary>
     internal bool HolePresetsBar(float scale, float width = 200f) {
