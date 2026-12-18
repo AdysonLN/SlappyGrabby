@@ -358,6 +358,8 @@ public sealed partial class Plugin {
         foreach(var old in myDps.ToArray()) {
             // (both hands at once - on one shaft, yours or theirs: the other hand goes on)
             if(DpsHand(which) && DpsHand(old.Hole) && old.Hole != which && old.Target == who && old.Bottom == bottom) continue;
+            // (a mouth and a hand on the same one: both - a rimjob or a lick while fingering them, sucking while stroking it)
+            if(old.Target == who && old.Bottom == bottom && ((which == 2 && DpsHand(old.Hole)) || (old.Hole == 2 && DpsHand(which)))) continue;
             // (yours between someone's breasts, and someone else's too: both at once - Tits.cs)
             if(which == DpsTits && old.Hole == DpsTits && !bottom && !old.Bottom && old.Target != who) continue;
             // (your one shaft in one place - but a mouth or a hand on your pussy or anus isn't on it: a rimjob going on
