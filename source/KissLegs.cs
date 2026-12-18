@@ -349,7 +349,10 @@ public sealed partial class Plugin {
             // where they kneel), the knees eased out and the lean snapped back once they were gone. Too far off: the DPS
             // lets go of it itself)
             var oralHere = kissLegsPaced || (oralLegs.TryGetValue(actor, out var oralNow) && oralNow.Frame >= renderFrame - 2);
-            if(move.Moved > 0 && move.Moved >= renderFrame - 20 && !oralHere) {
+            // (down by hand - the crouch key held as they move (let go of, they're up at once: Crouch.cs): kept down as
+            // they go, the wheel taking them up and down)
+            var crouchedHere = kissLegsManual != null && CrouchLevelOf(actor) > 0.001f;
+            if(move.Moved > 0 && move.Moved >= renderFrame - 20 && !oralHere && !crouchedHere) {
                 if(stance == null) return kissing;
                 kissing = false; stance.Held = false; stance.KissedFrame = -100;
             }
