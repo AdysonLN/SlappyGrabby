@@ -144,9 +144,11 @@ public sealed partial class Plugin {
             if(run.Note.Length > 0) said.Append(' ').Append(run.Note);
             said.Append(" goal ").Append(Mm(run.Goal - rootAt));
             if(!run.Lick) said.Append(" base ").Append(Mm(run.Base - rootAt)).Append(" entry ").Append(Mm(run.Entry - rootAt))
-                .Append(FormattableString.Invariant($" fix {run.DepthFix * 1000f:0.0} settled {run.Settled:0.0}"));
+                .Append(FormattableString.Invariant($" fix {run.DepthFix * 1000f:0.0} settled {run.Settled:0.0}"))
+                .Append(FormattableString.Invariant($" shaft {(dpsShaftMetres.TryGetValue(key.From, out var eased) ? eased * 1000f : -1f):0.0} (measured {(dpsShaftRaw.TryGetValue(key.From, out var raw) ? raw * 1000f : -1f):0.0})"));
             said.Append("; ");
         }
+        if(kissLipsSteady.TryGetValue(actor, out var lips) && lips.Frame == renderFrame) said.Append("lips ").Append(Mm(lips.Local)).Append(" (read ").Append(Mm(lips.Raw)).Append("); ");
         if(mouthStates.TryGetValue(actor, out var m)) said.Append(FormattableString.Invariant($"mouth open {m.Open:0.00} (wants {m.Want:0.00}), in {m.LastIn * 100f:0.0} cm; "));
         if(kissStances.TryGetValue(actor, out var stance)) said.Append(FormattableString.Invariant($"legs w {stance.W:0.00} knelt {stance.KneelShown:0.00}; "));
         said.Append(FormattableString.Invariant($"crouch {CrouchLevelOf(actor):0.00}"));

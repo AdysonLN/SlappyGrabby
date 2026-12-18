@@ -943,10 +943,29 @@ public sealed partial class Plugin {
             sum += lipAt;
             found++;
         }
-        if(found == 0) return lips;
+        if(found == 0) return KissLipsSteady(actor, null, lips, unit);
         var local = Vector3.Transform(sum / found - headNow, Quaternion.Inverse(Quaternion.Normalize(headTurnNow * Quaternion.Inverse(restHead))));
         // (only if it's where a mouth could be: in front of the head's joint, not far off it)
-        return float.IsFinite(local.X) && local.Z > 0.03f * unit && local.Length() < 0.25f * unit ? local + new Vector3(0f, 0f, 0.004f * unit) : lips;
+        return float.IsFinite(local.X) && local.Z > 0.03f * unit && local.Length() < 0.25f * unit ? KissLipsSteady(actor, local + new Vector3(0f, 0f, 0.004f * unit), lips, unit) : KissLipsSteady(actor, null, lips, unit);
+    }
+
+    // (the lips against the head, in the bone update: read once a frame - the first time, before anything's leant the head
+    // - and eased: the lips are read off the face, which can still have some of what the mouth and the face did to it last
+    // frame on it. As read, they went back and forth with that each frame - and the head with them, bobbing on a shaft)
+    private readonly Dictionary<nint, (int Frame, Vector3 Local, Vector3 Raw)> kissLipsSteady = new();
+    private const float KissLipsEase = 0.25f;   // (s to make up most of a change)
+
+    private Vector3 KissLipsSteady(nint actor, Vector3? read, Vector3 guess, float unit) {
+        if(!inBoneUpdate) return read ?? guess;
+        var had = kissLipsSteady.TryGetValue(actor, out var was);
+        if(had && was.Frame == renderFrame) return was.Local;
+        var recent = had && renderFrame - was.Frame <= 5;
+        // (not found this frame: as they were a moment ago - not the face's usual spot for a frame and back)
+        if(read is not { } raw) return recent ? was.Local : guess;
+        var local = recent && Vector3.Distance(was.Local, raw) < 0.1f * unit ? was.Local + (raw - was.Local) * MathF.Min(1f, Math.Clamp(lastDt, 0f, 0.1f) / KissLipsEase) : raw;
+        if(kissLipsSteady.Count > 64) kissLipsSteady.Clear();
+        kissLipsSteady[actor] = (renderFrame, local, raw);
+        return local;
     }
 
     private static unsafe float KissUnit(Body body, hkaPose* pose, int count) {
