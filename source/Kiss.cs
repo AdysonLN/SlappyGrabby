@@ -517,19 +517,17 @@ public sealed partial class Plugin {
     /// <summary>After the kisses (or none): the DPS mouth's own leans - bobbing, licking: as a kiss's, all that comes after
     /// a kiss goes for them too.</summary>
     private void KissAfter() {
-        ApplyOral();
+        using(Time("kiss: oral")) ApplyOral();
         HeadTrace("oral");
-        ApplyCrouch();
+        using(Time("kiss: crouch")) ApplyCrouch();
         HeadTrace("crouch");
-        ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)
+        using(Time("kiss: tits")) ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)
         HeadTrace("tits");
-        HandsBowsLeft();
-        KissStancesHold();
+        using(Time("kiss: stances held")) { HandsBowsLeft(); KissStancesHold(); }
         HeadTrace("legs");
-        CarryHandsAfterKiss(kissDone);
-        HandsAfterKiss();
+        using(Time("kiss: hands after")) { CarryHandsAfterKiss(kissDone); HandsAfterKiss(); }
         HeadTrace("hands-after");
-        KissRecord();
+        using(Time("kiss: record")) KissRecord();
     }
 
     private readonly HashSet<nint> kissDone = new();   // (whose bones a kiss - or its legs - changed this frame)

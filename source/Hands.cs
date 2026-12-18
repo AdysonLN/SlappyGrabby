@@ -2400,6 +2400,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null) && HandsDetail(remote.Owner, remote.Hands) is var detail and < 2) {
                 if(HandsAfterKissFor(remote.Owner, remote.Hands)) { handsAfterKiss.Add((remote.Owner, remote.Hands, false)); continue; }
+                if(detail == 1) perfPairsCheap++; else perfPairsFull++;
                 using(Time("hands: pairs'")) {
                     handsCheapNow = detail == 1;
                     try { ApplyHandSet(remote.Owner, remote.Hands, false, followed, true); } finally { handsCheapNow = false; }
@@ -2432,6 +2433,8 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
         var body = HandBody(actor);
         var dt = lastDt;
+        // (perf timings on: where a set of hands' time goes, part by part - "set: ...")
+        var phase = Time("set: 0 start, legs, body");
         // (a hand DPS: the arm alone reaches the shaft, from the shoulder - no crouching, leaning or turning to it)
         if(legs) foreach(var h in hands) if(h is { Stroking: true, Releasing: false }) { legs = false; break; }
         // put back what the game had, if it didn't pose the arms again since our last change (a frozen pose)
@@ -2494,7 +2497,9 @@ public sealed partial class Plugin {
         if(Read(pose, BoneIndex(body, pose, "j_kosi"), out var pelvis, out _) && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chest, out _))
             bodyUp = SafeNormal(chest - pelvis, Vector3.UnitY);
 
+        PhaseEnd(ref phase);
         for(var side = 0; side < 2; side++) {
+            Phase(ref phase, "set: 1 hold, grip");
             var hold = hands[side];
             if(hold == null) continue;
             // (an ear / the tail / a lock of hair: where it is now - just bent by its pull this frame (the physics, before
@@ -2548,6 +2553,7 @@ public sealed partial class Plugin {
             var handGrow = Math.Clamp((new Vector3(handDelta.M11, handDelta.M12, handDelta.M13).Length() + new Vector3(handDelta.M21, handDelta.M22, handDelta.M23).Length() +
                 new Vector3(handDelta.M31, handDelta.M32, handDelta.M33).Length()) / 3, 0.5f, 2f);
             if(!float.IsFinite(handGrow)) handGrow = 1;
+            Phase(ref phase, "set: 2 palm target");
             // where the palm should go (own model space): just off the surface, facing it
             var surface = Vector3.Transform(hold.SurfaceWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
             var outward = SafeNormal(Vector3.Transform(hold.OutwardWorld, Quaternion.Inverse(rootTurn)), -Vector3.UnitZ);
@@ -2969,6 +2975,7 @@ public sealed partial class Plugin {
             }
             if(onSkin) tubeOn = grip;
             else palmTarget += fallbackShift;
+            Phase(ref phase, "set: 3 swing, turn");
             // a slap: the palm drawn back off the spot (and up) while it winds up, then swung in - speeding up - a little
             // into it at the hit
             // (the penis slapped: the hand flat on its side, fingers on along the shaft toward the tip - not stood up across it)
@@ -3045,6 +3052,7 @@ public sealed partial class Plugin {
             }
             float distance = 0, reach = 0;
             Vector3 newElbow = default, reached = default;
+            Phase(ref phase, "set: 4 shoulder, elbow");
             // the shoulder helps a little: the collarbone turns toward where the hand is going (forward / in when
             // reaching across, down when reaching down...) - then the arm does the rest
             var collar = BoneIndex(body, pose, $"j_sako_{s}");
@@ -3122,6 +3130,7 @@ public sealed partial class Plugin {
                 hold.NaturalAngles = null;
                 hold.GripTopRoom = GripTopStart;
             }
+            Phase(ref phase, "set: 5 arm solve");
             // a few rounds: bend the arm so the palm (not the wrist) lands on the spot, with the hand posed as it'll end up
             for(var round = 0; round < 3; round++) {
                 Read(pose, upper, out shoulder, out _);
@@ -3256,6 +3265,7 @@ public sealed partial class Plugin {
                 // arm can do the hand stops short instead of snapping round
                 WristLimited(body, pose, side, fore, hand, elbowNow, wristNow, turnHand, touched, hold);
             }
+            Phase(ref phase, "set: 6 fingers, after");
             // the fingers curl toward the palm side; the thumb comes round a little less
             if(PalmNormal(body, pose, side, out var palmFacing, out _, out var palmAt)) {
                 hold.IntendedPalm = ToWorld(palmAt);
@@ -3445,6 +3455,7 @@ public sealed partial class Plugin {
                 if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
             }
         }
+        PhaseEnd(ref phase);
         // remember what was written on top of what, so a frozen pose doesn't stack it
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);

@@ -1196,6 +1196,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     private void OnDraw() {
+        using var allUi = Time("all: ui");
         Step("frame start", () => {
             PerfFrame();
             { var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport(); viewAt = view.Pos; viewSize = view.Size; }   // (the screen, for what the bone update leaves out when it's off it)
@@ -1335,6 +1336,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private nint OnRenderBones(nint a1, nint a2, nint a3, int a4) {
         if(WorldSteady()) try {
             renderFrame++;
+            using var allBones = Time("all: bone update");
             // (the plugin off: no bones touched - a moment after, once everything's let go)
             if(config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 0.5) {
             EmoteRecordFrame();
@@ -1355,7 +1357,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             HeadTrace("crouch-first");
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
-            using(Time("soft")) { ApplyPenisSoft(); ApplyCumAimShafts(); }   // (before the hands: a hand on a soft shaft holds it where it hangs)
+            using(Time("soft")) { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }   // (before the hands: a hand on a soft shaft holds it where it hangs)
             using(Time("hands")) ApplyHands();
             LegTrace("hands");
             HeadTrace("hands");

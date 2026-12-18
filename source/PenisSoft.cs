@@ -134,6 +134,7 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         var me = SelfActor()?.Address ?? 0;
+        var phase = Time("soft: 1 who, touches");
         if(Client.TerritoryType != softTerritory) {
             softTerritory = Client.TerritoryType;
             softStates.Clear();
@@ -237,6 +238,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) Breast(h, remote.Owner);
         foreach(var (holder, set) in gposeHands) foreach(var h in set) Breast(h, holder);
         List<nint>? gone = null;
+        Phase(ref phase, "soft: 2 each shaft");
         foreach(var (actor, s) in softStates) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor)) { (gone ??= new()).Add(actor); continue; }
             // (GPose: an actor's only while it has it on - its own, or yours on your own character there)
@@ -326,6 +328,7 @@ public sealed partial class Plugin {
             catch(Exception ex) { Log.Warning($"[soft] {ex.Message}"); (gone ??= new()).Add(actor); }
         }
         if(gone != null) foreach(var who in gone) softStates.Remove(who);
+        PhaseEnd(ref phase);
     }
 
     private readonly List<Vector3> softGripPoints = new();
