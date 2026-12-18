@@ -1202,8 +1202,9 @@ public sealed partial class Plugin : IDalamudPlugin {
             keysOff = !KeysAllowedNow();
             NoteCombos();
             KeepDevWindowsClosed();
-            // (the settings window closed while it waited for a key: not waiting any more - or no key of ours works)
-            if(CapturingKey != 0 && !settingsWindow.IsOpen) CapturingKey = 0;
+            // (every window with the keybinds in it closed while it waited for a key: not waiting any more - or no key of ours
+            // works. The options window (/slappy settings) and the introduction show them too, without the main window up)
+            if(CapturingKey != 0 && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) CapturingKey = 0;
             MoreArmExamples = config.MoreArmExamples;
         });
         Step("server info bar", UpdateServerInfoBar);
