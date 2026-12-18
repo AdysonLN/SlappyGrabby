@@ -61,6 +61,7 @@ public sealed partial class Plugin {
         softNearby = found.OrderBy(f => f.Item2).Take(16).Select(f => f.Item1).ToArray();
     }
     private const float ArouseBreast = 0.03f;   // (...a hand on a breast or a cheek of theirs: each - both held, as a hole in use)
+    private const float ArouseSlap = 0.09f, ArouseSlapping = 0.03f;   // (a slap on a breast or a cheek: at once - whose it is, and whose hand)
     private const float ArouseTouching = 0.012f;   // (...and the one whose hand it is, on someone else's breast, cheek or shaft: slower)
     private const float ArouseTaking = 0.06f, ArouseGiving = 0.035f;   // (turned on: a hole / the mouth used, a hand on someone - a second's worth)
     private const float FirmByStrokes = 0.1f, FirmBySlaps = 0.7f;   // (how fast it firms: strokes and holding it, slaps - against as first made)
@@ -216,10 +217,21 @@ public sealed partial class Plugin {
         // (a hand on their breasts - a grab, Grab Tits; anyone's hand, their own too: turned on by it, each breast held)
         // (...their butt the same; and whoever's hand it is - on someone else's breasts, butt or shaft: turned on too, slower)
         void Breast(HandHold? hold, nint whose) {
-            if(hold == null || hold.Releasing || hold.Away || hold.Slap || hold.Zone < 0 || hold.Zone >= ZoneDef.All.Length) return;
+            if(hold == null || hold.Releasing || hold.Away || hold.Zone < 0 || hold.Zone >= ZoneDef.All.Length) return;
             var kind = ZoneDef.All[hold.Zone].Kind;
-            if(kind is ZoneKind.Breasts or ZoneKind.Butt) Arouse(hold.Actor, ArouseBreast);
-            if(kind is ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Penis && whose != 0 && whose != hold.Actor) Arouse(whose, ArouseTouching);
+            // (a slap on a breast or a cheek: a good deal at once, each slap - the one slapping a little too)
+            if(hold.Slap) {
+                if(kind is not (ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Balls)) return;
+                softHands.TryGetValue(hold, out var was);
+                if(!was.Slapped) {
+                    softHands[hold] = (hold.GripT, true);
+                    if(hold.Actor != 0) aroused[hold.Actor] = (aroused.TryGetValue(hold.Actor, out var had) ? had : 0f) + ArouseSlap;
+                    if(whose != 0 && whose != hold.Actor) aroused[whose] = (aroused.TryGetValue(whose, out var gave) ? gave : 0f) + ArouseSlapping;
+                }
+                return;
+            }
+            if(kind is ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Balls) Arouse(hold.Actor, ArouseBreast);
+            if(kind is ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Balls or ZoneKind.Penis && whose != 0 && whose != hold.Actor) Arouse(whose, ArouseTouching);
         }
         foreach(var h in hands) Breast(h, me);
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) Breast(h, remote.Owner);
