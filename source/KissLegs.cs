@@ -18,7 +18,7 @@ public sealed partial class Plugin {
         public float Step, Lean, Drop, Sit, KneeZ, Hinge, Miss;   // (lengths: of the body's size 1; Drop below 0: up on tiptoes by that much)
         public float Spread;                                      // (licking: each knee this far out to its side - size 1; 0: as ever)
         public float Bow;                                         // (down by hand, past sat on the heels: folded forward over the knees - radians at the hips)
-        public bool Straight;                                     // (down by hand, squatting: the hips straight down over the feet - not moved back as a kiss's bent knees have them)
+        public bool Straight;                                     // (down by hand: the hips straight down over where they stand - squatting, not moved back as a kiss's bent knees have them; on the knees, the knees put forward of them as far as that takes)
         public float Cost;                                        // (how hard it is on the body: the least of the ways tried)
         public Vector2 Spot;                                      // (what it was worked out for)
         public float Yaw;                                         // (which way the body's turned for it)
@@ -468,7 +468,10 @@ public sealed partial class Plugin {
         }
 
         // the hips: where this way of standing / kneeling has them
-        var hipsTo = stance.To.Kneel ? SideKneeling(b, stance.To.KneeZ, stance.To.Sit, stance.To.Spread) : SideStanding(b, stance.To.Drop, stance.To.Lean, stance.To.Step, out _, stance.To.Straight);
+        // (down by hand, on the knees: the knees as far forward as keeps the hips over where they stand - not the body
+        // moved back as it goes from squatting onto them)
+        var kneeZ = stance.To.Kneel && stance.To.Straight ? b.Hip.X + SideThigh(b, stance.To.Spread) * MathF.Sin(stance.To.Sit) : stance.To.KneeZ;
+        var hipsTo = stance.To.Kneel ? SideKneeling(b, kneeZ, stance.To.Sit, stance.To.Spread) : SideStanding(b, stance.To.Drop, stance.To.Lean, stance.To.Step, out _, stance.To.Straight);
         // (down on the knees: the feet off the floor - a heels plugin's lift for the shoes taken back off, the knees on the
         // floor, not as high off it as the heels had them)
         var heelsDrop = stance.To.Kneel ? HeelsLiftModel(actor) : 0f;
@@ -495,7 +498,7 @@ public sealed partial class Plugin {
                 // feet a little in behind them)
                 var apart = legs.Spread > 0f ? MathF.CopySign(legs.Spread * unit, aside) : aside * (1f + 0.5f * Math.Clamp(legs.Sit / (68f * MathF.PI / 180f), 0f, 1f));
                 var inward = legs.Spread > 0f ? 0.2f * apart / unit : 0f;
-                kneeAt = left * apart + forward * (legs.KneeZ * unit) + Vector3.UnitY * (KissKneeUp * unit - heelsDrop);
+                kneeAt = left * apart + forward * (kneeZ * unit) + Vector3.UnitY * (KissKneeUp * unit - heelsDrop);
                 var flat = MathF.Sqrt(MathF.Max(b.Shin * b.Shin - (KissKneeUp - KissAnkleUp) * (KissKneeUp - KissAnkleUp) - inward * inward, 0f)) * unit;
                 ankleAt = kneeAt - forward * flat - left * (inward * unit) + Vector3.UnitY * ((KissAnkleUp - KissKneeUp) * unit);
                 footAt = SafeNormal(-forward * 0.11f - Vector3.UnitY * 0.03f, -forward);

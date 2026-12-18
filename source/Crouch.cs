@@ -106,7 +106,7 @@ public sealed partial class Plugin {
         // (past sat on the heels: folded forward over the knees, little by little - right down, the face by the floor)
         var sat = MathF.Min(level, CrouchSat);
         var sit = CrouchKneelSitFrom + (sat - CrouchSquat) / (CrouchSat - CrouchSquat) * (CrouchKneelSitMost - CrouchKneelSitFrom);
-        return new KissLegs { Ok = true, Kneel = true, KneeZ = 0.12f, Sit = sit * MathF.PI / 180f, Bow = MathF.Max(level - CrouchSat, 0f) / (CrouchMost - CrouchSat) * CrouchBowMost };
+        return new KissLegs { Ok = true, Kneel = true, KneeZ = 0.12f, Straight = true, Sit = sit * MathF.PI / 180f, Bow = MathF.Max(level - CrouchSat, 0f) / (CrouchMost - CrouchSat) * CrouchBowMost };
     }
 
     /// <summary>The bone update: everyone who's down by hand - you, your pairs - unless a kiss or a grab has their legs
