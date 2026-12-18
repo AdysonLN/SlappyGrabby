@@ -31,6 +31,8 @@ public sealed partial class Plugin {
         public Matrix4x4[]? LocalDelta;            // the same in each bone's own space (against its parent): Customize+'s
                                                    // own per-bone change, whatever the pose - it carries down the chain
         public nint PreSkeleton;
+        public int LegPostFrame = -10;             // (...and the LegPreFrame that Post was measured for)
+        public int LegPreFrame = -10;              // (the frame Pre was last taken at the very end of the bone update, for the legs - KissLegs.cs)
         public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)
         public int KissPosedFrame = -10;           // (the last frame a kiss - or its crouch, a stance held after it - posed them)
     }

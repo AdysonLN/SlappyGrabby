@@ -34,6 +34,10 @@ public sealed partial class Plugin {
         public bool Held;              // (no kiss on, still down on the knees)
         public Vector3 At;             // (where they were when the kiss ended: walked off from there, they get up)
         public int KissedFrame = -1, DoneFrame = -1;
+        // (put right for how the legs are really drawn - Customize+ & co after us: the body this much lower (model, m) -
+        // as shown, eased; as measured squatting (kept once on the knees) and on the knees; frames waited, standing, to measure)
+        public float CompShown, CompSquat, CompKneel;
+        public int Waited;
         public int SolvedFrame = -1;   // (debug: the last frame a new way of standing was worked out)
         public KissLegs Before;        // (debug: ...and the one before it)
         // (where the legs are drawn: gliding after where the spot wants them - a hand slid down a body takes them down smoothly)
@@ -444,7 +448,28 @@ public sealed partial class Plugin {
         if(stance.DoneFrame == renderFrame) return true;   // (once a frame)
         stance.DoneFrame = renderFrame;
         var slow = stance.To.Kneel;
+        // where the legs were drawn last frame against where we left them (Customize+ & co come after us: longer legs go
+        // down standing, forward bent - so the feet of a deep squat were drawn off the floor, the knees of a kneel in it)
+        legMeasure.Add(actor);
+        var drawnBody = BodyFor(actor);
+        Matrix4x4[]? leftAs = drawnBody.Pre, drawnAs = drawnBody.Post;
+        var measuredNow = drawnBody.LegPreFrame == renderFrame - 1 && drawnBody.LegPostFrame == renderFrame - 1 && leftAs != null && drawnAs != null && leftAs.Length == drawnAs.Length
+            && ankle[0] < leftAs.Length && ankle[1] < leftAs.Length && knee[0] < leftAs.Length && knee[1] < leftAs.Length;
+        float DrawnLower(int bone) => drawnAs![bone].M42 - leftAs![bone].M42;
+        var standKnown = legStandDrop.TryGetValue(actor, out var standDrop);
+        // (standing still, as the game has them: how far down the feet are drawn so - what a squat keeps them at. Not
+        // known yet: a few frames waited for it, before anything moves)
+        var wasUp = stance.W <= 0f;
+        if(wasUp && measuredNow) {
+            var stood = 0.5f * (DrawnLower(ankle[0]) + DrawnLower(ankle[1]));
+            if(float.IsFinite(stood) && MathF.Abs(stood) < 0.3f) {
+                if(legStandDrop.Count > 64) legStandDrop.Clear();
+                legStandDrop[actor] = standDrop = stood;
+                standKnown = true;
+            }
+        }
         stance.W = Math.Clamp(stance.W + (kissing || stance.Held || CrouchLevelOf(actor) > 0.001f ? dt : -dt) / (slow ? 0.9f : 0.5f), 0f, 1f);
+        if(wasUp && !standKnown && stance.Waited < 8 && stance.W > 0f) { stance.Waited++; stance.W = 0f; return true; }
         if(stance.W <= 0f && !kissing) { kissStances.Remove(actor); return false; }
         kneels = stance.To.Kneel;
         var all = SmoothStep(stance.W);
@@ -489,7 +514,8 @@ public sealed partial class Plugin {
         if(stance.To.Kneel && stance.To.Straight) {
             var thighNow = SideThigh(b, stance.To.Spread);
             var squatHip = SideStanding(b, CrouchSquatDrop, 0f, 0f, out _, true) + (b.Hip - b.Hara);   // (the hip's joint, squatting as deep as it goes)
-            var level = (squatHip.Y - KissKneeUp + heelsDrop / unit) / MathF.Max(thighNow, 0.05f);
+            // (...as drawn: what's put right on the knees and what was squatting, in it)
+            var level = (squatHip.Y - KissKneeUp + (heelsDrop + stance.CompKneel - stance.CompSquat) / unit) / MathF.Max(thighNow, 0.05f);
             var sitFrom = Math.Clamp(MathF.Acos(Math.Clamp(level, -1f, 1f)), 0f, CrouchKneelSitMost * MathF.PI / 180f);
             sitNow = sitFrom + (CrouchKneelSitMost * MathF.PI / 180f - sitFrom) * Math.Clamp(stance.To.KneelT, 0f, 1f);
             // (...and the knees as far forward as keeps the hips where the squat had them - not the body moved back as it
@@ -562,8 +588,27 @@ public sealed partial class Plugin {
             var third = FromTo(toeLast - ankleLast, kissLegFoot[side]);
             if(float.IsFinite(third.W) && float.IsFinite(third.X)) RotateSubtree(body, pose, ankle[side], ankleLast, third, kissTouched);
         }
+        // put right for how it's drawn: the whole body down (or up) so that, drawn, the feet of a squat are as high as
+        // they're drawn standing - and the knees of a kneel on the floor
+        if(measuredNow) {
+            var kneesLower = 0.5f * (DrawnLower(knee[0]) + DrawnLower(knee[1]));
+            var feetLower = 0.5f * (DrawnLower(ankle[0]) + DrawnLower(ankle[1]));
+            if(float.IsFinite(kneesLower) && float.IsFinite(feetLower)) {
+                if(!stance.To.Kneel && stance.KneelShown < 0.05f) stance.CompSquat = standKnown ? Math.Clamp(feetLower - standDrop, -0.12f, 0.12f) : 0f;
+                stance.CompKneel = Math.Clamp(kneesLower, -0.12f, 0.12f);
+            }
+        }
+        var compSquatNow = measuredNow && standKnown && !stance.To.Kneel ? Math.Clamp(0.5f * (DrawnLower(ankle[0]) + DrawnLower(ankle[1])) - standDrop, -0.12f, 0.12f) : stance.CompSquat;
+        var comp = compSquatNow + (stance.CompKneel * all - compSquatNow) * Math.Clamp(stance.KneelShown, 0f, 1f);
+        if(!float.IsFinite(comp)) comp = 0f;
+        stance.CompShown += (comp - stance.CompShown) * MathF.Min(1f, dt / 0.08f);
+        if(MathF.Abs(stance.CompShown) > 0.0002f) MoveSubtree(body, pose, hara, new Vector3(0f, -stance.CompShown, 0f), kissTouched);
         return true;
     }
+
+    // (whose legs are posed this frame - measured, as drawn; and how far down each one's feet are drawn standing, model m)
+    private readonly HashSet<nint> legMeasure = new();
+    private readonly Dictionary<nint, float> legStandDrop = new();
 
     private static readonly string[] HandsLegsBack = { "j_sebo_a", "j_sebo_b", "j_sebo_c" };
 

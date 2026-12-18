@@ -90,6 +90,8 @@ public sealed partial class Plugin {
         if(!Read(pose, hip, out var hipAt, out _) || !Read(pose, knee, out var kneeAt, out _) || !Read(pose, ankle, out var ankleAt, out _) || !Read(pose, toe, out var toeAt, out _)) return;
         var legs = CrouchLegs(level);
         var line = new System.Text.StringBuilder(FormattableString.Invariant($"[crouch] level {level:0.00} {(legs.Kneel ? "on the knees" : "squatting")} (drop {legs.Drop:0.000}), heels lift {HeelsLiftModel(who) * 1000f:0} mm"));
+        if(kissStances.TryGetValue(who, out var st))
+            line.Append(FormattableString.Invariant($", put right for how it's drawn: down {st.CompShown * 1000f:0.0} mm (squat {st.CompSquat * 1000f:0.0}, knees {st.CompKneel * 1000f:0.0}; standing the feet are drawn {(legStandDrop.TryGetValue(who, out var sd) ? sd * 1000f : float.NaN):0.0})"));
         line.Append(" | left leg: hip ").Append(Mm(hipAt)).Append(" knee ").Append(Mm(kneeAt)).Append(" (wanted ").Append(Mm(kissLegKnee[0])).Append(')')
             .Append(" ankle ").Append(Mm(ankleAt)).Append(" (wanted ").Append(Mm(kissLegAnkle[0])).Append(", the game's ").Append(Mm(ankleGame)).Append(')')
             .Append(" toes ").Append(Mm(toeAt)).Append(" (the game's ").Append(Mm(toeGame)).Append(')');
@@ -139,6 +141,7 @@ public sealed partial class Plugin {
     /// hand reaches for the shaft where the crouch has put it, not where it was standing.</summary>
     private unsafe void CrouchBeforeHands() {
         crouchedEarly.Clear();
+        legMeasure.Clear();   // (whose legs are posed this frame: listed again as they are - KissLegs.cs)
         if(!stanceMoves.IsEmpty) StanceMovesRun();   // (into GPose / out: the legs as they were, onto the actors - GposeStance.cs)
         var now = DateTime.UtcNow;
         static bool Stroking(HandHold?[]? set) { if(set != null) foreach(var h in set) if(h is { Stroking: true, Releasing: false }) return true; return false; }

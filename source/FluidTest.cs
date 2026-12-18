@@ -206,8 +206,8 @@ public sealed partial class Plugin {
         if(using_ && (mainConfig.SquirtSpotSet || mainConfig.MilkSpotSet || fluidPicking != 0) && SelfActor() is { } self) measured.Add(self.Address);
         // (the actor being edited: its spots measured the same, while they're picked or shown)
         if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) measured.Add(edited);
-        // (debug logging on, crouched: you measured too - where your legs are drawn, for the crouch's log line)
-        if(LoggingOn && crouchLevel > 0.001f && SelfActor() is { } crouched && !measured.Contains(crouched.Address)) measured.Add(crouched.Address);
+        // (whoever's legs are posed - crouched, knelt: measured too - where their feet and knees are really drawn, KissLegs.cs)
+        foreach(var legs in legMeasure) if(!measured.Contains(legs) && ObjectAlive(legs)) measured.Add(legs);
         fluidDeltaActors = measured.Count == 0 ? Array.Empty<nint>() : measured.ToArray();
     }
 
@@ -218,7 +218,13 @@ public sealed partial class Plugin {
     /// them too, and the dots came out off by that. Held by the hands: theirs stands (it's measured with them).</summary>
     private void FluidRecordPre() {
         var followed = deltaActors;
-        foreach(var actor in fluidDeltaActors) if(Array.IndexOf(followed, actor) < 0 && ObjectAlive(actor)) RecordPre(actor);
+        foreach(var actor in fluidDeltaActors) {
+            if(!ObjectAlive(actor)) continue;
+            // (posed legs: always taken here, at the very end - the hands' own record is from the middle of the frame)
+            var legs = legMeasure.Contains(actor);
+            if(legs || Array.IndexOf(followed, actor) < 0) RecordPre(actor);
+            if(legs) BodyFor(actor).LegPreFrame = renderFrame;
+        }
     }   // (measured for the liquids' spots - Customize+: the draw step's, with the hands')
 
     /// <summary>Where it comes out (world) and which way, by source: the pussy's opening - or a nipple (0 left, 1 right).</summary>
