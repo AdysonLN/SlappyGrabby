@@ -887,6 +887,7 @@ public sealed partial class Plugin {
             }
             // (one shaft between several pairs of breasts: bent into the first one's - the first to start)
             if(which == DpsTits && ((titsLead.TryGetValue(from, out var lead) && lead != on) || !titsBent.Add(from))) continue;
+            if(BothUnseen(from, on)) continue;   // (both far off or off the screen: not bent)
             try { DpsBend(from, on, which, hole); }
             catch(Exception ex) { Log.Warning($"[dps] {ex.Message}"); }
         }

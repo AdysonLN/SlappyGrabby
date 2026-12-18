@@ -44,7 +44,7 @@ public sealed partial class Plugin {
         var bones = Of("all: bone update"); var ui = Of("all: ui");
         return FormattableString.Invariant($"[perf] scene: {frames / Math.Max(seconds, 0.01):0.0} fps ({seconds * 1000 / Math.Max(frames, 1):0.0} ms a frame), the plugin {bones + ui:0.0} ms of it (bone update {bones:0.0}, ui {ui:0.0}); ") +
             FormattableString.Invariant($"players drawn {players}, pairs {pairs} (hands on: {pairHands} - posed a frame: {perfPairsFull / (double)Math.Max(frames, 1):0.0} in full, {perfPairsCheap / (double)Math.Max(frames, 1):0.0} plain), ") +
-            $"shafts tracked {softStates.Count}, leg stances {kissStances.Count}, kisses {kissWeight.Count}, dps {dpsNow.Length}, strokes {handStrokesNow.Length}, carries {carries.Count}, skins read {skins.Count}, C+ measured {deltaActors.Length}+{fluidDeltaActors.Length}, kept cum groups {keptGroups.Count}";
+            $"shafts tracked {softStates.Count}, leg stances {kissStances.Count}, kisses {kissWeight.Count}, dps {dpsNow.Length}, strokes {handStrokesNow.Length}, carries {carries.Count} (posed: {carryNow.Length}), skins read {skins.Count}, C+ measured {deltaActors.Length}+{fluidDeltaActors.Length}, kept cum groups {keptGroups.Count}";
     }
 
     /// <summary>Once a frame: now and then, the log gets the time per frame of each step.</summary>

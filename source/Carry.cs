@@ -1176,6 +1176,7 @@ public sealed partial class Plugin {
             if(c.Weight <= 0.001f || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried) continue;
             if(!Root(c.Carrier, out var kAt, out var kTurn, out var kScale) || !Root(c.Carried, out var cAt, out var cTurn, out var cScale)) continue;
             if(Vector3.Distance(kAt, cAt) > 15f) continue;   // (never drawn stretched far off their own spot)
+            if(BothUnseen(c.Carrier, c.Carried)) continue;   // (both far off or off the screen: not posed)
             var poses = carryTwoArmed.Contains(c.Carrier) ? CarryData.Straight : CarryData.Poses;
             var same = poses[c.Kind][0];
             var tall = poses[c.Kind][1];

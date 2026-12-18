@@ -1365,7 +1365,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("fight")) ApplyFight();
             LegTrace("leash+fight");
             HeadTrace("leash+fight");
-            using(Time("carry")) ApplyCarry();
+            using(Time("carry: pose")) ApplyCarry();
             HideCarriedWeapons();
             LegTrace("carry");
             HeadTrace("carry");

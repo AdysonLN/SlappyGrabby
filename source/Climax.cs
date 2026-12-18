@@ -396,7 +396,7 @@ public sealed partial class Plugin {
             }
             // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
             else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && DpsSpeedGroup().Count == 0 && DpsChainOf(asker.Owner, withSelf: false).Count > 0
-                    && !FarFromCamera(asker.Owner, KissShownWithin * 2)) {
+                    && !FarAway(asker.Owner, KissShownWithin * 2)) {
                 if(LoggingOn) Log.Warning($"[climax] {NameOf(asker.Owner)} pressed the heart near you - their sequence played here");
                 SequenceStart(asker.Owner);
             }

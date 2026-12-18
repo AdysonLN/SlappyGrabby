@@ -1084,6 +1084,7 @@ public sealed partial class Plugin {
     /// head nodded by <see cref="kissLickNod"/> (not by <paramref name="tilt"/>).</summary>
     private unsafe bool KissLean(nint actor, Vector3 worldSpot, Vector3 worldFacing, float w, Vector2 tilt, float amount, bool legs) {
         if(Seated(actor)) legs = false;   // (sat down: only the upper body leans to it)
+        using var timing = Time("kiss: lean");
         var pose = Pose(actor, out _);
         kissLeanMiss = "";
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) { kissLeanMiss = "not posed"; return false; }

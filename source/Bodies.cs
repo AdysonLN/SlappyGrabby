@@ -180,7 +180,7 @@ public sealed partial class Plugin {
                 var result = Moved(start, pivot, pivot + spring.Offset, turn, grow);
                 *bone = result;
                 body.Last[index] = new Written { Valid = true, Base = animated[index], Result = result };
-                var sizeLog = LoggingOn && spring.Zone.Kind == ZoneKind.Breasts && renderFrame - zoneScaleLogFrame >= 10;
+                var sizeLog = LoggingOn && spring.Zone.Kind == ZoneKind.Breasts && renderFrame - zoneScaleLogFrame >= 600 && SelfActor()?.Address == actor;   // (yours, now and then: a crowd's filled the log)
                 if(sizeLog) { zoneScaleLogFrame = renderFrame; ZoneScaleLog(actor, spring.Zone.Bone, body, index, spring, rawBefore, rawFrozen, animated[index], result, body.PinWeight[z]); MuneBonesLog(actor); }
                 // the bones hanging off it go along, turning round the same point
                 if(config.MoveCarriedBones) foreach(var childIndex in carried) {

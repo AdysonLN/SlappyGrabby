@@ -1129,7 +1129,7 @@ public sealed partial class Plugin {
     /// <summary>A pair's leash too far off to show: both ends past 32 m from the camera (never yours, nor anyone near you).
     /// Only how it looks - who's led still walks.</summary>
     private bool LeashFar(nint holder, nint leashed) =>
-        !Client.IsGPosing && FarFromCamera(holder, LeashShownWithin) && (leashed == 0 || FarFromCamera(leashed, LeashShownWithin));
+        !Client.IsGPosing && FarAway(holder, LeashShownWithin) && (leashed == 0 || FarAway(leashed, LeashShownWithin));
 
     private unsafe void ApplyLeashes() {
         var now = DateTime.UtcNow;
