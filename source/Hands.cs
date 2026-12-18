@@ -3154,7 +3154,8 @@ public sealed partial class Plugin {
                 distance = toTarget.Length();
                 reach = upperLength + foreLength;
                 var dir = SafeNormal(toTarget, -Vector3.UnitY);
-                var d = Math.Clamp(distance, ElbowNearest(upperLength, foreLength), reach * 0.999f);
+                if(!ArmRange(upperLength, foreLength, 0.999f, out var armNear, out var armFar)) break;   // (an arm read wrong - mid-redraw: left as the game has it)
+                var d = Math.Clamp(distance, armNear, armFar);
                 // keep the elbow on the side it bends now, a bit lower (steady, on your own body: where it was)
                 Vector3 pole;
                 if(ownSteady) pole = SafeNormal(lastPole - dir * Vector3.Dot(lastPole, dir), SafeNormal(Vector3.Cross(dir, Vector3.UnitX), -bodyUp));
@@ -3218,7 +3219,7 @@ public sealed partial class Plugin {
                         // (turned the other way round it, the hand puts its wrist somewhere else: the arm reaches for that)
                         var flipToWrist = palmTarget - Vector3.Transform(palmOnHand, flipGoal) - shoulder;
                         var flipDir = SafeNormal(flipToWrist, -Vector3.UnitY);
-                        var flipD = Math.Clamp(flipToWrist.Length(), ElbowNearest(upperLength, foreLength), reach * 0.999f);
+                        var flipD = Math.Clamp(flipToWrist.Length(), armNear, armFar);
                         var keepBad = ArmBadFor(pose, side, natural, dir, d, upperLength, foreLength, pole, handGoal);
                         var flipBad = ArmBadFor(pose, side, natural, flipDir, flipD, upperLength, foreLength, pole, flipGoal);
                         // (only the hold's very first weighing takes the better by a hair: after a gap in the posing - its elbow
