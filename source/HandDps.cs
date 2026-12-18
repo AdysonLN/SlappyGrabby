@@ -355,7 +355,7 @@ public sealed partial class Plugin {
                 var soloHold = on == me && from == me && going.Hold.Finger && SoloHoldPhase(me, out heldAt);
                 if(soloHold) { phase = heldAt; handDpsPhase[key] = phase; }
                 // (fingering: how deep - 0 just in .. 1 as deep as it goes)
-                var gripWanted = going.Hold.Finger ? FingerStroke(phase) : StrokeGripAt(going.Hold, phase, stroke.Amount, two, side);
+                var gripWanted = going.Hold.Finger ? FingerStroke(phase) : StrokeUnderLips(from, going.Hold, StrokeGripAt(going.Hold, phase, stroke.Amount, two, side));
                 going.Hold.GripT = climaxHold || soloHold ? going.Hold.GripT + (gripWanted - going.Hold.GripT) * MathF.Min(1f, dt * 10f) : gripWanted;
                 going.Hold.StrokeSpeed = speedNow;
                 going.Hold.StrokeAmount = Math.Clamp(stroke.Amount, 0.1f, 1f);
@@ -391,7 +391,7 @@ public sealed partial class Plugin {
                 h.StrokePhase += dt * h.StrokeSpeed / 60.0 * Math.PI * 2 + fix;
                 h.StrokePhase -= Math.Floor(h.StrokePhase / (Math.PI * 2)) * Math.PI * 2;
                 var two = remote.Hands[1 - side] is { Stroking: true, Finger: false, Releasing: false } o && o.Actor == h.Actor;
-                h.GripT = h.Finger ? FingerStroke(h.StrokePhase) : StrokeGripAt(h, h.StrokePhase, h.StrokeAmount, two, side);
+                h.GripT = h.Finger ? FingerStroke(h.StrokePhase) : StrokeUnderLips(h.Actor, h, StrokeGripAt(h, h.StrokePhase, h.StrokeAmount, two, side));
                 h.GripGoal = float.NaN;
             }
         // strokes - each one coming back down to the base end: the giver's moan, their face (whoever's hand it is)
@@ -555,6 +555,27 @@ public sealed partial class Plugin {
         hold.GripPointWorld = rootAt + Vector3.Transform(hold.StrokeAt * size, rootTurn);
         hold.ShaftDirWorld = SafeNormal(Vector3.Transform(hold.StrokeDir, rootTurn), dir);
         DemoStrokeNote(hold);
+    }
+
+    /// <summary>A stroke on a shaft that's in someone's mouth too: the hand kept below the lips - its stroke squeezed into
+    /// what's left out of the mouth (all the way in: held at the base).</summary>
+    private float StrokeUnderLips(nint shaftOwner, HandHold hold, float grip) {
+        var length = MathF.Max(hold.ShaftLength, 0.05f);
+        var top = float.NaN;
+        try {
+            foreach(var (f, o, w, _) in dpsNow) {
+                if(f != shaftOwner || w != 2 || o == 0 || OralOnPussy(f, o) || DpsAnal(f, o, 2)) continue;
+                // (how far in it is - the bend's, last frame; not known yet: about half)
+                var inside = mouthStates.TryGetValue(o, out var m) && m.LastIn >= 0 ? m.LastIn : length * 0.5f;
+                var handHalf = Math.Clamp(0.05f / length, 0.06f, 0.3f);
+                top = Math.Clamp((length - inside) / length - handHalf, 0f, 1.08f);
+                break;
+            }
+        } catch(InvalidOperationException) { }   // (the mouths' list changed under us: as it was)
+        if(float.IsNaN(top)) return grip;
+        var lowest = Math.Clamp(0.065f / length, GripMin + 0.03f, 0.6f);
+        if(top <= lowest) return lowest;
+        return lowest + (grip - lowest) * (top - lowest) / (1.08f - lowest);
     }
 
     /// <summary>Where along the shaft a stroking hand is, that far into its stroke - the same sum on every screen.</summary>
