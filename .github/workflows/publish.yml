@@ -81,8 +81,21 @@ jobs:
               except ValueError: return False
           # (a testing build only while it's newer than the current one - otherwise everyone gets the current one)
           if not (testing and newer(testing, version)): testing, testing_link = version, link
+          # (the testing build's own API level - Dalamud only offers a testing version that names one, the one it runs)
+          import zipfile
+          def api_level(path):
+              try:
+                  with zipfile.ZipFile(path) as z:
+                      for name in z.namelist():
+                          if name.endswith('.json') and '/' not in name and not name.endswith('deps.json'):
+                              level = json.loads(z.read(name).decode('utf-8-sig')).get('DalamudApiLevel')
+                              if isinstance(level, int): return level
+              except Exception: pass
+              return None
           listing = json.load(open('repo.json', encoding='utf-8'))
+          testing_api = api_level('testing.zip') if testing_link != link else None
           for plugin in listing:
+              plugin['TestingDalamudApiLevel'] = testing_api or plugin.get('DalamudApiLevel')
               if plugin.get('AssemblyVersion') != version or plugin.get('TestingAssemblyVersion') != testing:
                   plugin['AssemblyVersion'] = version
                   plugin['TestingAssemblyVersion'] = testing
