@@ -11,17 +11,20 @@ using Buttplug.Core.Messages;
 namespace GrabbySlappy;
 
 // Toys (Toys.cs): the connection to Intiface Central (Buttplug.io, a WebSocket on this PC - it talks to the toys over
-// Bluetooth). One loop on its own thread: connect, scan, then about 15 times a second the latest level the game wants
-// goes to every toy not unticked (its vibrate, oscillate or rotate motors) - only when it changed, never a backlog; a send or a stop that didn't go through
-// is tried again on the next pass. Not there: tried again now and then, quietly. The game quiet for half a second (a
-// freeze, a loading screen): 0. Every Buttplug call is made from this loop - never from the game's thread - and nothing
-// here throws back at the game. No Dalamud in here either.
+// Bluetooth). One loop on its own thread: connect, scan, then about 15 times a second every toy not unticked gets the
+// latest level of what it takes (its vibrate, oscillate or rotate motors) - a stroker the depth, on its position motors -
+// each only when it changed, never a backlog; a send or a stop that didn't go through is tried again on the next pass.
+// Not there: tried again now and then, quietly. The game quiet for half a second (a freeze, a loading screen): 0. Every
+// Buttplug call is made from this loop - never from the game's thread - and nothing here throws back at the game. No
+// Dalamud in here either.
 internal sealed class ToyLink : IDisposable {
     public const string NotRunning = "Not connected - is Intiface Central running with its server started?";
     private const string ClientName = "Slappy & Grabby";
 
-    /// <summary>A toy with something to vibrate: its name (what unticking is kept by), the name to show, how many motors.</summary>
-    public readonly record struct Device(string Name, string Shown, int Motors);
+    /// <summary>A toy with something to drive: its name (what unticking and routes are kept by), the name to show, how
+    /// many motors, whether it's a stroker (a position motor), whether a level drives any of its motors and whether one
+    /// besides a stroker's.</summary>
+    public readonly record struct Device(string Name, string Shown, int Motors, bool Strokes, bool LevelMotors, bool OtherMotors);
 
     public readonly string Url;
     public volatile string Status = "Connecting...";
@@ -32,36 +35,68 @@ internal sealed class ToyLink : IDisposable {
 
     private readonly Action<string> log;
     private readonly ToyMixer mixer = new();
-    private readonly ToyGate gate = new();
+    private readonly Dictionary<uint, Toy> toys = new();   // (by device index - the loop's only)
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly CancellationTokenSource cancel = new();
     private readonly SemaphoreSlim wake = new(0);
     private readonly Task loop;
     private volatile HashSet<string> off;
+    private volatile Dictionary<string, ToyRoute> routes;
     private volatile bool connected, closing, stopNow, scanNow, devicesChanged;
     private string lastProblem = string.Empty;
 
     // (one connection's own: its client dropping says so here - an old client's late word can't end a newer one)
     private sealed class Session { public volatile bool Dropped; }
 
-    public ToyLink(string url, Action<string> log, IEnumerable<string>? devicesOff = null) {
+    // (one toy's sends: its level and its position, each gated on its own - and when it last moved, for how long the next
+    // move takes)
+    private sealed class Toy {
+        public readonly ToyGate Level = new(), Position = new();
+        public double MovedAt = double.NegativeInfinity;
+        public bool PositionLevel;   // (a level above 0 went to its position motors, no 0 known to have since - stopped once before they stroke)
+        public bool Holding = true;  // (stopped, or just found: the stroker stays where it is till something's in again - a stop never moves it)
+        public void Owe() { Level.Owe(); Position.Owe(); }
+        public void Reset() { Level.Reset(); Position.Reset(); PositionLevel = false; Holding = true; }
+    }
+
+    // (what one pass sends one toy: its level, or its position - done once every one of them went through)
+    private sealed class Batch {
+        public readonly Toy Toy;
+        public readonly bool Position, PositionZero;   // (PositionZero: a 0 to its position motors - through, their level's known gone)
+        public readonly float Value;
+        public readonly List<Task> Sends = new();
+        public bool Ok = true;
+        public Batch(Toy toy, bool position, float value, bool positionZero = false) { Toy = toy; Position = position; Value = value; PositionZero = positionZero; }
+    }
+
+    public ToyLink(string url, Action<string> log, IEnumerable<string>? devicesOff = null, IEnumerable<KeyValuePair<string, ToyRoute>>? toyRoutes = null) {
         Url = url;
         this.log = log;
         off = new HashSet<string>(devicesOff ?? Array.Empty<string>());
+        routes = Copy(toyRoutes);
         loop = Task.Run(() => Loop(cancel.Token));
     }
 
     private double Now => clock.Elapsed.TotalSeconds;
 
-    /// <summary>(The game, every frame) the steady level, 0 to 1 - 0 too: it's what tells the link the game's still there.</summary>
-    public void SetSteady(float level) { lock(mixer) mixer.SetSteady(level, Now); }
+    /// <summary>(The game, every frame) the steady level and how deep it is, 0 to 1 - 0 too: it's what tells the link the
+    /// game's still there.</summary>
+    public void SetSteady(float level, float depth) { lock(mixer) mixer.SetSteady(level, depth, Now); }
 
     /// <summary>A short pulse: this level held a moment, faded out by the end.</summary>
-    public void Pulse(float level, double seconds, double hold = 0.1) { lock(mixer) mixer.Pulse(level, seconds, Now, hold); }
+    public void Pulse(ToyChannel channel, float level, double seconds, double hold = 0.1) { lock(mixer) mixer.Pulse(channel, level, seconds, Now, hold); }
 
     public void SetMax(float max) { lock(mixer) mixer.Max = ToyMixer.Clamp01(max); }
 
     public void SetDevicesOff(IEnumerable<string> names) { off = new HashSet<string>(names); devicesChanged = true; Wake(); }
+
+    public void SetRoutes(IEnumerable<KeyValuePair<string, ToyRoute>> all) { routes = Copy(all); devicesChanged = true; Wake(); }
+
+    private static Dictionary<string, ToyRoute> Copy(IEnumerable<KeyValuePair<string, ToyRoute>>? all) {
+        var copy = new Dictionary<string, ToyRoute>();
+        foreach(var (name, route) in all ?? Array.Empty<KeyValuePair<string, ToyRoute>>()) copy[name] = route?.Copy() ?? new ToyRoute();
+        return copy;
+    }
 
     public void Scan() { scanNow = true; Wake(); }
 
@@ -119,21 +154,20 @@ internal sealed class ToyLink : IDisposable {
                 wait = 5;
                 lastProblem = string.Empty;
                 log($"connected to {Url}");
-                gate.Reset();
+                toys.Clear();
                 devicesChanged = true;
                 Status = "Connected";
                 await Bounded(() => client.StartScanningAsync(token), 1000, "scan");
-                var resend = false;   // (the toys changed, or the last send didn't go through: everyone gets the level again - an unticked one its 0)
                 while(!token.IsCancellationRequested && !session.Dropped && client.Connected) {
                     if(stopNow) {
                         stopNow = false;
                         if(await Bounded(() => client.StopAllDevicesAsync(token), 400, "stop all")) {
-                            gate.Reset();
+                            foreach(var toy in toys.Values) toy.Reset();
                             stopped = true;
                             log("stop all sent");
                         } else {
                             stopNow = true;   // (again on the next pass)
-                            resend = true;    // (and a 0 on its way, if the level's 0)
+                            foreach(var toy in toys.Values) toy.Level.Owe();   // (and a 0 on its way, if the level's 0)
                         }
                     }
                     if(closing && stopped) break;
@@ -143,18 +177,18 @@ internal sealed class ToyLink : IDisposable {
                         await Bounded(() => client.StopScanningAsync(token), 1000, "stop scanning");
                         await Bounded(() => client.StartScanningAsync(token), 1000, "scan");
                     }
+                    // (the toys, which are unticked or their routes changed: everyone gets theirs again - an unticked one its 0)
                     if(devicesChanged) {
                         devicesChanged = false;
                         Devices = Snapshot(client);
                         Status = $"Connected - {Devices.Length} toy{(Devices.Length == 1 ? "" : "s")}";
-                        resend = true;
+                        try {
+                            var present = new HashSet<uint>(client.Devices.Select(device => device.Index));
+                            foreach(var index in toys.Keys.Where(index => !present.Contains(index)).ToList()) toys.Remove(index);
+                        } catch(Exception ex) { log($"devices: {ex.GetBaseException().Message}"); }
+                        foreach(var toy in toys.Values) toy.Owe();
                     }
-                    float level;
-                    lock(mixer) level = mixer.Level(Now);
-                    if(gate.ShouldSend(level, Now, resend)) {
-                        if(await Send(client, level, resend, token)) { gate.Done(level, Now); resend = false; }
-                        else { gate.Failed(Now); resend = true; }
-                    }
+                    await Send(client, token);
                     try { await wake.WaitAsync(TimeSpan.FromSeconds(ToyGate.Gap), token); } catch(OperationCanceledException) { }
                 }
             } catch(OperationCanceledException) when(token.IsCancellationRequested || closing) {
@@ -199,14 +233,20 @@ internal sealed class ToyLink : IDisposable {
     }
 
     // (what a level can drive, best first: a motor that does more than one - a stroker's oscillate and position - gets
-    // the first it has. Position isn't one: it wants strokes, not a level)
+    // the first it has)
     private static readonly OutputType[] LevelOutputs = { OutputType.Vibrate, OutputType.Oscillate, OutputType.Rotate };
 
-    /// <summary>A toy's motors a level can drive, each with what it's driven by.</summary>
-    private static IEnumerable<(ButtplugClientDeviceFeature Feature, OutputType Kind)> Motors(ButtplugClientDevice device) {
-        foreach(var feature in device.Features.Values)
+    /// <summary>A toy's motors there's something for: what a level drives it by (if anything), what a position does (if
+    /// it's a stroker's - a move over a time if it takes one).</summary>
+    private static IEnumerable<(ButtplugClientDeviceFeature Feature, OutputType? Level, OutputType? Position)> Motors(ButtplugClientDevice device) {
+        foreach(var feature in device.Features.Values) {
+            OutputType? level = null, position = null;
             foreach(var kind in LevelOutputs)
-                if(feature.HasOutput(kind)) { yield return (feature, kind); break; }
+                if(feature.HasOutput(kind)) { level = kind; break; }
+            if(feature.HasOutput(OutputType.HwPositionWithDuration)) position = OutputType.HwPositionWithDuration;
+            else if(feature.HasOutput(OutputType.Position)) position = OutputType.Position;
+            if(level != null || position != null) yield return (feature, level, position);
+        }
     }
 
     private static DeviceOutputCommand Command(OutputType kind, double level) => kind switch {
@@ -218,33 +258,87 @@ internal sealed class ToyLink : IDisposable {
     private static Device[] Snapshot(ButtplugClient client) {
         var list = new List<Device>();
         foreach(var device in client.Devices) {
-            var motors = Motors(device).Count();
-            if(motors == 0) continue;
-            list.Add(new Device(device.Name, string.IsNullOrWhiteSpace(device.DisplayName) ? device.Name : device.DisplayName, motors));
+            var motors = Motors(device).ToList();
+            if(motors.Count == 0) continue;
+            list.Add(new Device(device.Name, string.IsNullOrWhiteSpace(device.DisplayName) ? device.Name : device.DisplayName, motors.Count,
+                motors.Any(motor => motor.Position != null), motors.Any(motor => motor.Level != null), motors.Any(motor => motor.Level != null && motor.Position == null)));
         }
         return list.ToArray();
     }
 
-    /// <summary>The level to every vibrator of every toy that isn't unticked - an unticked one 0 (once, when the list
-    /// changed). True: every one of them went through (one failing doesn't keep the rest from being tried).</summary>
-    private async Task<bool> Send(ButtplugClient client, float level, bool force, CancellationToken token) {
+    /// <summary>Every toy what it takes: its level to its motors, a stroker's depth to its position motors - an unticked
+    /// one 0 (once, when the list changed). Each toy's own gates say what's due; one failing doesn't keep the rest from
+    /// being tried, and is tried again on the next pass.</summary>
+    private async Task Send(ButtplugClient client, CancellationToken token) {
         var skip = off;
-        var sends = new List<Task>();
-        var ok = true;
+        var routed = routes;
+        var now = Now;
+        var batches = new List<Batch>();
         ButtplugClientDevice[] devices;
-        try { devices = client.Devices; } catch(Exception ex) { log($"vibrate: {ex.GetBaseException().Message}"); return false; }
+        try { devices = client.Devices; } catch(Exception ex) { log($"send: {ex.GetBaseException().Message}"); return; }
         foreach(var device in devices) {
+            Batch? batch = null;
             try {
+                if(!toys.TryGetValue(device.Index, out var toy)) { toys[device.Index] = toy = new Toy(); toy.Owe(); }
                 var unticked = skip.Contains(device.Name);
-                if(unticked && !force) continue;
-                var value = unticked ? 0.0 : Math.Clamp(level, 0f, 1f);
-                foreach(var (feature, kind) in Motors(device)) {
-                    try { sends.Add(feature.RunOutputAsync(Command(kind, value), token)); }
-                    catch(Exception ex) { ok = false; log($"vibrate {device.Name}: {ex.GetBaseException().Message}"); }
+                var route = routed.TryGetValue(device.Name, out var found) ? found : ToyRoute.All;
+                var motors = Motors(device).ToList();
+                // (a stroker with nothing a level drives: always strokes)
+                var stroking = !unticked && (route.Strokes || !motors.Any(motor => motor.Level != null)) && motors.Any(motor => motor.Position != null);
+                float level, depth;
+                lock(mixer) {
+                    level = unticked ? 0f : mixer.Level(now, route.Impacts, route.Depth, route.Slaps);
+                    depth = mixer.Depth(now);
                 }
-            } catch(Exception ex) { ok = false; log($"vibrate {device.Name}: {ex.GetBaseException().Message}"); }
+                // (its position motors were going at a level: a 0 to them first - they stroke once that's gone through)
+                var stopFirst = stroking && toy.PositionLevel;
+                if(stopFirst) toy.Level.Owe();
+                var levels = motors.Where(motor => motor.Level != null && (!stroking || motor.Position == null || stopFirst)).ToList();
+                if(levels.Count > 0 && toy.Level.ShouldSend(level, now)) {
+                    // (above 0 to its position motors: noted as it goes - one that times out may have got there)
+                    var toPosition = levels.Any(motor => motor.Position != null);
+                    var positionValue = stroking ? 0f : level;
+                    if(toPosition && positionValue > 0f) toy.PositionLevel = true;
+                    batch = new Batch(toy, false, level, toPosition && positionValue <= 0f);
+                    batches.Add(batch);
+                    foreach(var (feature, kind, position) in levels)
+                        batch.Sends.Add(feature.RunOutputAsync(Command(kind!.Value, stroking && position != null ? 0.0 : Math.Clamp(level, 0f, 1f)), token));
+                }
+                batch = null;
+                // (in all the way: 0 - the sleeve down; out: 1. Not scaled by the max intensity)
+                var at = Math.Clamp(1f - depth, 0f, 1f);
+                if(toy.Holding && depth > 0f) { toy.Holding = false; toy.Position.Owe(); }
+                if(stroking && !stopFirst && !toy.Holding && toy.Position.ShouldSend(at, now)) {
+                    var ms = (uint)Math.Clamp((now - toy.MovedAt) * 1000, 66, 500);
+                    batch = new Batch(toy, true, at);
+                    batches.Add(batch);
+                    foreach(var (feature, _, position) in motors)
+                        if(position != null)
+                            batch.Sends.Add(feature.RunOutputAsync(position == OutputType.HwPositionWithDuration ? DeviceOutput.PositionWithDuration.Percent(at, ms) : DeviceOutput.Position.Percent(at), token));
+                }
+            } catch(Exception ex) {
+                if(batch != null) batch.Ok = false;
+                log($"send {device.Name}: {ex.GetBaseException().Message}");
+            }
         }
-        if(sends.Count > 0 && !await Bounded(() => Task.WhenAll(sends), 500, "vibrate")) ok = false;
-        return ok;
+        var sends = batches.SelectMany(each => each.Sends).ToArray();
+        if(sends.Length > 0) await Bounded(() => Task.WhenAll(sends), 500, "send");
+        var done = Now;
+        foreach(var each in batches) {
+            var gate = each.Position ? each.Toy.Position : each.Toy.Level;
+            if(!each.Ok || !each.Sends.All(send => send.IsCompletedSuccessfully)) { gate.Failed(done); continue; }
+            gate.Done(each.Value, done);
+            if(each.Position) each.Toy.MovedAt = done;
+            else if(each.PositionZero) each.Toy.PositionLevel = false;
+        }
     }
+}
+
+/// <summary>(Settings.ToysRoutes, by the toy's name) what one toy takes of the Toys tab's rows - a toy with none: all of it.</summary>
+public sealed class ToyRoute {
+    public bool Impacts = true, Depth = true, Slaps = true;   // the rows it buzzes with
+    public bool Strokes = true;                               // a stroker: its position follows the depth (off: a level, like the others)
+
+    internal static readonly ToyRoute All = new();
+    internal ToyRoute Copy() => (ToyRoute)MemberwiseClone();
 }
