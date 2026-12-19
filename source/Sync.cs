@@ -176,6 +176,7 @@ public sealed partial class Plugin {
     /// true if they changed. The first character you log in with keeps the code from before codes were per character.</summary>
     private bool SwitchSyncCharacter(ulong character) {
         if(config.SyncOwner == character) return false;
+        ClearPairAudio();
         if(config.SyncOwner == 0) {
             config.SyncOwner = character;
             Save();
@@ -341,6 +342,10 @@ public sealed partial class Plugin {
                         Log.Warning($"[sync] pair {uid} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
                     }
                     peer.Online = true;
+                    if(access == PairAccess.Direct && peer.Ident != ident && AudioPrefs.Overrides.ContainsKey(ident)) {
+                        PromoteAudio(uid, ident);
+                        Save();
+                    }
                     peer.Ident = ident;
                     peer.Zone = zone;
                     break;
@@ -372,18 +377,7 @@ public sealed partial class Plugin {
         }
     }
 
-    internal float layoutLeft, layoutWidth;
-
-    /// <summary>How wide a pairs table can be from where it starts: to the card's inner right edge (the window's rows end at
-    /// layoutLeft + layoutWidth; the card keeps its padding inside that) - and never past what the window has left.</summary>
-    private float PairsTableWidth(float natural) {
-        var avail = ImGui.GetContentRegionAvail().X;
-        if(layoutWidth <= 0) return MathF.Min(natural, avail);
-        return MathF.Max(MathF.Min(ToCardEdge(), avail), 50f);
-    }
-
-    // (from the cursor to the sync card's inner right edge)
-    private float ToCardEdge() => layoutLeft + layoutWidth - ImGui.GetCursorPosX() - 12f * SettingsWindow.Scale;
+    internal float layoutLeft;
 
     // (a text field on the sync card: a darker ground and an edge - the card is the theme's field colour, a plain field
     // doesn't show on it)
@@ -401,30 +395,30 @@ public sealed partial class Plugin {
         return width + ImGui.GetStyle().FramePadding.X * 2;
     }
 
-    /// <summary>The pairs table at its natural width (code, note, status, the three buttons with a gap before the bin).</summary>
-    private float PairsNaturalWidth() {
-        var style = ImGui.GetStyle();
-        var scale = UiScale;
-        var status = MathF.Max(ImGui.CalcTextSize("Offline").X, ImGui.CalcTextSize("Paused").X);
-        var buttons = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + IconButtonWidth(FontAwesomeIcon.Trash) + style.ItemSpacing.X + 12 * scale + 12 * scale;
-        var scrollbar = config.SyncPairs.Count > 15 ? style.ScrollbarSize : 0;
-        return ImGui.CalcTextSize("XXXXX-XXXXX").X + 150 * scale + status + buttons + style.CellPadding.X * 8 + scrollbar;
-    }
+    // All lists share the same three controls: settings, sound and pause.
+    private static float PairButtonWidth() => MathF.Ceiling(ImGui.GetFrameHeight() * 1.25f);
 
-    /// <summary>The pairs' table: past 15 of them, 15 rows high with a scroll bar (not on down off the screen).</summary>
-    private bool PairsTable(int count) {
-        const int shown = 15;
-        var scroll = count > shown;
-        var rowHeight = ImGui.GetFrameHeight() + ImGui.GetStyle().CellPadding.Y * 2;
-        var flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit | (scroll ? ImGuiTableFlags.ScrollY : ImGuiTableFlags.None);
-        return ImGui.BeginTable("##pairs", 4, flags, new Vector2(PairsTableWidth(PairsNaturalWidth()), scroll ? rowHeight * shown : 0));
+    private static float PairButtonsWidth() =>
+        3 * PairButtonWidth() + 2 * ImGui.GetStyle().ItemSpacing.X;
+
+    private static bool PairButton(string id, FontAwesomeIcon icon, Vector4? tint = null) =>
+        IconButton(id, icon, tint, PairButtonWidth());
+
+    private static bool BeginPairsTable(string id, bool direct) {
+        const ImGuiTableFlags flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit;
+        if(!ImGui.BeginTable(id, direct ? 4 : 3, flags, new Vector2(ImGui.GetContentRegionAvail().X, 0))) return false;
+        if(direct) ImGui.TableSetupColumn("Code", ImGuiTableColumnFlags.WidthFixed);
+        ImGui.TableSetupColumn(direct ? "Note" : "Name", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthFixed, PairStatusWidth());
+        ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, PairButtonsWidth());
+        return true;
     }
 
     /// <summary>A small button with an icon (FontAwesome) on it - tinted, if a colour's given.</summary>
-    private static bool IconButton(string id, Dalamud.Interface.FontAwesomeIcon icon, Vector4? tint = null) {
+    private static bool IconButton(string id, Dalamud.Interface.FontAwesomeIcon icon, Vector4? tint = null, float width = 0) {
         SharpFonts.PushIcon();
         if(tint is { } colour) ImGui.PushStyleColor(ImGuiCol.Text, colour);
-        var clicked = ImGui.Button($"{icon.ToIconString()}##{id}");
+        var clicked = ImGui.Button($"{icon.ToIconString()}##{id}", new Vector2(width, 0));
         if(tint != null) ImGui.PopStyleColor();
         ImGui.PopFont();
         return clicked;
@@ -474,27 +468,27 @@ public sealed partial class Plugin {
     private bool DrawSyncDevSettings() {
         var changed = false;
         if(ImGui.Checkbox("Follow a pair who leads me by the hand", ref config.FollowWhenLed)) changed = true;
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("When a pair holding your hand walks off, your game follows them (/follow).");
+        if(ImGui.IsItemHovered()) PluginTip.Text("When a pair holding your hand walks off, your game follows them (/follow).");
         if(ImGui.Checkbox("Walk with a pair who leads me by the hand (instead of /follow)", ref config.WalkWithPair)) changed = true;
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("A pair leading you by the hand: your character walks beside them, through the game's own movement input.");
+        if(ImGui.IsItemHovered()) PluginTip.Text("A pair leading you by the hand: your character walks beside them, through the game's own movement input.");
         if(ImGui.Checkbox("Slow-walk while holding hands", ref config.WalkWhenHolding)) changed = true;
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("Holding someone's hand: your walk toggle goes on (back as it was once you let go).");
+        if(ImGui.IsItemHovered()) PluginTip.Text("Holding someone's hand: your walk toggle goes on (back as it was once you let go).");
         var width = 200 * UiScale;
         var trail = config.LeadTrail * 100f;
         ImGui.SetNextItemWidth(width);
         if(ImGui.SliderFloat("Trail behind", ref trail, 0f, 100f, "%.0f%%")) { config.LeadTrail = trail / 100f; changed = true; }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far someone you lead by the hand walks behind your shoulder, once they've got going.");
+        if(ImGui.IsItemHovered()) PluginTip.Text("How far someone you lead by the hand walks behind your shoulder, once they've got going.");
         var start = config.LeadStart * 100f;
         ImGui.SetNextItemWidth(width);
         if(ImGui.SliderFloat("Catch up start", ref start, 0f, 100f, "%.0f%%")) { config.LeadStart = start / 100f; changed = true; }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("The trail and drag they start with as you set off.");
+        if(ImGui.IsItemHovered()) PluginTip.Text("The trail and drag they start with as you set off.");
         ImGui.SetNextItemWidth(width);
         if(ImGui.SliderFloat("Catch up time", ref config.LeadSettle, 0.2f, 8f, "%.1f s")) changed = true;
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("How long they take to ease from the catch up start to the trail / drag.");
+        if(ImGui.IsItemHovered()) PluginTip.Text("How long they take to ease from the catch up start to the trail / drag.");
         var drag = config.LeadDrag * 100f;
         ImGui.SetNextItemWidth(width);
         if(ImGui.SliderFloat("Drag", ref drag, 0f, 100f, "%.0f%%")) { config.LeadDrag = drag / 100f; changed = true; }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("How sluggishly they take your steps.");
+        if(ImGui.IsItemHovered()) PluginTip.Text("How sluggishly they take your steps.");
         if(ImGui.Checkbox("Pairs walking with me: their real character (held and placed - no copy)", ref config.RealPairs)) changed = true;
         ImGui.BeginDisabled(config.RealPairs);
         if(ImGui.Checkbox("Show a pair I lead as a copy (smooth)", ref config.PairCopies)) changed = true;
@@ -521,45 +515,19 @@ public sealed partial class Plugin {
 
     /// <summary>(Settings:) connecting, your code, your pairs.</summary>
     private bool DrawSyncSettings() {
-        var changed = false;
-        if(ImGui.Checkbox("Connect to sync", ref config.SyncEnabled)) {
-            if(!config.SyncEnabled) StopSync();
-            changed = true;
-        }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("Connects to the Slappy & Grabby server, so the people you pair with see your grabs, leashes and phone - and you theirs.\nOff: only you see what you do.");
-        if(config.SyncEnabled) changed |= DrawAutoPairToggle();
-        if(walkProblem.Length > 0) ImGui.TextColored(new System.Numerics.Vector4(1f, 0.5f, 0.4f, 1f), walkProblem);
-        if(!config.SyncEnabled) {
-            ImGui.TextDisabled("Not connected.");
-            return changed;
-        }
-        var status = SyncStatus;
-        var good = status == "Connected";
-        ImGui.TextColored(good ? new Vector4(0.5f, 1f, 0.5f, 1f) : new Vector4(1f, 0.8f, 0.4f, 1f), status);
-        if(syncProblem.Length > 0) ImGui.TextColored(new Vector4(1f, 0.5f, 0.5f, 1f), syncProblem);
+        var changed = DrawSyncToolbar();
+        if(walkProblem.Length > 0) ImGui.TextWrapped(walkProblem);
+        if(!config.SyncEnabled) return changed;
+        if(syncProblem.Length > 0) ImGui.TextWrapped(syncProblem);
 
-        ImGui.TextUnformatted("Your sync code:");
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("This character's code - each of your characters has its own, and its own pairs.");
-        ImGui.SameLine();
-        if(syncUid.Length > 0) {
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), FormatUid(syncUid));
-            ImGui.SameLine();
-            if(ImGui.SmallButton("Copy##synccode")) ImGui.SetClipboardText(FormatUid(syncUid));
-        } else ImGui.TextDisabled("(after connecting)");
-
-        ImGui.SetNextItemWidth(140 * UiScale);
-        CardFieldBegin();
-        var enter = ImGui.InputTextWithHint("##addpair", "XXXXX-XXXXX", ref addPairText, 16, ImGuiInputTextFlags.EnterReturnsTrue);
-        CardFieldEnd();
-        ImGui.SameLine();
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("A friend's sync code. You both add each other's code - paired only once both have.");
-        if(ImGui.Button("Add pair") || enter) {
-            var uid = CleanUid(addPairText);
+        if(DrawPairEntry(out var uid)) {
             if(uid.Length == 0) addPairProblem = "That isn't a sync code (10 letters / digits).";
             else if(uid == syncUid) addPairProblem = "That's your own code.";
             else if(config.SyncPairs.Any(p => p.Uid == uid)) addPairProblem = "Already added.";
             else if(config.SyncPairs.Count >= 200) addPairProblem = "That's the most pairs (200).";
             else {
+                foreach(var (ident, pin) in config.CodePins)
+                    if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < PinDays) PromoteAudio(uid, ident);
                 if(autoPairUids.Remove(uid)) ForgetPeer(uid);
                 config.SyncPairs.Add(new SyncPair { Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });   // (starting from your defaults: the cog's Consent tab)
                 addPairText = addPairProblem = string.Empty;
@@ -569,30 +537,36 @@ public sealed partial class Plugin {
         }
         if(addPairProblem.Length > 0) ImGui.TextColored(new Vector4(1f, 0.5f, 0.5f, 1f), addPairProblem);
 
-        // a search: only the pairs that match, whichever list they're in - the drop-downs out of the way meanwhile
         ImGui.Spacing();
-        ImGui.SetNextItemWidth(-1);
-        CardFieldBegin();
-        ImGui.InputTextWithHint("##pairsearch", "Search pairs (name, note or code)", ref pairSearch, 60);
-        CardFieldEnd();
-        var find = pairSearch.Trim();
-        if(find.Length > 0) {
+        changed |= DrawPairViewport(DrawPairSearch());
+        return changed;
+    }
+
+    private bool DrawPairViewport(bool searchChanged) {
+        // Keep the search field outside the one scrollable area shared by all groups.
+        var style = ImGui.GetStyle();
+        var height = 10 * (ImGui.GetFrameHeight() + 2 * style.CellPadding.Y);
+        var flags = ImGui.GetIO().KeyCtrl ? ImGuiWindowFlags.NoScrollWithMouse : ImGuiWindowFlags.None;
+        ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize, style.ScrollbarSize * 0.75f);
+        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrab, SettingsWindow.ChromeHover with { W = 0.55f });
+        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrabHovered, SettingsWindow.ChromeHover);
+        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrabActive, SettingsWindow.ChromeActive);
+        var visible = ImGui.BeginChild("##pairlists", new Vector2(0, height), false, flags);
+        ImGui.PopStyleColor(3);
+        ImGui.PopStyleVar();
+        try {
+            if(!visible) return false;
+            if(searchChanged) ImGui.SetScrollY(0);
+            var find = pairSearch.Trim();
+            if(find.Length == 0) return DrawPairLists();
             bool Match(string text) => text.Contains(find, StringComparison.OrdinalIgnoreCase);
             var direct = config.SyncPairs.Where(p => Match(p.Note) || Match(p.Uid) || Match(FormatUid(p.Uid))).ToList();
             var auto = config.AutoPair ? AutoRows().FindAll(r => Match(r.Name)) : new();
             if(direct.Count == 0 && auto.Count == 0) ImGui.TextDisabled("No pairs match.");
-            if(direct.Count > 0) changed |= DirectPairsTable(direct);
-            if(auto.Count > 0) changed |= DrawAutoTable("##autofound", auto, false);
+            var changed = direct.Count > 0 && DirectPairsTable(direct);
+            if(auto.Count > 0) changed |= DrawAutoTable("##autofound", auto);
             return changed;
-        }
-        // your pairs (added by code) - a drop-down, open to start with
-        var pairsOpen = ImGui.CollapsingHeader($"Direct Pairs ({config.SyncPairs.Count})###directpairs", ImGuiTreeNodeFlags.DefaultOpen);
-        if(!pairsOpen) {
-        } else if(config.SyncPairs.Count == 0) {
-            ImGui.TextDisabled("No pairs yet.");
-        } else changed |= DirectPairsTable(config.SyncPairs);
-        changed |= DrawAutoPairs();
-        return changed;
+        } finally { ImGui.EndChild(); }
     }
 
     private void SetDirectPaused(SyncPair pair, bool paused) {
@@ -608,18 +582,9 @@ public sealed partial class Plugin {
 
     private string pairSearch = string.Empty;
 
-    /// <summary>The direct pairs' buttons' width: settings, pause - and the bin a gap away.</summary>
-    private float PairButtonsWidth() =>
-        IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + IconButtonWidth(FontAwesomeIcon.Trash) + ImGui.GetStyle().ItemSpacing.X * 2 + 12 * UiScale;
-
-    /// <summary>The direct pairs given, as a table: code, note, status, the buttons.</summary>
     private bool DirectPairsTable(List<SyncPair> pairs) {
         var changed = false;
-        if(!PairsTable(pairs.Count)) return false;
-            ImGui.TableSetupColumn("Code", ImGuiTableColumnFlags.WidthFixed);
-            ImGui.TableSetupColumn("Note", ImGuiTableColumnFlags.WidthStretch);   // (the note: whatever's left - narrow windows keep the buttons)
-            ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthFixed);
-            ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, PairButtonsWidth());   // (the buttons - the trash can at the far right)
+        if(!BeginPairsTable("##pairs", true)) return false;
             SyncPair? remove = null;
             foreach(var pair in pairs) {
                 ImGui.PushID(pair.Uid);
@@ -631,64 +596,24 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(-1);
                 if(ImGui.InputTextWithHint("##note", "name / note", ref pair.Note, 40)) changed = true;
                 ImGui.TableNextColumn();
-                ImGui.AlignTextToFramePadding();
-                syncPeers.TryGetValue(pair.Uid, out var peer);
-                if(pair.Paused) {
-                    ImGui.TextColored(new Vector4(1f, 0.75f, 0.35f, 1f), "Paused");
-                } else if(peer is { Online: true }) {
-                    ImGui.TextColored(new Vector4(0.5f, 1f, 0.5f, 1f), "Online");
-                } else {
-                    ImGui.TextDisabled("Offline");
-                }
+                PairStatus(pair.Paused, syncPeers.TryGetValue(pair.Uid, out var peer) && peer.Online);
+                var muted = PairIndicators(pair.Uid, pair, ref changed);
                 ImGui.TableNextColumn();
-                // this pair's settings: a gear - its drop-down has the whitelist ticks
-                if(IconButton("settings", Dalamud.Interface.FontAwesomeIcon.Cog)) ImGui.OpenPopup("##pairsettings");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Settings for this pair");
-                if(ImGui.BeginPopup("##pairsettings")) {
-                    if(ImGui.Checkbox("Hands", ref pair.HandsOk)) { changed = true; if(!pair.HandsOk) handsUnticked[pair.Uid] = DateTime.UtcNow; } ConsentTip("Hands");
-                    if(ImGui.Checkbox("Leash", ref pair.LeashOk)) changed = true; ConsentTip("Leash");
-                    if(ImGui.Checkbox("Carry", ref pair.CarryOk)) changed = true; ConsentTip("Carry");
-                    if(ImGui.Checkbox("Kiss", ref pair.KissOk)) changed = true; ConsentTip("Kiss");
-                    if(ImGui.Checkbox("Undress", ref pair.UndressOk)) changed = true; ConsentTip("Undress");
-                    if(ImGui.Checkbox("DPS", ref pair.DpsOk)) changed = true; ConsentTip("DPS");
-                    if(ImGui.Checkbox("Touch", ref pair.TouchOk)) changed = true; ConsentTip("Touch");
-                    ImGui.Separator();
-                    if(ImGui.Button("Reset to defaults##pairreset")) {
-                        if(pair.HandsOk && !config.DefHandsOk) handsUnticked[pair.Uid] = DateTime.UtcNow;
-                        pair.HandsOk = config.DefHandsOk; pair.LeashOk = config.DefLeashOk; pair.CarryOk = config.DefCarryOk; pair.KissOk = config.DefKissOk;
-                        pair.UndressOk = config.DefUndressOk; pair.DpsOk = config.DefDpsOk; pair.TouchOk = config.DefTouchOk;
-                        changed = true;
-                    }
-                    ImGui.EndPopup();
-                }
+                changed |= PairSettingsMenu(pair.Uid, pair, out var unpair);
+                if(unpair) remove = pair;
+                changed |= PairSpeaker(pair.Uid, muted);
                 ImGui.SameLine();
-                if(IconButton("pause", pair.Paused ? Dalamud.Interface.FontAwesomeIcon.Play : Dalamud.Interface.FontAwesomeIcon.Pause)) {
+                if(PairButton("pause", pair.Paused ? Dalamud.Interface.FontAwesomeIcon.Play : Dalamud.Interface.FontAwesomeIcon.Pause)) {
                     SetDirectPaused(pair, !pair.Paused);
                     changed = true;
                 }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(pair.Paused ? "Resume: paired again - you see each other again." : "Pause: not paired for now (they see nothing of yours, you nothing of theirs) - without removing them.");
-                ImGui.SameLine();
-                // (the trash can over at the right edge - a gap between it and the rest)
-                SharpFonts.PushIcon();
-                var trashWidth = ImGui.CalcTextSize(FontAwesomeIcon.Trash.ToIconString()).X + ImGui.GetStyle().FramePadding.X * 2;
-                ImGui.PopFont();
-                var trashFrom = ImGui.GetCursorPosX();
-                ImGui.SetCursorPosX(MathF.Max(trashFrom + 12 * UiScale, trashFrom + ImGui.GetContentRegionAvail().X - trashWidth));
-                if(IconButton("remove", Dalamud.Interface.FontAwesomeIcon.Trash, new Vector4(1f, 0.35f, 0.35f, 1f))) ImGui.OpenPopup("##removepair");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Remove this pair");
-                if(ImGui.BeginPopup("##removepair")) {
-                    ImGui.TextUnformatted($"Remove {(pair.Note.Length > 0 ? pair.Note : FormatUid(pair.Uid))} from your pairs?");
-                    ImGui.TextDisabled("You'd have to add each other's codes again.");
-                    ImGui.Spacing();
-                    if(ImGui.Button("Remove##yes", new Vector2(90 * UiScale, 0))) { remove = pair; ImGui.CloseCurrentPopup(); }
-                    ImGui.SameLine();
-                    if(ImGui.Button("Cancel##no", new Vector2(90 * UiScale, 0))) ImGui.CloseCurrentPopup();
-                    ImGui.EndPopup();
-                }
+                if(ImGui.IsItemHovered()) PluginTip.Show(null, "Pausing stops sync in both directions and keeps the pair.", (pair.Paused ? "Resume" : "Pause", "LMB"));
                 ImGui.PopID();
             }
             ImGui.EndTable();
             if(remove != null) {
+                AudioPrefs.Set(remove.Uid, null);
+                StopPairAudio(remove.Uid);
                 config.SyncPairs.Remove(remove);
                 autoPairUids.Remove(remove.Uid);
                 ForgetPeer(remove.Uid);

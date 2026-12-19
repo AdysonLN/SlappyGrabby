@@ -378,7 +378,7 @@ public sealed partial class Plugin {
                 if(on) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(case4.X * 0.8f, case4.Y * 0.8f, case4.Z * 0.8f, 1));
                 if(ImGui.Button(SignLabels[i] + "##sign" + i, size)) mySign = on ? 0 : i + 1;
                 if(on) ImGui.PopStyleColor();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(on ? "Click again to drop it." : $"Make the sign with your {(config.PhoneRightHand ? "left" : "right")} hand.");
+                if(ImGui.IsItemHovered()) PluginTip.Action(on ? "Drop sign" : $"Make sign with {(config.PhoneRightHand ? "left" : "right")} hand");
             }
         }
         ImGui.End();

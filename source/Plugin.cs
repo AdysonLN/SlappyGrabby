@@ -451,6 +451,7 @@ public sealed class Settings : IPluginConfiguration {
     // in CharacterSyncs, and swapped in when you log in with them (Sync.cs)
     public string SyncKey = string.Empty;       // our secret (the sync code is made from it); never shown
     public System.Collections.Generic.List<SyncPair> SyncPairs = new();
+    public System.Collections.Generic.Dictionary<ulong, PairAudioSettings> PairAudio = new();
     public ulong SyncOwner;                     // the character (content id) SyncKey / SyncPairs are for - 0: the first one you log in with
     public System.Collections.Generic.Dictionary<string, CharacterSync> CharacterSyncs = new();
     // each character's sync code, as first seen (their hash -> code): another code claiming them later isn't taken
@@ -1312,6 +1313,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     /// them are there any more, and after logging in again an old address could be someone else.</summary>
     private void OnLogout(int type, int code) {
         pairPermissions.IsOpen = false;
+        ClearPairAudio();
         void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[logout] {ex.Message}"); } }
         Try(() => CloseConsentToasts(true));
         Try(() => LetGoOfEverything("logged out"));

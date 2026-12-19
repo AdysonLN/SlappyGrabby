@@ -337,8 +337,8 @@ public sealed partial class Plugin {
         if(config.LeashYankAnimOn && YankAnimId() is var anim and not 0)
             ((GameCharacter*)leashed)->Timeline.TimelineSequencer.PlayTimeline(anim);
         if(Chainy(TypePart(LeashSkinOf(holder, leashed)))) {
-            PlaySoundOf("chain_taut", 2, at, 1f);
-            PlaySoundOf("chain_rattle", 2, at, 0.6f);
+            PlaySoundOf("chain_taut", 2, at, 1f, holder);
+            PlaySoundOf("chain_rattle", 2, at, 0.6f, holder);
         }
         // (yours: a step toward you, and turning to you)
         if(SelfActor() is { } self && self.Address == holder) {
@@ -1157,7 +1157,7 @@ public sealed partial class Plugin {
                 if(leashed != 0 && !reached) {
                     var popped = TypePart(LeashSkinOf(holder, leashed)) == "plug";
                     if(!popped || SelfActor() is not { } popper || popper.Address != holder)   // (yours popped as it went on)
-                    PlaySound(popped ? "plug_pop" : "clip_click", (Vector3)((GameObjectStruct*)leashed)->Position + Vector3.UnitY * (popped ? 0.9f : 1.4f), 1, popped ? 0 : 0.75f);
+                    PlaySound(popped ? "plug_pop" : "clip_click", (Vector3)((GameObjectStruct*)leashed)->Position + Vector3.UnitY * (popped ? 0.9f : 1.4f), 1, popped ? 0 : 0.75f, source: holder);
                     BendOnce(leashed, holder, side);
                 }
             }
@@ -1604,10 +1604,10 @@ public sealed partial class Plugin {
             var tight = freeSpan >= link * free * 0.97f;
             var middle = at[LeashBones / 2];
             if(Chainy(type)) {
-                if(tight && !rope.WasTight && nowSeconds - rope.TautAt > 1.2) { rope.TautAt = nowSeconds; PlaySoundOf("chain_taut", 2, middle, 0.8f); }
+                if(tight && !rope.WasTight && nowSeconds - rope.TautAt > 1.2) { rope.TautAt = nowSeconds; PlaySoundOf("chain_taut", 2, middle, 0.8f, holder); }
                 if(rope.Motion > 0.25f && nowSeconds >= rope.NextJingle) {
                     rope.NextJingle = nowSeconds + 0.3 + random.NextDouble() * 0.35;
-                    PlaySoundOf("chain_soft", 5, middle, Math.Clamp(rope.Motion / 1.5f, 0.25f, 0.8f));
+                    PlaySoundOf("chain_soft", 5, middle, Math.Clamp(rope.Motion / 1.5f, 0.25f, 0.8f), holder);
                 }
             }
             rope.WasTight = tight;

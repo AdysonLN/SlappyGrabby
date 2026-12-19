@@ -37,28 +37,28 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Any thread) the DPS's own sounds for what just happened: as loud as set, heard close up.</summary>
-    private void DpsSoundEvent(DemoWhen when, int where, Vector3? at, float loud, int way, (nint On, int Which)? hole) {
+    private void DpsSoundEvent(nint source, DemoWhen when, int where, Vector3? at, float loud, int way, (nint On, int Which)? hole) {
         var now = clock.Elapsed.TotalSeconds;
         var stroke = when is DemoWhen.PushIn or DemoWhen.PullBack;
-        if(stroke && where == DemoHands && config.SndStrokeOn) DpsSoundPlay(DpsStrokeSound, at, config.SndStrokeVolume * loud, way, HeardWithin(mainConfig.SndStrokeFar, 8f));
-        if(stroke && where == DemoTits && config.SndTitsOn) DpsSoundPlay(DpsStrokeSound, at, config.SndTitsVolume * loud, way, mainConfig.SndTitsFar);
+        if(stroke && where == DemoHands && config.SndStrokeOn) DpsSoundPlay(source, DpsStrokeSound, at, config.SndStrokeVolume * loud, way, HeardWithin(mainConfig.SndStrokeFar, 8f));
+        if(stroke && where == DemoTits && config.SndTitsOn) DpsSoundPlay(source, DpsStrokeSound, at, config.SndTitsVolume * loud, way, mainConfig.SndTitsFar);
         if(when == DemoWhen.PullBack && where == DemoHoles && hole is { } h) {
             // (wetter: more often, and louder)
             var wet = HoleWetness(h, now, WetPerStroke);
             if(config.SndSquelchOn && random.NextSingle() < 0.35f + 0.65f * wet)
-                DpsSoundPlay(DpsSquelchSound, at, config.SndSquelchVolume * loud * (0.45f + 0.55f * wet), 0, HeardWithin(mainConfig.SndSquelchFar, 3f));
+                DpsSoundPlay(source, DpsSquelchSound, at, config.SndSquelchVolume * loud * (0.45f + 0.55f * wet), 0, HeardWithin(mainConfig.SndSquelchFar, 3f));
         }
         if(when == DemoWhen.ClimaxThrob) {
             if(where == DemoHoles && hole is { } filled) HoleWetness(filled, now, WetPerThrob);
-            if(config.SndThrobOn) DpsSoundPlay(DpsThrobSound, at, config.SndThrobVolume * loud, 0, HeardWithin(mainConfig.SndThrobFar, 10f));
+            if(config.SndThrobOn) DpsSoundPlay(source, DpsThrobSound, at, config.SndThrobVolume * loud, 0, HeardWithin(mainConfig.SndThrobFar, 10f));
         }
-        if(when == DemoWhen.PushIn && where == DemoFingers && config.SndFingerOn) DpsSoundPlay(DpsFingerSound, at, config.SndFingerVolume * loud, 0, HeardWithin(mainConfig.SndFingerFar, 5f));
-        if(when == DemoWhen.Heartbeat && config.SndHeartOn) DpsSoundPlay(DpsHeartSound, null, config.SndHeartVolume * loud, 0, 30f);
+        if(when == DemoWhen.PushIn && where == DemoFingers && config.SndFingerOn) DpsSoundPlay(source, DpsFingerSound, at, config.SndFingerVolume * loud, 0, HeardWithin(mainConfig.SndFingerFar, 5f));
+        if(when == DemoWhen.Heartbeat && config.SndHeartOn) DpsSoundPlay(source, DpsHeartSound, null, config.SndHeartVolume * loud, 0, 30f);
     }
 
-    private void DpsSoundPlay(DemoSound sound, Vector3? at, float volume, int way, float far) {
+    private void DpsSoundPlay(nint source, DemoSound sound, Vector3? at, float volume, int way, float far) {
         if(volume <= 0.001f || DemoTake(sound, DpsSoundPick, 0.5f, way) is not { } clip) return;
-        demoQueue.Enqueue((clip, at, Math.Clamp(volume, 0f, 2f), HeardWithin(far, DpsSoundFar), config.RoomEcho));
+        demoQueue.Enqueue((clip, at, Math.Clamp(volume, 0f, 2f), HeardWithin(far, DpsSoundFar), config.RoomEcho, source));
     }
 
     /// <summary>A "heard within" distance as set - something wrong with it: as it comes.</summary>
@@ -70,13 +70,13 @@ public sealed partial class Plugin {
         var mine = mainConfig;
         void Row(string label, string id, ref bool on, ref float volume, string tip, ref float far, float farOtherwise, bool lit, bool hasFar = true, string? volumeField = null, string? farField = null) {
             changed |= ImGui.Checkbox($"##{id}on", ref on);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+            if(ImGui.IsItemHovered()) PluginTip.Text(tip);
             ImGui.SameLine();
             if(!on) ImGui.BeginDisabled();
             ImGui.SetNextItemWidth(120 * scale);
             var percent = Math.Clamp(volume, 0f, 2f) * 100f;
             if(ImGui.SliderFloat($"##{id}", ref percent, 0f, 200f, "%.0f%%")) { volume = percent / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+            if(ImGui.IsItemHovered()) PluginTip.Text(tip);
             if(volumeField != null && ResetIcon(volumeField, volumeField.Replace("Volume", "On"))) { volume = (float)typeof(Settings).GetField(volumeField)!.GetValue(config)!; changed = true; }
             if(hasFar) {
                 ImGui.SameLine();
@@ -105,7 +105,7 @@ public sealed partial class Plugin {
         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { far = otherwise; changed = true; }
         // (yours alone: put back in your own settings - written there by the caller's ref too, so read back after)
         if(reset != null && ResetIconMine(reset)) { far = (float)typeof(Settings).GetField(reset)!.GetValue(mainConfig)!; changed = true; }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Heard within this far of the camera - just for you. Full loudness right up close, dropping off quickly with distance, gone at it.\nRight-click: {otherwise:0} m.");
+        if(ImGui.IsItemHovered()) PluginTip.Show(null, "Volume fades with distance from your camera. Only affects what you hear.", ($"Reset to {otherwise:0} m", "RMB"));
         return changed;
     }
 }

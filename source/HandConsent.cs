@@ -23,7 +23,7 @@ public sealed partial class Plugin {
     };
 
     internal static void ConsentTip(string which) {
-        if(ImGui.IsItemHovered() && consentTips.TryGetValue(which, out var text)) ImGui.SetTooltip(text);
+        if(ImGui.IsItemHovered() && consentTips.TryGetValue(which, out var text)) PluginTip.Text(text);
     }
 
     private readonly HashSet<string> handsOnce = new();                     // accepted once - till the hands part

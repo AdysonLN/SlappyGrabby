@@ -682,7 +682,7 @@ public sealed partial class Plugin {
         var now = DateTime.UtcNow;
         if((now - remote.SlapSoundsFrom).TotalSeconds > 1) { remote.SlapSoundsFrom = now; remote.SlapSounds = 0; }
         if(++remote.SlapSounds > 5) return;
-        SlapSound(t);
+        SlapSound(t, remote.Owner);
     }
 
     /// <summary>A group slap: both, full strength.</summary>
@@ -740,8 +740,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A slap's sound, there: one of the takes at random (none there yet: nothing).</summary>
-    private void SlapSound(Target t) {
-        if(SlapTakes() is var takes and > 0) PlaySound($"slap_{random.Next(1, takes + 1)}", t.Centre, 0.9f);
+    private void SlapSound(Target t, nint source = 0) {
+        if(SlapTakes() is var takes and > 0) PlaySound($"slap_{random.Next(1, takes + 1)}", t.Centre, 0.9f, source: source);
     }
 
     /// <summary>A slap with your hand (the button's - both for a group slap): it swings in, the hit when it lands, and

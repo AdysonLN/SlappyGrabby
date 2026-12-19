@@ -39,6 +39,8 @@ public sealed partial class Plugin {
         internal static Vector4 CardBg => Theme(ImGuiCol.FrameBg);
         internal static Vector4 TileBg => Theme(ImGuiCol.Button);
         internal static Vector4 TileHover => Theme(ImGuiCol.ButtonHovered);
+        internal static Vector4 ChromeHover => ImGui.GetStyle().Colors[(int)ImGuiCol.TitleBgActive];
+        internal static Vector4 ChromeActive => Vector4.Lerp(ChromeHover, White, 0.24f);
         private static Vector4 Theme(ImGuiCol which) => ImGui.ColorConvertU32ToFloat4(ImGui.GetColorU32(which));
         internal static readonly Vector4 Stop = new(0.78f, 0.14f, 0.16f, 1f);
         internal static readonly Vector4 StopHover = new(0.92f, 0.22f, 0.24f, 1f);
@@ -48,6 +50,8 @@ public sealed partial class Plugin {
         private const float MinZoom = 0.7f, MaxZoom = 2.5f;
         private const string ZoomKey = "GrabbySlappy";   // (its entry in WindowZooms: the window's id, as the other windows' are)
         private float kept = -1f;      // (how big it's drawn - Ctrl + the wheel; -1: not read from the config yet)
+        private double scaleNoticeUntil;
+        private string scalePercent = string.Empty;
         private int keysDrawnFrame;  // (the frame the keybinds tab caught keys in - not caught twice)
 
         // (dragged wider or narrower: between all of it as icons and all of it side by side; never taller than what's in it)
@@ -55,6 +59,18 @@ public sealed partial class Plugin {
             if(sizeMost.X > 0f) ImGui.SetNextWindowSizeConstraints(sizeLeast, sizeMost);
             foldHoveredBefore = foldHovered;
             foldHovered = null;
+            var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, MathF.Max(1f, scale));
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 8f * scale);
+            ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.65f, 0.65f, 0.65f, 0.38f));
+            ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
+            ImGui.PushStyleColor(ImGuiCol.ResizeGripHovered, ChromeHover);
+            ImGui.PushStyleColor(ImGuiCol.ResizeGripActive, ChromeActive);
+        }
+
+        public override void PostDraw() {
+            ImGui.PopStyleColor(4);
+            ImGui.PopStyleVar(2);
         }
 
         // (a click on a card's bare part - its title, the space past its buttons - folds or unfolds it; dragged from there,
@@ -95,7 +111,12 @@ public sealed partial class Plugin {
             var padding = style.WindowPadding;
             var size = ImGui.GetWindowSize();
             if(kept < 0) kept = Math.Clamp(config.WindowZooms.TryGetValue(ZoomKey, out var savedZoom) ? savedZoom : config.LastWindowZoom, MinZoom, MaxZoom);
-            if(ZoomDrag.Wheel(ref kept, MinZoom, MaxZoom)) { config.WindowZooms[ZoomKey] = config.LastWindowZoom = kept; changed = true; }
+            if(ZoomDrag.Wheel(ref kept, MinZoom, MaxZoom)) {
+                config.WindowZooms[ZoomKey] = config.LastWindowZoom = kept;
+                changed = true;
+                scalePercent = $"{MathF.Round(kept * 100)}%";
+                scaleNoticeUntil = ImGui.GetTime() + 1.4;
+            }
             UiZoom = kept;
             ImGui.SetWindowFontScale(1f);
             using var zoomed = SharpFonts.Begin(kept);
@@ -129,7 +150,6 @@ public sealed partial class Plugin {
             var tier = layout >= sideWide - 1f ? 2 : layout >= namesWide - 1f ? 1 : 0;
             var roomy = tier > 0;
             plugin.layoutLeft = left;
-            plugin.layoutWidth = layout;
             // (a key being set from a button's right-click: caught here, the keybinds tab not open)
             if(plugin.CapturingKey != 0 && ImGui.GetFrameCount() != keysDrawnFrame) { plugin.CaptureGuardTick(); CaptureKey(config); }
 
@@ -234,6 +254,33 @@ public sealed partial class Plugin {
             }
             ImGui.PopStyleVar(6);
             UiZoom = 1f;
+            DrawScaleNotice();
+        }
+
+        private void DrawScaleNotice() {
+            var remaining = scaleNoticeUntil - ImGui.GetTime();
+            if(remaining <= 0) return;
+            const string title = "Plugin Interface Scale";
+            var alpha = MathF.Min(1f, (float)remaining / 0.25f);
+            var pos = ImGui.GetWindowPos();
+            var size = ImGui.GetWindowSize();
+            var center = pos + size / 2;
+            var font = ImGui.GetFontSize();
+            // Keep the notice readable even when the window itself is zoomed out.
+            var unit = MathF.Min(20 * UiScale, MathF.Min(size.X / 14, size.Y / 6));
+            var titleScale = unit / font;
+            var numberScale = titleScale * 2.2f;
+            var width = MathF.Max(ImGui.CalcTextSize(title).X * titleScale, ImGui.CalcTextSize(scalePercent).X * numberScale);
+            var half = new Vector2(width / 2 + unit, 2.25f * unit);
+            var draw = ImGui.GetForegroundDrawList(ImGui.GetWindowViewport());
+            draw.PushClipRect(pos, pos + size, true);
+            draw.AddRectFilled(pos, pos + size, ImGui.GetColorU32(new Vector4(0, 0, 0, 0.5f * alpha)), ImGui.GetStyle().WindowRounding);
+            draw.AddRectFilled(center - half, center + half, ImGui.GetColorU32(new Vector4(0.06f, 0.07f, 0.09f, 0.91f * alpha)), unit * 0.55f);
+            BigText(draw, center - new Vector2(ImGui.CalcTextSize(title).X * titleScale / 2, 1.7f * unit),
+                title, new Vector4(1, 1, 1, alpha), titleScale);
+            BigText(draw, center - new Vector2(ImGui.CalcTextSize(scalePercent).X * numberScale / 2, 0.45f * unit),
+                scalePercent, new Vector4(Teal.X, Teal.Y, Teal.Z, alpha), numberScale);
+            draw.PopClipRect();
         }
 
         /// <summary>STOP ALL: everything lets go - DPS, the phone, dangling limbs (the penis's too - the dynamic penis has
@@ -286,17 +333,17 @@ public sealed partial class Plugin {
             ImGui.SetCursorScreenPos(new Vector2(top.X + layout - linkWidth - count * (round + 5 * Scale), top.Y + (height - round) / 2));
             if(plugin.IsDev()) {
                 if(RoundIcon("dev", FontAwesomeIcon.Wrench, round)) plugin.devWindow.Toggle();
-                Tip("Dev tools");
+                if(ImGui.IsItemHovered()) PluginTip.Action("Dev tools");
                 ImGui.SameLine(0, 5 * Scale);
             }
             if(RoundIcon("stats", FontAwesomeIcon.ChartBar, round)) plugin.statsWindow.Toggle();
-            Tip("Your stats");
+            if(ImGui.IsItemHovered()) PluginTip.Action("Your stats");
             ImGui.SameLine(0, 5 * Scale);
             if(RoundIcon("keys", FontAwesomeIcon.Keyboard, round)) plugin.optionsWindow.ShowKeys();
-            Tip("Keybinds");
+            if(ImGui.IsItemHovered()) PluginTip.Action("Keybinds");
             ImGui.SameLine(0, 5 * Scale);
             if(RoundIcon("settings", FontAwesomeIcon.Cog, round)) plugin.optionsWindow.Toggle();
-            Tip("Settings");
+            if(ImGui.IsItemHovered()) PluginTip.Action("Settings");
             // (Discord over Ko-Fi, split across)
             ImGui.SetCursorScreenPos(new Vector2(top.X + layout - linkWidth, top.Y));
             SplitLinks(linkWidth, height, 0.72f);
@@ -427,7 +474,7 @@ public sealed partial class Plugin {
                 var w = RowButtonWidth(t.Label, names);
                 ImGui.SetCursorScreenPos(start + new Vector2(x, (height - round) / 2));
                 if(names ? NameTile(id + t.Id, t.Icon, t.Label, w, round, t.Lit, accent, lit) : RoundTile(id + t.Id, t.Icon, null, round, t.Lit, accent, lit)) t.Do();
-                Tip(names ? t.Tip : t.Label);
+                if(ImGui.IsItemHovered()) PluginTip.Show(null, t.Tip, (t.Label, "LMB"), (TileKey(t.Id) == 0 ? "Command" : "Keybind and command", "RMB"));
                 BindPopup(t.Id, t.Label, TileKey(t.Id), TileCommand(t.Id));
                 x += w + 6 * Scale;
             }
@@ -491,7 +538,7 @@ public sealed partial class Plugin {
             var pillX = round + 8 * Scale;
             ImGui.SetCursorScreenPos(start + new Vector2(pillX, top));
             if(TextTile("dpsflip", bottom ? "BOT" : "TOP", DpsFlipWidth, round, false, AmberLit)) { config.CompactBottom = !bottom; changed = true; }
-            Tip(bottom ? "Bot: theirs into yours. Click: Top." : "Top: yours into theirs. Click: Bot.");
+            if(ImGui.IsItemHovered()) PluginTip.Action(bottom ? "Switch to Top" : "Switch to Bot");
             var x = pillX + DpsFlipWidth + 14 * Scale;
             var wordLit = bottom ? DpsPinkLit : AmberLit;
             foreach(var which in DpsRowSpots) {
@@ -506,14 +553,14 @@ public sealed partial class Plugin {
                     var side = names ? SplitTextTile($"{key}hands", "L Hand", "R Hand", w, round, litL, litR, wordLit)
                         : SplitRoundTile($"dpshands{key}", "L", "R", round, litL, litR, AmberLit, out over);
                     if(side >= 0) DpsSpotClicked(side == 0 ? DpsLeftHand : DpsRightHand, bottom);
-                    if(over >= 0 && ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) ImGui.SetTooltip(over == 0 ? "Left hand" : "Right hand");
+                    if(over >= 0 && ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) PluginTip.Text(over == 0 ? "Left hand" : "Right hand");
                     continue;
                 }
                 var lit = (bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);
                 var spot = Array.Find(CompactSpots, s => s.Which == which);
                 if(names ? TextTile($"{key}{which}", DpsShortSpots[which], w, round, lit, wordLit) : RoundTile($"dps{key}{which}", null, spot.Letter, round, lit, Amber, AmberLit))
                     DpsSpotClicked(which, bottom);
-                Tip(names ? (bottom ? $"/slappy bot: your target's into your {DpsNames[which]}" : $"/slappy top: yours into your target's {DpsNames[which]}") : spot.Name);
+                if(ImGui.IsItemHovered()) PluginTip.Show(null, bottom ? $"/slappy bot: your target's into your {DpsNames[which]}" : $"/slappy top: yours into your target's {DpsNames[which]}", (spot.Name, "LMB"), ("Command", "RMB"));
                 BindPopup($"{key}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
             }
             DpsPartPicker();
@@ -521,7 +568,7 @@ public sealed partial class Plugin {
             var gear = 28 * Scale;
             ImGui.SetCursorScreenPos(rowAt + new Vector2(width - gear - 6 * Scale, (height - gear) / 2));
             if(RoundIcon("dpssettings", FontAwesomeIcon.SlidersH, gear)) plugin.OpenDps(true);
-            Tip("DPS Settings");
+            if(ImGui.IsItemHovered()) PluginTip.Action("DPS Settings");
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + height + BlockGap));
             return changed;
         }
@@ -617,7 +664,7 @@ public sealed partial class Plugin {
                 ImGui.TextDisabled("Tits");
                 var titjob = partPickBottom ? plugin.ReceivingIn(DpsTits) : plugin.GivingIn(DpsTits);
                 if(ImGui.Selectable("Grab Tits##titsgrab", plugin.GrabbingTits)) { plugin.ToggleGrabTits(); ImGui.CloseCurrentPopup(); }
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(plugin.GrabbingTits ? "Let go." : "Both your hands on your target's breasts - nobody targeted: your own -\nsqueezing, rolling, pulling and lifting them.");
+                if(ImGui.IsItemHovered()) PluginTip.Text(plugin.GrabbingTits ? "Let go." : "Both your hands on your target's breasts - nobody targeted: your own -\nsqueezing, rolling, pulling and lifting them.");
                 if(ImGui.Selectable("Titjob##titsjob", titjob)) { plugin.DpsCommand(DpsTits, partPickBottom); ImGui.CloseCurrentPopup(); }
                 ImGui.EndPopup();
                 return;
@@ -784,10 +831,10 @@ public sealed partial class Plugin {
             Mark(most, DepthMost);
             // (hovered: both)
             if(over) {
-                ImGui.BeginTooltip();
+                PluginTip.Begin();
                 ImGui.TextColored(DepthLeast, $"Min: {least * 100f:0.0} cm");
                 ImGui.TextColored(DepthMost, $"Max: {most * 100f:0.0} cm");
-                ImGui.EndTooltip();
+                PluginTip.End();
             }
         }
 
@@ -916,8 +963,8 @@ public sealed partial class Plugin {
             if(ImGui.SliderInt("Speed##dpsspeed", ref speedPercent, 0, 400, "%d%%")) { plugin.DpsSpeedSet = speedPercent / 100f; changed = true; }
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { plugin.DpsSpeedSet = 1f; changed = true; }
             // (the wheel over it: as over the heart - 5% a notch)
-            if(ImGui.IsItemHovered() && ImGui.GetIO().MouseWheel != 0) { plugin.DpsSpeedSet = MathF.Round((plugin.DpsSpeedSet + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f; changed = true; }
-            Tip(tip);
+            if(ImGui.IsItemHovered() && !ImGui.GetIO().KeyCtrl && ImGui.GetIO().MouseWheel != 0) { plugin.DpsSpeedSet = MathF.Round((plugin.DpsSpeedSet + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f; changed = true; }
+            if(ImGui.IsItemHovered()) PluginTip.Show(null, tip, ("Adjust by 5%", "Wheel"), ("Reset to 100%", "RMB"));
             return changed;
         }
 
@@ -967,7 +1014,7 @@ public sealed partial class Plugin {
             ImGui.PopFont();
         }
 
-        internal static void Tip(string text) { if(ImGui.IsItemHovered()) ImGui.SetTooltip(text); }
+        internal static void Tip(string text) { if(ImGui.IsItemHovered()) PluginTip.Text(text); }
 
         /// <summary>This build's version (x.x.xxx).</summary>
         private static string BuildVersion => typeof(Plugin).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "?";
@@ -996,7 +1043,7 @@ public sealed partial class Plugin {
                 draw.AddRectFilled(corner, corner + half, ImGui.GetColorU32(hovered ? colour * new Vector4(1.15f, 1.15f, 1.15f, 1f) : colour), rounding, corners);
                 var size = ImGui.CalcTextSize(text) * textScale;
                 draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * textScale, corner + (half - size) / 2, ImGui.GetColorU32(White), text);
-                if(hovered) ImGui.SetTooltip(tip);
+                if(hovered) PluginTip.Text(tip);
             }
         }
 
@@ -1102,7 +1149,7 @@ public sealed partial class Plugin {
             ImGui.TableNextColumn();
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(label);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+            if(ImGui.IsItemHovered()) PluginTip.Text(tip);
             ImGui.TableNextColumn();
             var capturing = plugin.CapturingKey == which;
             var shown = capturing ? (capturingSoFar != 0 ? Plugin.ComboLabel(capturingSoFar) + " + ..." : "Press keys... (Esc: cancel)") : Plugin.ComboLabel(key);
@@ -1137,7 +1184,7 @@ public sealed partial class Plugin {
             ImGui.TableNextColumn();
             // held down only while held, or pressed once on / once off
             if(hasMode && ImGui.Button((toggle ? "Toggle" : "Hold") + $"###Mode{which}", new Vector2(-1, 0))) { toggle = !toggle; changed = true; }
-            if(hasMode && ImGui.IsItemHovered()) ImGui.SetTooltip(which == 8
+            if(hasMode && ImGui.IsItemHovered()) PluginTip.Text(which == 8
                 ? "Hold: the kiss ends as you let go of the mouse. Toggle: it stays - press the key again to end it. Click to switch."
                 : "Hold: on while the key's held. Toggle: press once on, once off. Click to switch.");
             ImGui.TableNextColumn();
@@ -1454,7 +1501,7 @@ public sealed partial class Plugin {
                         ImGui.SetNextItemWidth(150 * Scale);
                         if(ImGui.SliderInt(ln.Balloon ? "String length##plen" : "Chain length##plen", ref length, 10, 100, "%d%%")) ln.Length = Math.Clamp(length / 100f, 0.1f, 1f);
                         if(ImGui.Button($"{(ln.Side == 0 ? "Left hand" : "Right hand")}##pside")) { ln.Side = 1 - ln.Side; plugin.PoseLeashesChanged(); }
-                        Tip("The hand it's in - click for the other");
+                        if(ImGui.IsItemHovered()) PluginTip.Action("Switch hands");
                         if(!ln.Balloon) {
                             ImGui.SetNextItemWidth(150 * Scale);
                             if(ImGui.BeginCombo("Look##plook", LeashSkinName(ln.Skin))) {
@@ -1576,10 +1623,10 @@ public sealed partial class Plugin {
                         var speedFormat = ImGui.CalcTextSize("Speed 300%").X + 14 * Scale <= speedWidth ? "Speed %.0f%%" : "%.0f%%";
                         if(ImGui.SliderFloat($"##dpsnowspeed{i}", ref speed, 25f, 300f, speedFormat)) plugin.config.GrabTitsSpeed = Math.Clamp(speed / 100f, 0.25f, 3f);
                         if(ImGui.IsItemDeactivatedAfterEdit()) plugin.Save();
-                        if(ImGui.IsItemHovered() && ImGui.GetIO().MouseWheel != 0) { plugin.config.GrabTitsSpeed = Math.Clamp(MathF.Round((speed + ImGui.GetIO().MouseWheel * 5f) / 5f) * 5f / 100f, 0.25f, 3f); plugin.Save(); }
+                        if(ImGui.IsItemHovered() && !ImGui.GetIO().KeyCtrl && ImGui.GetIO().MouseWheel != 0) { plugin.config.GrabTitsSpeed = Math.Clamp(MathF.Round((speed + ImGui.GetIO().MouseWheel * 5f) / 5f) * 5f / 100f, 0.25f, 3f); plugin.Save(); }
                         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { plugin.config.GrabTitsSpeed = 1f; plugin.Save(); }
                         ImGui.PopStyleVar(2);
-                        Tip("How fast the hands go - right-click: back to 100%");
+                        if(ImGui.IsItemHovered()) PluginTip.Show("Hand speed", null, ("Reset to 100%", "RMB"));
                     }
                 } else if(slide is { } sliding && metricRight - x > 44 * Scale) {
                     // (its speed, set right here - by you or the one it's with: both see it)
@@ -1618,10 +1665,14 @@ public sealed partial class Plugin {
                     ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, ImGui.GetFrameHeight() / 2);
                     if(ImGui.SliderFloat($"##dpsnowrate{i}", ref value, least, most, format)) plugin.RateChange(sliding.Owner, sliding.Kind, value);
                     ImGui.PopStyleVar(2);
-                    if(ImGui.IsItemHovered() && ImGui.GetIO().MouseWheel != 0) plugin.RateChange(sliding.Owner, sliding.Kind, MathF.Round((value + ImGui.GetIO().MouseWheel * 5f) / 5f) * 5f);
+                    if(ImGui.IsItemHovered() && !ImGui.GetIO().KeyCtrl && ImGui.GetIO().MouseWheel != 0) plugin.RateChange(sliding.Owner, sliding.Kind, MathF.Round((value + ImGui.GetIO().MouseWheel * 5f) / 5f) * 5f);
                     if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) plugin.RateReset(sliding.Owner, sliding.Kind);
-                    Tip(plugin.RateMine(sliding.Owner, sliding.Kind) ? "How fast, while it goes - you and the one it's with can both set it.\nStarts as in the settings (right-click: back to that)."
-                        : "How fast, while it goes - you and the one it's with can both set it.");
+                    if(ImGui.IsItemHovered()) {
+                        const string note = "Both partners can adjust the speed.";
+                        if(plugin.RateMine(sliding.Owner, sliding.Kind))
+                            PluginTip.Show(null, note, ("Adjust speed", "Wheel"), ("Restore default", "RMB"));
+                        else PluginTip.Show(null, note, ("Adjust speed", "Wheel"));
+                    }
                 } else if(rate != null) {
                     var rateSize = ImGui.CalcTextSize(rate);
                     draw.AddText(new Vector2(metricRight - rateSize.X, textY), ImGui.GetColorU32(Soft), rate);
@@ -1692,7 +1743,7 @@ public sealed partial class Plugin {
                 var spotRows = (DpsTileOrder.Length + across - 1) / across;
                 ImGui.SetCursorScreenPos(new Vector2(left, spotsAt.Y + spotRows * (tileHeight + gap) + 3 * Scale));
                 // (how fast you and your partner go - right-click: back to 100%)
-                changed |= DpsSpeedSlider(width, "How fast you and your partner go (right-click: 100%)");
+                changed |= DpsSpeedSlider(width, "How fast you and your partner go");
                 ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
             } else {
                 plugin.optionsWindow.DpsPose();

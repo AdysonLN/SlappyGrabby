@@ -307,7 +307,7 @@ public sealed partial class Plugin {
             ImGui.TextUnformatted($"{SequencePartName}   ({clock.Elapsed.TotalSeconds - seqAt:0.0} / {total:0} s)");
         } else {
             if(ImGui.Button("Play the test sequence")) SequenceStart();
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("This loop, at other speeds: slow, building, hard, bursts, flat out - held deep to come, rest, back at it.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("This loop, at other speeds: slow, building, hard, bursts, flat out - held deep to come, rest, back at it.");
             if(!recorded) { ImGui.SameLine(); ImGui.TextDisabled("(record it first for the deep hold)"); }
         }
     }
