@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 
 // Toys (Toys.cs): the connection to Intiface Central (Buttplug.io, a WebSocket on this PC - it talks to the toys over
 // Bluetooth). One loop on its own thread: connect, scan, then about 15 times a second the latest level the game wants
-// goes to every vibrator not unticked - only when it changed, never a backlog; a send or a stop that didn't go through
+// goes to every toy not unticked (its vibrate, oscillate or rotate motors) - only when it changed, never a backlog; a send or a stop that didn't go through
 // is tried again on the next pass. Not there: tried again now and then, quietly. The game quiet for half a second (a
 // freeze, a loading screen): 0. Every Buttplug call is made from this loop - never from the game's thread - and nothing
 // here throws back at the game. No Dalamud in here either.
@@ -198,10 +198,27 @@ internal sealed class ToyLink : IDisposable {
         catch(Exception ex) { log($"{what}: {ex.GetBaseException().Message}"); return false; }
     }
 
+    // (what a level can drive, best first: a motor that does more than one - a stroker's oscillate and position - gets
+    // the first it has. Position isn't one: it wants strokes, not a level)
+    private static readonly OutputType[] LevelOutputs = { OutputType.Vibrate, OutputType.Oscillate, OutputType.Rotate };
+
+    /// <summary>A toy's motors a level can drive, each with what it's driven by.</summary>
+    private static IEnumerable<(ButtplugClientDeviceFeature Feature, OutputType Kind)> Motors(ButtplugClientDevice device) {
+        foreach(var feature in device.Features.Values)
+            foreach(var kind in LevelOutputs)
+                if(feature.HasOutput(kind)) { yield return (feature, kind); break; }
+    }
+
+    private static DeviceOutputCommand Command(OutputType kind, double level) => kind switch {
+        OutputType.Oscillate => DeviceOutput.Oscillate.Percent(level),
+        OutputType.Rotate => DeviceOutput.Rotate.Percent(level),
+        _ => DeviceOutput.Vibrate.Percent(level),
+    };
+
     private static Device[] Snapshot(ButtplugClient client) {
         var list = new List<Device>();
         foreach(var device in client.Devices) {
-            var motors = device.GetFeaturesWithOutput(OutputType.Vibrate).Count();
+            var motors = Motors(device).Count();
             if(motors == 0) continue;
             list.Add(new Device(device.Name, string.IsNullOrWhiteSpace(device.DisplayName) ? device.Name : device.DisplayName, motors));
         }
@@ -220,9 +237,9 @@ internal sealed class ToyLink : IDisposable {
             try {
                 var unticked = skip.Contains(device.Name);
                 if(unticked && !force) continue;
-                var command = DeviceOutput.Vibrate.Percent(unticked ? 0.0 : Math.Clamp(level, 0f, 1f));
-                foreach(var feature in device.GetFeaturesWithOutput(OutputType.Vibrate)) {
-                    try { sends.Add(feature.RunOutputAsync(command, token)); }
+                var value = unticked ? 0.0 : Math.Clamp(level, 0f, 1f);
+                foreach(var (feature, kind) in Motors(device)) {
+                    try { sends.Add(feature.RunOutputAsync(Command(kind, value), token)); }
                     catch(Exception ex) { ok = false; log($"vibrate {device.Name}: {ex.GetBaseException().Message}"); }
                 }
             } catch(Exception ex) { ok = false; log($"vibrate {device.Name}: {ex.GetBaseException().Message}"); }
