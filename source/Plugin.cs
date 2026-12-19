@@ -87,7 +87,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool MoveCarriedBones = true;        // (tuning) a part's soft bones moved along with it (the breasts' iv bones): off, left as the game has them              // (tuning) how much of a part's squeeze while held (0: none)
     public float ShoulderHelp = 0.12f;          // how much the collarbone turns toward the reach (0: not at all)
     public float PenisRadius = 0.018f;
-    public float TailRadius = 0.025f;          // how thick a held tail / ear is (metres, on a usual body): the fingers wrap round it
+    public float TailRadius = 0.025f;          // how thick a held tail / ear is (metres, on a usual body): the fingers wrap round it (a tail's skin read: thicker / thinner than measured by what's more / less than 0.025 - TailFit.cs)
     public float EarRadius = 0.01f;
     public float PenisFit = 1f;
     public bool MoreArmExamples = true;         // the elbow: the worked-out example arms used too, where no posed one is near (hips, thighs, shoulders from the side...)
