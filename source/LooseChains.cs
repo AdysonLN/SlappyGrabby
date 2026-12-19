@@ -153,7 +153,10 @@ public sealed partial class Plugin {
         return at + SafeNormal(-Vector3.UnitY * 0.85f + SafeNormal(away, Vector3.Zero) * 0.5f, -Vector3.UnitY) * 0.1f;
     }
 
-    /// <summary>The point that far along a line (0 base .. 1 tip) and which way the line runs there.</summary>
+    /// <summary>The point that far along a line (0 base .. 1 tip) and which way the line runs there - turning smoothly
+    /// from one piece's way to the next's round each joint (at a joint itself, halfway between): a spot right on one (the
+    /// tail dragged by its D bone) had which piece it was on decided by rounding, frame to frame, and the hand holding it
+    /// flipped ~55° back and forth with it.</summary>
     private static bool AlongLine(List<Vector3> points, float t, out Vector3 at, out Vector3 dir, out float total) {
         at = dir = default;
         total = 0;
@@ -163,12 +166,28 @@ public sealed partial class Plugin {
         for(var i = 1; i < points.Count; i++) {
             var piece = Vector3.Distance(points[i - 1], points[i]);
             if(want > piece && i < points.Count - 1) { want -= piece; continue; }
-            dir = SafeNormal(points[i] - points[i - 1], Vector3.UnitY);
-            at = points[i - 1] + dir * MathF.Min(want, piece);
+            var way = SafeNormal(points[i] - points[i - 1], Vector3.UnitY);
+            var u = MathF.Min(want, piece);
+            at = points[i - 1] + way * u;
+            dir = way;
+            // (near the joint before this piece: partway toward the piece before; near the one after: toward the next)
+            if(i > 1) {
+                var before = Vector3.Distance(points[i - 2], points[i - 1]);
+                var blend = JointBlend * MathF.Min(piece, before);
+                if(blend > 1e-6f && u < blend)
+                    dir = SafeNormal(Vector3.Lerp(way, SafeNormal(points[i - 1] - points[i - 2], way), 0.5f * (1 - u / blend)), way);
+            }
+            if(i < points.Count - 1) {
+                var after = Vector3.Distance(points[i], points[i + 1]);
+                var blend = JointBlend * MathF.Min(piece, after);
+                if(blend > 1e-6f && piece - u < blend)
+                    dir = SafeNormal(Vector3.Lerp(dir, SafeNormal(points[i + 1] - points[i], way), 0.5f * (1 - (piece - u) / blend)), way);
+            }
             return true;
         }
         return false;
     }
+    private const float JointBlend = 0.3f;   // (of the shorter piece either side of a joint: how far round it the way turns)
 
     /// <summary>The spot on an ear / the tail nearest a point (world) - where a hand reaching from there takes it -
     /// as how far along it (kept off the very base and tip) and where that is (world).</summary>
