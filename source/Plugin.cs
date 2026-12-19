@@ -892,6 +892,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         }
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
+        windows.AddWindow(pairPermissions = new PairPermissionsWindow(this));
         optionsWindow = new OptionsWindow(this);
         windows.AddWindow(optionsWindow);
         devWindow = new DevWindow(this);
@@ -933,6 +934,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Framework.Update += OnFrameworkUpdate;
         ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation, Actors.cs)
         Client.Logout += OnLogout;
+        ContextMenu.OnMenuOpened += OnPairMenuOpened;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
         Interface.UiBuilder.OpenConfigUi += OpenSettings;
         foreach(var name in CommandNames)
@@ -1127,6 +1129,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(() => Interface.UiBuilder.Draw -= OnDraw);
         Step(SharpFonts.Stop);
         Step(() => Framework.Update -= OnFrameworkUpdate);
+        Step(() => ContextMenu.OnMenuOpened -= OnPairMenuOpened);
         Step(() => Client.Logout -= OnLogout);
         Step(RemoveServerInfoBar);
         Step(() => LockCameraZoom(false));   // (the camera's zoom as it was)
@@ -1308,6 +1311,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     /// <summary>Logged out (to the title, a data centre visit...): everything that remembers a character let go of - none of
     /// them are there any more, and after logging in again an old address could be someone else.</summary>
     private void OnLogout(int type, int code) {
+        pairPermissions.IsOpen = false;
         void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[logout] {ex.Message}"); } }
         Try(() => CloseConsentToasts(true));
         Try(() => LetGoOfEverything("logged out"));
