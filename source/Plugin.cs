@@ -1418,7 +1418,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             HeadTrace("finger-follow");
             using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyRemoteToys(); ApplyDripTest(); ApplyFluidTest(); }   // (in your hands: again - its bones written last, as before)
             HeadTrace("dps");
-            using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); }
+            using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); ApplyRemoteClamps(); }
             HeadTrace("jiggle");
             using(Time("faces")) ApplyFaceMoods();
             HeadTrace("faces");

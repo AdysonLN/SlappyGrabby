@@ -363,7 +363,8 @@ public sealed partial class Plugin {
         var most = allowed ? run!.Most : 0f;
         if(holding) {
             if(most < 0.2f) { if(remoteQuietSince < 0) remoteQuietSince = now; } else remoteQuietSince = -1;
-            if(!allowed || (remoteQuietSince >= 0 && now - remoteQuietSince > 1.5)) {
+            var phoneInIt = phoneUp && SelfActor() is { } holder && PhoneSideOf(holder.Address) == remoteHoldSide;   // (the phone come out into that hand)
+            if(!allowed || phoneInIt || (remoteQuietSince >= 0 && now - remoteQuietSince > 1.5)) {
                 remoteHold!.Releasing = true;
                 LetPartGo(remoteHold);
                 remoteHold = null; remoteHoldSide = -1; remoteQuietSince = -1; remoteStrongSince = -1;
@@ -376,8 +377,11 @@ public sealed partial class Plugin {
         remoteStrongSince = now + 2;   // (tried: not again straight away, if it didn't take)
         var strongest = 0;
         for(var i = 1; i < RemoteToyCount; i++) if(run!.Felt[i] > run.Felt[strongest]) strongest = i;
-        var side = hands[1] is not { Releasing: false } ? 1 : hands[0] is not { Releasing: false } ? 0 : -1;
-        if(side < 0 || SelfActor() is not { } me) return;
+        if(SelfActor() is not { } me) return;
+        var phoneHand = phoneUp ? PhoneSideOf(me.Address) : -1;   // (the phone's in that one: not that hand)
+        bool Free(int s) => s != phoneHand && hands[s] is not { Releasing: false };
+        var side = Free(1) ? 1 : Free(0) ? 0 : -1;
+        if(side < 0) return;
         if(RemoteHandTarget(me.Address, run!.Gear[strongest], strongest, side, out var target, out var vertex) && TryStartHands(target, null, side, vertex) &&
            hands[side] is { Releasing: false } h && h.Actor == me.Address) { remoteHold = h; remoteHoldSide = side; remoteQuietSince = -1; }
     }
