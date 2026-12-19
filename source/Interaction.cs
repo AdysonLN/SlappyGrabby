@@ -109,7 +109,6 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         UpdateHandLock();
         UpdateUpDownMirror();
-        DrawLockNote();
         UpdateHandButtons();
         var group = CapturingKey == 0 && ComboDown(config.GroupKey);
         var grabOn = ComboDown(config.Key);

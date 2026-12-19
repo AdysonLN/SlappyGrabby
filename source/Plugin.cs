@@ -128,7 +128,10 @@ public sealed class Settings : IPluginConfiguration {
     public bool KeybindNoWeapon;                // ...never with your weapon drawn
     public int SlideKey = 0x04;                 // held: the hand / the mouth slides over the skin after the mouse (the middle mouse button, unless changed)
     public int LeftHandKey = 0x01, RightHandKey = 0x02;   // which button is which hand's (grab / slap): the left and the right mouse button, unless changed
-    public bool HideLockNote, HideMirrorNote;   // the "Hands locked" / "up / down mirrored" note at the top left: not shown
+    public bool HideLockNote, HideMirrorNote;   // no status note for the hand lock / mirror hands
+    [Flags] public enum NoteWays { None = 0, OnScreen = 1, Toast = 2, InfoBar = 4 }
+    public NoteWays StatusNoteWays = NoteWays.OnScreen;
+    public float NoteX = 0.5f, NoteY = 0.2f;    // on-screen notes' top middle, as a fraction of the screen
     public int CarryKey, LeashKey;              // pressed: /slappy carry on your target - the leash menu (0 = not set)
     public float[] DangleStrength = { 0.5f, 0.6f, 1f, 1f, 1f, 0.7f, 0.7f, 0.6f, 0.6f, 0.5f, 0.8f };   // ...how limp each one is (arms, legs, -, torso, hips, penis, head, hands, fingers, feet, tail: 0 to 2)
     public int DangleStyle;                     // loose limbs: how they move (Dangle.cs LooseStyles - 0 Floaty, 1 Classic...)
@@ -1041,6 +1044,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                     LetGoOfEverything("/slappy " + arg.ToLowerInvariant());
                     Say("[Slappy & Grabby] let go of everything - hands, leashes, walking with anyone.");
                 }
+                else if(arg.Equals("move", StringComparison.OrdinalIgnoreCase)) notesMoving = !notesMoving;
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.Toggle();
                 else if(arg.Equals("emote record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) EmoteRecordCommand(); }
                 else if(arg.Equals("timeline", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) timelineWindow.Toggle(); }
@@ -1082,9 +1086,9 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("settings", StringComparison.OrdinalIgnoreCase) || arg.Equals("config", StringComparison.OrdinalIgnoreCase)) optionsWindow.ShowGeneral();
                 else if(arg.Equals("intro", StringComparison.OrdinalIgnoreCase) || arg.Equals("introduction", StringComparison.OrdinalIgnoreCase)) introWindow.IsOpen = true;
                 else if(arg.Length == 0) settingsWindow.Toggle();
-                else Chat.Print("[Slappy & Grabby] /slappy - settings. /slappy leash [type] - a leash in your hands. /slappy leashes - who's on them. /slappy phone - the phone. /slappy cpose - the leash pose, or (holding hands / carrying) the next way of it. /slappy carry - pick your target up (a pair, or an NPC; up to 4), on them again: put down. /slappy carries - who you carry. /slappy kiss target - a short kiss on your target (a pair is asked first). /slappy hug - your arms round your target (again: let go). /slappy balloon - your target goes on your retractable leash and floats above your hand like a balloon (again: back down; no target: everyone on your leash). /slappy sync (or animsync) - everyone in a DPS around you: their animations started over together. /slappy intro - the introduction again. /slappy gpose - the GPose window (your GPose target grabs and kisses; export the pose for Brio). /slappy handhold (or hold) - as the hold hands key on toggle: your target's hand taken, again on them: let go. /slappy yank - yank your leash. /slappy stop (or letgo) - let go of everything. /slappy unleash - slip off a pair's leash. /slappy redress - back on, what the undress key took off. /slappy dangle - loose limbs on yourself. /slappy dress target - asks your target (a pair) to get dressed again. /slappy top <pussy | butthole | mouth> - DPS: yours into your target's (a pair); /slappy bot <...> - theirs into yours. /slappy dps - its settings (and, in GPose, who gives and receives). /slappy fight - invites your target (a pair) to a fight; /slappy fight leave - out of it. /slappy on / off / toggle - the whole plugin on or off. /slappy toys on / off - your toys (Intiface Central - the settings' Toys tab); /slappy toys stop - every toy stops at once, toys off. /slappy debug - logging for a bug report.");
+                else Chat.Print("[Slappy & Grabby] /slappy - settings. /slappy leash [type] - a leash in your hands. /slappy leashes - who's on them. /slappy phone - the phone. /slappy cpose - the leash pose, or (holding hands / carrying) the next way of it. /slappy carry - pick your target up (a pair, or an NPC; up to 4), on them again: put down. /slappy carries - who you carry. /slappy kiss target - a short kiss on your target (a pair is asked first). /slappy hug - your arms round your target (again: let go). /slappy balloon - your target goes on your retractable leash and floats above your hand like a balloon (again: back down; no target: everyone on your leash). /slappy sync (or animsync) - everyone in a DPS around you: their animations started over together. /slappy intro - the introduction again. /slappy gpose - the GPose window (your GPose target grabs and kisses; export the pose for Brio). /slappy handhold (or hold) - as the hold hands key on toggle: your target's hand taken, again on them: let go. /slappy yank - yank your leash. /slappy stop (or letgo) - let go of everything. /slappy unleash - slip off a pair's leash. /slappy move - drag the status notes where you want them. /slappy redress - back on, what the undress key took off. /slappy dangle - loose limbs on yourself. /slappy dress target - asks your target (a pair) to get dressed again. /slappy top <pussy | butthole | mouth> - DPS: yours into your target's (a pair); /slappy bot <...> - theirs into yours. /slappy dps - its settings (and, in GPose, who gives and receives). /slappy fight - invites your target (a pair) to a fight; /slappy fight leave - out of it. /slappy on / off / toggle - the whole plugin on or off. /slappy toys on / off - your toys (Intiface Central - the settings' Toys tab); /slappy toys stop - every toy stops at once, toys off. /slappy debug - logging for a bug report.");
             }) {
-                HelpMessage = "Open Slappy & Grabby settings. /slappy on | off: the whole plugin. /slappy stop (or letgo): let go of everything. /slappy clean: wipe all the cum around away (clean me: just you). /slappy climax: the heart's buttons out (again: away). /slappy cum: climax now. /slappy soft | hard: your penis (/slappy penis 0-100: how hard). /slappy flood (extreme) (pussy | anus): let it out. /slappy unleash: slip off a pair's leash.",
+                HelpMessage = "Open Slappy & Grabby settings. /slappy on | off: the whole plugin. /slappy stop (or letgo): let go of everything. /slappy clean: wipe all the cum around away (clean me: just you). /slappy climax: the heart's buttons out (again: away). /slappy cum: climax now. /slappy soft | hard: your penis (/slappy penis 0-100: how hard). /slappy flood (extreme) (pussy | anus): let it out. /slappy unleash: slip off a pair's leash. /slappy move: drag the status notes where you want them.",
                 ShowInHelp = name == CommandNames[0],
             });
         try {
@@ -1115,6 +1119,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
         Step(() => { renderHook?.Disable(); renderHook?.Dispose(); });
         Step(() => CloseConsentToasts(true));
+        Step(CloseNoteToasts);
+        Step(RemoveNoteBars);
         Step(StopIpc);
         Step(() => { if(statsUnsaved) Save(); });
         Step(() => PutPartsBack());   // (partial undressing: our temporary mod settings don't outlive us)
@@ -1210,6 +1216,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         });
         Step("server info bar", UpdateServerInfoBar);
         Step("toys", UpdateToys, StopToys);   // (on or off: toys off with the plugin)
+        Step("status notes", UpdateStatusNotes, () => { CloseNoteToasts(); RemoveNoteBars(); });
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
         if(!config.Enabled) {
             if(offAt == default) { offAt = DateTime.UtcNow; Step("turn off", TurnOffEverything); }

@@ -1053,12 +1053,11 @@ public sealed partial class Plugin {
                     changed |= KeyRow(1, "Grab / slap", ref config.Key, false, false, ref none, "Hold it and click a body: a quick click slaps, holding grabs and pulls.\nHolding: middle mouse slides the hand, the wheel turns your elbow.");
                     changed |= KeyRow(2, "Group grab", ref config.GroupKey, false, false, ref none, "Hold it instead of the grab key: both sides at once (both cheeks, both breasts).");
                     changed |= KeyRow(3, "Hand lock", ref config.HandLockKey, true, false, ref none, "Press: your hands keep holding after you let go of the mouse.\nPress again: the grabs let go (hand holding and leashes stay - \"Let go of all\" ends those).");
-                    changed |= HideNoteTick(3, ref config.HideLockNote);
-                    changed |= KeyRow(4, "Up / down mirror", ref config.UpDownMirrorKey, true, false, ref none, "Group grabs move one side up and the other down.");
-                    changed |= HideNoteTick(4, ref config.HideMirrorNote);
+                    changed |= KeyRow(4, "Mirror hands", ref config.UpDownMirrorKey, true, false, ref none, "Press: group grabs move one side up, the other down.\nPress again: both sides move the same way.");
                     changed |= KeyRow(6, "Let go of all", ref config.LetGoKey, true, false, ref none, "Everything lets go: your hands, your leashes (back in your hands), walking with anyone -\nand you slip off a pair's leash. Also: /slappy stop");
                 ImGui.EndTable();
             }
+            changed |= StatusNotesSetting(config);
             if(Group("Body", "##keysbody")) {
                     changed |= KeyRow(8, "Kiss", ref config.KissKey, true, true, ref config.KissToggle, "Hold it and hold the left mouse button on someone's skin: your lips go there (on their mouth: a kiss on the lips).\nThe middle button slides them; the hand lock keeps them there. Kissing mode on or not.\nToggle: the kiss stays after you let go of the mouse - press the key again to end it.");
                     changed |= KeyRow(15, "Target lip kiss", ref config.LipKissKey, true, true, ref config.LipKissToggle, "Hold it: you kiss your target on the lips - no click (nobody targeted: whoever's nearest). Let go: the kiss ends.\nToggle: press once to kiss, again to end it. Kissing mode on or not.");
@@ -1147,10 +1146,59 @@ public sealed partial class Plugin {
             return changed;
         }
 
-        /// <summary>The row just drawn: its note at the top left ticked away, in the column beside the key.</summary>
-        private static bool HideNoteTick(int which, ref bool hide) {
-            ImGui.TableSetColumnIndex(2);
-            return ImGui.Checkbox($"Hide UI##hidenote{which}", ref hide);
+        private bool StatusNotesSetting(Settings config) {
+            var changed = false;
+            ImGui.Spacing();
+            ImGui.TextColored(new Vector4(0.95f, 0.55f, 0.85f, 1f), "Status notes");
+            ImGui.Separator();
+            var x0 = ImGui.GetCursorPosX();
+            var x1 = x0 + MathF.Max(ImGui.CalcTextSize("Show for").X, ImGui.CalcTextSize("Show as").X) + ImGui.GetStyle().ItemSpacing.X * 2;
+            var first = true;
+            void Label(string text, string tip) {
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted(text);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+                first = true;
+            }
+            void Next(float width) {
+                if(first) { ImGui.SameLine(x1); first = false; return; }
+                var room = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X - ImGui.GetItemRectMax().X - ImGui.GetStyle().ItemSpacing.X;
+                if(width <= room) ImGui.SameLine();
+                else ImGui.SetCursorPosX(x1);
+            }
+            bool Tick(string label, string id, ref bool on, string tip) {
+                Next(ImGui.CalcTextSize(label).X + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X);
+                var hit = ImGui.Checkbox(label + id, ref on);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+                return hit;
+            }
+            bool Shown(string label, string id, ref bool hide, string tip) {
+                var on = !hide;
+                if(!Tick(label, id, ref on, tip)) return false;
+                hide = !on;
+                return true;
+            }
+            bool Way(string label, Settings.NoteWays way, string tip) {
+                var on = config.StatusNoteWays.HasFlag(way);
+                if(!Tick(label, "##noteway" + (int)way, ref on, tip)) return false;
+                config.StatusNoteWays = on ? config.StatusNoteWays | way : config.StatusNoteWays & ~way;
+                return true;
+            }
+
+            Label("Show for", "Which modes get a status note while they are on.");
+            changed |= Shown("Hand lock", "##noteforlock", ref config.HideLockNote, "A status note while the hand lock is on.");
+            changed |= Shown("Mirror hands", "##noteformirror", ref config.HideMirrorNote, "A status note while mirror hands is on.");
+            Label("Show as", "Where the status notes show.");
+            changed |= Way("On screen", Settings.NoteWays.OnScreen, "A note on the screen. Move notes puts it where you want it.");
+            changed |= Way("Toast", Settings.NoteWays.Toast, "A Dalamud toast when it turns on and off.\nWith only Toast ticked, it stays until the mode is off.");
+            changed |= Way("Server info bar", Settings.NoteWays.InfoBar, "L (Hand lock) and M (Mirror hands) in the bar at the top right of the screen.\nGrey while off. Click one to turn it on or off.");
+
+            ImGui.SetCursorPosX(x1);
+            if(ImGui.Button((plugin.notesMoving ? "Done" : "Move notes") + "###notesmove")) plugin.notesMoving = !plugin.notesMoving;
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Drag the on-screen notes where you want them. (/slappy move)");
+            ImGui.SameLine();
+            if(ImGui.Button("Reset position##notesresetkeys")) { plugin.ResetNotesPosition(); changed = true; }
+            return changed;
         }
 
         private void CaptureKey(Settings config) {
