@@ -23,6 +23,8 @@ public sealed partial class Plugin {
     private sealed class ToyShake { public double NextQuiver, NextTremble, NextMoan, NextFace; public float MostWas; }
     private readonly Dictionary<nint, ToyShake> toyShakes = new();
     private readonly Dictionary<(nint Pose, int Index), Written> ownToyWritten = new();
+    private readonly HashSet<(nint Actor, nint Slot)> toyStandInsAsked = new();   // (asked for, not drawn yet)
+    private double toyStandInAskedAt = -10;
 
     /// <summary>(The bone update, with the DPS) every buzzing one's toys and how they take them.</summary>
     private void ApplyRemoteToys() {
@@ -95,8 +97,19 @@ public sealed partial class Plugin {
     private unsafe nint ToyStandIn(nint actor, int kind, string look, out hkaPose* pose, out Skeleton* skeleton) {
         pose = null;
         skeleton = null;
-        WantLeashActor(actor, RemoteToySlots[kind], look);
+        var key = (actor, RemoteToySlots[kind]);
         var prop = LeashActorOf(actor, RemoteToySlots[kind]);
+        if(prop == 0 && !toyStandInsAsked.Contains(key)) {
+            // (made one at a time, each once the one before is drawn: several made at once loaded each other's models - a
+            // whole leash drawn for each toy, the phone drawn as a plug)
+            var now = clock.Elapsed.TotalSeconds;
+            toyStandInsAsked.RemoveWhere(k => LeashActorOf(k.Actor, k.Slot) != 0 || now - toyStandInAskedAt > 5);
+            var phoneComing = phoneUp && SelfActor() is { } me && LeashActorOf(me.Address, PhoneSlot) == 0;
+            if(toyStandInsAsked.Count > 0 || phoneComing || now - toyStandInAskedAt < 0.5) return 0;
+            toyStandInsAsked.Add(key);
+            toyStandInAskedAt = now;
+        }
+        WantLeashActor(actor, RemoteToySlots[kind], look);
         if(prop == 0) return 0;
         pose = MinionPose(prop, out skeleton);
         if(pose == null || skeleton == null) return 0;
@@ -202,6 +215,7 @@ public sealed partial class Plugin {
             var world = points[i] + Vector3.Transform((boneRest - rest[i]) * grow, jointTurn);
             if(!PutToyBone(pose, skeleton, index, world, Quaternion.Normalize(jointTurn * boneRestTurn), new Vector3(grow))) return;
         }
+        HideToyBones(pose, skeleton, J + 1, baseAt, baseTurn);   // (any bones past its own: out of sight)
     }
 
     // ---- the plug: the leash's plug, its chain left out
@@ -222,6 +236,8 @@ public sealed partial class Plugin {
     // ---- the penis ring: the leash's ring round the shaft, its chain left out
 
     private unsafe void PlaceRingToy(nint actor, RemoteToyGear gear, float felt) {
+        // (a penis drawn only - the bones are there without one: ShaftRing gave the crotch, a ring on the mound)
+        if(PenisShown(actor) != true) return;
         if(!ShaftRing(actor, out var point, out var shaft)) return;
         var prop = ToyStandIn(actor, RemoteRing, LookKey("cockring", ToySkinFor(gear.Color), gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
@@ -239,7 +255,7 @@ public sealed partial class Plugin {
     // its leash left out
 
     private unsafe void PlaceClampsToy(nint actor, RemoteToyGear gear, float felt) {
-        if(!NipplePoint(actor, 0, out var left, out var leftOut) || !NipplePoint(actor, 1, out var right, out var rightOut) || !Root(actor, out _, out var bodyTurn, out _)) return;
+        if(!ToyNipple(actor, 0, out var left, out var leftOut) || !ToyNipple(actor, 1, out var right, out var rightOut) || !Root(actor, out _, out var bodyTurn, out _)) return;
         var prop = ToyStandIn(actor, RemoteClamps, LookKey("nipple", ToySkinFor(gear.Color), gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
         var size = Math.Clamp(LeashBodyScale(actor) * Math.Clamp(gear.Size, 0.3f, 3f), 0.1f, 4f);
@@ -270,6 +286,26 @@ public sealed partial class Plugin {
             if(!PutToyBone(pose, skeleton, LeashBone(pose, $"j_leash_{i:00}"), at[i], turn, new Vector3(size, size, MathF.Max(to.Length() / LeashLink, 0.05f)))) return;
         }
         HideToyBones(pose, skeleton, 6, join, Basis(Vector3.Transform(Vector3.UnitX, bodyTurn), up, front));
+    }
+
+    private readonly Dictionary<nint, (SkinCloud Cloud, Vector3 Tip)> toyNippleRest = new();
+
+    /// <summary>A clamp's place (world: 0 left, 1 right): the breast's tip on its skin - its most forward point at rest (the
+    /// nipple), where it is now. (The breast bones' tip sits inside the breast.) No skin read yet: the bones'.</summary>
+    private bool ToyNipple(nint actor, int side, out Vector3 point, out Vector3 outWay) {
+        RequestSkin(actor);
+        if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
+            if(!toyNippleRest.TryGetValue(actor, out var known) || known.Cloud != cloud) {
+                var best = float.MinValue;
+                var rest = Vector3.Zero;
+                foreach(var v in cloud.Vertices)
+                    if(v.Kind == ZoneKind.Breasts && v.PartBone.EndsWith("_l", StringComparison.Ordinal) && v.Rest.Z > best) { best = v.Rest.Z; rest = v.Rest; }
+                if(toyNippleRest.Count > 16) toyNippleRest.Clear();
+                toyNippleRest[actor] = known = (cloud, rest);
+            }
+            if(known.Tip != Vector3.Zero && NippleSpotNow(actor, known.Tip, side, out point, out outWay, 0.002f)) return true;
+        }
+        return NipplePoint(actor, side, out point, out outWay);
     }
 
     // ---- your own item: its own bones (any its model's weighted to that aren't the body's) shaken
@@ -325,7 +361,7 @@ public sealed partial class Plugin {
         // the body: trembling - small leans this way and that on the reaction's springs (body space)
         if(now >= k.NextTremble && shake > 0.001f) {
             k.NextTremble = now + 0.07 + toyRandom.NextDouble() * 0.06;
-            var setting = ReactSettingOf(actor) * shake;
+            var setting = shake;   // (its own setting - My toys' "My body trembles" - not the slaps' reaction strength)
             if(setting > 0.001f) {
                 var angle = (0.35f + 1.1f * most) * setting * MathF.PI / 180f;
                 var stiff = MathF.Sqrt(ReactStiff);

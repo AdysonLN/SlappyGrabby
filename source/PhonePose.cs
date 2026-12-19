@@ -86,6 +86,17 @@ public sealed class PhonePose {
         EyesForward = -0.05f, EyesMost = 28f,
     };
 
+    // the toy remote's (RemoteToy.cs): held low in front of the chest, the screen up toward the face, looked at - as you'd
+    // hold a phone you're using
+    public static PhonePose RemoteDefault() => new() {
+        MeX = 0.10f, MeY = -0.36f, MeZ = 0.30f, Distance = 1f, HoldUp = 0f, HoldForward = 0.05f, Reach = 0.29f,
+        ArmStretch = 0.89f, BackOut = 0.03f, PalmOut = 0.033f, Along = 0.037f, Across = 0.017f, Pitch = -20f, Yaw = 1f,
+        Roll = 72f, HandTilt = 12f, HandRoll = -80f, WristBack = 0.05f, ElbowOut = 1f, ElbowDown = 3f,
+        ElbowBack = 1f, FingerBend = 3f, ThumbBend = 1.1f, ThumbAcross = -1f, ShoulderShare = 0.1f,
+        ShoulderMost = 20f, Look = true, Eyes = true, ChestShare = 0.12f, NeckShare = 0.6f, LookMost = 93f,
+        EyesUp = -0.05f, EyesForward = -0.05f, EyesMost = 28f,
+    };
+
     public static PhonePose BackDefault() => new() {
         MeX = 0.133f, MeY = 0.157f, MeZ = 0.301f, Distance = 0.82f, HoldUp = 0f, HoldForward = 0.4f, Reach = 0.29f,
         ArmStretch = 0.9f, BackOut = 0.35f, PalmOut = 0.084f, Along = 0.053f, Across = -0.002f, Pitch = 35f, Yaw = 34f,

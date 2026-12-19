@@ -384,7 +384,10 @@ public sealed partial class Plugin {
                 // (a cum stand-in judged whatever the file came from: one drawn with the leash chain from an installed
                 // leash mod - not Penumbra's temporary file - was taken as fine, and its bones drew long chain lines)
                 var strict = CumType(TypePart(a.Skin)) && fileName.StartsWith("m8146b0001", StringComparison.OrdinalIgnoreCase);
-                if((!strict && !file.Contains('|')) || string.Equals(fileName, expected, StringComparison.OrdinalIgnoreCase) ||
+                // (and one from our own leash folder - the plugin's temporary mod, no '|' in its path: several made at once got each
+                // other's files, a whole leash drawn where a toy or the phone should be - toy remote)
+                var ownFile = file.Contains('|') || name.Contains(Path.Combine(Interface.GetPluginConfigDirectory(), "leash") + '\\', StringComparison.OrdinalIgnoreCase);
+                if((!strict && !ownFile) || string.Equals(fileName, expected, StringComparison.OrdinalIgnoreCase) ||
                    !fileName.StartsWith("m8146b0001", StringComparison.OrdinalIgnoreCase)) {
                     a.FileChecked = true;   // (right - or not one of ours to judge: left be)
                 } else if((now - leashLastFirstDraw).TotalSeconds < 0.25) {
