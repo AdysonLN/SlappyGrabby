@@ -458,18 +458,22 @@ public sealed partial class Plugin {
         sim.Pose = (nint)pose;
         sim.Under = under;
         // held: its own animation (a tail's sway) stops - it stays as it was when taken, still moving with the body
+        // (a hand on it holds it, the mouse's or not: a hand kept after the button's let go - locked, a tail you drag them by,
+        // a pair's - left its own sway playing, and the hand chased it back and forth)
+        var zoneIndex = Array.IndexOf(ZoneDef.All, driver.Zone);
+        var held = driver.Held || zoneIndex >= 0 && (HandOn(actor, zoneIndex) is { Weight: > 0 } || PairHandOn(actor, zoneIndex) is { Weight: > 0 });
         var poseAddr = (nint)pose;
         var pinned = Pin(under, starts, b => b >= 0 && b < count ? parents[b] : -1, p => {
             if(p < 0 || p >= count) return null;
             var pb = BoneAt(((hkaPose*)poseAddr), p, hkaPose.PropagateOrNot.DontPropagate);
             return pb == null ? null : *pb;
-        }, driver.Held, dt, ref sim.PinLocal, ref sim.PinWeight);
+        }, held, dt, ref sim.PinLocal, ref sim.PinWeight);
         foreach(var b in under) result[b] = pinned[b];
         var maxAngle = driver.Zone.MaxAngle * MathF.PI / 180;
         UpdateReach(actor, driver, sim, links, pinned, pose, maxAngle, dt, names);
         var bend = BoneSpring.SoftLimit(driver.Turn + sim.Reach, maxAngle);
         var still = StepLoose(sim, bend, driver.Zone.Kind, maxAngle, dt);
-        var settled = !driver.Held && driver.Resting && still && sim.Reach.LengthSquared() < 1e-6f && sim.PinWeight <= 0;
+        var settled = !held && driver.Resting && still && sim.Reach.LengthSquared() < 1e-6f && sim.PinWeight <= 0;
         if(!settled) {
             for(var i = 0; i < links.Count; i++) {
                 var joint = sim.Angle[i] - (i > 0 ? sim.Angle[i - 1] : Vector3.Zero);

@@ -139,11 +139,14 @@ public sealed partial class Plugin {
     private const ushort Idle = 3;                                               // normal/idle
     private const ushort RunForward = 22, RunLeft = 23, RunRight = 24;          // normal/run, run_l, run_r
     private const ushort WalkForward = 13, WalkBack = 16, WalkLeft = 14, WalkRight = 15;
-    // dragged by the tail: how far from you they're kept (m - as far as they stood, within these), how close nothing pushes
+    // dragged by the tail: how close the grip's reach can draw them in (m - see TailApart for how far they start), how close nothing pushes
     // them off you, how far round from straight behind you (to the side of the hand with the tail), and how much of the
     // hand's let-go reach is left spare (the arm's length: Hands.cs lets go past 1 + LetGoPast of it, takes hold again
     // inside 0.13 less); eased back out (m/s) only once the grip's this much further inside that (m)
-    private const float TailKeepLeast = 0.45f, TailKeepMost = 0.85f, TailKeepOff = 0.4f, TailSpotAngle = 0.5f, TailReachSpare = 0.25f;
+    private const float TailKeepLeast = 0.55f, TailKeepOff = 0.4f, TailSpotAngle = 0.5f, TailReachSpare = 0.25f;
+    // (how far off: the tail from their hips to the hand's spot - this much of it reaching back toward you - plus your arm
+    // reaching back and down to it - this much of its length - and your shoulder off your middle (m); within these)
+    private const float TailApartTail = 0.75f, TailApartArm = 0.6f, TailApartShoulder = 0.1f, TailApartLeast = 0.65f, TailApartMost = 1.2f;
     private const float TailGrowRoom = 0.08f, TailGrowSpeed = 0.15f;
     // (a hand on a tail behind you: still held only this far over to your other side - model m - not reaching across your back)
     // (measured to their hips; let go for that, taken again only this much further on the hand's side: no flickering at the edge)
@@ -331,8 +334,8 @@ public sealed partial class Plugin {
                 var sideWay = Vector3.Transform(Vector3.UnitX, yawNow);   // (your left)
                 var off = Horizontal(l.At - at);
                 var reach = off.Length();
-                // (kept as far off as they were when it started - within what an arm reaching back to a tail holds)
-                if(!l.ByTail) { l.ByTail = true; l.TailPulled = false; l.TailStart = l.TailKeep = Math.Clamp(reach, TailKeepLeast, TailKeepMost); }
+                // (kept as far off as their tail and your arm reaching back to it make: neither cramped nor stretched)
+                if(!l.ByTail) { l.ByTail = true; l.TailPulled = false; l.TailStart = l.TailKeep = TailApart(self.Address, tailHold); }
                 tailLed.Add(who);
                 // pulled: once you're past that - and it stays that way while you keep going (only once you stop, or come
                 // well back toward them, does it end)
@@ -589,6 +592,16 @@ public sealed partial class Plugin {
         foreach(var who in holding)
             if(!led.ContainsKey(who) && ((GameObjectStruct*)who)->ObjectKind != ObjectKind.Pc) HeldIdle(who);   // (NPCs: a player keeps their own animation)
         StepLed(dt);
+    }
+
+    /// <summary>Dragged by the tail: how far off you they're kept (m) - their tail from their hips to the hand's spot on it,
+    /// and your arm reaching back to it: close enough that it holds, far enough that it isn't cramped against your back.</summary>
+    private float TailApart(nint self, HandHold hold) {
+        HandReaches(self, hold.Side, hold.GripPointWorld, out var armReach, out _);
+        var scale = Root(self, out _, out _, out var selfScale) ? selfScale.Y : 1f;
+        var tail = hold.Loose ? hold.ShaftLength * hold.GripT * TailApartTail : 0.35f;
+        var arm = armReach > 0 ? armReach * scale * TailApartArm : 0.35f;
+        return Math.Clamp(tail + arm + TailApartShoulder, TailApartLeast, TailApartMost);
     }
 
     /// <summary>(On your leash, held by the tail) Not in you: you walking into them moves them aside - out of your way, not
