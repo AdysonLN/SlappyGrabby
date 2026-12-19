@@ -398,6 +398,46 @@ public sealed partial class Plugin {
         sim.Reach = BoneSpring.Limit(sim.Reach + Vector3.Normalize(axis) * angle * step, maxAngle * 1.2f);
     }
 
+    /// <summary>A tail in a hand of yours, held far enough off: how taut it's pulled (0 slack .. 1 straight, eased in and
+    /// out with the hand), toward where (your shoulder, the tail's model space) and up to which link (the last whose piece
+    /// of the line leads to the hand's spot). Slack - you're close, the tail would have to fold - it's held as it hangs.
+    /// Not while the mouse drags it around, nor a pair's hand (theirs pulls it to where they have it: RemoteHands.cs).</summary>
+    private unsafe float TautTail(nint actor, BoneSpring driver, int zone, List<int> links, Dictionary<int, hkQsTransformf> posed,
+        out Vector3 toward, out int upTo) {
+        toward = default; upTo = -1;
+        if(driver.Zone.Kind != ZoneKind.Tail || zone < 0 || links.Count < 2) return 0;
+        if(looseDrag.TryGetValue((actor, driver.Zone.Name), out var mouse) && !mouse.Pair) return 0;
+        HandHold? hold = null;
+        foreach(var h in hands)
+            if(h is { Finger: false } && h.Actor == actor && h.Zone == zone && h.Weight > 0 && (hold == null || h.Weight > hold.Weight)) hold = h;
+        if(hold == null || SelfActor() is not { } self || !Root(actor, out var tAt, out var tTurn, out var tScale) ||
+           !Root(self.Address, out var mAt, out var mTurn, out var mScale)) return 0;
+        if(!ModelPoint(self.Address, HandBody(self.Address), $"j_ude_a_{SideName[hold.Side]}", out var shoulder)) return 0;
+        toward = Vector3.Transform(mAt + Vector3.Transform(shoulder * mScale, mTurn) - tAt, Quaternion.Inverse(tTurn)) / tScale;
+        // (the line's pieces - their lengths don't change, however it's turned - and how far along them the hand is)
+        var line = new List<Vector3>(links.Count + 1);
+        foreach(var link in links) line.Add(ToVector(posed[link].Translation));
+        line.Add(line[^1] + (line[^1] - line[^2]) * 0.6f);
+        var total = 0f;
+        for(var i = 1; i < line.Count; i++) total += Vector3.Distance(line[i - 1], line[i]);
+        var spot = total * hold.GripT;
+        var run = 0f;
+        upTo = 0;
+        for(var i = 1; i < line.Count; i++) {
+            run += Vector3.Distance(line[i - 1], line[i]);
+            upTo = i - 1;
+            if(run >= spot) break;
+        }
+        // (the piece past the last link carries on the last one's line: turning the link before it lines it up too)
+        upTo = Math.Min(upTo, links.Count - 2);
+        // taut once the tail up to the hand, pulled straight, still leaves your arm room (TautArmLeast of the way to the
+        // shoulder); eased in over TautEase - no snap from hanging to straight
+        var slack = Vector3.Distance(toward, line[0]) - spot - TautArmLeast / MathF.Max(tScale.Y, 0.01f);
+        var tautness = Math.Clamp(slack / (TautEase / MathF.Max(tScale.Y, 0.01f)), 0, 1);
+        return SmoothStep(tautness) * SmoothStep(hold.Weight);
+    }
+    private const float TautArmLeast = 0.2f, TautEase = 0.15f;   // (m: the hand at least this far off your shoulder; over this much more, all taut)
+
     /// <summary>A line bent by a whole bend shared evenly between its joints (each turning what comes after it).</summary>
     private static List<Vector3> BentLine(List<Vector3> line, Vector3 bend) {
         var points = new List<Vector3>(line);
@@ -470,10 +510,13 @@ public sealed partial class Plugin {
         }, held, dt, ref sim.PinLocal, ref sim.PinWeight);
         foreach(var b in under) result[b] = pinned[b];
         var maxAngle = driver.Zone.MaxAngle * MathF.PI / 180;
-        UpdateReach(actor, driver, sim, links, pinned, pose, maxAngle, dt, names);
+        // a tail in your hand, far enough off: pulled straight from its base to the hand (below) - not bent to meet it
+        var taut = TautTail(actor, driver, zoneIndex, links, pinned, out var tautToward, out var tautUpTo);
+        if(taut > 0) sim.Reach *= MathF.Exp(-dt * 6);
+        else UpdateReach(actor, driver, sim, links, pinned, pose, maxAngle, dt, names);
         var bend = BoneSpring.SoftLimit(driver.Turn + sim.Reach, maxAngle);
         var still = StepLoose(sim, bend, driver.Zone.Kind, maxAngle, dt);
-        var settled = !held && driver.Resting && still && sim.Reach.LengthSquared() < 1e-6f && sim.PinWeight <= 0;
+        var settled = !held && taut <= 0 && driver.Resting && still && sim.Reach.LengthSquared() < 1e-6f && sim.PinWeight <= 0;
         if(!settled) {
             for(var i = 0; i < links.Count; i++) {
                 var joint = sim.Angle[i] - (i > 0 ? sim.Angle[i - 1] : Vector3.Zero);
@@ -482,6 +525,19 @@ public sealed partial class Plugin {
                 var link = links[i];
                 var pivot = ToVector(result[link].Translation);
                 foreach(var b in under) if(Below(b, link)) result[b] = Moved(result[b], pivot, pivot, turn, 1);
+            }
+            // pulled taut: each link from the base up to the hand's spot turned to point straight at your shoulder - the
+            // spot lands on that line, as far out as the tail's that long; what's past the hand hangs on from it as it swings.
+            // The hand goes to that spot: it's where their hips and your shoulder put it, nothing of the tail's own swing
+            if(taut > 0) {
+                var basePos = ToVector(result[links[0]].Translation);
+                var way = SafeNormal(tautToward - basePos, Vector3.UnitZ);
+                for(var i = 0; i <= tautUpTo; i++) {
+                    var link = links[i];
+                    var pivot = ToVector(result[link].Translation);
+                    var turn = Quaternion.Slerp(Quaternion.Identity, FromTo(ToVector(result[links[i + 1]].Translation) - pivot, way), taut);
+                    foreach(var b in under) if(Below(b, link)) result[b] = Moved(result[b], pivot, pivot, turn, 1);
+                }
             }
         }
         foreach(var b in under) {
