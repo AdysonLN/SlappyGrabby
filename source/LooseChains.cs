@@ -201,13 +201,19 @@ public sealed partial class Plugin {
     /// <summary>A hand on an ear / the tail (UI thread): where it holds it (that far along it, as it's drawn now -
     /// bent and swinging) and which way it runs there. (Also from the bone update, once it's bent: see ApplyHandSet.)
     /// Not found for a moment: the last one kept (half a second) - not the hand's other frame for a frame (it flipped).</summary>
-    private void LooseGripFromPose(HandHold hold) {
+    private unsafe void LooseGripFromPose(HandHold hold) {
         var zone = ZoneDef.All[hold.Zone];
         var line = new List<Vector3>();
-        if(!LooseLine(hold.Actor, zone, line) || !AlongLine(line, hold.GripT, out var at, out var dir, out var total) ||
-            !Root(hold.Actor, out var rootAt, out var rootTurn, out var rootScale)) {
+        if(!LooseChain(hold.Actor, zone, out var pose, out var links, out var names) || !ChainLine(pose, links, zone.Kind, line) ||
+            !AlongLine(line, hold.GripT, out var at, out var dir, out var total) || !Root(hold.Actor, out var rootAt, out var rootTurn, out var rootScale)) {
             if((DateTime.UtcNow - hold.LooseAt).TotalSeconds > 0.5) hold.Loose = false;
             return;
+        }
+        // (the tail: the middle of its skin there, off the bones' line, and how thick it is - TailFit.cs)
+        hold.TailFitRadius = float.NaN;
+        if(zone.Kind == ZoneKind.Tail && TailFitNow(hold.Actor, pose, links, names, hold.GripT, out var fitOffset, out var fitRadius)) {
+            at += fitOffset;
+            hold.TailFitRadius = fitRadius * rootScale.Y;
         }
         hold.GripPointWorld = rootAt + Vector3.Transform(at * rootScale, rootTurn);
         hold.ShaftDirWorld = SafeNormal(Vector3.Transform(dir, rootTurn), Vector3.UnitY);
@@ -327,7 +333,7 @@ public sealed partial class Plugin {
     /// game posed it, bent by the whole wanted bend at once; nudged a bit every frame until it lands right.) Let go,
     /// it eases back (and swings).</summary>
     private unsafe void UpdateReach(nint actor, BoneSpring driver, LooseSim sim, List<int> links,
-        Dictionary<int, hkQsTransformf> starts, hkaPose* pose, float maxAngle, float dt) {
+        Dictionary<int, hkQsTransformf> starts, hkaPose* pose, float maxAngle, float dt, string[]? names) {
         var zone = Array.IndexOf(ZoneDef.All, driver.Zone);
         var hold = zone >= 0 ? HandOn(actor, zone) : null;
         if(hold is { Weight: <= 0 }) hold = null;
@@ -365,6 +371,11 @@ public sealed partial class Plugin {
         else line.Add(line[^1] + (line[^1] - line[^2]) * 0.6f);
         var pivot = line[0];
         if(!AlongLine(line, along, out var restSpot, out _, out _)) return;
+        // (a held tail: the middle of its skin there, not the bones' line - it's that the hand holds (LooseGripFromPose), so
+        // it's that that's brought to the hand; not while the mouse drags it)
+        var restOffset = Vector3.Zero;
+        var fitted = !dragged && driver.Zone.Kind == ZoneKind.Tail && TailFitBent(actor, links, names, starts, along, null, out restOffset);
+        restSpot += restOffset;
         // where the spot should be: where the mouse drags it (else as it is) - and held in a hand, if that's too far from
         // you, toward you to a comfortable reach
         var wanted = dragged ? drag.To : restSpot;
@@ -376,6 +387,7 @@ public sealed partial class Plugin {
         var bend = BoneSpring.SoftLimit(driver.Turn + sim.Reach, maxAngle);
         var bent = BentLine(line, bend);
         if(!AlongLine(bent, along, out var spotNow, out _, out _)) return;
+        if(fitted && TailFitBent(actor, links, names, starts, along, bend, out var bentOffset)) spotNow += bentOffset;
         var missing = FromTo(spotNow - pivot, wanted - pivot);
         var angle = 2 * MathF.Acos(Math.Clamp(missing.W, -1, 1));
         if(angle > MathF.PI) angle -= 2 * MathF.PI;
@@ -454,7 +466,7 @@ public sealed partial class Plugin {
         }, driver.Held, dt, ref sim.PinLocal, ref sim.PinWeight);
         foreach(var b in under) result[b] = pinned[b];
         var maxAngle = driver.Zone.MaxAngle * MathF.PI / 180;
-        UpdateReach(actor, driver, sim, links, pinned, pose, maxAngle, dt);
+        UpdateReach(actor, driver, sim, links, pinned, pose, maxAngle, dt, names);
         var bend = BoneSpring.SoftLimit(driver.Turn + sim.Reach, maxAngle);
         var still = StepLoose(sim, bend, driver.Zone.Kind, maxAngle, dt);
         var settled = !driver.Held && driver.Resting && still && sim.Reach.LengthSquared() < 1e-6f && sim.PinWeight <= 0;

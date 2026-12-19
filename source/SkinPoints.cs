@@ -87,6 +87,7 @@ public sealed partial class Plugin {
         public string Note = string.Empty;
         public bool Done;
         public bool HasTail;                      // (some of it follows the tail's bones - a tail drawn: set as it's read)
+        public TailFit? TailFit;                  // (its tail's middle and thickness along its bones - made when first held: TailFit.cs)
         public string Signature = string.Empty;   // race + model files it was read from (changes: read again)
         public long CheckedAt;                    // when that was last compared (ms)
         public float[] ChainLength = Array.Empty<float>();   // penis chains' rest lengths
