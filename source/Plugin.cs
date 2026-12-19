@@ -126,6 +126,7 @@ public sealed class Settings : IPluginConfiguration {
     public List<uint> KeybindJobs = new();      // the keys only work on these jobs (none: all of them)
     public int KeybindHuds;                     // ...only in these HUD layouts (a bit each, 1 to 4; none: any)
     public bool KeybindNoWeapon;                // ...never with your weapon drawn
+    public bool OverrideGameKeybinds;           // our keys (not mouse buttons or modifiers) don't reach the game
     public int SlideKey = 0x04;                 // held: the hand / the mouth slides over the skin after the mouse (the middle mouse button, unless changed)
     public int LeftHandKey = 0x01, RightHandKey = 0x02;   // which button is which hand's (grab / slap): the left and the right mouse button, unless changed
     public bool HideLockNote, HideMirrorNote;   // no status note for the hand lock / mirror hands
