@@ -1416,6 +1416,8 @@ public sealed partial class Plugin {
                 rowModes[rows.Count] = (Plugin.GrabTitsModeNames, plugin.config.GrabTitsMode, to => { plugin.SetGrabTitsMode(to); });
                 rows.Add((plugin.GrabTitsWho, Amber, -1, null, null, null, () => plugin.ToggleGrabTits(), null, "Grab Tits"));
             }
+            // (the toy remote: yours on someone's toys, a pair's on yours - RemoteToy.cs)
+            foreach(var (remoteLabel, remoteStop) in plugin.RemoteToyRows()) rows.Add((remoteLabel, DpsPink, -1, null, null, null, remoteStop, null, "Toy remote"));
             if(Client.IsGPosing) {
                 foreach(var carry in plugin.sceneCarries.ToArray()) {
                     var (c, d, sc) = (carry.Carrier, carry.One.Target, carry);

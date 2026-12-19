@@ -15,7 +15,7 @@ internal sealed class ToyMixer {
     private const int MostPulses = 16;
 
     private readonly List<(ToyChannel Channel, float Level, double From, double Hold, double Until)> pulses = new();
-    private float steady, depthNow;
+    private float steady, depthNow, remote;
     private double heardAt = double.NegativeInfinity;
 
     /// <summary>The most the toy is ever driven at (0 to 1) - every level is scaled by it.</summary>
@@ -29,6 +29,9 @@ internal sealed class ToyMixer {
         heardAt = now;
     }
 
+    /// <summary>A pair's toy remote on yours (0 to 1) - set every frame with the steady level, 0 when there's none.</summary>
+    public void SetRemote(float level) => remote = Clamp01(level);
+
     /// <summary>A short pulse: at this level for a moment (hold), then fading to 0 by the end.</summary>
     public void Pulse(ToyChannel channel, float level, double seconds, double now, double hold = 0.1) {
         level = Clamp01(level);
@@ -40,7 +43,7 @@ internal sealed class ToyMixer {
     }
 
     /// <summary>Everything off at once: no steady level, no depth, no pulses.</summary>
-    public void Clear() { steady = depthNow = 0f; pulses.Clear(); }
+    public void Clear() { steady = depthNow = remote = 0f; pulses.Clear(); }
 
     private bool Stale(double now) {
         if(now - heardAt <= StaleSeconds) return false;
@@ -50,9 +53,9 @@ internal sealed class ToyMixer {
 
     /// <summary>The level to drive a toy at now (0 to Max), of what it takes (Test pulses always) - 0 if the game
     /// hasn't been heard from for a while.</summary>
-    public float Level(double now, bool impacts, bool depth, bool slaps) {
+    public float Level(double now, bool impacts, bool depth, bool slaps, bool remoteToo = true) {
         if(Stale(now)) return 0f;
-        var most = depth ? steady : 0f;
+        var most = MathF.Max(depth ? steady : 0f, remoteToo ? remote : 0f);
         for(var i = pulses.Count - 1; i >= 0; i--) {
             var (channel, level, from, hold, until) = pulses[i];
             if(now >= until) { pulses.RemoveAt(i); continue; }
