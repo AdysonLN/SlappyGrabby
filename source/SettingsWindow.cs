@@ -519,7 +519,7 @@ public sealed partial class Plugin {
             return ActionLead + CardInset + tiles.Length * widest + (tiles.Length - 1) * 6 * Scale;
         }
 
-        private static bool ActionTile(string id, FontAwesomeIcon? icon, string? text, Vector2 size,
+        internal static bool ActionTile(string id, FontAwesomeIcon? icon, string? text, Vector2 size,
             bool lit, Vector4 accent, Vector4 fill, bool missing = false) {
             var at = ImGui.GetCursorScreenPos();
             var pressed = ImGui.InvisibleButton("##action" + id, size);
@@ -1199,57 +1199,58 @@ public sealed partial class Plugin {
         }
 
         private bool StatusNotesSetting(Settings config) {
-            var changed = false;
+            var gap = ImGui.GetStyle().ItemSpacing.X;
+            var width = ImGui.GetContentRegionAvail().X;
+            var height = MathF.Max(30 * Scale, ImGui.GetFrameHeight());
+            var pair = new Vector2((width - gap) / 2, height);
+            var third = new Vector2((width - 2 * gap) / 3, height);
             ImGui.Spacing();
-            ImGui.TextColored(new Vector4(0.95f, 0.55f, 0.85f, 1f), "Status notes");
+            ImGui.TextColored(Sky, "Status notes");
             ImGui.Separator();
-            var x0 = ImGui.GetCursorPosX();
-            var x1 = x0 + MathF.Max(ImGui.CalcTextSize("Show for").X, ImGui.CalcTextSize("Show as").X) + ImGui.GetStyle().ItemSpacing.X * 2;
-            var first = true;
-            void Label(string text, string tip) {
-                ImGui.AlignTextToFramePadding();
-                ImGui.TextUnformatted(text);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
-                first = true;
-            }
-            void Next(float width) {
-                if(first) { ImGui.SameLine(x1); first = false; return; }
-                var room = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X - ImGui.GetItemRectMax().X - ImGui.GetStyle().ItemSpacing.X;
-                if(width <= room) ImGui.SameLine();
-                else ImGui.SetCursorPosX(x1);
-            }
-            bool Tick(string label, string id, ref bool on, string tip) {
-                Next(ImGui.CalcTextSize(label).X + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X);
-                var hit = ImGui.Checkbox(label + id, ref on);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+
+            bool Toggle(string label, FontAwesomeIcon icon, bool on, Vector4 accent, Vector2 size, string tip) {
+                var compact = size.X < ImGui.CalcTextSize(label).X + 34 * Scale;
+                var hit = ActionTile(label, icon, compact ? null : label, size, on, accent, accent * new Vector4(0.6f, 0.6f, 0.6f, 1));
+                if(ImGui.IsItemHovered()) PluginTip.Show(label, tip, (on ? "Disable" : "Enable", "LMB"));
                 return hit;
             }
-            bool Shown(string label, string id, ref bool hide, string tip) {
-                var on = !hide;
-                if(!Tick(label, id, ref on, tip)) return false;
-                hide = !on;
-                return true;
-            }
-            bool Way(string label, Settings.NoteWays way, string tip) {
-                var on = config.StatusNoteWays.HasFlag(way);
-                if(!Tick(label, "##noteway" + (int)way, ref on, tip)) return false;
-                config.StatusNoteWays = on ? config.StatusNoteWays | way : config.StatusNoteWays & ~way;
-                return true;
-            }
 
-            Label("Show for", "Which modes get a status note while they are on.");
-            changed |= Shown("Hand lock", "##noteforlock", ref config.HideLockNote, "A status note while the hand lock is on.");
-            changed |= Shown("Mirror hands", "##noteformirror", ref config.HideMirrorNote, "A status note while mirror hands is on.");
-            Label("Show as", "Where the status notes show.");
-            changed |= Way("On screen", Settings.NoteWays.OnScreen, "A note on the screen. Move notes puts it where you want it.");
-            changed |= Way("Toast", Settings.NoteWays.Toast, "A Dalamud toast when it turns on and off.\nWith only Toast ticked, it stays until the mode is off.");
-            changed |= Way("Server info bar", Settings.NoteWays.InfoBar, "L (Hand lock) and M (Mirror hands) in the bar at the top right of the screen.\nGrey while off. Click one to turn it on or off.");
-
-            ImGui.SetCursorPosX(x1);
-            if(ImGui.Button((plugin.notesMoving ? "Done" : "Move notes") + "###notesmove")) plugin.notesMoving = !plugin.notesMoving;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Drag the on-screen notes where you want them. (/slappy move)");
+            var changed = false;
+            ImGui.TextDisabled("Show for");
+            if(Toggle("Hand lock", FontAwesomeIcon.Lock, !config.HideLockNote, LockColour, pair,
+                "Show the hand lock status in the selected locations. Hidden in GPose.")) {
+                config.HideLockNote = !config.HideLockNote;
+                changed = true;
+            }
             ImGui.SameLine();
-            if(ImGui.Button("Reset position##notesresetkeys")) { plugin.ResetNotesPosition(); changed = true; }
+            if(Toggle("Mirror hands", FontAwesomeIcon.ArrowsUpDown, !config.HideMirrorNote, MirrorColour, pair,
+                "Show the mirror status in the selected locations.")) {
+                config.HideMirrorNote = !config.HideMirrorNote;
+                changed = true;
+            }
+
+            bool Way(string label, FontAwesomeIcon icon, Settings.NoteWays way, string tip) {
+                if(!Toggle(label, icon, (config.StatusNoteWays & way) != 0, Sky, third, tip)) return false;
+                config.StatusNoteWays ^= way;
+                return true;
+            }
+            ImGui.TextDisabled("Show as");
+            changed |= Way("On screen", FontAwesomeIcon.Desktop, Settings.NoteWays.OnScreen, "Show the active mode and its keybind over the game.");
+            ImGui.SameLine();
+            changed |= Way("Toast", FontAwesomeIcon.Bell, Settings.NoteWays.Toast, "Show a Dalamud notification. With only Toast selected, it stays until the mode ends.");
+            ImGui.SameLine();
+            changed |= Way("Server info bar", FontAwesomeIcon.ListUl, Settings.NoteWays.InfoBar, "Click L or M in the server bar to toggle the mode. Grey means off.");
+            ImGui.Spacing();
+            if(ActionTile("notesmove", plugin.notesMoving ? FontAwesomeIcon.Check : FontAwesomeIcon.ArrowsAlt,
+                plugin.notesMoving ? "Done" : "Move notes", pair, plugin.notesMoving, Teal, TealLit)) plugin.notesMoving = !plugin.notesMoving;
+            if(ImGui.IsItemHovered()) PluginTip.Show("Position", "Drag the preview to position the notes.", ("Toggle preview", "LMB"), ("Command", "/slappy move"));
+            ImGui.SameLine();
+            if(ActionTile("notesreset", FontAwesomeIcon.Undo, "Reset position", pair, false, Sky, Sky)) {
+                plugin.ResetNotesPosition();
+                changed = true;
+            }
+            if(ImGui.IsItemHovered()) PluginTip.Action("Restore the default position");
+            ImGui.Spacing();
             return changed;
         }
 

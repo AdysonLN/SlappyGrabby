@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 
 namespace GrabbySlappy;
 
@@ -88,8 +89,8 @@ public sealed partial class Plugin {
                 changed = true;
             }
             changed |= ImGui.Checkbox("Never work while weapon is out", ref config.KeybindNoWeapon);
-            changed |= ImGui.Checkbox("Override game keybinds", ref config.OverrideGameKeybinds);
-            if(ImGui.IsItemHovered()) PluginTip.Text(OverrideGameKeybindsTip);
+            changed |= PermissionCheck("Override game keybinds", FontAwesomeIcon.Keyboard, ref config.OverrideGameKeybinds);
+            if(ImGui.IsItemHovered()) PluginTip.Show("Override game keybinds", OverrideGameKeybindsTip, (config.OverrideGameKeybinds ? "Disable" : "Enable", "LMB"));
             PluginTip.EndPopup();
         }
         return changed;
