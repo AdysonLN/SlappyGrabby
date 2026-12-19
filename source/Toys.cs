@@ -72,10 +72,11 @@ public sealed partial class Plugin {
         toyStopWas = down || CapturingKey != 0;
         if(pressed) { ToysPanic("the stop key"); return; }
         config.ToysDevicesOff ??= new();
+        config.ToysRoutes ??= new();
         var url = config.ToysUrl.Trim();
         if(toyLink != null && toyLink.Url != url) CloseToyLink();
         // (a new one only once the old has stopped its toys and let go - two clients at once don't mix)
-        if(toyLink == null && toyLinksClosing.Count == 0) toyLink = new ToyLink(url, text => Log.Debug($"[toys] {text}"), config.ToysDevicesOff);
+        if(toyLink == null && toyLinksClosing.Count == 0) toyLink = new ToyLink(url, text => Log.Debug($"[toys] {text}"), config.ToysDevicesOff, config.ToysRoutes);
         if(toyLink == null) { toyHits.Clear(); return; }
         toyLink.SetMax(config.ToysMax);
         var me = ToySelf()?.Address ?? 0;
@@ -85,18 +86,19 @@ public sealed partial class Plugin {
             var given = hit.From == me;
             if(hit.Kind == ToyHit.Plap) {
                 var strength = MathF.Max(taken && config.ToysPlapsTaken ? config.ToysPlapsStrength : 0f, given && config.ToysPlapsGiven ? config.ToysPlapsStrength : 0f);
-                if(strength > 0f) toyLink.Pulse(strength * (0.35f + 0.65f * MathF.Min(hit.Size / 1.5f, 1f)), ToyPlapSeconds);
+                if(strength > 0f) toyLink.Pulse(ToyChannel.Impacts, strength * (0.35f + 0.65f * MathF.Min(hit.Size / 1.5f, 1f)), ToyPlapSeconds);
             } else {
                 var strength = MathF.Max(taken && config.ToysSlapsTaken ? config.ToysSlapsStrength : 0f, given && config.ToysSlapsGiven ? config.ToysSlapsStrength : 0f);
-                if(strength > 0f) toyLink.Pulse(strength * Math.Clamp(0.7f * hit.Size, 0.2f, 1f), ToySlapSeconds);
+                if(strength > 0f) toyLink.Pulse(ToyChannel.Slaps, strength * Math.Clamp(0.7f * hit.Size, 0.2f, 1f), ToySlapSeconds);
             }
         }
-        var steady = 0f;
+        // (how deep: as it is for a stroker, of the Depth row's strength for the level)
+        var depth = 0f;
         if((clock.ElapsedTicks - Volatile.Read(ref toyDepthTicks)) / (double)Stopwatch.Frequency < ToyDepthFresh) {
-            if(config.ToysDepthTaken) steady = toyDepthTaken;
-            if(config.ToysDepthGiven) steady = MathF.Max(steady, toyDepthGiven);
+            if(config.ToysDepthTaken) depth = toyDepthTaken;
+            if(config.ToysDepthGiven) depth = MathF.Max(depth, toyDepthGiven);
         }
-        toyLink.SetSteady(steady * config.ToysDepthStrength);
+        toyLink.SetSteady(depth * config.ToysDepthStrength, depth);
     }
 
     /// <summary>The stop key: a panic key - whatever job, HUD layout or weapon the other keys are kept to.</summary>
@@ -196,8 +198,8 @@ public sealed partial class Plugin {
         if(ImGui.Button("Scan##toysscan")) link?.Scan();
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Look for toys again - turn yours on first.");
         ImGui.SameLine();
-        if(ImGui.Button("Test##toystest")) link?.Pulse(1f, 0.5, 0.5);
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Half a second's buzz at the max intensity.");
+        if(ImGui.Button("Test##toystest")) link?.Pulse(ToyChannel.Test, 1f, 0.5, 0.5);
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Half a second at the max intensity - a stroker strokes once.");
         ImGui.EndDisabled();
         // (the toys found: each ticked unless you've unticked it)
         if(link != null && connected) {
@@ -211,7 +213,35 @@ public sealed partial class Plugin {
                     changed = true;
                 }
                 ImGui.SameLine();
-                ImGui.TextDisabled(device.Motors == 1 ? "(1 motor)" : $"({device.Motors} motors)");
+                ImGui.TextDisabled(device.Strokes ? (device.Motors == 1 ? "(stroker)" : $"({device.Motors} motors, a stroker)") : device.Motors == 1 ? "(1 motor)" : $"({device.Motors} motors)");
+                // (what it takes of the rows below - none kept: all of it)
+                var route = config.ToysRoutes.TryGetValue(device.Name, out var kept) && kept != null ? kept : new ToyRoute();
+                var routeChanged = false;
+                ImGui.Indent();
+                ImGui.BeginDisabled(!on);
+                // (a stroker a level can't drive: always strokes - no choice to show)
+                if(device.Strokes && device.LevelMotors) {
+                    routeChanged |= ImGui.Checkbox($"Strokes follow depth##toystrokes{device.Name}", ref route.Strokes);
+                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Its stroker goes with the depth: all the way in - the sleeve down, out - up.\nThe Depth row's Taken / Given say whose - not scaled by its strength or the max intensity.\nThe wrong way round? Turn Reverse on for it in Intiface Central.\nOff: driven by a level, like the others.");
+                }
+                // (a stroker and nothing else: nothing a level would drive)
+                ImGui.BeginDisabled(device.Strokes && (route.Strokes || !device.LevelMotors) && !device.OtherMotors);
+                routeChanged |= ImGui.Checkbox($"Impacts##toyroutep{device.Name}", ref route.Impacts);
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with the impacts (the Impacts row below).");
+                ImGui.SameLine();
+                routeChanged |= ImGui.Checkbox($"Depth##toyrouted{device.Name}", ref route.Depth);
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with the depth (the Depth row below).");
+                ImGui.SameLine();
+                routeChanged |= ImGui.Checkbox($"Slaps##toyroutes{device.Name}", ref route.Slaps);
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with slaps (the Slaps row below).");
+                ImGui.EndDisabled();
+                ImGui.EndDisabled();
+                ImGui.Unindent();
+                if(routeChanged) {
+                    config.ToysRoutes[device.Name] = route;
+                    link.SetRoutes(config.ToysRoutes);
+                    changed = true;
+                }
             }
         }
         ImGui.Spacing();

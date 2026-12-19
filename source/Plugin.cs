@@ -466,6 +466,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ToysSlapsTaken = true, ToysSlapsGiven;   // slaps: a buzz each - on you / by you...
     public float ToysSlapsStrength = 0.8f;      // ...this strong (of the max)
     public HashSet<string> ToysDevicesOff = new();   // toys unticked (by name): left alone
+    public Dictionary<string, ToyRoute> ToysRoutes = new();   // per toy (by name): which rows it takes, a stroker's strokes - none: all of it
     public int ToysStopKey;                     // press: every toy stops, toys turned off. 0 = not set
 
     // the belly / thighs are on with either their vanilla bones or their soft-bone option
