@@ -503,14 +503,17 @@ public sealed partial class Plugin {
                 if(zone.Chains != null) {
                     // one circle, near the tip of the first chain the skeleton has (the erect one; the flaccid one if
                     // there's no erect one) - the other chain's bones sit somewhere you can't see; grabbing bends both
-                    var loose = zone.Kind is ZoneKind.Ears or ZoneKind.Tail;   // (in the other skeletons: face, tail...)
+                    var loose = zone.Kind is ZoneKind.Ears or ZoneKind.Tail;   // (ears in the face's skeleton; the tail's in the body's)
                     if(loose) {
                         // an ear / the tail: a circle on each of its bones (near each one's end), so it can be taken
                         // anywhere along it
                         if(!LooseLine(actor, zone, looseLine)) {
-                            if(looseSaid.Add($"circle {zone.Name}")) Log.Warning($"[zones] {zone.Name}: none of its bones found - no circle");
+                            if(looseSaid.Add($"circle {zone.Name}")) Log.Debug($"[zones] {zone.Name}: none of its bones found - no circle");
                             continue;
                         }
+                        // (the tail: only where one's drawn - not tail bones with no tail on them, a tail a mod hides. A hand
+                        // on it already keeps it)
+                        if(zone.Kind == ZoneKind.Tail && !HasTailMesh(actor) && !HandOnTail(actor)) continue;
                         var total = 0f;
                         for(var k = 1; k < looseLine.Count; k++) total += Vector3.Distance(looseLine[k - 1], looseLine[k]);
                         if(total < 1e-4f) continue;
@@ -523,7 +526,7 @@ public sealed partial class Plugin {
                             AddCircle(z, zone, looseLine[k - 1] + dirHere * piece * share, dirHere, dirHere, Vector3.Zero, at / total, at);
                             sofar += piece;
                         }
-                        if(looseSaid.Add($"circle {zone.Name}")) Log.Warning($"[zones] {zone.Name}: {looseLine.Count - 1} circles");
+                        if(looseSaid.Add($"circle {zone.Name}")) Log.Debug($"[zones] {zone.Name}: {looseLine.Count - 1} circles");
                         continue;
                     }
                     var placed = false;

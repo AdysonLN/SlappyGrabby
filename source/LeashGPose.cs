@@ -21,6 +21,7 @@ public sealed partial class Plugin {
     /// <summary>(GPose) A leash from this one's hand to that one - instead of the one between them, if there was one.</summary>
     private void PoseLeashAdd(nint holder, nint leashed, int side, string skin) {
         if(!Client.IsGPosing || holder == 0 || leashed == 0 || holder == leashed) return;
+        if(NoTailToLeash(leashed, TypePart(KnownSkin(skin)))) return;   // (a tail leash: only on someone with a tail drawn)
         LeashLine? kept = null;
         foreach(var (h, line) in poseLeashes) if(h == holder && line.Actor == leashed) kept = line;
         poseLeashes.RemoveAll(p => p.Holder == holder && p.Line.Actor == leashed);

@@ -461,10 +461,10 @@ public sealed partial class Plugin {
             changed |= ImGui.Checkbox("Balls", ref config.Balls);
             ImGui.SameLine();
             changed |= ImGui.Checkbox("Hair", ref config.Hair);
-            if(Settings.LooseGrabOn) {
-                changed |= ImGui.Checkbox("Ears", ref config.Ears);
-                changed |= ImGui.Checkbox("Tail", ref config.Tail);
-            }
+            ImGui.SameLine();
+            changed |= ImGui.Checkbox("Tail", ref config.Tail);
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Only on someone whose tail is drawn (not one hidden by a mod).");
+            if(Settings.LooseGrabOn) changed |= ImGui.Checkbox("Ears", ref config.Ears);
             if(ImGui.Checkbox("Rue belly", ref config.RueBelly)) { if(config.RueBelly) config.Belly = false; changed = true; }
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("The belly's own soft bones (iv_fukubu_phys) instead of the lower spine.");
             ImGui.SameLine();
@@ -639,6 +639,8 @@ public sealed partial class Plugin {
                 Slider("Out from the tip##nip", ref config.LeashNippleOut, -0.03f, 0.1f);
                 Slider("Down##nip", ref config.LeashNippleDown, -0.05f, 0.05f);
                 Slider("Out of the skin (a picked spot)##nip", ref config.LeashNippleSkinOut, -0.02f, 0.05f, "%.3f");
+                ImGui.TextDisabled("Tail leash");
+                Slider("Along the tail##tail", ref config.LeashTailAlong, 0f, 1f, "%.2f");
                 ImGui.TextDisabled("Handcuffs (from the hips)");
                 Slider("Behind: back##cuff", ref config.LeashCuffBackOut, 0f, 0.35f);
                 Slider("Behind: up##cuff", ref config.LeashCuffBackUp, -0.2f, 0.3f);

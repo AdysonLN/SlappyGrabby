@@ -87,6 +87,7 @@ public sealed partial class Plugin {
         public readonly List<HandPoint>[] Hand = { new(), new() };
         public string Note = string.Empty;
         public bool Done;
+        public bool HasTail;                      // (some of it follows the tail's bones - a tail drawn: set as it's read)
         public string Signature = string.Empty;   // race + model files it was read from (changes: read again)
         public long CheckedAt;                    // when that was last compared (ms)
         public float[] ChainLength = Array.Empty<float>();   // penis chains' rest lengths
@@ -135,7 +136,7 @@ public sealed partial class Plugin {
         return name.Contains("_iri") || name.Contains("_etc") || name.Contains("eye") || name.Contains("teeth") || name.Contains("tongue");
     }
 
-    internal void ForgetSkins() { skins.Clear(); SkinNote = string.Empty; }
+    internal void ForgetSkins() { skins.Clear(); tailKnown.Clear(); SkinNote = string.Empty; }
 
     /// <summary>The bones whose skin we want: the butt, breast and penis parts and what they carry.</summary>
     private static Dictionary<string, ZoneKind> SkinBones() {
@@ -349,6 +350,9 @@ public sealed partial class Plugin {
                 // the hands' skin is in the gloves / hands model (or a body model)
                 var slot = SlotOf(Path.GetFileName(Known(file)));
                 var handModel = slot is "glv" or "top" or "body";
+                // (the low-poly body every character has loaded and never drawn - b0003: its tail isn't one you see)
+                var hiddenBody = System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(Known(file)), @"c\d{4}b0003",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 var counts = new Dictionary<ZoneKind, int>();
                 // (hair: only the hair on the head - to rest a hand on it; eyes, lashes, the inside of the mouth: not skin)
                 var skinMeshes = mdl.Meshes.FindAll(m => !IsEyesOrMouth(m.Material));
@@ -398,6 +402,7 @@ public sealed partial class Plugin {
                         }
                         // ears / the tail: only what mostly follows them (not the head's or the hips' skin next to them)
                         if(kind is ZoneKind.Ears or ZoneKind.Tail && sum > 0 && best / sum < 0.4f) { kind = null; best = 0; }
+                        if(kind == ZoneKind.Tail && hiddenBody) { kind = null; best = 0; }
                         // the torso (waist, belly, hips, chest): for the arms to stay out of
                         if(kind == null || best < 0.05f) {
                             // the torso (for the arms to stay out of) and the rest of the body's skin (arms, legs, neck...):
@@ -547,6 +552,7 @@ public sealed partial class Plugin {
                 kept.Add($"{kind} from {(kind is ZoneKind.Penis or ZoneKind.Skin or ZoneKind.Body ? bestFile : groupNames.GetValueOrDefault(bestFile!, bestFile!))}");
             }
             MeasureAlongShaft(cloud);
+            cloud.HasTail = cloud.Vertices.Exists(v => v.Kind == ZoneKind.Tail);
             for(var i = 0; i < cloud.Vertices.Count; i++) cloud.Vertices[i].Index = i;
             cloud.RestGrid = MakeRestGrid(cloud);
             cloud.Note = $"Drawn as race {cloud.Race:0000} ({cloud.RaceFrom}).\nUsing: {(kept.Count > 0 ? string.Join(", ", kept) : "nothing")}.\n" + string.Join("\n", report);
@@ -1023,6 +1029,26 @@ public sealed partial class Plugin {
         foreach(var v in cloud.Vertices) if(v.Kind == kind) return true;
         return false;
     }
+
+    // (each one's tail as last read: kept while their skin's read again - an outfit / redraw - so a tail leash doesn't jump
+    // to the throat and the tail's circles don't go meanwhile)
+    private readonly ConcurrentDictionary<nint, bool> tailKnown = new();
+
+    /// <summary>Whether they have a tail to take hold of: their skin read (asked for here if it isn't), and some of it
+    /// follows the tail's bones. A tail hidden by a mod, or tail bones on a race without one (IVCS skeletons): none.
+    /// Being read again: as it was last read.</summary>
+    private bool HasTailMesh(nint actor) {
+        if(actor == 0 || IsCompanion(actor)) return false;   // (a minion: no skin of ours)
+        RequestSkin(actor);
+        if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
+            if(!tailKnown.TryGetValue(actor, out var was) || was != cloud.HasTail) tailKnown[actor] = cloud.HasTail;
+            return cloud.HasTail;
+        }
+        return tailKnown.TryGetValue(actor, out var last) && last;
+    }
+
+    /// <summary>Whether their tail's known at all yet (read now, or once before).</summary>
+    private bool TailKnown(nint actor) => tailKnown.ContainsKey(actor) || (skins.TryGetValue(actor, out var cloud) && cloud.Done);
 
     /// <summary>The part under the mouse, on the characters' real skin: of the skin points right under the mouse, the
     /// one nearest the camera - the surface you see, not the side facing away (the models' own facings can't be trusted

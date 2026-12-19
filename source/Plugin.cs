@@ -213,6 +213,7 @@ public sealed class Settings : IPluginConfiguration {
     public float LeashReelSize = 1f;            // a retractable leash: how big its reel and handle are
     public float LeashPlugBack = 0.07f, LeashPlugDown = 0.04f, LeashPlugTilt = 0.4f;   // the plug: where it sits (from the hip joints), how it's tipped up
     public float LeashNippleOut = 0.02f, LeashNippleDown;   // the nipple clamps: out from the breast's tip, down
+    public float LeashTailAlong = 0.6f;         // a tail leash: clipped this far along the tail (0 its base, 1 its tip)
     public float LeashRingAlong = 0.12f, LeashRingSize = 1f;   // the penis ring: how far along the shaft (0 base, 1 tip), how big
     public float LeashCrotchOut = 0.03f, LeashCrotchDown = 0f;  // a leash clipped to the crotch (chastity): out in front of it, down
     public float LeashNippleSkinOut = 0.006f;
@@ -478,13 +479,13 @@ public sealed class Settings : IPluginConfiguration {
     public float RemoteToyShakeStrength = 1f;   // ...this hard
 
     // the belly / thighs are on with either their vanilla bones or their soft-bone option
-    // ears and tail: not grabbable for now (their settings kept - back on by setting this true)
+    // ears: not grabbable for now (their setting kept - back on by setting this true); the tail is
     public const bool LooseGrabOn = false;
 
     public bool ZoneOn(ZoneKind kind) => kind switch {
         // (the belly isn't one of the zones any more)
         ZoneKind.Butt => Butt, ZoneKind.Breasts => Breasts, ZoneKind.Belly => false, ZoneKind.Thighs => Thighs || ThighJiggleBones,
-        ZoneKind.Penis => Penis, ZoneKind.Skin or ZoneKind.Hand => UseHands, ZoneKind.Ears => Ears && LooseGrabOn, ZoneKind.Tail => Tail && LooseGrabOn, ZoneKind.Hair => Hair, _ => Balls,
+        ZoneKind.Penis => Penis, ZoneKind.Skin or ZoneKind.Hand => UseHands, ZoneKind.Ears => Ears && LooseGrabOn, ZoneKind.Tail => Tail, ZoneKind.Hair => Hair, _ => Balls,
     };
 }
 
