@@ -595,6 +595,17 @@ public sealed partial class Plugin {
         return changed;
     }
 
+    private void SetDirectPaused(SyncPair pair, bool paused) {
+        if(pair.Paused == paused) return;
+        pair.Paused = paused;
+        if(paused) {
+            autoPairUids.Remove(pair.Uid);
+            DropRemote(pair.Uid);
+            if(syncPeers.TryGetValue(pair.Uid, out var peer)) peer.Online = false;
+        } else ForgetPeer(pair.Uid);   // resume needs a fresh presence
+        SendPairs();
+    }
+
     private string pairSearch = string.Empty;
 
     /// <summary>The direct pairs' buttons' width: settings, pause - and the bin a gap away.</summary>
@@ -652,14 +663,8 @@ public sealed partial class Plugin {
                 }
                 ImGui.SameLine();
                 if(IconButton("pause", pair.Paused ? Dalamud.Interface.FontAwesomeIcon.Play : Dalamud.Interface.FontAwesomeIcon.Pause)) {
-                    pair.Paused = !pair.Paused;
+                    SetDirectPaused(pair, !pair.Paused);
                     changed = true;
-                    if(pair.Paused) {
-                        autoPairUids.Remove(pair.Uid);
-                        DropRemote(pair.Uid);
-                        if(syncPeers.TryGetValue(pair.Uid, out var paused)) paused.Online = false;
-                    } else ForgetPeer(pair.Uid);   // resume needs a fresh presence
-                    SendPairs();
                 }
                 if(ImGui.IsItemHovered()) ImGui.SetTooltip(pair.Paused ? "Resume: paired again - you see each other again." : "Pause: not paired for now (they see nothing of yours, you nothing of theirs) - without removing them.");
                 ImGui.SameLine();

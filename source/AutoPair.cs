@@ -217,6 +217,16 @@ public sealed partial class Plugin {
 
     private AutoPairPref? AutoPrefFor(string ident) => ident.Length == 0 ? null : config.AutoPairPrefs.FirstOrDefault(p => p.Ident == ident);
 
+    private void SetAutoPaused(AutoPairPref pref, bool paused) {
+        if(pref.Paused == paused) return;
+        pref.Paused = paused;
+        if(paused) {
+            foreach(var uid in autoPairUids)
+                if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) ForgetPeer(uid);
+        }
+        autoAskedAt = default;
+    }
+
     private AutoPairPref AutoPrefMake(string ident, string name) {
         var pref = AutoPrefFor(ident);
         if(pref == null) { config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk }); if(config.AutoPairPrefs.Count > 500) config.AutoPairPrefs.RemoveAt(0); }
@@ -331,13 +341,8 @@ public sealed partial class Plugin {
             }
             ImGui.SameLine();
             if(IconButton("pause", paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause)) {
-                AutoPrefMake(ident, name).Paused = !paused;
-                if(!paused) {
-                    foreach(var uid in autoPairUids)
-                        if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == ident) ForgetPeer(uid);
-                }
+                SetAutoPaused(AutoPrefMake(ident, name), !paused);
                 changed = true;
-                autoAskedAt = default;   // (the server told straight away)
             }
             if(canReset) {
                 ImGui.SameLine();
