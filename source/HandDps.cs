@@ -626,7 +626,7 @@ public sealed partial class Plugin {
             var amount = set.Amount * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Amount", ref amount, 10f, 100f, "%.0f%% of it")) { set.Amount = amount / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("On a shaft: how much of it the strokes take.\nOn a pussy: from rubbing her (low) to the fingers in (high).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("On a shaft: how much of it the strokes take.\nOn a pussy: from rubbing her (low) to the fingers in (high).");
             changed |= ResetIconOf(set, HandStrokeDefault, "Amount");
             // (fingering / stroking: each its own dropdown - the one the hand's doing now opened as it starts, and lit)
             var mode = !used[side] ? 0 : fingering[side] ? 1 : 2;
@@ -641,17 +641,17 @@ public sealed partial class Plugin {
             var fingerLeft = set.FingerLeft * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Left / right##finger", ref fingerLeft, -5f, 5f, "%.1f cm")) { set.FingerLeft = fingerLeft / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Toward her left (+) or her right (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Toward her left (+) or her right (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, "FingerLeft");
             var fingerHigh = set.FingerHigh * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Up / down##finger", ref fingerHigh, -5f, 5f, "%.1f cm")) { set.FingerHigh = fingerHigh / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Up her body (+) or down, toward her feet (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Up her body (+) or down, toward her feet (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, "FingerHigh");
             var fingerForward = set.FingerForward * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Forward / back##finger", ref fingerForward, -5f, 5f, "%.1f cm")) { set.FingerForward = fingerForward / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Toward her front (+) or her back (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Toward her front (+) or her back (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, "FingerForward");
             ImGui.TreePop();
             }
@@ -662,11 +662,11 @@ public sealed partial class Plugin {
             if(strokeOpen) {
             ImGui.SetNextItemWidth(width);
             changed |= ImGui.Combo("Grip from", ref set.From, HandStrokeFroms, HandStrokeFroms.Length);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stroking only.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Stroking only.");
             changed |= ResetIconOf(set, HandStrokeDefault, "From");
             ImGui.SetNextItemWidth(width);
             changed |= ImGui.Combo("Thumb toward", ref set.Thumb, HandThumbWays, HandThumbWays.Length);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stroking only.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Stroking only.");
             changed |= ResetIconOf(set, HandStrokeDefault, "Thumb");
             var left = set.Left * 100f;
             ImGui.SetNextItemWidth(width);
@@ -679,7 +679,7 @@ public sealed partial class Plugin {
             var thick = set.Thick * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Thickness", ref thick, -2f, 4f, "%+.1f cm")) { set.Thick = thick / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stroking only.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Stroking only.");
             changed |= ResetIconOf(set, HandStrokeDefault, "Thick");
             ImGui.TreePop();
             }

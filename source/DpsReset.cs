@@ -96,7 +96,7 @@ public sealed partial class Plugin {
         var colour = hovered ? new Vector4(1f, 0.55f, 0.82f, 1f) : same ? new Vector4(0.5f, 0.5f, 0.55f, 0.55f) : new Vector4(0.88f, 0.88f, 0.92f, 0.95f);
         colour.W *= alpha;
         SettingsWindow.IconText(ImGui.GetWindowDrawList(), at + size / 2, FontAwesomeIcon.Redo, colour, 0.8f);
-        if(hovered) ImGui.SetTooltip(same ? "As it comes" : "Back to as it comes");
+        if(hovered) PluginTip.Text(same ? "As it comes" : "Back to as it comes");
         return clicked;
     }
 

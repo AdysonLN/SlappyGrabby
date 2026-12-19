@@ -78,7 +78,7 @@ public sealed partial class Plugin {
             ImGui.Checkbox("Keep going##squirt", ref p.squirtLoop);
             ImGui.SameLine();
             if(ImGui.Button(p.fluidPicking == 1 ? "Picking...##squirtpick" : "Pick spot##squirtpick")) p.fluidPicking = p.fluidPicking == 1 ? 0 : 1;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on yourself where it comes out. Not picked: the pussy's hole (Configure Holes).");
+            if(ImGui.IsItemHovered()) PluginTip.Show(null, "Defaults to the vaginal opening in Configure Holes.", ("Select origin on body", "LMB"));
             if(p.mainConfig.SquirtSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##squirtpick")) { p.mainConfig.SquirtSpotSet = false; p.Save(); } }
             FluidSliders("squirt", ref p.mainConfig.SquirtAim, ref p.mainConfig.SquirtAimSide, ref p.mainConfig.SquirtPower);
             ImGui.AlignTextToFramePadding();
@@ -89,7 +89,7 @@ public sealed partial class Plugin {
             ImGui.Checkbox("Keep going##milk", ref p.milkLoop);
             ImGui.SameLine();
             if(ImGui.Button(p.fluidPicking == 2 ? "Picking...##milkpick" : "Pick spot##milkpick")) p.fluidPicking = p.fluidPicking == 2 ? 0 : 2;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click on a nipple - the other breast gets the same spot. Not picked: the breasts' tips.");
+            if(ImGui.IsItemHovered()) PluginTip.Show(null, "The same spot applies to both sides. Defaults to the breast tips.", ("Select a nipple", "LMB"));
             if(p.mainConfig.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##milkpick")) { p.mainConfig.MilkSpotSet = false; p.Save(); } }
             FluidSliders("milk", ref p.mainConfig.MilkAim, ref p.mainConfig.MilkAimSide, ref p.mainConfig.MilkPower);
             p.DrawFluidSpots();

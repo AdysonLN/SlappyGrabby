@@ -137,7 +137,7 @@ public sealed partial class Plugin {
             if(!ImGui.CollapsingHeader("Hands (test mode)")) return;
             var config = plugin.config;
             var changed = ImGui.Checkbox("Show hand debug", ref config.HandDebug);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Draws the arm (blue; red = too far), the target (gold cross), the surface (gold ring)\n" +
+            if(ImGui.IsItemHovered()) PluginTip.Text("Draws the arm (blue; red = too far), the target (gold cross), the surface (gold ring)\n" +
                 "and which way the palm faces (pink line). With distance / reach in metres.");
             // hold a hand on one of your own parts, no key or mouse needed
             ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.45f);
@@ -160,10 +160,10 @@ public sealed partial class Plugin {
                 plugin.TestHold(testZone, testHand);
                 config.HandDebug = true;
             }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Puts a hand on that part of your own character until you let go.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Puts a hand on that part of your own character until you let go.");
 
             ImGui.Checkbox("Show skin points (test)", ref plugin.ShowSkin);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Dots where the plugin thinks your butt (pink), breasts (blue) and penis (gold) skin is,\n" +
+            if(ImGui.IsItemHovered()) PluginTip.Text("Dots where the plugin thinks your butt (pink), breasts (blue) and penis (gold) skin is,\n" +
                 "read from every model you wear. They should sit on the skin and move with it.");
             if(plugin.ShowSkin) {
                 ImGui.SameLine();
@@ -230,9 +230,9 @@ public sealed partial class Plugin {
                 changed |= Slider("Back", ref config.ElbowBack, -1f, 2f, "%.2f", "How much the elbow points back (negative: forward).");
                 changed |= Slider("Turn (deg)", ref config.ElbowTurn, -180f, 180f, "%.0f", "Swings the elbow round the shoulder-to-hand line.");
                 changed |= ImGui.Checkbox("Elbow bends the other way", ref config.ElbowFlip);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Tick if the arm bends backwards at the elbow.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Tick if the arm bends backwards at the elbow.");
                 changed |= ImGui.Checkbox("Keep the arm out of the body", ref config.AvoidBody);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Penis grip: swings the elbow a little (75 degrees at most) if the arm would sink into your\nwaist / belly / hips. A light touch and the shoulder / armpit don't count.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Penis grip: swings the elbow a little (75 degrees at most) if the arm would sink into your\nwaist / belly / hips. A light touch and the shoulder / armpit don't count.");
                 changed |= Slider("Arm thickness", ref config.ArmClearance, 0.3f, 2.5f, "%.2f", "How thick the arm counts as when keeping it out of the body (1 = about 8 cm upper arm, 6.5 cm forearm).");
                 changed |= Slider("Elbow speed", ref config.ElbowEase, 1f, 30f, "%.0f", "How quickly the elbow follows (higher: snappier, lower: smoother).");
                 if(ImGui.Button("Reset elbow")) {
@@ -252,25 +252,25 @@ public sealed partial class Plugin {
             var penisGap = config.PenisHandDistance * 100;
             if(Slider("Penis hand distance (cm)", ref penisGap, -2f, 2f, "%.2f", "The penis grip's own hand distance (not the general one): 0 = the palm right on the shaft,\nless = tighter, more = looser.")) { config.PenisHandDistance = penisGap / 100; changed = true; }
             changed |= ImGui.Checkbox("More elbow examples", ref config.MoreArmExamples);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("On: where none of the posed example arms is near the way a hand reaches (hips, thighs, shoulders from the side...),\nworked-out ones give the elbow. Off: only the posed ones, as before - to compare.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("On: where none of the posed example arms is near the way a hand reaches (hips, thighs, shoulders from the side...),\nworked-out ones give the elbow. Off: only the posed ones, as before - to compare.");
             changed |= ImGui.Checkbox("Steady elbows", ref config.SteadyElbows);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("On: an arm holding something keeps its elbow where it was - it leans and turns with your upper body,\nbut an emote's arm swing doesn't drag it about. Off: the elbow follows the animation's (as before).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("On: an arm holding something keeps its elbow where it was - it leans and turns with your upper body,\nbut an emote's arm swing doesn't drag it about. Off: the elbow follows the animation's (as before).");
             changed |= ImGui.Checkbox("Penis grip follows the arm", ref config.PenisAdaptiveGrip);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("On: the hand wraps it as a hand would from wherever your arm comes - in front, behind, the side, above,\nyour own - the thumb toward the tip or the base. Off: always the one grip from the animation.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("On: the hand wraps it as a hand would from wherever your arm comes - in front, behind, the side, above,\nyour own - the thumb toward the tip or the base. Off: always the one grip from the animation.");
             if(config.PenisAdaptiveGrip) changed |= Slider("Penis grip slant (deg)", ref config.PenisGripTilt, 0f, 60f, "%.0f", "How slanted the hand is along the shaft (the thumb's way) - a little more the more your arm runs along it (30 at most).");
             if(!string.IsNullOrEmpty(plugin.measureNote)) ImGui.TextDisabled(plugin.measureNote);
             changed |= ImGui.Checkbox("Snap hands to the skin", ref config.SnapToSkin);
             changed |= ImGui.Checkbox("Undo Customize+ on the grabbing arm", ref config.CancelArmChanges);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("While a hand grabs, your Customize+ profile's changes to that arm (rotations on the arm,\n" +
+            if(ImGui.IsItemHovered()) PluginTip.Text("While a hand grabs, your Customize+ profile's changes to that arm (rotations on the arm,\n" +
                 "hand and finger bones, carried down the chain) are undone, so the arm is drawn exactly as posed.\nOff: the hand is aimed around them instead (less exact).");
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The palm lands on the real skin (read from your models) and lies flat on it;\n" +
+            if(ImGui.IsItemHovered()) PluginTip.Text("The palm lands on the real skin (read from your models) and lies flat on it;\n" +
                 "the fingers curl until they touch it. The wheel then moves the palm closer / further.");
             changed |= ImGui.Checkbox("Wrap fingers", ref config.WrapFingers);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("On: each finger bends (only its own way) until it touches the tube.\nOff: the animation's grip as it is, the hand just sits at the measured thickness.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("On: each finger bends (only its own way) until it touches the tube.\nOff: the animation's grip as it is, the hand just sits at the measured thickness.");
             if(ImGui.Button("Measure again")) plugin.ForgetMeasurements();
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Forgets the measured thickness; it's measured again on the next grab (after changing body mods).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Forgets the measured thickness; it's measured again on the next grab (after changing body mods).");
             changed |= ImGui.Checkbox("Flip palm", ref config.FlipPalm);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("If the back of the hand faces the part instead of the palm.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("If the back of the hand faces the part instead of the palm.");
             if(changed) plugin.Save();
 
             for(var side = 0; side < 2; side++) {
@@ -317,7 +317,7 @@ public sealed partial class Plugin {
         private static bool Slider(string label, ref float value, float min, float max, string format, string tip) {
             ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.55f);
             var changed = ImGui.SliderFloat(label, ref value, min, max, format);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip + "\nCtrl+click to type a value.");
+            if(ImGui.IsItemHovered()) PluginTip.Show(null, tip, ("Type a value", "Ctrl + LMB"));
             return changed;
         }
 

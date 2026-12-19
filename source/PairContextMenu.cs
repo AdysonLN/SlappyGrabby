@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Gui.ContextMenu;
+using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin.Services;
@@ -15,7 +16,9 @@ public sealed partial class Plugin {
 
     // Keep only stable keys across menu clicks. A different target or a recycled
     // object address must never redirect an edit to another character.
-    private sealed record PairTarget(ulong Owner, string Name, string Ident, string Uid, bool Direct);
+    private sealed record PairTarget(ulong Owner, string Name, string Ident, string Uid, bool Direct) {
+        public string AudioKey => Direct ? Uid : Ident;
+    }
 
     private bool ResolvePair(PairTarget target, out SyncPair? direct, out AutoPairPref? auto) {
         direct = null;
@@ -62,6 +65,7 @@ public sealed partial class Plugin {
     }
 
     private record struct PairChoices {
+        public bool? Muted;
         public bool Paused, Hands, Leash, Carry, Kiss, Undress, Dps, Touch;
     }
 
@@ -76,28 +80,44 @@ public sealed partial class Plugin {
         Touch = pair?.TouchOk ?? pref?.TouchOk ?? config.DefTouchOk,
     };
 
+    private PairChoices ReadTargetChoices(PairTarget target, SyncPair? pair, AutoPairPref? pref) {
+        var choices = ReadChoices(pair, pref);
+        if(AudioPrefs.Overrides.TryGetValue(target.AudioKey, out var muted)) choices.Muted = muted;
+        return choices;
+    }
+
+    private void SetPermissions(SyncPair pair, PairChoices value) {
+        if(pair.HandsOk && !value.Hands) handsUnticked[pair.Uid] = DateTime.UtcNow;
+        pair.HandsOk = value.Hands;
+        pair.LeashOk = value.Leash;
+        pair.CarryOk = value.Carry;
+        pair.KissOk = value.Kiss;
+        pair.UndressOk = value.Undress;
+        pair.DpsOk = value.Dps;
+        pair.TouchOk = value.Touch;
+    }
+
+    private static void SetPermissions(AutoPairPref pref, PairChoices value) {
+        pref.HandsOk = value.Hands;
+        pref.LeashOk = value.Leash;
+        pref.CarryOk = value.Carry;
+        pref.KissOk = value.Kiss;
+        pref.UndressOk = value.Undress;
+        pref.DpsOk = value.Dps;
+        pref.TouchOk = value.Touch;
+    }
+
     private void ApplyChoices(PairTarget target, SyncPair? pair, PairChoices value) {
         if(pair != null) {
-            if(pair.HandsOk && !value.Hands) handsUnticked[pair.Uid] = DateTime.UtcNow;
-            pair.HandsOk = value.Hands;
-            pair.LeashOk = value.Leash;
-            pair.CarryOk = value.Carry;
-            pair.KissOk = value.Kiss;
-            pair.UndressOk = value.Undress;
-            pair.DpsOk = value.Dps;
-            pair.TouchOk = value.Touch;
+            SetPermissions(pair, value);
             SetDirectPaused(pair, value.Paused);
-        } else {
+        } else if(ReadChoices(null, AutoPrefFor(target.Ident)) != (value with { Muted = null })) {
             var pref = AutoPrefMake(target.Ident, target.Name);
-            pref.HandsOk = value.Hands;
-            pref.LeashOk = value.Leash;
-            pref.CarryOk = value.Carry;
-            pref.KissOk = value.Kiss;
-            pref.UndressOk = value.Undress;
-            pref.DpsOk = value.Dps;
-            pref.TouchOk = value.Touch;
+            SetPermissions(pref, value);
             SetAutoPaused(pref, value.Paused);
         }
+        AudioPrefs.Set(target.AudioKey, value.Muted, target.Direct ? null : target.Name);
+        RefreshPairAudio();
         Save();
     }
 
@@ -115,16 +135,46 @@ public sealed partial class Plugin {
         public void OpenFor(PairTarget selected) {
             if(!plugin.ResolvePair(selected, out var pair, out var pref)) return;
             target = selected;
-            saved = draft = plugin.ReadChoices(pair, pref);
+            saved = draft = plugin.ReadTargetChoices(selected, pair, pref);
             title = $"Permissions - {selected.Name} - {FormatUid(selected.Uid)}";
             WindowName = title + "###SlappyPairPermissions";
             IsOpen = true;
             BringToFront();
         }
 
+        // Reserve space inside the checkbox so the icon, label and box share one hit area.
+        private static bool Check(string label, FontAwesomeIcon icon, ref bool value) {
+            var at = ImGui.GetCursorScreenPos();
+            var height = ImGui.GetFrameHeight();
+            var gap = ImGui.GetStyle().ItemInnerSpacing;
+            ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, new Vector2(height + 2 * gap.X, gap.Y));
+            var changed = ImGui.Checkbox(label, ref value);
+            ImGui.PopStyleVar();
+            var center = at + new Vector2(1.5f * height + gap.X, height / 2);
+            SettingsWindow.IconText(ImGui.GetWindowDrawList(), center, icon, ImGui.GetStyle().Colors[(int)ImGuiCol.Text], 0.85f);
+            return changed;
+        }
+
         private static void Option(string label, ref bool value) {
-            ImGui.Checkbox(label, ref value);
+            Check(label, PermissionIcon(label), ref value);
             ConsentTip(label);
+        }
+
+        private static float ActionWidth(string label) =>
+            ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(label).X + 2 * ImGui.GetStyle().FramePadding.X;
+
+        private static bool ActionButton(string id, string label, FontAwesomeIcon icon, float width) {
+            var at = ImGui.GetCursorScreenPos();
+            var height = ImGui.GetFrameHeight();
+            var clicked = ImGui.Button(id, new Vector2(width, height));
+            var draw = ImGui.GetWindowDrawList();
+            var style = ImGui.GetStyle();
+            var color = style.Colors[(int)ImGuiCol.Text];
+            at.X += style.FramePadding.X;
+            SettingsWindow.IconText(draw, at + new Vector2(height / 2), icon, color, 0.8f);
+            draw.AddText(at + new Vector2(height + style.ItemInnerSpacing.X, style.FramePadding.Y),
+                ImGui.GetColorU32(color), label);
+            return clicked;
         }
 
         public override void Draw() {
@@ -132,16 +182,26 @@ public sealed partial class Plugin {
                 IsOpen = false;
                 return;
             }
-            var current = plugin.ReadChoices(pair, pref);
+            var current = plugin.ReadTargetChoices(target, pair, pref);
             if(saved == draft) saved = draft = current;
             var conflict = current != saved;
-            ImGui.Dummy(new Vector2(ImGui.CalcTextSize(title).X + 2 * ImGui.GetFrameHeight(), 0));
+            var saveWidth = ActionWidth("Save");
+            var revertWidth = ActionWidth("Revert");
+            var resetWidth = ActionWidth("Reset to Default");
+            var groupWidth = revertWidth + resetWidth + ImGui.GetStyle().ItemSpacing.X;
+            var footerWidth = saveWidth + 2 * ImGui.GetStyle().ItemSpacing.X + groupWidth;
+            ImGui.Dummy(new Vector2(MathF.Max(footerWidth, ImGui.CalcTextSize(title).X + 2 * ImGui.GetFrameHeight()), 0));
             ImGui.TextColored(SettingsWindow.Teal, target.Direct ? "Direct pair" : "Auto-pair");
             ImGui.SameLine();
             ImGui.TextDisabled("Hover over a permission for details.");
             ImGui.Separator();
-            ImGui.Checkbox("Pause Sync", ref draft.Paused);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Pause synchronization with this pair without removing them.");
+            Check("Pause Sync", FontAwesomeIcon.Pause, ref draft.Paused);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Pause synchronization with this pair without removing them.");
+            var configured = (draft with { Muted = null, Paused = false }) != plugin.ReadChoices(null, null);
+            var muted = draft.Muted ?? plugin.AudioPrefs.Inherited(target.Direct, configured);
+            if(Check("Mute Sounds", FontAwesomeIcon.VolumeMute, ref muted)) draft.Muted = muted;
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) draft.Muted = null;
+            if(ImGui.IsItemHovered()) PluginTip.Show(null, "Only affects what you hear.", (muted ? "Unmute" : "Mute", "LMB"), ("Restore default", "RMB"));
             ImGui.Spacing();
             ImGui.TextUnformatted("Allow without asking");
             Option("Hands", ref draft.Hands);
@@ -155,20 +215,17 @@ public sealed partial class Plugin {
             ImGui.Separator();
             if(conflict) ImGui.TextColored(SettingsWindow.Coral, "Settings changed. Revert to load the latest values.");
             ImGui.BeginDisabled(conflict || draft == saved);
-            if(ImGui.Button("Save", new Vector2(80 * UiScale, 0))) {
+            if(ActionButton("##Save", "Save", FontAwesomeIcon.Save, saveWidth)) {
                 plugin.ApplyChoices(target, pair, draft);
                 saved = draft;
             }
             ImGui.EndDisabled();
             ImGui.SameLine();
-            const string revert = "Revert", reset = "Reset to Default";
-            var groupWidth = ImGui.CalcTextSize(revert).X + ImGui.CalcTextSize(reset).X
-                + 4 * ImGui.GetStyle().FramePadding.X + ImGui.GetStyle().ItemSpacing.X;
             var space = ImGui.GetContentRegionAvail().X - groupWidth;
             if(space > 0) ImGui.SetCursorPosX(ImGui.GetCursorPosX() + space);
-            if(ImGui.Button(revert)) saved = draft = current;
+            if(ActionButton("##Revert", "Revert", FontAwesomeIcon.Reply, revertWidth)) saved = draft = current;
             ImGui.SameLine();
-            if(ImGui.Button(reset)) {
+            if(ActionButton("##Reset to Default", "Reset to Default", FontAwesomeIcon.Undo, resetWidth)) {
                 var paused = draft.Paused;
                 draft = plugin.ReadChoices(null, null);
                 draft.Paused = paused;

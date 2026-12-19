@@ -590,7 +590,7 @@ public sealed partial class Plugin {
             if(ImGui.BeginCombo("##danglestyle", LooseStyles[at].Name)) {
                 for(var i = 0; i < LooseStyles.Length; i++) {
                     if(ImGui.Selectable(LooseStyles[i].Name + "##danglestyle" + i, i == at)) { config.DangleStyle = i; changed = true; }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip(LooseStyles[i].Tip);
+                    if(ImGui.IsItemHovered()) PluginTip.Text(LooseStyles[i].Tip);
                 }
                 ImGui.EndCombo();
             }
@@ -644,7 +644,7 @@ public sealed partial class Plugin {
                         result = true;
                     }
                     if(lit) ImGui.PopStyleColor();
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip($"{(k == 0 ? "Left" : "Right")} {label.ToLowerInvariant()}: {(lit ? "loose" : "left as it is")}");
+                    if(ImGui.IsItemHovered()) PluginTip.Text($"{(k == 0 ? "Left" : "Right")} {label.ToLowerInvariant()}: {(lit ? "loose" : "left as it is")}");
                 }
                 ImGui.PopStyleVar(2);
             }
@@ -659,12 +659,12 @@ public sealed partial class Plugin {
 
         protected override void DrawBody() {
             var changed = ImGui.Checkbox("Perma Dangle##permadangle", ref plugin.config.PermaDangle);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your loose limbs stay on: STOP ALL and /slappy stop leave them be.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Your loose limbs stay on: STOP ALL and /slappy stop leave them be.");
             ImGui.Separator();
             changed |= plugin.DrawDangleParts();
             ImGui.Spacing();
             changed |= ImGui.Checkbox("Enable for NPCs (Cutscenes too)##danglenpcs", ref plugin.config.DangleNpcs);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The same loose limbs on the NPCs close to the camera - in a cutscene, everyone in it. Only on your screen.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("The same loose limbs on the NPCs close to the camera - in a cutscene, everyone in it. Only on your screen.");
             if(changed) plugin.Save();
         }
     }

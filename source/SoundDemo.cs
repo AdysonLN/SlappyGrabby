@@ -26,7 +26,7 @@ public sealed partial class Plugin {
     }
 
     private readonly ConcurrentDictionary<string, DemoTakes?> demoLoaded = new();   // (null: being read, or not there)
-    private readonly ConcurrentQueue<(float[] Clip, Vector3? At, float Volume, float Far, bool Fx)> demoQueue = new();
+    private readonly ConcurrentQueue<(float[] Clip, Vector3? At, float Volume, float Far, bool Fx, nint Source)> demoQueue = new();
     private readonly Random demoRandom = new();
     private readonly object demoPick = new();
 
@@ -88,9 +88,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Something happened: the DPS's own sound for it.</summary>
-    private void DemoEvent(DemoWhen when, int where, Vector3? at, float loud, float speed, int way, (nint On, int Which)? hole = null) {
+    private void DemoEvent(nint source, DemoWhen when, int where, Vector3? at, float loud, float speed, int way, (nint On, int Which)? hole = null) {
         if(!config.Enabled || !config.SoundDps || soundBroken) return;
-        DpsSoundEvent(when, where, at, loud, way, hole);
+        DpsSoundEvent(source, when, where, at, loud, way, hole);
     }
 
     // ---------------------------------------------------------------- what's happening (the bone update)
@@ -128,18 +128,18 @@ public sealed partial class Plugin {
         var loud = Math.Clamp(0.65f + speed * 0.6f, 0.65f, 1.2f);
         var bySpeed = Math.Clamp((t.Rate - 40f) / 120f, 0f, 1f);
         // (in and out: the tip past the opening, or back out of it)
-        if(t.InsideWas <= 0.003f && inside > 0.003f) DemoEvent(DemoWhen.GoesIn, where, holeAt, loud, bySpeed, 1, (on, which));
-        if(t.InsideWas > 0.01f && inside <= 0f) DemoEvent(DemoWhen.PullsOut, where, holeAt, loud, bySpeed, 2, (on, which));
+        if(t.InsideWas <= 0.003f && inside > 0.003f) DemoEvent(on, DemoWhen.GoesIn, where, holeAt, loud, bySpeed, 1, (on, which));
+        if(t.InsideWas > 0.01f && inside <= 0f) DemoEvent(on, DemoWhen.PullsOut, where, holeAt, loud, bySpeed, 2, (on, which));
         // (turned round - a few millimetres the other way: pushing in, or pulling back)
         const float Turn = 0.004f;
         if(t.Way != 1 && far < t.Turned - Turn) {
             t.Way = 1;
             if(t.PushedAt > 0) { var gap = now - t.PushedAt; if(gap > 0.15 && gap < 4) t.Rate = t.Rate <= 0 ? (float)(60 / gap) : t.Rate + ((float)(60 / gap) - t.Rate) * 0.4f; }
             t.PushedAt = now;
-            if(inside > -0.03f) DemoEvent(DemoWhen.PushIn, where, holeAt, loud, bySpeed, 1, (on, which));
+            if(inside > -0.03f) DemoEvent(on, DemoWhen.PushIn, where, holeAt, loud, bySpeed, 1, (on, which));
         } else if(t.Way != 2 && far > t.Turned + Turn) {
             t.Way = 2;
-            if(inside > 0f) DemoEvent(DemoWhen.PullBack, where, holeAt, loud, bySpeed, 2, (on, which));
+            if(inside > 0f) DemoEvent(on, DemoWhen.PullBack, where, holeAt, loud, bySpeed, 2, (on, which));
         }
         if(t.Way == 1) t.Turned = MathF.Min(t.Turned, far); else if(t.Way == 2) t.Turned = MathF.Max(t.Turned, far); else t.Turned = far;
         t.FarWas = far;
@@ -167,8 +167,8 @@ public sealed partial class Plugin {
         var bySpeed = Math.Clamp((hold.StrokeSpeed - 30f) / 120f, 0f, 1f);
         var loud = Math.Clamp(0.7f + hold.StrokeSpeed / 300f, 0.7f, 1.15f);
         const float Turn = 0.03f;
-        if(s.Way != 1 && grip < s.Turned - Turn) { s.Way = 1; DemoEvent(DemoWhen.PushIn, DemoHands, hold.GripPointWorld, loud, bySpeed, 1); }
-        else if(s.Way != 2 && grip > s.Turned + Turn) { s.Way = 2; DemoEvent(DemoWhen.PullBack, DemoHands, hold.GripPointWorld, loud, bySpeed, 2); }
+        if(s.Way != 1 && grip < s.Turned - Turn) { s.Way = 1; DemoEvent(hold.Actor, DemoWhen.PushIn, DemoHands, hold.GripPointWorld, loud, bySpeed, 1); }
+        else if(s.Way != 2 && grip > s.Turned + Turn) { s.Way = 2; DemoEvent(hold.Actor, DemoWhen.PullBack, DemoHands, hold.GripPointWorld, loud, bySpeed, 2); }
         if(s.Way == 1) s.Turned = MathF.Min(s.Turned, grip); else if(s.Way == 2) s.Turned = MathF.Max(s.Turned, grip); else s.Turned = grip;
         s.GripWas = grip;
     }
@@ -192,8 +192,8 @@ public sealed partial class Plugin {
         var loud = Math.Clamp(0.7f + hold.StrokeSpeed / 300f, 0.7f, 1.15f);
         const float Turn = 0.05f;
         var at = hold.SurfaceWorld;
-        if(s.Way != 1 && grip > s.Turned + Turn) { s.Way = 1; DemoEvent(DemoWhen.PushIn, DemoFingers, at, loud, bySpeed, 1); }
-        else if(s.Way != 2 && grip < s.Turned - Turn) { s.Way = 2; DemoEvent(DemoWhen.PullBack, DemoFingers, at, loud, bySpeed, 2); }
+        if(s.Way != 1 && grip > s.Turned + Turn) { s.Way = 1; DemoEvent(hold.Actor, DemoWhen.PushIn, DemoFingers, at, loud, bySpeed, 1); }
+        else if(s.Way != 2 && grip < s.Turned - Turn) { s.Way = 2; DemoEvent(hold.Actor, DemoWhen.PullBack, DemoFingers, at, loud, bySpeed, 2); }
         if(s.Way == 1) s.Turned = MathF.Max(s.Turned, grip); else if(s.Way == 2) s.Turned = MathF.Min(s.Turned, grip); else s.Turned = grip;
         s.GripWas = grip;
     }
@@ -216,10 +216,10 @@ public sealed partial class Plugin {
             if(!demoShaftAt.TryGetValue(who, out var spot) || now - spot.When > 1.5) {
                 // (in nothing - coming on their own: at the tip)
                 if(!PenisTipWorld(who, false, out var tip, out _)) return;
-                DemoEvent(DemoWhen.ClimaxThrob, DemoHands, tip, 1f, 0.5f, 0);
+                DemoEvent(who, DemoWhen.ClimaxThrob, DemoHands, tip, 1f, 0.5f, 0);
                 return;
             }
-            DemoEvent(DemoWhen.ClimaxThrob, spot.Where, spot.At, 1f, 0.5f, 0, spot.On != 0 ? (spot.On, spot.Which) : null);
+            DemoEvent(who, DemoWhen.ClimaxThrob, spot.Where, spot.At, 1f, 0.5f, 0, spot.On != 0 ? (spot.On, spot.Which) : null);
         }
         if(SelfActor() is { } me && ClimaxOn) {
             if(demoMyClimax != climaxAt) { demoMyClimax = climaxAt; demoMyThrobs = 0; }
@@ -262,7 +262,7 @@ public sealed partial class Plugin {
         if(t < 0.05) demoBeatNext = now;
         if(now < demoBeatNext) return;
         var bySpeed = Math.Clamp((float)((BeatSlow - gap) / (BeatSlow - BeatFast)), 0f, 1f);
-        DemoEvent(DemoWhen.Heartbeat, 0, null, loud, bySpeed, 0);
+        DemoEvent(0, DemoWhen.Heartbeat, 0, null, loud, bySpeed, 0);
         demoBeatNext = now + gap * (0.95 + 0.1 * demoRandom.NextDouble());
     }
 
