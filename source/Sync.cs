@@ -401,14 +401,28 @@ public sealed partial class Plugin {
     private static float PairButtonsWidth() =>
         3 * PairButtonWidth() + 2 * ImGui.GetStyle().ItemSpacing.X;
 
-    private static bool PairButton(string id, FontAwesomeIcon icon, Vector4? tint = null) =>
-        IconButton(id, icon, tint, PairButtonWidth());
+    private static bool PairButton(string id, FontAwesomeIcon icon, Vector4? tint = null, float width = 0) {
+        var at = ImGui.GetCursorScreenPos();
+        var size = new Vector2(width > 0 ? width : PairButtonWidth(), ImGui.GetFrameHeight());
+        var clicked = ImGui.InvisibleButton("##" + id, size);
+        var hovered = ImGui.IsItemHovered();
+        var draw = ImGui.GetWindowDrawList();
+        if(hovered || ImGui.IsItemActive()) {
+            var bg = ImGui.IsItemActive() ? SettingsWindow.ChromeActive : SettingsWindow.ChromeHover;
+            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), 4 * UiScale);
+        }
+        SettingsWindow.IconText(draw, at + size / 2, icon, tint ?? (hovered ? SettingsWindow.White : new Vector4(0.82f, 0.82f, 0.84f, 1f)), 0.92f);
+        return clicked;
+    }
+
+    private static bool PairPauseButton(bool paused) =>
+        PairButton("pause", paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, paused ? SettingsWindow.Amber : null);
 
     private static bool BeginPairsTable(string id, bool direct) {
-        const ImGuiTableFlags flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit;
+        const ImGuiTableFlags flags = ImGuiTableFlags.SizingFixedFit;
         if(!ImGui.BeginTable(id, direct ? 4 : 3, flags, new Vector2(ImGui.GetContentRegionAvail().X, 0))) return false;
-        if(direct) ImGui.TableSetupColumn("Code", ImGuiTableColumnFlags.WidthFixed);
-        ImGui.TableSetupColumn(direct ? "Note" : "Name", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch);
+        if(direct) ImGui.TableSetupColumn("Code", ImGuiTableColumnFlags.WidthFixed, ImGui.CalcTextSize("WWWWW-WWWWW").X * 0.85f);
         ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthFixed, PairStatusWidth());
         ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, PairButtonsWidth());
         return true;
@@ -542,10 +556,13 @@ public sealed partial class Plugin {
         return changed;
     }
 
+    private float pairContentHeight;
+
     private bool DrawPairViewport(bool searchChanged) {
         // Keep the search field outside the one scrollable area shared by all groups.
         var style = ImGui.GetStyle();
-        var height = 10 * (ImGui.GetFrameHeight() + 2 * style.CellPadding.Y);
+        var limit = 10 * (ImGui.GetFrameHeight() + 2 * style.CellPadding.Y);
+        var height = pairContentHeight > 0 ? MathF.Min(pairContentHeight, limit) : limit;
         var flags = ImGui.GetIO().KeyCtrl ? ImGuiWindowFlags.NoScrollWithMouse : ImGuiWindowFlags.None;
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize, style.ScrollbarSize * 0.75f);
         ImGui.PushStyleColor(ImGuiCol.ScrollbarGrab, SettingsWindow.ChromeHover with { W = 0.55f });
@@ -557,14 +574,10 @@ public sealed partial class Plugin {
         try {
             if(!visible) return false;
             if(searchChanged) ImGui.SetScrollY(0);
-            var find = pairSearch.Trim();
-            if(find.Length == 0) return DrawPairLists();
-            bool Match(string text) => text.Contains(find, StringComparison.OrdinalIgnoreCase);
-            var direct = config.SyncPairs.Where(p => Match(p.Note) || Match(p.Uid) || Match(FormatUid(p.Uid))).ToList();
-            var auto = config.AutoPair ? AutoRows().FindAll(r => Match(r.Name)) : new();
-            if(direct.Count == 0 && auto.Count == 0) ImGui.TextDisabled("No pairs match.");
-            var changed = direct.Count > 0 && DirectPairsTable(direct);
-            if(auto.Count > 0) changed |= DrawAutoTable("##autofound", auto);
+            // Measure once, including table padding and the current fold state, for the next frame.
+            var start = ImGui.GetCursorPosY();
+            var changed = DrawPairLists(pairSearch.Trim(), searchChanged);
+            pairContentHeight = MathF.Ceiling(MathF.Max(ImGui.GetFrameHeight(), ImGui.GetCursorPosY() - start));
             return changed;
         } finally { ImGui.EndChild(); }
     }
@@ -582,28 +595,100 @@ public sealed partial class Plugin {
 
     private string pairSearch = string.Empty;
 
+    private static void BeginPairRow(float width) {
+        ImGui.TableNextRow();
+        ImGui.TableNextColumn();
+        var padding = ImGui.GetStyle().CellPadding;
+        var top = ImGui.GetCursorScreenPos() - padding;
+        var bottom = top + new Vector2(width, ImGui.GetFrameHeight() + 2 * padding.Y);
+        if(ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(top, bottom, false))
+            ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg0, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.085f)));
+    }
+
+    private static bool PairName(string name, float labelX) {
+        var at = ImGui.GetCursorScreenPos();
+        var size = new Vector2(MathF.Max(1f, ImGui.GetContentRegionAvail().X), ImGui.GetFrameHeight());
+        var clicked = ImGui.InvisibleButton("##name", size);
+        // Keep the entire cell clickable, including the space underneath the group icon.
+        at.X = labelX;
+        var color = name.Length == 0 ? ImGuiCol.TextDisabled : ImGuiCol.Text;
+        ImGui.GetWindowDrawList().AddText(at + new Vector2(0, (size.Y - ImGui.GetTextLineHeight()) / 2),
+            ImGui.GetColorU32(color), name.Length == 0 ? "Add note" : name);
+        return clicked;
+    }
+
+    private bool DirectOnline(SyncPair pair) =>
+        !pair.Paused && syncPeers.TryGetValue(pair.Uid, out var peer) && peer.Online;
+
+    // Reuse the identity index, never scan the object table for each row.
+    private string DirectName(SyncPair pair) =>
+        syncPeers.TryGetValue(pair.Uid, out var peer) && byIdent.TryGetValue(peer.Ident, out var address) &&
+        identCache.TryGetValue(address, out var known) && known.Ident == peer.Ident ? known.Name : string.Empty;
+
+    private string pairNoteDraft = string.Empty;
+
+    private bool DirectPairName(SyncPair pair, float labelX) {
+        var name = DirectName(pair);
+        var display = name.Length > 0 ? name : pair.Note;
+        PairName(display, labelX);
+        if(ImGui.IsItemHovered()) {
+            if(ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) {
+                pairNoteDraft = pair.Note;
+                ImGui.OpenPopup("##editnote");
+            } else {
+                var detail = name.Length > 0 && pair.Note.Length > 0 && name != pair.Note ? pair.Note : null;
+                PluginTip.Show(display.Length > 0 ? display : null, detail, ("Edit note", "Double LMB"));
+            }
+        }
+        if(!PluginTip.BeginPopup("##editnote")) return false;
+        ImGui.TextDisabled($"Note for {FormatUid(pair.Uid)}");
+        if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
+        ImGui.SetNextItemWidth(16 * ImGui.GetFontSize());
+        var enter = ImGui.InputTextWithHint("##note", "Name or note", ref pairNoteDraft, 40, ImGuiInputTextFlags.EnterReturnsTrue);
+        var save = ImGui.Button("Save") || enter;
+        ImGui.SameLine();
+        if(ImGui.Button("Cancel") || save) ImGui.CloseCurrentPopup();
+        PluginTip.EndPopup();
+        if(!save || pair.Note == pairNoteDraft) return false;
+        pair.Note = pairNoteDraft;
+        return true;
+    }
+
+    private static void PairCode(string uid) {
+        var code = FormatUid(uid);
+        var at = ImGui.GetCursorScreenPos();
+        var height = ImGui.GetFrameHeight();
+        var textSize = ImGui.CalcTextSize(code) * 0.85f;
+        var copied = ImGui.InvisibleButton("##copycode", new Vector2(textSize.X, height));
+        if(copied) ImGui.SetClipboardText(code);
+        var hovered = ImGui.IsItemHovered();
+        SettingsWindow.BigText(ImGui.GetWindowDrawList(), at + new Vector2(0, (height - textSize.Y) / 2), code,
+            hovered ? SettingsWindow.Sky : new Vector4(0.72f, 0.73f, 0.76f, 1f), 0.85f);
+        if(copied) PluginTip.Text("Copied!");
+        else if(hovered) PluginTip.Action("Copy sync code");
+    }
+
     private bool DirectPairsTable(List<SyncPair> pairs) {
+        var width = ImGui.GetContentRegionAvail().X;
         var changed = false;
+        var labelX = ImGui.GetCursorScreenPos().X + PairLabelInset;
         if(!BeginPairsTable("##pairs", true)) return false;
             SyncPair? remove = null;
             foreach(var pair in pairs) {
                 ImGui.PushID(pair.Uid);
-                ImGui.TableNextRow();
+                BeginPairRow(width);
+                changed |= DirectPairName(pair, labelX);
                 ImGui.TableNextColumn();
-                ImGui.AlignTextToFramePadding();
-                ImGui.TextUnformatted(FormatUid(pair.Uid));
+                PairCode(pair.Uid);
                 ImGui.TableNextColumn();
-                ImGui.SetNextItemWidth(-1);
-                if(ImGui.InputTextWithHint("##note", "name / note", ref pair.Note, 40)) changed = true;
-                ImGui.TableNextColumn();
-                PairStatus(pair.Paused, syncPeers.TryGetValue(pair.Uid, out var peer) && peer.Online);
+                PairStatus(pair.Paused, DirectOnline(pair));
                 var muted = PairIndicators(pair.Uid, pair, ref changed);
                 ImGui.TableNextColumn();
                 changed |= PairSettingsMenu(pair.Uid, pair, out var unpair);
                 if(unpair) remove = pair;
                 changed |= PairSpeaker(pair.Uid, muted);
                 ImGui.SameLine();
-                if(PairButton("pause", pair.Paused ? Dalamud.Interface.FontAwesomeIcon.Play : Dalamud.Interface.FontAwesomeIcon.Pause)) {
+                if(PairPauseButton(pair.Paused)) {
                     SetDirectPaused(pair, !pair.Paused);
                     changed = true;
                 }

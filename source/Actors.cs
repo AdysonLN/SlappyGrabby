@@ -892,11 +892,11 @@ public sealed partial class Plugin {
             ImGui.BeginDisabled(actors.Count >= ActorsMost);
             if(ImGui.Button("Spawn actor##actor", new Vector2(inner, 0))) ImGui.OpenPopup("##actorpick");
             ImGui.EndDisabled();
-            if(ImGui.BeginPopup("##actorpick")) {
+            if(PluginTip.BeginPopup("##actorpick")) {
                 if(ImGui.Selectable("A clone of you")) SpawnActorClone();
                 if(ImGui.Selectable("From an MCDF file..."))
                     actorFiles.OpenFileDialog("Pick an MCDF file", "MCDF{.mcdf}", (ok, path) => { if(ok && !string.IsNullOrEmpty(path)) SpawnActorFromFile(path); });
-                ImGui.EndPopup();
+                PluginTip.EndPopup();
             }
             // (each one: clicked - targeted; the x: gone)
             nint gone = 0;

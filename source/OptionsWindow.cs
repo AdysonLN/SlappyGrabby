@@ -123,13 +123,6 @@ public sealed partial class Plugin {
         /// <summary>(/slappy dps) The window up, on its DPS tab.</summary>
         public void ShowDps() { IsOpen = true; selectDps = true; }
 
-        private bool selectConsent;
-        public void ShowConsent() {
-            selectConsent = true;
-            IsOpen = true;
-            BringToFront();
-        }
-
         private bool selectGeneral;
         /// <summary>(The main window's "Settings":) the window up, on its General tab.</summary>
         public void ShowGeneral() { IsOpen = true; selectGeneral = true; }
@@ -199,9 +192,7 @@ public sealed partial class Plugin {
                 if(ImGui.BeginTabItem("General", generalFlags)) { changed |= General(config); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Keybinds", keysFlags)) { ImGui.BeginDisabled(!config.Enabled); changed |= plugin.settingsWindow.DrawKeys(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Grab")) { ImGui.BeginDisabled(!config.Enabled); changed |= Grab(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
-                var consentFlags = selectConsent ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
-                selectConsent = false;
-                if(ImGui.BeginTabItem("Consent", consentFlags)) { ImGui.BeginDisabled(!config.Enabled); changed |= Consent(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Consent")) { ImGui.BeginDisabled(!config.Enabled); changed |= Consent(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Undress")) { ImGui.BeginDisabled(!config.Enabled); changed |= Undress(config); ImGui.EndDisabled(); ImGui.EndTabItem(); }
                 var dpsFlags = selectDps ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
                 selectDps = false;
@@ -263,31 +254,38 @@ public sealed partial class Plugin {
 
         private static readonly string[] ConsentModes = { "Dalamud Toast", "Centered Window" };
 
-        private static bool Consent(Settings config) {
+        internal static bool Consent(Settings config) {
             var mode = (int)config.ConsentNotifications;
-            var changed = ImGui.Combo("Permission requests", ref mode, ConsentModes, ConsentModes.Length);
+            ImGui.TextUnformatted("Permission requests");
+            ImGui.SetNextItemWidth(18 * ImGui.GetFontSize());
+            var changed = ImGui.Combo("##permissionRequests", ref mode, ConsentModes, ConsentModes.Length);
             if(changed) config.ConsentNotifications = (Settings.ConsentDisplay)mode;
             if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast)
                 ImGui.TextDisabled("Closing a toast declines the request.");
             ImGui.Separator();
-            ImGui.TextUnformatted("Default consent setting for everyone");
-            ImGui.TextDisabled("Ticked: allowed without asking. Used for anyone you haven't set anything for yet.");
-            ImGui.Spacing();
-            changed |= ImGui.Checkbox("Hands##defconsent", ref config.DefHandsOk); ConsentTip("Hands"); changed |= AutoDeny(config.DefHandsOk, "hands", ref config.AutoDenyHands);
-            changed |= ImGui.Checkbox("Leash##defconsent", ref config.DefLeashOk); ConsentTip("Leash"); changed |= AutoDeny(config.DefLeashOk, "leash", ref config.AutoDenyLeash);
-            changed |= ImGui.Checkbox("Carry##defconsent", ref config.DefCarryOk); ConsentTip("Carry"); changed |= AutoDeny(config.DefCarryOk, "carry", ref config.AutoDenyCarry);
-            changed |= ImGui.Checkbox("Kiss##defconsent", ref config.DefKissOk); ConsentTip("Kiss"); changed |= AutoDeny(config.DefKissOk, "kiss", ref config.AutoDenyKiss);
-            changed |= ImGui.Checkbox("Undress##defconsent", ref config.DefUndressOk); ConsentTip("Undress"); changed |= AutoDeny(config.DefUndressOk, "undress", ref config.AutoDenyUndress);
-            changed |= ImGui.Checkbox("DPS##defconsent", ref config.DefDpsOk); ConsentTip("DPS"); changed |= AutoDeny(config.DefDpsOk, "dps", ref config.AutoDenyDps);
-            changed |= ImGui.Checkbox("Touch##defconsent", ref config.DefTouchOk); ConsentTip("Touch");
+            ImGui.TextUnformatted("Allow without asking");
+            ImGui.TextDisabled("Defaults for players without overrides.");
+            var denyX = ImGui.GetCursorPosX() + 2 * ImGui.GetFrameHeight() +
+                ImGui.CalcTextSize("Undress").X + 4 * ImGui.GetStyle().ItemInnerSpacing.X;
+            changed |= DefaultPermission("Hands", ref config.DefHandsOk, ref config.AutoDenyHands, denyX);
+            changed |= DefaultPermission("Leash", ref config.DefLeashOk, ref config.AutoDenyLeash, denyX);
+            changed |= DefaultPermission("Carry", ref config.DefCarryOk, ref config.AutoDenyCarry, denyX);
+            changed |= DefaultPermission("Kiss", ref config.DefKissOk, ref config.AutoDenyKiss, denyX);
+            changed |= DefaultPermission("Undress", ref config.DefUndressOk, ref config.AutoDenyUndress, denyX);
+            changed |= DefaultPermission("DPS", ref config.DefDpsOk, ref config.AutoDenyDps, denyX);
+            changed |= PermissionCheck("Touch##defconsent", PermissionIcon("Touch"), ref config.DefTouchOk);
+            ConsentTip("Touch");
             return changed;
         }
 
-        /// <summary>On the right of an unticked default: its requests said no to at once, no prompt shown.</summary>
-        private static bool AutoDeny(bool allowed, string id, ref bool on) {
-            if(allowed) return false;
-            ImGui.SameLine(110 * Scale);
-            return ImGui.Checkbox($"Auto deny##autodeny{id}", ref on);
+        private static bool DefaultPermission(string name, ref bool allowed, ref bool deny, float denyX) {
+            var changed = PermissionCheck(name + "##defconsent", PermissionIcon(name), ref allowed);
+            ConsentTip(name);
+            if(allowed) return changed;
+            ImGui.SameLine(denyX);
+            changed |= ImGui.Checkbox("Auto deny##autodeny" + name, ref deny);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Decline requests automatically without showing a prompt.");
+            return changed;
         }
 
         // ---------------------------------------------------------------- grabbing
@@ -1446,7 +1444,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) PluginTip.Text(shown);
                 if(current != 0 && ImGui.IsItemClicked(ImGuiMouseButton.Right)) { picked = 0; done = true; }
             }
-            if(ImGui.BeginPopup(id + "pick")) {
+            if(PluginTip.BeginPopup(id + "pick")) {
                 if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
                 ImGui.SetNextItemWidth(220 * Scale);
                 ImGui.InputTextWithHint("##finddye", "Search...", ref dyeFind, 32);
@@ -1463,7 +1461,7 @@ public sealed partial class Plugin {
                     }
                 }
                 ImGui.EndChild();
-                ImGui.EndPopup();
+                PluginTip.EndPopup();
             }
             return done;
         }

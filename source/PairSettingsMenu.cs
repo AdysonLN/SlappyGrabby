@@ -19,9 +19,9 @@ public sealed partial class Plugin {
 
     private bool PairSettingsMenu(string key, SyncPair? direct, out bool remove, string autoName = "", bool configured = false) {
         remove = false;
-        if(PairButton("settings", FontAwesomeIcon.Cog)) ImGui.OpenPopup("##pairsettings");
+        if(PairButton("settings", FontAwesomeIcon.Cog, ImGui.IsPopupOpen("##pairsettings") ? SettingsWindow.Sky : null)) ImGui.OpenPopup("##pairsettings");
         if(ImGui.IsItemHovered()) PluginTip.Action("Open pair settings");
-        if(!ImGui.BeginPopup("##pairsettings")) return false;
+        if(!PluginTip.BeginPopup("##pairsettings")) return false;
 
         var pref = direct == null ? AutoPrefFor(key) : null;
         var choices = ReadChoices(direct, pref);
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
             }
         }
         ImGui.PopStyleColor(2);
-        ImGui.EndPopup();
+        PluginTip.EndPopup();
 
         if(reset) {
             choices = ReadChoices(null, null);

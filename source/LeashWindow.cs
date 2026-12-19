@@ -113,13 +113,13 @@ public sealed partial class Plugin {
                 }
                 draw.AddCircle(centre, round / 2 - 1 * scale, isCustom ? ImGui.GetColorU32(new Vector4(1f, 0.85f, 0.3f, 1f)) : 0x60FFFFFF, 0, isCustom ? 2 * scale : 1 * scale);
                 if(ImGui.IsItemHovered()) PluginTip.Text("Any colour");
-                if(ImGui.BeginPopup("##handlecustompick")) {
+                if(PluginTip.BeginPopup("##handlecustompick")) {
                     // (dragged about: only a draft - the leash takes the colour once the mouse lets go; every little change
                     // remade its look, and fast ones lost it)
                     var custom = customDraft ?? handle ?? new Vector3(0.36f, 0.22f, 0.13f);
                     if(ImGui.ColorPicker3("##handlecustomcolour", ref custom, ImGuiColorEditFlags.NoSidePreview | ImGuiColorEditFlags.NoSmallPreview))
                         customDraft = custom;
-                    ImGui.EndPopup();
+                    PluginTip.EndPopup();
                 }
                 if(customDraft is { } draft && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
                     customDraft = null;
@@ -400,7 +400,7 @@ public sealed partial class Plugin {
                                     PluginTip.Show(null, null, actions.ToArray());
                                 }
                             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup($"##leashmenu{side}{slot}");
-                            if(ImGui.BeginPopup($"##leashmenu{side}{slot}")) {
+                            if(PluginTip.BeginPopup($"##leashmenu{side}{slot}")) {
                                 ImGui.TextDisabled(name);
                                 if(!balloons) {
                                     var length = (int)MathF.Round(line.Length * 100);
@@ -430,7 +430,7 @@ public sealed partial class Plugin {
                                     ImGui.EndMenu();
                                 }
                                 if(ImGui.Selectable(balloons ? "Let go" : "Unclip")) takeOff = line;
-                                ImGui.EndPopup();
+                                PluginTip.EndPopup();
                             }
                             ImGui.SameLine(0, 3 * scale);
                             ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.12f, 0.12f, 0.9f));

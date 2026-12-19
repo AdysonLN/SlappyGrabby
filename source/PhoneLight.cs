@@ -131,7 +131,7 @@ public sealed partial class Plugin {
                 else PluginTip.Show("Torch", "Only you see this light in Selfie and Back modes.",
                     (on ? "Turn off" : "Turn on", "LMB"), ("Brightness, range and colour", "RMB"));
             }
-            if(ImGui.BeginPopup("##phonelightset")) {
+            if(PluginTip.BeginPopup("##phonelightset")) {
                 var changed = false;
                 ImGui.SetNextItemWidth(160 * scale);
                 changed |= ImGui.SliderFloat("Brightness##plb", ref config.PhoneLightBrightness, 0f, 1.5f, "%.2f");
@@ -152,7 +152,7 @@ public sealed partial class Plugin {
                     changed = true;
                 }
                 if(changed) Save();
-                ImGui.EndPopup();
+                PluginTip.EndPopup();
             }
         }
         ImGui.End();

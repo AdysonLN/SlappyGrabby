@@ -121,6 +121,18 @@ public sealed partial class Plugin {
         Save();
     }
 
+    private static bool PermissionCheck(string label, FontAwesomeIcon icon, ref bool value) {
+        var at = ImGui.GetCursorScreenPos();
+        var height = ImGui.GetFrameHeight();
+        var gap = ImGui.GetStyle().ItemInnerSpacing;
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, new Vector2(height + 2 * gap.X, gap.Y));
+        var changed = ImGui.Checkbox(label, ref value);
+        ImGui.PopStyleVar();
+        var center = at + new Vector2(1.5f * height + gap.X, height / 2);
+        SettingsWindow.IconText(ImGui.GetWindowDrawList(), center, icon, ImGui.GetStyle().Colors[(int)ImGuiCol.Text], 0.85f);
+        return changed;
+    }
+
     private sealed class PairPermissionsWindow : Window {
         private readonly Plugin plugin;
         private PairTarget? target;
@@ -143,20 +155,8 @@ public sealed partial class Plugin {
         }
 
         // Reserve space inside the checkbox so the icon, label and box share one hit area.
-        private static bool Check(string label, FontAwesomeIcon icon, ref bool value) {
-            var at = ImGui.GetCursorScreenPos();
-            var height = ImGui.GetFrameHeight();
-            var gap = ImGui.GetStyle().ItemInnerSpacing;
-            ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, new Vector2(height + 2 * gap.X, gap.Y));
-            var changed = ImGui.Checkbox(label, ref value);
-            ImGui.PopStyleVar();
-            var center = at + new Vector2(1.5f * height + gap.X, height / 2);
-            SettingsWindow.IconText(ImGui.GetWindowDrawList(), center, icon, ImGui.GetStyle().Colors[(int)ImGuiCol.Text], 0.85f);
-            return changed;
-        }
-
         private static void Option(string label, ref bool value) {
-            Check(label, PermissionIcon(label), ref value);
+            PermissionCheck(label, PermissionIcon(label), ref value);
             ConsentTip(label);
         }
 
@@ -195,11 +195,11 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             ImGui.TextDisabled("Hover over a permission for details.");
             ImGui.Separator();
-            Check("Pause Sync", FontAwesomeIcon.Pause, ref draft.Paused);
+            PermissionCheck("Pause Sync", FontAwesomeIcon.Pause, ref draft.Paused);
             if(ImGui.IsItemHovered()) PluginTip.Text("Pause synchronization with this pair without removing them.");
             var configured = (draft with { Muted = null, Paused = false }) != plugin.ReadChoices(null, null);
             var muted = draft.Muted ?? plugin.AudioPrefs.Inherited(target.Direct, configured);
-            if(Check("Mute Sounds", FontAwesomeIcon.VolumeMute, ref muted)) draft.Muted = muted;
+            if(PermissionCheck("Mute Sounds", FontAwesomeIcon.VolumeMute, ref muted)) draft.Muted = muted;
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) draft.Muted = null;
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "Only affects what you hear.", (muted ? "Unmute" : "Mute", "LMB"), ("Restore default", "RMB"));
             ImGui.Spacing();

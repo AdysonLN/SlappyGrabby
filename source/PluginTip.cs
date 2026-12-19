@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 
 // Keep the styling local to the tooltip, including tooltips opened from disabled controls.
 internal static class PluginTip {
-    internal static void Begin() {
+    private static void PushStyle() {
         var font = ImGui.GetFontSize();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(0.7f, 0.5f) * font);
         ImGui.PushStyleVar(ImGuiStyleVar.PopupRounding, font * 0.4f);
@@ -17,13 +17,34 @@ internal static class PluginTip {
         ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.95f, 0.95f, 0.95f, 1f));
         ImGui.PushStyleColor(ImGuiCol.TextDisabled, new Vector4(0.75f, 0.75f, 0.76f, 1f));
         ImGui.PushStyleColor(ImGuiCol.Separator, new Vector4(1f, 1f, 1f, 0.16f));
+    }
+
+    private static void PopStyle() {
+        ImGui.PopStyleColor(5);
+        ImGui.PopStyleVar(4);
+    }
+
+    internal static void Begin() {
+        PushStyle();
         ImGui.BeginTooltip();
     }
 
     internal static void End() {
         ImGui.EndTooltip();
-        ImGui.PopStyleColor(5);
-        ImGui.PopStyleVar(4);
+        PopStyle();
+    }
+
+    internal static bool BeginPopup(string id, bool contextItem = false) {
+        if(!contextItem && !ImGui.IsPopupOpen(id)) return false;
+        PushStyle();
+        if(contextItem ? ImGui.BeginPopupContextItem(id) : ImGui.BeginPopup(id)) return true;
+        PopStyle();
+        return false;
+    }
+
+    internal static void EndPopup() {
+        ImGui.EndPopup();
+        PopStyle();
     }
 
     private static void Body(string text) {

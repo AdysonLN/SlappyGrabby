@@ -66,7 +66,7 @@ public sealed partial class Plugin {
         }
         ImGui.SameLine();
         if(ImGui.Button("Save##holepresetsave")) { if(holePresetName.Length == 0) holePresetName = $"Holes {presets.Count + 1}"; ImGui.OpenPopup("##holepresetname"); }
-        if(ImGui.BeginPopup("##holepresetname")) {
+        if(PluginTip.BeginPopup("##holepresetname")) {
             ImGui.TextUnformatted("Save these spots as:");
             ImGui.SetNextItemWidth(220 * scale);
             if(ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
@@ -87,10 +87,10 @@ public sealed partial class Plugin {
             if(name.Length == 0) ImGui.EndDisabled();
             ImGui.SameLine();
             if(ImGui.Button("Cancel##holepresetcancel")) ImGui.CloseCurrentPopup();
-            ImGui.EndPopup();
+            PluginTip.EndPopup();
         }
         if(holePresetDeleteAsk) { holePresetDeleteAsk = false; ImGui.OpenPopup("##holepresetdelete"); }
-        if(ImGui.BeginPopup("##holepresetdelete")) {
+        if(PluginTip.BeginPopup("##holepresetdelete")) {
             if(holePresetDelete < 0 || holePresetDelete >= presets.Count) ImGui.CloseCurrentPopup();
             else {
                 ImGui.TextUnformatted($"Delete the hole preset \"{presets[holePresetDelete].Name}\"? This can't be undone.");
@@ -108,7 +108,7 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 if(ImGui.Button("Cancel##holepresetno", new Vector2(90 * scale, 0))) { holePresetDelete = -1; ImGui.CloseCurrentPopup(); }
             }
-            ImGui.EndPopup();
+            PluginTip.EndPopup();
         } else if(!holePresetDeleteAsk) holePresetDelete = -1;
         return changed;
     }

@@ -260,36 +260,53 @@ public sealed partial class Plugin {
         return rows;
     }
 
-    private bool DrawPairLists() {
-        var changed = false;
+    private bool DrawPairLists(string find, bool searchChanged) {
+        var filtering = find.Length > 0;
+        var sections = filtering ? searchSections : pairSections;
+        if(filtering && searchChanged) sections.Direct = sections.Auto = sections.Configured = true;
+        bool Match(string text) => text.Contains(find, StringComparison.OrdinalIgnoreCase);
+        var direct = filtering ? config.SyncPairs.FindAll(p =>
+            Match(p.Note) || Match(p.Uid) || Match(FormatUid(p.Uid)) || Match(DirectName(p))) : config.SyncPairs;
         var rows = config.AutoPair ? AutoRows() : null;
-        var plain = rows?.FindAll(r => !r.Set);
-        var set = rows?.FindAll(r => r.Set);
-        if(PairHeader($"Direct Pairs ({config.SyncPairs.Count})###directpairs", true, ref changed)) {
-            if(config.SyncPairs.Count == 0) ImGui.TextDisabled("No pairs yet.");
-            else changed |= DirectPairsTable(config.SyncPairs);
+        if(filtering) rows?.RemoveAll(r => !Match(r.Name));
+        if(filtering && direct.Count == 0 && !(rows?.Count > 0)) {
+            EmptyPairList("No matching pairs");
+            return false;
         }
-        if(plain == null || set == null) return changed;
-        if(PairHeader($"Auto-Pairs ({plain.Count(r => r.Status == 0)})###autopairs", false, ref changed)) {
-            if(plain.Count == 0) ImGui.TextDisabled("Nobody synced with you around who has auto-pair on.");
+
+        var changed = false;
+        if((!filtering || direct.Count > 0) && PairHeader("Direct Pairs", FontAwesomeIcon.UserFriends,
+            direct.Count(DirectOnline), direct.Count, ref sections.Direct, true, ref changed)) {
+            if(direct.Count == 0) EmptyPairList("No direct pairs");
+            else changed |= DirectPairsTable(direct);
+        }
+        if(rows == null) return changed;
+        var plain = rows.FindAll(r => !r.Set);
+        var set = rows.FindAll(r => r.Set);
+        if((!filtering || plain.Count > 0) && PairHeader("Auto-Pairs", FontAwesomeIcon.Link,
+            plain.Count(r => r.Status == 0), plain.Count, ref sections.Auto, false, ref changed)) {
+            if(plain.Count == 0) EmptyPairList("No nearby pairs");
             else changed |= DrawAutoTable("##autopairs", plain);
         }
-        if(set.Count > 0 && ImGui.CollapsingHeader($"Configured Auto-Pairs ({set.Count(r => r.Status == 0)}/{set.Count})###autoconfigured"))
-            changed |= DrawAutoTable("##autoconfigured", set);
+        if((!filtering || set.Count > 0) && PairHeader("Configured Auto-Pairs", FontAwesomeIcon.UserCog,
+            set.Count(r => r.Status == 0), set.Count, ref sections.Configured, null, ref changed)) {
+            if(set.Count == 0) EmptyPairList("No configured pairs");
+            else changed |= DrawAutoTable("##autoconfigured", set);
+        }
         return changed;
     }
 
     private bool DrawAutoTable(string id, List<(string Ident, string Name, nint Address, int Status, bool Set)> rows) {
         var changed = false;
+        var width = ImGui.GetContentRegionAvail().X;
+        var labelX = ImGui.GetCursorScreenPos().X + PairLabelInset;
         if(!BeginPairsTable(id, false)) return false;
         string? reset = null;
         foreach(var (ident, name, address, status, configured) in rows) {
             var paused = status == 1;
             ImGui.PushID(ident);
-            ImGui.TableNextRow();
-            ImGui.TableNextColumn();
-            // their name: click - they're your target
-            if(ImGui.Selectable(name, false, ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetFrameHeight())) && address != 0)
+            BeginPairRow(width);
+            if(PairName(name, labelX) && address != 0)
                 foreach(var obj in Objects) if(obj.Address == address) { Targets.Target = obj; break; }
             if(ImGui.IsItemHovered() && address != 0) PluginTip.Action("Target player");
             ImGui.TableNextColumn();
@@ -300,7 +317,7 @@ public sealed partial class Plugin {
             if(forget) reset = ident;
             changed |= PairSpeaker(ident, muted, name);
             ImGui.SameLine();
-            if(PairButton("pause", paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause)) {
+            if(PairPauseButton(paused)) {
                 SetAutoPaused(AutoPrefMake(ident, name), !paused);
                 changed = true;
             }

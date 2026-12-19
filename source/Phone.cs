@@ -1177,9 +1177,9 @@ public sealed partial class Plugin {
             if(ImGui.ColorButton("##phonecase", new Vector4(colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(swatch, swatch))) ImGui.OpenPopup("##phonecasepick");
             ImGui.PopStyleVar();
             if(ImGui.IsItemHovered()) PluginTip.Text("The case's colour");
-            if(ImGui.BeginPopup("##phonecasepick")) {
+            if(PluginTip.BeginPopup("##phonecasepick")) {
                 if(ImGui.ColorPicker3("##phonecasecolour", ref colour, ImGuiColorEditFlags.NoSidePreview | ImGuiColorEditFlags.NoSmallPreview)) phoneCaseDraft = colour;
-                ImGui.EndPopup();
+                PluginTip.EndPopup();
             }
             if(phoneCaseDraft is { } draft && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
                 phoneCaseDraft = null;

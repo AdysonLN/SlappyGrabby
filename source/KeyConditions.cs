@@ -77,7 +77,7 @@ public sealed partial class Plugin {
             ImGui.EndCombo();
         }
         if(ImGui.Button("Extra conditions")) ImGui.OpenPopup("##keyconditions");
-        if(ImGui.BeginPopup("##keyconditions")) {
+        if(PluginTip.BeginPopup("##keyconditions")) {
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Only work in hudlayout:");
             for(var i = 0; i < 4; i++) {
@@ -89,8 +89,8 @@ public sealed partial class Plugin {
             }
             changed |= ImGui.Checkbox("Never work while weapon is out", ref config.KeybindNoWeapon);
             changed |= ImGui.Checkbox("Override game keybinds", ref config.OverrideGameKeybinds);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(OverrideGameKeybindsTip);
-            ImGui.EndPopup();
+            if(ImGui.IsItemHovered()) PluginTip.Text(OverrideGameKeybindsTip);
+            PluginTip.EndPopup();
         }
         return changed;
     }

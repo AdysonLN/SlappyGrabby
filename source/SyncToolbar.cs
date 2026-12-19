@@ -7,6 +7,8 @@ using Dalamud.Interface;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
+    private const double ReenableDelay = 5;
+    private double syncReadyAt, autoPairReadyAt;
     private double syncCopiedUntil;
 
     private bool DrawSyncToolbar() {
@@ -20,23 +22,36 @@ public sealed partial class Plugin {
         var height = ImGui.GetFrameHeight() + ImGui.GetTextLineHeight() + style.ItemInnerSpacing.Y;
         var size = new Vector2(width, height);
 
-        if(SyncTile("Sync", FontAwesomeIcon.PowerOff, size, config.SyncEnabled)) {
+        var now = ImGui.GetTime();
+        var syncWait = config.SyncEnabled ? 0 : (int)Math.Ceiling(Math.Max(0, syncReadyAt - now));
+        ImGui.BeginDisabled(syncWait > 0);
+        if(SyncTile("Sync", FontAwesomeIcon.PowerOff, size, config.SyncEnabled, wait: syncWait) && syncWait == 0) {
             config.SyncEnabled = !config.SyncEnabled;
-            if(!config.SyncEnabled) StopSync();
+            if(!config.SyncEnabled) {
+                syncReadyAt = now + ReenableDelay;
+                StopSync();
+            }
             changed = true;
         }
-        if(ImGui.IsItemHovered())
-            PluginTip.Show("Sync", "Disconnecting keeps your pairs.", (config.SyncEnabled ? "Disconnect" : "Connect", "LMB"));
+        ImGui.EndDisabled();
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
+            if(syncWait > 0) PluginTip.Text($"Reconnect in {syncWait}s.");
+            else PluginTip.Show("Sync", "Disconnecting keeps your pairs.", (config.SyncEnabled ? "Disconnect" : "Connect", "LMB"));
+        }
 
         ImGui.SameLine();
-        ImGui.BeginDisabled(!config.SyncEnabled);
-        if(SyncTile("Auto-Pair", FontAwesomeIcon.Users, size, config.AutoPair, config.SyncEnabled)) {
+        var autoWait = config.AutoPair ? 0 : (int)Math.Ceiling(Math.Max(0, autoPairReadyAt - now));
+        var canToggleAuto = config.SyncEnabled && autoWait == 0;
+        ImGui.BeginDisabled(!canToggleAuto);
+        if(SyncTile("Auto-Pair", FontAwesomeIcon.Users, size, config.AutoPair, canToggleAuto, autoWait) && canToggleAuto) {
             config.AutoPair = !config.AutoPair;
+            if(!config.AutoPair) autoPairReadyAt = now + ReenableDelay;
             SayAutoOff();
             changed = true;
         }
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
             if(!config.SyncEnabled) PluginTip.Text("Enable Sync to use Auto-Pair.");
+            else if(autoWait > 0) PluginTip.Text($"Enable Auto-Pair in {autoWait}s.");
             else {
                 var detected = autoFound.Count > 0 ? string.Join(", ", autoFound.Distinct()) : "None detected";
                 PluginTip.Show("Auto-Pair", "Both players must enable Auto-Pair and share a supported sync plugin. Direct pairs are unchanged." +
@@ -59,28 +74,34 @@ public sealed partial class Plugin {
             PluginTip.Show("Pair Sounds", "Mutes all pairs for this character until you turn sound back on. Personal and group settings are kept.",
                 (audio.AllMuted ? "Restore pair sounds" : "Mute all pairs", "LMB"), ("Plugin sound settings", "RMB"));
         ImGui.EndDisabled();
-        if(ImGui.BeginPopup("##syncSoundOptions")) {
+        if(PluginTip.BeginPopup("##syncSoundOptions")) {
             ImGui.TextDisabled("Plugin sound settings");
             changed |= OptionsWindow.Sound(config);
-            ImGui.EndPopup();
+            PluginTip.EndPopup();
         }
 
         ImGui.SameLine();
-        if(SyncTile("Permissions", FontAwesomeIcon.UserShield, size, null)) optionsWindow.ShowConsent();
+        if(SyncTile("Permissions", FontAwesomeIcon.UserShield, size, null)) ImGui.OpenPopup("##syncPermissions");
         if(ImGui.IsItemHovered()) PluginTip.Action("Open default permissions and requests");
+        if(PluginTip.BeginPopup("##syncPermissions")) {
+            ImGui.BeginDisabled(!config.Enabled);
+            changed |= OptionsWindow.Consent(config);
+            ImGui.EndDisabled();
+            PluginTip.EndPopup();
+        }
         ImGui.Spacing();
         return changed;
     }
 
-    private static bool SyncTile(string label, FontAwesomeIcon icon, Vector2 size, bool? enabled, bool available = true) {
+    private static bool SyncTile(string label, FontAwesomeIcon icon, Vector2 size, bool? enabled, bool available = true, int wait = 0) {
         var style = ImGui.GetStyle();
         var at = ImGui.GetCursorScreenPos();
         var lit = available && enabled == true;
-        var background = lit ? 0.29f : 0.12f;
+        var background = lit ? new Vector4(0.13f, 0.32f, 0.49f, 0.94f) : new Vector4(0.12f, 0.12f, 0.12f, 0.92f);
         var rounding = 4 * UiScale;
-        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(background, background, background, 0.92f));
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, lit ? new Vector4(0.37f, 0.37f, 0.37f, 1f) : SettingsWindow.ChromeHover);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, SettingsWindow.ChromeActive);
+        ImGui.PushStyleColor(ImGuiCol.Button, background);
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, lit ? new Vector4(0.17f, 0.41f, 0.62f, 1f) : SettingsWindow.ChromeHover);
+        ImGui.PushStyleColor(ImGuiCol.ButtonActive, lit ? new Vector4(0.1f, 0.26f, 0.41f, 1f) : SettingsWindow.ChromeActive);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, rounding);
         var clicked = ImGui.Button("##sync" + label, size);
         ImGui.PopStyleVar();
@@ -88,11 +109,14 @@ public sealed partial class Plugin {
 
         var draw = ImGui.GetWindowDrawList();
         if(lit)
-            draw.AddRect(at, at + size, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.48f)), rounding, ImDrawFlags.None, 1.2f * UiScale);
+            draw.AddRect(at, at + size, ImGui.GetColorU32(SettingsWindow.Sky), rounding, ImDrawFlags.None, 1.2f * UiScale);
         var color = style.Colors[(int)(enabled == false ? ImGuiCol.TextDisabled : ImGuiCol.Text)];
         var center = at + new Vector2(size.X / 2, ImGui.GetFrameHeight() / 2);
-        SettingsWindow.IconText(draw, center, icon, color, 1f);
-        if(enabled == false) {
+        if(wait > 0) {
+            var countdown = $"{wait}s";
+            draw.AddText(center - ImGui.CalcTextSize(countdown) / 2, ImGui.GetColorU32(ImGuiCol.Text), countdown);
+        } else SettingsWindow.IconText(draw, center, icon, color, 1f);
+        if(enabled == false && wait == 0) {
             var slash = new Vector2(0.48f, 0.42f) * ImGui.GetTextLineHeight();
             draw.AddLine(center - slash, center + slash, ImGui.GetColorU32(ImGuiCol.WindowBg), 4 * UiScale);
             draw.AddLine(center - slash, center + slash, ImGui.GetColorU32(color), 1.6f * UiScale);
@@ -161,18 +185,22 @@ public sealed partial class Plugin {
         var style = ImGui.GetStyle();
         ImGui.SetNextItemWidth(clear ? -height - style.ItemSpacing.X : -1);
         CardFieldBegin();
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 5 * UiScale);
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(height, style.FramePadding.Y));
         var changed = ImGui.InputTextWithHint("##pairsearch", "Search pairs by name, note or code", ref pairSearch, 60);
-        ImGui.PopStyleVar();
+        ImGui.PopStyleVar(2);
         CardFieldEnd();
+        if(ImGui.IsItemActive())
+            ImGui.GetWindowDrawList().AddRect(at, ImGui.GetItemRectMax(), ImGui.GetColorU32(SettingsWindow.Sky), 5 * UiScale, ImDrawFlags.None, UiScale);
         SettingsWindow.IconText(ImGui.GetWindowDrawList(), at + new Vector2(height / 2), FontAwesomeIcon.Search,
             style.Colors[(int)ImGuiCol.TextDisabled], 0.8f);
         if(clear) {
             ImGui.SameLine();
-            if(IconButton("clearSearch", FontAwesomeIcon.Times, null, height)) {
+            if(PairButton("clearSearch", FontAwesomeIcon.Times, null, height)) {
                 pairSearch = string.Empty;
                 changed = true;
             }
+            if(ImGui.IsItemHovered()) PluginTip.Action("Clear search");
         }
         return changed;
     }

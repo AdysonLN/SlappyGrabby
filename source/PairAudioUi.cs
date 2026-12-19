@@ -11,24 +11,60 @@ public sealed partial class Plugin {
         PairButton(id, muted ? FontAwesomeIcon.VolumeMute : FontAwesomeIcon.VolumeUp,
             muted ? new Vector4(1f, 0.35f, 0.35f, 1f) : null);
 
-    private bool PairHeader(string label, bool direct, ref bool changed) {
-        var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
-        var flags = ImGuiTreeNodeFlags.AllowItemOverlap;
-        if(direct) flags |= ImGuiTreeNodeFlags.DefaultOpen;
-        var open = ImGui.CollapsingHeader(label, flags);
-        ImGui.SameLine();
-        ImGui.SetCursorPosX(right - PairButtonWidth());
-        var prefs = AudioPrefs;
-        var muted = direct ? prefs.DirectMuted : prefs.AutoMuted;
-        if(Speaker(direct ? "directSound" : "autoSound", muted)) {
-            if(direct) prefs.DirectMuted = !muted;
-            else prefs.AutoMuted = !muted;
-            RefreshPairAudio();
-            changed = true;
+    private sealed class PairSections {
+        public bool Direct = true, Auto, Configured;
+    }
+
+    private readonly PairSections pairSections = new();
+    private readonly PairSections searchSections = new();
+
+    private static float PairLabelInset => ImGui.GetFrameHeight() + 7 * UiScale;
+
+    private static void EmptyPairList(string text) {
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + PairLabelInset);
+        ImGui.TextDisabled(text);
+    }
+
+    private bool PairHeader(string label, FontAwesomeIcon icon, int online, int total, ref bool open, bool? direct, ref bool changed) {
+        var at = ImGui.GetCursorScreenPos();
+        var width = ImGui.GetContentRegionAvail().X;
+        var height = ImGui.GetFrameHeight() + 4 * UiScale;
+        var button = PairButtonWidth();
+        var size = new Vector2(width, height);
+        var draw = ImGui.GetWindowDrawList();
+        var over = ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(at, at + size);
+        var bg = over ? new Vector4(0.23f, 0.24f, 0.26f, 0.95f) : new Vector4(0.075f, 0.08f, 0.09f, 0.77f);
+        draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), 5 * UiScale);
+        var center = at + new Vector2(height / 2);
+        SettingsWindow.IconText(draw, center, icon, SettingsWindow.Sky, 0.9f);
+        var text = at + new Vector2(PairLabelInset, (height - ImGui.GetTextLineHeight()) / 2);
+        draw.AddText(text, ImGui.GetColorU32(ImGuiCol.Text), label);
+        text.X += ImGui.CalcTextSize(label).X + 10 * UiScale;
+        SettingsWindow.BigText(draw, text + new Vector2(0, ImGui.GetTextLineHeight() * 0.06f),
+            $"{online}/{total}", new Vector4(0.72f, 0.73f, 0.76f, 1f), 0.88f);
+
+        ImGui.PushID(label);
+        var body = width - (direct.HasValue ? 2 : 1) * button;
+        if(ImGui.InvisibleButton("##group", new Vector2(body, height))) open = !open;
+        if(direct is bool isDirect) {
+            var prefs = AudioPrefs;
+            var muted = isDirect ? prefs.DirectMuted : prefs.AutoMuted;
+            ImGui.SetCursorScreenPos(at + new Vector2(body, (height - ImGui.GetFrameHeight()) / 2));
+            if(Speaker(isDirect ? "directSound" : "autoSound", muted)) {
+                if(isDirect) prefs.DirectMuted = !muted;
+                else prefs.AutoMuted = !muted;
+                RefreshPairAudio();
+                changed = true;
+            }
+            if(ImGui.IsItemHovered())
+                PluginTip.Show(isDirect ? "Direct pairs" : "Unconfigured auto-pairs", "Personal sound settings take priority.",
+                    (muted ? "Unmute group" : "Mute group", "LMB"));
         }
-        if(ImGui.IsItemHovered())
-            PluginTip.Show(direct ? "Direct pairs" : "Unconfigured auto-pairs", "Personal sound settings take priority.",
-                (muted ? "Unmute group" : "Mute group", "LMB"));
+        ImGui.SetCursorScreenPos(at + new Vector2(width - button, 0));
+        if(ImGui.InvisibleButton("##fold", new Vector2(button, height))) open = !open;
+        SettingsWindow.IconText(draw, at + new Vector2(width - button / 2, height / 2),
+            open ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight, over ? SettingsWindow.White : SettingsWindow.Muted, 0.75f);
+        ImGui.PopID();
         return open;
     }
 
@@ -36,6 +72,11 @@ public sealed partial class Plugin {
     private static float PairStatusWidth() => 3 * ImGui.GetFrameHeight();
 
     private static void PairStatus(bool paused, bool online) {
+        var at = ImGui.GetCursorScreenPos();
+        var height = ImGui.GetFrameHeight();
+        var x = at.X + PairStatusWidth() + ImGui.GetStyle().CellPadding.X * 0.5f;
+        ImGui.GetWindowDrawList().AddLine(new Vector2(x, at.Y + height * 0.15f), new Vector2(x, at.Y + height * 0.85f),
+            ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.2f)), UiScale);
         ImGui.AlignTextToFramePadding();
         var icon = paused ? FontAwesomeIcon.Pause : FontAwesomeIcon.User;
         var color = paused ? SettingsWindow.Amber : online ? SettingsWindow.Good : new Vector4(0.58f, 0.58f, 0.58f, 1f);
