@@ -465,9 +465,9 @@ public sealed partial class Plugin {
         // (a player on your leash: slow-walking too, like holding a hand - only minions / NPCs on it: you can run)
         var leashing = false;
         foreach(var line in leashLines) if(!FreeFor(line) && ObjectAlive(line.Actor) && IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
-        // (a player held by the tail too, who'd be pulled along by it - a pair: once agreed: they come along walking
-        // backwards - a walk they can keep up with)
-        if(config.LeadByHand && config.LeadByTail && Objects.LocalPlayer is { } tailHolder)
+        // (a player you drag by the tail too (TailDrag.cs) - a pair: once agreed: they come along walking backwards - a walk
+        // they can keep up with)
+        if(config.LeadByHand && Objects.LocalPlayer is { } tailHolder)
             foreach(var h in hands)
                 if(TailLeadHold(h, tailHolder.Address) && IsPlayer(h!.Actor) && (!IsPair(h.Actor) || WalkAgreedWith(h.Actor))) leashing = true;
         // (carrying someone: slow-walking too - and on standard movement, like the one being led; Carry.cs)
@@ -498,8 +498,9 @@ public sealed partial class Plugin {
             var holdsMine = false;
             foreach(var h in remote.Hands)
                 if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor == self.Address) holdsMine = true;
-            // (by the tail - in their hand now, not out of reach: pulled along by it, walking backwards - sent as face to face)
-            if(HoldsMyTail(remote, self.Address)) holdsMine = true;
+            // (dragged by the tail - in their hand now, not out of reach: walking backwards - sent as face to face; a plain hold
+            // on it walks nobody)
+            if(DragsMyTail(remote, self.Address)) holdsMine = true;
             // (hands joined - or were a moment ago: a hand swap / re-grip on either side takes a moment, and the walk
             // carries on through it rather than stopping and dropping their copy back to where they really are)
             // (or they're calling you over with their hold hands key - whitelisted only)
@@ -554,7 +555,7 @@ public sealed partial class Plugin {
                 turnOffset ??= WrapPi(self.Rotation - leadFacing);
                 walkFacing = WrapPi(leadFacing + turnOffset.Value);
             } else turnOffset = null;
-            // (by the tail, not pulled just now (sent as face to face only while pulled): you stand as you are - not turned
+            // (dragged by the tail, not pulled just now (sent as face to face only while pulled): you stand as you are - not turned
             // to their facing, nor round with them as they turn on the spot; let go of, still as you are)
             var tailStanding = !lead.FaceToFace && TailLead(remote) < 0;
             // (and right where they have you - not stepped on ahead by how they move: walking up to you, or round you, moves
@@ -1046,7 +1047,7 @@ public sealed partial class Plugin {
                 else LeadWhy(who, "not a synced pair - not told where to walk");
                 continue;
             }
-            // (pulled by the tail: they face away from you - told as face to face, which turns them round from your way;
+            // (dragged by the tail: they face away from you - told as face to face, which turns them round from your way;
             // standing, not - they stay facing as they are)
             Tell(who, l.At, l.FaceToFace || (l.ByTail && l.TailPulled), true);
         }

@@ -98,7 +98,7 @@ public sealed partial class Plugin {
         public Vector3 Local;               // (debug: how they move against their facing)
         public bool NoRun;
         public bool LeashPulled;
-        public bool ByTail;                 // held by the tail: pulled along behind you by it, walking backwards
+        public bool ByTail;                 // dragged by the tail (TailDrag.cs): along behind you by it, walking backwards
         public float TailKeep;              // (...this far from you - as far as they were, closer if the hand's grip needs it)
         public float TailStart;             // (...as far as they were when it started: eased back out to, the grip well in reach)
         public bool TailPulled;             // (...being pulled along now - kept on till you stop, like the leash's)
@@ -139,7 +139,7 @@ public sealed partial class Plugin {
     private const ushort Idle = 3;                                               // normal/idle
     private const ushort RunForward = 22, RunLeft = 23, RunRight = 24;          // normal/run, run_l, run_r
     private const ushort WalkForward = 13, WalkBack = 16, WalkLeft = 14, WalkRight = 15;
-    // held by the tail: how far from you they're kept (m - as far as they stood, within these), how close nothing pushes
+    // dragged by the tail: how far from you they're kept (m - as far as they stood, within these), how close nothing pushes
     // them off you, how far round from straight behind you (to the side of the hand with the tail), and how much of the
     // hand's let-go reach is left spare (the arm's length: Hands.cs lets go past 1 + LetGoPast of it, takes hold again
     // inside 0.13 less); eased back out (m/s) only once the grip's this much further inside that (m)
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
     // (a hand on a tail behind you: still held only this far over to your other side - model m - not reaching across your back)
     // (measured to their hips; let go for that, taken again only this much further on the hand's side: no flickering at the edge)
     private const float TailAcrossYou = 0.06f, TailAcrossBack = 0.04f;
-    // (the ones you're pulling along by the tail now - for the hands' posing (Hands.cs): a new set each frame, never changed)
+    // (the ones you're dragging by the tail now - for the hands' posing (Hands.cs): a new set each frame, never changed)
     private volatile HashSet<nint> tailLedNow = new();
     private readonly Dictionary<nint, LedOne> led = new();
     private Vector3 lastSelfAt;
@@ -204,13 +204,12 @@ public sealed partial class Plugin {
         foreach(var h in hands)
             if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self.Address) holding.Add(h.Actor);
         foreach(var p in parkedHands) if(p != null && p.Actor != self.Address) holding.Add(p.Actor);   // (a hand put aside for a grab: still walking together)
-        // (holding someone's tail: pulled along by it once you walk off - not started on someone whose tail isn't drawn, a
-        // hold left from before)
-        // (out of reach for now: not - nobody's snapped back to you by a hand that isn't on them; each other's tails: nobody
-        // pulls the other)
-        if(config.LeadByTail)
-            foreach(var h in hands)
-                if(TailLeadHold(h, self.Address) && !(RemoteFor(h!.Actor) is { } tailPair && HoldsMyTail(tailPair, self.Address))) holding.Add(h.Actor);
+        // (dragging someone by the tail - TailDrag.cs, never a plain hold on it: along behind you once you walk off - not
+        // started on someone whose tail isn't drawn)
+        // (out of reach for now: not - nobody's snapped back to you by a hand that isn't on them; each dragging the other:
+        // nobody's dragged)
+        foreach(var h in hands)
+            if(TailLeadHold(h, self.Address) && !(RemoteFor(h!.Actor) is { } tailPair && DragsMyTail(tailPair, self.Address))) holding.Add(h.Actor);
         // (free mode: nobody on a leash is led - they go their own way, as you do)
         foreach(var line in leashLines) if(!FreeFor(line) && !IsCompanion(line.Actor)) holding.Add(LedKey(line.Actor));   // (a minion on the leash goes its own way)
         // (the pair you carry: at your feet, wherever you go - Carry.cs)
@@ -252,10 +251,10 @@ public sealed partial class Plugin {
             if(!bothHeld) bothFaceNow.Remove(who);
             // (the further ways - by the neck, round the neck, on the shoulders - HoldPoses.cs: in place at once)
             var exactKind = !onLeash && !carriedNow && HoldKindFor(self.Address, who, bothHeld) is var ek && ek >= 0 && HoldKinds[ek].Exact ? ek : -1;
-            // (held by the tail - and nothing else of theirs: no hand held either way (that's walking hand in hand), not your
-            // tail in their hand too, not on your leash, carried, or in a hold pose)
-            var tailHold = config.LeadByTail && !onLeash && !carriedNow && exactKind < 0 && !IHoldHandOf(who) &&
-                !(RemoteFor(who) is { } tailRemote && (HoldsMyHandOnly(tailRemote, self.Address) || HoldsMyTail(tailRemote, self.Address))) ? MyTailHoldOn(who) : null;
+            // (dragged by the tail - and nothing else of theirs: no hand held either way (that's walking hand in hand), not
+            // dragging you too, not on your leash, carried, or in a hold pose)
+            var tailHold = !onLeash && !carriedNow && exactKind < 0 && !IHoldHandOf(who) &&
+                !(RemoteFor(who) is { } tailRemote && (HoldsMyHandOnly(tailRemote, self.Address) || DragsMyTail(tailRemote, self.Address))) ? MyTailDragOn(who) : null;
             var byTail = tailHold != null;
             var faceToFace = !onLeash && (carriedNow || (bothHeld && (exactKind >= 0 || moving || bothFaceNow.Contains(who) || (led.TryGetValue(who, out var already) && already.FaceToFace))));
             // an arm round each other (/slappy cpose - HoldPoses.cs): right at your side, standing too - no trailing, no
@@ -324,7 +323,7 @@ public sealed partial class Plugin {
             if(carriedNow) l.BaseApart = 0.75f;
             if(!byTail) { l.ByTail = false; l.TailPulled = false; }
             if(tailHold != null) {
-                // held by the tail: they stay where they are - walking toward them, or round them, moves nobody; only once
+                // dragged by the tail: they stay where they are - walking toward them, or round them, moves nobody; only once
                 // you're further off than the hold keeps them are they dragged along after you by it - round behind you, on
                 // the side of the hand with their tail, their back (and tail) to you, walking backwards
                 var tailFrom = l.At;

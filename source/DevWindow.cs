@@ -481,8 +481,6 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Holding someone's hand and moving off: on your screen they come along beside you.");
             if(config.LeadByHand) {
                 ImGui.Indent();
-                changed |= ImGui.Checkbox("Pull along by the tail", ref config.LeadByTail);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Holding someone's tail and walking off: they're pulled along behind you by it,\nwalking backwards, their tail to you. Standing, they stay where they are.");
                 changed |= ImGui.Checkbox("Keep NPCs with you out of range", ref config.KeepNpcsInView);
                 if(config.KeepNpcsInView) changed |= ImGui.Checkbox("...and through teleports", ref config.NpcsThroughTeleports);
                 changed |= ImGui.Checkbox("Test: players who aren't synced count as pairs (your screen only)", ref config.LeadStrangersTest);

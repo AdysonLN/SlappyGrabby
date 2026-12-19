@@ -119,7 +119,7 @@ public sealed partial class Plugin {
             ImGui.TextColored(T.Muted, "Leave these off unless you want every pair to be able to do it.");
             changed |= Row("Hand hold", ref config.DefHandsOk, ref config.AutoDenyHands, "Others take your hand and you follow them");
             changed |= Row("Leash", ref config.DefLeashOk, ref config.AutoDenyLeash, "Like hand holding - on a leash");
-            changed |= Row("Carry", ref config.DefCarryOk, ref config.AutoDenyCarry, "Others pick you up and carry you along");
+            changed |= Row("Carry", ref config.DefCarryOk, ref config.AutoDenyCarry, "Others pick you up and carry you along - or drag you along by your tail");
             Heading("Kiss and touch", T.Teal);
             changed |= Row("Kiss", ref config.DefKissOk, ref config.AutoDenyKiss, "Others can kiss you");
             var noDeny = false;

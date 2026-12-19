@@ -22,6 +22,11 @@ public sealed partial class Plugin {
         var ended = new List<string>();
         // (the real one behind a copy of them)
         nint Real(nint actor) => CloneOf(actor) is { Original: not 0 } c ? c.Original : actor;
+        // (dragging someone by the tail: over too - TailDrag.cs)
+        if(tailDrag is { } dragging && (selfMounted || Mounted(Real(dragging.Real)))) {
+            ended.Add(dragging.Name);
+            TailDragStop(string.Empty);
+        }
 
         foreach(var h in hands) {
             if(h is not { Releasing: false } || h.Actor == self || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand) continue;

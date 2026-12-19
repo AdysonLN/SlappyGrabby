@@ -157,6 +157,7 @@ public sealed partial class Plugin {
         DpsStopAll();
         CancelLineUp(false);
         CarryStopAll();
+        TailDragStop(string.Empty);   // (dragging someone by the tail: over - TailDrag.cs)
         foreach(var h in hands) if(h != null) h.Releasing = true;
         parkedHands[0] = parkedHands[1] = null;
         handLock = false;

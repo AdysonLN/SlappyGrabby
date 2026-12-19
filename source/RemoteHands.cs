@@ -37,6 +37,7 @@ public sealed partial class Plugin {
         public bool Leash;
         public int SlapId;          // (a slap by hand - which one; 0: a hold)
         public bool SlapGroup;
+        public bool TailDrag;       // (dragging them by the tail - "td": not a plain hold - TailDrag.cs)
         public string HairLock = string.Empty;   // (a lock of hair: which - its tip bone, "hb" - and where they have the held spot of it, "hd")
         public Vector3? HairSpot;
     }
@@ -262,6 +263,8 @@ public sealed partial class Plugin {
                 if(hold.SlapId != 0) text.Append(",\"sl\":").Append(hold.SlapId).Append(hold.SlapGroup ? ",\"sg\":1" : string.Empty);   // (a slap by hand)
                 if(hold.HasChain) text.Append(",\"g\":").Append(F(MathF.Round(hold.GripT * 50) / 50));
                 if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Hair) text.Append(HairHoldState(hold));
+                // (dragging them by the tail - TailDrag.cs: said so, and where along it; an older client takes it as a plain hold)
+                if(hold.TailDrag && !hold.HasChain) text.Append(",\"td\":1,\"g\":").Append(F(MathF.Round(hold.GripT * 50) / 50));
                 if(hold.GripFrom != 0) text.Append(",\"gf\":").Append(hold.GripFrom);
                 if(hold.Stroking) {
                     text.Append(",\"st\":1,\"gl\":").Append(F(Math.Clamp(config.PenisGripTilt, 0f, 60f)));
@@ -428,6 +431,7 @@ public sealed partial class Plugin {
             w.Elbow = Math.Clamp(Num(h, "e", 0), -150f, 150f);
             w.SlapId = Int(h, "sl", 0);
             w.SlapGroup = Int(h, "sg", 0) == 1;
+            w.TailDrag = Int(h, "td", 0) == 1 && ZoneDef.All[zone].Kind == ZoneKind.Tail;
             // (every number from a pair: finite and in range, or not taken - nothing they send can put a bone anywhere wild)
             if(h.TryGetProperty("c", out var c) && Vec(c, 0, 3) is { } clicked && clicked.Length() < 5) w.Clicked = clicked;
             if(Str(h, "hb") is { Length: > 0 and <= 64 } hairLock) w.HairLock = hairLock;
@@ -594,6 +598,7 @@ public sealed partial class Plugin {
         leashOnce.Remove(uid);
         leashOnAt.Remove(uid);
         carryOnce.Remove(uid);
+        tailDragOnce.Remove(uid);
         kissOnce.Remove(uid);
         dpsOnce.Remove(uid);
         undressOnce.Remove(uid);
@@ -733,6 +738,7 @@ public sealed partial class Plugin {
                 } else if(!float.IsNaN(w.Grip) && MathF.Abs(w.Grip - hold.GripT) > 0.001f) {
                     hold.GripGoal = Math.Clamp(w.Grip, GripMin, GripMax);   // glides there (see RefreshHands)
                 }
+                hold.TailDrag = w.TailDrag;
                 hold.Wheel = w.Wheel;
                 hold.ElbowTwist = w.Elbow;
                 hold.GripFrom = w.GripFrom;
