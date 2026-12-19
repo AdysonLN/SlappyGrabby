@@ -39,11 +39,11 @@ public sealed partial class Plugin {
                     if(run.Gear[i] is not { On: true } gear) continue;
                     if(gear.Own) { ShakeOwnItem(run.Receiver, run.OwnBones[i], run.Felt[i]); continue; }
                     switch(i) {
-                        case RemoteVibe: PlaceVibrator(run.Receiver, gear, run.Felt[i]); break;
-                        case RemotePlug: PlacePlugToy(run.Receiver, gear, run.Felt[i]); break;
+                        // (a real DPS in that spot: it has it - the toy's out of the way, the opening the shaft's)
+                        case RemoteVibe when !SpotTaken(run.Receiver, Math.Clamp(gear.Spot, 0, 1)): PlaceVibrator(run.Receiver, gear, run.Felt[i]); break;
+                        case RemotePlug when !SpotTaken(run.Receiver, 1): PlacePlugToy(run.Receiver, gear, run.Felt[i]); break;
                         case RemoteRing: PlaceRingToy(run.Receiver, gear, run.Felt[i]); break;
-                        case RemoteClamps: PlaceClampsToy(run.Receiver, gear, run.Felt[i]); break;
-                    }
+                    }   // (the clamps: after the jiggle - ApplyRemoteClamps)
                 }
                 ToyReact(run, now);
             }
@@ -53,6 +53,26 @@ public sealed partial class Plugin {
         }
         if(toyShakes.Count > 0) foreach(var who in new List<nint>(toyShakes.Keys)) if(!Array.Exists(runs, r => r.Receiver == who)) toyShakes.Remove(who);
         if(ownToyWritten.Count > 1024) ownToyWritten.Clear();
+    }
+
+    /// <summary>(The bone update, after the jiggle) the nipple clamps - on the nipples where the jiggle's left them.</summary>
+    private void ApplyRemoteClamps() {
+        var runs = toyRuns;
+        if(!config.Enabled || remoteToyBroken || runs.Length == 0) return;
+        try {
+            foreach(var run in runs)
+                if(run.Gear[RemoteClamps] is { On: true, Own: false } gear && ObjectAlive(run.Receiver) && !DrawnLalafell(run.Receiver))
+                    PlaceClampsToy(run.Receiver, gear, run.Felt[RemoteClamps]);
+        } catch(Exception ex) {
+            remoteToyBroken = true;
+            Log.Error(ex, "Slappy & Grabby toy remote (clamps) failed - switched off till the plugin's reloaded.");
+        }
+    }
+
+    /// <summary>A real DPS in this one's pussy (0) or butthole (1) now - a pair's shaft, or your test toy in yours.</summary>
+    private bool SpotTaken(nint actor, int which) {
+        foreach(var a in dpsNow) if(a.Which == which && (a.On == actor || DrawnAs(a.On) == actor)) return true;
+        return dpsPropShown == which && SelfActor() is { } me && me.Address == actor;
     }
 
     /// <summary>A buzz: a little way off where it sits, a different way each frame.</summary>
