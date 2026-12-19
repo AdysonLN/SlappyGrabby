@@ -146,7 +146,8 @@ public sealed partial class Plugin {
     private const float TailKeepLeast = 0.45f, TailKeepMost = 0.85f, TailKeepOff = 0.4f, TailSpotAngle = 0.5f, TailReachSpare = 0.25f;
     private const float TailGrowRoom = 0.08f, TailGrowSpeed = 0.15f;
     // (a hand on a tail behind you: still held only this far over to your other side - model m - not reaching across your back)
-    private const float TailAcrossYou = 0.06f;
+    // (measured to their hips; let go for that, taken again only this much further on the hand's side: no flickering at the edge)
+    private const float TailAcrossYou = 0.06f, TailAcrossBack = 0.04f;
     // (the ones you're pulling along by the tail now - for the hands' posing (Hands.cs): a new set each frame, never changed)
     private volatile HashSet<nint> tailLedNow = new();
     private readonly Dictionary<nint, LedOne> led = new();
