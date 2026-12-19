@@ -780,6 +780,10 @@ public sealed partial class Plugin {
     private void RefreshHold(HandHold? hold) {
         {
             if(hold == null || hold.Releasing || hold.World) return;
+            // (an ear / the tail / a lock of hair: its bones are ours while a hand has it - BendLooseChain holds it still and
+            // pulls it to the hand. Only a mouse press made that before: a hand on it from anything else - /slappy tail, a
+            // pair's - left it playing its own sway, and the hand chased it)
+            if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair && ObjectAlive(hold.Actor)) SpringFor(BodyFor(hold.Actor), hold.Zone);
             // (the test toy in your hands: its shaft as placed)
             if(PropShaftOf(hold.Actor) is { } toy) {
                 PropGrip(hold, toy);
