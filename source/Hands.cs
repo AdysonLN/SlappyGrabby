@@ -3339,6 +3339,13 @@ public sealed partial class Plugin {
                         var to = palmTarget - from;
                         var flat = new Vector2(to.X, to.Z);
                         if(flat.LengthSquared() > 1e-6f) turnedAway = MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(flat), ahead), -1, 1)) * 180 / MathF.PI;
+                        // (someone's tail: behind you is where it's held, turned round to pull them along by it - LeadWalk.cs
+                        // keeps them close enough for the distance. Only on that hand's own side of you (or about the middle),
+                        // never across your back - or while you're pulling them by it)
+                        if(def.Kind == ZoneKind.Tail) {
+                            var lateral = Vector2.Dot(flat, new Vector2(ahead.Y, -ahead.X));   // (+: your left)
+                            if((side == 0 ? lateral > -TailAcrossYou : lateral < TailAcrossYou) || (local && tailLedNow.Contains(hold.Actor))) turnedAway = 0;
+                        }
                     }
                     if(def.Kind == ZoneKind.Hand && hold.MeetOnBody) turnedAway = 0;
                     // (crouched or knelt to it - KissLegs.cs: the body's been turned and bowed to the spot, its chest faces the floor;

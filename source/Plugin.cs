@@ -115,6 +115,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool NpcsThroughTeleports = true;    // a led NPC's copy comes along through teleports / zone changes
     public bool KeepNpcsInView = true;          // a led NPC: a copy on your screen walks with you (never drops out of range)
     public bool LeadByHand = true;              // holding someone's hand and slow-walking: they walk along (on your screen)
+    public bool LeadByTail = true;              // holding someone's tail and walking off: they're pulled along behind you by it, walking backwards
     public bool ClickMoveTest = false;          // test: Shift + left-click the ground to walk there
     public bool VanillaFollow = false;          // led by the hand / on a leash: your game's own /follow does the walking (not the plugin's)
     public bool WalkWithPair = true;            // a pair leading you by the hand: your character walks with them (the game's movement input - instead of /follow)
@@ -213,7 +214,6 @@ public sealed class Settings : IPluginConfiguration {
     public float LeashReelSize = 1f;            // a retractable leash: how big its reel and handle are
     public float LeashPlugBack = 0.07f, LeashPlugDown = 0.04f, LeashPlugTilt = 0.4f;   // the plug: where it sits (from the hip joints), how it's tipped up
     public float LeashNippleOut = 0.02f, LeashNippleDown;   // the nipple clamps: out from the breast's tip, down
-    public float LeashTailAlong = 0.6f;         // a tail leash: clipped this far along the tail (0 its base, 1 its tip)
     public float LeashRingAlong = 0.12f, LeashRingSize = 1f;   // the penis ring: how far along the shaft (0 base, 1 tip), how big
     public float LeashCrotchOut = 0.03f, LeashCrotchDown = 0f;  // a leash clipped to the crotch (chastity): out in front of it, down
     public float LeashNippleSkinOut = 0.006f;

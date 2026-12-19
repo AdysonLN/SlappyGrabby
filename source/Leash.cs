@@ -167,11 +167,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The types the one clipped on bends down to the hand for: the throat's - and the nipple chain (not the
-    /// plug, not handcuffs, not the tail).</summary>
-    private static bool BendsFor(string type) => type is not ("plug" or "cuffs" or "cockring" or "tail");
+    /// plug, not handcuffs).</summary>
+    private static bool BendsFor(string type) => type is not ("plug" or "cuffs" or "cockring");
 
     /// <summary>The leashes that go on the throat (or, clicked on there, the crotch).</summary>
-    private static bool ThroatType(string type) => type is not ("plug" or "cuffs" or "cockring" or "nipple" or "tail");
+    private static bool ThroatType(string type) => type is not ("plug" or "cuffs" or "cockring" or "nipple");
 
     /// <summary>(Bone update) a leash just clipped on with no reach seen: down to the hand and up again.</summary>
     private void BendOnce(nint leashed, nint holder, int side) {
@@ -635,7 +635,6 @@ public sealed partial class Plugin {
             }
             return;
         }
-        if(NoTailToLeash(who, TypePart(leashCarrySkin))) return;
         leashReachTo = who;
         leashReachT = 0;
         leashReachClipped = false;
@@ -656,15 +655,6 @@ public sealed partial class Plugin {
 
     private DateTime leashTooFarSaid;
 
-    /// <summary>A tail leash for someone with no tail drawn (a mod hides it, or their race has none): said so. True:
-    /// it's not clipped on.</summary>
-    private bool NoTailToLeash(nint who, string type) {
-        if(type != "tail" || HasTailMesh(who)) return false;
-        Say(TailKnown(who) ? $"[Slappy & Grabby] {NameOf(who)} has no tail to leash."
-            : $"[Slappy & Grabby] {NameOf(who)}'s tail isn't known yet - try again in a moment.");
-        return true;
-    }
-
     /// <summary>How far apart you and they are, on the ground (m).</summary>
     private static unsafe float LeashApart(Vector3 from, nint who) => Horizontal((Vector3)((GameObjectStruct*)who)->Position - from).Length();
 
@@ -678,8 +668,8 @@ public sealed partial class Plugin {
             if(Objects.LocalPlayer is { } reacher) {
                 if(LeashApart(reacher.Position, leashReachTo) > config.LeashReach + 0.6f) { UnturnLeashed(); leashReachTo = 0; return; }
                 // they turn to face you as you reach for their throat (clipped on from the side, or behind) - and you to them;
-                // handcuffs: they turn their back to you, hands behind it for you; a tail leash: their tail to you
-                TurnToFaceYou(leashReachTo, reacher.Position, dt, TypePart(leashCarrySkin) is "cuffs" or "tail");
+                // handcuffs: they turn their back to you, hands behind it for you
+                TurnToFaceYou(leashReachTo, reacher.Position, dt, TypePart(leashCarrySkin) == "cuffs");
                 TurnYouToward(leashReachTo, dt);
             }
             leashReachT += dt / LeashReachTime;
@@ -944,7 +934,6 @@ public sealed partial class Plugin {
         // (other players: your pairs only - the dev test aside; and not one who just said no)
         if(IsPlayer(who) && !IsPair(who) && !StrangersTest) { Say("[Slappy & Grabby] leashes only go on your synced pairs."); return; }
         if(RemoteFor(who) is { LeashDeniesMe: true }) { Say($"[Slappy & Grabby] {NameOf(who)} said no just now - give it a moment."); return; }
-        if(!balloon && !(leashCarry && leashCarryBalloon) && NoTailToLeash(who, TypePart(skin ?? (leashCarry ? leashCarrySkin : PickedLook())))) return;
         int left = 0, right = 0;
         foreach(var line in leashLines) if(line.Side == 0) left++; else right++;
         if(side < 0 || (side == 0 ? left : right) >= LeashesPerHand) side = right <= left ? 1 : 0;
@@ -985,9 +974,8 @@ public sealed partial class Plugin {
         if(!modifier) return false;
         var mouse = Dalamud.Bindings.ImGui.ImGui.GetMousePos();
         nint best = 0;
-        var bestDistance = 110f * UiScale;   // (round the throat - a tail leash: the tail - nothing drawn)
+        var bestDistance = 110f * UiScale;   // (round the throat - nothing drawn)
         var bestStart = bestDistance;
-        var tailType = TypePart(leashCarrySkin) == "tail";
         foreach(var obj in Objects) {
             // (event NPCs are the game's own client-side objects - their indices are past 200, so no index limit here)
             if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || LeashLineOf(obj.Address) != null) continue;
@@ -995,10 +983,8 @@ public sealed partial class Plugin {
             if(Vector3.Distance(obj.Position, self.Position) > LeashClickRange || !Allowed(obj) || !Leashable(obj)) continue;   // (players: pairs only - LeashConsent.cs)
             if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach) continue;   // (only someone close enough to reach)
             // anywhere on them: over their body (its bones, as thick as the body / the limbs are) - or round the throat
-            // (a tail leash: round its spot on the tail)
             var distance = BodyUnderMouse(obj.Address, mouse) * bestStart;
-            Vector3 throat;
-            if((tailType ? TailPoint(obj.Address, out throat, out _) : CollarPoint(obj.Address, out throat, out _)) && GameGui.WorldToScreen(throat, out var onScreen))
+            if(CollarPoint(obj.Address, out var throat, out _) && GameGui.WorldToScreen(throat, out var onScreen))
                 distance = MathF.Min(distance, Vector2.Distance(onScreen, mouse));
             if(distance < bestDistance) { bestDistance = distance; best = obj.Address; }
         }
@@ -1444,11 +1430,6 @@ public sealed partial class Plugin {
             endAt[1] = right; endTurn[1] = Cuff(rightAlong);
             collar = endAt[2] = (left + right) / 2;
             collarFacing = endFacing[2] = SafeNormal(Vector3.Cross(across, Vector3.UnitY), Vector3.UnitZ);
-        } else if(type == "tail") {
-            // (on the tail - no tail here to see (a pair's, hidden on your screen): the throat, so the leash still shows)
-            if(!TailPoint(leashed, out collar, out collarFacing) && !CollarPoint(leashed, out collar, out collarFacing, rope, grip)) return;
-            endAt[0] = collar;
-            endFacing[0] = collarFacing;
         } else {
             // (clipped to the crotch - the chastity cage: there; else the throat)
             var leashedLine = LeashLineFor(holder, leashed);
@@ -1782,9 +1763,6 @@ public sealed partial class Plugin {
                 if(!WristPoint(actor, 0, out var lw, out _) || !WristPoint(actor, 1, out var rw, out _)) break;
                 point = (lw + rw) / 2;
                 return true;
-            case "tail":
-                if(!TailPoint(actor, out point, out _)) break;
-                return true;
         }
         return CollarPoint(actor, out point, out _);
     }
@@ -1893,20 +1871,6 @@ public sealed partial class Plugin {
         point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
         outWay = Vector3.Normalize(Vector3.Transform(way, rootTurn));
         return float.IsFinite(point.X);
-    }
-
-    /// <summary>The tail leash's spot (world): that far along the tail from its base (the setting), and the way out
-    /// from it there - up off it. None: no tail bones, or no tail drawn (a mod hides it, a race without one).</summary>
-    private bool TailPoint(nint actor, out Vector3 point, out Vector3 facing) {
-        point = facing = default;
-        if(TailZone < 0 || !HasTailMesh(actor) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        var line = new List<Vector3>();
-        if(!LooseLine(actor, ZoneDef.All[TailZone], line) || !AlongLine(line, Math.Clamp(config.LeashTailAlong, 0f, 1f), out var at, out var along, out _)) return false;
-        // (up, square to the tail there - a tail standing straight up: off its back)
-        var up = SafeNormal(Vector3.UnitY - along * Vector3.Dot(Vector3.UnitY, along), -Vector3.UnitZ);
-        point = rootAt + Vector3.Transform(at * rootScale, rootTurn);
-        facing = Vector3.Normalize(Vector3.Transform(up, rootTurn));
-        return float.IsFinite(point.X + point.Y + point.Z);
     }
 
     /// <summary>A wrist (world: 0 left, 1 right) and the way along the forearm to it.</summary>
