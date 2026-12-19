@@ -656,6 +656,19 @@ public sealed partial class Plugin {
         hairPicked.TryRemove(actor, out _);
     }
 
+    private static readonly int TailZone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Tail);
+
+    /// <summary>A hand on their tail (yours, a pair's, GPose's - out of reach for now too).</summary>
+    private bool HandOnTail(nint actor) {
+        bool On(HandHold? h) => h != null && !h.Releasing && h.Actor == actor && h.Zone == TailZone;
+        foreach(var h in hands) if(On(h)) return true;
+        foreach(var remote in remotes.Values) foreach(var h in remote.Hands) if(On(h)) return true;
+        try {
+            foreach(var set in gposeHands.Values) foreach(var h in set) if(On(h)) return true;
+        } catch(InvalidOperationException) { }   // (changed under us this frame)
+        return false;
+    }
+
     /// <summary>A pair's hand on this part.</summary>
     private HandHold? PairHandOn(nint actor, int zone) {
         foreach(var remote in remotes.Values)

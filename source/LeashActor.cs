@@ -57,6 +57,7 @@ public sealed partial class Plugin {
         ("plug", "Plug"),
         ("cuffs", "Handcuffs"),
         ("cockring", "Penis ring"),
+        ("tail", "Tail leash"),   // (the chain's own model, clipped on the tail - see ModelTypeOf)
     };
 
     internal static string LeashTypeName(string key) {
@@ -117,6 +118,9 @@ public sealed partial class Plugin {
         return LeashTypeChain;
     }
 
+    /// <summary>The type whose model a type is drawn with (the tail leash: the plain chain's).</summary>
+    private static string ModelTypeOf(string type) => type == "tail" ? LeashTypeChain : type;
+
     /// <summary>The look picked now: the type and skin picked last, with the handle colour picked (if any).</summary>
     private string PickedLook() => KnownSkin(LookKey(KnownType(config.LeashType), SkinPart(KnownSkin(config.LeashSkin)), config.LeashHandleColor));
 
@@ -124,7 +128,7 @@ public sealed partial class Plugin {
     private Dictionary<string, string> PathsFor(string key) {
         var paths = new Dictionary<string, string>(leashPaths);
         if(SkinPart(key) != LeashSkinClassic) paths[LeashMaterialPath] = WriteSkinMaterial(key);
-        var type = TypePart(key);
+        var type = ModelTypeOf(TypePart(key));
         if(type != LeashTypeChain) {
             var resource = $"m8146b0001_{type}.mdl";
             var file = Path.Combine(Interface.GetPluginConfigDirectory(), "leash", resource);
@@ -376,7 +380,8 @@ public sealed partial class Plugin {
             // the slot of one taken away just before, and was drawn with its files. Its own files given again, drawn again
             if(a.Stage == 2 && !a.FileChecked && !leashModAll && !config.LeashVanillaTest && (now - a.DrawnAt).TotalSeconds > 0.6 &&
                LeashModelFile(a.Address) is { } file) {
-                var expected = TypePart(a.Skin) == LeashTypeChain ? "m8146b0001.mdl" : $"m8146b0001_{TypePart(a.Skin)}.mdl";
+                var modelType = ModelTypeOf(TypePart(a.Skin));
+                var expected = modelType == LeashTypeChain ? "m8146b0001.mdl" : $"m8146b0001_{modelType}.mdl";
                 var name = file.Replace('/', '\\');
                 var slash = name.LastIndexOf('\\');
                 var fileName = slash >= 0 ? name[(slash + 1)..] : name;

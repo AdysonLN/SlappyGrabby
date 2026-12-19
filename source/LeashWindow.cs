@@ -230,8 +230,14 @@ public sealed partial class Plugin {
                 if(ImGui.RadioButton("Right hand##poseleash", poseSide == 1)) poseSide = 1;
                 ImGui.SetNextItemWidth(190 * scale);
                 if(ImGui.BeginCombo("Type##poseleash", LeashTypeName(poseSkin))) {
-                    foreach(var (typeId, typeName) in LeashTypes)
+                    foreach(var (typeId, typeName) in LeashTypes) {
+                        // (a tail leash: only on someone with a tail drawn)
+                        var noTail = typeId == "tail" && poseLeashed != 0 && !plugin.HasTailMesh(poseLeashed);
+                        if(noTail) ImGui.BeginDisabled();
                         if(ImGui.Selectable(typeName, typeId == TypePart(poseSkin))) poseSkin = KnownSkin(LookKey(typeId, SkinPart(poseSkin), HandlePart(poseSkin)));
+                        if(noTail) ImGui.EndDisabled();
+                        if(noTail && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("No tail mesh");
+                    }
                     ImGui.EndCombo();
                 }
                 ImGui.SetNextItemWidth(190 * scale);
@@ -411,9 +417,15 @@ public sealed partial class Plugin {
                                     ImGui.EndMenu();
                                 }
                                 if(!balloons && ImGui.BeginMenu($"Type: {LeashTypeName(line.Skin)}")) {
-                                    foreach(var (typeId, typeName) in LeashTypes)
+                                    foreach(var (typeId, typeName) in LeashTypes) {
+                                        // (a tail leash: only on someone with a tail drawn)
+                                        var noTail = typeId == "tail" && !plugin.HasTailMesh(line.Actor);
+                                        if(noTail) ImGui.BeginDisabled();
                                         if(ImGui.MenuItem(typeName, string.Empty, typeId == TypePart(line.Skin)))
                                             line.Skin = KnownSkin(LookKey(typeId, SkinPart(line.Skin), HandlePart(line.Skin)));
+                                        if(noTail) ImGui.EndDisabled();
+                                        if(noTail && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("No tail mesh");
+                                    }
                                     ImGui.EndMenu();
                                 }
                                 if(ImGui.BeginMenu("Handle/Leather")) {

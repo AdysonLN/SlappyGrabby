@@ -315,6 +315,7 @@ public sealed partial class Plugin {
                 else if(l.LeashPulled && (!moving || reach < spotDistance - 0.35f)) l.LeashPulled = false;
                 var walked = false;   // (they're walked along this frame)
                 var relocating = false;
+                var byTail = false;   // (pulled along by the tail: dragged backwards)
                 if(leashLine is { Relocating: true } && (moving || LeashPlaceNowOn)) leashLine.Relocating = false;   // (walking: the usual takes them there)
                 if(leashLine is { Relocating: true }) {
                     // moved to another spot (the leashes window): they walk over to it, you standing
@@ -353,6 +354,8 @@ public sealed partial class Plugin {
                     var length = toSpot.Length();
                     l.At = held + (length > most ? toSpot / length * most : toSpot);
                     walked = true;
+                    // (a tail leash: dragged along backwards by it - their tail to you, walking back)
+                    byTail = leashLine != null && TypePart(leashLine.Skin) == "tail";
                 }
                 // (yanked while you're walking: a quick step toward you, turning to you - standing, only their body jerks)
                 if(l.YankPull > 0 && !moving) l.YankPull = 0;
@@ -389,11 +392,12 @@ public sealed partial class Plugin {
                 l.At.Y = LedFeetY(l, dt);
                 var leashStep = Horizontal(l.At - leashFrom) / dt;
                 l.Moved = Vector3.Lerp(l.Moved, leashStep, 1 - MathF.Exp(-dt * 6));
-                // facing: the way they're going (eased - not every little nudge); standing on their spot (placed there), your way
-                if(walked && l.Moved.LengthSquared() > 0.25f) l.Facing = TurnToward(l.Facing, MathF.Atan2(l.Moved.X, l.Moved.Z), 6f * dt);
+                // facing: the way they're going (eased - not every little nudge; by the tail: away from it); standing on their
+                // spot (placed there), your way
+                if(walked && l.Moved.LengthSquared() > 0.25f) l.Facing = TurnToward(l.Facing, byTail ? MathF.Atan2(-l.Moved.X, -l.Moved.Z) : MathF.Atan2(l.Moved.X, l.Moved.Z), 6f * dt);
                 else if(LeashPlaceNowOn && !moving) l.Facing = TurnToward(l.Facing, self.Rotation, 4f * dt);
-                // (walking only while they're really walked along - standing still they stand still)
-                l.MimicAnim = !WalksLikePair(who) ? (ushort)0 : walked && moving ? SelfMoveTimeline() : relocating ? WalkForward : (ushort)0;
+                // (walking only while they're really walked along - standing still they stand still; by the tail: backwards)
+                l.MimicAnim = !WalksLikePair(who) ? (ushort)0 : walked && moving ? (byTail ? WalkBack : SelfMoveTimeline()) : relocating ? WalkForward : (ushort)0;
                 l.FaceToFace = false;
                 l.WasTrailing = false;
                 continue;
@@ -1496,6 +1500,7 @@ public sealed partial class Plugin {
         led.Remove(c.Clone);
         handBodies.Remove(c.Clone);
         skins.TryRemove(c.Clone, out _);
+        tailKnown.TryRemove(c.Clone, out _);
         deltaActors = Array.FindAll(deltaActors, a => a != c.Clone);
         DeleteCloneIndex(c.Index);
         if(c.Pair && originalAlive && c.Swapped) { ShowReal(c); NamePlates.RequestRedraw(); }
