@@ -108,6 +108,7 @@ public sealed partial class Plugin {
             var tiles = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
                 ("hold", FontAwesomeIcon.HandHoldingHeart, "Hold Hands", plugin.AnyHandHeld(), plugin.HoldCommand, "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)"),
                 ("carry", FontAwesomeIcon.PeopleCarry, "Carry", plugin.carries.Count > 0, () => plugin.CarryCommand(), "Pick up your target (stand right by them) - a pair, who's asked first, or an NPC. Up to four at once.\nOn someone you carry: puts them down. Nobody targeted: the list of who you carry.  (/slappy carry)"),
+                ("tail", FontAwesomeIcon.Paw, "Drag by Tail", plugin.tailDrag != null, plugin.TailDragCommand, "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)"),
                 ("kiss", FontAwesomeIcon.Kiss, "Kiss Target", plugin.kissTimedOn != 0, plugin.KissTargetCommand, "A short kiss on your target, right by you - a pair is asked first, unless they always allow you.  (/slappy kiss target)"),
                 ("hug", FontAwesomeIcon.Heart, "Hug", plugin.hugOn != 0, plugin.HugCommand, "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)"),
                 ("leash", FontAwesomeIcon.Link, "Leash", plugin.leashLines.Count > 0 || plugin.leashCarry, () => plugin.LeashCommand(null), "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)"),
@@ -555,9 +556,9 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- right-click: the button's key and command
 
-        private static int TileKey(string id) => id switch { "hold" => 5, "carry" => 13, "kiss" => 15, "hug" => 16, "leash" => 14, _ => 0 };
+        private static int TileKey(string id) => id switch { "hold" => 5, "carry" => 13, "tail" => 23, "kiss" => 15, "hug" => 16, "leash" => 14, _ => 0 };
         private static string TileCommand(string id) => id switch {
-            "hold" => "/slappy hold", "carry" => "/slappy carry", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
+            "hold" => "/slappy hold", "carry" => "/slappy carry", "tail" => "/slappy tail", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
             "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
@@ -649,6 +650,7 @@ public sealed partial class Plugin {
                 var changed = key switch {
                     5 => KeyRow(5, "Keybind", ref config.HoldHandsKey, true, false, ref none, "Your target: their hand taken - again: let go."),
                     13 => KeyRow(13, "Keybind", ref config.CarryKey, true, false, ref none, "Your target: picked up - or put down."),
+                    23 => KeyRow(23, "Keybind", ref config.TailDragKey, true, false, ref none, "Your target: dragged along by the tail - or let go."),
                     15 => KeyRow(15, "Keybind", ref config.LipKissKey, true, true, ref config.LipKissToggle, "Hold it: you kiss your target on the lips. Let go: the kiss ends.\nToggle: press once to kiss, again to end it."),
                     16 => KeyRow(16, "Keybind", ref config.HugKey, true, false, ref none, "Your arms round your target - again: let go."),
                     14 => KeyRow(14, "Keybind", ref config.LeashKey, true, false, ref none, "The leash menu."),
@@ -1070,6 +1072,7 @@ public sealed partial class Plugin {
             if(Group("Together", "##keystogether")) {
                     changed |= KeyRow(5, "Hold hands", ref config.HoldHandsKey, true, false, ref none, "Your target (within 5 m): their hand taken. On someone whose hand you hold: let go.\nCarrying a leash: clips it on them instead.");
                     changed |= KeyRow(13, "Carry", ref config.CarryKey, true, false, ref none, "Your target: picked up - or put down.");
+                    changed |= KeyRow(23, "Drag by tail", ref config.TailDragKey, true, false, ref none, "Your target: a hand takes their tail and, walking off, you drag them along by it - or let go.  (/slappy tail)");
                     changed |= KeyRow(14, "Leash", ref config.LeashKey, true, false, ref none, "The leash menu.");
                 ImGui.EndTable();
             }
@@ -1112,7 +1115,7 @@ public sealed partial class Plugin {
             var keyWidth = withWheel ? (ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize("+").X - ImGui.GetStyle().ItemSpacing.X * 2) / 2 : -1;
             // (the undress key, the carry key: the other way round - what goes with it first, greyed out: the grab key held
             // on someone; your target)
-            if(which is 7 or 13 or 16) {
+            if(which is 7 or 13 or 16 or 23) {
                 var half = (ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize("+").X - ImGui.GetStyle().ItemSpacing.X * 2) / 2;
                 ImGui.BeginDisabled();
                 ImGui.Button((which == 7 ? "Grab" : "Target") + $"###with{which}", new Vector2(half, 0));
@@ -1182,6 +1185,7 @@ public sealed partial class Plugin {
             else if(which == 20) config.CumKey = combo;
             else if(which == 21) config.CumAimKey = combo;
             else if(which == 22) config.MilkKey = combo;
+            else if(which == 23) config.TailDragKey = combo;
             else config.Key = combo;
             plugin.Save();
         }

@@ -153,8 +153,10 @@ public sealed partial class Plugin {
     private nint carriedByOwner;              // the pair carrying you, agreed: you walk with them (WalkWithPair.cs)
     private int carriedSlot;                  // (...and which of theirs you are)
     private readonly HashSet<string> carryOnce = new();
+    private readonly HashSet<string> tailDragOnce = new();   // (a yes once to being dragged by the tail: its own - not one to being carried)
     private readonly Dictionary<string, DateTime> carryDenied = new();
     private string carryAsking = string.Empty;
+    private bool carryAskingByTail;           // (...to drag you along by your tail, not to carry you - TailDrag.cs)
 
     private readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, float Weight, float T, float Size, bool Drag, Vector3 DragAt, Quaternion DragTurn, bool Loose, CarryFit? Fit);
     private CarryPair[] carryNow = Array.Empty<CarryPair>();
@@ -221,6 +223,8 @@ public sealed partial class Plugin {
             else Say("[Slappy & Grabby] target who to carry first.");
             return;
         }
+        // (dragging someone by the tail: that hand let go of first - not both at once)
+        if(tailDrag is { } dragging) { Say($"[Slappy & Grabby] you're dragging {dragging.Name} by the tail - let go of their tail first (/slappy tail on them)."); return; }
         if(carries.Count >= CarryMost) { Say($"[Slappy & Grabby] you carry {CarryMost} already - put someone down first (/slappy carries)."); return; }
         if(!config.Enabled) { Say("[Slappy & Grabby] the plugin is off."); return; }
         if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] no carrying in a duty, PvP or GPose."); return; }
@@ -281,10 +285,13 @@ public sealed partial class Plugin {
     internal void CarryStopAll() {
         CarryStop(string.Empty);
         var mine = MyIdent();
+        var self = Objects.LocalPlayer?.Address ?? 0;
         foreach(var remote in remotes.Values) {
-            if(!remote.Carry.Has(mine)) continue;
+            // (and dragged by the tail: you pull free - TailDrag.cs)
+            if(!remote.Carry.Has(mine) && !(self != 0 && DragsMyTail(remote, self, false))) continue;
             carryDenied[remote.Uid] = DateTime.UtcNow.AddSeconds(20);
             carryOnce.Remove(remote.Uid);
+            tailDragOnce.Remove(remote.Uid);
         }
     }
 
@@ -322,6 +329,8 @@ public sealed partial class Plugin {
         return AutoPrefForUid(uid) is { } known ? auto(known) : unset;
     }
     private bool CarryAccepted(string uid) => !(carryDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) && (carryOnce.Contains(uid) || CarryWhitelisted(uid));
+    // (dragged by the tail: the same tick and no, its own yes once)
+    private bool TailDragAccepted(string uid) => !(carryDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) && (tailDragOnce.Contains(uid) || CarryWhitelisted(uid));
 
     // ---------------------------------------------------------------- the list (/slappy carries)
 
@@ -558,11 +567,19 @@ public sealed partial class Plugin {
             sceneCarries.RemoveAll(c => !Client.IsGPosing || !ObjectAlive(c.Carrier) || !ObjectAlive(c.One.Target));
             foreach(var c in sceneCarries) active.Add((c.Carrier, c.One.Target, c.One.Kind, c.One.Fit));
         }
+        // (a pair's hand on your tail to drag you along by it - asked as carrying is: TailDrag.cs)
+        var askingByTail = false;
+        if(!off && asking.Length == 0)
+            foreach(var remote in remotes.Values)
+                if(remote.Owner != 0 && DragsMyTail(remote, self.Address, false) && !TailDragAccepted(remote.Uid) &&
+                   !(carryDenied.TryGetValue(remote.Uid, out var dragDeniedUntil) && dragDeniedUntil > DateTime.UtcNow)) { asking = remote.Uid; askingByTail = true; break; }
         // (whoever stopped asking: their "yes" is used up)
         if(carryOnce.Count > 0) carryOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || !r.Carry.Has(mine));
+        if(tailDragOnce.Count > 0) tailDragOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || !DragsMyTail(r, self.Address, false));
         carriedByOwner = by;
         carriedSlot = bySlot;
         carryAsking = asking;
+        carryAskingByTail = askingByTail;
         if(carryAsking.Length > 0 && handsAsking.Length == 0 && leashAsking.Length == 0) DrawCarryPrompt();
         else if(kissAsking.Length > 0 && carryAsking.Length == 0 && handsAsking.Length == 0 && leashAsking.Length == 0) DrawKissPrompt();
 
@@ -730,19 +747,19 @@ public sealed partial class Plugin {
             carryAsking = string.Empty;
             return;
         }
-        var message = "wants to pick you up and carry you.";
+        var message = carryAskingByTail ? "wants to drag you along by your tail." : "wants to pick you up and carry you.";
         var answer = ConsentPrompt("carry", remote, name, message);
         if(answer == ConsentChoice.Always) {
             // (a pair: its Carry tick; an auto pair: theirs - in the Auto-Pairs list)
             if(config.SyncPairs.FirstOrDefault(p => p.Uid == carryAsking) is { } pair) pair.CarryOk = true;
             else if(AutoPrefMakeForUid(carryAsking, name) is { } auto) auto.CarryOk = true;
-            else carryOnce.Add(carryAsking);
+            else (carryAskingByTail ? tailDragOnce : carryOnce).Add(carryAsking);
             Save();
             Log.Warning($"[carry] {remote.Uid}: accepted always");
             carryAsking = string.Empty;
         }
         if(answer == ConsentChoice.Once) {
-            carryOnce.Add(carryAsking);
+            (carryAskingByTail ? tailDragOnce : carryOnce).Add(carryAsking);
             Log.Warning($"[carry] {remote.Uid}: accepted");
             carryAsking = string.Empty;
         }
@@ -788,10 +805,14 @@ public sealed partial class Plugin {
         if(!firstTurn) text.Append(']');
         var mine = MyIdent();
         var now = DateTime.UtcNow;
+        var self = Objects.LocalPlayer?.Address ?? 0;
         List<string>? yes = null, no = null;
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || !remote.Carry.Has(mine) || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
-            if(CarryAccepted(remote.Uid) && CarryOf(remote.Owner) == null) (yes ??= new()).Add(ident);
+            // (dragging you by the tail: the same yes / no - TailDrag.cs)
+            if(remote.Owner == 0 || !(remote.Carry.Has(mine) || (self != 0 && DragsMyTail(remote, self, false))) || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
+            var carryYes = remote.Carry.Has(mine) && CarryAccepted(remote.Uid) && CarryOf(remote.Owner) == null;
+            var dragYes = self != 0 && DragsMyTail(remote, self, false) && TailDragAccepted(remote.Uid);
+            if(carryYes || dragYes) (yes ??= new()).Add(ident);
             else if(carryDenied.TryGetValue(remote.Uid, out var until) && until > now) (no ??= new()).Add(ident);
         }
         if(yes != null) text.Append(",\"cyk\":[").Append(string.Join(',', yes.Select(i => $"\"{i}\""))).Append(']');

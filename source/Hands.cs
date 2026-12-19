@@ -93,6 +93,7 @@ public sealed partial class Plugin {
         public bool MeetOnBody;             // ...an arm round them: the hand on their body (round behind them is where it belongs)
         public bool MeetLead;               // holding hands: this hand leads (the example's smaller character), else it follows (the taller one)
         public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
+        public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
         public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
         public Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
         public bool HasWantedHand;
@@ -548,6 +549,8 @@ public sealed partial class Plugin {
             if(hold != null && (tests || !hold.Test) && (locked || (!hold.Titjob && !hold.Fondle))) {
                 // (holding someone's hand: only the hold hands key / its window / let go of everything lets go of that)
                 if(!locked && SelfActor() is { } me && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && hold.Actor != me.Address) continue;
+                // (dragging someone by the tail: the same - /slappy tail, a click with that hand, or let go of everything)
+                if(!locked && hold.TailDrag) continue;
                 hold.Releasing = true;
             }
     }
@@ -648,7 +651,7 @@ public sealed partial class Plugin {
     private void UnlockGrabs() {
         handLock = false;
         foreach(var hold in hands) {
-            if(hold is not { Test: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) continue;
+            if(hold is not { Test: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || hold.TailDrag) continue;   // (and a tail dragged by: as hand holding)
             LetPartGo(hold);
             hold.Releasing = true;
         }

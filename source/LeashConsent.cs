@@ -95,6 +95,7 @@ public sealed partial class Plugin {
     private bool WalkAgreed(RemotePlayer remote) {
         if(HandsAgreed(remote)) return true;
         if(ICarry(remote) || CarriesMe(remote)) return true;   // (carrying: said yes to - Carry.cs)
+        if(TailDragAgreed(remote)) return true;                 // (dragged by the tail: said yes to as carrying is - TailDrag.cs)
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
         foreach(var line in remote.LeashLines) if(line.Actor == self.Address) return true;   // (only there once you accepted)
         if(remote.LeashAcceptsMe) foreach(var line in leashLines) if(RemoteFor(line.Actor) == remote) return true;

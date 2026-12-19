@@ -690,6 +690,8 @@ public sealed partial class Plugin {
                 s.BulgeTarget = 0;
             }
         } else {
+            // (a click on the tail you drag them by, with that hand's button: it lets go - TailDrag.cs)
+            if(TailDragClicked(t, press.Button)) { press = null; return; }
             // a click: a slap - with your hand, if it reaches (the part jolts when the hand gets there), else at once
             var pair = press.Pair;
             // (by hand: harder - a real swing behind it)
