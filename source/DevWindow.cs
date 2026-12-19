@@ -167,11 +167,11 @@ public sealed partial class Plugin {
         }
 
         private int phoneEditMode = 2, phoneEditFollows = -1;
-        private static readonly string[] editNames = { "Selfie", "Back", "Me", "Others see" };
-        private PhonePose EditPose(int m) => m switch { 0 => plugin.config.PhoneSelfie, 1 => plugin.config.PhoneBack, 3 => plugin.config.PhoneSeen, _ => plugin.config.PhoneMe };
+        private static readonly string[] editNames = { "Selfie", "Back", "Me", "Others see", "Toy remote" };
+        private PhonePose EditPose(int m) => m switch { 0 => plugin.config.PhoneSelfie, 1 => plugin.config.PhoneBack, 3 => plugin.config.PhoneSeen, 4 => plugin.config.PhoneRemote, _ => plugin.config.PhoneMe };
         private void SetEditPose(int m, PhonePose to) {
             var config = plugin.config;
-            if(m == 0) config.PhoneSelfie = to; else if(m == 1) config.PhoneBack = to; else if(m == 3) config.PhoneSeen = to; else config.PhoneMe = to;
+            if(m == 0) config.PhoneSelfie = to; else if(m == 1) config.PhoneBack = to; else if(m == 3) config.PhoneSeen = to; else if(m == 4) config.PhoneRemote = to; else config.PhoneMe = to;
         }
         private static readonly Settings PhoneDefaults = new();   // (the shared phone settings' defaults - for the sliders' resets)   // (which mode's settings are shown: follows the mode you switch to)
 
@@ -226,21 +226,22 @@ public sealed partial class Plugin {
             if(plugin.phoneUp && plugin.phoneCam != phoneEditFollows) { phoneEditFollows = plugin.phoneCam; phoneEditMode = Math.Clamp(plugin.phoneCam, 0, 2); }
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Settings for:");
-            for(var m = 0; m < 4; m++) {
+            for(var m = 0; m < 5; m++) {
                 ImGui.SameLine();
                 if(ImGui.RadioButton(editNames[m] + "##phedit", phoneEditMode == m)) phoneEditMode = m;
             }
             var p = EditPose(phoneEditMode);
-            var dp = phoneEditMode switch { 0 => PhonePose.SelfieDefault(), 1 => PhonePose.BackDefault(), 3 => PhonePose.SeenDefault(), _ => PhonePose.MeDefault() };
+            var dp = phoneEditMode switch { 0 => PhonePose.SelfieDefault(), 1 => PhonePose.BackDefault(), 3 => PhonePose.SeenDefault(), 4 => PhonePose.RemoteDefault(), _ => PhonePose.MeDefault() };
             var name = editNames[phoneEditMode];
             ImGui.TextDisabled(phoneEditMode switch {
                 2 => "\"Me\" before any selfie: how you hold it, and how pairs see you (Back too).",
                 3 => "How pairs see you hold it while you take a selfie - and in \"Me\" after one (you see it so too). Your own selfie screen stays as Selfie.",
                 1 => "Back: only where the camera is.",
+                4 => "While the phone's out for the toy remote (/slappy remote): held as you'd use it - pairs see it so too.",
                 _ => "Only on your screen, while you're in Selfie - pairs see you as \"Others see\".",
             });
             if(phoneEditMode != 1) ImGui.TextDisabled("Copy into this mode from:");
-            for(var m = 0; m < 4; m++) {
+            for(var m = 0; m < 5; m++) {
                 if(m == phoneEditMode || phoneEditMode == 1 || m == 1) continue;
                 ImGui.SameLine();
                 if(ImGui.SmallButton(editNames[m] + "##phcopy")) {

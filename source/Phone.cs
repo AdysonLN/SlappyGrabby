@@ -39,11 +39,13 @@ public sealed partial class Plugin {
     private Vector2? phoneBarDrag;   // (the bars being dragged: where they are now)
 
     /// <summary>How your phone's held now - the mode's own set (Selfie, Back, Me). Pairs see you as "Me" whatever the mode.</summary>
-    internal PhonePose MyPhonePose => phoneCam == 0 ? config.PhoneSelfie : MeFromSelfie ? config.PhoneSeen : config.PhoneMe;   // (Back: you're held as in "Me" - you don't see yourself)
+    internal PhonePose MyPhonePose => phoneCam == 0 ? config.PhoneSelfie : PhoneForRemote ? config.PhoneRemote : MeFromSelfie ? config.PhoneSeen : config.PhoneMe;
+    /// <summary>Out for the toy remote (RemoteToy.cs): held as you'd use it - its own hold, not "Me" (nor a selfie's).</summary>
+    private bool PhoneForRemote => phoneCam == 2 && remotePhoneOut;   // (Back: you're held as in "Me" - you don't see yourself)
     // "Me" after a selfie: the phone left where it last was in the selfie - what pairs see (it's sent to them) - not
     // the "Me" spot. (Till you've taken one since the phone came out: the "Me" spot)
     private Vector3? lastSelfieOffset;
-    private bool MeFromSelfie => phoneCam == 2 && lastSelfieOffset != null;
+    private bool MeFromSelfie => phoneCam == 2 && lastSelfieOffset != null && !remotePhoneOut;
     /// <summary>"Others see": the phone moved from where the selfie has it (in the body's frame - side mirrored in the right hand).</summary>
     /// <summary>"Others see": the selfie's spot brought in / out from your face as its arm's stretched against Selfie's, then moved.</summary>
     private Vector3 SeenSpot(Vector3 selfieSpot) {
@@ -59,11 +61,10 @@ public sealed partial class Plugin {
     private float PhoneFar => PhoneFarOf(MyPhonePose);
 
     /// <summary>"Me": where the phone's held (from the head) - brought in toward the face by the distance setting.</summary>
-    private Vector3 MeSpot {
-        get {
-            var eyes = new Vector3(0, config.PhoneMe.HoldUp, config.PhoneMe.HoldForward);
-            return eyes + (new Vector3(config.PhoneMe.MeX * MyPhoneMirror, config.PhoneMe.MeY, config.PhoneMe.MeZ) - eyes) * PhoneFarOf(config.PhoneMe);
-        }
+    private Vector3 MeSpot => SpotOf(config.PhoneMe);
+    private Vector3 SpotOf(PhonePose p) {
+        var eyes = new Vector3(0, p.HoldUp, p.HoldForward);
+        return eyes + (new Vector3(p.MeX * MyPhoneMirror, p.MeY, p.MeZ) - eyes) * PhoneFarOf(p);
     }
 
     internal string PhoneLook => LookKey(PhoneType, "silver", config.PhoneCaseColor);
@@ -281,7 +282,7 @@ public sealed partial class Plugin {
             EndSelfieCamera();
             backStarted = false;
             ShowGameUi(true);
-            wanted = lastSelfieOffset is { } left ? SeenSpot(left) : MeSpot;
+            wanted = PhoneForRemote ? SpotOf(config.PhoneRemote) : lastSelfieOffset is { } left ? SeenSpot(left) : MeSpot;
         }
         // (eased only just after a mode change - moving to its new spot; otherwise straight there, no lag behind the camera)
         if(phoneCam != phoneCamWas) { phoneCamWas = phoneCam; phoneCamChangedAt = DateTime.UtcNow; }
@@ -579,7 +580,7 @@ public sealed partial class Plugin {
         // ("Me" after a selfie: where the selfie left it, as it was sent)
         var selfie = phoneCam == 0 && myArmKnown && float.IsFinite(myLiveOffset.X);
         // (from a selfie: held as "Others see" sets it - your own selfie screen keeps Selfie's)
-        var me = selfie ? SeenSpot(myLiveOffset) : MeFromSelfie ? SeenSpot(lastSelfieOffset!.Value) : MeSpot;
+        var me = selfie ? SeenSpot(myLiveOffset) : PhoneForRemote ? SpotOf(config.PhoneRemote) : MeFromSelfie ? SeenSpot(lastSelfieOffset!.Value) : MeSpot;
         var holding = selfie || MeFromSelfie ? config.PhoneSeen : config.PhoneMe;
         var o = new Vector3(MathF.Round(me.X * 100) / 100, MathF.Round(me.Y * 100) / 100, MathF.Round(me.Z * 100) / 100);
         if(Vector3.Distance(o, phoneOffsetSent) > (selfie ? 0.04f : 0.015f)) phoneOffsetSent = o;   // (a selfie: only rough - not every wobble)
@@ -594,8 +595,16 @@ public sealed partial class Plugin {
             if(MathF.Abs(values[i] - defaults[i]) > 1e-4f)
                 diff.Append(diff.Length > 0 ? "," : string.Empty).Append(i).Append(',').Append(values[i].ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
         var text = new System.Text.StringBuilder(FormattableString.Invariant($",\"ph\":[{s.X:0.##},{s.Y:0.##},{s.Z:0.##}],\"phk\":\"{PhoneLook}\""));
-        if(seen) text.Append(",\"phw\":1");
-        if(diff.Length > 0) text.Append(",\"phd\":[").Append(diff).Append(']');
+        if(PhoneForRemote) {
+            // (the toy remote's hold: sent whole - a pair's plugin takes a whole set as it comes)
+            text.Append(",\"phm\":[");
+            var all = config.PhoneRemote.ToSync();
+            for(var i = 0; i < all.Length; i++) text.Append(i > 0 ? "," : string.Empty).Append(all[i].ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+            text.Append(']');
+        } else {
+            if(seen) text.Append(",\"phw\":1");
+            if(diff.Length > 0) text.Append(",\"phd\":[").Append(diff).Append(']');
+        }
         if(MathF.Abs(config.PhoneSize - 1) > 1e-4f) text.Append(FormattableString.Invariant($",\"phz\":{config.PhoneSize:0.###}"));
         if(config.PhoneRightHand) text.Append(",\"phs\":1");
         return text.ToString();

@@ -396,8 +396,9 @@ public sealed partial class Plugin {
             return -1;
         }
         switch(kind) {
-            case RemoteVibe when gear is { Spot: 0 } && ZoneDef.SkinZone >= 0 && PussyVertex(me, out vertex):
-                return TargetFor(me, ZoneDef.SkinZone, out target);
+            case RemoteVibe when gear is { Spot: 0 } && PussyVertex(me, out vertex):
+                if(SkinTarget(me, vertex, out target)) return true;   // (a skin spot: not one of the zones TargetFor gives)
+                break;
             case RemoteRing when PenisZone >= 0:
                 if(TargetFor(me, PenisZone, out target)) return true;
                 break;
@@ -538,10 +539,29 @@ public sealed partial class Plugin {
     private volatile RemotePhoneAt? remotePhoneAt;   // (your phone this frame - from the bone update)
 
     /// <summary>(Your screen) the remote on your phone's screen, in your hand - the toys' levels on it.</summary>
+    private unsafe bool PhoneBehindBody(Vector3 camera, Vector3 phoneAt) {
+        if(SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        var pose = Pose(me.Address, out _);
+        if(pose == null) return false;
+        var body = HandBody(me.Address);
+        var line = phoneAt - camera;
+        var length = line.Length();
+        if(length < 1e-4f) return false;
+        var way = line / length;
+        foreach(var (bone, wide) in new[] { ("j_sebo_b", 0.15f), ("j_sebo_c", 0.15f), ("j_kubi", 0.09f), ("j_kao", 0.11f) }) {
+            if(!Read(pose, BoneIndex(body, pose, bone), out var model, out _)) continue;
+            var at = rootAt + Vector3.Transform(model * rootScale, rootTurn);
+            var along = Vector3.Dot(at - camera, way);
+            if(along > 0 && along < length - 0.03f && Vector3.Distance(camera + way * along, at) < wide * rootScale.Y) return true;
+        }
+        return false;
+    }
+
     private void DrawRemotePhone() {
         if(remoteSession is not { } s || !phoneUp || phoneCam != 2 || GameGui.GameUiHidden || remotePhoneAt is not { } phone || !CameraPosition(out var camera)) return;
         var normal = Vector3.Transform(Vector3.UnitY, phone.Turn);
         if(Vector3.Dot(normal, camera - phone.At) <= 0) return;   // (its back to you)
+        if(PhoneBehindBody(camera, phone.At)) return;   // (you behind them: the screen faces them, not through them to you)
         Vector3 W(float x, float z) => phone.At + Vector3.Transform(new Vector3(x, 0.0062f, z) * phone.Size, phone.Turn);
         const float hx = 0.034f, hz = 0.070f;
         if(!GameGui.WorldToScreen(W(-hx, hz), out var p0) || !GameGui.WorldToScreen(W(hx, hz), out var p1) ||
@@ -583,7 +603,7 @@ public sealed partial class Plugin {
 
         public RemoteToyWindow(Plugin plugin) : base("Toy remote###GrabbySlappyRemoteToy", ImGuiWindowFlags.NoCollapse) {
             this.plugin = plugin;
-            Size = new Vector2(400, 460);
+            Size = new Vector2(400, 600);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(320, 200), MaximumSize = new Vector2(4000, 4000) };
         }
