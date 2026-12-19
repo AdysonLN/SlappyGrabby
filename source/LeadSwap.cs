@@ -43,6 +43,37 @@ public sealed partial class Plugin {
         return ParkedOn(actor);
     }
 
+    /// <summary>Your hand on this one's tail (or their copy's), in your hand now (not out of reach for now) - null: none.</summary>
+    private HandHold? MyTailHoldOn(nint actor) {
+        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var copy = PairCopyOf(real);
+        foreach(var h in hands)
+            if(h is { Releasing: false, Away: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && (h.Actor == actor || h.Actor == real || (copy != 0 && h.Actor == copy))) return h;
+        return null;
+    }
+
+    /// <summary>A hand of yours on someone else's tail that pulls them along by it once you walk off: in your hand now, and
+    /// their tail drawn - or they're pulled by it already (a copy of them, its skin not read yet).</summary>
+    private bool TailLeadHold(HandHold? h, nint self) =>
+        h is { Releasing: false, Away: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.Actor != self &&
+        ((led.TryGetValue(h.Actor, out var one) && one.ByTail) || HasTailMesh(h.Actor));
+
+    /// <summary>This pair's hand holds your tail (<paramref name="inHand"/>: in their hand now - not out of reach for now).</summary>
+    private static bool HoldsMyTail(RemotePlayer remote, nint self, bool inHand = true) {
+        foreach(var h in remote.Hands)
+            if(h is { Releasing: false } && (!inHand || !h.Away) && ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.Actor == self) return true;
+        return false;
+    }
+
+    /// <summary>By the tail only (no hand held either way - that's walking hand in hand; not each other's tails - then
+    /// whoever pressed last leads, as hand in hand): 1 you hold theirs, -1 they hold yours, 0 neither.</summary>
+    private int TailLead(RemotePlayer remote) {
+        if(remote.Owner == 0 || Objects.LocalPlayer is not { } self || IHoldHandOf(remote.Owner) || HoldsMyHandOnly(remote, self.Address)) return 0;
+        var mine = config.LeadByTail && MyTailHoldOn(remote.Owner) != null;
+        var theirs = HoldsMyTail(remote, self.Address);
+        return mine == theirs ? 0 : mine ? 1 : -1;
+    }
+
     /// <summary>This pair's hand holds yours - or you're on one of their leashes (not in free mode: on it, but nobody's
     /// led, slowed or placed by it - each stays where they really are; a balloon's always is).</summary>
     private static bool HoldsMyHand(RemotePlayer remote, nint self) {
@@ -66,6 +97,8 @@ public sealed partial class Plugin {
         // (a leash: the one holding it leads)
         if(remote.Owner != 0 && MyLeashOn(remote.Owner)) return true;
         if(remote.Owner != 0 && LeashedBy(remote.Owner)) return false;
+        // (by the tail: the one holding it leads - pulled along by it, the other can't lead back)
+        if(TailLead(remote) is var byTail and not 0) return byTail > 0;
         // a chain (three or more hand in hand): one walking after someone else leads the rest of the line - whoever
         // pressed last among those two doesn't matter (else the middle one was "led" both ways, and the end of the
         // line stood still)

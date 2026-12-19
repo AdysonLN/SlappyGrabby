@@ -481,6 +481,8 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Holding someone's hand and moving off: on your screen they come along beside you.");
             if(config.LeadByHand) {
                 ImGui.Indent();
+                changed |= ImGui.Checkbox("Pull along by the tail", ref config.LeadByTail);
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Holding someone's tail and walking off: they're pulled along behind you by it,\nwalking backwards, their tail to you. Standing, they stay where they are.");
                 changed |= ImGui.Checkbox("Keep NPCs with you out of range", ref config.KeepNpcsInView);
                 if(config.KeepNpcsInView) changed |= ImGui.Checkbox("...and through teleports", ref config.NpcsThroughTeleports);
                 changed |= ImGui.Checkbox("Test: players who aren't synced count as pairs (your screen only)", ref config.LeadStrangersTest);
@@ -639,8 +641,6 @@ public sealed partial class Plugin {
                 Slider("Out from the tip##nip", ref config.LeashNippleOut, -0.03f, 0.1f);
                 Slider("Down##nip", ref config.LeashNippleDown, -0.05f, 0.05f);
                 Slider("Out of the skin (a picked spot)##nip", ref config.LeashNippleSkinOut, -0.02f, 0.05f, "%.3f");
-                ImGui.TextDisabled("Tail leash");
-                Slider("Along the tail##tail", ref config.LeashTailAlong, 0f, 1f, "%.2f");
                 ImGui.TextDisabled("Handcuffs (from the hips)");
                 Slider("Behind: back##cuff", ref config.LeashCuffBackOut, 0f, 0.35f);
                 Slider("Behind: up##cuff", ref config.LeashCuffBackUp, -0.2f, 0.3f);

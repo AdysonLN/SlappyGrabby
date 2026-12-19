@@ -28,7 +28,7 @@ public sealed partial class Plugin {
         foreach(var (who, l) in led) {
             if(l.Releasing || l.External) continue;
             if(grace) { l.StuckFor = 0; continue; }
-            if(!IHoldHandOf(who)) { l.StuckFor = 0; continue; }   // (it's their hand holding yours: theirs to let go of)
+            if(!IHoldHandOf(who) && !l.ByTail) { l.StuckFor = 0; continue; }   // (it's their hand holding yours: theirs to let go of)
             var copy = CloneOf(who);
             var real = copy is { Pair: true, Original: not 0 } c ? c.Original : who;
             if(!IsPair(real) || copy is { Pair: false }) continue;
@@ -47,8 +47,8 @@ public sealed partial class Plugin {
             var real = copy is { Pair: true, Original: not 0 } c ? c.Original : who;
             var retake = new Retake { Real = real, Ident = IdentOf(real), At = DateTime.UtcNow };
             foreach(var h in hands)
-                if(h is { Releasing: false } && h.Actor == who && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) {
-                    retake.Holds.Add((h.Side, h.Zone));
+                if(h is { Releasing: false } && h.Actor == who && ZoneDef.All[h.Zone].Kind is ZoneKind.Hand or ZoneKind.Tail) {
+                    retake.Holds.Add((h.Side, h.Zone));   // (by the tail: that hand lets go of it too)
                     h.Releasing = true;
                 }
             if(led.TryGetValue(who, out var l)) l.Releasing = true;

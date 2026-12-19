@@ -1047,9 +1047,6 @@ public sealed partial class Plugin {
         return tailKnown.TryGetValue(actor, out var last) && last;
     }
 
-    /// <summary>Whether their tail's known at all yet (read now, or once before).</summary>
-    private bool TailKnown(nint actor) => tailKnown.ContainsKey(actor) || (skins.TryGetValue(actor, out var cloud) && cloud.Done);
-
     /// <summary>The part under the mouse, on the characters' real skin: of the skin points right under the mouse, the
     /// one nearest the camera - the surface you see, not the side facing away (the models' own facings can't be trusted
     /// for that: some meshes have them inside out). Its character, part and side (-1: none, the penis).</summary>

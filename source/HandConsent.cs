@@ -42,16 +42,21 @@ public sealed partial class Plugin {
     private bool HandsAgreed(RemotePlayer remote) =>
         (IAcceptHands(remote.Uid) || IAskHands(remote)) && (remote.AcceptsMe || TheyAskHands(remote));
 
-    /// <summary>You're asking this pair: your hand on theirs, or your hold hands key on them.</summary>
+    /// <summary>You're asking this pair: your hand on theirs, or your hold hands key on them - or your hand on their tail,
+    /// to pull them along by it (LeadWalk.cs).</summary>
     private bool IAskHands(RemotePlayer remote) {
         if(remote.Owner == 0) return false;
-        if(IHoldHandOf(remote.Owner)) return true;
+        if(IHoldHandOf(remote.Owner) || IAskByTail(remote)) return true;
         return holdHandsDown && holdHandsWith != 0 && RemoteFor(holdHandsWith) == remote;
     }
 
-    /// <summary>This pair is asking you: their hand on yours, or their hold hands key on you.</summary>
+    /// <summary>Your hand on this pair's tail, pulling them along by it once you walk off.</summary>
+    private bool IAskByTail(RemotePlayer remote) => config.LeadByHand && config.LeadByTail && remote.Owner != 0 && MyTailHoldOn(remote.Owner) != null;
+
+    /// <summary>This pair is asking you: their hand on yours, or their hold hands key on you (or their hand on your tail -
+    /// out of reach for a moment too).</summary>
     private bool TheyAskHands(RemotePlayer remote) =>
-        remote.Owner != 0 && (remote.AsksHands || (Objects.LocalPlayer is { } self && HoldsMyHandOnly(remote, self.Address)));
+        remote.Owner != 0 && (remote.AsksHands || (Objects.LocalPlayer is { } self && (HoldsMyHandOnly(remote, self.Address) || HoldsMyTail(remote, self.Address, false))));
 
     private bool HandsAgreedWith(nint actor) => RemoteFor(actor) is { } remote && HandsAgreed(remote);
 
@@ -70,9 +75,13 @@ public sealed partial class Plugin {
         if(always.Count > 0) text.Append(",\"ha\":[").Append(string.Join(',', always.Select(u => $"\"{u}\""))).Append(']');
         var unticked = handsUnticked.Where(u => (now - u.Value).TotalMinutes < 10 && !HandsWhitelisted(u.Key)).Select(u => u.Key).Take(20).ToList();
         if(unticked.Count > 0) text.Append(",\"hx\":[").Append(string.Join(',', unticked.Select(u => $"\"{u}\""))).Append(']');
-        // (the hold hands key on a pair not agreed yet: asking them - their prompt comes up)
-        if(holdHandsDown && holdHandsWith != 0 && RemoteFor(holdHandsWith) is { } asked && !HandsAgreed(asked))
-            text.Append(",\"hq\":[\"").Append(asked.Uid).Append("\"]");
+        // (the hold hands key on a pair not agreed yet: asking them - their prompt comes up; your hand on a pair's tail,
+        // to pull them along by it: the same - "walk along when they pull?")
+        var asking = new List<string>();
+        if(holdHandsDown && holdHandsWith != 0 && RemoteFor(holdHandsWith) is { } asked && !HandsAgreed(asked)) asking.Add(asked.Uid);
+        foreach(var remote in remotes.Values)
+            if(IAskByTail(remote) && !asking.Contains(remote.Uid) && !HandsAgreed(remote) && asking.Count < 8) asking.Add(remote.Uid);
+        if(asking.Count > 0) text.Append(",\"hq\":[").Append(string.Join(',', asking.Select(u => $"\"{u}\""))).Append(']');
         if(denied.Count > 0) text.Append(",\"hn\":[").Append(string.Join(',', denied.Select(u => $"\"{u}\""))).Append(']');
         return text.ToString();
     }
@@ -165,9 +174,12 @@ public sealed partial class Plugin {
         var copy = PairCopyOf(real);
         for(var s = 0; s < parkedHands.Length; s++)
             if(parkedHands[s] is { } p && (p.Actor == real || (copy != 0 && p.Actor == copy))) parkedHands[s] = null;
+        // (a hand on their tail too - it asks them the same: said no to, it lets go)
         foreach(var h in hands)
-            if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && (h.Actor == real || (copy != 0 && h.Actor == copy)))
+            if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind is ZoneKind.Hand or ZoneKind.Tail && (h.Actor == real || (copy != 0 && h.Actor == copy))) {
+                if(ZoneDef.All[h.Zone].Kind == ZoneKind.Tail) LetPartGo(h);
                 h.Releasing = true;
+            }
     }
 
     /// <summary>Every frame: who's asking (a pair's hand on yours, not agreed yet), "once" ending as hands part, the prompt.</summary>
@@ -178,7 +190,8 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             var theirsOnMine = HoldsMyHandOnly(remote, self.Address);   // (a hand - their leash on you is asked about on its own: LeashConsent.cs)
-            if(theirsOnMine || IHoldHandOf(remote.Owner)) handsJoinedAt[remote.Uid] = now;
+            // (a tail held either way, to be pulled along by it: joined too)
+            if(theirsOnMine || IHoldHandOf(remote.Owner) || HoldsMyTail(remote, self.Address, false) || IAskByTail(remote)) handsJoinedAt[remote.Uid] = now;
             // (accepted once: over once the hands have been apart a couple of seconds)
             if(handsOnce.Contains(remote.Uid) && handsJoinedAt.TryGetValue(remote.Uid, out var joined) && (now - joined).TotalSeconds > 2)
                 handsOnce.Remove(remote.Uid);
@@ -202,7 +215,9 @@ public sealed partial class Plugin {
             handsAsking = string.Empty;
             return;
         }
-        var message = "wants to hold hands with you.";
+        // (their hand on your tail, none on your hand: asked about being pulled along by it)
+        var byTail = Objects.LocalPlayer is { } self && HoldsMyTail(remote, self.Address, false) && !HoldsMyHandOnly(remote, self.Address);
+        var message = byTail ? "has your tail - walk along when they pull?" : "wants to hold hands with you.";
         var answer = ConsentPrompt("hands", remote, name, message);
         if(answer == ConsentChoice.Always) {
             // (a pair: its Hands tick; an auto pair: theirs - in the Auto-Pairs list)
