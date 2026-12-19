@@ -83,6 +83,9 @@ internal sealed class ToyLink : IDisposable {
     /// game's still there.</summary>
     public void SetSteady(float level, float depth) { lock(mixer) mixer.SetSteady(level, depth, Now); }
 
+    /// <summary>(The game, every frame) a pair's toy remote on yours, 0 to 1.</summary>
+    public void SetRemote(float level) { lock(mixer) mixer.SetRemote(level); }
+
     /// <summary>A short pulse: this level held a moment, faded out by the end.</summary>
     public void Pulse(ToyChannel channel, float level, double seconds, double hold = 0.1) { lock(mixer) mixer.Pulse(channel, level, seconds, Now, hold); }
 
@@ -287,7 +290,7 @@ internal sealed class ToyLink : IDisposable {
                 var stroking = !unticked && (route.Strokes || !motors.Any(motor => motor.Level != null)) && motors.Any(motor => motor.Position != null);
                 float level, depth;
                 lock(mixer) {
-                    level = unticked ? 0f : mixer.Level(now, route.Impacts, route.Depth, route.Slaps);
+                    level = unticked ? 0f : mixer.Level(now, route.Impacts, route.Depth, route.Slaps, route.Remote);
                     depth = mixer.Depth(now);
                 }
                 // (its position motors were going at a level: a 0 to them first - they stroke once that's gone through)
@@ -337,6 +340,7 @@ internal sealed class ToyLink : IDisposable {
 /// <summary>(Settings.ToysRoutes, by the toy's name) what one toy takes of the Toys tab's rows - a toy with none: all of it.</summary>
 public sealed class ToyRoute {
     public bool Impacts = true, Depth = true, Slaps = true;   // the rows it buzzes with
+    public bool Remote = true;                                // ...and a pair's toy remote (RemoteToy.cs)
     public bool Strokes = true;                               // a stroker: its position follows the depth (off: a level, like the others)
 
     internal static readonly ToyRoute All = new();

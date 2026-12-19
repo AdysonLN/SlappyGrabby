@@ -98,6 +98,7 @@ public sealed partial class Plugin {
             if(config.ToysDepthTaken) depth = toyDepthTaken;
             if(config.ToysDepthGiven) depth = MathF.Max(depth, toyDepthGiven);
         }
+        toyLink.SetRemote(config.ToysRemoteTaken ? remoteToyFelt * Math.Clamp(config.ToysRemoteStrength, 0f, 1f) : 0f);   // (a pair's toy remote on yours - RemoteToy.cs)
         toyLink.SetSteady(depth * config.ToysDepthStrength, depth);
     }
 
@@ -234,6 +235,9 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 routeChanged |= ImGui.Checkbox($"Slaps##toyroutes{device.Name}", ref route.Slaps);
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with slaps (the Slaps row below).");
+                ImGui.SameLine();
+                routeChanged |= ImGui.Checkbox($"Remote##toyrouter{device.Name}", ref route.Remote);
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with a pair's toy remote on yours (the Remote row below).");
                 ImGui.EndDisabled();
                 ImGui.EndDisabled();
                 ImGui.Unindent();
@@ -271,6 +275,19 @@ public sealed partial class Plugin {
         changed |= Row("Impacts", "plaps", ref config.ToysPlapsTaken, ref config.ToysPlapsGiven, ref config.ToysPlapsStrength, "A DPS's impacts: a buzz each - harder, stronger.");
         changed |= Row("Depth", "depth", ref config.ToysDepthTaken, ref config.ToysDepthGiven, ref config.ToysDepthStrength, "A DPS: the deeper it is, the stronger it buzzes - all the while.\nNot the mouth.");
         changed |= Row("Slaps", "slaps", ref config.ToysSlapsTaken, ref config.ToysSlapsGiven, ref config.ToysSlapsStrength, "A buzz on each slap.");
+        // (a pair's toy remote on your toys: only ever taken)
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted("Remote");
+        const string remoteTip = "A pair's toy remote on your toys (/slappy remote): your real toys buzz as theirs on you do.";
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip(remoteTip);
+        ImGui.SameLine(80 * scale);
+        changed |= ImGui.Checkbox("Taken##toysremotetaken", ref config.ToysRemoteTaken);
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip(remoteTip);
+        ImGui.SameLine(240 * scale);
+        ImGui.SetNextItemWidth(160 * scale);
+        var remotePercent = Math.Clamp(config.ToysRemoteStrength, 0f, 1f) * 100f;
+        if(ImGui.SliderFloat("##toysremotestrength", ref remotePercent, 0f, 100f, "%.0f%%")) { config.ToysRemoteStrength = Math.Clamp(remotePercent / 100f, 0f, 1f); changed = true; }
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip("How strong (of the max intensity).");
         ImGui.Spacing();
         ImGui.TextDisabled("Only what's done to you or by you - nobody else's. Nothing leaves this PC.");
         return changed;
