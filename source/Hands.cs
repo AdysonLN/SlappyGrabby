@@ -3356,6 +3356,14 @@ public sealed partial class Plugin {
                             from = chestAt;
                         }
                         var to = palmTarget - from;
+                        // (someone's tail: to their hips, not the grip spot - let go, the tail springs back; taken again, it's
+                        // pulled to the hand: the spot moved each time, and the hand let go and took it again every second)
+                        // (only while they're still there: reading a gone character's skeletons crashed the game)
+                        if(def.Kind == ZoneKind.Tail && ObjectAlive(hold.Actor) && Root(hold.Actor, out var tailOwnerAt, out var tailOwnerTurn, out var tailOwnerScale)) {
+                            var hipsWorld = tailOwnerAt;
+                            if(ModelPoint(hold.Actor, HandBody(hold.Actor), "j_kosi", out var tailHips)) hipsWorld += Vector3.Transform(tailHips * tailOwnerScale, tailOwnerTurn);
+                            to = Vector3.Transform(hipsWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale - from;
+                        }
                         var flat = new Vector2(to.X, to.Z);
                         if(flat.LengthSquared() > 1e-6f) turnedAway = MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(flat), ahead), -1, 1)) * 180 / MathF.PI;
                         // (someone's tail: behind you is where it's held, turned round to pull them along by it - LeadWalk.cs
@@ -3363,7 +3371,9 @@ public sealed partial class Plugin {
                         // never across your back - or while you're pulling them by it)
                         if(def.Kind == ZoneKind.Tail) {
                             var lateral = Vector2.Dot(flat, new Vector2(ahead.Y, -ahead.X));   // (+: your left)
-                            if((side == 0 ? lateral > -TailAcrossYou : lateral < TailAcrossYou) || (local && tailLedNow.Contains(hold.Actor))) turnedAway = 0;
+                            // (let go: taken again only once they're well over on that hand's side - not right at the edge)
+                            var acrossMost = TailAcrossYou - (hold.Away ? TailAcrossBack : 0f);
+                            if((side == 0 ? lateral > -acrossMost : lateral < acrossMost) || (local && tailLedNow.Contains(hold.Actor))) turnedAway = 0;
                         }
                     }
                     if(def.Kind == ZoneKind.Hand && hold.MeetOnBody) turnedAway = 0;
