@@ -1484,6 +1484,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             renderHook?.Disable();
         }
         var result = renderHook!.Original(a1, a2, a3, a4);
+        // (the faces and mouths as drawn - Customize+ and all - before anything's taken away below)
+        try { RecordFacesDrawn(); } catch(Exception ex) { Log.Warning($"[faces] recording them as drawn failed ({ex.Message})"); }
         // (the copies / stand-ins let go of: taken away only now - after every plugin's done with this frame's bones.
         // Taken away from the UI before, Customize+ still had them in its list for this frame and read the gone one's
         // skeleton: the game crashed)

@@ -30,7 +30,8 @@ public sealed partial class Plugin {
         public bool TongueWanted, DroolWanted, FacePosed;
         public float StrokeRate, VoiceEnergy;
     }
-    private sealed class FaceWrite { public hkQsTransformf[] Base = Array.Empty<hkQsTransformf>(), Result = Array.Empty<hkQsTransformf>(); }
+    // (Drawn: the bones as drawn after our write - Customize+ & co on top - taken once the frame's rendered)
+    private sealed class FaceWrite { public hkQsTransformf[] Base = Array.Empty<hkQsTransformf>(), Result = Array.Empty<hkQsTransformf>(); public hkQsTransformf[]? Drawn; }
 
     private readonly Dictionary<nint, FaceMood> faceMoods = new();
     private readonly Dictionary<nint, FaceWrite> faceWrites = new();
@@ -384,10 +385,14 @@ public sealed partial class Plugin {
         if(changedRig && knownRig) faceWrites.Remove(actor);
         // (what the game has: our last write undone if nothing's posed it since)
         if(!faceWrites.TryGetValue(actor, out var w) || w.Base.Length != count) faceWrites[actor] = w = new FaceWrite { Base = new hkQsTransformf[count], Result = new hkQsTransformf[count] };
+        // (...or still as it was drawn: not posed again by the game, but changed after us - Customize+ & co. Taken as a
+        // new pose, their change went on twice: the face's C+ sizes doubled on every frame the game left the face be)
+        var drawn = w.Drawn is { } wasDrawn && wasDrawn.Length == count ? wasDrawn : null;
+        w.Drawn = null;
         var game = new hkQsTransformf[count];
         for(var i = 0; i < count; i++) {
             var now_ = pose->ModelPose[i];
-            game[i] = w.Result[i].Rotation.W != 0 && SameBone(now_, w.Result[i]) ? w.Base[i] : now_;
+            game[i] = w.Result[i].Rotation.W != 0 && (SameBone(now_, w.Result[i]) || (drawn != null && Near(now_, drawn[i]))) ? w.Base[i] : now_;
         }
         // (each bone against the one it hangs on)
         var local = new (Vector3 At, Quaternion Turn, Vector3 Size)[count];
@@ -513,6 +518,7 @@ public sealed partial class Plugin {
             w.Base[i] = game[i];
             w.Result[i] = result[i];
         }
+        faceDrawnNow.Add((w, (nint)pose, count));
         m.FacePosed = true;
 
         void Blend(FaceDelta[] deltas, float weight, bool guide = false) {
