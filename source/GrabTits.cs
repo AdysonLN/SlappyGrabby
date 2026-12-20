@@ -337,6 +337,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         var list = new List<(nint, nint)>();
         if(grabTitsOf != 0 && me != 0 && (grabTitsHad[0] || grabTitsHad[1])) list.Add((me, grabTitsOf));
+        foreach(var remote in remotes.Values) remote.DpsOkNow = DpsOkFrom(remote);   // (for the bone update: milking by hand)
         if(config.Enabled && config.DpsOn)
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || remote.GrabTitsTo is not { } to) continue;
@@ -346,7 +347,9 @@ public sealed partial class Plugin {
                 // (their heart pressed for you, their hands on yours: you come - built up to, as on your own)
                 if(remote.GrabTitsClimaxNew) {
                     remote.GrabTitsClimaxNew = false;
-                    if(on == me && !SoloSeqOn) SoloSeqStart();
+                    // (only with DPS allowed with them - else nothing: grabbing isn't consent to that)
+                    if(on == me && !SoloSeqOn && DpsOkFrom(remote)) SoloSeqStart();
+                    else if(on == me && LoggingOn) Log.Warning($"[grab tits] {NameOf(remote.Owner)} pressed the heart - DPS not allowed with them: you don't come");
                 }
             }
         grabTitsNow = list.ToArray();

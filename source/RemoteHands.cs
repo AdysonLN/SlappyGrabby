@@ -149,6 +149,7 @@ public sealed partial class Plugin {
         public string? GrabTitsTo;                           // (their hands on someone's breasts by Grab Tits: whose - "self" their own)
         public int GrabTitsClimaxSeen = -1;
         public bool GrabTitsClimaxNew;
+        public volatile bool DpsOkNow;                        // (DPS allowed with them now - worked out each frame on the UI: milking you by hand)
         public int SquirtStarts = -1, MilkStarts = -1;       // (their squirting / milk started - counted: a new one, shown - FluidSync.cs)
         public volatile int MilkByHand;                       // (their milk coming by hand now: which nipples - FluidSync.cs)
         public volatile (string To, int Sides)[] MilkHands = Array.Empty<(string, int)>();   // (whose breasts their hands milk - MilkKey.cs)

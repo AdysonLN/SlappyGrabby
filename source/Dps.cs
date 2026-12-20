@@ -629,6 +629,17 @@ public sealed partial class Plugin {
         if(show != 0) DrawDpsMarkers(SceneMode ? HoleActor : self.Address, show, SceneMode ? EditingSettings : config);
     }
 
+    /// <summary>A pair allowed to do DPS things to you - milk you by hand, bring you to climax by Grab Tits: their
+    /// DPS allowed (always, or by default), or a DPS between you two going now (said yes to).</summary>
+    private bool DpsOkFrom(RemotePlayer remote) {
+        if(remote.Owner == 0 || SelfActor() is not { } self) return false;
+        if(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) return false;
+        foreach(var (from, on, _, _) in dpsNow)
+            if((from == remote.Owner && on == self.Address) || (from == self.Address && on == remote.Owner)) return true;
+        foreach(var p in config.SyncPairs) if(p.Uid == remote.Uid) return p.DpsOk;
+        return AutoPrefForUid(remote.Uid)?.DpsOk ?? config.DefDpsOk;
+    }
+
     private bool DpsAccepted(string uid) {
         if(dpsDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) return false;   // (said no / stopped it: for a while)
         if(dpsOnce.Contains(uid)) return true;
