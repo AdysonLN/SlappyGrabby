@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Text.Json;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
@@ -176,6 +177,23 @@ public sealed partial class Plugin {
         var now = DateTime.UtcNow;
         static bool Stroking(HandHold?[]? set) { if(set != null) foreach(var h in set) if(h is { Stroking: true, Releasing: false }) return true; return false; }
         if(SelfActor() is { } self && Stroking(hands)) { NoteCrouchPosed(self.Address, CrouchOne(self.Address, crouchLevel, now, true)); crouchedEarly.Add(self.Address); }
+        // (hair, an ear, the tail in a hand - yours, a pair's, GPose's: the one it's on, and the one holding it, crouched now
+        // too - the hand takes it where the crouch has it, not where it'd be standing)
+        void LooseEarly(nint who) {
+            if(who == 0 || crouchedEarly.Contains(who) || !ObjectAlive(who)) return;
+            var level = CrouchLevelOf(who);
+            if(level <= 0.001f && !crouchSeen.ContainsKey(who)) return;
+            NoteCrouchPosed(who, CrouchOne(who, level, now, true));
+            crouchedEarly.Add(who);
+        }
+        void LooseHeld(nint holder, HandHold?[]? set) {
+            if(set == null) return;
+            foreach(var h in set)
+                if(h is { Loose: true, Releasing: false }) { LooseEarly(h.Actor); LooseEarly(holder); }
+        }
+        if(SelfActor() is { } me) LooseHeld(me.Address, hands);
+        foreach(var remote in remotes.Values) if(remote.Owner != 0) LooseHeld(remote.Owner, remote.Hands);
+        if(Client.IsGPosing) foreach(var (actor, held) in gposeHands) LooseHeld(actor, held);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && ObjectAlive(remote.Owner) && Stroking(remote.Hands)) { NoteCrouchPosed(remote.Owner, CrouchOne(remote.Owner, remote.Crouch, now, true)); crouchedEarly.Add(remote.Owner); }
         if(Client.IsGPosing)
@@ -197,6 +215,39 @@ public sealed partial class Plugin {
         had.Bones.Clear();
         if(BodyFor(who).KissPosedFrame == renderFrame) had.Bones.UnionWith(kissTouched);
         crouchPosed[who] = (renderFrame, had.Bones);
+    }
+
+    // (how the crouch moved each one's head, chest and hips this frame: the game's pose, then crouched - for what's read off
+    // the bone update, which sees the game's pose: hair, ears and the tail where they're drawn, not where they'd stand)
+    private readonly Dictionary<nint, (int Frame, hkQsTransformf[] Before, hkQsTransformf[] After)> crouchShift = new();
+    private static readonly string[] CrouchShiftBones = { "j_kao", "j_sebo_c", "j_kosi" };
+    internal const int CrouchShiftHead = 0, CrouchShiftChest = 1, CrouchShiftHips = 2;
+
+    private unsafe void NoteCrouchShift(nint who, Body body, hkaPose* pose, float level) {
+        if(level <= 0.001f) { crouchShift.Remove(who); return; }
+        if(!crouchShift.TryGetValue(who, out var s)) {
+            if(crouchShift.Count > 32) crouchShift.Clear();
+            s = (0, new hkQsTransformf[3], new hkQsTransformf[3]);
+        }
+        for(var k = 0; k < 3; k++) {
+            var index = BoneIndex(body, pose, CrouchShiftBones[k]);
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null || !kissBefore.TryGetValue(index, out var before)) { crouchShift.Remove(who); return; }
+            s.Before[k] = before;
+            s.After[k] = *bone;
+        }
+        crouchShift[who] = (renderFrame, s.Before, s.After);
+    }
+
+    /// <summary>(Off the bone update) a point of theirs (model space) moved as the crouch moved that part of them this frame
+    /// - the game's pose has them standing. Not crouched, or in the bone update: as it is.</summary>
+    private Vector3 CrouchShown(nint actor, Vector3 model, int part) {
+        if(OnBoneThread || !crouchShift.TryGetValue(actor, out var s) || renderFrame - s.Frame > 3) return model;
+        var before = s.Before[part];
+        var after = s.After[part];
+        var turn = Quaternion.Normalize(Q(after.Rotation) * Quaternion.Conjugate(Q(before.Rotation)));
+        var moved = V(after.Translation) + Vector3.Transform(model - V(before.Translation), turn);
+        return float.IsFinite(moved.X + moved.Y + moved.Z) ? moved : model;
     }
 
     /// <summary>(The hands) whether this one was put back and crouched just now, before them - and the bones the crouch
@@ -258,6 +309,7 @@ public sealed partial class Plugin {
         kissLegsManual = CrouchLegs(level);
         try { KissLegsApply(who, body, pose, count, unit, KissLipsOf(who, pose, head, RestTransform(pose, head).Turn, unit), default, default, 0f, true, out _); }
         finally { kissLegsManual = null; }
+        NoteCrouchShift(who, body, pose, level);
         if(crouchLog) { crouchLoggedAt = clock.Elapsed.TotalSeconds; CrouchLog(who, body, pose, level, ankleGame, toeGame); }
         ArmsPutBack(body, pose, count, SelfActor() is { } mine && mine.Address == who ? hands : RemoteFor(who)?.Hands);
         if(kissTouched.Count > 0) KissDone(who, body, pose, count);

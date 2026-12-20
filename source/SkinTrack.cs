@@ -207,7 +207,7 @@ public sealed partial class Plugin {
                     Matrix4x4.Invert(ToMatrix(rest.At, rest.Turn, rest.Scale), out var undo) ? undo : Matrix4x4.Identity;
             }
         }
-        if(cloud.FrameStamp[slot] == renderFrame) { m = cloud.FrameMats[slot]; return cloud.FrameOk[slot]; }
+        if(cloud.FrameStamp[slot] == renderFrame) { m = CrouchShownBone(body, pose, cloud, slot, cloud.FrameMats[slot]); return cloud.FrameOk[slot]; }
         cloud.FrameStamp[slot] = renderFrame;
         cloud.FrameOk[slot] = false;
         var index = BoneIndex(body, pose, cloud.BoneNames[slot]);
@@ -220,7 +220,7 @@ public sealed partial class Plugin {
         // (posed by a kiss - crouched to reach, or a stance held after it: that's done after the hands in the frame, so
         // the bones now are still without it - a grab on them went where they'd be standing. Taken as drawn last frame)
         var drawn = body.Drawn;
-        if(inBody && body.KissPosedFrame >= renderFrame - 2 && drawn != null && index < drawn.Length) {
+        if(inBody && cloud.ClimaxPosedFrame != renderFrame && body.KissPosedFrame >= renderFrame - 2 && drawn != null && index < drawn.Length) {
             boneNow = drawn[index];
             var was = ToMatrix(ToVector(boneNow.Translation), new Quaternion(boneNow.Rotation.X, boneNow.Rotation.Y, boneNow.Rotation.Z, boneNow.Rotation.W), ToVector(boneNow.Scale));
             m = cloud.RestUndo[slot] * was;
@@ -237,7 +237,24 @@ public sealed partial class Plugin {
         m = cloud.RestUndo[slot] * now * (inBody ? DeltaOf(body, index) : Matrix4x4.Identity);
         cloud.FrameMats[slot] = m;
         cloud.FrameOk[slot] = true;
+        m = CrouchShownBone(body, pose, cloud, slot, m);
         return true;
+    }
+
+    /// <summary>(Off the bone update) a bone of another of their skeletons - the hair's, the face's - moved as the crouch
+    /// moved their head (a tail's: their hips): the body's are taken as drawn already (body.Drawn), these were standing.
+    /// Not kept in the frame's record - the bone update reads them as they are.</summary>
+    private unsafe Matrix4x4 CrouchShownBone(Body body, hkaPose* pose, SkinCloud cloud, int slot, Matrix4x4 m) {
+        if(OnBoneThread || !crouchShift.TryGetValue(body.Actor, out var s) || renderFrame - s.Frame > 3) return m;
+        var name = cloud.BoneNames[slot];
+        if(BoneIndex(body, pose, name) >= 0) return m;   // (the body's own: as drawn already)
+        var part = name.Contains("sippo", StringComparison.Ordinal) ? CrouchShiftHips : CrouchShiftHead;
+        var before = s.Before[part];
+        var after = s.After[part];
+        var turn = Quaternion.Normalize(Q(after.Rotation) * Quaternion.Conjugate(Q(before.Rotation)));
+        var shift = Matrix4x4.CreateTranslation(-V(before.Translation)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(V(after.Translation));
+        var moved = m * shift;
+        return float.IsFinite(moved.M41 + moved.M42 + moved.M43) ? moved : m;
     }
 
     /// <summary>Where a skin point is drawn right now, and its facing (its character's model space).</summary>
