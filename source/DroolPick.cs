@@ -17,7 +17,9 @@ public sealed partial class Plugin {
         var pose = FacePose(actor, alternateJaw: true);
         if(pose == null || pose->Skeleton == null || !Root(actor, out var origin, out var turn, out var scale)) return false;
         var names = FaceBoneIndex(pose);
-        Vector3 World(Vector3 point) => origin + Vector3.Transform(point * scale, turn);
+        // (the head as drawn - Customize+ may have moved it after we posed it: FaceWrite.DrawnShift)
+        var shift = faceWrites.TryGetValue(actor, out var written) ? written.DrawnShift : Matrix4x4.Identity;
+        Vector3 World(Vector3 point) => origin + Vector3.Transform(Vector3.Transform(point, shift) * scale, turn);
         var tongue = pick?.Tongue ?? extended;
         var rest = DroolRestOf(actor, tongue);
         if(pick != null || ValidDroolRest(rest)) {

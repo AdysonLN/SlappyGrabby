@@ -32,7 +32,13 @@ public sealed partial class Plugin {
         public float StrokeRate, VoiceEnergy;
     }
     // (Drawn: the bones as drawn after our write - Customize+ & co on top - taken once the frame's rendered)
-    private sealed class FaceWrite { public hkQsTransformf[] Base = Array.Empty<hkQsTransformf>(), Result = Array.Empty<hkQsTransformf>(); public hkQsTransformf[]? Drawn; }
+    private sealed class FaceWrite {
+        public hkQsTransformf[] Base = Array.Empty<hkQsTransformf>(), Result = Array.Empty<hkQsTransformf>(); public hkQsTransformf[]? Drawn;
+        // (where the head is drawn against where we posed it - Customize+ moving the head (a lower head, say): the drool,
+        // and the picking of its spot, go by the head as drawn. Measured on the head bone, after each frame's drawn)
+        public Matrix4x4 DrawnShift = Matrix4x4.Identity;
+        public int ShiftBone = -2;
+    }
 
     private readonly Dictionary<nint, FaceMood> faceMoods = new();
     private readonly Dictionary<nint, FaceWrite> faceWrites = new();
