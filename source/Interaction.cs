@@ -190,7 +190,11 @@ public sealed partial class Plugin {
             // (the mouse resting: what's under it a moment ago still is - looked for again only ~20 times a second, or
             // as soon as the mouse moves)
             var pickNow = DateTime.UtcNow;
-            if(Vector2.Distance(mouse, lastPickMouse) < 1f && (pickNow - lastPickAt).TotalSeconds < 0.05 && lastPick is { } again &&
+            // (...or a hand's button goes down or up: its own busy arm is there to the mouse or not by that - SkinPoints.cs)
+            var pickHand = PickHandNow;
+            var sameHand = pickHand == lastPickHand;
+            lastPickHand = pickHand;
+            if(sameHand && Vector2.Distance(mouse, lastPickMouse) < 1f && (pickNow - lastPickAt).TotalSeconds < 0.05 && lastPick is { } again &&
                 actors.Contains(again.Actor)) {
                 picked = true;
                 (pickedActor, pickedKind, pickedSide, pickedVertex) = again;
@@ -870,6 +874,7 @@ public sealed partial class Plugin {
 
     private (nint Actor, ZoneKind Kind, int Side, int Vertex)? lastPick;
     private Vector2 lastPickMouse = new(-1e6f);
+    private int lastPickHand = -1;   // (whose button was down at the last pick)
     private DateTime lastPickAt;
 
     /// <summary>Dragging a hand over the skin: it lands again at most ~12 times a second (landing works the skin out

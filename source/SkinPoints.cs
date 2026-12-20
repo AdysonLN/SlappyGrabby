@@ -1251,6 +1251,9 @@ public sealed partial class Plugin {
     private long pickPatchesAll, pickPatchesNear;
     private long pickPointsSeen, pickBodiesSeen, pickCalls;   // (for the timing log: how much a pick looks at)
 
+    /// <summary>The hand whose button is pressed now (0 left, 1 right - as a press takes it, Interaction.cs); none: -1.</summary>
+    private int PickHandNow => handClicked[1] || (handDown[1] && !handDown[0]) ? 1 : handClicked[0] || handDown[0] ? 0 : -1;
+
     private bool MeshPick(Vector2 mouse, Vector3 camera, IEnumerable<nint> actors, out nint actor, out ZoneKind kind, out int side, out int vertex) {
         actor = 0; kind = default; side = -1; vertex = -1;
         pickCalls++;
@@ -1323,11 +1326,13 @@ public sealed partial class Plugin {
             if(!any) continue;
             pickPointsSeen += pickScratch.Count;
             using var onScreen = Time("pick: on screen");
-            // (your own arm and hand that's reaching or resting somewhere: not there to the mouse - what's under it is, so
-            // the same hand can be put again where it already lies, and never takes itself)
+            // (your own arm and hand that's reaching or resting somewhere: not there to that hand's own button - what's under
+            // it is, so the same hand can be put again where it already lies, and never takes itself. To the other hand's
+            // button, and with none pressed, it's there: your other hand can take it. It was gone to both)
             var ownBody = who == pickSelf;
-            var busyLeft = ownBody && hands[0] is { Releasing: false };
-            var busyRight = ownBody && hands[1] is { Releasing: false };
+            var pickHand = PickHandNow;
+            var busyLeft = ownBody && pickHand == 0 && hands[0] is { Releasing: false };
+            var busyRight = ownBody && pickHand == 1 && hands[1] is { Releasing: false };
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, _, partKind) = pickScratch[i];
                 if((busyLeft || busyRight) && pickWhich[i] is { } own && ArmOrHandSide(own.PartBone) is var limb and >= 0 && (limb == 0 ? busyLeft : busyRight)) continue;
