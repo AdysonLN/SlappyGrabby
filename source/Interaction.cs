@@ -109,7 +109,6 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         UpdateHandLock();
         UpdateUpDownMirror();
-        DrawLockNote();
         UpdateHandButtons();
         var group = CapturingKey == 0 && ComboDown(config.GroupKey);
         var grabOn = ComboDown(config.Key);
@@ -480,12 +479,20 @@ public sealed partial class Plugin {
             void AddCircle(int z, ZoneDef zone, Vector3 centre, Vector3 outward, Vector3 spin, Vector3 slapWay, float alongAt = float.NaN, float lever = 0, string? hairLock = null) {
                 var world = rootAt + Vector3.Transform(centre * rootScale, rootTurn);
                 if(!heldZone.HasValue && Vector3.Distance(camera, world) > config.MaxDistance * Math.Max(0.6f, size)) return;
-                if(!GameGui.WorldToScreen(world, out var screen)) return;
-                // the circle's size on screen: its radius, side-on to the camera
-                var view = SafeNormal(world - camera, Vector3.UnitZ);
-                var side = SafeNormal(Vector3.Cross(view, Vector3.UnitY), Vector3.UnitX);
-                if(!GameGui.WorldToScreen(world + side * zone.Radius * size, out var edge)) return;
-                var pixels = Math.Clamp(Vector2.Distance(screen, edge), 6f, 400f);
+                // the circle's size on screen: its radius, side-on to the camera. Off the screen (behind the camera,
+                // first person): no circle - the mouse's pick skips it, but a part looked for (held, grabbed) is still
+                // found where it is
+                Vector2 screen = default;
+                var pixels = 0f;
+                if(GameGui.WorldToScreen(world, out var projected)) {
+                    var view = SafeNormal(world - camera, Vector3.UnitZ);
+                    var side = SafeNormal(Vector3.Cross(view, Vector3.UnitY), Vector3.UnitX);
+                    if(GameGui.WorldToScreen(world + side * zone.Radius * size, out var edge)) {
+                        screen = projected;
+                        pixels = Math.Clamp(Vector2.Distance(projected, edge), 6f, 400f);
+                    }
+                }
+                if(!heldZone.HasValue && pixels <= 0f) return;
                 into.Add(new Target(actor, z, world, screen, pixels, outward, spin, size, rootTurn, rootScale, slapWay, up, alongAt, lever, hairLock));
             }
             for(var z = 0; z < ZoneDef.All.Length; z++) {
@@ -722,7 +729,7 @@ public sealed partial class Plugin {
         var now = DateTime.UtcNow;
         if((now - remote.SlapSoundsFrom).TotalSeconds > 1) { remote.SlapSoundsFrom = now; remote.SlapSounds = 0; }
         if(++remote.SlapSounds > 5) return;
-        SlapSound(t);
+        SlapSound(t, remote.Owner);
     }
 
     /// <summary>A group slap: both, full strength.</summary>
@@ -759,7 +766,7 @@ public sealed partial class Plugin {
         ToyHitNote(ToyHit.Slap, SelfActor()?.Address ?? 0, t.Actor, config.Strength * boost);
         foreach(var one in new[] { t, both }) {
             GrabRules.Slap(SpringFor(BodyFor(one.Actor), one.Zone), SlapInto(one), one.Outward, one.SpinAxis, one.Size, Strength * boost, random);
-            if(config.ShowCircles) slapRings.Add((one.Screen, one.Pixels, now));
+            if(config.ShowCircles && one.Pixels > 0f) slapRings.Add((one.Screen, one.Pixels, now));
         }
         SlapSound(t);
     }
@@ -775,13 +782,13 @@ public sealed partial class Plugin {
         var partner = PartnerZone(t.Zone);
         if(partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
             GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength * 0.35f * boost, random);
-        if(config.ShowCircles) slapRings.Add((t.Screen, t.Pixels, now));
+        if(config.ShowCircles && t.Pixels > 0f) slapRings.Add((t.Screen, t.Pixels, now));
         SlapSound(t);
     }
 
     /// <summary>A slap's sound, there: one of the takes at random (none there yet: nothing).</summary>
-    private void SlapSound(Target t) {
-        if(SlapTakes() is var takes and > 0) PlaySound($"slap_{random.Next(1, takes + 1)}", t.Centre, 0.9f);
+    private void SlapSound(Target t, nint source = 0) {
+        if(SlapTakes() is var takes and > 0) PlaySound($"slap_{random.Next(1, takes + 1)}", t.Centre, 0.9f, source: source);
     }
 
     /// <summary>A slap with your hand (the button's - both for a group slap): it swings in, the hit when it lands, and
