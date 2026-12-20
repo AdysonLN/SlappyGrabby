@@ -473,6 +473,23 @@ public sealed partial class Plugin {
         return true;
     }
 
+    // (how much room a mouth has inside, opened round what's in it - m, half across, on the face the shape was made on;
+    // a face bigger or smaller has as much more or less)
+    private const float MouthRoomRef = 0.018f;
+
+    /// <summary>How thick something can be in this one's mouth without going through the cheeks - m, half across, as
+    /// big as their face is and their body's scaled (0: no face found).</summary>
+    private unsafe float MouthRoom(nint actor) {
+        var pose = FacePose(actor);
+        if(pose == null || !Root(actor, out _, out _, out var scale)) return 0f;
+        var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
+        var fit = new List<(Vector3 Here, Vector3 There)>(MouthMarks.Length);
+        foreach(var (name, there) in MouthMarks) { var i = FaceBone(pose, name); if(i >= 0 && i < count) fit.Add((ToVector(pose->ModelPose[i].Translation), there)); }
+        if(!MouthFit(fit, out _, out var big, out _)) return 0f;
+        var room = MouthRoomRef * big * MathF.Max(scale.Y, 0.01f);
+        return float.IsFinite(room) ? room : 0f;
+    }
+
     private static readonly (string Bone, Vector3 At)[] MouthMarks = {
         ("j_f_eye_l", new(0.0250f, 0.0319f, 0.0390f)),
         ("j_f_eye_r", new(-0.0250f, 0.0319f, 0.0390f)),

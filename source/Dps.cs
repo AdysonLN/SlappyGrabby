@@ -1159,20 +1159,30 @@ public sealed partial class Plugin {
                 }
                 girth = Math.Clamp((MathF.Abs(sc.X) + MathF.Abs(sc.Y) + MathF.Abs(sc.Z) - MathF.Max(MathF.Abs(sc.X), MathF.Max(MathF.Abs(sc.Y), MathF.Abs(sc.Z)))) / 2f / against, 0.3f, 4f);
             }
-            // (the mouth: it goes in thinner - a usual one by a fifth, a thick one by up to two fifths - and the mouth opens no
-            // wider round it than that)
-            if(which == 2) thin = MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
-            if(which == 2) MouthNote(on, (length - far) * size, weight, girth * thin);
-            else {
+            // (how thick it really is there - as its model was measured, as its bones scale it, as big as its body is - m,
+            // half across; 0: not measured yet)
+            var radius = 0f;
+            if(MeasuredRadius(from) is var measured and > 0f && mid >= 0 && mid < pose->ModelPose.Length) {
+                var ms = pose->ModelPose[mid].Scale;
+                var crossNow = (MathF.Abs(ms.X) + MathF.Abs(ms.Y) + MathF.Abs(ms.Z) - MathF.Max(MathF.Abs(ms.X), MathF.Max(MathF.Abs(ms.Y), MathF.Abs(ms.Z)))) / 2f;
+                if(model != null && chain.Length / 2 < model.Grow.Length && model.Grow[chain.Length / 2] is var after and > 0.2f and < 5f) crossNow *= after;
+                radius = measured * crossNow * size;
+            }
+            if(which == 2) {
+                // (the mouth: it goes in thin enough to fit the mouth it's in - its real thickness against how much room
+                // that face has inside (MouthRoom); not measured yet: a usual one a fifth thinner, a thick one up to two
+                // fifths. Eased: the bones' scale bounces. The mouth opens no wider round it than that)
+                var mouthRoom = radius > 0.002f && float.IsFinite(radius) ? MouthRoom(on) : 0f;
+                var want = mouthRoom > 0f ? Math.Clamp(mouthRoom / radius, MouthThinLeast, 1f) : MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
+                thin = mouthFitThin.TryGetValue(from, out var thinWas) && float.IsFinite(thinWas) ? thinWas + (want - thinWas) * 0.2f : want;
+                if(mouthFitThin.Count > 64) mouthFitThin.Clear();
+                mouthFitThin[from] = thin;
+                if(DpsLogging(from, on)) dpsLog!.Append("  mouth: shaft ").Append(LogN(radius * 200f)).Append(" cm across, room ").Append(LogN(mouthRoom * 200f)).Append(" cm, thin ").Append(LogN(thin)).Append('\n');
+                MouthNote(on, (length - far) * size, weight, girth * thin);
+            } else {
                 HoleNote(on, which, (length - far) * size, weight, girth);
-                // (how thick it really is there - as its model was measured, as its bones scale it, as big as its body is:
-                // the opening's made to fit that - HoleFit.cs)
-                if(MeasuredRadius(from) is var measured and > 0f && mid >= 0 && mid < pose->ModelPose.Length) {
-                    var ms = pose->ModelPose[mid].Scale;
-                    var crossNow = (MathF.Abs(ms.X) + MathF.Abs(ms.Y) + MathF.Abs(ms.Z) - MathF.Max(MathF.Abs(ms.X), MathF.Max(MathF.Abs(ms.Y), MathF.Abs(ms.Z)))) / 2f;
-                    if(model != null && chain.Length / 2 < model.Grow.Length && model.Grow[chain.Length / 2] is var after and > 0.2f and < 5f) crossNow *= after;
-                    if(weight > 0.5f && length - far > 0f) HoleFitNote(on, which, measured * crossNow * size);
-                }
+                // (the opening's made to fit how thick it really is - HoleFit.cs)
+                if(radius > 0f && weight > 0.5f && length - far > 0f) HoleFitNote(on, which, radius);
             }
         }
         var keptAll = new float[count];
@@ -1522,6 +1532,8 @@ public sealed partial class Plugin {
     // tapers rather than steps, and most of the way there at the lips)
     private const float MouthThinUsual = 0.82f, MouthThinThick = 0.22f;
     private const float MouthThinBefore = 0.06f, MouthThinPast = 0.02f;
+    private const float MouthThinLeast = 0.45f;   // (fitted to the mouth: never thinner across than this)
+    private readonly Dictionary<nint, float> mouthFitThin = new();   // (by shaft owner: as thin as it's kept in a mouth, eased)
 
     /// <summary>A bone and everything hanging off it moved (model space).</summary>
     private static unsafe void DpsSlide(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched) {
