@@ -438,11 +438,11 @@ public sealed partial class Plugin {
         GposeTick();
         LateHandsTick();
         {
-            // (a leash in free mode: you're on it, but it doesn't move you or take your keys)
+            // (a leash in free mode: you're on it, but it doesn't move you or take your keys - a balloon always does)
             bool onLeash = false, onAnyLeash = false;
             if(Objects.LocalPlayer is { } leashedMe)
                 foreach(var remote in remotes.Values)
-                    if(remote.Owner != 0) foreach(var line in remote.LeashLines) if(line.Actor == leashedMe.Address) { onAnyLeash = true; if(remote.LeashMode != 2) onLeash = true; }
+                    if(remote.Owner != 0) foreach(var line in remote.LeashLines) if(line.Actor == leashedMe.Address) { onAnyLeash = true; if(remote.LeashMode != 2 || line.Balloon) onLeash = true; }
             if(carriedByOwner != 0) onLeash = true;
             carriedLocked = carriedByOwner != 0 && config.Enabled && !Client.IsGPosing && !NoFollowHere;   // (carried: moved by the one carrying you, like on a leash - Carry.cs)
             if(onAnyLeash && !statOnLeash) Count(ref config.StatTimesLeashed);

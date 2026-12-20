@@ -94,9 +94,9 @@ public sealed partial class Plugin {
     private void ReceiveFace(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.Face = 0;
         if(!d.TryGetProperty("fx", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() < 2) return;
-        if(!a[0].TryGetInt32(out var id) || id <= 0 || id > ushort.MaxValue || !IsFace((ushort)id)) return;   // (only a face pose - nothing else played on them)
+        if(!a[0].NumInt32(out var id) || id <= 0 || id > ushort.MaxValue || !IsFace((ushort)id)) return;   // (only a face pose - nothing else played on them)
         remote.Face = (ushort)id;
-        remote.FacePlays = a[1].TryGetInt32(out var plays) ? plays : 0;
+        remote.FacePlays = a[1].NumInt32(out var plays) ? plays : 0;
     }
 
     /// <summary>Every frame (the game's thread): the face poses held - yours and pairs'. Played again if the face was

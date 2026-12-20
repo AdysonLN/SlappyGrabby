@@ -621,7 +621,7 @@ public sealed partial class Plugin {
     private void ReceivePhone(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.PhoneUp = false;
         if(!d.TryGetProperty("ph", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() != 3) return;
-        if(!a[0].TryGetSingle(out var x) || !a[1].TryGetSingle(out var y) || !a[2].TryGetSingle(out var z)) return;
+        if(!a[0].NumSingle(out var x) || !a[1].NumSingle(out var y) || !a[2].NumSingle(out var z)) return;
         if(!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z)) return;
         var spot = Vector3.Clamp(new Vector3(x, y, z), new Vector3(-1.6f), new Vector3(1.6f));   // (a selfie's at arm's length)
         if(Vector3.Distance(spot, remote.PhoneOffset) > 1e-4f) {
@@ -640,22 +640,22 @@ public sealed partial class Plugin {
         if(d.TryGetProperty("phm", out var held) && held.ValueKind == System.Text.Json.JsonValueKind.Array && held.GetArrayLength() <= 64) {
             var values = new float[held.GetArrayLength()];
             var i = 0;
-            foreach(var e in held.EnumerateArray()) values[i++] = e.TryGetSingle(out var f) ? f : float.NaN;
-            remote.PhoneHeld = PhonePose.FromSync(values, config.PhoneMe);
+            foreach(var e in held.EnumerateArray()) values[i++] = e.NumSingle(out var f) ? f : float.NaN;
+            remote.PhoneHeld = PhonePose.FromSync(values, baseSet);   // (a slot missing: as it comes - not as you have yours)
         } else {
             var values = baseSet.ToSync();
             if(d.TryGetProperty("phd", out var diff) && diff.ValueKind == System.Text.Json.JsonValueKind.Array && diff.GetArrayLength() <= 128) {
                 var at = -1;
                 foreach(var e in diff.EnumerateArray()) {
-                    if(at < 0) { at = e.TryGetInt32(out var slot) && slot >= 0 && slot < values.Length ? slot : int.MaxValue; continue; }
-                    if(at != int.MaxValue && e.TryGetSingle(out var v) && float.IsFinite(v)) values[at] = v;
+                    if(at < 0) { at = e.NumInt32(out var slot) && slot >= 0 && slot < values.Length ? slot : int.MaxValue; continue; }
+                    if(at != int.MaxValue && e.NumSingle(out var v) && float.IsFinite(v)) values[at] = v;
                     at = -1;
                 }
             }
             remote.PhoneHeld = PhonePose.FromSync(values, baseSet);
         }
         remote.PhoneHand = Int(d, "phs", 0) == 1 ? 1 : 0;
-        remote.PhoneSize = d.TryGetProperty("phz", out var z2) && z2.TryGetSingle(out var size) && float.IsFinite(size) ? Math.Clamp(size, 0.4f, 3f) : 1f;   // (not said: as it comes)
+        remote.PhoneSize = d.TryGetProperty("phz", out var z2) && z2.NumSingle(out var size) && float.IsFinite(size) ? Math.Clamp(size, 0.4f, 3f) : 1f;   // (not said: as it comes)
         remote.PhoneLook = TypePart(look) == PhoneType && HandlePart(look) is { } c ? LookKey(PhoneType, "silver", c) : LookKey(PhoneType, "silver", new Vector3(1f, 0.74545455f, 0.9884299f));
         remote.PhoneUp = true;
     }

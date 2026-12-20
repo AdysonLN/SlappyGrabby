@@ -50,7 +50,7 @@ public sealed partial class Plugin {
     /// there; the wheel (once it has a spot of its own) moves it out of the skin / in closer. True: the mouse is this's.</summary>
     private unsafe bool UpdateLeashSpot() {
         spotWheelHover = false;
-        var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
+        var down = GameInFront() && (GetAsyncKeyState(0x01) & 0x8000) != 0;   // (a click in another window isn't one here)
         var pressed = down && !spotMouseWas;
         spotMouseWas = down;
         var lines = new List<LeashLine>();

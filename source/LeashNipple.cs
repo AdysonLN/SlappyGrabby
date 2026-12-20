@@ -77,7 +77,7 @@ public sealed partial class Plugin {
     /// their chest). True: the mouse is this's (a press on the dot - not a grab).</summary>
     private unsafe bool UpdateNippleSpot() {
         nippleWheelHover = false;
-        var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
+        var down = GameInFront() && (GetAsyncKeyState(0x01) & 0x8000) != 0;   // (a click in another window isn't one here)
         var pressed = down && !nippleMouseWas;
         nippleMouseWas = down;
         var lines = new List<LeashLine>();

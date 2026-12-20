@@ -121,12 +121,13 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the puddles
 
     private readonly Dictionary<nint, int> poolOwners = new();
+    private int poolOwnersNext;   // (counted on past a clear: a new owner never gets a key a puddle still has)
 
     /// <summary>The puddle key for someone else's hole (yours: 0 pussy, 1 anus).</summary>
     private int RemotePoolKey(nint owner, int hole) {
         if(!poolOwners.TryGetValue(owner, out var n)) {
             if(poolOwners.Count > 32) poolOwners.Clear();
-            poolOwners[owner] = n = poolOwners.Count;
+            poolOwners[owner] = n = poolOwnersNext++;
         }
         return 100 + n * 2 + Math.Clamp(hole, 0, 1);
     }

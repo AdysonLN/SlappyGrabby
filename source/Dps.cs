@@ -360,6 +360,10 @@ public sealed partial class Plugin {
         return true;
     }
 
+    /// <summary>A pair's "bottom" with you (you the top: yours into theirs) that takes your shaft - not your mouth on their
+    /// anus, nor your hand fingering it.</summary>
+    private bool PairTopUsesShaft(RemotePlayer remote, int hole) => TopUsesShaft(hole, remote.Dps.Anal.Contains((MyIdent(), hole, true)));
+
     /// <summary>The DPS itself, once you're lined up (or as you are).</summary>
     private void DpsBegin(nint who, string ident, int which, bool bottom) {
         var what = bottom ? $"{NameOf(who)}'s into your {DpsNames[which]}" : $"yours into {NameOf(who)}'s {DpsNames[which]}";
@@ -472,10 +476,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The holders' map) a shaft key's entry fits yours going into <paramref name="receiver"/>'s
-    /// <paramref name="hole"/>: the same place - or their other hand (both hands on one shaft).</summary>
+    /// <paramref name="hole"/>: the same place - or their other hand (both hands on one shaft) - or between two people's
+    /// breasts at once (Tits.cs).</summary>
     private static bool ShaftFits(int key, nint who, nint receiver, int hole) {
         var at = DpsShaft - key;
-        return who == receiver && (at == hole || DpsHand(at) && DpsHand(hole));
+        return (at == DpsTits && hole == DpsTits) || who == receiver && (at == hole || DpsHand(at) && DpsHand(hole));
     }
 
     /// <summary>Your shaft's somewhere (as <paramref name="held"/> has it) it can't be along with
@@ -496,9 +501,11 @@ public sealed partial class Plugin {
     private bool DpsHoldOrStop(Dictionary<int, nint> held, MyDps m, nint self) {
         var spot = m.Bottom || m.Target == self;
         if(spot && held.TryGetValue(m.Hole, out var inIt) && inIt != m.Target) { DpsStop(m, $"- your {DpsNames[m.Hole]} is already occupied by {Occupant(inIt)}."); return false; }
-        if(!m.Bottom && DpsShaftElsewhere(held, m.Target, m.Hole, out var taker)) { DpsStop(m, $"- yours is already taken by {Occupant(taker, true)}."); return false; }
+        // (a mouth licking, a hand fingering: your shaft isn't in it - nothing of it to be taken)
+        var shaft = !m.Bottom && TopUsesShaft(m.Hole, m.Anal);
+        if(shaft && DpsShaftElsewhere(held, m.Target, m.Hole, out var taker)) { DpsStop(m, $"- yours is already taken by {Occupant(taker, true)}."); return false; }
         if(spot) held[m.Hole] = m.Target;
-        if(!m.Bottom) held[ShaftKey(m.Hole)] = m.Target;
+        if(shaft) held[ShaftKey(m.Hole)] = m.Target;
         m.Held = m.Hole;
         return true;
     }
@@ -506,7 +513,7 @@ public sealed partial class Plugin {
     /// <summary>A pair's link with you is turned away: someone else is in that spot of yours (their top) or has your
     /// shaft (their bottom), as <paramref name="held"/> has it - and it isn't theirs, in already.</summary>
     private bool DpsTurnedAway(Dictionary<int, nint> held, RemotePlayer remote, int hole, bool bottom) =>
-        !remote.Dps.Said.Contains($"{hole}{(bottom ? 'b' : 't')}") && (bottom ? DpsShaftElsewhere(held, RealActor(remote.Owner), hole, out _)
+        !remote.Dps.Said.Contains($"{hole}{(bottom ? 'b' : 't')}") && (bottom ? PairTopUsesShaft(remote, hole) && DpsShaftElsewhere(held, RealActor(remote.Owner), hole, out _)
             : held.TryGetValue(hole, out var holder) && holder != RealActor(remote.Owner));
 
     private void DpsStop(MyDps one, string why) {
@@ -589,13 +596,13 @@ public sealed partial class Plugin {
                 if(remote.Owner != 0 && DrawnLalafell(remote.Owner)) continue;
                 // (yours into theirs: only while their spot's set up - DPS off there, nothing of yours is in it)
                 foreach(var (to, hole, bottom) in remote.Dps.Links)
-                    if(to == mine && remote.Dps.Said.Contains($"{hole}{(bottom ? 'b' : 't')}") && (!bottom || TheirHole(remote, hole) is { Set: true }))
+                    if(to == mine && remote.Dps.Said.Contains($"{hole}{(bottom ? 'b' : 't')}") && (!bottom || TheirHole(remote, hole) is { Set: true } && PairTopUsesShaft(remote, hole)))
                         occupied.TryAdd(bottom ? ShaftKey(hole) : hole, RealActor(remote.Owner));
             }
             foreach(var m in myDps)
                 if(m.Held == m.Hole) {
                     if(m.Bottom || m.Target == self.Address) occupied.TryAdd(m.Hole, m.Target);
-                    if(!m.Bottom && (RemoteFor(m.Target) is not { } topTo || TheirHole(topTo, m.Hole) is { Set: true })) occupied.TryAdd(ShaftKey(m.Hole), m.Target);
+                    if(!m.Bottom && TopUsesShaft(m.Hole, m.Anal) && (RemoteFor(m.Target) is not { } topTo || TheirHole(topTo, m.Hole) is { Set: true })) occupied.TryAdd(ShaftKey(m.Hole), m.Target);
                 }
         }
 
@@ -680,7 +687,7 @@ public sealed partial class Plugin {
                         }
                         // (their "top": theirs into yours; their "bottom": yours into theirs)
                         if(!bottom) { active.Add((remote.Owner, self.Address, hole, MyHole(hole))); occupied.TryAdd(hole, RealActor(remote.Owner)); }
-                        else if(TheirHole(remote, hole) is { Set: true } into) { active.Add((self.Address, remote.Owner, hole, into)); occupied.TryAdd(ShaftKey(hole), RealActor(remote.Owner)); }
+                        else if(TheirHole(remote, hole) is { Set: true } into) { active.Add((self.Address, remote.Owner, hole, into)); if(PairTopUsesShaft(remote, hole)) occupied.TryAdd(ShaftKey(hole), RealActor(remote.Owner)); }
                         else continue;
                         if(d.Anal.Contains((to, hole, bottom))) analNow.Add((active[^1].Item1, active[^1].Item2, hole));
                         if(d.Said.Add($"{hole}{(bottom ? 'b' : 't')}")) {
@@ -930,7 +937,7 @@ public sealed partial class Plugin {
         if(d.TryGetProperty("dpt", out var turned) && turned.ValueKind == JsonValueKind.Array)
             foreach(var one in turned.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.Array && one.GetArrayLength() is 2 or 3 && one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and <= 96 } awayWho &&
-                   one[1].ValueKind == JsonValueKind.Number && one[1].TryGetInt32(out var awayHole) && awayHole is >= 0 and <= 4 && side.Taken.Count < 8)
+                   one[1].ValueKind == JsonValueKind.Number && one[1].TryGetInt32(out var awayHole) && awayHole is >= 0 and <= 5 && side.Taken.Count < 8)
                     side.Taken.Add((awayWho, awayHole, one.GetArrayLength() == 3 && one[2].ValueKind == JsonValueKind.Number && one[2].TryGetInt32(out var role) && role == 1));
     }
 

@@ -146,6 +146,7 @@ public sealed partial class Plugin {
         var index = FreeShotPieceIndex();
         var p = shotPieces[index];
         p.Stage = 1;
+        p.From = pullGiver;   // (whose it is - a slot used before still had the last one's)
         p.At = at;
         p.Speed = speed;
         p.Size = thick * (0.45f + 0.35f * (float)pullRandom.NextDouble());

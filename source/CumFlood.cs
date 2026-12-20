@@ -190,7 +190,7 @@ public sealed partial class Plugin {
         var best = float.MaxValue;
         foreach(var pool in floodPools) {
             var far = Vector3.Distance(pool.At, at);
-            var reach = 0.6f * PoolRadius(pool);
+            var reach = 0.6f * PoolRadius(pool) * 0.005f;   // (the radius in blob units - half a centimetre each: in metres)
             if(far < reach + 0.02f && far < best) { best = far; near = pool; }
         }
         if(near == null && floodPools.Count >= 16) {
@@ -213,8 +213,9 @@ public sealed partial class Plugin {
         if(CumStays)
             foreach(var pool in floodPools) {
                 var w = PoolRadius(pool);
+                // (whose: a pair's kept in their look - and gone with theirs, as their shots are)
                 var b = new KeptBlob {
-                    Centre = pool.At, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, pool.Turn), Stretch = new Vector3(w, MathF.Min(w * 0.05f, 0.9f), w * pool.Streak),
+                    Look = CumLookOf(floodActor), Shooter = ShooterOf(floodActor), Where = pool.At, Centre = pool.At, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, pool.Turn), Stretch = new Vector3(w, MathF.Min(w * 0.05f, 0.9f), w * pool.Streak),
                 };
                 var key = FloorKey(b.Centre);
                 KeptGroupFor(key, 0, b.Centre).Blobs.Add(b);
