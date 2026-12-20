@@ -200,6 +200,9 @@ public sealed partial class Plugin {
             if(!mine[only]) return;   // (they hold your hand: their side moves it)
         }
         else if((people[0] != 0 && !mine[0]) || (people[1] != 0 && !mine[1])) { Say("[Slappy & Grabby] they're the one holding your hand - they can change that."); return; }
+        // (the hand they'd go to holds something else - a grab, a leash: that stays, nobody's moved onto it)
+        for(var s = 0; s < 2; s++)
+            if(people[1 - s] != 0 && people[s] == 0 && hands[s] is { Releasing: false }) { Say("[Slappy & Grabby] that hand's busy."); return; }
         var old = new[] { hands[0], hands[1] };
         for(var s = 0; s < 2; s++) {
             var who = people[1 - s];

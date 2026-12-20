@@ -4,7 +4,7 @@ namespace GrabbySlappy;
 
 // How many are connected to the sync server now (its /health page) - asked every 30 s while a window showing it is open.
 public sealed partial class Plugin {
-    private static readonly System.Net.Http.HttpClient health = new(SyncEndpoint.CreateHandler()) { Timeout = TimeSpan.FromSeconds(8) };
+    private static readonly System.Net.Http.HttpClient health = new(SyncEndpoint.CreateHandler()) { Timeout = TimeSpan.FromSeconds(8), MaxResponseContentBufferSize = 4096 };   // ("ok 12": more than that isn't the count)
     private DateTime onlineAskedAt = DateTime.MinValue;
     internal volatile string onlineText = "...";
     private volatile bool onlineAsking;

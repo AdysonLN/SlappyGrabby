@@ -308,7 +308,10 @@ public sealed partial class Plugin {
                 var json = PoseJson(who);
                 if(json == null) { exportSaid = "Couldn't read their skeleton."; continue; }
                 System.IO.Directory.CreateDirectory(PosesFolder);
-                var file = System.IO.Path.Combine(PosesFolder, $"pose_{DateTime.Now:yyyyMMdd_HHmmss}.pose");
+                // (two in the same second - both asked at once: _2, _3, not one written over the other)
+                var stamp = $"pose_{DateTime.Now:yyyyMMdd_HHmmss}";
+                var file = System.IO.Path.Combine(PosesFolder, $"{stamp}.pose");
+                for(var n = 2; System.IO.File.Exists(file); n++) file = System.IO.Path.Combine(PosesFolder, $"{stamp}_{n}.pose");
                 System.IO.File.WriteAllText(file, json);
                 exportSaid = $"Saved {System.IO.Path.GetFileName(file)}";
                 Log.Information($"[gpose] pose saved: {file}");

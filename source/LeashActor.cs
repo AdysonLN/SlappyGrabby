@@ -439,6 +439,7 @@ public sealed partial class Plugin {
 
     private unsafe void MakeLeashActor((nint Holder, nint Leashed) key, DateTime now, uint territory, string skin) {
         var holder = key.Holder;
+        if(Objects.LocalPlayer is not { } you) return;   // (set up from you, below - logging out: no leash made)
         var com = ClientObjectManager.Instance();
         var index = com->CreateBattleCharacter();
         if(index == 0xFFFFFFFF) { Log.Warning("[leash] no free object slot for a leash"); return; }
@@ -447,7 +448,7 @@ public sealed partial class Plugin {
         if(made == null) { DeleteCloneIndex((ushort)index); return; }
         // (set up from you - not an NPC nearby: a copy of an NPC kept being that NPC to the game - its chat bubbles
         // came up over the leash. Penumbra's link to you is undone below, and the leash's own files go on it)
-        var source = (CharacterStruct*)Objects.LocalPlayer!.Address;
+        var source = (CharacterStruct*)you.Address;
         made->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position);
         // (your effects and statuses aren't the leash's: emptied, nothing of yours kept)
         ForgetCopiedEffects((CharacterStruct*)made);
@@ -473,7 +474,8 @@ public sealed partial class Plugin {
         foreach(var (key, a) in leashActors.ToList()) RemoveLeashActor(key, a);
         try {
             if(leashCollection != Guid.Empty) PenumbraFunc<Guid, int>("Penumbra.DeleteTemporaryCollection.V5", leashCollection);
-            foreach(var collection in leashSkinCollections.Values) PenumbraFunc<Guid, int>("Penumbra.DeleteTemporaryCollection.V5", collection);
+            foreach(var collection in leashSkinCollections.Values)   // (the classic skin's is leashCollection itself: gone already)
+                if(collection != leashCollection) PenumbraFunc<Guid, int>("Penumbra.DeleteTemporaryCollection.V5", collection);
             if(leashModAll) PenumbraFunc<string, int, int>("Penumbra.RemoveTemporaryModAll.V5", LeashModTag, 99);
         } catch(Exception) { }
         leashCollection = Guid.Empty;
@@ -487,20 +489,28 @@ public sealed partial class Plugin {
         if(leashSkinCollections.Count > 40) return false;   // (a lot of colours made already: the plain skin instead)
         if(leashSkinCollections.ContainsKey(skin)) return true;
         if(leashSkinsFailed.Contains(skin)) return false;
+        var collection = Guid.Empty;
         try {
             var paths = PathsFor(skin);   // (the material made by the plugin: LeashSkins.cs)
-            var (made, collection) = PenumbraFunc<string, string, (int, Guid)>("Penumbra.CreateTemporaryCollection.V6", "GrabbySlappy", $"Slappy Leash ({skin})");
+            (var made, collection) = PenumbraFunc<string, string, (int, Guid)>("Penumbra.CreateTemporaryCollection.V6", "GrabbySlappy", $"Slappy Leash ({skin})");
             if(made != 0 || collection == Guid.Empty) { leashSkinsFailed.Add(skin); return false; }
             var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", LeashModTag, collection, paths, string.Empty, 99);
-            if(added != 0) { leashSkinsFailed.Add(skin); return false; }
+            if(added != 0) { leashSkinsFailed.Add(skin); DropLeashCollection(collection); return false; }
             leashSkinCollections[skin] = collection;
             Log.Warning($"[leash] skin {skin}: Penumbra collection {collection}");
             return true;
         } catch(Exception ex) {
             Log.Warning($"[leash] skin {skin} couldn't be made ({ex.Message})");
             leashSkinsFailed.Add(skin);
+            DropLeashCollection(collection);
             return false;
         }
+    }
+
+    /// <summary>A collection made for nothing (its files didn't go on): taken away again, not left in Penumbra.</summary>
+    private void DropLeashCollection(Guid collection) {
+        if(collection == Guid.Empty) return;
+        try { PenumbraFunc<Guid, int>("Penumbra.DeleteTemporaryCollection.V5", collection); } catch(Exception) { }
     }
 
     /// <summary>What a copy took over from whoever it was copied from - their statuses, their visual effects (the

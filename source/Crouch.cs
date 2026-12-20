@@ -49,6 +49,7 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, float> gposeCrouchLevels = new();
     private nint crouchFor;
     private bool crouchWasGposing;
+    private nint crouchSelfCopy;      // (GPose: your own copy there - its crouch is yours again on the way out)
     private readonly Dictionary<nint, DateTime> crouchSeen = new();   // (when each one was last down by hand: seen up again from there)
 
     /// <summary>Every frame (UI): the crouch key and the wheel.</summary>
@@ -65,9 +66,13 @@ public sealed partial class Plugin {
                 crouchLevel = gposeCrouchLevels.TryRemove(who, out var had) ? had : 0f;
             }
             foreach(var actor in gposeCrouchLevels.Keys) if(!ObjectAlive(actor)) gposeCrouchLevels.TryRemove(actor, out _);
+            if(GposeSelfCopy() is { } yourCopy) crouchSelfCopy = yourCopy.Address;
         } else {
             // (out again: your actors as GPose left them)
             if(crouchWasGposing) foreach(var a in actorsShown) a.Crouch = gposeCrouchLevels.TryGetValue(a.Address, out var left) ? left : crouchFor == a.Address ? crouchLevel : 0f;
+            // (...and you as your own copy there had you - not whoever else you were posing as last)
+            if(crouchWasGposing && crouchFor != crouchSelfCopy) crouchLevel = gposeCrouchLevels.TryGetValue(crouchSelfCopy, out var yours) ? yours : 0f;
+            crouchSelfCopy = 0;
             if(!gposeCrouchLevels.IsEmpty) gposeCrouchLevels.Clear();
         }
         if(who != 0) crouchFor = who;
