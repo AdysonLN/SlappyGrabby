@@ -34,6 +34,7 @@ public sealed partial class Plugin {
         public bool FromYou;       // (not from a file: you, as you were when it was made - a clone of you)
         public int Stage;          // (1 being read - not drawn yet; 2 its mods on, waiting to be drawn; 3 all on)
         public int Checks;         // (looked at again after it's all on: whether it kept it)
+        public int Redraws;        // (drawn again by those checks - a few times, not forever)
         public double Since;
     }
 
@@ -808,8 +809,9 @@ public sealed partial class Plugin {
                 var answer = Interface.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState").InvokeFunc(read.Glamourer, index, 0u, 6ul);
                 if(LoggingOn || answer != 0) Log.Warning($"[actor] {actor.Label}: its look put on again ({answer}){(redrawn ? ", after drawing it again" : string.Empty)}");
             } catch(Exception) { }
-        // (drawn again: looked at once more after)
-        if(redrawn && look.Checks >= 2) look.Checks = 1;
+        // (drawn again: looked at once more after - twice at most: something else keeps giving it another collection,
+        // it's left as it is rather than drawn again every 3 s)
+        if(redrawn && look.Checks >= 2 && look.Redraws++ < 2) look.Checks = 1;
         look.Since = clock.Elapsed.TotalSeconds;
     }
 
@@ -1170,9 +1172,11 @@ internal static class McdfReader {
             if(root.TryGetProperty("Files", out var list) && list.ValueKind == JsonValueKind.Array)
                 foreach(var one in list.EnumerateArray()) {
                     if(one.ValueKind != JsonValueKind.Object || !one.TryGetProperty("Length", out var size) || !size.TryGetInt64(out var bytes) || bytes < 0) throw new InvalidDataException("the file's damaged");
+                    // (checked before adding: a huge length would wrap the total round to below the cap)
+                    if(bytes > MostBytes - total) throw new InvalidDataException("the file's too big");
                     total += bytes;
                     files.Add((Paths(one), bytes));
-                    if(files.Count > MostFiles || total > MostBytes) throw new InvalidDataException("the file's too big");
+                    if(files.Count > MostFiles) throw new InvalidDataException("the file's too big");
                 }
             if(root.TryGetProperty("FileSwaps", out var swaps) && swaps.ValueKind == JsonValueKind.Array)
                 foreach(var one in swaps.EnumerateArray()) {
