@@ -16,7 +16,6 @@ public sealed partial class Plugin {
     // (each wave's moment after the build - closer together at first, further apart as it goes)
     private static readonly double[] ReceiverWaves = { 0.0, 0.45, 0.85, 1.3, 1.8, 2.35, 2.95, 3.6 };
     private static readonly float[] ReceiverWaveStrength = { 1f, 0.95f, 0.85f, 0.75f, 0.62f, 0.5f, 0.38f, 0.26f };
-    private int receiverWaveNext;
     private readonly HashSet<int> receiverTouched = new();
 
     internal double receiverShootAt;   // (/slappy climax test with a penis: when it shoots - as the waves begin)
@@ -60,26 +59,28 @@ public sealed partial class Plugin {
         return most;
     }
 
-    /// <summary>(The bone update, last) the climax on your body, on top of the animation.</summary>
+    /// <summary>Pose the body before the final hand and effect attachments.</summary>
     private unsafe void ApplyReceiverClimax() {
         var now = clock.Elapsed.TotalSeconds;
         captureTargets.Clear();
-        if(receiverClimaxAsked) { receiverClimaxAsked = false; receiverClimaxAt = now; receiverWaveNext = 0; }
+        climaxMoved.Clear();
+        if(receiverClimaxAsked) { receiverClimaxAsked = false; receiverClimaxAt = now; }
         // (fingering yourself, the heart pressed: the build-up's own moving first - SoloClimax.cs; pairs' too)
         ApplySoloBodies(now);
         var t = now - receiverClimaxAt;
         if(t > ReceiverBuild + ReceiverPeak + ReceiverAfter || t < 0) return;
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
-        ReceiverBody(self.Address, hands, t, ref receiverWaveNext, true);
+        ReceiverBody(self.Address, hands, t, true);
     }
 
     /// <summary>The climax on one body, <paramref name="t"/> seconds into it - yours (<paramref name="mine"/>), or
     /// someone's shown here (a pair's, your copy's: SoloClimax.cs). Their hands' holds: left to those - but one fingering
     /// its own body goes with the hips, so the fingers stay where they are in it.</summary>
-    private unsafe void ReceiverBody(nint me, HandHold?[]? handSet, double t, ref int waveNext, bool mine) {
+    private unsafe void ReceiverBody(nint me, HandHold?[]? handSet, double t, bool mine) {
         var pose = Pose(me, out _);
         if(pose == null || pose->ModelInSync == 0) return;
         var body = HandBody(me);
+        climaxMoved.Add(me);
         // how it goes: tension building, the waves, then the trembling out
         var build = (float)Math.Clamp(t / ReceiverBuild, 0, 1);
         var sincePeak = t - ReceiverBuild;
@@ -150,12 +151,6 @@ public sealed partial class Plugin {
         var clench = sincePeak >= 0 && sincePeak < ReceiverPeak ? wave : 0f;
         var loose = 0.35f * MathF.Max(0f, 1f - clench * 2f) * tension;
         if(loose > 0.01f) { HoleNote(me, 0, 0.02f * loose, 1f, 1.2f); HoleNote(me, 1, 0.02f * loose, 1f, 1.2f); }
-        // the waves: a moan and the face with each (the stronger ones)
-        if(sincePeak >= 0 && waveNext < ReceiverWaves.Length && sincePeak >= ReceiverWaves[waveNext]) {
-            var strength = ReceiverWaveStrength[waveNext];
-            MoanImpact(me, 1.5f + 3f * strength);
-            waveNext++;
-        }
     }
 
     /// <summary>The hands fingering their own body (pussy, butthole): where each is against the hips now - before the
@@ -191,7 +186,7 @@ public sealed partial class Plugin {
 
     /// <summary>A limb bent to reach back to where its end was (and turned as it was): the middle joint bent to the
     /// length that's needed, in the plane it already bends in, then the whole limb swung onto it - an IK on the hand / foot.</summary>
-    private unsafe void ReachLimb(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, string upperName, string lowerName, string endName, Vector3 target, Quaternion endTurn) {
+    private unsafe void ReachLimb(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, string upperName, string lowerName, string endName, Vector3 target, Quaternion endTurn, Vector3 bendHint = default) {
         int a = BoneIndex(body, pose, upperName), b = BoneIndex(body, pose, lowerName), c = BoneIndex(body, pose, endName);
         if(a < 0 || b < 0 || c < 0) return;
         if(!Read(pose, a, out var pa, out _) || !Read(pose, b, out var pb, out _) || !Read(pose, c, out var pc, out _)) return;
@@ -201,6 +196,12 @@ public sealed partial class Plugin {
         var want = Math.Clamp(Vector3.Distance(pa, target), MathF.Abs(l1 - l2) + 1e-3f, l1 + l2 - 1e-3f);
         // the bend at the middle joint: to the angle that makes the limb that long
         var normal = Vector3.Cross(pb - pa, pc - pb);
+        // A straight arm has no bend plane. Use the grip's outward elbow
+        // direction so it can fold again as the shoulder moves closer.
+        if(normal.LengthSquared() <= 1e-10f && bendHint != default) {
+            normal = Vector3.Cross(bendHint, pc - pa);
+            if(normal.LengthSquared() <= 1e-10f) normal = Vector3.Cross(Vector3.UnitY, pc - pa);
+        }
         if(normal.LengthSquared() > 1e-10f) {
             normal = Vector3.Normalize(normal);
             float Angle(Vector3 end) => MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(pa - pb), Vector3.Normalize(end - pb)), -1f, 1f));
@@ -213,7 +214,12 @@ public sealed partial class Plugin {
         }
         // the whole limb swung so its end's on the spot
         if(!Read(pose, c, out pc, out _)) return;
-        var swing = FromTo(SafeNormal(pc - pa, Vector3.UnitY), SafeNormal(target - pa, Vector3.UnitY));
+        // The small-angle cutoff in FromTo can leave several millimetres
+        // of wrist error on a long arm.
+        var from = SafeNormal(pc - pa, Vector3.UnitY);
+        var to = SafeNormal(target - pa, Vector3.UnitY);
+        var dot = Vector3.Dot(from, to);
+        var swing = dot < -.99999f ? FromTo(from, to) : Quaternion.Normalize(new Quaternion(Vector3.Cross(from, to), 1 + dot));
         reachTouched.Clear();
         RotateSubtree(body, pose, a, pa, swing, reachTouched);
         // and the hand / foot turned as it was

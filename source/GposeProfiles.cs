@@ -212,7 +212,7 @@ public sealed partial class Plugin {
         var saved = config;
         config = own;
         try {
-            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + TipState() + MoanState() + FaceMoodState() + DpsSpeedState() + CumStyleState() + PenisSoftState() + LipsState() + "}";
+            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + TipState() + MoanState() + FaceMoodState(own) + DpsSpeedState() + CumStyleState() + PenisSoftState() + LipsState() + "}";
         } finally { config = saved; }
         // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
         if(mirror) {
@@ -270,7 +270,7 @@ public sealed partial class Plugin {
                 }
             ImGui.EndCombo();
         }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip(Client.IsGPosing ? "GPose only: yours and each actor's DPS settings - changes here are put back when GPose ends.\nSave them with the preset bar while they're picked."
+        if(ImGui.IsItemHovered()) PluginTip.Text(Client.IsGPosing ? "GPose only: yours and each actor's DPS settings - changes here are put back when GPose ends.\nSave them with the preset bar while they're picked."
             : "Whose DPS settings these are: yours, or an actor's own.\nAn actor's aren't kept - save them with the preset bar while it's picked.");
         ImGui.Spacing();
     }

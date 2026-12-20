@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     private sealed class SoloRun {
         public double At;
         public bool SpasmOnly;        // (no build-up: only the body coming - your copy's, in a climax with you)
-        public int WaveNext, FaceWave;
+        public int FaceWave;
         public double StrainAt;
         public bool Rested;
     }
@@ -198,11 +198,11 @@ public sealed partial class Plugin {
             var t = now - run.At;
             if(t < 0) continue;
             var set = RemoteFor(actor)?.Hands;
-            if(run.SpasmOnly) { if(t < ReceiverLength) ReceiverBody(actor, set, t, ref run.WaveNext, false); continue; }
+            if(run.SpasmOnly) { if(t < ReceiverLength) ReceiverBody(actor, set, t, false); continue; }
             if(t >= SoloLength) continue;
             SoloBuildBody(actor, set, t);
             var coming = t - SoloBuild;
-            if(coming >= 0 && coming < ReceiverLength) ReceiverBody(actor, set, coming, ref run.WaveNext, false);
+            if(coming >= 0 && coming < ReceiverLength) ReceiverBody(actor, set, coming, false);
         }
     }
 
@@ -244,6 +244,7 @@ public sealed partial class Plugin {
         foreach(var (upper, lower, end, side) in ReceiverLimbs)
             if(side < 0 && Read(pose, BoneIndex(body, pose, end), out var endAt, out var endTurn)) feet.Add((upper, lower, end, endAt, endTurn));
         var follow = HipsFollowers(actor, body, pose, handSet);
+        climaxMoved.Add(actor);
         // the rocking: from a little under once a second to over twice, as it builds - stopping as it hits
         var ts = (float)t;
         var tb = (float)Math.Min(t, SoloBuild);

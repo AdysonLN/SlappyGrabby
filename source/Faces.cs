@@ -22,6 +22,13 @@ public sealed partial class Plugin {
         public FaceDelta[]? Prev; public float PrevWeight; public double PrevAt;
         public float ArousalShown = 0.15f;   // (how far gone, as the face shows it: eased - each thrust's jump in it was a jump in the face)
         public double NextIdle, NextBlink, BlinkAt = -10, LastImpact = -10, EndedAt = -10;
+        public ExprStyle? Style;   // (an expression style held instead of the steady faces - kept till the face is gone)
+        public float Kick, StyleMouth, ImpactStrength = 1f;
+        public double StyleAt, StyleStart;
+        public FaceMotion Motion = new();
+        public DroolRun? Drool;
+        public bool TongueWanted, DroolWanted, FacePosed;
+        public float StrokeRate, VoiceEnergy;
     }
     private sealed class FaceWrite { public hkQsTransformf[] Base = Array.Empty<hkQsTransformf>(), Result = Array.Empty<hkQsTransformf>(); }
 
@@ -93,27 +100,83 @@ public sealed partial class Plugin {
     /// <summary>(A thrust, a stroke) their face reacts.</summary>
     private void FaceImpact(nint actor, float speed) => faceImpacts.Enqueue((actor, speed));
 
-    private (bool On, float Strength) FaceSettingsOf(nint actor) {
-        if(MineFor(actor)) return (config.FacesOn, Math.Clamp(config.FaceStrength, 0f, 1.5f));
-        if(StyleFor(actor) is { } remote) return remote.Faces ?? (false, 0f);
-        return (config.FacesOn, config.FaceStrength);
+    private (bool On, float Strength, int Style, bool Tongue, bool Drool) FaceSettingsOf(nint actor, bool giver) {
+        if(!MineFor(actor) && StyleFor(actor) is { } remote) {
+            if(remote.Faces is not { } f) return default;
+            return (f.On, f.Strength, giver ? f.GiverStyle : f.Style, giver ? f.GiverTongue : f.Tongue, f.Drool);
+        }
+        return (mainConfig.FacesOn, mainConfig.FaceStrength, giver ? mainConfig.FaceGiverStyle : mainConfig.FaceStyle,
+            giver ? mainConfig.FaceGiverTongue : mainConfig.FaceTongue, mainConfig.FaceDrool);
     }
 
-    private string FaceMoodState() => !config.DpsOn || SelfLalafell ? string.Empty :
-        FormattableString.Invariant($",\"fm\":[{(config.FacesOn ? 1 : 0)},{Math.Clamp(config.FaceStrength, 0f, 1.5f):0.##}]");
+    // Keep fm exactly two values for older clients. Only local GPose profiles pass an actor's settings.
+    private string FaceMoodState(Settings? profile = null) {
+        var s = profile ?? mainConfig;
+        if(!s.DpsOn || SelfLalafell) return string.Empty;
+        var state = FormattableString.Invariant($",\"fm\":[{(s.FacesOn ? 1 : 0)},{Math.Clamp(s.FaceStrength, 0f, 1.5f):0.##}]");
+        if(s.FacesOn && s.FaceTongue) state += ",\"fmtg\":1";
+        if(s.FacesOn && s.FaceDrool) {
+            state += ",\"fmd\":1";
+            state += DroolRestState("fmlp", s.FaceLipRest) + DroolRestState("fmtp", s.FaceTongueRest);
+        }
+        if(!s.FacesOn) return state;
+        var receiver = ReactiveStyle(s.FaceStyle)?.Id ?? 0;
+        var giver = ReactiveStyle(s.FaceGiverStyle)?.Id ?? 0;
+        if(receiver != 0) state += FormattableString.Invariant($",\"fms\":{receiver}");
+        if(giver != receiver || s.FaceGiverTongue != s.FaceTongue)
+            state += FormattableString.Invariant($",\"fmg\":[{giver},{(s.FaceGiverTongue ? 1 : 0)}]");
+        return state;
+    }
+
+    private static string DroolRestState(string key, Vector3 p) => ValidDroolRest(p)
+        ? FormattableString.Invariant($",\"{key}\":[{p.X:0.########},{p.Y:0.########},{p.Z:0.########}]") : string.Empty;
+
+    private static Vector3 ReadDroolRest(JsonElement d, string key) {
+        if(!d.TryGetProperty(key, out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 3 ||
+           a[0].ValueKind != JsonValueKind.Number || !a[0].TryGetSingle(out var x) ||
+           a[1].ValueKind != JsonValueKind.Number || !a[1].TryGetSingle(out var y) ||
+           a[2].ValueKind != JsonValueKind.Number || !a[2].TryGetSingle(out var z)) return default;
+        var p = new Vector3(x, y, z);
+        return ValidDroolRest(p) ? p : default;
+    }
 
     private static void ReceiveFaceMood(RemotePlayer remote, JsonElement d) {
         remote.Faces = null;
+        remote.FaceLipRest = remote.FaceTongueRest = default;
         if(!d.TryGetProperty("fm", out var f) || f.ValueKind != JsonValueKind.Array || f.GetArrayLength() != 2) return;
-        if(!f[0].TryGetInt32(out var on) || !f[1].TryGetSingle(out var strength) || !float.IsFinite(strength)) return;
-        remote.Faces = (on != 0, Math.Clamp(strength, 0f, 1.5f));
+        if(f[0].ValueKind != JsonValueKind.Number || f[1].ValueKind != JsonValueKind.Number ||
+            !f[0].TryGetInt32(out var on) || !f[1].TryGetSingle(out var strength) || !float.IsFinite(strength)) return;
+        var id = d.TryGetProperty("fms", out var tag) && tag.ValueKind == JsonValueKind.Number && tag.TryGetInt32(out var value)
+            ? ReactiveStyle(value)?.Id ?? 0 : 0;
+        var tongue = on != 0 && d.TryGetProperty("fmtg", out var tg) && tg.ValueKind == JsonValueKind.Number &&
+            tg.TryGetInt32(out var tongueBit) && tongueBit == 1;
+        var drool = on != 0 && d.TryGetProperty("fmd", out var flag) && flag.ValueKind == JsonValueKind.Number &&
+            flag.TryGetInt32(out var bit) && bit == 1;
+        if(drool) {
+            remote.FaceLipRest = ReadDroolRest(d, "fmlp");
+            remote.FaceTongueRest = ReadDroolRest(d, "fmtp");
+        }
+        // A peer with only the original fields uses the same expression in both roles.
+        var giver = id;
+        var giverTongue = tongue;
+        if(d.TryGetProperty("fmg", out var g) && g.ValueKind == JsonValueKind.Array && g.GetArrayLength() == 2 &&
+           g[0].ValueKind == JsonValueKind.Number && g[0].TryGetInt32(out var style) &&
+           g[1].ValueKind == JsonValueKind.Number && g[1].TryGetInt32(out var enabled)) {
+            giver = ReactiveStyle(style)?.Id ?? 0;
+            giverTongue = on != 0 && enabled == 1;
+        }
+        remote.Faces = (on != 0, Math.Clamp(strength, 0f, 1.5f), id, tongue, drool, giver, giverTongue);
     }
 
     /// <summary>(The bone update, before the mouth's) every face in a DPS: its mood a frame on, and worn.</summary>
     private unsafe void ApplyFaceMoods() {
         var now = clock.Elapsed.TotalSeconds;
+        var picking = BeginDroolPickFrame();
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
-        foreach(var m in faceMoods.Values) m.In = m.GiveNow = m.TakeNow = m.MouthNow = false;
+        foreach(var m in faceMoods.Values) {
+            m.In = m.GiveNow = m.TakeNow = m.MouthNow = m.FacePosed = false;
+            m.StrokeRate = m.VoiceEnergy = 0;
+        }
         if(config.Enabled)
             foreach(var (from, on, which, _) in dpsNow) {
                 if(!DpsHand(which)) Mood(on, false, which == 2);   // (a hand's owner: no face for it)
@@ -127,15 +190,26 @@ public sealed partial class Plugin {
         if(config.Enabled) foreach(var (_, on) in grabTitsNow) Mood(on, false, false);
         // (the test prop in one of your spots: your face as for a pair's)
         if(config.Enabled && DpsPropWorking() is >= 0 and <= 2 and var propSpot && SelfActor() is { } propOn) Mood(propOn.Address, false, propSpot == 2);
+        if(config.Enabled) NoteFaceClimaxes(now, Mood);
+        if(config.Enabled) foreach(var (owner, activity) in faceActivity)
+            if(faceMoods.TryGetValue(owner, out var face) && face.In)
+                (face.StrokeRate, face.VoiceEnergy) = activity;
+        if(exprDemoUntil > 0 || exprDemoAsk != 0) ExpressionDemoStep(now, Mood);   // (dev: the expression demo on you)
+        while(faceVoices.TryDequeue(out var cue)) {
+            if(!faceMoods.TryGetValue(cue.Actor, out var face) || !face.In || cue.Actor == exprDemoActor) continue;
+            face.Motion.Clip = cue.Clip;
+            face.Motion.VoiceStart = cue.Start;
+        }
         // (their toys buzzing on a remote: the taking face - RemoteToy.cs)
         if(config.Enabled) foreach(var run in toyRuns) if(run.Active) Mood(run.Receiver, false, false);
         // (taking it - from anyone - wins over giving it: that's the face)
         foreach(var m in faceMoods.Values) if(m.In) { m.Giver = m.GiveNow && !m.TakeNow; m.Mouth = m.MouthNow; }
         while(faceImpacts.TryDequeue(out var hit)) {
             if(!faceMoods.TryGetValue(hit.Actor, out var m) || !m.In) continue;
-            var hard = Math.Clamp(hit.Speed / 1.5f, 0f, 1f);
-            m.Arousal = MathF.Min(1f, m.Arousal + (m.Giver ? 0.05f : 0.08f) + 0.1f * hard);
-            m.LastImpact = now;
+            if(!float.IsFinite(hit.Speed) || hit.Speed <= 0) continue;
+            var hard = MathF.Sqrt(Math.Clamp(hit.Speed / 3f, 0f, 1f));
+            m.Motion.Impact(m, now, hit.Speed);
+            m.Arousal = MathF.Min(1f, m.Arousal + (m.Giver ? 0.025f : 0.04f) + 0.11f * hard);
             // (the thrust's own reaction: harder and further in - stronger; not every one)
             if(faceRandom.NextDouble() < (m.Giver ? 0.35 : 0.6) * (0.5 + 0.5 * hard) && now - m.FlashAt > 0.35) {
                 FaceDelta[] pose;
@@ -151,36 +225,58 @@ public sealed partial class Plugin {
             if(!faceMoods.TryGetValue(drive.Actor, out var m) || !m.In) continue;
             m.Arousal = drive.Arousal >= 0 ? MathF.Max(m.Arousal, drive.Arousal) : MathF.Min(m.Arousal, -drive.Arousal);
             if(drive.Show == 0) continue;
-            m.LastImpact = now;
             if(drive.Show == 1) {
+                m.Motion.BeatAt = now;
                 // (coming: the strongest face there is, held through the wave)
                 var pose = m.Giver ? (faceRandom.NextDouble() < 0.5 ? FaceGiverStrain : FaceGiverMoan) : (faceRandom.NextDouble() < 0.55 ? FaceGasp : FaceMoan);
                 Flash(m, pose, 1f, 0.45, 0.55, now);
             } else if(drive.Show == 2) {
+                m.Motion.RestAt = now;
                 Flash(m, m.Giver ? FaceGiverLidded : (faceRandom.NextDouble() < 0.5 ? FaceRelaxed : FaceSmile), 0.8f, 2.6, 2.2, now);
                 m.NextIdle = now + 5 + faceRandom.NextDouble() * 4;
-            } else if(drive.Show == 3 && now - m.FlashAt > 0.3) {
-                Flash(m, m.Giver ? FaceGiverStrain : FaceWince, 0.85f, 0.25, 0.35, now);
+            } else if(drive.Show == 3) {
+                m.Motion.StrainAt = now;
+                if(now - m.FlashAt > 0.3) Flash(m, m.Giver ? FaceGiverStrain : FaceWince, 0.85f, 0.25, 0.35, now);
             }
         }
         List<nint>? gone = null;
         foreach(var (actor, m) in faceMoods) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor)) { (gone ??= new()).Add(actor); continue; }
-            var (enabled, strength) = FaceSettingsOf(actor);
+            var (enabled, strength, styleId, tongue, drool) = FaceSettingsOf(actor, m.Giver);
+            m.TongueWanted = tongue && (enabled || actor == exprDemoActor);
+            m.DroolWanted = drool && (enabled || actor == exprDemoActor);
             m.Strength = enabled ? Math.Clamp(strength, 0f, 1.5f) : 0f;
+            if(actor == exprDemoActor) {
+                if(m.Style?.Id == AhegaoStyle) m.TongueWanted = true;
+                if(m.Strength < 0.5f) m.Strength = 1f;
+            } else {
+                var style = enabled ? ReactiveStyle(styleId) : null;
+                if(!ReferenceEquals(m.Style, style)) {
+                    m.Style = style;
+                    m.StyleStart = m.StyleAt = now;
+                    m.Kick = m.StyleMouth = 0;
+                }
+            }
             m.ArousalShown += (m.Arousal - m.ArousalShown) * (1f - MathF.Exp(-dt / 0.7f));
+            var waveTime = now - m.Motion.ReceiverAt - ReceiverBuild;
+            m.Motion.Advance(m, now, dt, waveTime >= 0 && waveTime < ReceiverPeak ? ReceiverWave(waveTime) : 0f, actor == exprDemoActor);
             if(m.In) {
                 m.Show = MathF.Min(1f, m.Show + dt / 1.2f);
-                m.Arousal = MathF.Max(0.15f, m.Arousal - dt / 18f);
+                var quiet = now - m.LastImpact > 1.4 && m.Motion.Voice < .06f && m.Motion.Tension < .05f;
+                m.Arousal = MathF.Max(0.15f, m.Arousal - dt * (quiet ? .15f : .055f));
                 m.EndedAt = -10;
                 // (quiet a while: now and then a smile, a flustered smirk)
-                if(now > m.NextIdle && now - m.LastImpact > 1.5) {
+                if(actor != exprDemoActor && now > m.NextIdle && quiet && m.Motion.Rest < .05f && now - m.Motion.BeatAt > 2) {
                     m.NextIdle = now + 7 + faceRandom.NextDouble() * 8;
                     if(now - m.FlashAt > 2) Flash(m, m.Giver ? FaceGiverSmile : faceRandom.NextDouble() < 0.5 ? FaceSmile : FaceSmirk, 0.65f, 1.2, 1.2, now);
                 }
             } else {
                 // (over: a smirk, then the face its own again)
-                if(m.EndedAt < 0) { m.EndedAt = now; Flash(m, FaceSmirk, 0.7f, 2.5, 2.0, now); }
+                if(m.EndedAt < 0) {
+                    m.EndedAt = now;
+                    if(m.Motion.Tension < .1f && m.Motion.Rest < .1f && now - m.Motion.BeatAt > 2)
+                        Flash(m, FaceSmirk, 0.7f, 2.5, 2.0, now);
+                }
                 m.Show = MathF.Max(0f, m.Show - dt / 4.5f);
                 if(m.Show <= 0f) { (gone ??= new()).Add(actor); continue; }
             }
@@ -191,9 +287,16 @@ public sealed partial class Plugin {
             m.KissHide = Math.Clamp(m.KissHide + (kissing ? dt : -dt) / 0.25f, 0f, 1f);
             if(m.KissHide >= 0.999f) continue;
             // (it in their mouth: the mouth's its own face - none of these; far off: not posed)
-            if(m.Strength > 0.001f && !m.Mouth && !FarFromCamera(actor)) WearFace(actor, m, now);
+            if(actor != picking?.Actor && m.Strength > 0.001f && !m.Mouth && !FarFromCamera(actor)) WearFace(actor, m, now);
         }
-        if(gone != null) foreach(var who in gone) { faceMoods.Remove(who); faceWrites.Remove(who); }
+        if(gone != null) foreach(var who in gone) { faceMoods.Remove(who); faceWrites.Remove(who); styleNow.Remove(who); }
+        if(picking != null && !FarFromCamera(picking.Actor) &&
+           (!faceMoods.TryGetValue(picking.Actor, out var current) || (!current.Mouth && current.KissHide < .01f))) {
+            var preview = picking.Preview;
+            preview.Motion.MouthClearance = picking.Tongue ? 1f : .32f;
+            preview.Motion.TongueMix = preview.Motion.TongueReach = picking.Tongue ? 1f : 0f;
+            WearFace(picking.Actor, preview, now, picking: true);
+        }
 
         void Mood(nint actor, bool giver, bool mouth) {
             if(actor == 0) return;
@@ -233,17 +336,52 @@ public sealed partial class Plugin {
 
     /// <summary>The face as its mood has it: the steady face for how far gone, the reaction, the blink - each blended onto
     /// what the game has it doing, bone by bone; the bones hung on them moved along.</summary>
-    private readonly Dictionary<nint, Vector3[]> faceShapes = new();   // (each face's own moves - Customize+: off the game's plain face)
+    private readonly Dictionary<nint, (nint Skeleton, Vector3 TongueRoot, Vector3[] Offsets)> faceShapes = new();
 
-    private unsafe void WearFace(nint actor, FaceMood m, double now) {
-        var pose = FacePose(actor);
+    /// <summary>The lip bones spread for a female Au Ra's tongue out: the corners most, the middle of the lips less.</summary>
+    private static readonly (string Bone, float Part)[] AuRaMouthWiden = {
+        ("j_f_uslip", .16f), ("j_f_dslip", .16f),
+        ("j_f_umlip_02", .11f), ("j_f_dmlip_02", .11f),
+        ("j_f_umlip_01", .07f), ("j_f_dmlip_01", .07f),
+    };
+
+    private static unsafe bool DrawnAuRaFemale(nint actor) {
+        if(actor == 0) return false;
+        var character = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
+        var draw = character->GameObject.DrawObject;
+        if(draw != null && draw->Object.GetObjectType() == FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) {
+            var characterBase = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw;
+            if(characterBase->GetModelType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase.ModelType.Human) return false;
+            var human = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Human*)characterBase;
+            return human->Customize.Race == 6 && human->Customize.Sex == 1;
+        }
+        return character->DrawData.CustomizeData.Race == 6 && character->DrawData.CustomizeData.Sex == 1;
+    }
+
+    private unsafe void WearFace(nint actor, FaceMood m, double now, bool picking = false) {
+        var pose = FacePose(actor, alternateJaw: true);
         if(pose == null || pose->Skeleton == null) return;
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);
+        count = Math.Min(count, pose->Skeleton->ParentIndices.Length);
         if(count <= 0 || count > 1024) return;
         var parents = pose->Skeleton->ParentIndices;
         var show = m.Show * (1f - m.KissHide);
         var amount = show * MathF.Min(m.Strength, 1f);
         var over = MathF.Max(m.Strength - 1f, 0f);   // (past 100%: each pose pushed further than it goes)
+        var previewing = !picking && actor == exprDemoActor && exprCycling;
+        if(previewing) {
+            // Return to neutral briefly between cards so a new pose doesn't snap onto the face.
+            var fade = (float)Math.Clamp(Math.Min(now - m.StyleStart, exprDemoUntil - now) / 0.25, 0, 1);
+            amount *= fade * fade * (3 - 2 * fade);
+        }
+        // A redraw can swap to another face with precisely the same number of bones.
+        var names = FaceBoneIndex(pose);
+        var tongueRoot = names.TryGetValue("j_f_bero_01", out var index) && (uint)index < (uint)count
+            ? V(pose->Skeleton->ReferencePose[index].Translation) : Vector3.Zero;
+        var knownRig = faceShapes.TryGetValue(actor, out var saved);
+        var changedRig = !knownRig || saved.Skeleton != (nint)pose->Skeleton ||
+            saved.TongueRoot != tongueRoot || saved.Offsets.Length != count;
+        if(changedRig && knownRig) faceWrites.Remove(actor);
         // (what the game has: our last write undone if nothing's posed it since)
         if(!faceWrites.TryGetValue(actor, out var w) || w.Base.Length != count) faceWrites[actor] = w = new FaceWrite { Base = new hkQsTransformf[count], Result = new hkQsTransformf[count] };
         var game = new hkQsTransformf[count];
@@ -257,13 +395,14 @@ public sealed partial class Plugin {
             int p = parents[i];
             local[i] = p >= 0 && p < i ? Relative(game[p], game[i]) : (V(game[i].Translation), Q(game[i].Rotation), V(game[i].Scale));
         }
-        var names = FaceBoneIndex(pose);
         var skip = m.Mouth ? (mouthBones ??= MouthBoneSet()) : null;
         // (the character's own face - Customize+ and the like: its sizes kept as they are; where it moves a bone, learned
         // while no face is being worn, and kept too - the expressions go on top of that face, not the game's plain one)
-        if(!faceShapes.TryGetValue(actor, out var shape) || shape.Length != count) {
+        var shape = saved.Offsets;
+        if(changedRig || shape == null) {
             if(faceShapes.Count > 64) faceShapes.Clear();
-            faceShapes[actor] = shape = new Vector3[count];
+            shape = new Vector3[count];
+            faceShapes[actor] = ((nint)pose->Skeleton, tongueRoot, shape);
             for(var i = 0; i < count; i++) shape[i] = local[i].At - V(pose->Skeleton->ReferencePose[i].Translation);
         } else if(show < 0.01f)
             for(var i = 0; i < count; i++) shape[i] = Vector3.Lerp(shape[i], local[i].At - V(pose->Skeleton->ReferencePose[i].Translation), 0.05f);
@@ -275,18 +414,23 @@ public sealed partial class Plugin {
             var rest = pose->Skeleton->ReferencePose[i];
             local[i] = (Vector3.Lerp(local[i].At, V(rest.Translation) + shape[i], show), Quaternion.Slerp(local[i].Turn, Q(rest.Rotation), show), local[i].Size);
         }
-        // the steady face: calm to strained, by how far gone
-        if(m.Giver) {
+        // the steady face: calm to strained, by how far gone - or the style, moving
+        var styled = m.Style != null;
+        if(m.Style is { } style) Blend(StyleMoving(actor, m, style, now), amount);
+        else if(m.Giver) {
             Blend(FaceGiverSmile, amount * 0.8f * (1f - m.ArousalShown));
             Blend(FaceGiverFocus, amount * 0.85f * Math.Clamp((m.ArousalShown - 0.2f) / 0.5f, 0f, 1f));
             Blend(FaceGiverStrain, amount * 0.6f * Math.Clamp((m.ArousalShown - 0.75f) / 0.25f, 0f, 1f));
-        } else {
+        } else if(!picking) {
             Blend(FaceCalm, amount * 0.85f);
             Blend(FaceWorried, amount * 0.85f * Math.Clamp((m.ArousalShown - 0.15f) / 0.45f, 0f, 1f));
             Blend(FaceWince, amount * 0.7f * Math.Clamp((m.ArousalShown - 0.7f) / 0.3f, 0f, 1f));
         }
         // the reaction on top: up quick, held, eased off
         var faceOn = MathF.Max(m.Show, m.In ? 0f : 1f) * (1f - m.KissHide) * MathF.Min(m.Strength, 1f);
+        // (a style: the reactions lighter, and only on the brows and cheeks - its mouth, tongue and eyes its own)
+        var beforeReactions = skip;
+        if(styled) { faceOn *= previewing ? 0f : 0.4f; skip = StyleSkip(skip); }
         if(m.Prev is { } prev) {
             var left = PrevFade(m, now);
             if(left <= 0f) m.Prev = null;
@@ -297,9 +441,67 @@ public sealed partial class Plugin {
             if(env <= 0 && now - m.FlashAt > FlashRise) m.Flash = null;
             else Blend(flash, env * m.FlashPeak * faceOn);
         }
+        // Only reactions should skip the style's eyelids. A blink needs the full lid pose.
+        skip = beforeReactions;
+        if(!previewing && !picking) {
+            // Shared by Automatic and every style. Preserve the style's individual expression
+            // while letting the jaw, eyelids and brow react on different time scales.
+            var motion = m.Motion;
+            var weights = FaceResponse(m);
+            Blend(m.Giver ? FaceLayers.Focus : FaceLayers.Tense, amount * weights.Brow);
+            Blend(m.Style?.Preview?.Beat == FaceBeat.Surprise ? FaceLayers.Gasp : FaceLayers.Open, amount * weights.Jaw);
+            Blend(FaceLayers.Gasp, amount * motion.LipRound * .65f);
+            Blend(FaceLayers.Wide, amount * motion.LidLift);
+            Blend(FaceBlink, amount * weights.Lids);
+            Blend(FaceLayers.Release, amount * motion.Rest * .48f);
+            // Apply one head-relative glance to both eyes, on top of the current gaze.
+            // Convert through each eye's own rest axes so the two eyes stay parallel.
+            foreach(var name in EyeBones) {
+                if(!names.TryGetValue(name, out var i) || i >= count) continue;
+                var rest = RestTurn(pose, i);
+                local[i].Turn = motion.TurnEye(local[i].Turn, rest, amount);
+            }
+        }
+        // Captured styles include their own matched tongue and jaw deltas. For other styles
+        // borrow the opening from the capture, with room for movement from the original lips.
+        var tongue = m.Motion;
+        if(tongue.MouthClearance > 0 && m.Style?.CapturedTongue != true) {
+            var opening = tongue.MouthClearance * Math.Clamp(amount * 1.65f, 0, 1);
+            // Recorded game expressions also rotate the jaw root. The capture only turns
+            // the facial jaw, so remove that extra root turn as the mouth opens.
+            if(names.TryGetValue("j_ago", out var jaw) && jaw < count) {
+                var p = parents[jaw];
+                if(p >= 0 && p < jaw) {
+                    var original = Relative(game[p], game[jaw]);
+                    local[jaw].At = Vector3.Lerp(local[jaw].At, original.At, opening);
+                    local[jaw].Turn = Quaternion.Slerp(local[jaw].Turn, original.Turn, opening);
+                }
+            }
+            Blend(FaceLayers.TongueMouth, opening * (.86f + .11f * tongue.Jaw), true);
+            Blend(FaceLayers.Tongue, amount, true);
+        }
+        if(tongue.TongueMix > 0) {
+            foreach(var d in FaceLayers.Tongue) {
+                if(!names.TryGetValue(d.Bone, out var i) || i >= count) continue;
+                var depth = d.Bone == "j_f_bero_01" ? .2f : d.Bone == "j_f_bero_02" ? .4f : .65f;
+                local[i].Turn = tongue.TurnTongue(local[i].Turn, depth * amount);
+            }
+            RetargetTongue(pose, names, local, shape, amount * tongue.TongueReach);
+        }
+        // female Au Ra: their mouth is narrower - the lips spread a little while the tongue's out, so it fits through
+        if(tongue.MouthClearance > 0 && DrawnAuRaFemale(actor)) {
+            var widen = tongue.MouthClearance * Math.Clamp(amount * 1.65f, 0, 1);
+            if(widen > .001f) foreach(var (bone, part) in AuRaMouthWiden) {
+                if(!names.TryGetValue(bone + "_l", out var l) || !names.TryGetValue(bone + "_r", out var r) || l >= count || r >= count) continue;
+                if(parents[l] != parents[r]) continue;   // (apart along the line between the two sides, in their parent's space)
+                var across = local[l].At - local[r].At;
+                local[l].At += across * (part * widen * .5f);
+                local[r].At -= across * (part * widen * .5f);
+            }
+        }
         // a blink: shut and open again in a fifth of a second
         var b = now - m.BlinkAt;
-        if(b >= 0 && b < 0.2) Blend(FaceBlink, (float)(b < 0.08 ? b / 0.08 : 1.0 - (b - 0.08) / 0.12) * MathF.Min(1f, m.Strength + 0.3f) * (1f - m.KissHide));
+        if(b >= 0 && b < 0.2 && (!styled || m.Style!.Blinks)) Blend(FaceBlink, (float)(b < 0.08 ? b / 0.08 : 1.0 - (b - 0.08) / 0.12) * MathF.Min(1f, m.Strength + 0.3f) * (1f - m.KissHide));
         // (back to the character's space: each from the one it hangs on - and written)
         var result = new hkQsTransformf[count];
         for(var i = 0; i < count; i++) {
@@ -311,45 +513,61 @@ public sealed partial class Plugin {
             w.Base[i] = game[i];
             w.Result[i] = result[i];
         }
+        m.FacePosed = true;
 
-        void Blend(FaceDelta[] deltas, float weight) {
+        void Blend(FaceDelta[] deltas, float weight, bool guide = false) {
             weight = Math.Clamp(weight, 0f, 1f);
             if(weight <= 0.001f) return;
-            var push = 1f + over;
+            var push = guide ? 1f : 1f + over;
             foreach(var d in deltas) {
                 if(skip != null && skip.Contains(d.Bone)) continue;
                 if(!names.TryGetValue(d.Bone, out var i) || i >= count) continue;
+                var influence = weight;
+                if(d.Bone.StartsWith("j_f_bero", StringComparison.Ordinal)) {
+                    influence *= m.Motion.TongueReach;
+                    if(influence <= .001f) continue;
+                }
                 var rest = pose->Skeleton->ReferencePose[i];
                 var restTurn = Q(rest.Rotation);
                 var turn = push == 1f ? d.Turn : Quaternion.Slerp(Quaternion.Identity, d.Turn, push);
                 var wanted = (V(rest.Translation) + shape[i] + d.Move * push, Quaternion.Normalize(restTurn * turn), sizes[i] * (Vector3.One + (d.Size - Vector3.One) * push));
-                local[i] = (Vector3.Lerp(local[i].At, wanted.Item1, weight), Quaternion.Slerp(local[i].Turn, wanted.Item2, weight), Vector3.Lerp(local[i].Size, wanted.Item3, weight));
+                local[i] = (Vector3.Lerp(local[i].At, wanted.Item1, influence), Quaternion.Slerp(local[i].Turn, wanted.Item2, influence), Vector3.Lerp(local[i].Size, wanted.Item3, influence));
             }
         }
     }
 
     // (left as the animation has them: the eyes' look and the iris, the head and jaw roots)
     private static readonly HashSet<string> FaceKept = new() { "j_kao", "j_ago", "j_f_face", "j_f_eye_l", "j_f_eye_r", "j_f_irisprm_l", "j_f_irisprm_r", "j_f_noanim_ago", "j_f_noanim_eyesize_l", "j_f_noanim_eyesize_r" };
-    private readonly Dictionary<nint, bool[]> faceKeptOf = new();
+    private readonly Dictionary<(nint Skeleton, int Count), bool[]> faceKeptOf = new();
     private unsafe bool KeepFaceBone(hkaPose* pose, int index) {
-        if(!faceKeptOf.TryGetValue((nint)pose->Skeleton, out var kept)) {
+        var key = ((nint)pose->Skeleton, pose->Skeleton->Bones.Length);
+        if(!faceKeptOf.TryGetValue(key, out var kept)) {
             if(faceKeptOf.Count > 64) faceKeptOf.Clear();
             var bones = pose->Skeleton->Bones;
             kept = new bool[bones.Length];
-            for(var i = 0; i < bones.Length; i++) kept[i] = bones[i].Name.String is { } n && FaceKept.Contains(n);
-            faceKeptOf[(nint)pose->Skeleton] = kept;
+            for(var i = 0; i < bones.Length; i++) kept[i] = bones[i].Name.String is { } n &&
+                (FaceKept.Contains(n) || n is "j_face" or "n_faceattach" or "n_faceroot");
+            faceKeptOf[key] = kept;
         }
         return index < kept.Length && kept[index];
     }
 
-    private readonly Dictionary<nint, Dictionary<string, int>> faceBoneIndex = new();
+    private readonly Dictionary<(nint Skeleton, int Count), Dictionary<string, int>> faceBoneIndex = new();
     private unsafe Dictionary<string, int> FaceBoneIndex(hkaPose* pose) {
-        if(faceBoneIndex.TryGetValue((nint)pose->Skeleton, out var found)) return found;
+        var key = ((nint)pose->Skeleton, pose->Skeleton->Bones.Length);
+        if(faceBoneIndex.TryGetValue(key, out var found)) return found;
         if(faceBoneIndex.Count > 64) faceBoneIndex.Clear();
         found = new Dictionary<string, int>();
         var bones = pose->Skeleton->Bones;
         for(var i = 0; i < bones.Length; i++) if(bones[i].Name.String is { } name) found[name] = i;
-        faceBoneIndex[(nint)pose->Skeleton] = found;
+        // The alternate Hrothgar rig names the facial jaw j_jaw and omits the f_ prefix.
+        if(!found.ContainsKey("j_f_ago") && found.TryGetValue("j_jaw", out var jaw) && found.ContainsKey("j_bero_01")) {
+            found["j_f_ago"] = jaw;
+            for(var i = 0; i < bones.Length; i++)
+                if(bones[i].Name.String is { } name && name.StartsWith("j_", StringComparison.Ordinal) &&
+                   !name.StartsWith("j_f_", StringComparison.Ordinal)) found.TryAdd("j_f_" + name[2..], i);
+        }
+        faceBoneIndex[key] = found;
         return found;
     }
 
@@ -393,7 +611,53 @@ public sealed partial class Plugin {
         var percent = Math.Clamp(config.FaceStrength, 0f, 1.5f) * 100f;
         if(ImGui.SliderFloat("##facestrength", ref percent, 0f, 150f, "%.0f%%")) { config.FaceStrength = Math.Clamp(percent / 100f, 0f, 1.5f); changed = true; }
         changed |= ResetIcon("FacesOn", "FaceStrength");
+        ImGui.AlignTextToFramePadding();
+        changed |= DrawFaceRole("Giver", ref config.FaceGiverStyle, ref config.FaceGiverTongue, "FaceGiverStyle", "FaceGiverTongue");
+        changed |= DrawFaceRole("Receiver", ref config.FaceStyle, ref config.FaceTongue, "FaceStyle", "FaceTongue");
+        ImGui.SetCursorPosX(90 * UiScale);
+        changed |= ImGui.Checkbox("Drool##reactive", ref config.FaceDrool);
+        changed |= ResetIcon("FaceDrool");
+        if(config.FaceDrool && config.FacesOn) {
+            droolPickShown = renderFrame;
+            ImGui.SetCursorPosX(90 * UiScale);
+            changed |= DrawDroolPick(false);
+            ImGui.SameLine();
+            changed |= DrawDroolPick(true);
+        }
         if(!config.FacesOn) ImGui.EndDisabled();
+        return changed;
+    }
+
+    private static void PickFaceStyle(int id, ref int selected, ref bool tongue) {
+        selected = id;
+        if(id == AhegaoStyle) tongue = true;
+    }
+
+    private bool DrawFaceRole(string label, ref int id, ref bool tongue, string styleKey, string tongueKey) {
+        var changed = false;
+        ImGui.PushID(styleKey);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(label);
+        ImGui.SameLine(90 * UiScale);
+        ImGui.SetNextItemWidth(200 * UiScale);
+        var current = ReactiveStyle(id);
+        if(ImGui.BeginCombo("##style", current?.Name ?? "Automatic")) {
+            for(var i = 0; i < ExprStyleNames.Length; i++) {
+                var choice = i == 0 ? 0 : ExprStyles[i - 1].Id;
+                var selected = (current?.Id ?? 0) == choice;
+                if(ImGui.Selectable(ExprStyleNames[i], selected)) {
+                    PickFaceStyle(choice, ref id, ref tongue);
+                    changed = true;
+                }
+                if(selected) ImGui.SetItemDefaultFocus();
+            }
+            ImGui.EndCombo();
+        }
+        changed |= ResetIcon(styleKey);
+        ImGui.SetCursorPosX(90 * UiScale);
+        changed |= ImGui.Checkbox("Tongue##reactive", ref tongue);
+        changed |= ResetIcon(tongueKey);
+        ImGui.PopID();
         return changed;
     }
 }

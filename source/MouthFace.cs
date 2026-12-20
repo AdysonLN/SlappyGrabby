@@ -106,7 +106,7 @@ public sealed partial class Plugin {
             if(float.IsNaN(s.Inside)) {
                 // (a lick: the one licked moans, the licker's face goes with it - a wet sound now and then, as loud as the
                 // licker set it; nothing counted)
-                if(!prop) MoanImpact(s.From, s.Speed);
+                if(!prop) MoanImpact(s.From, s.On, s.Speed);
                 FaceImpact(s.On, s.Speed * 0.5f);
                 if(!ObjectAlive(s.On) || DrawnLalafell(s.On)) continue;
                 var lickVolume = OralSetOf(s.On).LickVolume;
@@ -117,10 +117,10 @@ public sealed partial class Plugin {
                 var lickLength = SoundClip(lickName) is { Length: > 0 } lickClip ? lickClip.Length / (double)SoundRate : 0.5;
                 mouthSounds[s.On] = (now + Math.Min(lickLength, 0.9) + 0.05, lickName);
                 if(mouthSounds.Count > 32) mouthSounds.Clear();
-                PlaySound(lickName, HeadWorld(s.On), Math.Clamp(lickVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, dps: true, far: HeardWithin(mainConfig.MouthFar, 10f));
+                PlaySound(lickName, HeadWorld(s.On), Math.Clamp(lickVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, source: s.On, dps: true, far: HeardWithin(mainConfig.MouthFar, 10f));
                 continue;
             }
-            if(!prop) MoanImpact(s.From, s.Speed);
+            if(!prop) MoanImpact(s.From, s.On, s.Speed, Math.Clamp(s.Inside / .16f, 0, 1));
             FaceImpact(s.On, s.Speed * 0.7f);
             if(!prop && mainConfig.StatsOn && SelfActor() is { } counting) {   // (sucks: given - your mouth; received - into theirs)
                 if(s.On == counting.Address) { config.StatSucksGiven++; statsUnsaved = true; }
@@ -151,7 +151,7 @@ public sealed partial class Plugin {
             // (a long one cut short of the next stroke: no more than most of a second over it)
             mouthSounds[s.On] = (now + Math.Min(length, 0.9) + 0.05, name);
             if(mouthSounds.Count > 32) mouthSounds.Clear();
-            PlaySound(name, HeadWorld(s.On), Math.Clamp(gag ? gagVolume : suckVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, far: HeardWithin(mainConfig.MouthFar, 10f));
+            PlaySound(name, HeadWorld(s.On), Math.Clamp(gag ? gagVolume : suckVolume, 0f, 2f) * (0.85f + 0.3f * random.NextSingle()), fx: PlapSettingsOf(s.On).Echo, source: s.On, far: HeardWithin(mainConfig.MouthFar, 10f));
         }
     }
 
@@ -190,7 +190,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The face's skeleton (the one with the jaw on it).</summary>
-    private static unsafe hkaPose* FacePose(nint actor) {
+    private static unsafe hkaPose* FacePose(nint actor, bool alternateJaw = false) {
         var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
         var skeleton = ((CharacterBase*)draw)->Skeleton;
@@ -199,6 +199,7 @@ public sealed partial class Plugin {
             var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
             if(pose == null || pose->Skeleton == null || pose->ModelInSync == 0) continue;
             if(FaceBone(pose, "j_f_ago") >= 0) return pose;
+            if(alternateJaw && FaceBone(pose, "j_jaw") >= 0 && FaceBone(pose, "j_bero_01") >= 0) return pose;
         }
         return null;
     }
