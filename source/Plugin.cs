@@ -248,6 +248,9 @@ public sealed class Settings : IPluginConfiguration {
     public bool AutoAlign = true;              // Give / Receive: lined up first (SimpleHeels) and the animations started over together - off: neither
     public bool FacesOn = true;                 // reactive faces in a DPS (Faces.cs)...
     public float FaceStrength = 1f;             // ...this strong (0 to 1.5)
+    public int IdleFace;                        // an idle face: a face style worn out of a DPS too (IdleFace.cs) - 0: none
+    public float IdleFaceStrength = 0.8f;       // ...this strong (0.05 to 1)
+    public bool IdleFaceTongue, IdleFaceDrool;  // ...the tongue out; drool off the lips (or the tongue)
     public int FaceStyle;                        // Receiver retains the original saved field names.
     public bool FaceTongue;
     public int FaceGiverStyle;
@@ -317,7 +320,7 @@ public sealed class Settings : IPluginConfiguration {
     public float CumTipAlong, CumTipUp = 0.5f, CumTipSide;   // (...moved from where it's found: cm)               // (the drips: how solid - the game's own model fade, 1 not faded at all)
     public bool DpsAutoOpen = true;             // (a DPS starting opens the DPS window)
     public bool TogetherOpen = true, FunOpen = true;   // the main window's Together / Fun cards: unfolded (all folded: the compact window)
-    public bool TogetherCollapsed, FunCollapsed, DpsCollapsed;
+    public bool TogetherCollapsed, FunCollapsed, DpsCollapsed, CharacterCollapsed;
     public bool CompactBottom;                  // the compact DPS row's TOP / BOT: theirs into yours (bot) - or yours into theirs          // the main window's DPS section: unfolded (kept as last left)
     public bool SndFingerOn = true; public float SndFingerVolume = 0.1f, SndFingerFar = 5f;   // (DPS settings, Sounds: fingering)
     public bool SndStrokeOn = true, SndTitsOn = true, SndSquelchOn = true, SndThrobOn = true, SndHeartOn = true;   // (DPS settings, Sounds)
@@ -951,6 +954,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(cageWindow);
         dangleWindow = new DangleWindow(this);
         windows.AddWindow(dangleWindow);
+        idleFaceWindow = new IdleFaceWindow(this);
+        windows.AddWindow(idleFaceWindow);
         leashPickWindow = new LeashPickWindow(this);
         windows.AddWindow(leashPickWindow);
         introWindow = new IntroWindow(this);
@@ -1075,6 +1080,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 }
                 else if(arg.Equals("move", StringComparison.OrdinalIgnoreCase)) notesMoving = !notesMoving;
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.Toggle();
+                else if(arg.Equals("face", StringComparison.OrdinalIgnoreCase)) idleFaceWindow.Toggle();
                 else if(arg.Equals("emote record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) EmoteRecordCommand(); }
                 else if(arg.Equals("timeline", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) timelineWindow.Toggle(); }
                 else if(arg.Equals("dps dev", StringComparison.OrdinalIgnoreCase)) dpsDevWindow.Toggle();

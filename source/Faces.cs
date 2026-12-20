@@ -23,6 +23,7 @@ public sealed partial class Plugin {
         public float ArousalShown = 0.15f;   // (how far gone, as the face shows it: eased - each thrust's jump in it was a jump in the face)
         public double NextIdle, NextBlink, BlinkAt = -10, LastImpact = -10, EndedAt = -10;
         public ExprStyle? Style;   // (an expression style held instead of the steady faces - kept till the face is gone)
+        public bool Idle;          // (worn as an idle face - out of a DPS: IdleFace.cs)
         public float Kick, StyleMouth, ImpactStrength = 1f;
         public double StyleAt, StyleStart;
         public FaceMotion Motion = new();
@@ -240,10 +241,23 @@ public sealed partial class Plugin {
                 if(now - m.FlashAt > 0.3) Flash(m, m.Giver ? FaceGiverStrain : FaceWince, 0.85f, 0.25, 0.35, now);
             }
         }
+        IdleFaceMoods(now);
         List<nint>? gone = null;
         foreach(var (actor, m) in faceMoods) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor)) { (gone ??= new()).Add(actor); continue; }
-            var (enabled, strength, styleId, tongue, drool) = FaceSettingsOf(actor, m.Giver);
+            // (an idle face: out of a DPS - once the DPS's own face has faded out, not over it)
+            var idleFace = m.In || actor == exprDemoActor ? null : IdleFaceFor(actor);
+            if(idleFace == null) m.Idle = false;
+            else if(!m.Idle && m.Show <= 0f) {
+                m.Idle = true;
+                m.Arousal = m.ArousalShown = 0.15f;
+                m.Motion = new FaceMotion();
+                m.Flash = m.Prev = null;
+                m.Kick = m.StyleMouth = 0;
+                m.EndedAt = -10;
+            }
+            var (enabled, strength, styleId, tongue, drool) = m.Idle && idleFace is { } idle
+                ? (true, idle.Strength, idle.Style, idle.Tongue, idle.Drool) : FaceSettingsOf(actor, m.Giver);
             m.TongueWanted = tongue && (enabled || actor == exprDemoActor);
             m.DroolWanted = drool && (enabled || actor == exprDemoActor);
             m.Strength = enabled ? Math.Clamp(strength, 0f, 1.5f) : 0f;
@@ -271,6 +285,10 @@ public sealed partial class Plugin {
                     m.NextIdle = now + 7 + faceRandom.NextDouble() * 8;
                     if(now - m.FlashAt > 2) Flash(m, m.Giver ? FaceGiverSmile : faceRandom.NextDouble() < 0.5 ? FaceSmile : FaceSmirk, 0.65f, 1.2, 1.2, now);
                 }
+            } else if(m.Idle) {
+                // (the idle face: eased in, and kept)
+                m.Show = MathF.Min(1f, m.Show + dt / 1.5f);
+                m.Arousal = 0.15f;
             } else {
                 // (over: a smirk, then the face its own again)
                 if(m.EndedAt < 0) {
@@ -279,7 +297,7 @@ public sealed partial class Plugin {
                         Flash(m, FaceSmirk, 0.7f, 2.5, 2.0, now);
                 }
                 m.Show = MathF.Max(0f, m.Show - dt / 4.5f);
-                if(m.Show <= 0f) { (gone ??= new()).Add(actor); continue; }
+                if(m.Show <= 0f && idleFace == null) { (gone ??= new()).Add(actor); continue; }   // (an idle face: it comes in next)
             }
             if(now > m.NextBlink) { m.BlinkAt = now; m.NextBlink = now + 2.5 + faceRandom.NextDouble() * 4; }
             // (kissing - or kissed on the lips: the game's pucker shows, ours eased off till it's over)

@@ -133,10 +133,14 @@ public sealed partial class Plugin {
                 ("dangle", FontAwesomeIcon.Feather, "Dangle", (config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "Which of your limbs hang loose.  (/slappy dangle)"),
                 ("balloon", BalloonIcon, "Balloon", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)"),
             };
+            // (Character: you yourself - your idle face, more to come)
+            var character = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
+                ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy face)"),
+            };
             var togetherWide = TileRowWidth(tiles, true);
             var funWide = TileRowWidth(fun, true);
             var footer = 56 * Scale + (plugin.IsDev() ? 4 : 3) * 30 * Scale + 70 * Scale + 30 * Scale;
-            var least = MathF.Max(MathF.Max(footer, DpsRowWidth(false)), MathF.Max(MathF.Max(TileRowWidth(tiles, false), TileRowWidth(fun, false)), 330 * Scale));
+            var least = MathF.Max(MathF.Max(footer, DpsRowWidth(false)), MathF.Max(MathF.Max(MathF.Max(TileRowWidth(tiles, false), TileRowWidth(fun, false)), TileRowWidth(character, false)), 330 * Scale));
 
             var sideWide = MathF.Max(togetherWide + BlockGap + funWide, least);
             var layout = Math.Clamp(size.X - padding.X * 2, least, sideWide);
@@ -200,6 +204,9 @@ public sealed partial class Plugin {
                 changed |= TileRow("together", ref config.TogetherCollapsed, "TOGETHER", Coral, CoralLit, tiles, layout, layout >= togetherWide);
                 changed |= TileRow("fun", ref config.FunCollapsed, "FUN", Teal, TealLit, fun, layout, layout >= funWide);
             }
+
+            // ---- character: you yourself (the idle face)
+            changed |= TileRow("character", ref config.CharacterCollapsed, "CHARACTER", Amber, AmberLit, character, layout, layout >= TileRowWidth(character, true));
 
             // ---- DPS: yours into their spot (top) or theirs into yours (bot) - the DPS window's button at the right
             changed |= DpsRow(layout, layout >= DpsRowWidth(true));
@@ -418,10 +425,11 @@ public sealed partial class Plugin {
             var changed = collapsed;
             collapsed = false;
             var rowAt = ImGui.GetCursorScreenPos();
-            var (start, height) = RowBegin(title, id == "together" ? FontAwesomeIcon.UserFriends : FontAwesomeIcon.Gamepad, accent, width);
+            var (start, height) = RowBegin(title, id switch { "together" => FontAwesomeIcon.UserFriends, "character" => FontAwesomeIcon.UserCircle, _ => FontAwesomeIcon.Gamepad }, accent, width);
             var lead = ActionLead;
             start.X = rowAt.X + lead;
             var w = (width - lead - CardInset - (tiles.Length - 1) * 6 * Scale) / tiles.Length;
+            if(id == "character") w = MathF.Min(w, 150 * Scale);   // (a row of one or two: not one button the whole way across)
             var round = 30 * Scale;
             var x = 0f;
             foreach(var t in tiles) {
@@ -438,7 +446,7 @@ public sealed partial class Plugin {
                         "hold" => config.HoldHandsKey, "carry" => config.CarryKey, "tail" => config.TailDragKey, "kiss" => config.LipKissKey,
                         "hug" => config.HugKey, "leash" => config.LeashKey, _ => 0
                     };
-                    var target = t.Id is "phone" or "dangle" or "leash" ? null : Targets.Target;
+                    var target = t.Id is "phone" or "dangle" or "leash" or "face" ? null : Targets.Target;
                     var heading = target == null ? t.Label : $"{t.Label} - Target: {target.Name.TextValue}";
                     var detail = waiting ? "Waiting for a response.\n" + t.Tip : missing ? "Select a target first.\n" + t.Tip : t.Tip;
                     var menu = TileKey(t.Id) == 0 ? "Command" : "Keybind and command";
@@ -452,7 +460,7 @@ public sealed partial class Plugin {
             return changed;
         }
 
-        private static float ActionLead => MathF.Max(RowLead("TOGETHER", true), RowLead("DPS (18+)", true)) + 14 * Scale;
+        private static float ActionLead => MathF.Max(MathF.Max(RowLead("TOGETHER", true), RowLead("CHARACTER", true)), RowLead("DPS (18+)", true)) + 14 * Scale;
 
         private static float TileRowWidth((string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] tiles, bool names) {
             var widest = 30 * Scale;
@@ -592,7 +600,7 @@ public sealed partial class Plugin {
         private static int TileKey(string id) => id switch { "hold" => 5, "carry" => 13, "tail" => 23, "kiss" => 15, "hug" => 16, "leash" => 14, _ => 0 };
         private static string TileCommand(string id) => id switch {
             "hold" => "/slappy hold", "carry" => "/slappy carry", "tail" => "/slappy tail", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
-            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon", _ => string.Empty,
+            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon", "face" => "/slappy face", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
             $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", DpsTits => "tits", _ => "rhand" })}";

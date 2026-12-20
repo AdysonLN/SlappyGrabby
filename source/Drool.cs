@@ -51,18 +51,18 @@ public sealed partial class Plugin {
         void DrawDrool(nint who, FaceMood face, DroolPick? picker) {
             if(!config.Enabled || !face.DroolWanted || !face.FacePosed || face.Mouth || face.KissHide > .01f ||
                !ObjectAlive(who) || DrawnLalafell(who)) { face.Drool = null; return; }
-            if(face.Drool == null && (!face.In || face.Show < .45f)) return;
+            if(face.Drool == null && (!face.In && !face.Idle || face.Show < .45f)) return;   // (an idle face's drool too: IdleFace.cs)
             // (only close by and on the screen: within 4 m of the camera to start - kept to 4.5 m once going, so it
             // doesn't flicker at the edge)
             if(picker == null && !DroolSeen(who, face.Drool != null)) { face.Drool = null; return; }
             var extended = face.Motion.TongueMix > .05f;
             if(!DroolAnchor(who, extended, picker, out var tip)) { face.Drool = null; return; }
             var run = face.Drool ??= new DroolRun { NextStrand = now + .3, SimAt = now, LastAt = now, Anchor = tip, StepAnchor = tip };
-            if(!face.In && Array.TrueForAll(run.Strands, s => !s.On) && Array.TrueForAll(run.Drops, d => !d.On)) {
+            if(!face.In && !face.Idle && Array.TrueForAll(run.Strands, s => !s.On) && Array.TrueForAll(run.Drops, d => !d.On)) {
                 face.Drool = null;
                 return;
             }
-            ApplyDroolFor(who, run, now, !face.In, tip);
+            ApplyDroolFor(who, run, now, !face.In && !face.Idle, tip);   // (an idle face keeps dripping: it isn't stopping)
         }
     }
 
