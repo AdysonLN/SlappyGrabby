@@ -2535,7 +2535,13 @@ public sealed partial class Plugin {
             bodyUp = SafeNormal(chest - pelvis, Vector3.UnitY);
 
         PhaseEnd(ref phase);
-        for(var side = 0; side < 2; side++) {
+        // (a hand on its owner's other arm, that arm holding something too: the held arm is posed first - the hand lands on
+        // it where it is this frame. Posed after, the hand went to where the arm would be with nothing in it)
+        var leftLast = hands[0] is { Releasing: false } onArm && hands[1] != null && onArm.Actor == actor && ZoneDef.All[onArm.Zone].Kind == ZoneKind.Skin &&
+            onArm.ClickedCloud is { } armCloud && onArm.ClickedVertex >= 0 && onArm.ClickedVertex < armCloud.Vertices.Count &&
+            ArmOrHandSide(armCloud.Vertices[onArm.ClickedVertex].PartBone) == 1;
+        for(var nth = 0; nth < 2; nth++) {
+            var side = leftLast ? 1 - nth : nth;
             Phase(ref phase, "set: 1 hold, grip");
             var hold = hands[side];
             if(hold == null) continue;
