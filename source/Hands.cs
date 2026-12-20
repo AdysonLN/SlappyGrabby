@@ -2545,6 +2545,11 @@ public sealed partial class Plugin {
             Phase(ref phase, "set: 1 hold, grip");
             var hold = hands[side];
             if(hold == null) continue;
+            // (the second hand, on its owner's own body: where the skin's bones are is kept for the frame once read - read
+            // before the first arm was posed, that arm's skin was still where the animation had it, and a hand on it went
+            // there. Read again, as the arm is now)
+            if(nth == 1 && hold.Actor == actor && hands[1 - side] != null && skins.TryGetValue(actor, out var ownSkinNow) && ownSkinNow.FrameStamp.Length > 0)
+                Array.Fill(ownSkinNow.FrameStamp, -1);
             // (an ear / the tail / a lock of hair: where it is now - just bent by its pull this frame (the physics, before
             // the hands) - not where the UI found it before that: the hand a frame behind what it holds)
             // (only while they're still there: reading a gone character's skeletons crashed the game)
