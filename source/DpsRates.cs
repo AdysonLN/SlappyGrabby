@@ -89,10 +89,11 @@ public sealed partial class Plugin {
         RateWishesChanged();
     }
 
-    /// <summary>(The row's slider right-clicked) yours: back to as set.</summary>
+    /// <summary>(The row's slider right-clicked) yours: back to as set - theirs: what you asked of them dropped (the
+    /// slider shows theirs again; a speed they already took stays theirs - there's nothing to tell them to undo it).</summary>
     internal void RateReset(nint owner, int kind) {
         if(RateMine(owner, kind)) { rateLive[kind] = float.NaN; return; }
-        RateChange(owner, kind, float.NaN);
+        if(IdentOf(owner) is { Length: > 0 } ident && rateWishes.Remove((ident, kind))) RateWishesChanged();
     }
 
     private void RateWishesChanged() {
@@ -116,7 +117,7 @@ public sealed partial class Plugin {
             var list = new List<(string, int, float, int)>();
             foreach(var one in rw.EnumerateArray()) {
                 if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != 4 || one[0].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and <= 96 } to) continue;
-                if(!one[1].TryGetInt32(out var kind) || kind is < 0 or > 3 || !one[2].TryGetSingle(out var value) || !float.IsFinite(value) || !one[3].TryGetInt32(out var n)) continue;
+                if(!one[1].NumInt32(out var kind) || kind is < 0 or > 3 || !one[2].NumSingle(out var value) || !float.IsFinite(value) || !one[3].NumInt32(out var n)) continue;
                 list.Add((to, kind, value, n));
             }
             if(list.Count > 0) wishes = list.ToArray();

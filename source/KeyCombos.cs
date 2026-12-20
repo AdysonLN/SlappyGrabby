@@ -143,6 +143,12 @@ public sealed partial class Plugin {
     internal int CaptureMouseGuard;  // (a mouse button was just set: its letting go isn't a click on the setting's button again)
     private static readonly VirtualKey[] MouseKeys = { VirtualKey.LBUTTON, VirtualKey.RBUTTON, VirtualKey.MBUTTON, VirtualKey.XBUTTON1, VirtualKey.XBUTTON2 };
 
+    /// <summary>No longer waiting for a key (its windows closed): what it had so far forgotten too, or the next one starts with it.</summary>
+    internal void CancelCapture() {
+        CapturingKey = 0;
+        captureMods = 0; captureFor = 0; captureArmed = false;
+    }
+
     internal void CaptureGuardTick() {
         if(CaptureMouseGuard <= 0) return;
         foreach(var button in MouseKeys) if(MouseKeyDown(button)) { CaptureMouseGuard = 3; return; }

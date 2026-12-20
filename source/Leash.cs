@@ -263,10 +263,12 @@ public sealed partial class Plugin {
             return;
         }
         if(!zoomLocked) return;
-        // (the same camera, put back as it was)
-        if(camera != null && (nint)camera == zoomCamera) {
-            camera->MinDistance = zoomMin; camera->MaxDistance = zoomMax;
-            if(float.IsFinite(zoomFovHeld) && zoomFovHeld > 0) { CamFov(camera, 1) = zoomFovMin; CamFov(camera, 2) = zoomFovMax; }
+        // (the camera it was held on, put back as it was - another one in front since (GPose, a cutscene): that one still;
+        // the cameras are the camera manager's own, never freed)
+        if(zoomCamera != 0) {
+            var held = (FFXIVClientStructs.FFXIV.Client.Game.Camera*)zoomCamera;
+            held->MinDistance = zoomMin; held->MaxDistance = zoomMax;
+            if(float.IsFinite(zoomFovHeld) && zoomFovHeld > 0) { CamFov(held, 1) = zoomFovMin; CamFov(held, 2) = zoomFovMax; }
         }
         zoomLocked = false;
         zoomCamera = 0;
@@ -353,8 +355,8 @@ public sealed partial class Plugin {
     private string? yankAnimFor;
     private ushort yankAnimId;
 
-    /// <summary>The yank's stagger animation: the one named in the settings - or, with none named, the one the game plays
-    /// on a hard landing (found by its name: "landing" and "damage" in it). 0: none found.</summary>
+    /// <summary>The yank's stagger animation: the one named in the settings - or, with none named, "normal/damage", and
+    /// without that the one the game plays on a hard landing (found by its name: "landing" and "damage" in it). 0: none found.</summary>
     private ushort YankAnimId() {
         var wanted = string.IsNullOrEmpty(config.LeashYankAnim) ? "normal/damage" : config.LeashYankAnim;
         if(yankAnimFor == wanted) return yankAnimId;
@@ -362,9 +364,8 @@ public sealed partial class Plugin {
         yankAnimId = 0;
         TimelineKey(0);   // (the names read in)
         if(timelineKeys == null) return 0;
-        if(wanted.Length > 0) {
-            foreach(var (id, key) in timelineKeys) if(string.Equals(key, wanted, StringComparison.OrdinalIgnoreCase) && id <= ushort.MaxValue) { yankAnimId = (ushort)id; break; }
-        } else {
+        foreach(var (id, key) in timelineKeys) if(string.Equals(key, wanted, StringComparison.OrdinalIgnoreCase) && id <= ushort.MaxValue) { yankAnimId = (ushort)id; break; }
+        if(yankAnimId == 0 && string.IsNullOrEmpty(config.LeashYankAnim)) {
             var best = int.MaxValue;
             foreach(var (id, key) in timelineKeys) {
                 if(id > ushort.MaxValue) continue;

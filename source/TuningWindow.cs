@@ -260,11 +260,11 @@ public sealed partial class Plugin {
             if(config.PenisAdaptiveGrip) changed |= Slider("Penis grip slant (deg)", ref config.PenisGripTilt, 0f, 60f, "%.0f", "How slanted the hand is along the shaft (the thumb's way) - a little more the more your arm runs along it (30 at most).");
             if(!string.IsNullOrEmpty(plugin.measureNote)) ImGui.TextDisabled(plugin.measureNote);
             changed |= ImGui.Checkbox("Snap hands to the skin", ref config.SnapToSkin);
+            if(ImGui.IsItemHovered()) PluginTip.Text("The palm lands on the real skin (read from your models) and lies flat on it;\n" +
+                "the fingers curl until they touch it. The wheel then moves the palm closer / further.");
             changed |= ImGui.Checkbox("Undo Customize+ on the grabbing arm", ref config.CancelArmChanges);
             if(ImGui.IsItemHovered()) PluginTip.Text("While a hand grabs, your Customize+ profile's changes to that arm (rotations on the arm,\n" +
                 "hand and finger bones, carried down the chain) are undone, so the arm is drawn exactly as posed.\nOff: the hand is aimed around them instead (less exact).");
-            if(ImGui.IsItemHovered()) PluginTip.Text("The palm lands on the real skin (read from your models) and lies flat on it;\n" +
-                "the fingers curl until they touch it. The wheel then moves the palm closer / further.");
             changed |= ImGui.Checkbox("Wrap fingers", ref config.WrapFingers);
             if(ImGui.IsItemHovered()) PluginTip.Text("On: each finger bends (only its own way) until it touches the tube.\nOff: the animation's grip as it is, the hand just sits at the measured thickness.");
             if(ImGui.Button("Measure again")) plugin.ForgetMeasurements();

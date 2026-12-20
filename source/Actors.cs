@@ -1175,9 +1175,11 @@ internal static class McdfReader {
             if(root.TryGetProperty("Files", out var list) && list.ValueKind == JsonValueKind.Array)
                 foreach(var one in list.EnumerateArray()) {
                     if(one.ValueKind != JsonValueKind.Object || !one.TryGetProperty("Length", out var size) || !size.TryGetInt64(out var bytes) || bytes < 0) throw new InvalidDataException("the file's damaged");
+                    // (checked before adding: a huge length would wrap the total round to below the cap)
+                    if(bytes > MostBytes - total) throw new InvalidDataException("the file's too big");
                     total += bytes;
                     files.Add((Paths(one), bytes));
-                    if(files.Count > MostFiles || total > MostBytes) throw new InvalidDataException("the file's too big");
+                    if(files.Count > MostFiles) throw new InvalidDataException("the file's too big");
                 }
             if(root.TryGetProperty("FileSwaps", out var swaps) && swaps.ValueKind == JsonValueKind.Array)
                 foreach(var one in swaps.EnumerateArray()) {

@@ -215,7 +215,7 @@ public sealed partial class Plugin {
     /// <summary>Ctrl over a minion: carrying a chain / leather / retractable leash - one in reach, the dot where it'd
     /// go, a click clips it on there; one already on your leash - click / drag to move it. True: the mouse is this's.</summary>
     private unsafe bool UpdateMinionSpot() {
-        var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
+        var down = GameInFront() && (GetAsyncKeyState(0x01) & 0x8000) != 0;   // (a click in another window isn't one here)
         var pressed = down && !minionMouseWas;
         minionMouseWas = down;
         var lines = new List<LeashLine>();

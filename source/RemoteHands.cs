@@ -431,12 +431,12 @@ public sealed partial class Plugin {
             var thickBy = Num(h, "gk", 0f);
             w.Thick = float.IsFinite(thickBy) ? Math.Clamp(thickBy, -0.02f, 0.04f) : 0f;
             if(h.TryGetProperty("gn", out var gn) && gn.ValueKind == JsonValueKind.Array && gn.GetArrayLength() == 2 &&
-               gn[0].TryGetSingle(out var nx) && gn[1].TryGetSingle(out var ny) && float.IsFinite(nx) && float.IsFinite(ny))
+               gn[0].NumSingle(out var nx) && gn[1].NumSingle(out var ny) && float.IsFinite(nx) && float.IsFinite(ny))
                 w.Nudge = new Vector2(Math.Clamp(nx, -0.1f, 0.1f), Math.Clamp(ny, -0.1f, 0.1f));
             w.PatMode = Math.Clamp((int)Num(h, "pk", 0f), 0, 2);
             w.PatTurn = Vector3.Zero;
-            if(h.TryGetProperty("pt", out var pt) && pt.ValueKind == JsonValueKind.Array && pt.GetArrayLength() == 3 && pt[0].TryGetSingle(out var ptx) &&
-               pt[1].TryGetSingle(out var pty) && pt[2].TryGetSingle(out var ptz) && float.IsFinite(ptx + pty + ptz))
+            if(h.TryGetProperty("pt", out var pt) && pt.ValueKind == JsonValueKind.Array && pt.GetArrayLength() == 3 && pt[0].NumSingle(out var ptx) &&
+               pt[1].NumSingle(out var pty) && pt[2].NumSingle(out var ptz) && float.IsFinite(ptx + pty + ptz))
                 w.PatTurn = new Vector3(Math.Clamp(ptx, -90f, 90f), Math.Clamp(pty, -60f, 60f), Math.Clamp(ptz, -90f, 90f));
             var highBy = Num(h, "gh", 0f);
             w.FingerHigh = float.IsFinite(highBy) ? Math.Clamp(highBy, -0.05f, 0.05f) : 0f;
@@ -468,7 +468,7 @@ public sealed partial class Plugin {
         remote.CarrySkin = KnownSkin(Str(d, "lks"));
         static Vector3? Spot(JsonElement l, string name) {
             if(!l.TryGetProperty(name, out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 3 ||
-               !a[0].TryGetSingle(out var x) || !a[1].TryGetSingle(out var y) || !a[2].TryGetSingle(out var z)) return null;
+               !a[0].NumSingle(out var x) || !a[1].NumSingle(out var y) || !a[2].NumSingle(out var z)) return null;
             if(!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z) || MathF.Abs(x) >= 3 || MathF.Abs(y) >= 3 || MathF.Abs(z) >= 3) return null;
             return new Vector3(x, y, z);
         }
@@ -480,25 +480,25 @@ public sealed partial class Plugin {
                 leashes.Add(new WantedLeash {
                     To = to, Side = Math.Clamp(Int(l, "s", 1), 0, 1), Slot = Math.Clamp(Int(l, "n", 0), 0, LeashesPerHand - 1), Skin = KnownSkin(Str(l, "k")),
                     CuffFront = Int(l, "cf", 0) == 1, Balloon = Int(l, "bl", 0) == 1, Crotch = Int(l, "cr", 0) == 1, Ok = Int(l, "ok", 0) == 1, Nipple = Spot(l, "np"), Minion = Spot(l, "ms"),
-                    NippleOut = l.TryGetProperty("no", out var no) && no.TryGetSingle(out var noValue) && float.IsFinite(noValue) ? Math.Clamp(noValue, -0.03f, 0.06f) : 0f,
+                    NippleOut = l.TryGetProperty("no", out var no) && no.NumSingle(out var noValue) && float.IsFinite(noValue) ? Math.Clamp(noValue, -0.03f, 0.06f) : 0f,
                     Spot = Spot(l, "sp"),
-                    SpotOut = l.TryGetProperty("so", out var so) && so.TryGetSingle(out var soValue) && float.IsFinite(soValue) ? Math.Clamp(soValue, -0.3f, 0.3f) : 0f,
-                    Length = l.TryGetProperty("len", out var len) && len.TryGetSingle(out var lenValue) && float.IsFinite(lenValue) ? Math.Clamp(lenValue, 0.1f, 1f) : 1f,
+                    SpotOut = l.TryGetProperty("so", out var so) && so.NumSingle(out var soValue) && float.IsFinite(soValue) ? Math.Clamp(soValue, -0.3f, 0.3f) : 0f,
+                    Length = l.TryGetProperty("len", out var len) && len.NumSingle(out var lenValue) && float.IsFinite(lenValue) ? Math.Clamp(lenValue, 0.1f, 1f) : 1f,
                 });
             }
         remote.WantedLeashes = leashes;
         remote.Tune = null;
         if(d.TryGetProperty("lt", out var lt) && lt.ValueKind == JsonValueKind.Array && lt.GetArrayLength() >= 7) {
-            float V(int i, float lo, float hi, float fallback) => lt[i].TryGetSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, lo, hi) : fallback;
+            float V(int i, float lo, float hi, float fallback) => lt[i].NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, lo, hi) : fallback;
             remote.Tune = new LeashTune(V(0, -0.03f, 0.08f, DefaultTune.NippleOut), V(1, -0.2f, 0.3f, DefaultTune.CrotchOut), V(2, -0.2f, 0.3f, DefaultTune.CrotchDown),
                 V(3, 0f, 1f, DefaultTune.RingAlong), V(4, 0.3f, 3f, DefaultTune.RingSize), V(5, -0.05f, 0.1f, DefaultTune.MinionOut), V(6, 0.5f, 3f, DefaultTune.Size));
         }
         remote.LeashMode = Int(d, "lm", 0);
         remote.HoldPoseStep = Math.Clamp(Int(d, "hps", 0), 0, 1000);
         try { ReceiveHoldPoses(remote, d); } catch(Exception) { remote.HoldPoses = null; }
-        remote.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.TryGetDouble(out var hpaAt) && double.IsFinite(hpaAt) ? hpaAt : 0;
-        remote.LeashClearance = d.TryGetProperty("lkb", out var lkb) && lkb.TryGetSingle(out var lkbValue) && float.IsFinite(lkbValue) ? Math.Clamp(lkbValue, 0f, 0.5f) : float.NaN;
-        remote.LeashChainScale = d.TryGetProperty("lsc", out var lsc) && lsc.TryGetSingle(out var lscValue) && float.IsFinite(lscValue) ? Math.Clamp(lscValue, 0.5f, 2f) : 1f;
+        remote.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? hpaAt : 0;
+        remote.LeashClearance = d.TryGetProperty("lkb", out var lkb) && lkb.NumSingle(out var lkbValue) && float.IsFinite(lkbValue) ? Math.Clamp(lkbValue, 0f, 0.5f) : float.NaN;
+        remote.LeashChainScale = d.TryGetProperty("lsc", out var lsc) && lsc.NumSingle(out var lscValue) && float.IsFinite(lscValue) ? Math.Clamp(lscValue, 0.5f, 2f) : 1f;
         remote.LeashFrontMode = remote.LeashMode == 1;
         ReceivePhone(remote, d);
         ReceiveSign(remote, d);
@@ -588,14 +588,14 @@ public sealed partial class Plugin {
     }
 
     private static int Int(JsonElement e, string name, int fallback) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : fallback;
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.NumInt32(out var i) ? i : fallback;
 
     private static float Num(JsonElement e, string name, float fallback) =>
         e.TryGetProperty(name, out var v) && Finite(v) is { } f ? f : fallback;
 
     /// <summary>A number from a pair, if it's one and finite (not NaN / infinite / out of float's range).</summary>
     private static float? Finite(JsonElement v) =>
-        v.ValueKind == JsonValueKind.Number && v.TryGetSingle(out var f) && float.IsFinite(f) ? f : null;
+        v.ValueKind == JsonValueKind.Number && v.NumSingle(out var f) && float.IsFinite(f) ? f : null;
 
     /// <summary>Three numbers from a pair's array (from index <paramref name="at"/>, the array <paramref name="length"/>
     /// long) - all finite, or none.</summary>

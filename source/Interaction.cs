@@ -278,6 +278,11 @@ public sealed partial class Plugin {
             if(!handLock && hands[worldGrabSide] is { World: true, Releasing: false } onWorld) onWorld.Releasing = true;
             worldGrabSide = -1;
         }
+        // (who it's on gone - out of range, zoned: the press is over; their holds go in DropGoneHolds)
+        if(press != null && !ObjectAlive(press.Target.Actor) && CloneOf(press.Target.Actor) == null && !IsStandIn(press.Target.Actor) && PropShaftOf(press.Target.Actor) == null) {
+            Log.Warning("[hands] let go: who it was on is gone");
+            press = null;
+        }
         if(press != null) {
             if(!handDown[press.Button == ImGuiMouseButton.Right ? 1 : 0]) {
                 if(press.Grabbing) Log.Warning($"[hands] let go: the {press.Button} mouse button's not held any more (as ImGui sees it - wants mouse {ImGui.GetIO().WantCaptureMouse})");

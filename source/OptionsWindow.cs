@@ -863,7 +863,7 @@ public sealed partial class Plugin {
             ImGui.TextUnformatted(theirs
                 ? mode switch { PenisErect => "It has an erect penis on.", PenisFlaccid => "It has a flaccid penis on.", _ => "No penis on it - taking it, it won't shoot." }
                 : mode switch { PenisErect => "You have an erect penis on.", PenisFlaccid => "You have a flaccid penis on.", _ => "No penis on - taking it, you won't shoot." });
-            if(mode == PenisNone) return false;
+            if(mode == PenisNone) return changed;   // (the ticks above still saved - "I have a penis" matters most just now)
             if(mode == PenisErect) {
                 changed |= ImGui.Checkbox("Goes soft after cumming after##penissoftens", ref config.PenisSoftens);
                 if(ImGui.IsItemHovered()) PluginTip.Text("Still stroked, it only goes half soft - and 10-20 s after that it firms up again. /slappy soft | hard | penis 0-100 to set it yourself.");

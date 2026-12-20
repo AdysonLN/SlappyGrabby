@@ -65,6 +65,8 @@ internal sealed class MdlReader {
         // --- strings
         r.ReadUInt32();                                        // string count
         var stringSize = r.ReadUInt32();
+        // (a damaged size: not gigabytes allocated for it - no more than the file has left)
+        if(stringSize > stream.Length - stream.Position) throw new InvalidDataException("the model's string table runs past its end");
         var strings = r.ReadBytes((int)stringSize);
 
         // --- model header (56 bytes)
@@ -236,8 +238,9 @@ internal sealed class MdlReader {
         parts = new uint[vertexCount];   // (the piece each vertex is drawn in: the first shown submesh using it)
         noneShown = false;
         if(indexCount == 0 || vertexCount == 0) return null;
-        long IndexAt(uint i) => lodIndexOffset + i * 2L;
-        if(IndexAt(startIndex + indexCount) > data.Length) return null;
+        long IndexAt(long i) => lodIndexOffset + i * 2L;
+        // (added up as longs: as uints a damaged start and count wrap round to a small end, and pass)
+        if(IndexAt((long)startIndex + indexCount) > data.Length) return null;
         // the mesh's indices, with the shapes on swapped in
         var index = new ushort[indexCount];
         for(uint i = 0; i < indexCount; i++) index[i] = BitConverter.ToUInt16(data, (int)IndexAt(startIndex + i));

@@ -46,7 +46,10 @@ public sealed partial class Plugin {
         var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
         Directory.CreateDirectory(folder);
         var name = id.Replace('|', '_').Replace('/', '_');
-        foreach(var old in Directory.GetFiles(folder, $"skin_{name}_*.mtrl")) try { File.Delete(old); } catch(Exception) { }
+        // (only this one's: "skin_gold_*" would take "skin_gold_5a1020_1" too - a coloured handle's, maybe on a leash now)
+        var mineOnly = new System.Text.RegularExpressions.Regex($"^skin_{System.Text.RegularExpressions.Regex.Escape(name)}_\\d+\\.mtrl$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        foreach(var old in Directory.GetFiles(folder, $"skin_{name}_*.mtrl"))
+            if(mineOnly.IsMatch(Path.GetFileName(old))) try { File.Delete(old); } catch(Exception) { }
         var file = Path.Combine(folder, $"skin_{name}_{version}.mtrl");
         if(TypePart(id) == DroolType) {
             File.WriteAllBytes(file, BuildSkinMaterial(new LeashSkinLook(), seeThrough: true, drool: true));

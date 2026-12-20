@@ -430,11 +430,11 @@ public sealed partial class Plugin {
                     if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } who && into.Count < 8) into.Add(who);
         if(d.TryGetProperty("ks", out var ks) && ks.ValueKind == JsonValueKind.Array && ks.GetArrayLength() is 2 or 4 or 5 &&
            ks[0].ValueKind == JsonValueKind.String && ks[0].GetString() is { Length: > 0 and <= 96 } to &&
-           ks[1].ValueKind == JsonValueKind.Number && ks[1].TryGetInt32(out var vertex) && (vertex >= 0 || vertex == KissLipsVertex) && vertex < 1000000) {
+           ks[1].ValueKind == JsonValueKind.Number && ks[1].NumInt32(out var vertex) && (vertex >= 0 || vertex == KissLipsVertex) && vertex < 1000000) {
             remote.KissTo = to;
             remote.KissVertex = vertex;
-            if(ks.GetArrayLength() == 5 && ks[4].ValueKind == JsonValueKind.Number && ks[4].TryGetInt32(out var sounds)) remote.KissSounds = Math.Clamp(sounds & 15, 0, KissPacks.Length) | (sounds & 16);
-            if(ks.GetArrayLength() >= 4 && ks[2].TryGetSingle(out var tx) && ks[3].TryGetSingle(out var ty) && float.IsFinite(tx) && float.IsFinite(ty))
+            if(ks.GetArrayLength() == 5 && ks[4].ValueKind == JsonValueKind.Number && ks[4].NumInt32(out var sounds)) remote.KissSounds = Math.Clamp(sounds & 15, 0, KissPacks.Length) | (sounds & 16);
+            if(ks.GetArrayLength() >= 4 && ks[2].NumSingle(out var tx) && ks[3].NumSingle(out var ty) && float.IsFinite(tx) && float.IsFinite(ty))
                 remote.KissTilt = new Vector2(Math.Clamp(tx, -24f, 24f), Math.Clamp(ty, -15f, 15f));
         }
     }
@@ -1067,7 +1067,7 @@ public sealed partial class Plugin {
     private static void ReceiveLips(RemotePlayer remote, JsonElement d) {
         remote.LipsOffset = null;
         if(!d.TryGetProperty("lpo", out var l) || l.ValueKind != JsonValueKind.Array || l.GetArrayLength() != 3) return;
-        if(!l[0].TryGetSingle(out var x) || !l[1].TryGetSingle(out var y) || !l[2].TryGetSingle(out var z) || !float.IsFinite(x + y + z)) return;
+        if(!l[0].NumSingle(out var x) || !l[1].NumSingle(out var y) || !l[2].NumSingle(out var z) || !float.IsFinite(x + y + z)) return;
         var v = new Vector3(x, y, z);
         remote.LipsOffset = v.Length() > 0.06f ? Vector3.Normalize(v) * 0.06f : v;
     }

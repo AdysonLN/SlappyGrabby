@@ -126,7 +126,7 @@ public sealed partial class Plugin {
     /// <summary>Just before the game draws (the render hook): their facing - and their model's - held again, as the game
     /// turns them after our frame update too.</summary>
     private unsafe void HoldFrozenFacing() {
-        if(frozen == 0) return;
+        if(frozen == 0 || !ObjectAlive(frozen)) return;
         var obj = (GameObjectStruct*)frozen;
         if(obj->Rotation != frozenRotation) { frozenModelTurned += MathF.Abs(WrapAngle(obj->Rotation - frozenRotation)); obj->Rotation = frozenRotation; }
         var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)obj->DrawObject;

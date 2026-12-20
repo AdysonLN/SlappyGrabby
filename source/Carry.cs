@@ -539,6 +539,8 @@ public sealed partial class Plugin {
         foreach(var one in carries.OrderBy(c => c.Slot).ToArray()) {   // (by place: your arms hold the lowest-numbered one)
             one.On = false;
             if(!ObjectAlive(one.Target) || (one.To.Length > 0 && RemoteFor(one.Target) == null)) { CarryStopOne(one, "gone - not carried any more."); continue; }
+            // (on a mount - you, or them (the real one behind a copy): put down, as hand holding and leashes end - MountRelease.cs)
+            if(Mounted(self.Address) || Mounted(CloneOf(one.Target) is { Original: not 0 } copyOf ? copyOf.Original : one.Target)) { CarryStopOne(one, "on a mount - put down."); continue; }
             if(Root(self.Address, out var here, out _, out _) && Root(one.Target, out var there, out _, out _)) {
                 if(Vector3.Distance(here, there) > 20f) {
                     if(one.FarSince < 0) one.FarSince = now;
@@ -857,15 +859,15 @@ public sealed partial class Plugin {
             foreach(var cy in list.EnumerateArray()) {
                 if(side.Carries.Count >= CarryMost) break;
                 if(cy.ValueKind == JsonValueKind.Array && cy.GetArrayLength() is 3 or 4 && cy[0].ValueKind == JsonValueKind.String &&
-                   cy[1].ValueKind == JsonValueKind.Number && cy[1].TryGetInt32(out var kind) && kind >= 0 && kind < CarryData.Poses.Length &&
-                   cy[2].ValueKind == JsonValueKind.Number && cy[2].TryGetInt32(out var slot) && cy[0].GetString() is { Length: > 0 and <= 96 } to && !side.Has(to)) {
+                   cy[1].ValueKind == JsonValueKind.Number && cy[1].NumInt32(out var kind) && kind >= 0 && kind < CarryData.Poses.Length &&
+                   cy[2].ValueKind == JsonValueKind.Number && cy[2].NumInt32(out var slot) && cy[0].GetString() is { Length: > 0 and <= 96 } to && !side.Has(to)) {
                     CarryFit? fit = null;
                     if(cy.GetArrayLength() == 4 && cy[3].ValueKind == JsonValueKind.Array && cy[3].GetArrayLength() is 25 or 28) {
                         var ok = true;
                         var numbers = cy[3].GetArrayLength();
                         Span<float> n = stackalloc float[28];
                         for(var i = 0; i < numbers; i++) {
-                            if(cy[3][i].ValueKind != JsonValueKind.Number || !cy[3][i].TryGetSingle(out n[i]) || !float.IsFinite(n[i]) || MathF.Abs(n[i]) > 2f) { ok = false; break; }
+                            if(cy[3][i].ValueKind != JsonValueKind.Number || !cy[3][i].NumSingle(out n[i]) || !float.IsFinite(n[i]) || MathF.Abs(n[i]) > 2f) { ok = false; break; }
                         }
                         if(ok) {
                             fit = new CarryFit { Kind = kind, Near = n[0] > 0.5f, Snapped = true };
@@ -888,7 +890,7 @@ public sealed partial class Plugin {
         if(d.TryGetProperty("cyr", out var turns) && turns.ValueKind == JsonValueKind.Array)
             foreach(var tr in turns.EnumerateArray()) {
                 if(tr.ValueKind != JsonValueKind.Array || tr.GetArrayLength() != 4 || tr[0].ValueKind != JsonValueKind.String) continue;
-                if(!tr[1].TryGetSingle(out var rx) || !tr[2].TryGetSingle(out var ry) || !tr[3].TryGetSingle(out var rz) || !float.IsFinite(rx + ry + rz)) continue;
+                if(!tr[1].NumSingle(out var rx) || !tr[2].NumSingle(out var ry) || !tr[3].NumSingle(out var rz) || !float.IsFinite(rx + ry + rz)) continue;
                 var to = tr[0].GetString();
                 foreach(var one in side.Carries)
                     if(one.To == to && one.Fit != null) one.Fit.Turn = Vector3.Clamp(new Vector3(rx, ry, rz), new Vector3(-180f), new Vector3(180f));

@@ -94,7 +94,10 @@ public sealed partial class Plugin {
 
     /// <summary>Just before drawing: held ones turned as we turned them (the game writes facing straight, too).</summary>
     private unsafe void HoldHeldFacing() {
-        foreach(var (real, h) in held) {
+        KeyValuePair<nint, HeldOne>[] now;
+        lock(heldLock) { if(held.Count == 0) return; now = new KeyValuePair<nint, HeldOne>[held.Count]; ((ICollection<KeyValuePair<nint, HeldOne>>)held).CopyTo(now, 0); }
+        foreach(var (real, h) in now) {
+            if(!ObjectAlive(real)) continue;   // (gone this frame - TidyHeld lets go of them on the UI's side)
             var obj = (GameObjectStruct*)real;
             if(obj->Rotation != h.Facing) obj->Rotation = h.Facing;
             var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)obj->DrawObject;

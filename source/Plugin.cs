@@ -1154,6 +1154,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(CloseNoteToasts);
         Step(RemoveNoteBars);
         Step(StopIpc);
+        Step(ActorAnimsUnlisten);   // (Penumbra's file loads: not into code that's gone)
         Step(() => { if(statsUnsaved) Save(); });
         Step(() => PutPartsBack());   // (partial undressing: our temporary mod settings don't outlive us)
         Step(StopWalkHook);
@@ -1187,6 +1188,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(ShutdownToys);
         Step(StopLead);
         Step(StopSounds);
+        Step(ActorsRemoveAll);   // (actors: their collections, Customize+ profiles and Glamourer state with them)
         Step(RemoveAllLeashActors);
         objectsGoing = true;   // (the bone update's off now: anything still waiting goes at once)
         Step(DeleteQueuedObjects);
@@ -1266,7 +1268,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             KeepDevWindowsClosed();
             // (every window with the keybinds in it closed while it waited for a key: not waiting any more - or no key of ours
             // works. The options window (/slappy settings) and the introduction show them too, without the main window up)
-            if(CapturingKey != 0 && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) CapturingKey = 0;
+            if(CapturingKey != 0 && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) CancelCapture();
             MoreArmExamples = config.MoreArmExamples;
         });
         Step("server info bar", UpdateServerInfoBar);
@@ -1341,7 +1343,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 foreach(var followed in fluidsNow) if(alive.Contains(followed) && Array.IndexOf(followedNow, followed) < 0 && DeltaDue(followed)) UpdateDelta(followed);
             }
         });
-        Step("refresh hands", RefreshHands);
+        Step("refresh hands", () => { DropGoneHolds(); RefreshHands(); });
         Step("leash reach", UpdateLeashReach);
         Step("leash window", UpdateLeashWindow);
         Step("rope grounds", UpdateRopeGrounds);
@@ -1388,7 +1390,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         Try(() => { for(var s = 0; s < 2; s++) { hands[s] = null; parkedHands[s] = null; preGposeHands[s] = null; } });
         Try(partners.Clear);
         Try(gposeHands.Clear);
-        Try(ActorAnimsUnlisten);
+        // (the listener stays on - it's never started again on login; what it learned about this character goes)
+        Try(() => { animsMine.Clear(); animsAsked.Clear(); });
         Try(ActorsRemoveAll);
         Try(ClearDpsWatch);
         Try(dpsPose.Clear);
@@ -1427,7 +1430,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
             using(Time("soft")) { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }   // (before the hands: a hand on a soft shaft holds it where it hangs)
-            using(Time("hands")) ApplyHands();
+            using(Time("hands")) { DropGoneHolds(); ApplyHands(); }
             LegTrace("hands");
             HeadTrace("hands");
             using(Time("leash")) ApplyLeashes();

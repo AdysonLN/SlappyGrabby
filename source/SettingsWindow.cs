@@ -1585,14 +1585,16 @@ public sealed partial class Plugin {
                     var cog = 20 * Scale;
                     var cogAt = new Vector2(x - 6 * Scale, at.Y + (height - cog) / 2);
                     ImGui.SetCursorScreenPos(cogAt);
-                    if(ImGui.InvisibleButton($"##dpsnowcog{i}", new Vector2(cog, cog))) ImGui.OpenPopup($"##dpsnowcogpop{i}");
+                    // (named by the row, not its place: a row coming or going above leaves an open one on its own)
+                    var cogId = $"{word}|{who}";
+                    if(ImGui.InvisibleButton($"##dpsnowcog{cogId}", new Vector2(cog, cog))) ImGui.OpenPopup($"##dpsnowcogpop{cogId}");
                     if(ImGui.IsItemHovered()) draw.AddCircleFilled(cogAt + new Vector2(cog / 2, cog / 2), cog / 2, ImGui.GetColorU32(TileHover), 20);
                     IconText(draw, cogAt + new Vector2(cog / 2, cog / 2), FontAwesomeIcon.Cog, ImGui.IsItemHovered() ? White : Muted, 0.8f);
                     Tip("Settings for this one");
                     ImGui.PushStyleVar(ImGuiStyleVar.PopupRounding, 8 * Scale);
                     ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2);
                     ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, ImGui.GetFrameHeight() / 2);
-                    if(PluginTip.BeginPopup($"##dpsnowcogpop{i}")) { cogBody(); PluginTip.EndPopup(); }
+                    if(PluginTip.BeginPopup($"##dpsnowcogpop{cogId}")) { cogBody(); PluginTip.EndPopup(); }
                     ImGui.PopStyleVar(3);
                     x += cog + 4 * Scale;
                 }
@@ -1742,7 +1744,7 @@ public sealed partial class Plugin {
                     var column = k % across;
                     var row = k / across;
                     ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
-                    var lit = bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which);
+                    var lit = (bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);   // (as the main window's)
                     if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsShortSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) DpsSpotClicked(which, bottom);
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }

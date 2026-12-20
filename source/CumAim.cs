@@ -128,6 +128,8 @@ public sealed partial class Plugin {
         nint on = 0;
         if(sent.On != 0 && sent.On != 0xE0000000)
             foreach(var obj in Objects) if(obj.EntityId == sent.On) { on = obj.Address; break; }
+        // (only you, yours or a pair - as ShotTargets lands on - and never a Lalafell: anyone else's skin isn't read)
+        if(on != 0 && (DrawnLalafell(on) || !(on == Objects.LocalPlayer?.Address || on == SelfActor()?.Address || LocalOne(on) || RemoteFor(on) != null))) on = 0;
         var now = clock.Elapsed.TotalSeconds;
         if(cumAims.Count > 32) cumAims.Clear();
         cumAims[remote.Owner] = new CumAimed { At = sent.At, Local = sent.Local, Actor = on, From = now, Until = now + ClimaxLength + 1.2 };

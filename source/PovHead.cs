@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     }
 
     private readonly System.Collections.Generic.Dictionary<(nint Pose, int Bone), (hkQsTransformf Base, hkQsTransformf Result)> povWritten = new();
-    private readonly System.Collections.Generic.Dictionary<nint, int[]> povHeadTrees = new();
+    private readonly System.Collections.Generic.Dictionary<nint, (nint Skeleton, int Count, int[] Tree)> povHeadTrees = new();   // (with the skeleton it was found in: another at that pose's address, found again)
 
     /// <summary>(The bone update, last) the head and all on it shrunk to nothing - round where it sits on the neck - in
     /// every skeleton of yours that has it: the body's (ears), the face's and the hair's (each drawn from its own).
@@ -79,8 +79,8 @@ public sealed partial class Plugin {
     private unsafe int[] PovHeadTree(hkaPose* pose) {
         var key = (nint)pose;
         var bones = pose->Skeleton->Bones;
-        if(povHeadTrees.TryGetValue(key, out var tree) && (tree.Length == 0 || tree[^1] < bones.Length)) return tree;
-        tree = Array.Empty<int>();
+        if(povHeadTrees.TryGetValue(key, out var was) && was.Skeleton == (nint)pose->Skeleton && was.Count == bones.Length) return was.Tree;
+        var tree = Array.Empty<int>();
         var parents = pose->Skeleton->ParentIndices;
         var head = -1;
         for(var i = 0; i < bones.Length && head < 0; i++) if(bones[i].Name.String == "j_kao") head = i;
@@ -92,7 +92,8 @@ public sealed partial class Plugin {
             tree = list.ToArray();
         }
         if(povHeadTrees.Count > 32) povHeadTrees.Clear();
-        return povHeadTrees[key] = tree;
+        povHeadTrees[key] = ((nint)pose->Skeleton, bones.Length, tree);
+        return tree;
     }
 
     /// <summary>Not wanted now: what's still as we left it put back as it was (the face's skeleton keeps it otherwise).</summary>

@@ -324,7 +324,7 @@ public sealed partial class Plugin {
 
     private void ReceiveGrabTits(RemotePlayer remote, System.Text.Json.JsonElement d) {
         if(d.TryGetProperty("gt", out var g) && g.ValueKind == System.Text.Json.JsonValueKind.Array && g.GetArrayLength() == 2 &&
-           g[0].ValueKind == System.Text.Json.JsonValueKind.String && g[0].GetString() is { Length: > 0 and < 80 } to && g[1].TryGetInt32(out var count)) {
+           g[0].ValueKind == System.Text.Json.JsonValueKind.String && g[0].GetString() is { Length: > 0 and < 80 } to && g[1].NumInt32(out var count)) {
             remote.GrabTitsTo = to;
             // (the heart pressed for them since we last heard: the first heard isn't one)
             if(remote.GrabTitsClimaxSeen >= 0 && count != remote.GrabTitsClimaxSeen) remote.GrabTitsClimaxNew = true;
@@ -338,20 +338,24 @@ public sealed partial class Plugin {
         var list = new List<(nint, nint)>();
         if(grabTitsOf != 0 && me != 0 && (grabTitsHad[0] || grabTitsHad[1])) list.Add((me, grabTitsOf));
         foreach(var remote in remotes.Values) remote.DpsOkNow = DpsOkFrom(remote);   // (for the bone update: milking by hand)
-        if(config.Enabled && config.DpsOn)
-            foreach(var remote in remotes.Values) {
-                if(remote.Owner == 0 || remote.GrabTitsTo is not { } to) continue;
-                var on = to == "self" ? remote.Owner : byIdent.TryGetValue(to, out var found) ? found : 0;
-                if(on == 0 || DrawnLalafell(on)) continue;
-                list.Add((remote.Owner, on));
-                // (their heart pressed for you, their hands on yours: you come - built up to, as on your own)
-                if(remote.GrabTitsClimaxNew) {
-                    remote.GrabTitsClimaxNew = false;
-                    // (only with DPS allowed with them - else nothing: grabbing isn't consent to that)
-                    if(on == me && !SoloSeqOn && DpsOkFrom(remote)) SoloSeqStart();
-                    else if(on == me && LoggingOn) Log.Warning($"[grab tits] {NameOf(remote.Owner)} pressed the heart - DPS not allowed with them: you don't come");
-                }
+        var dpsOn = config.Enabled && config.DpsOn;
+        foreach(var remote in remotes.Values) {
+            // (a heart pressed while it can't do anything here: not kept for later)
+            var heart = remote.GrabTitsClimaxNew;
+            remote.GrabTitsClimaxNew = false;
+            if(!dpsOn || remote.Owner == 0 || remote.GrabTitsTo is not { } to) continue;
+            var on = to == "self" ? remote.Owner : byIdent.TryGetValue(to, out var found) ? found : 0;
+            if(on == 0 || DrawnLalafell(on)) continue;
+            // (on you with their Touch not allowed: not on you at all - as their grabs aren't, RemoteHands.cs)
+            if(on == me && !PairTouchAllowed(remote.Uid)) continue;
+            list.Add((remote.Owner, on));
+            // (their heart pressed for you, their hands on yours: you come - built up to, as on your own)
+            if(heart) {
+                // (only with DPS allowed with them - else nothing: grabbing isn't consent to that)
+                if(on == me && !SoloSeqOn && DpsOkFrom(remote)) SoloSeqStart();
+                else if(on == me && LoggingOn) Log.Warning($"[grab tits] {NameOf(remote.Owner)} pressed the heart - DPS not allowed with them: you don't come");
             }
+        }
         grabTitsNow = list.ToArray();
         // (one of yours here coming: now's the time)
         var now = clock.Elapsed.TotalSeconds;
