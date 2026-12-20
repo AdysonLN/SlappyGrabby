@@ -1429,20 +1429,34 @@ public sealed partial class Plugin {
     private const float SeatReach = 0.03f;  // (m, in the world: how far round a sample the skin's looked for - none that near: out of it)
     private static readonly string[] SeatBones = { "j_hito_a", "j_naka_a", "j_kusu_a", "j_ko_a" };
     // (each skeleton's hands, left and right: the five samples against the palm's middle, in the hand's own frame - along the
-    // fingers, along the palm's facing, across - from the skeleton's reference pose; null: the bones aren't there)
-    private readonly Dictionary<(nint Skeleton, int Side), Vector3[]?> seatOffsets = new();
+    // fingers, along the palm's facing, across - from the skeleton's reference pose, with its bone count then (another count:
+    // another skeleton at that spot - read again) and FlipPalm as they're turned for; null: the bones weren't there, at TriedAt)
+    private readonly Dictionary<(nint Skeleton, int Side), (Vector3[]? Offsets, int Bones, bool Flipped, long TriedAt)> seatOffsets = new();
+    private const long SeatRetry = 1000;   // (ms: bones that weren't readable looked for again this often, not every frame)
     private bool seatReadout;   // (DebugSeat has been read: the samples' height as posed worked out too - five more lookups a frame)
 
     /// <summary>The heel of the hand and the four finger bases against the palm's middle (PalmCentre: 0.6 of the way from the
     /// wrist to the middle finger's base), in the hand's frame as PalmNormal reads it (x the way the fingers point, y the way
-    /// the palm faces, z across), from the skeleton's reference pose - cached per skeleton and side. Null: not readable.</summary>
+    /// the palm faces, z across), from the skeleton's reference pose - cached per skeleton and side. Null: not readable (tried
+    /// again a second on).</summary>
     private unsafe Vector3[]? SeatOffsets(Body body, hkaPose* pose, int side) {
         if(pose == null || pose->Skeleton == null) return null;
         var key = ((nint)pose->Skeleton, side);
-        if(seatOffsets.TryGetValue(key, out var known)) return known;
+        var count = pose->Skeleton->ReferencePose.Length;
+        var now = Environment.TickCount64;
+        if(seatOffsets.TryGetValue(key, out var known) && known.Bones == count) {
+            if(known.Offsets is not { } cached) { if(now - known.TriedAt < SeatRetry) return null; }
+            else {
+                // (FlipPalm turns the palm's facing round - and with it across: those two the other way, at once)
+                if(known.Flipped != config.FlipPalm) {
+                    for(var k = 0; k < cached.Length; k++) cached[k] = new Vector3(cached[k].X, -cached[k].Y, -cached[k].Z);
+                    seatOffsets[key] = (cached, count, config.FlipPalm, known.TriedAt);
+                }
+                return cached;
+            }
+        }
         Vector3[]? offsets = null;
         var s = SideName[side];
-        var count = pose->Skeleton->ReferencePose.Length;
         bool RestAt(string name, out Vector3 at) {
             var index = BoneIndex(body, pose, name);
             at = index >= 0 && index < count ? RestTransform(pose, index).At : default;
@@ -1467,7 +1481,7 @@ public sealed partial class Plugin {
                 }
             }
         }
-        seatOffsets[key] = offsets;
+        seatOffsets[key] = (offsets, count, config.FlipPalm, now);
         return offsets;
     }
 

@@ -2989,12 +2989,17 @@ public sealed partial class Plugin {
                     // (read once: it may go from another thread any time)
                     var surfaceNow = config.SurfaceSkin ? skinCloud.Surface : null;
                     var onSurface = hold.SurfMesh != null && hold.SurfMesh == surfaceNow && hold.SurfCloud == skinCloud;
+                    // (a hand on it - yours, a pair's, letting go, its part's circle not found this frame: in use, not dropped
+                    // for the surfaces past SurfacesKept - RequestSurface's stamp alone missed those)
+                    if(onSurface) skinCloud.SurfaceUsedAt = Environment.TickCount64;
                     var onPoints = hold.Anchor != null && hold.AnchorCloud == skinCloud;
                     bool AnchoredNow(out Vector3 at, out Vector3 face) => hold.SurfMesh != null
                         ? SurfaceAnchorNow(hold, ToMine, TurnToMine, out at, out face) : AnchorNow(hold, ToMine, TurnToMine, out at, out face);
                     // (on the points with a surface there now: tried on it - once for each surface)
                     var landAgain = hold.AnchorWheel != slide || (surfaceNow != null ? !onSurface && (!onPoints || hold.SurfTried != surfaceNow) : !onPoints);
-                    if(landAgain) {
+                    // (a pair's hand some way off doesn't land - on the surface or the points: not even looked for, and not
+                    // tried yet - drawn in full again, it lands)
+                    if(landAgain && !handsCheapNow) {
                         // (moving from one spot to another: where it was, to glide over from)
                         Vector3 oldSpot = default, oldFacing = default;
                         var hadSpot = (onSurface || onPoints) && AnchoredNow(out oldSpot, out oldFacing);
@@ -3013,7 +3018,7 @@ public sealed partial class Plugin {
                         }
                         var landed = false;
                         if(surfaceNow != null) {
-                            if(!handsCheapNow) hold.SurfTried = surfaceNow;   // (a pair's hand some way off doesn't land: not tried yet)
+                            hold.SurfTried = surfaceNow;
                             landed = AnchorSurface(hold, skinCloud, surfaceNow, def.Kind, landAt, FromMine(shoulder));
                         }
                         // (on the points: off the surface - unless they can't serve either, then it stays where it was)
@@ -3485,7 +3490,11 @@ public sealed partial class Plugin {
                     if(reachCheck) {
                         var frameNow = hold.ReachDueFrames++;
                         hold.ReachDueFor += Math.Clamp(dt, 0, 0.1f);
-                        var judging = onSkin && plainOffset && !handsCheapNow && !hold.Slap && !hold.Pat && !hold.Test && !(kissWeight.TryGetValue(actor, out var kissNow) && kissNow > 0.01f);
+                        // (letting go: not judged, and the check closed at once - not moved while it fades, nor kept from letting
+                        // go. Not so one let go of for now - out of reach: landing anew too near its shoulder it never comes back
+                        // by itself, the very case the move is for - it's judged as before, once the wait is over)
+                        var letting = hold.Releasing;
+                        var judging = !letting && onSkin && plainOffset && !handsCheapNow && !hold.Slap && !hold.Pat && !hold.Test && !(kissWeight.TryGetValue(actor, out var kissNow) && kissNow > 0.01f);
                         if(hold.ReachSearchDue) {
                             hold.ReachSearchDue = false;
                             ArmReached ReachAt(Vector3 palm, Vector3 face, Vector3 fingers) {
@@ -3499,6 +3508,8 @@ public sealed partial class Plugin {
                             } else if(!judging) SurfaceReachDone(hold, FormattableString.Invariant($"not looked round (couldn't be judged), frame {frameNow}"));
                         } else if(judging && (aimSettled || hold.ReachDueFor >= ReachWaitMost))
                             hold.ReachSearchDue = SurfaceReachGate(hold, hold.ReachScore, judgedShort, rootScale.Y, frameNow, aimSettled);
+                        else if(letting)
+                            SurfaceReachDone(hold, FormattableString.Invariant($"not checked (letting go), frame {frameNow}"));
                         else if(hold.ReachDueFor >= ReachWaitMost)
                             SurfaceReachDone(hold, FormattableString.Invariant($"not checked (couldn't be judged in {ReachWaitMost:0.00} s), frame {frameNow}"));
                     }
