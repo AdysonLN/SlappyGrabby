@@ -682,6 +682,9 @@ internal static class Program {
             var lift = Seat(skin, Vector3.Zero, out var slope, out var lowest, out _);
             Check(Degrees(slope) < 2 && lift < 0.002f && lowest >= -0.001f,
                 $"seated on a dome 15 cm round: turned {Degrees(slope):0.00} degrees, lifted {lift * 1000:0.0} mm (under 2), {lowest * 1000:0.0} mm out at worst");
+            // (as the game seats it - only a hand that would sink is tilted: none of its samples is inside the dome, so not at all)
+            var fits = HandSeat.Seat(skin.At, skin.Facing, Vector3.Zero, down, Vector3.UnitX, offsets, 1, 0, Vector3.UnitY, 0.03f, tiltMost, 0.04f, out var fitsSlope, 0.005f);
+            Check(fitsSlope == Vector2.Zero && fits < 0.002f, $"seated on the dome, tilting only a hand that would sink: turned {Degrees(fitsSlope):0.00} degrees, lifted {fits * 1000:0.0} mm");
         }
         // (e) a flat patch 25 degrees off - steeper than the cap: turned as far as the cap, the lift takes the rest
         {

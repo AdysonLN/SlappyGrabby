@@ -832,11 +832,14 @@ internal static class HandSeat {
     /// slope (b, c) is <paramref name="slope"/>, as Turned takes it. Fewer than three with skin near, or not spread over the
     /// palm (in a line - the four finger bases alone): not tilted. Then lifted along <paramref name="way"/> till none is
     /// inside it (Lift, <paramref name="most"/> at most): returned. <paramref name="reach"/>: how far round a sample the skin
-    /// is looked for.
+    /// is looked for. <paramref name="tiltFrom"/>: only a hand that would sink is tilted - in full with its deepest sample
+    /// this far inside the skin as posed, less the less it is, not at all with none inside (a hand that fits as it's aimed,
+    /// on a dome, a cheek, stays as aimed); 0: always in full.
     /// </summary>
     public static float Seat(ReadOnlySpan<Vector3> at, ReadOnlySpan<Vector3> facing, Vector3 palm, Vector3 palmFace, Vector3 fingers, ReadOnlySpan<Vector3> offsets,
-        float grow, float depth, Vector3 way, float reach, float tiltMost, float most, out Vector2 slope) {
+        float grow, float depth, Vector3 way, float reach, float tiltMost, float most, out Vector2 slope, float tiltFrom = 0) {
         slope = Vector2.Zero;
+        var lowest = 0f;
         var count = Math.Min(offsets.Length, 8);
         Frame(palmFace, fingers, out var along, out var face, out var across);
         Span<Vector3> placed = stackalloc Vector3[count];
@@ -847,6 +850,7 @@ internal static class HandSeat {
             placed[k] = Place(palm, along, face, across, offsets[k], grow, depth);
             var height = HeightAbove(at, facing, placed[k], reach);
             if(!float.IsFinite(height)) continue;
+            if(height < lowest) lowest = height;
             var off = placed[k] - palm;
             (x[n], z[n], h[n]) = (Vector3.Dot(off, along), Vector3.Dot(off, across), height);
             (mx, mz, mh) = (mx + x[n], mz + z[n], mh + h[n]);
@@ -868,6 +872,7 @@ internal static class HandSeat {
                 var steep = slope.Length();
                 if(!float.IsFinite(steep)) slope = Vector2.Zero;
                 else if(steep > sinMost) slope *= sinMost / steep;
+                if(tiltFrom > 0) slope *= Math.Clamp(-lowest / tiltFrom, 0, 1);
             }
         }
         if(slope != Vector2.Zero) {

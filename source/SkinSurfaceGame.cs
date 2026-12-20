@@ -1425,6 +1425,7 @@ public sealed partial class Plugin {
 
     private const float SeatEase = 12f;     // (a second: how fast the lift follows what the skin asks for - never flickers)
     private const float SeatMost = 0.04f;   // (m, in the world: lifted no further than this)
+    private const float SeatTiltFrom = 0.005f;  // (m, in the world: only a hand that would sink is tilted - in full with a sample this far inside as posed)
     private const float SeatTiltMost = 15f;  // (degrees: tilted onto the skin no further than this - the lift takes the rest)
     private const float SeatReach = 0.03f;  // (m, in the world: how far round a sample the skin's looked for - none that near: out of it)
     private static readonly string[] SeatBones = { "j_hito_a", "j_naka_a", "j_kusu_a", "j_ko_a" };
@@ -1502,7 +1503,7 @@ public sealed partial class Plugin {
         if(offsets == null || contactAt.Count < 8) return;
         var at = CollectionsMarshal.AsSpan(contactAt);
         var facing = CollectionsMarshal.AsSpan(contactNormal);
-        var want = HandSeat.Seat(at, facing, palm, face, fingers, offsets, grow, palmDepth, way, SeatReach * unit, SeatTiltMost * MathF.PI / 180, SeatMost * unit, out var slope);
+        var want = HandSeat.Seat(at, facing, palm, face, fingers, offsets, grow, palmDepth, way, SeatReach * unit, SeatTiltMost * MathF.PI / 180, SeatMost * unit, out var slope, SeatTiltFrom * unit);
         var step = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * SeatEase);
         hold.SeatLift += (want - hold.SeatLift) * step;
         hold.SeatSlope += (slope - hold.SeatSlope) * step;
