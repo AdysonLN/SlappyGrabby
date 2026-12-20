@@ -126,19 +126,21 @@ public sealed partial class Plugin {
                           : ImGui.GetStyle().Colors[(int)(held ? ImGuiCol.ButtonActive : hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button)];
             draw.AddCircleFilled(centre, r, ImGui.GetColorU32(fill), 32);
             DrawTorchIcon(draw, centre, r * 0.78f, on);
-            if(hovered) ImGui.SetTooltip(phoneLightFailed
-                ? "The torch couldn't be made on this game version - it's off."
-                : $"Torch {(on ? "on" : "off")} - a light on the phone in Selfie / Back, lighting your face (only you see it).\nRight click: how bright, how far, its colour.");
-            if(ImGui.BeginPopup("##phonelightset")) {
+            if(hovered) {
+                if(phoneLightFailed) PluginTip.Text("The torch is unavailable on this game version.");
+                else PluginTip.Show("Torch", "Only you see this light in Selfie and Back modes.",
+                    (on ? "Turn off" : "Turn on", "LMB"), ("Brightness, range and colour", "RMB"));
+            }
+            if(PluginTip.BeginPopup("##phonelightset")) {
                 var changed = false;
                 ImGui.SetNextItemWidth(160 * scale);
                 changed |= ImGui.SliderFloat("Brightness##plb", ref config.PhoneLightBrightness, 0f, 1.5f, "%.2f");
                 ImGui.SetNextItemWidth(160 * scale);
                 changed |= ImGui.SliderFloat("Reach##plr", ref config.PhoneLightRange, 0.3f, 5f, "%.2f m");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("How far the light reaches (times your character's size).");
+                if(ImGui.IsItemHovered()) PluginTip.Text("How far the light reaches (times your character's size).");
                 ImGui.SetNextItemWidth(160 * scale);
                 changed |= ImGui.SliderFloat("Out from the lens##plo", ref config.PhoneLightOut, 0f, 0.5f, "%.2f m");
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Moved from the camera toward your face (Back: the way it looks) - more: less on the hand holding it.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Moved from the camera toward your face (Back: the way it looks) - more: less on the hand holding it.");
                 var colour = config.PhoneLightColour;
                 if(ImGui.ColorEdit3("Colour##plc", ref colour, ImGuiColorEditFlags.NoInputs)) { config.PhoneLightColour = colour; changed = true; }
                 if(ImGui.Button("Reset##plreset")) {
@@ -150,7 +152,7 @@ public sealed partial class Plugin {
                     changed = true;
                 }
                 if(changed) Save();
-                ImGui.EndPopup();
+                PluginTip.EndPopup();
             }
         }
         ImGui.End();

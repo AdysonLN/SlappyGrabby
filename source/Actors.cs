@@ -886,17 +886,17 @@ public sealed partial class Plugin {
             ImGui.AlignTextToFramePadding();
             ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "Actors");
             if(ActorControlOn) { ImGui.SameLine(); ImGui.TextColored(new Vector4(1f, 0.25f, 0.25f, 1f), "CONTROLLING ACTOR!"); }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Characters beside you, on your screen only.\nGrab one, hold its hand, leash or carry it - it walks along with you.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Characters beside you, on your screen only.\nGrab one, hold its hand, leash or carry it - it walks along with you.");
             // (Spawn actor: not made yet - what it's to be picked first)
             ImGui.SetCursorPosX(x);
             ImGui.BeginDisabled(actors.Count >= ActorsMost);
             if(ImGui.Button("Spawn actor##actor", new Vector2(inner, 0))) ImGui.OpenPopup("##actorpick");
             ImGui.EndDisabled();
-            if(ImGui.BeginPopup("##actorpick")) {
+            if(PluginTip.BeginPopup("##actorpick")) {
                 if(ImGui.Selectable("A clone of you")) SpawnActorClone();
                 if(ImGui.Selectable("From an MCDF file..."))
                     actorFiles.OpenFileDialog("Pick an MCDF file", "MCDF{.mcdf}", (ok, path) => { if(ok && !string.IsNullOrEmpty(path)) SpawnActorFromFile(path); });
-                ImGui.EndPopup();
+                PluginTip.EndPopup();
             }
             // (each one: clicked - targeted; the x: gone)
             nint gone = 0;
@@ -921,7 +921,7 @@ public sealed partial class Plugin {
                         }
                     }
                     if(chosen) ImGui.PopStyleColor();
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip(chosen ? "The one you pose as: its grabs and kisses, its settings, the heart.\nClick: yourself again." : "Click: pose as this one.");
+                    if(ImGui.IsItemHovered()) PluginTip.Show(null, chosen ? "Use this actor for poses, grabs, kisses and settings." : null, (chosen ? "Return to yourself" : "Pose as this actor", "LMB"));
                     if(ours != null) {
                         ImGui.SameLine(x + inner - closeWidth);
                         if(ImGui.Button($"x##actorgoneg{address}")) gone = address;
@@ -948,8 +948,8 @@ public sealed partial class Plugin {
                     }
                 }
                 if(isPicked) ImGui.PopStyleColor();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip(isPicked ? "Click: let go of." : a.GameTargets || !a.Drawn ? "Click: picked (and targeted) - its settings show below."
-                    : $"Click: picked - its settings show below.\nThe game won't target it ({a.GameSays}).");
+                if(ImGui.IsItemHovered()) PluginTip.Show(null, isPicked ? null : a.GameTargets || !a.Drawn ? "Settings appear below."
+                    : $"Settings appear below. The game won't target this actor ({a.GameSays}).", (isPicked ? "Release actor" : a.GameTargets || !a.Drawn ? "Select and target" : "Select actor", "LMB"));
                 ImGui.SameLine(x + inner - closeWidth);
                 if(ImGui.Button($"x##actorgone{a.Address}")) gone = a.Address;
             }
@@ -968,11 +968,17 @@ public sealed partial class Plugin {
                 ImGui.BeginDisabled(picked == null);
                 var copying = picked is { Anim: not 0 };
                 if(ImGui.Button(copying ? "Free Anim##actor" : "Set Anim##actor") && picked != null) { if(copying) ActorFreeAnim(picked); else ActorCopyAnim(picked); }
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "Click an actor above first." : copying ? "Back to its own animation." : "Puts it in the animation you're in now - it stays in it.");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
+                    if(picked == null) PluginTip.Text("Select an actor above first.");
+                    else PluginTip.Action(copying ? "Restore original animation" : "Keep actor in your current animation");
+                }
                 ImGui.SameLine();
                 var looking = picked is { TargetsYou: true };
                 if(ImGui.Button(looking ? "Untarget you##actor" : "Target you##actor") && picked != null) picked.TargetsYou = !looking;
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(picked == null ? "Click an actor above first." : looking ? "It stops looking at you." : "It targets you: its head and eyes follow you.");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
+                    if(picked == null) PluginTip.Text("Select an actor above first.");
+                    else PluginTip.Action(looking ? "Stop tracking you" : "Follow you with head and eyes");
+                }
                 // (the mouse's grabs, slaps and kisses: this actor's, while it's picked - off unless ticked)
                 if(picked != null && !posing) {   // (GPose: the one clicked above is the one controlled - nothing to tick)
                     ImGui.SameLine();
@@ -981,7 +987,7 @@ public sealed partial class Plugin {
                         picked.HandsOn = theirHands;
                         if(!theirHands && !handLock) ActorHandsDrop(picked);
                     }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("Grabs, slaps and kisses with the mouse are this actor's, not yours, while it's picked - and the\nclimax heart is its own: Cum, Aimed cum, Clean up, Push out.\nYour own hands stay as they are. On your screen only - your pairs never see it.");
+                    if(ImGui.IsItemHovered()) PluginTip.Text("Grabs, slaps and kisses with the mouse are this actor's, not yours, while it's picked - and the\nclimax heart is its own: Cum, Aimed cum, Clean up, Push out.\nYour own hands stay as they are. On your screen only - your pairs never see it.");
                 }
                 ImGui.EndDisabled();
                 // (a clone of you stays as you were when it was made - made you again, as you are now, only when asked)
@@ -990,13 +996,13 @@ public sealed partial class Plugin {
                     ImGui.BeginDisabled(picked.Look.Stage != 3);
                     if(ImGui.Button("Update Look##actor")) ActorLookRenew(picked);
                     ImGui.EndDisabled();
-                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Your look as it is now put on this clone.\nOtherwise it stays as you were when it was made.");
+                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Your look as it is now put on this clone.\nOtherwise it stays as you were when it was made.");
                 }
                 // (moved a little from where it stands - not while it's led: that puts it back)
                 ImGui.SetCursorPosX(x);
                 ImGui.SetNextItemOpen(actorOffsetOpen);
                 actorOffsetOpen = ImGui.TreeNodeEx("Actor Offset##actoroffset", ImGuiTreeNodeFlags.NoTreePushOnOpen);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Moves and crouches the one picked where it stands.\nHeld by the hand, leashed or carried, it goes back to none.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Moves and crouches the one picked where it stands.\nHeld by the hand, leashed or carried, it goes back to none.");
                 if(actorOffsetOpen) {
                     var ledNow = picked == null || ActorLed(picked.Address);
                     ImGui.BeginDisabled(ledNow);
@@ -1019,7 +1025,7 @@ public sealed partial class Plugin {
                     // (only when moved here: risen on the knees - the wheel's - is past the slider's end, and stays as it is)
                     var crouchMoved = ImGui.SliderFloat("Crouch##actorcrouch", ref down, 0f, 100f, "%.0f%%");
                     if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { down = 0f; crouchMoved = true; }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("Right-click: standing.");
+                    if(ImGui.IsItemHovered()) PluginTip.Action("Return to standing", "RMB");
                     if(crouchMoved && !ledNow && picked != null) ActorCrouchPut(picked, Math.Clamp(down, 0f, 100f) / 100f * CrouchMost);
                     if(!ledNow && picked != null) {
                         picked.Offset = Vector3.Clamp(by, new Vector3(-300f), new Vector3(300f));
@@ -1034,7 +1040,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorPosX(x);
                 ImGui.SetNextItemOpen(actorSceneOpen);
                 actorSceneOpen = ImGui.TreeNodeEx("DPS Scene##actorscene", ImGuiTreeNodeFlags.NoTreePushOnOpen);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Who gives, who receives, and where - between you and your actors.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Who gives, who receives, and where - between you and your actors.");
                 if(actorSceneOpen) {
                     var cast = new List<(nint Address, string Name)>();
                     // (GPose: every actor there - you among them, by name)
@@ -1067,14 +1073,14 @@ public sealed partial class Plugin {
                     ImGui.BeginDisabled(!ok);
                     if(ImGui.Button("Add##actorscene", new Vector2(70 * scale, 0))) { if(!config.DpsOn) { config.DpsOn = true; Save(); } DpsPoseAdd(sceneGiver, sceneReceiver, sceneSpot); }
                     ImGui.EndDisabled();
-                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("The giver's goes into the receiver's spot.\nA hand: the receiver's hand on the giver's.");
+                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("The giver's goes into the receiver's spot.\nA hand: the receiver's hand on the giver's.");
                     ImGui.SameLine();
                     if(ImGui.Button("Clear all##actorscene")) dpsPose.Clear();
                     // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)
                     ImGui.SetCursorPosX(x);
                     var auto = config.AutoAlign;
                     if(ImGui.Checkbox("Auto align##actorscene", ref auto)) { config.AutoAlign = auto; Save(); }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip("A pussy or a butthole added: the giver is moved and turned onto it (it can't be - it's you, out of GPose: the receiver).\nThe align nudge moves it from there, in GPose.");
+                    if(ImGui.IsItemHovered()) PluginTip.Text("A pussy or a butthole added: the giver is moved and turned onto it (it can't be - it's you, out of GPose: the receiver).\nThe align nudge moves it from there, in GPose.");
                     var remove = -1;
                     for(var i = 0; i < dpsPose.Count; i++) {
                         var (giver, receiver, spot) = dpsPose[i];
@@ -1112,7 +1118,7 @@ public sealed partial class Plugin {
         var hovered = ImGui.IsItemHovered();
         draw.AddRectFilled(tabAt, tabAt + tabSize, ImGui.GetColorU32(hovered ? new Vector4(0.95f, 0.45f, 0.72f, 1f) : pink), rounding, outerCorners);
         SettingsWindow.IconText(draw, tabAt + tabSize / 2, Dalamud.Interface.FontAwesomeIcon.User, Vector4.One, 0.75f);   // (a person: the actors)
-        if(hovered) ImGui.SetTooltip(actorDrawerOpen ? "Put the actors' panel away" : "Actors: clones of you, or looks from MCDF files, beside you");
+        if(hovered) PluginTip.Text(actorDrawerOpen ? "Put the actors' panel away" : "Actors: clones of you, or looks from MCDF files, beside you");
         ImGui.End();
     }
 

@@ -1,0 +1,103 @@
+using System;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+
+namespace GrabbySlappy;
+
+public sealed partial class Plugin {
+    private static FontAwesomeIcon PermissionIcon(string name) => name switch {
+        "Hands" => FontAwesomeIcon.HandHoldingHeart,
+        "Leash" => FontAwesomeIcon.Link,
+        "Carry" => FontAwesomeIcon.PeopleCarry,
+        "Kiss" => FontAwesomeIcon.Kiss,
+        "Undress" => FontAwesomeIcon.Tshirt,
+        "DPS" => FontAwesomeIcon.Fire,
+        "Touch" => FontAwesomeIcon.HandPointer,
+        _ => FontAwesomeIcon.UserShield,
+    };
+
+    private bool PairSettingsMenu(string key, SyncPair? direct, out bool remove, string autoName = "", bool configured = false) {
+        remove = false;
+        if(PairButton("settings", FontAwesomeIcon.Cog, ImGui.IsPopupOpen("##pairsettings") ? SettingsWindow.Sky : null)) ImGui.OpenPopup("##pairsettings");
+        if(ImGui.IsItemHovered()) PluginTip.Action("Open pair settings");
+        if(!PluginTip.BeginPopup("##pairsettings")) return false;
+
+        var pref = direct == null ? AutoPrefFor(key) : null;
+        var choices = ReadChoices(direct, pref);
+        var height = ImGui.GetFrameHeight();
+        var textOffset = height + ImGui.GetStyle().ItemInnerSpacing.X;
+        const string resetLabel = "Reset to defaults";
+        var width = textOffset + MathF.Max(ImGui.CalcTextSize("Disable Undress").X,
+            ImGui.CalcTextSize(resetLabel).X) + ImGui.GetStyle().FramePadding.X;
+        var removal = direct != null ? "Unpair Permanently" : configured ? "Forget Settings" : null;
+        const string shortcut = "Ctrl + LMB";
+        var padding = ImGui.GetStyle().FramePadding;
+        var badgeWidth = PluginTip.BadgeWidth(shortcut, padding);
+        if(removal != null)
+            width = MathF.Max(width, textOffset + ImGui.CalcTextSize(removal).X + height + badgeWidth);
+        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(0.34f, 0.34f, 0.34f, 0.85f));
+        ImGui.PushStyleColor(ImGuiCol.HeaderActive, new Vector4(0.43f, 0.43f, 0.43f, 1f));
+        ImGui.TextDisabled("Allow without asking");
+        var changed = Toggle("Hands", ref choices.Hands);
+        changed |= Toggle("Leash", ref choices.Leash);
+        changed |= Toggle("Carry", ref choices.Carry);
+        changed |= Toggle("Kiss", ref choices.Kiss);
+        changed |= Toggle("Undress", ref choices.Undress);
+        changed |= Toggle("DPS", ref choices.Dps);
+        ImGui.Separator();
+        changed |= Toggle("Touch", ref choices.Touch);
+        ImGui.Separator();
+        var reset = Row("reset", FontAwesomeIcon.Undo, resetLabel);
+        if(ImGui.IsItemHovered()) PluginTip.Action("Restore default permissions and sound");
+        if(removal != null) {
+            ImGui.Separator();
+            var at = ImGui.GetCursorScreenPos();
+            var clicked = Row("remove", FontAwesomeIcon.Trash, removal, danger: true);
+            PluginTip.Badge(shortcut, at + new Vector2(width - badgeWidth, 0), padding, height, ImGui.GetIO().KeyCtrl);
+            if(ImGui.IsItemHovered())
+                PluginTip.Show(null, direct != null ? "You will need to exchange codes again."
+                    : "Clear saved permissions, mute and pause for this auto-pair.", (removal, shortcut));
+            if(clicked && ImGui.GetIO().KeyCtrl && ImGui.IsMouseReleased(ImGuiMouseButton.Left)) {
+                remove = true;
+                ImGui.CloseCurrentPopup();
+            }
+        }
+        ImGui.PopStyleColor(2);
+        PluginTip.EndPopup();
+
+        if(reset) {
+            choices = ReadChoices(null, null);
+            AudioPrefs.Set(key, null);
+            if(direct != null && AudioPrefs.DirectMuted) StopPairAudio(key);
+        }
+        if(!changed && !reset) return false;
+        if(direct != null) SetPermissions(direct, choices);
+        else if(pref != null || !reset) SetPermissions(pref ?? AutoPrefMake(key, autoName), choices);
+        return true;
+
+        bool Toggle(string name, ref bool enabled) {
+            var clicked = Row(name, PermissionIcon(name), (enabled ? "Disable " : "Enable ") + name, enabled);
+            if(clicked) enabled = !enabled;
+            ConsentTip(name);
+            return clicked;
+        }
+
+        bool Row(string id, FontAwesomeIcon icon, string label, bool strike = false, bool danger = false) {
+            var at = ImGui.GetCursorScreenPos();
+            var clicked = ImGui.Selectable("##" + id, false, ImGuiSelectableFlags.DontClosePopups, new Vector2(width, height));
+            var draw = ImGui.GetWindowDrawList();
+            var color = danger ? new Vector4(1f, 0.32f, 0.32f, 1f) : ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
+            var center = at + new Vector2(height / 2);
+            SettingsWindow.IconText(draw, center, icon, color, 0.85f);
+            if(strike) {
+                var slash = new Vector2(height * 0.33f, height * 0.29f);
+                draw.AddLine(center - slash, center + slash, ImGui.GetColorU32(ImGuiCol.PopupBg), height * 0.17f);
+                draw.AddLine(center - slash, center + slash, ImGui.GetColorU32(color), height * 0.08f);
+            }
+            draw.AddText(at + new Vector2(textOffset, (height - ImGui.GetTextLineHeight()) / 2),
+                ImGui.GetColorU32(color), label);
+            return clicked;
+        }
+    }
+}

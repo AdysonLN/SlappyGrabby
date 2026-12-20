@@ -364,19 +364,20 @@ public sealed partial class Plugin {
                     var clicked = ImGui.Button(label, new Vector2(one != null ? width - height - 3 * scale : width, height));
                     if(one == null) ImGui.PopStyleColor();
                     if(one == null) {
-                        if(ImGui.IsItemHovered()) ImGui.SetTooltip("Free. A click: your target is picked up into this place (stand right by them).");
+                        if(ImGui.IsItemHovered()) PluginTip.Show(null, "Stand next to your target.", ("Pick up here", "LMB"));
                         if(clicked) plugin.CarryCommand(slot);
                         ImGui.TextDisabled(" ");
                         continue;
                     }
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip($"{CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)]}\nA click: the next way of carrying them (the same as /slappy cpose with them targeted). Right-click: pick one.");
+                    if(ImGui.IsItemHovered()) PluginTip.Show(CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)], "Cycle poses with /slappy cpose while targeting them.",
+                        ("Next pose", "LMB"), ("Choose pose", "RMB"));
                     if(clicked) plugin.CarryNext(one);
                     // (a right click: every way of carrying, to pick one straight off)
                     if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup($"##carrykinds{slot}");
-                    if(ImGui.BeginPopup($"##carrykinds{slot}")) {
+                    if(PluginTip.BeginPopup($"##carrykinds{slot}")) {
                         foreach(var kind in CarryData.Order)
                             if(ImGui.Selectable($"{CarryData.Names[kind]}##carrykind{slot}_{kind}", kind == one.Kind)) plugin.CarrySetKind(one, kind);
-                        ImGui.EndPopup();
+                        PluginTip.EndPopup();
                     }
                     ImGui.SameLine(0, 3 * scale);
                     ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.12f, 0.12f, 0.9f));
@@ -384,7 +385,7 @@ public sealed partial class Plugin {
                     ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.95f, 0.25f, 0.25f, 1f));
                     if(ImGui.Button($"x##down{slot}", new Vector2(height, height))) down = one;
                     ImGui.PopStyleColor(3);
-                    if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Put {one.Name} down");
+                    if(ImGui.IsItemHovered()) PluginTip.Text($"Put {one.Name} down");
                     ImGui.TextDisabled(CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)]);
                 }
                 ImGui.EndTable();

@@ -366,7 +366,7 @@ public sealed partial class Plugin {
                     if(clicked && who == 0 && dragFrom < 0) plugin.HoldTargetWith(side);
                     if(who == 0) continue;
                     if(clicked && dragFrom < 0) plugin.NextHoldPose(who);
-                    if(ImGui.BeginPopupContextItem($"##holdposes{side}")) { PosesMenu(self.Address, who, people); ImGui.EndPopup(); }
+                    if(PluginTip.BeginPopup($"##holdposes{side}", contextItem: true)) { PosesMenu(self.Address, who, people); PluginTip.EndPopup(); }
                     ImGui.SameLine(0, 3 * scale);
                     ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.12f, 0.12f, 0.9f));
                     ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.82f, 0.18f, 0.18f, 1f));

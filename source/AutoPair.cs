@@ -198,24 +198,17 @@ public sealed partial class Plugin {
         autoAskedAt = default;
     }
 
-    /// <summary>(Settings, under "Connect to sync":) the toggle, and which sync plugins were found.</summary>
-    private bool DrawAutoPairToggle() {
-        var changed = false;
-        if(ImGui.Checkbox("Auto-pair with sync plugin pairs around you", ref config.AutoPair)) { changed = true; SayAutoOff(); }
-        if(ImGui.IsItemHovered())
-            ImGui.SetTooltip("People around you that Lightless, Snowcloak or PlayerSync syncs you with (a pair or a syncshell)\n" +
-                "are paired here too, while you're near each other - if they have this on as well.\n" +
-                "Not added to your pairs list. Hand holding and leashes still ask first.");
-        if(!config.AutoPair) return changed;
-        var found = autoFound.Count > 0 ? $"({string.Join(", ", autoFound.Distinct())})" : "(no sync plugin found)";
-        ImGui.SameLine();
-        // (past the card's edge beside the toggle: under it)
-        if(layoutWidth > 0 && ImGui.CalcTextSize(found).X > ToCardEdge()) ImGui.NewLine();
-        ImGui.TextDisabled(found);
-        return changed;
-    }
-
     private AutoPairPref? AutoPrefFor(string ident) => ident.Length == 0 ? null : config.AutoPairPrefs.FirstOrDefault(p => p.Ident == ident);
+
+    private void SetAutoPaused(AutoPairPref pref, bool paused) {
+        if(pref.Paused == paused) return;
+        pref.Paused = paused;
+        if(paused) {
+            foreach(var uid in autoPairUids)
+                if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) ForgetPeer(uid);
+        }
+        autoAskedAt = default;
+    }
 
     private AutoPairPref AutoPrefMake(string ident, string name) {
         var pref = AutoPrefFor(ident);
@@ -241,125 +234,105 @@ public sealed partial class Plugin {
     private List<(string Ident, string Name, nint Address, int Status, bool Set)> AutoRows() {
         var rows = new List<(string, string, nint, int, bool)>();
         var seen = new HashSet<string>();
+        var audio = AudioPrefs;
         foreach(var uid in autoPairUids) {
             if(!AutoOnly(uid) || !syncPeers.TryGetValue(uid, out var peer) || peer.Ident.Length == 0 || !seen.Add(peer.Ident)) continue;
             var at = byIdent.TryGetValue(peer.Ident, out var a) ? a : 0;
             var name = autoNearby.TryGetValue(peer.Ident, out var near) ? near.Name : at != 0 ? NameOf(at) : AutoPrefFor(peer.Ident)?.Name ?? "someone nearby";
             var pref = AutoPrefFor(peer.Ident);
-            rows.Add((peer.Ident, name, at, 0, pref != null && AutoPrefSet(pref)));
+            rows.Add((peer.Ident, name, at, 0, (pref != null && AutoPrefSet(pref)) || audio.Overrides.ContainsKey(peer.Ident)));
         }
         // (paused ones - around or not - to resume; and anyone you've set anything for, gone: still there to change back)
         foreach(var pref in config.AutoPairPrefs) {
-            if(seen.Contains(pref.Ident) || !(pref.Paused || AutoPrefSet(pref))) continue;
+            if(seen.Contains(pref.Ident)) continue;
+            var configured = AutoPrefSet(pref) || audio.Overrides.ContainsKey(pref.Ident);
+            if(!pref.Paused && !configured) continue;
+            // Keep the old consent settings, but show only the direct row while paired by code.
+            if(config.CodePins.TryGetValue(pref.Ident, out var pin) && config.SyncPairs.Exists(p => p.Uid == pin.Uid)) continue;
             seen.Add(pref.Ident);
             var near = autoNearby.TryGetValue(pref.Ident, out var n) ? n : (Address: (nint)0, Name: string.Empty);
-            rows.Add((pref.Ident, near.Name.Length > 0 ? near.Name : pref.Name.Length > 0 ? pref.Name : "someone", near.Address, pref.Paused ? 1 : 2, AutoPrefSet(pref)));
+            rows.Add((pref.Ident, near.Name.Length > 0 ? near.Name : pref.Name.Length > 0 ? pref.Name : "someone", near.Address, pref.Paused ? 1 : 2, configured));
         }
+        foreach(var (ident, name) in audio.AutoNames)
+            if(seen.Add(ident)) rows.Add((ident, name, 0, 2, true));
         // (online first, then paused, then offline - each by name)
         rows.Sort((x, y) => x.Item4 != y.Item4 ? x.Item4.CompareTo(y.Item4) : string.Compare(x.Item2, y.Item2, StringComparison.OrdinalIgnoreCase));
         return rows;
     }
 
-    /// <summary>(Settings, under the pairs:) "Auto-Pairs" - the ones you've set nothing for; and "Configured Auto-Pairs" -
-    /// the ones you have, online or not, each with a button that puts them back to your defaults.</summary>
-    private bool DrawAutoPairs() {
+    private bool DrawPairLists(string find, bool searchChanged) {
+        var filtering = find.Length > 0;
+        var sections = filtering ? searchSections : pairSections;
+        if(filtering && searchChanged) sections.Direct = sections.Auto = sections.Configured = true;
+        bool Match(string text) => text.Contains(find, StringComparison.OrdinalIgnoreCase);
+        var direct = filtering ? config.SyncPairs.FindAll(p =>
+            Match(p.Note) || Match(p.Uid) || Match(FormatUid(p.Uid)) || Match(DirectName(p))) : config.SyncPairs;
+        var rows = config.AutoPair ? AutoRows() : null;
+        if(filtering) rows?.RemoveAll(r => !Match(r.Name));
+        if(filtering && direct.Count == 0 && !(rows?.Count > 0)) {
+            EmptyPairList("No matching pairs");
+            return false;
+        }
+
         var changed = false;
-        if(!config.AutoPair) return changed;
-        var rows = AutoRows();
+        if((!filtering || direct.Count > 0) && PairHeader("Direct Pairs", FontAwesomeIcon.UserFriends,
+            direct.Count(DirectOnline), direct.Count, ref sections.Direct, true, ref changed)) {
+            if(direct.Count == 0) EmptyPairList("No direct pairs");
+            else changed |= DirectPairsTable(direct);
+        }
+        if(rows == null) return changed;
         var plain = rows.FindAll(r => !r.Set);
         var set = rows.FindAll(r => r.Set);
-        if(ImGui.CollapsingHeader($"Auto-Pairs ({plain.Count(r => r.Status == 0)})###autopairs")) {
-            if(plain.Count == 0) ImGui.TextDisabled("Nobody synced with you around who has auto-pair on.");
-            else changed |= DrawAutoTable("##autopairs", plain, false);
+        if((!filtering || plain.Count > 0) && PairHeader("Auto-Pairs", FontAwesomeIcon.Link,
+            plain.Count(r => r.Status == 0), plain.Count, ref sections.Auto, false, ref changed)) {
+            if(plain.Count == 0) EmptyPairList("No nearby pairs");
+            else changed |= DrawAutoTable("##autopairs", plain);
         }
-        if(set.Count > 0 && ImGui.CollapsingHeader($"Configured Auto-Pairs ({set.Count(r => r.Status == 0)}/{set.Count})###autoconfigured"))
-            changed |= DrawAutoTable("##autoconfigured", set, true);
+        if((!filtering || set.Count > 0) && PairHeader("Configured Auto-Pairs", FontAwesomeIcon.UserCog,
+            set.Count(r => r.Status == 0), set.Count, ref sections.Configured, null, ref changed)) {
+            if(set.Count == 0) EmptyPairList("No configured pairs");
+            else changed |= DrawAutoTable("##autoconfigured", set);
+        }
         return changed;
     }
 
-    private bool DrawAutoTable(string id, List<(string Ident, string Name, nint Address, int Status, bool Set)> rows, bool resettable) {
+    private bool DrawAutoTable(string id, List<(string Ident, string Name, nint Address, int Status, bool Set)> rows) {
         var changed = false;
-        const int shown = 8;
-        var scroll = rows.Count > shown;
-        var rowHeight = ImGui.GetFrameHeight() + ImGui.GetStyle().CellPadding.Y * 2;
-        var flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit | (scroll ? ImGuiTableFlags.ScrollY : ImGuiTableFlags.None);
-        if(!ImGui.BeginTable(id, 3, flags, new Vector2(PairsTableWidth(400 * UiScale), scroll ? rowHeight * shown : 0))) return changed;
-        // (the name: whatever's left - the buttons always in view, narrow window or not)
-        var buttonsWidth = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + IconButtonWidth(FontAwesomeIcon.Trash) + ImGui.GetStyle().ItemSpacing.X * 2;
-        ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthFixed);
-        ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, buttonsWidth);
+        var width = ImGui.GetContentRegionAvail().X;
+        var labelX = ImGui.GetCursorScreenPos().X + PairLabelInset;
+        if(!BeginPairsTable(id, false)) return false;
         string? reset = null;
         foreach(var (ident, name, address, status, configured) in rows) {
             var paused = status == 1;
-            var canReset = resettable || configured;   // (a configured one: its reset too - in a search's list as well)
             ImGui.PushID(ident);
-            ImGui.TableNextRow();
-            ImGui.TableNextColumn();
-            // their name: click - they're your target
-            if(ImGui.Selectable(name, false, ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetFrameHeight())) && address != 0)
+            BeginPairRow(width);
+            if(PairName(name, labelX) && address != 0)
                 foreach(var obj in Objects) if(obj.Address == address) { Targets.Target = obj; break; }
-            if(ImGui.IsItemHovered() && address != 0) ImGui.SetTooltip("Target them");
+            if(ImGui.IsItemHovered() && address != 0) PluginTip.Action("Target player");
             ImGui.TableNextColumn();
-            ImGui.AlignTextToFramePadding();
-            if(paused) ImGui.TextColored(new Vector4(1f, 0.75f, 0.35f, 1f), "Paused");
-            else if(status == 2) ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.6f, 1f), "Offline");
-            else ImGui.TextColored(new Vector4(0.5f, 1f, 0.5f, 1f), "Online");
+            PairStatus(paused, status == 0);
+            var muted = PairIndicators(ident, null, ref changed, name);
             ImGui.TableNextColumn();
-            // (the buttons over at the right: settings, pause / resume - and, configured ones, back to your defaults)
-            var buttons = IconButtonWidth(FontAwesomeIcon.Cog) + IconButtonWidth(FontAwesomeIcon.Pause) + ImGui.GetStyle().ItemSpacing.X
-                          + (canReset ? IconButtonWidth(FontAwesomeIcon.Trash) + ImGui.GetStyle().ItemSpacing.X : 0f);
-            var from = ImGui.GetCursorPosX();
-            ImGui.SetCursorPosX(MathF.Max(from, from + ImGui.GetContentRegionAvail().X - buttons));
-            if(IconButton("settings", FontAwesomeIcon.Cog)) ImGui.OpenPopup("##autosettings");
-            if(ImGui.BeginPopup("##autosettings")) {
-                var pref = AutoPrefMake(ident, name);
-                if(ImGui.Checkbox("Hands", ref pref.HandsOk)) changed = true; ConsentTip("Hands");
-                if(ImGui.Checkbox("Leash", ref pref.LeashOk)) changed = true; ConsentTip("Leash");
-                if(ImGui.Checkbox("Carry", ref pref.CarryOk)) changed = true; ConsentTip("Carry");
-                if(ImGui.Checkbox("Kiss", ref pref.KissOk)) changed = true; ConsentTip("Kiss");
-                if(ImGui.Checkbox("Undress", ref pref.UndressOk)) changed = true; ConsentTip("Undress");
-                if(ImGui.Checkbox("DPS", ref pref.DpsOk)) changed = true; ConsentTip("DPS");
-                if(ImGui.Checkbox("Touch", ref pref.TouchOk)) changed = true; ConsentTip("Touch");
-                ImGui.Separator();
-                if(ImGui.Button("Reset to defaults##autoreset")) {
-                    pref.HandsOk = config.DefHandsOk; pref.LeashOk = config.DefLeashOk; pref.CarryOk = config.DefCarryOk; pref.KissOk = config.DefKissOk;
-                    pref.UndressOk = config.DefUndressOk; pref.DpsOk = config.DefDpsOk; pref.TouchOk = config.DefTouchOk;
-                    changed = true;
-                }
-                ImGui.EndPopup();
-            }
+            changed |= PairSettingsMenu(ident, null, out var forget, name, configured);
+            if(forget) reset = ident;
+            changed |= PairSpeaker(ident, muted, name);
             ImGui.SameLine();
-            if(IconButton("pause", paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause)) {
-                AutoPrefMake(ident, name).Paused = !paused;
-                if(!paused) {
-                    foreach(var uid in autoPairUids)
-                        if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == ident) ForgetPeer(uid);
-                }
+            if(PairPauseButton(paused)) {
+                SetAutoPaused(AutoPrefMake(ident, name), !paused);
                 changed = true;
-                autoAskedAt = default;   // (the server told straight away)
             }
-            if(canReset) {
-                ImGui.SameLine();
-                if(IconButton("reset", FontAwesomeIcon.Trash, new Vector4(1f, 0.35f, 0.35f, 1f))) ImGui.OpenPopup("##autoreset");
-                if(ImGui.BeginPopup("##autoreset")) {
-                    ImGui.TextUnformatted($"Put {name} back to your default consent settings?");
-                    ImGui.Spacing();
-                    if(ImGui.Button("Reset##yes", new Vector2(90 * UiScale, 0))) { reset = ident; ImGui.CloseCurrentPopup(); }
-                    ImGui.SameLine();
-                    if(ImGui.Button("Cancel##no", new Vector2(90 * UiScale, 0))) ImGui.CloseCurrentPopup();
-                    ImGui.EndPopup();
-                }
-            }
+            if(ImGui.IsItemHovered()) PluginTip.Action(paused ? "Resume sync" : "Pause sync");
             ImGui.PopID();
         }
         ImGui.EndTable();
         // (back to the defaults: their own settings forgotten - and not paused any more)
         if(reset != null) {
+            AudioPrefs.Set(reset, null);
             config.AutoPairPrefs.RemoveAll(p => p.Ident == reset);
             autoAskedAt = default;
             changed = true;
         }
+        if(changed) RefreshPairAudio();
         return changed;
     }
 }

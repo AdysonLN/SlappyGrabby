@@ -71,7 +71,7 @@ public sealed partial class Plugin {
     internal bool KissLipsButtons(string id) {
         var started = false;
         if(ImGui.Button(lipsPicking ? $"Click your lips...##lipsset{id}" : $"Set my lips##lipsset{id}")) { lipsPicking = !lipsPicking; started = lipsPicking; }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("If kisses miss your lips: click the middle of your lips on your character.");
+        if(ImGui.IsItemHovered()) PluginTip.Show(null, "If kisses miss, select the center of your lips on your character.", ("Set lip position", "LMB"));
         if(config.LipsOffsetSet) {
             ImGui.SameLine();
             if(ImGui.Button($"Reset##lipsreset{id}")) { config.LipsOffsetSet = false; config.LipsOffset = Vector3.Zero; Save(); }
@@ -499,7 +499,7 @@ public sealed partial class Plugin {
                 // (held on: a wet one every second - whatever's picked for the one as the lips come off; no sound picked: none)
                 else if(kissPosed && heard.On && held - heard.At >= 1.0 && (to.Sounds & 15) > 0) {
                     kissSound[who] = (true, held, default);
-                    PlaySoundOf(KissPacks[KissHeldPack].Family, KissPacks[KissHeldPack].Takes, kissSpotWorld, 0.8f);
+                    PlaySoundOf(KissPacks[KissHeldPack].Family, KissPacks[KissHeldPack].Takes, kissSpotWorld, 0.8f, who);
                 }
                 continue;
             }
@@ -507,7 +507,7 @@ public sealed partial class Plugin {
             kissSound.Remove(who);
             if(kissPosed && (to.Sounds & 15) > 0 && (to.Sounds & 15) <= KissPacks.Length) {
                 var pack = KissPacks[(to.Sounds & 15) - 1];
-                PlaySoundOf(pack.Family, pack.Takes, kissSpotWorld, 0.9f);
+                PlaySoundOf(pack.Family, pack.Takes, kissSpotWorld, 0.9f, who);
             }
         }
         HeadTrace("kiss");

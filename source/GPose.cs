@@ -238,7 +238,7 @@ public sealed partial class Plugin {
             var hovered = ImGui.IsItemHovered();
             draw.AddRectFilled(at, at + size, ImGui.GetColorU32(hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button), style.WindowRounding, right ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersLeft);
             SettingsWindow.IconText(draw, at + size / 2, Dalamud.Interface.FontAwesomeIcon.Cog, style.Colors[(int)ImGuiCol.Text], 0.75f);
-            if(hovered) ImGui.SetTooltip(gposeDrawerOpen ? "Put the GPose settings away" : "GPose settings: hand lock, crouch to reach, letting go, exporting a pose");
+            if(hovered) PluginTip.Text(gposeDrawerOpen ? "Put the GPose settings away" : "GPose settings: hand lock, crouch to reach, letting go, exporting a pose");
         }
         ImGui.End();
     }
@@ -394,7 +394,7 @@ public sealed partial class Plugin {
             // (the DPS: its own window - the same one as out of GPose, with the actors' panel beside it)
             ImGui.SameLine();
             if(ImGui.Button("DPS window##gposedps")) plugin.dpsWindow.IsOpen = !plugin.dpsWindow.IsOpen;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("DPS settings, each actor's own - and, in its pink panel, who gives and receives here.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("DPS settings, each actor's own - and, in its pink panel, who gives and receives here.");
             if(!ImGui.BeginTabBar("##gposetabs")) return;
             if(ImGui.BeginTabItem("Grab & Kiss")) { GrabKiss(); ImGui.EndTabItem(); }
             ImGui.EndTabBar();
