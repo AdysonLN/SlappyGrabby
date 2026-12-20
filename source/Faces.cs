@@ -406,11 +406,12 @@ public sealed partial class Plugin {
         var shape = saved.Offsets;
         if(changedRig || shape == null) {
             if(faceShapes.Count > 64) faceShapes.Clear();
+            // (no moves of its own learned off the face as it was then: that was whatever the face was doing - an emote's
+            // smile, a face pose, last moment's expression - and it stayed under every expression after, a smirk at low
+            // strength. Customize+'s moves go on after ours anyway; the face's sizes are still kept, below)
             shape = new Vector3[count];
             faceShapes[actor] = ((nint)pose->Skeleton, tongueRoot, shape);
-            for(var i = 0; i < count; i++) shape[i] = local[i].At - V(pose->Skeleton->ReferencePose[i].Translation);
-        } else if(show < 0.01f)
-            for(var i = 0; i < count; i++) shape[i] = Vector3.Lerp(shape[i], local[i].At - V(pose->Skeleton->ReferencePose[i].Translation), 0.05f);
+        }
         var sizes = new Vector3[count];
         for(var i = 0; i < count; i++) sizes[i] = local[i].Size;
         // (the animation's own expression taken off first - the face at rest, the eyes still looking where they look)
