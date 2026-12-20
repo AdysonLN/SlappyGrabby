@@ -106,7 +106,9 @@ public sealed partial class Plugin {
     private readonly Dictionary<(nint Pose, int Index), Written> jiggleWritten = new();
 
     private string JiggleState() {
-        if(!config.DpsOn || SelfLalafell) return string.Empty;
+        // (sent with your DPS switched off too: a pair you allow DPS with still has it on their screen - they drew you
+        // with their own jiggle, mouth and holes then, not yours)
+        if(SelfLalafell) return string.Empty;
         var s = JiggleSettings(config);
         var (from, to) = BellyDepths(config);
         var o = OralMine();   // (the speeds as they go now: pairs show yours the same)

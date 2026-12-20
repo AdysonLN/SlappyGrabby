@@ -50,7 +50,9 @@ public sealed partial class Plugin {
     }
 
     private string CumStyleState() {
-        if(!config.DpsOn || SelfLalafell) return string.Empty;
+        // (sent with your DPS switched off too: you can still come - the heart, a pair's hand - and your pairs drew it in
+        // their own look then, not yours)
+        if(SelfLalafell) return string.Empty;
         var s = MyCumStyle();
         return FormattableString.Invariant($",\"cs\":[{s.Thickness:0.##},{s.Amount:0.##},{s.DistanceMin:0.##},{s.DistanceMax:0.##},{s.RopeMin:0.##},{s.RopeMax:0.##},{(s.Droplets ? 1 : 0)},{s.Spread:0.##},{s.Color.X:0.###},{s.Color.Y:0.###},{s.Color.Z:0.###},{s.Solid:0.##}]") + (s.Splats ? ",\"csp\":1" : string.Empty);
     }
