@@ -343,7 +343,7 @@ public sealed partial class Plugin {
         text.Append(KissState());
         text.Append(TouchState());
         if(config.HairOff) text.Append(",\"nh\":1");
-        if(!config.GrabTwist) text.Append(",\"gt\":0");
+        if(!config.GrabTwist) text.Append(",\"gtw\":0");   // ("gtw": "gt" is Grab Tits' too - sent after this, it was the one read)
         text.Append(HoldNudgeState());
         text.Append(HoldChainState());   // (your hair: not to be grabbed)
         if(!config.KissCrouch) text.Append(",\"kc\":0");   // (your legs take no part in a kiss on your lips)
@@ -530,7 +530,7 @@ public sealed partial class Plugin {
         try { ReceiveTouch(remote, d); } catch(Exception) { }
         remote.GrabCrouch = Int(d, "gc", 0) == 1;
         remote.HairOff = Int(d, "nh", 0) == 1;
-        remote.GrabTwist = Int(d, "gt", 1) != 0;
+        remote.GrabTwist = Int(d, "gtw", Int(d, "gt", 1)) != 0;   // (an older version's "gt": a number - Grab Tits' is an array)
         try { ReceiveHoldNudge(remote, d); } catch(Exception) { }
         try { ReceiveHoldChain(remote, d); } catch(Exception ex) { Log.Warning($"[hands] a chain swap couldn't be read ({ex.Message})"); }
         remote.KissCrouch = Int(d, "kc", 1) != 0;

@@ -105,7 +105,8 @@ public sealed partial class Plugin {
         remote.Cage = null;
         remote.CageSquirt = 0;
         if(!d.TryGetProperty("cg", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() is not (8 or 9)) return;
-        if(a.GetArrayLength() == 9 && a[8].TryGetInt32(out var squirt)) remote.CageSquirt = Math.Clamp(squirt, 0, 2);
+        // (an older version's cum group comes as "cg" too - names, not numbers: not a cage, nothing thrown)
+        if(a.GetArrayLength() == 9 && a[8].NumInt32(out var squirt)) remote.CageSquirt = Math.Clamp(squirt, 0, 2);
         var n = new float[8];
         for(var i = 0; i < 8; i++) if(a[i].ValueKind != JsonValueKind.Number || !a[i].TryGetSingle(out n[i]) || !float.IsFinite(n[i])) return;
         static float C(float v, float most) => Math.Clamp(v, -most, most);

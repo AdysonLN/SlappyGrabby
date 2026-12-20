@@ -14,12 +14,14 @@ public sealed partial class Plugin {
     private DateTime hugPendingUntil;
     private readonly HandHold?[] hugHands = new HandHold?[2];
 
-    /// <summary>(Sent) who you hug: their character's hash - for their stats.</summary>
-    private string HugState() => hugOn != 0 && IdentOf(hugOn) is { Length: > 0 } ident ? $",\"hg\":\"{ident}\"" : string.Empty;
+    /// <summary>(Sent) who you hug: their character's hash - for their stats. ("hgi": "hg" is the holes' gapes too - sent
+    /// after this whenever DPS is on, it was the one read)</summary>
+    private string HugState() => hugOn != 0 && IdentOf(hugOn) is { Length: > 0 } ident ? $",\"hgi\":\"{ident}\"" : string.Empty;
 
     /// <summary>(A pair's state:) a hug on you, newly: counted.</summary>
     private void ReceiveHug(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        var onMe = d.TryGetProperty("hg", out var hg) && hg.ValueKind == System.Text.Json.JsonValueKind.String && hg.GetString() == MyIdent();
+        // (an older version sends it as "hg" - a string there, the gapes are an array)
+        var onMe = (d.TryGetProperty("hgi", out var hg) || d.TryGetProperty("hg", out hg)) && hg.ValueKind == System.Text.Json.JsonValueKind.String && hg.GetString() == MyIdent();
         if(onMe && !remote.HuggingMe) Count(ref config.StatHugsTaken);
         remote.HuggingMe = onMe;
     }
