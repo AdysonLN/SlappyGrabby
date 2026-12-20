@@ -244,7 +244,12 @@ public sealed partial class Plugin {
         IdleFaceMoods(now);
         List<nint>? gone = null;
         foreach(var (actor, m) in faceMoods) {
-            if(!ObjectAlive(actor) || DrawnLalafell(actor)) { (gone ??= new()).Add(actor); continue; }
+            if(!ObjectAlive(actor)) { (gone ??= new()).Add(actor); continue; }
+            // (a Lalafell: only an idle face - nothing of a DPS's)
+            if(DrawnLalafell(actor)) {
+                if(IdleFaceFor(actor) == null) { (gone ??= new()).Add(actor); continue; }
+                m.In = m.Mouth = m.Giver = false;
+            }
             // (an idle face: out of a DPS - once the DPS's own face has faded out, not over it)
             var idleFace = m.In || actor == exprDemoActor ? null : IdleFaceFor(actor);
             if(idleFace == null) m.Idle = false;

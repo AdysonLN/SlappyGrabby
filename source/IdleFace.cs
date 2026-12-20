@@ -9,25 +9,19 @@ namespace GrabbySlappy;
 
 // Idle face (main window: Character > Face): one of the DPS face styles worn all the time - out of a DPS, gently moving
 // (the style's calm end, breathing, blinking). A DPS's own face takes over while one's going on, and it comes back after.
-// Pairs near you see it on you; theirs show on them.
+// Pairs near you see it on you; theirs show on them. Lalafell too - it's a face, not a DPS (no drool on them: a liquid).
 public sealed partial class Plugin {
-    // (the list's order and icons; the ids are the face styles' own - ExpressionPreviews.cs. The 18+ ones only show to a
-    // pair who has DPS on)
-    private static readonly (int Id, FontAwesomeIcon Icon, bool Adult)[] IdleFaceChoices = {
-        (1, FontAwesomeIcon.SmileBeam, false),
-        (2, FontAwesomeIcon.GrinStars, false),
-        (4, FontAwesomeIcon.SmileWink, false),
-        (9, FontAwesomeIcon.Flushed, false),
-        (12, FontAwesomeIcon.Moon, false),
-        (8, FontAwesomeIcon.Tired, false),
-        (14, FontAwesomeIcon.MehRollingEyes, true),
-        (18, FontAwesomeIcon.GrinTongueSquint, true),
+    // (the list's order and icons; the ids are the face styles' own - ExpressionPreviews.cs)
+    private static readonly (int Id, FontAwesomeIcon Icon)[] IdleFaceChoices = {
+        (1, FontAwesomeIcon.SmileBeam),
+        (2, FontAwesomeIcon.GrinStars),
+        (4, FontAwesomeIcon.SmileWink),
+        (9, FontAwesomeIcon.Flushed),
+        (12, FontAwesomeIcon.Moon),
+        (8, FontAwesomeIcon.Tired),
+        (14, FontAwesomeIcon.MehRollingEyes),
+        (18, FontAwesomeIcon.GrinTongueSquint),
     };
-
-    private static bool IdleFaceAdult(int id) {
-        foreach(var c in IdleFaceChoices) if(c.Id == id) return c.Adult;
-        return false;
-    }
 
     internal Window idleFaceWindow = null!;
 
@@ -36,11 +30,9 @@ public sealed partial class Plugin {
         if(!config.Enabled || actor == 0) return null;
         (int Style, float Strength, bool Tongue, bool Drool) face;
         if(SelfActor() is { } me && me.Address == actor) {
-            if(SelfLalafell) return null;
             face = (mainConfig.IdleFace, mainConfig.IdleFaceStrength, mainConfig.IdleFaceTongue, mainConfig.IdleFaceDrool);
         } else if(RemoteFor(actor) is { IdleFace: { } theirs }) {
             face = theirs;
-            if(IdleFaceAdult(face.Style) && !mainConfig.DpsOn) return null;   // (their 18+ face: only with your DPS on)
         } else return null;
         if(ReactiveStyle(face.Style) == null) return null;
         face.Strength = Math.Clamp(face.Strength, 0.05f, 1f);
@@ -55,7 +47,7 @@ public sealed partial class Plugin {
 
         void Want(nint actor) {
             if(actor == 0 || faceMoods.ContainsKey(actor) || faceMoods.Count > 32) return;
-            if(!ObjectAlive(actor) || DrawnLalafell(actor) || IdleFaceFor(actor) == null) return;
+            if(!ObjectAlive(actor) || IdleFaceFor(actor) == null) return;
             faceMoods[actor] = new FaceMood { Arousal = 0.15f, NextIdle = now + 6, NextBlink = now + 1 };
         }
     }
@@ -64,10 +56,10 @@ public sealed partial class Plugin {
 
     private string IdleFaceState() {
         var s = mainConfig;
-        if(SelfLalafell || ReactiveStyle(s.IdleFace) == null) return string.Empty;
+        if(ReactiveStyle(s.IdleFace) == null) return string.Empty;
         var state = FormattableString.Invariant($",\"idf\":[{s.IdleFace},{Math.Clamp(s.IdleFaceStrength, 0.05f, 1f):0.##},{(s.IdleFaceTongue ? 1 : 0)},{(s.IdleFaceDrool ? 1 : 0)}]");
         // (the drool's spots: the same ones the DPS face uses - sent here only when that doesn't send them already)
-        if(s.IdleFaceDrool && !(s.DpsOn && s.FacesOn && s.FaceDrool))
+        if(s.IdleFaceDrool && !SelfLalafell && !(s.DpsOn && s.FacesOn && s.FaceDrool))
             state += DroolRestState("fmlp", s.FaceLipRest) + DroolRestState("fmtp", s.FaceTongueRest);
         return state;
     }
@@ -105,11 +97,11 @@ public sealed partial class Plugin {
                 ImGui.TableSetupColumn("a", ImGuiTableColumnFlags.WidthFixed, column);
                 ImGui.TableSetupColumn("b", ImGuiTableColumnFlags.WidthFixed, column);
                 ImGui.TableNextColumn();
-                changed |= Choice(0, FontAwesomeIcon.Meh, "None", false);
-                foreach(var (id, icon, adult) in IdleFaceChoices) {
+                changed |= Choice(0, FontAwesomeIcon.Meh, "None");
+                foreach(var (id, icon) in IdleFaceChoices) {
                     if(ReactiveStyle(id) is not { } style) continue;
                     ImGui.TableNextColumn();
-                    changed |= Choice(id, icon, style.Name, adult);
+                    changed |= Choice(id, icon, style.Name);
                 }
                 ImGui.EndTable();
             }
@@ -122,9 +114,12 @@ public sealed partial class Plugin {
             }
             changed |= ImGui.Checkbox("Tongue out##idlefacetongue", ref config.IdleFaceTongue);
             ImGui.SameLine();
+            ImGui.BeginDisabled(SelfLalafell);
             changed |= ImGui.Checkbox("Drool##idlefacedrool", ref config.IdleFaceDrool);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Drips off your lips - off the tongue's tip with the tongue out.");
-            if(config.IdleFaceDrool) {
+            ImGui.EndDisabled();
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                PluginTip.Text(SelfLalafell ? "No drool on Lalafell." : "Drips off your lips - off the tongue's tip with the tongue out.");
+            if(config.IdleFaceDrool && !SelfLalafell) {
                 // (where it drips from: the same spots as the DPS face's drool)
                 plugin.droolPickShown = plugin.renderFrame;
                 changed |= plugin.DrawDroolPick(false);
@@ -132,17 +127,15 @@ public sealed partial class Plugin {
                 changed |= plugin.DrawDroolPick(true);
             }
             ImGui.EndDisabled();
-            if(SelfLalafell) ImGui.TextColored(SettingsWindow.Muted, "Not on Lalafell.");
             if(changed) plugin.Save();
 
-            bool Choice(int id, FontAwesomeIcon icon, string name, bool adult) {
+            bool Choice(int id, FontAwesomeIcon icon, string name) {
                 var picked = config.IdleFace == id;
                 SharpFonts.PushIcon();
                 ImGui.TextColored(picked ? SettingsWindow.Teal : SettingsWindow.Muted, icon.ToIconString());
                 ImGui.PopFont();
                 ImGui.SameLine();
-                var clicked = ImGui.Selectable(name + (adult ? " (18+)" : string.Empty) + "##idleface" + id, picked);
-                if(adult && ImGui.IsItemHovered()) PluginTip.Text("Pairs only see this one with their DPS on.");
+                var clicked = ImGui.Selectable(name + "##idleface" + id, picked);
                 if(!clicked || picked) return false;
                 config.IdleFace = id;
                 return true;
