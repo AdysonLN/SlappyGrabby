@@ -115,6 +115,7 @@ public sealed partial class Plugin {
         while(pending-- > 0 && sync.Inbox.TryDequeue(out var message)) HandleSync(message);
         UpdateAutoPairs();
         RetryAutoHeld();
+        RetryDirectHeld();
         UpdateRemotes();
         SendHands();
         // where we are: now and then, and whenever it changes
@@ -248,6 +249,7 @@ public sealed partial class Plugin {
         syncUid = string.Empty;
         lastHere = lastSentState = string.Empty;
         syncPeers.Clear();
+        directWaiting.Clear();
         DropAllRemotes();
         SayAutoOff();
     }
@@ -285,7 +287,35 @@ public sealed partial class Plugin {
 
     private void ForgetPeer(string uid) {
         syncPeers.Remove(uid);
+        directWaiting.Remove(uid);
         DropRemote(uid);
+    }
+
+    // A direct pair's state that came while their character wasn't here yet (still loading in, out of sight): the newest
+    // one held, and taken once they are. It was dropped - what they'd set (their looks, their liquids, how they jiggle)
+    // showed only with their next one, up to 30 s on, and the first thing they did in between (a climax) was taken as how
+    // it already was. (An auto pair's are held the same way: AutoPair.cs)
+    private readonly Dictionary<string, (string State, DateTime At)> directWaiting = new(StringComparer.Ordinal);
+    private bool directReplaying;
+    private DateTime directWaitTriedAt;
+    private const double DirectWaitSeconds = 45;   // (theirs comes again every 30 s anyway: a newer one by then)
+
+    private void DirectHold(string uid, string text) {
+        if(directReplaying || SenderAccess(uid) != PairAccess.Direct) return;
+        if(!directWaiting.ContainsKey(uid) && directWaiting.Count >= 32) directWaiting.Remove(directWaiting.MinBy(w => w.Value.At).Key);
+        directWaiting[uid] = (text, DateTime.UtcNow);
+    }
+
+    private void RetryDirectHeld() {
+        if(directWaiting.Count == 0 || (DateTime.UtcNow - directWaitTriedAt).TotalSeconds < 0.25) return;
+        directWaitTriedAt = DateTime.UtcNow;
+        foreach(var (uid, held) in directWaiting.ToArray()) {
+            if((DateTime.UtcNow - held.At).TotalSeconds > DirectWaitSeconds || SenderAccess(uid) != PairAccess.Direct) { directWaiting.Remove(uid); continue; }
+            if(!TryGetAuthorizedOwner(uid, out _)) continue;
+            directWaiting.Remove(uid);
+            directReplaying = true;
+            try { HandleSync(held.State); } finally { directReplaying = false; }
+        }
     }
 
     private void HandleSync(string text) {
@@ -339,6 +369,7 @@ public sealed partial class Plugin {
                     if(!peer.Online && access == PairAccess.Auto) hereAt = hereSentAt = DateTime.MinValue;
                     if(ident != peer.Ident || zone != peer.Zone) {
                         DropRemote(uid);
+                        directWaiting.Remove(uid);   // (what they had where they were: theirs from here comes after this)
                         Log.Warning($"[sync] pair {uid} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
                     }
                     peer.Online = true;
@@ -359,7 +390,8 @@ public sealed partial class Plugin {
                 }
                 case "state": {
                     var uid = Str(root, "from");
-                    if(!TryGetAuthorizedOwner(uid, out var owner)) { DropRemote(uid); AutoHold(uid, text, true); break; }
+                    if(!TryGetAuthorizedOwner(uid, out var owner)) { DropRemote(uid); AutoHold(uid, text, true); DirectHold(uid, text); break; }
+                    directWaiting.Remove(uid);   // (this one's newer than any held)
                     try { ReceiveState(uid, owner, root); }
                     catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
                         if(badStateSaid.Add(uid)) Log.Warning($"[sync] pair {uid} sent something unreadable - skipped ({ex.Message})");
