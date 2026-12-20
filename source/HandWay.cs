@@ -3,19 +3,16 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-/// <summary>
-/// Which way a hand resting on the skin points its fingers, sliding over it: one of a few ways (the area's hand shape -
-/// TouchPresets.cs - or the way the arm reaches), chosen again at each spot it lands on. The way in use is kept till the
-/// hand is clearly past the last spot that chose it (or another has been the choice a while), and the turn to a new one is
-/// spread over the slide and over time - never all at once, never to and fro across a border.
-/// </summary>
+/// <summary>The hand shape in use. Its way aims a hand put down on the skin. Once slid, the hand keeps
+/// its own way even between landings (the shape still gives the finger joints).</summary>
 internal struct HandWayChoice<T> where T : IEquatable<T> {
     public T Now, From;       // the way in use, and the one it's turning from
     public float Turned;      // 0..1: how far it has turned from From to Now (1: there)
     public int TurnSign;      // the way round it turns, kept from its first frame (0: not chosen yet)
     public Vector3 KeptAt;    // the last spot (the body's rest space) whose choice was Now
-    public Vector3 TurnAt;    // the spot the turn started at
-    public float TurnFor;     // how long (s) it has been turning
+    public Vector3 At;        // the last landing (the body's rest space)
+    public bool Sliding;
+    public int WristSign;     // which way the wrist is easing out of a bend
     public float OtherFor;    // how long (s) the choice has been another way, without a spot choosing Now since
     public bool Started;
 }
@@ -23,25 +20,24 @@ internal struct HandWayChoice<T> where T : IEquatable<T> {
 internal static class HandWay {
     public const float SwitchPast = 0.03f;   // (model units: another way's taken once the hand is this far past the last spot choosing this one...)
     public const float SwitchAfter = 0.5f;   // (s: ...or it's been the choice this long - the hand still, the arm or the body moving)
-    public const float TurnAlong = 0.15f;    // (model units: a turn to a new way is spread over this far from where it started...)
-    public const float TurnTime = 2f;        // (s: ...and done in this long at most, the hand still...)
-    public const float TurnQuickest = 0.5f;  // (s: ...and in this long at least, however fast it slides)
+    public const float Jump = 0.15f;         // (model units in one go: a click elsewhere)
+    public const float TurnTime = 2f;        // (s: a change of way under a still hand, the arm or the body moving)
+    public const float WristLimit = 110 * MathF.PI / 180;   // (past square to the reach, much as the gate on someone else's hand shape)
+    public const float WristSpeed = 15 * MathF.PI / 180;    // (radians a second, only as far as the limit)
     public const float RoundSwitch = 0.3f;   // (the way round a rounded part: turned the other way only once that's this much nearer the arm's)
 
     /// <summary>A frame: <paramref name="here"/> is what the spot the hand's on now (<paramref name="at"/>, the body's rest
     /// space) chooses; <paramref name="dt"/> the frame's time.</summary>
     public static void Step<T>(ref HandWayChoice<T> c, T here, Vector3 at, float dt) where T : IEquatable<T> {
         dt = Math.Clamp(dt, 0, 0.1f);
-        if(!c.Started) {
-            c = new HandWayChoice<T> { Now = here, From = here, Turned = 1, KeptAt = at, TurnAt = at, Started = true };
+        // (from the last landing, even within one area: a long stroke isn't a click)
+        if(!c.Started || Vector3.Distance(at, c.At) >= Jump) {
+            c = new HandWayChoice<T> { Now = here, From = here, Turned = 1, KeptAt = at, At = at, Started = true };
             return;
         }
-        // (how far it's come from where the turn started, not the length of its path: the spot landed on hops about)
-        if(c.Turned < 1) {
-            c.TurnFor += dt;
-            var goal = MathF.Min(1, Vector3.Distance(at, c.TurnAt) / TurnAlong + c.TurnFor / TurnTime);
-            c.Turned = MathF.Max(c.Turned, MathF.Min(goal, c.Turned + dt / TurnQuickest));
-        }
+        c.Sliding |= at != c.At;
+        c.At = at;
+        c.Turned = c.Sliding ? 1 : MathF.Min(1, c.Turned + dt / TurnTime);
         if(here.Equals(c.Now)) {
             (c.KeptAt, c.OtherFor) = (at, 0);
             return;
@@ -49,9 +45,36 @@ internal static class HandWay {
         c.OtherFor += dt;
         // (not mid-turn: what's turned from is a way it has been at)
         if(c.Turned < 1 || Vector3.Distance(at, c.KeptAt) < SwitchPast && c.OtherFor < SwitchAfter) return;
-        // (landed far off in one go - clicked somewhere else, not slid: there at once - the hand glides over to it anyway)
-        var jumped = Vector3.Distance(at, c.KeptAt) >= TurnAlong;
-        (c.From, c.Now, c.Turned, c.TurnSign, c.KeptAt, c.OtherFor, c.TurnAt, c.TurnFor) = (c.Now, here, jumped ? 1 : 0, 0, at, 0, at, 0);
+        (c.From, c.Now, c.Turned, c.TurnSign, c.KeptAt, c.OtherFor) = (c.Now, here, c.Sliding ? 1 : 0, 0, at, 0);
+    }
+
+    /// <summary>The fingers taken along by the shortest turn from one palm facing to the next (both unit).
+    /// Exactly opposite: turn about the fingers themselves.</summary>
+    public static Vector3 Along(Vector3 fingers, Vector3 from, Vector3 to) {
+        var turn = new Quaternion(Vector3.Cross(from, to), 1 + Vector3.Dot(from, to));
+        if(turn.LengthSquared() > 1e-12f) fingers = Vector3.Transform(fingers, Quaternion.Normalize(turn));
+        fingers -= to * Vector3.Dot(fingers, to);
+        if(fingers.LengthSquared() < 1e-12f) fingers = Vector3.Cross(to, MathF.Abs(to.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX);
+        return Vector3.Normalize(fingers);
+    }
+
+    /// <summary>Sliding: keep that way unless it bends the wrist right back. Where the arm comes straight
+    /// into the skin its way across it means little (as for OnSkin).</summary>
+    public static Vector3 Carry(Vector3 fingers, Vector3 fromFace, Vector3 face, Vector3 reach, float dt, ref int sign) {
+        var way = Along(fingers, fromFace, face);
+        var flat = reach - face * Vector3.Dot(reach, face);
+        var sine = flat.Length();
+        var angle = MathF.Atan2(Vector3.Dot(Vector3.Cross(way, flat), face), Vector3.Dot(way, flat));
+        var past = MathF.Abs(angle) - WristLimit;
+        if(sine <= FlatFrom || past <= 0) {
+            sign = 0;
+            return way;
+        }
+        // (near a half turn the shorter way round swaps sides)
+        if(sign == 0 || MathF.Abs(angle) < 150 * MathF.PI / 180) sign = MathF.Sign(angle);
+        var sure = MathF.Min(1, (sine - FlatFrom) / (FlatTo - FlatFrom));
+        var turn = MathF.Min(past, WristSpeed * Math.Clamp(dt, 0, 0.1f) * sure);
+        return Vector3.Transform(way, Quaternion.CreateFromAxisAngle(face, sign * turn));
     }
 
     /// <summary>The fingers' way <paramref name="turned"/> of the way from <paramref name="from"/> to <paramref name="to"/>,

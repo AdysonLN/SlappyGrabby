@@ -132,7 +132,7 @@ public sealed partial class Plugin {
         public Vector3? ClickedRest;        // a paired player's hand: the spot they clicked (rest pose, the part's model space)
         public TouchPreset? Preset;         // resting on the skin: the hand shape for that area (from the example poses) - the spot's own
         public int PresetSide, PresetVertex = -2;
-        public HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> Way;   // ...the shape in use: kept, and turned to a new one gradually (HandWay.cs)
+        public HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> Way;   // ...the shape in use, and whether the hand carries its way (HandWay.cs)
         public Vector3 RoundWayWas;         // ...the way round a rounded part the fingers went last frame (zero: none yet)
         public Vector3? MeetElbow;   // (a further way, exact: the elbow as posed - own model axes)
         public (string Joint, Quaternion K)[]? MeetShape;   // holding hands one of the further ways (/slappy cpose): its fingers
@@ -2906,6 +2906,7 @@ public sealed partial class Plugin {
             // the fingers then curl until they touch it. Nothing eased or nudged - it's where the mesh is.
             contactOn = false;
             var onSkin = false;
+            var carried = false;
             // a hand resting on the skin asked to slide to another skin point: where it'd be there (judged with the arm, below)
             var slideJudge = false;
             var slideVertex = -1;
@@ -3111,15 +3112,9 @@ public sealed partial class Plugin {
                         // move to, aimed the same way here - judged with the arm below, as the anchor is)
                         if(hold.ReachSearchDue && hold.SurfMesh != null && hold.SurfMesh == surfaceNow && hold.SurfCloud == skinCloud && shoulderRead)
                             SurfaceReachSpots(hold, def.Kind, ToMine, TurnToMine, shoulder, FromMine(shoulder), rootScale.Y, (at, outward) => AimOn(at, outward, hold.ClickedVertex, true));
-                        // resting on the skin: flat on the skin under the whole palm (its facing averaged over a palm's
-                        // width, not just the spot); the fingers the way the arm reaches - and on a rounded part (an
-                        // arm, a thigh, a waist) turned to go round it, so they wrap it
-                        // (a function: a spot the hand's asked to slide to is aimed the same way, below; `vertex`: the skin
-                        // point there, for its area's hand shape)
-                        // (sliding: the area's hand shape and its way are chosen again at every spot it lands on - at an area's
-                        // edge, or across the middle of the body (mirrored), the fingers went from one way to the other and back
-                        // from landing to landing. The way in use is kept till the hand's clearly past that edge, and turned to
-                        // the new one along the slide - HandWay.cs; `posed` moves that on, once a frame, the judges read it)
+                        // Flat on the skin under the whole palm. Put down there: the area's shape, else the arm's way
+                        // (round a rounded part). Slid there: the fingers go on the way they were going, even across areas.
+                        // (the judges try the same turn from last frame's hand, without moving it on)
                         void TouchAim(Vector3 onSkinAt, Vector3 shoulderAt, int vertex, Vector3 outward, bool posed, ref Vector3 target, ref Vector3 face, ref Vector3 fingers) {
                             var reachOn = SafeNormal(onSkinAt - shoulderAt, fingers);
                             // the area's hand shape (cheek, head, shoulder, back...): its fingers' way on that body
@@ -3148,35 +3143,42 @@ public sealed partial class Plugin {
                                 var d = presetSide == 0 ? preset.Dir : new Vector3(-preset.Dir.X, preset.Dir.Y, preset.Dir.Z);
                                 return HandWay.OnSkin(TurnToMine(bodyLeft * d.X + areaUp * d.Y + bodyForward * d.Z), outwardSpot, armFlat);
                             }
-                            // (on yourself as posed; on someone else, unless it'd twist your wrist right round - the way in use kept
-                            // till that's clearly so, or clearly not)
-                            var kept = vertex == hold.ClickedVertex && hold.Way.Started && hold.Way.Now.Preset == shape && hold.Way.Now.Side == shapeSide ? hold.Way.Now.Gate : (bool?)null;
-                            var gate = shape != null && (hold.Actor == actor || WayOf(shape, shapeSide) is { } shapeWay &&
-                                Vector3.Dot(shapeWay, reachSpot) > (kept is { } wasOn ? (wasOn ? -0.4f : -0.2f) : -0.3f));
-                            (TouchPreset? Preset, int Side, bool Gate) here = shape != null ? (shape, shapeSide, gate) : (null, 0, false);
-                            if(posed && vertex == hold.ClickedVertex) {
-                                var restAt = vertex >= 0 && hold.ClickedCloud == skinCloud && vertex < skinCloud.Vertices.Count ? skinCloud.Vertices[vertex].Rest : hold.Way.KeptAt;
-                                HandWay.Step(ref hold.Way, here, restAt, dt);
+                            var choice = hold.Way;
+                            var roundWas = hold.RoundWayWas;
+                            if(posed || vertex != hold.ClickedVertex) {
+                                var at = vertex >= 0 && vertex < skinCloud.Vertices.Count && (vertex != hold.ClickedVertex || hold.ClickedCloud == skinCloud)
+                                    ? skinCloud.Vertices[vertex].Rest : choice.At;
+                                var jumped = Vector3.Distance(at, choice.At) >= HandWay.Jump;
+                                if(jumped) roundWas = default;
+                                // (on someone else: unless it'd twist the wrist right round)
+                                var kept = !jumped && choice.Started && choice.Now.Preset == shape && choice.Now.Side == shapeSide ? choice.Now.Gate : (bool?)null;
+                                var gate = shape != null && (hold.Actor == actor || WayOf(shape, shapeSide) is { } shapeWay &&
+                                    Vector3.Dot(shapeWay, reachSpot) > (kept is { } wasOn ? (wasOn ? -0.4f : -0.2f) : -0.3f));
+                                HandWay.Step(ref choice, (shape, shape == null ? 0 : shapeSide, gate), at, dt);
                             }
-                            var choice = vertex == hold.ClickedVertex && hold.Way.Started ? hold.Way : new HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> { Now = here, From = here, Turned = 1 };
                             if(SurfaceAround(onSkinAt, 0.05f / MathF.Max(rootScale.Y, 0.01f), out var skinFacing, out var roundWay, out var roundness)) {
                                 outward = SafeNormal(Vector3.Lerp(outward, skinFacing, 0.7f), outward);
                                 target = onSkinAt + outward * (palmDepth + wheel);
                                 face = -outward;
-                                // (its way round: as last frame, unless the other's clearly nearer the arm's - at right angles to
-                                // the arm the nearer one swapped from landing to landing)
-                                roundWay = HandWay.RoundWay(roundWay, reachOn, hold.RoundWayWas);
-                                if(posed && roundWay != Vector3.Zero) hold.RoundWayWas = roundWay;
-                                reachOn = SafeNormal(Vector3.Lerp(reachOn, roundWay, roundness * 0.85f), reachOn);
+                                if(!choice.Sliding) {
+                                    roundWay = HandWay.RoundWay(roundWay, reachOn, roundWas);
+                                    if(roundWay != Vector3.Zero) roundWas = roundWay;
+                                    reachOn = SafeNormal(Vector3.Lerp(reachOn, roundWay, roundness * 0.85f), reachOn);
+                                }
                             }
-                            var fingersIn = fingers;
                             Vector3 FingersOf((TouchPreset? Preset, int Side, bool Gate) way) =>
                                 way.Gate && WayOf(way.Preset, way.Side) is { } shaped ? shaped : HandWay.OnSkin(reachOn, outward, inUse);
-                            if(choice.Turned >= 1) fingers = FingersOf(choice.Now);
-                            else {
-                                var turnSign = choice.TurnSign;
-                                fingers = SafeNormal(HandWay.Blended(FingersOf(choice.From), FingersOf(choice.Now), outward, choice.Turned, ref turnSign), fingersIn);
-                                if(posed && vertex == hold.ClickedVertex) hold.Way.TurnSign = turnSign;
+                            if(choice.Sliding) {
+                                // (asked to slide on the very first frame: the judge has this frame's pose to go by)
+                                var first = hold.SmoothFace == Vector3.Zero || hold.SmoothFingers == Vector3.Zero;
+                                var was = first ? FingersAcrossPalm(fingerWay, palmFace, palmTarget, shoulder) : hold.SmoothFingers;
+                                fingers = HandWay.Carry(was, first ? palmFace : hold.SmoothFace, face, reachSpot, dt, ref choice.WristSign);
+                                if(posed) carried = true;
+                            } else if(choice.Turned >= 1) fingers = FingersOf(choice.Now);
+                            else fingers = SafeNormal(HandWay.Blended(FingersOf(choice.From), FingersOf(choice.Now), outward, choice.Turned, ref choice.TurnSign), fingers);
+                            if(posed) {
+                                hold.Way = choice;
+                                hold.RoundWayWas = roundWas;
                             }
                         }
                         if(touch && shoulderRead) {
@@ -3197,10 +3199,8 @@ public sealed partial class Plugin {
                                 }
                             }
                             if(slideFound) {
-                                // (on the points: as before the surface - the fingers not laid across the palm for the judge)
-                                // (the hand shape the hand has: still the one in use there - a slide's step is short - not the one
-                                // that spot alone would choose)
-                                (slideTarget, slideFace, slideFingers) = AimOn(ToMine(slideAt), slideOut, hold.ClickedVertex, hold.SurfMesh != null);
+                                // (try the landing itself: the first step carries too, a click far off takes that spot's shape)
+                                (slideTarget, slideFace, slideFingers) = AimOn(ToMine(slideAt), slideOut, hold.SlideTo, true);
                                 slideJudge = true;
                                 slideVertex = hold.SlideTo;
                                 slideCloud = skinCloud;
@@ -3253,9 +3253,10 @@ public sealed partial class Plugin {
                 else {
                     var turnStep = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * HandTurnEase);
                     hold.SmoothFace = SafeNormal(Vector3.Lerp(hold.SmoothFace, palmFace, turnStep), palmFace);
-                    // (resting on the skin: turned round the palm, at most HandWay.TurnMost a second - whatever the way it's
-                    // asked for does, the hand turns as a hand does, never flicks)
-                    hold.SmoothFingers = touch ? HandWay.TurnToward(hold.SmoothFingers, fingerWay, hold.SmoothFace, turnStep, HandWay.TurnMost * Math.Clamp(dt, 0, 0.1f))
+                    // (sliding: take the carried fingers back along the same turn to where the palm is so far.
+                    // Laying them flat again, or easing them separately, twists them as the facing turns.)
+                    hold.SmoothFingers = carried ? HandWay.Along(fingerWay, palmFace, hold.SmoothFace)
+                        : touch ? HandWay.TurnToward(hold.SmoothFingers, fingerWay, hold.SmoothFace, turnStep, HandWay.TurnMost * Math.Clamp(dt, 0, 0.1f))
                         : SafeNormal(Vector3.Lerp(hold.SmoothFingers, fingerWay, turnStep), fingerWay);
                 }
                 palmFace = hold.SmoothFace;
