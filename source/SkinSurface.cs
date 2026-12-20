@@ -62,10 +62,17 @@ internal sealed class SurfaceSource {
     /// waist) is kept as it is, so the two still weld there; copies at one spot within a mesh (a UV seam) are one.
     /// Triangles with two corners in one group are left out; each set of three groups is made once, the way most of
     /// its triangles go round (repeats are one, opposite ways cancel out); a vertex no triangle uses is left out.
-    /// <paramref name="taken"/>: for each vertex of the result, the vertex of this source it is.
+    /// <paramref name="taken"/>: for each vertex of the result, the vertex of this source it is. <paramref name="cellOf"/>:
+    /// each mesh's own cell, by Model (hair coarser than the skin); null: <paramref name="cell"/> for all.
     /// </summary>
-    public SurfaceSource Decimate(float cell, out int[] taken) {
+    public SurfaceSource Decimate(float cell, out int[] taken, Func<int, float>? cellOf = null) {
         var n = Rest.Count;
+        var cells = new Dictionary<int, float>();
+        float CellOf(int model) {
+            if(cellOf == null) return cell;
+            if(!cells.TryGetValue(model, out var its)) cells[model] = its = cellOf(model);
+            return its;
+        }
         var count = Tri.Count / 3 * 3;
         bool Corner(int i) => (uint)Tri[i] < (uint)n;
         // (copies at one spot - a UV seam's - are one vertex here: grouped apart they'd leave a crack along the seam,
@@ -99,7 +106,9 @@ internal sealed class SurfaceSource {
         for(var v = 0; v < n; v++) {
             var p = rest[v];
             var finite = float.IsFinite(p.X + p.Y + p.Z);
-            if(!finite || shared[weld[v]] || !(cell > 0)) {
+            var model = At(Model, v, -1);
+            var side = CellOf(model);
+            if(!finite || shared[weld[v]] || !(side > 0)) {
                 groupOf[v] = sums.Count;
                 sums.Add(finite ? p : Vector3.Zero);
                 members.Add(1);
@@ -108,7 +117,7 @@ internal sealed class SurfaceSource {
             var f = Facing(v);
             var at = rest[weld[v]];
             var octant = (f.X < 0 ? 1 : 0) | (f.Y < 0 ? 2 : 0) | (f.Z < 0 ? 4 : 0);
-            var key = (At(Model, v, -1), Cell(at.X, cell), Cell(at.Y, cell), Cell(at.Z, cell), octant);
+            var key = (model, Cell(at.X, side), Cell(at.Y, side), Cell(at.Z, side), octant);
             if(!groups.TryGetValue(key, out var group)) { groups[key] = group = sums.Count; sums.Add(Vector3.Zero); members.Add(0); }
             groupOf[v] = group;
             sums[group] += p;

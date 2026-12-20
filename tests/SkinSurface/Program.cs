@@ -585,6 +585,22 @@ internal static class Program {
         }
         Check(front > 50 && front == behind, $"decimated two-sided card (two layers at one spot): both sides still there ({front} / {behind} triangles)");
 
+        // two meshes half a millimetre apart, each with its own cell (as the hair is decimated coarser than the skin)
+        var two = new SurfaceSource();
+        Sheet(two, 0.06f, 0, true, 0);
+        Sheet(two, 0.06f, 0.0005f, true, 1);
+        var each = two.Decimate(Cell, out var eachTaken, model => model == 1 ? 2 * Cell : Cell);
+        int fine = 0, rough = 0, mixed = 0, moved = 0;
+        for(var v = 0; v < each.Rest.Count; v++) {
+            if(each.Model[v] == 0) fine++; else rough++;
+            if(two.Model[eachTaken[v]] != each.Model[v]) moved++;
+        }
+        for(var t = 0; t + 2 < each.Tri.Count; t += 3)
+            if(each.Model[each.Tri[t]] != each.Model[each.Tri[t + 1]] || each.Model[each.Tri[t + 1]] != each.Model[each.Tri[t + 2]]) mixed++;
+        // (60 mm in cells of 6 mm: 11 a side, the last one at the edge; of 12 mm: 6)
+        Check(fine >= 81 && fine <= 150 && rough >= 16 && rough <= 49 && mixed == 0 && moved == 0,
+            $"decimated with a cell per mesh: {fine} vertices at {Cell * 1000:0} mm, {rough} at {2 * Cell * 1000:0} mm, none merged across ({mixed} triangles across, {moved} moved)");
+
         // a mesh already coarser than a cell - its vertices further apart than a cube's diagonal everywhere, poles included: as it was
         var coarse = new Maker();
         coarse.Revolve(CapsuleRings(TorsoLow, TorsoHigh, TorsoR, 3, 8), Vector3.Zero, 12, 0, 0, copies: false);

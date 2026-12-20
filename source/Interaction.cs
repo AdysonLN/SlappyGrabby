@@ -187,16 +187,17 @@ public sealed partial class Plugin {
             int pickedVertex, pickedSide;
             nint pickedActor;
             ZoneKind pickedKind;
+            SurfaceHit pickedHit;   // (where on the surface: kept with the pick - nothing reads it yet)
             // (the mouse resting: what's under it a moment ago still is - looked for again only ~20 times a second, or
             // as soon as the mouse moves)
             var pickNow = DateTime.UtcNow;
             if(Vector2.Distance(mouse, lastPickMouse) < 1f && (pickNow - lastPickAt).TotalSeconds < 0.05 && lastPick is { } again &&
                 actors.Contains(again.Actor)) {
                 picked = true;
-                (pickedActor, pickedKind, pickedSide, pickedVertex) = again;
+                (pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit) = again;
             } else {
-                using(Time("interaction: mesh pick")) picked = MeshPick(mouse, pickCamera, actors, out pickedActor, out pickedKind, out pickedSide, out pickedVertex);
-                lastPick = picked ? (pickedActor, pickedKind, pickedSide, pickedVertex) : null;
+                using(Time("interaction: mesh pick")) picked = MeshPick(mouse, pickCamera, actors, out pickedActor, out pickedKind, out pickedSide, out pickedVertex, out pickedHit);
+                lastPick = picked ? (pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit) : null;
                 lastPickMouse = mouse;
                 lastPickAt = pickNow;
             }
@@ -868,7 +869,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private (nint Actor, ZoneKind Kind, int Side, int Vertex)? lastPick;
+    private (nint Actor, ZoneKind Kind, int Side, int Vertex, SurfaceHit Hit)? lastPick;
     private Vector2 lastPickMouse = new(-1e6f);
     private DateTime lastPickAt;
 

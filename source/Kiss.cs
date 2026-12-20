@@ -270,7 +270,7 @@ public sealed partial class Plugin {
                     bool picked;
                     nint actor;
                     int vertex;
-                    try { picked = MeshPick(mouse, camera, actors, out actor, out _, out _, out vertex); }
+                    try { picked = MeshPick(mouse, camera, actors, out actor, out _, out _, out vertex, out _); }
                     finally { pickNoHair = false; }
                     if(picked && vertex >= 0 && actor != self.Address) {
                         if(!slide || pressed || kissMine == null) kissPressMouse = mouse;
