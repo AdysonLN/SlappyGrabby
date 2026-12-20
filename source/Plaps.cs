@@ -52,6 +52,6 @@ public sealed partial class Plugin {
         var take = random.Next(1, takes + 1);
         if(takes > 1 && take == plapLast) take = take % takes + 1;
         plapLast = take;
-        PlaySound($"{family}_{take}", at, Math.Clamp(0.55f + speed * 0.45f, 0.55f, 1.1f) * 2f * Math.Clamp(boost, 0f, 2f), fx: echo, far: HeardWithin(mainConfig.PlapFar, 16f));
+        PlaySound($"{family}_{take}", at, Math.Clamp(0.55f + speed * 0.45f, 0.55f, 1.1f) * 2f * Math.Clamp(boost, 0f, 2f), fx: echo, source: receiver, far: HeardWithin(mainConfig.PlapFar, 16f));
     }
 }

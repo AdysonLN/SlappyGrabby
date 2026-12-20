@@ -343,7 +343,7 @@ public sealed partial class Plugin {
 
         public override unsafe void Draw() {
             ImGui.Checkbox("Target's", ref plugin.timelineTarget);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your target's animation instead of yours.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Your target's animation instead of yours.");
             ImGui.SameLine();
             ImGui.Checkbox("Hold the partner too", ref plugin.timelineWithPartner);
             DrawPartner();
@@ -427,7 +427,7 @@ public sealed partial class Plugin {
             }
             var head = X(frame);
             draw.AddLine(new Vector2(head, at.Y), new Vector2(head, at.Y + height), 0xFFFFFFFF, 2f);
-            if(hovered) ImGui.SetTooltip($"Frame {Math.Clamp((int)((ImGui.GetMousePos().X - at.X) / width * frames), 0, frames - 1)}");
+            if(hovered) PluginTip.Text($"Frame {Math.Clamp((int)((ImGui.GetMousePos().X - at.X) / width * frames), 0, frames - 1)}");
             ImGui.TextColored(new Vector4(1f, 0.8f, 0.4f, 1f), "— hips");
             ImGui.SameLine();
             ImGui.TextColored(new Vector4(1f, 0.41f, 0.71f, 1f), "— depth");
@@ -441,7 +441,7 @@ public sealed partial class Plugin {
                 if(ImGui.Button("Stop")) plugin.TimelineRecordStop();
             } else {
                 if(ImGui.Button(rec == null ? "Record this animation" : "Record it again")) plugin.TimelineRecordStart();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Notes one full playthrough, frame by frame - only while this animation plays.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Notes one full playthrough, frame by frame - only while this animation plays.");
                 if(rec != null) { ImGui.SameLine(); ImGui.TextDisabled($"recorded: {rec.SeenCount} / {rec.Frames} frames"); }
             }
             plugin.DrawSequenceRow(rec != null);
@@ -502,13 +502,13 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(plugin.testClone == 0) {
                 if(ImGui.Button("Spawn in front of me")) plugin.TimelineSpawnPartner();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("A copy of you, facing you, doing what you're doing. Only on your screen.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("A copy of you, facing you, doing what you're doing. Only on your screen.");
                 return;
             }
             if(ImGui.Button("Same as mine")) plugin.TimelinePartnerSameAsMine();
             ImGui.SameLine();
             if(ImGui.Button("Sync us")) plugin.TimelineSync();
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Both started over from the first frame together.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Both started over from the first frame together.");
             ImGui.SameLine();
             if(ImGui.Button("Stop it")) plugin.TimelinePartnerPlay(0);
             ImGui.SameLine();

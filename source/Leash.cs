@@ -22,6 +22,7 @@ public sealed partial class Plugin {
     private const float LeashLink = 0.0876f;          // between bone heads (metres, as modelled)
     private const float PlugEyeOut = 0.012f;          // the plug model: from its flange to its eye (bone 1's head)
     private const float RingEyeOut = 0.030f;          // the penis ring model: from its middle to its eye (bone 1's head)
+    private const float ThinClipBack = 0.0417f;       // the thin chain's model: its clip starts this much further past its bone than the chain's
     private const float LeashGrip = 0.215f;           // from the handle bone's head (the ring) to the loop's far end (the old flat loop: 0.326)
     private const float LeashReelGrip = 0.1204f;      // a retractable's: from the handle bone's head to the D handle's grip
 
@@ -337,8 +338,8 @@ public sealed partial class Plugin {
         if(config.LeashYankAnimOn && YankAnimId() is var anim and not 0)
             ((GameCharacter*)leashed)->Timeline.TimelineSequencer.PlayTimeline(anim);
         if(Chainy(TypePart(LeashSkinOf(holder, leashed)))) {
-            PlaySoundOf("chain_taut", 2, at, 1f);
-            PlaySoundOf("chain_rattle", 2, at, 0.6f);
+            PlaySoundOf("chain_taut", 2, at, 1f, holder);
+            PlaySoundOf("chain_rattle", 2, at, 0.6f, holder);
         }
         // (yours: a step toward you, and turning to you)
         if(SelfActor() is { } self && self.Address == holder) {
@@ -1129,7 +1130,7 @@ public sealed partial class Plugin {
     /// <summary>A pair's leash too far off to show: both ends past 32 m from the camera (never yours, nor anyone near you).
     /// Only how it looks - who's led still walks.</summary>
     private bool LeashFar(nint holder, nint leashed) =>
-        !Client.IsGPosing && FarFromCamera(holder, LeashShownWithin) && (leashed == 0 || FarFromCamera(leashed, LeashShownWithin));
+        !Client.IsGPosing && FarAway(holder, LeashShownWithin) && (leashed == 0 || FarAway(leashed, LeashShownWithin));
 
     private unsafe void ApplyLeashes() {
         var now = DateTime.UtcNow;
@@ -1157,7 +1158,7 @@ public sealed partial class Plugin {
                 if(leashed != 0 && !reached) {
                     var popped = TypePart(LeashSkinOf(holder, leashed)) == "plug";
                     if(!popped || SelfActor() is not { } popper || popper.Address != holder)   // (yours popped as it went on)
-                    PlaySound(popped ? "plug_pop" : "clip_click", (Vector3)((GameObjectStruct*)leashed)->Position + Vector3.UnitY * (popped ? 0.9f : 1.4f), 1, popped ? 0 : 0.75f);
+                    PlaySound(popped ? "plug_pop" : "clip_click", (Vector3)((GameObjectStruct*)leashed)->Position + Vector3.UnitY * (popped ? 0.9f : 1.4f), 1, popped ? 0 : 0.75f, source: holder);
                     BendOnce(leashed, holder, side);
                 }
             }
@@ -1358,6 +1359,10 @@ public sealed partial class Plugin {
                     t.Ends = new[] { 0, 1 };
                     for(var i = 0; i <= 3; i++) t.NoBody[i] = true;
                 }
+                // (the thin chain: its clip, its ring and the first link hang from the clip - not pushed off the body
+                // with the rest. Its links are short: pushed off, the lengths' last rounds didn't bring them back onto
+                // the clip, and it came apart from it - more, the further off the body)
+                if(type == "thin") for(var i = 0; i <= 2; i++) t.NoBody[i] = true;
                 break;
         }
         t.Pinned[LeashBones - 1] = true;
@@ -1464,6 +1469,12 @@ public sealed partial class Plugin {
         var size = Math.Clamp(holderTune.Size * LeashBodyScale(leashed != 0 ? leashed : holder) * Math.Clamp(chainScale, 0.5f, 2f), 0.1f, 8f);
         var handSize = Math.Clamp(holderTune.Size * LeashBodyScale(holder), 0.2f, 4f);
         var link = LeashLink * size;
+        // (the thin chain: its clip's bone set back from the spot along the way the chain leaves it - its clip modelled
+        // 4.2 cm out from its bone, so it hung that far off the collar, and swung further off with every turn of that bone)
+        if(type == "thin") {
+            var away = rope.Started ? SafeNormal(at[1] - at[0], -collarFacing) : SafeNormal(grip - endAt[0], -collarFacing);
+            endAt[0] -= away * (ThinClipBack * size);
+        }
         var ringSize = Math.Clamp(holderTune.RingSize, 0.3f, 3f);
         if(type == "cockring" && leashed != 0) {
             // the ring's bone: its middle on the shaft (bone 0's head that far back from its eye, as modelled, sized)
@@ -1604,10 +1615,10 @@ public sealed partial class Plugin {
             var tight = freeSpan >= link * free * 0.97f;
             var middle = at[LeashBones / 2];
             if(Chainy(type)) {
-                if(tight && !rope.WasTight && nowSeconds - rope.TautAt > 1.2) { rope.TautAt = nowSeconds; PlaySoundOf("chain_taut", 2, middle, 0.8f); }
+                if(tight && !rope.WasTight && nowSeconds - rope.TautAt > 1.2) { rope.TautAt = nowSeconds; PlaySoundOf("chain_taut", 2, middle, 0.8f, holder); }
                 if(rope.Motion > 0.25f && nowSeconds >= rope.NextJingle) {
                     rope.NextJingle = nowSeconds + 0.3 + random.NextDouble() * 0.35;
-                    PlaySoundOf("chain_soft", 5, middle, Math.Clamp(rope.Motion / 1.5f, 0.25f, 0.8f));
+                    PlaySoundOf("chain_soft", 5, middle, Math.Clamp(rope.Motion / 1.5f, 0.25f, 0.8f), holder);
                 }
             }
             rope.WasTight = tight;

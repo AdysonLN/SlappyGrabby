@@ -135,7 +135,15 @@ public sealed partial class Plugin {
                 stream.CopyTo(output);
             }
             paths[LeashModelPath] = file;
-            if(CumType(type)) { paths[DripNormalPath] = WriteDripNormal(); paths[CumIdPath] = WriteCumId(); }
+            if(type == DroolType) {
+                foreach(var map in DroolMaps) {
+                    var texture = Path.Combine(Interface.GetPluginConfigDirectory(), "leash", map);
+                    using var data = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Leash.{map}")
+                        ?? throw new FileNotFoundException($"{map} missing from the plugin");
+                    using(var output = File.Create(texture)) data.CopyTo(output);
+                    paths[DroolTexturePath + map] = texture;
+                }
+            } else if(CumType(type)) { paths[DripNormalPath] = WriteDripNormal(); paths[CumIdPath] = WriteCumId(); }
             // (the cum model - blobs and strands in one: on the cum skeleton, the leash's own with many more bones,
             // j_leash_00..247; only its look's collection gets it, the leash keeps its 16)
             if(CumBigType(type)) paths[LeashSkeletonPath] = WriteCumSkeleton();
@@ -295,7 +303,7 @@ public sealed partial class Plugin {
 
     /// <summary>A stand-in that's a prop of yours, not a leash on someone (the phone, the test toy, the drips): its "leashed" half
     /// a number of its own, not a character.</summary>
-    private static bool PropStandInSlot(nint leashed) => leashed == PhoneSlot || RemoteToySlot(leashed) || leashed == DpsPropSlot || leashed == DripSlot || leashed == PullRopeSlot || leashed == SquirtSlot || leashed == MilkSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);
+    private static bool PropStandInSlot(nint leashed) => leashed == PhoneSlot || RemoteToySlot(leashed) || leashed == DpsPropSlot || leashed == DripSlot || leashed == PullRopeSlot || leashed == SquirtSlot || leashed == MilkSlot || leashed == DroolSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);
 
     /// <summary>Every frame (UI): leashes made for those who need one, and taken away when they don't any more.</summary>
     private unsafe void UpdateLeashActors() {

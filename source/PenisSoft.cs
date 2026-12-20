@@ -134,6 +134,7 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         var me = SelfActor()?.Address ?? 0;
+        var phase = Time("soft: 1 who, touches");
         if(Client.TerritoryType != softTerritory) {
             softTerritory = Client.TerritoryType;
             softStates.Clear();
@@ -237,6 +238,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) Breast(h, remote.Owner);
         foreach(var (holder, set) in gposeHands) foreach(var h in set) Breast(h, holder);
         List<nint>? gone = null;
+        Phase(ref phase, "soft: 2 each shaft");
         foreach(var (actor, s) in softStates) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor)) { (gone ??= new()).Add(actor); continue; }
             // (GPose: an actor's only while it has it on - its own, or yours on your own character there)
@@ -318,7 +320,8 @@ public sealed partial class Plugin {
             s.InBlend += ((inside ? 1f : 0f) - s.InBlend) * (1 - MathF.Exp(-dt * 6f));
             var shrinkWant = !shrinks || after < 0f ? 0f : after < 10f ? after / 10f : MathF.Max(0f, 1f - (after - 10f) / (BallsBackAfter - 10f));
             s.Shrink += (shrinkWant - s.Shrink) * (1 - MathF.Exp(-dt * 0.6f));
-            if(FarFromCamera(actor)) { s.HipsOn = false; continue; }
+            // (far off, off the screen - or no penis on them at all: nothing to pose)
+            if(FarFromCamera(actor) || PenisModeOf(actor) == PenisNone) { s.HipsOn = false; continue; }
             HipsAccel(actor, s, dt);
             try { SoftPose(actor, s, s.Soft * (1f - s.InBlend), s.Shrink, dt, 1f - s.InBlend); if(s.Soft > 0.01f) SoftGrips(actor); }
             catch(Exception ex) { Log.Warning($"[soft] {ex.Message}"); (gone ??= new()).Add(actor); }
@@ -326,6 +329,7 @@ public sealed partial class Plugin {
             catch(Exception ex) { Log.Warning($"[soft] {ex.Message}"); (gone ??= new()).Add(actor); }
         }
         if(gone != null) foreach(var who in gone) softStates.Remove(who);
+        PhaseEnd(ref phase);
     }
 
     private readonly List<Vector3> softGripPoints = new();

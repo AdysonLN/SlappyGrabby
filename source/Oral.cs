@@ -232,6 +232,8 @@ public sealed partial class Plugin {
             var (from, on) = key;
             var going = run.Frame == renderFrame;
             if(!ObjectAlive(from) || !ObjectAlive(on)) { oralRuns.Remove(key); continue; }
+            // (both far off or off the screen: not posed - picked up from nothing when they're seen again)
+            if(BothUnseen(from, on)) { run.Weight = 0f; if(!going) oralRuns.Remove(key); continue; }
             // (kissing: the kiss has the head; a Lalafell: none of it; one mouth, one at a time - the first)
             run.Note = string.Empty;
             if(kissWeight.ContainsKey(on) || DrawnLalafell(on) || DrawnLalafell(from) || oralPosedOn.Contains(on)) {
@@ -373,6 +375,7 @@ public sealed partial class Plugin {
     private unsafe bool OralBobGoal(nint from, nint on, OralRun run, bool fresh, out Vector3 goal, out bool inReach, out Vector3 legsAt, out Vector3 stroke, out Vector3 facing) {
         goal = legsAt = stroke = facing = default;
         inReach = false;
+        using var timing = Time("oral: bob goal");
         // (how long it is: as the bend last measured it - not bent yet, not known)
         if(!dpsShaftMetres.TryGetValue(from, out var length) || !(length > 0.01f) || !float.IsFinite(length)) { oralBobMiss = "the shaft not measured yet"; return false; }
         var pose = Pose(from, out _);
@@ -446,6 +449,7 @@ public sealed partial class Plugin {
     /// her belly (world - a metre of hers).</summary>
     private unsafe bool OralLickGoal(nint from, OralRun run, out Vector3 goal, out Vector3 facing, out Vector3 along) {
         goal = facing = along = default;
+        using var timing = Time("oral: lick goal");
         var pose = Pose(from, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(from, out var herAt, out var herTurn, out var herScale)) return false;
         var body = HandBody(from);

@@ -18,7 +18,7 @@ public sealed partial class Plugin {
         public nint Actor;
         public nint Skeleton;                      // hkaSkeleton*, to notice a redraw
         public int BoneCount;                      // (and its bone count: a new skeleton can be made where the old one was)
-        public readonly Dictionary<string, int> Index = new();
+        public Dictionary<string, int>? Names;   // every bone's name -> its index, read once per skeleton (null: not yet / a new skeleton)
         public readonly BoneSpring?[] Springs = new BoneSpring?[ZoneDef.All.Length];
         public readonly Dictionary<int, Written> Last = new();   // by bone index
         public readonly BoneSpring[][]?[] Links = new BoneSpring[][]?[ZoneDef.All.Length];  // chain parts: a spring per link
@@ -79,18 +79,22 @@ public sealed partial class Plugin {
         if(body.Skeleton != (nint)pose->Skeleton || body.BoneCount != pose->Skeleton->Bones.Length) {
             body.Skeleton = (nint)pose->Skeleton;
             body.BoneCount = pose->Skeleton->Bones.Length;
-            body.Index.Clear();
+            body.Names = null;
             body.Last.Clear();
             body.Subtrees.Clear();
             body.Carried.Clear();
         }
-        if(body.Index.TryGetValue(name, out var index)) return index;
-        index = -1;
-        var bones = pose->Skeleton->Bones;
-        for(var i = 0; i < bones.Length; i++)
-            if(string.Equals(bones[i].Name.String, name, StringComparison.Ordinal)) { index = i; break; }
-        body.Index[name] = index;
-        return index;
+        // (every bone's name read once per skeleton - not each bone's again for each name asked: made whole, then put
+        // in place in one go; the first of two bones with the same name is the one, as it was)
+        var names = body.Names;
+        if(names == null) {
+            var bones = pose->Skeleton->Bones;
+            var built = new Dictionary<string, int>(bones.Length, StringComparer.Ordinal);
+            for(var i = 0; i < bones.Length; i++)
+                if(bones[i].Name.String is { } key) built.TryAdd(key, i);
+            body.Names = names = built;
+        }
+        return names.TryGetValue(name, out var index) ? index : -1;
     }
 
     private Body BodyFor(nint actor) {
@@ -180,7 +184,7 @@ public sealed partial class Plugin {
                 var result = Moved(start, pivot, pivot + spring.Offset, turn, grow);
                 *bone = result;
                 body.Last[index] = new Written { Valid = true, Base = animated[index], Result = result };
-                var sizeLog = LoggingOn && spring.Zone.Kind == ZoneKind.Breasts && renderFrame - zoneScaleLogFrame >= 10;
+                var sizeLog = LoggingOn && spring.Zone.Kind == ZoneKind.Breasts && renderFrame - zoneScaleLogFrame >= 600 && SelfActor()?.Address == actor;   // (yours, now and then: a crowd's filled the log)
                 if(sizeLog) { zoneScaleLogFrame = renderFrame; ZoneScaleLog(actor, spring.Zone.Bone, body, index, spring, rawBefore, rawFrozen, animated[index], result, body.PinWeight[z]); MuneBonesLog(actor); }
                 // the bones hanging off it go along, turning round the same point
                 if(config.MoveCarriedBones) foreach(var childIndex in carried) {

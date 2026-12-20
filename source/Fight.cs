@@ -462,7 +462,7 @@ public sealed partial class Plugin {
         if(fightDummyOn && fightDummyComing.Count < 16) fightDummyComing.Add((which, now + move.Wind + move.Out));
     }
 
-    private void FightTakeHit(int kind, double now, bool crit) {
+    private void FightTakeHit(int kind, double now, bool crit, nint attacker = 0) {
         if(Objects.LocalPlayer is not { } self) return;
         var move = FightMoves[kind];
         var blocked = fightMe.Block;
@@ -476,7 +476,7 @@ public sealed partial class Plugin {
         fightLastHitFlags = (crit ? 1 : 0) | (blocked ? 2 : 0);
         fightMe.FlinchAt = now;
         fightMe.FlinchSize = blocked ? 0.35f : kind >= 2 ? 1.8f : 1f;
-        FightHitShown(self.Address, taken, crit, blocked, now);
+        FightHitShown(self.Address, taken, crit, blocked, now, attacker);
         if(fightMe.Hp <= 0) {
             fightMe.Down = true;
             fightMe.DownAt = now;
@@ -497,10 +497,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hit landing on someone, as seen here: the number over them and the smack.</summary>
-    private void FightHitShown(nint actor, int taken, bool crit, bool blocked, double now) {
+    private void FightHitShown(nint actor, int taken, bool crit, bool blocked, double now, nint source = 0) {
         FightNumber(actor, crit ? $"{taken}!" : taken.ToString(), blocked ? 0xFFB0B0B0 : crit ? 0xFF30D8FF : 0xFFFFFFFF, now, crit ? 1.5f : 1.1f);
         try {
-            if(SlapTakes() > 0 && Root(actor, out var at, out _, out _)) PlaySoundOf("slap", SlapTakes(), at + Vector3.UnitY, blocked ? 0.35f : crit ? 1f : 0.7f);
+            if(SlapTakes() > 0 && Root(actor, out var at, out _, out _)) PlaySoundOf("slap", SlapTakes(), at + Vector3.UnitY, blocked ? 0.35f : crit ? 1f : 0.7f, source);
         } catch(Exception) { }
     }
 
@@ -582,7 +582,7 @@ public sealed partial class Plugin {
             if(f.StrikeCount >= 0 && strikes > f.StrikeCount && struck >= 0 && struck < FightMoves.Length && inMine && !fightMe.Down && fightLeaveAt < 0 &&
                now - f.StruckAt > 0.15) {
                 for(var i = 3; i < x.GetArrayLength(); i++)
-                    if(x[i].ValueKind == JsonValueKind.String && x[i].GetString() == mine) { f.StruckAt = now; FightTakeHit(struck, now, strikeCrit == 1); break; }
+                    if(x[i].ValueKind == JsonValueKind.String && x[i].GetString() == mine) { f.StruckAt = now; FightTakeHit(struck, now, strikeCrit == 1, remote.Owner); break; }
             }
             f.StrikeCount = strikes;
         } else if(f.StrikeCount < 0) f.StrikeCount = 0;
@@ -614,7 +614,7 @@ public sealed partial class Plugin {
                     f.ShownHits = 0;
                     f.FlinchAt = now;
                     f.FlinchSize = (flags & 2) != 0 ? 0.35f : taken >= 15 ? 1.8f : 1f;
-                    FightHitShown(remote.Owner, taken, (flags & 1) != 0, (flags & 2) != 0, now);
+                    FightHitShown(remote.Owner, taken, (flags & 1) != 0, (flags & 2) != 0, now, remote.Owner);
                 }
             }
             f.HitCount = hits;

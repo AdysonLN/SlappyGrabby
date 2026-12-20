@@ -373,14 +373,14 @@ public sealed partial class Plugin {
         // a sudden one (the button, a pattern's jump): a flinch - a moan, a wince
         if(surge) {
             if(shake > 0.001f) ReactImpact(actor, jiggle, true, Vector3.Transform(Flat(), rootTurn), 0.5f + 0.5f * most);
-            MoanImpact(actor, 1.0f + most);
+            MoanImpact(actor, 0, 1.0f + most);   // (no partner: a remote)
             FaceDrive(actor, 0.3f + 0.6f * most, 3);
             k.NextMoan = now + 1.2;
         }
         // moans now and then while it's strong - the stronger, the more often; the face gone further with it
         if(now >= k.NextMoan && most > 0.35f) {
             k.NextMoan = now + 1.0 + toyRandom.NextDouble() * 1.6 - most * 0.5;
-            MoanImpact(actor, 0.4f + 1.1f * most);
+            MoanImpact(actor, 0, 0.4f + 1.1f * most);
         }
         if(now >= k.NextFace) {
             k.NextFace = now + 0.3;

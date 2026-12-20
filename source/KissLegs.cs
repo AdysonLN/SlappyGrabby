@@ -353,6 +353,7 @@ public sealed partial class Plugin {
         kneels = false;
         kissStances.TryGetValue(actor, out var stance);
         if(!kissing && stance == null) return false;
+        using var legsTiming = Time("legs: stance");
         // (walking: no crouching, no kneeling - whatever's held or kissed; they get up as they go)
         // (where the game has them - not where they're drawn: a heels offset moves that, and isn't walking)
         if(ObjectAlive(actor)) {

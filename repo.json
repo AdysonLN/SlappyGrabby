@@ -4,7 +4,7 @@
     "Name": "Slappy & Grabby",
     "InternalName": "GrabbySlappy",
     "IconUrl": "https://raw.githubusercontent.com/CandyAppleUwU/SlappyGrabby/main/images/icon.png",
-    "AssemblyVersion": "0.1.1519",
+    "AssemblyVersion": "0.1.1584",
     "Description": "18+ only.\n\nHold your grab key (Alt) and click a character's body: a quick click slaps, holding grabs and pulls - your character reaches out with a hand, and it all jiggles back when you let go.\n\n- Group grab (Ctrl): both cheeks or both breasts at once.\n- Hand lock (L): your hands keep holding after you let go of the mouse.\n- Up / down mirror (.): group grabs move one side up, the other down.\n- Hold someone's hand and walk off: they walk with you, NPCs included.\n- Leashes (/slappy leash): leashes, chains, retractables, handcuffs and more - on NPCs, your own minion, or pairs who accept.\n\nSync: pair with friends using sync codes and you see each other's grabs and leashes. Holding hands, you really walk together - whoever moves last leads. Pairs are asked first before hand holding or being leashed, unless you chose to always allow them.\n\nSettings: /slappy",
     "ApplicableVersion": "any",
     "Tags": [
@@ -24,12 +24,13 @@
     "Punchline": "Grab, slap, hold hands and leash characters - with your own hands, synced with your pairs (18+)",
     "AcceptsFeedback": true,
     "RepoUrl": "https://github.com/CandyAppleUwU/SlappyGrabby",
-    "TestingAssemblyVersion": "0.1.1519",
+    "TestingAssemblyVersion": "0.1.1584",
     "IsTestingExclusive": false,
     "DownloadLinkInstall": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/latest/latest.zip",
     "DownloadLinkTesting": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/latest/latest.zip",
     "DownloadLinkUpdate": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/latest/latest.zip",
-    "LastUpdate": 1797622488,
-    "DownloadCount": 81100
+    "LastUpdate": 1797735235,
+    "DownloadCount": 89906,
+    "TestingDalamudApiLevel": 15
   }
 ]

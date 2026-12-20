@@ -21,7 +21,7 @@ public sealed partial class Plugin {
             this.plugin = plugin;
             Size = new Vector2(540, 640);
             SizeCondition = ImGuiCond.FirstUseEver;
-            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(420, 120), MaximumSize = new Vector2(4000, 4000) };
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(460, 120), MaximumSize = new Vector2(4000, 4000) };
         }
 
         // (closed - even mid DPS: the align nudge in again; opened again it starts in)
@@ -92,12 +92,12 @@ public sealed partial class Plugin {
                         ImGui.SetNextItemWidth(MathF.Max(60 * global, full - ImGui.GetCursorPosX() - toySize.X - 12 * global));
                         var percent = (1f - plugin.holeSeeThrough) * 100f;
                         if(ImGui.SliderFloat("##holeseethrough", ref percent, 0f, 85f, "%.0f%%")) plugin.holeSeeThrough = 1f - Math.Clamp(percent, 0f, 85f) / 100f;
-                        if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your character drawn see-through to place the spots - on your screen only, while this window's open");
+                        if(ImGui.IsItemHovered()) PluginTip.Text("Your character drawn see-through to place the spots - on your screen only, while this window's open");
                         if(!SelfLalafell || Client.IsGPosing) {   // (as the presets: no DPS for a Lalafell outside GPose)
                             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + full - toySize.X, rowAt.Y));
                             var toyOn = plugin.dpsPropOn;
                             if(toyOn ? SettingsWindow.DpsHazardPill("holetoy", toyLabel, toySize) : SettingsWindow.DpsPill("holetoy", toyLabel, toySize, SettingsWindow.DpsPinkLit, true)) plugin.dpsPropOn = !toyOn;
-                            if(ImGui.IsItemHovered()) ImGui.SetTooltip(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
+                            if(ImGui.IsItemHovered()) PluginTip.Text(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
                         }
                         ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + pillHeight + ImGui.GetStyle().ItemSpacing.Y));
                     }
@@ -210,7 +210,7 @@ public sealed partial class Plugin {
             ImGui.SetCursorPos(new Vector2(x, pad));
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Align nudge");
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(posing ? "Moves and turns the actor whose settings are shown (none picked: you) - on top of where auto align put it, if it did."
+            if(ImGui.IsItemHovered()) PluginTip.Text(posing ? "Moves and turns the actor whose settings are shown (none picked: you) - on top of where auto align put it, if it did."
                 : ready ? "Moves and turns you a little - on top of where auto align put you, if it did." : "For while you're in a DPS.");
             var changed = false;
             var by = posing ? place?.Nudge ?? Vector3.Zero : alignNudge;
@@ -224,7 +224,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorPosX(x);
                 ImGui.SetNextItemWidth(sliderWidth);
                 changed |= ImGui.DragFloat($"{label}##{id}", ref value, speed, 0f, 0f, format);
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Drag left or right - Shift: faster, Alt: finer.\nCtrl + click to type a number.");
+                if(ImGui.IsItemHovered()) PluginTip.Show(null, "Drag left or right to adjust.", ("Faster", "Shift + Drag"), ("Finer", "Alt + Drag"), ("Type a number", "Ctrl + LMB"));
             }
             Row("Down / up", "aligny", ref by.Y, 0.05f, "%.2f cm");
             Row("Back / forward", "alignz", ref by.Z, 0.05f, "%.2f cm");
@@ -250,7 +250,7 @@ public sealed partial class Plugin {
         // (pointing the way it'll go: out, away from the DPS window - in, back toward it)
         var pointsLeft = right ? alignDrawerOpen : !alignDrawerOpen;
         SettingsWindow.IconText(draw, tabAt + tabSize / 2, pointsLeft ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight, style.Colors[(int)ImGuiCol.Text], 0.8f);
-        if(hovered) ImGui.SetTooltip(alignDrawerOpen ? "Put the align nudge away" : "Align nudge: move or turn yourself a little in a DPS");
+        if(hovered) PluginTip.Text(alignDrawerOpen ? "Put the align nudge away" : "Align nudge: move or turn yourself a little in a DPS");
         ImGui.End();
     }
 

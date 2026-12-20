@@ -28,7 +28,7 @@ public sealed partial class Plugin {
         return set;
     }
     // (every hand on a shaft in a hand DPS - yours or a pair's: where along it last frame, and which way it went)
-    private readonly Dictionary<(nint From, nint On, int Which), (float Grip, int Way, float Speed)> handStrokeSeen = new();
+    private readonly Dictionary<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)> handStrokeSeen = new();
     // (every hand stroking a shaft now - the DPS here and pairs' strokes this game wasn't told of: moans and faces go by it;
     // Finger: fingering her)
     internal (nint From, nint On, int Which, bool Finger)[] handStrokesNow = Array.Empty<(nint, nint, int, bool)>();
@@ -228,6 +228,8 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI): your hands in a hand DPS taken hold / stroking / let go; everyone's strokes counted.</summary>
     private void UpdateHandDps() {
+        moanStrokeRates.Clear();
+        var strokeTime = clock.Elapsed.TotalSeconds;
         var me = SelfActor()?.Address ?? 0;
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.1f);
         // whose hands on whose shaft: yours (from the DPS with you) - in GPose, anyone's picked there
@@ -331,7 +333,7 @@ public sealed partial class Plugin {
                     set[side] = hold;
                     handDps[key] = (from, hold);
                     // (the second hand on a shaft the first already strokes: a little behind it)
-                    handDpsPhase[key] = handDps.TryGetValue((on, 1 - side), out var first) && first.From == from && handDpsPhase.TryGetValue((on, 1 - side), out var firstAt) ? firstAt - 0.9 : 0;
+                    handDpsPhase[key] = handDps.TryGetValue((on, 1 - side), out var first) && first.From == from && handDpsPhase.TryGetValue((on, 1 - side), out var firstAt) ? firstAt - (PatsOn(from) ? Math.PI : 0.9) : 0;   // (tapping: the hands take turns)
                     if(LoggingOn) Log.Warning(finger ? $"[hand dps] {NameOf(on)}'s {SideName[side]} hand fingers {NameOf(from)}" : $"[hand dps] {NameOf(on)}'s {SideName[side]} hand takes {NameOf(from)}'s penis");
                 }
                 var going = handDps[key];
@@ -343,6 +345,10 @@ public sealed partial class Plugin {
                 // (coming on: quicker - past 240 too, if it was at it already)
                 var buildUp = on == me && from == me ? SoloStrokeSpeed(me) : 1f;
                 var speedNow = Math.Clamp(Math.Clamp(strokeSet, 10f, 240f) * buildUp, 10f, 240f * MathF.Max(1f, buildUp));
+                // (a flaccid penis: patted, not stroked - at the pats' own speed)
+                var patting = !going.Hold.Finger && PatsOn(from);
+                going.Hold.Pat = patting;
+                if(patting) speedNow = Math.Clamp(stroke.PatSpeed, 20f, 200f);
                 phase += dt * speedNow / 60.0 * Math.PI * 2;
                 if(phase > Math.PI * 2) phase -= Math.PI * 2;
                 handDpsPhase[key] = phase;
@@ -357,9 +363,11 @@ public sealed partial class Plugin {
                 if(soloHold) { phase = heldAt; handDpsPhase[key] = phase; }
                 // (fingering: how deep - 0 just in .. 1 as deep as it goes)
                 var gripWanted = going.Hold.Finger ? FingerStroke(phase) : StrokeUnderLips(from, going.Hold, StrokeGripAt(going.Hold, phase, stroke.Amount, two, side));
+                if(patting) gripWanted = PatGrip;
                 going.Hold.GripT = climaxHold || soloHold ? going.Hold.GripT + (gripWanted - going.Hold.GripT) * MathF.Min(1f, dt * 10f) : gripWanted;
                 going.Hold.StrokeSpeed = speedNow;
-                going.Hold.StrokeAmount = Math.Clamp(stroke.Amount, 0.1f, 1f);
+                // (patting: how hard - sent as the stroke's amount, so a pair's screen pats as hard)
+                going.Hold.StrokeAmount = Math.Clamp(patting ? stroke.PatStrength : stroke.Amount, 0.1f, 1f);
                 going.Hold.StrokePhase = phase;
                 going.Hold.StartT = going.Hold.GripT;
                 going.Hold.GripGoal = float.NaN;
@@ -367,6 +375,12 @@ public sealed partial class Plugin {
                 going.Hold.StrokeNudge = going.Hold.Finger ? new Vector2(Math.Clamp(stroke.FingerLeft, -0.05f, 0.05f), Math.Clamp(stroke.FingerForward, -0.05f, 0.05f))
                     : new Vector2(Math.Clamp(stroke.Left, -0.1f, 0.1f), Math.Clamp(stroke.Up, -0.1f, 0.1f));
                 going.Hold.FingerHigh = going.Hold.Finger ? Math.Clamp(stroke.FingerHigh, -0.05f, 0.05f) : 0f;
+                // (tapping: its own offsets - left / right, up / down, in front / back)
+                if(patting) {
+                    going.Hold.StrokeNudge = new Vector2(Math.Clamp(stroke.PatLeft, -0.1f, 0.1f), Math.Clamp(stroke.PatUp, -0.1f, 0.1f));
+                    going.Hold.FingerHigh = Math.Clamp(stroke.PatForward, -0.05f, 0.05f);
+                    going.Hold.PatTurn = new Vector3(Math.Clamp(stroke.PatTurn, -90f, 90f), Math.Clamp(stroke.PatTilt, -60f, 60f), Math.Clamp(stroke.PatRoll, -90f, 90f));
+                }
                 // (stroking only: where it's gripped from, the thumb's end, how thick it's taken - none of it fingering)
                 if(going.Hold.Finger) continue;
                 going.Hold.GripFrom = Math.Clamp(stroke.From, 0, 2);
@@ -392,7 +406,7 @@ public sealed partial class Plugin {
                 h.StrokePhase += dt * h.StrokeSpeed / 60.0 * Math.PI * 2 + fix;
                 h.StrokePhase -= Math.Floor(h.StrokePhase / (Math.PI * 2)) * Math.PI * 2;
                 var two = remote.Hands[1 - side] is { Stroking: true, Finger: false, Releasing: false } o && o.Actor == h.Actor;
-                h.GripT = h.Finger ? FingerStroke(h.StrokePhase) : StrokeUnderLips(h.Actor, h, StrokeGripAt(h, h.StrokePhase, h.StrokeAmount, two, side));
+                h.GripT = h.Finger ? FingerStroke(h.StrokePhase) : h.Pat ? PatGrip : StrokeUnderLips(h.Actor, h, StrokeGripAt(h, h.StrokePhase, h.StrokeAmount, two, side));
                 h.GripGoal = float.NaN;
             }
         // strokes - each one coming back down to the base end: the giver's moan, their face (whoever's hand it is)
@@ -429,14 +443,29 @@ public sealed partial class Plugin {
             if(hold == null || hold.Actor != from || hold.Zone != PenisZone) continue;
             var grip = hold.GripT;
             hold.Stroking = true;
+            // (a flaccid penis - whoever's hand: patted here as on their screen; each pat as the palm comes down on it)
+            hold.Pat = !hold.Finger && from != toyActor && PatsOn(from);
+            if(hold.Pat) {
+                if(PatLanded(key, hold.StrokePhase)) {
+                    PatHit(from, on, hold);
+                    if(me != 0 && mainConfig.StatsOn) {
+                        if(from == me) { config.StatStrokesTaken++; statsUnsaved = true; }
+                        else if(on == me) { config.StatStrokesGiven++; statsUnsaved = true; }
+                    }
+                }
+                if(SpringFor(BodyFor(from), PenisZone) is { } patSpring) patSpring.Held = false;
+                handStrokeSeen.Remove(key);
+                continue;
+            }
+            patPhaseSeen.Remove(key);
             if(from == toyActor && toyActor != 0) {
                 // (the toy: tugged by the hand - as a body's shaft is - but nobody moans, nothing's counted)
                 if(handStrokeSeen.TryGetValue(key, out var toyLast)) {
                     var toyMoving = dt > 0 ? (grip - toyLast.Grip) / dt : 0f;
                     var toyEased = toyLast.Speed + (toyMoving - toyLast.Speed) * (1f - MathF.Exp(-dt * 4f));
                     toyTug += Math.Clamp(toyEased * 0.015f, -0.03f, 0.03f);
-                    handStrokeSeen[key] = (grip, 0, toyEased);
-                } else handStrokeSeen[key] = (grip, 0, 0f);
+                    handStrokeSeen[key] = (grip, 0, toyEased, -1);
+                } else handStrokeSeen[key] = (grip, 0, 0f, -1);
                 continue;
             }
             // (the shaft moves as animated - not stilled where the hand took it; fingering her: no shaft)
@@ -445,11 +474,15 @@ public sealed partial class Plugin {
             if(hold.Finger) fingering.Add(key);
             if(hold.Finger && FingersInLately(hold)) fingersIn.Add(from);
             if(handStrokeSeen.TryGetValue(key, out var last)) {
+                var movedAt = MathF.Abs(grip - last.Grip) > .0001f ? strokeTime : last.MovedAt;
+                // Ignore a held grip even if its configured speed is high.
+                if(strokeTime - movedAt < .16 && float.IsFinite(hold.StrokeSpeed) && (!hold.Finger || FingersInLately(hold)))
+                    moanStrokeRates[from] = MathF.Max(moanStrokeRates.GetValueOrDefault(from), hold.StrokeSpeed);
                 var way = grip > last.Grip + 0.002f ? 1 : grip < last.Grip - 0.002f ? -1 : last.Way;
                 // (fingering: each in-out at its deepest - on its way back out - and only with the fingers really in her)
                 if(hold.Finger ? last.Way > 0 && way < 0 && FingersInLately(hold) : last.Way < 0 && way > 0) {
                     var speed = 0.4f + Math.Clamp(MathF.Abs(last.Speed) / 3f, 0f, 1.5f) * 0.6f;
-                    MoanImpact(from, speed);
+                    MoanImpact(from, on, speed, hold.Finger ? grip : hold.StrokeAmount);
                     // (strokes: given - your hand on someone else's; received - any hand on yours, your own too)
                     if(me != 0 && mainConfig.StatsOn) {
                         if(from == me) { config.StatStrokesTaken++; statsUnsaved = true; }
@@ -472,8 +505,8 @@ public sealed partial class Plugin {
                     spring.OffsetTarget = offset;
                     spring.TurnTarget = turn;
                 }
-                handStrokeSeen[key] = (grip, way, eased);
-            } else handStrokeSeen[key] = (grip, 0, 0f);
+                handStrokeSeen[key] = (grip, way, eased, movedAt);
+            } else handStrokeSeen[key] = (grip, 0, 0f, -1);
         }
         var now = new (nint From, nint On, int Which, bool Finger)[counted];
         for(var i = 0; i < counted; i++) now[i] = (strokes[i].From, strokes[i].On, strokes[i].Which, fingering.Contains(strokes[i]));
@@ -481,6 +514,7 @@ public sealed partial class Plugin {
         fingersInNow = fingersIn;
         dpsPropTug = toyTug;
         if(handStrokeSeen.Count > seen.Count) foreach(var k in new List<(nint, nint, int)>(handStrokeSeen.Keys)) if(!seen.Contains(k)) handStrokeSeen.Remove(k);
+        if(patPhaseSeen.Count > 0) foreach(var k in new List<(nint, nint, int)>(patPhaseSeen.Keys)) if(!seen.Contains(k)) patPhaseSeen.Remove(k);
     }
 
     /// <summary>A point that far along a chain of joints (0 the first, 1 the last; past 1: on out along the end) - on a
@@ -520,21 +554,21 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update, after the shaft's been posed this frame) where the hand holds it now and which way
     /// it runs there (world) - so a stroking hand rides the shaft as drawn this very frame, not as it was the last.</summary>
-    private unsafe bool StrokeShaftNow(HandHold hold, out Vector3 at, out Vector3 dir) {
+    private unsafe bool StrokeShaftNow(nint actor, int chain, float grip, out Vector3 at, out Vector3 dir, out int used) {
         at = dir = default;
-        var chains = ZoneDef.All[hold.Zone].Chains;
-        if(chains == null) return false;
-        var pose = Pose(hold.Actor, out _);
-        if(pose == null || pose->ModelInSync == 0 || !Root(hold.Actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        var body = HandBody(hold.Actor);
+        used = -1;
+        if(PenisZone < 0 || ZoneDef.All[PenisZone].Chains is not { } chains || !ObjectAlive(actor)) return false;
+        var pose = Pose(actor, out _);
+        if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        var body = HandBody(actor);
         for(var c = 0; c < chains.Length; c++) {
-            if(hold.ChainIndex >= 0 && c != hold.ChainIndex) continue;
+            if(chain >= 0 && c != chain) continue;
             var points = new List<Vector3>();
             foreach(var name in chains[c]) {
                 if(!Read(pose, BoneIndex(body, pose, name), out var p, out _)) break;
                 points.Add(rootAt + Vector3.Transform(p * rootScale, rootTurn));
             }
-            if(ShaftCurveAt(points, hold.GripT, out at, out dir)) return true;
+            if(ShaftCurveAt(points, grip, out at, out dir)) { used = c; return true; }
         }
         return false;
     }
@@ -603,7 +637,8 @@ public sealed partial class Plugin {
         // (one dropdown for both hands: Left | Right picked at its top - the ones stroking lit green)
         var used = new bool[2];
         var fingering = new bool[2];
-        foreach(var (key, going) in handDps) if(key.Side is 0 or 1) { used[key.Side] = true; if(going.Hold.Finger) fingering[key.Side] = true; }
+        var patting = new bool[2];
+        foreach(var (key, going) in handDps) if(key.Side is 0 or 1) { used[key.Side] = true; if(going.Hold.Finger) fingering[key.Side] = true; if(going.Hold.Pat) patting[key.Side] = true; }
         var green = new Vector4(0.18f, 0.55f, 0.25f, 1f);
         if(!optionsWindow.DpsSection(0, "Hands##handdpshead", used[0] || used[1], green)) return false;
         for(var pick = 0; pick < 2; pick++) {
@@ -626,10 +661,10 @@ public sealed partial class Plugin {
             var amount = set.Amount * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Amount", ref amount, 10f, 100f, "%.0f%% of it")) { set.Amount = amount / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("On a shaft: how much of it the strokes take.\nOn a pussy: from rubbing her (low) to the fingers in (high).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("On a shaft: how much of it the strokes take.\nOn a pussy: from rubbing her (low) to the fingers in (high).");
             changed |= ResetIconOf(set, HandStrokeDefault, "Amount");
             // (fingering / stroking: each its own dropdown - the one the hand's doing now opened as it starts, and lit)
-            var mode = !used[side] ? 0 : fingering[side] ? 1 : 2;
+            var mode = !used[side] ? 0 : fingering[side] ? 1 : patting[side] ? 3 : 2;
             var turned = mode != 0 && mode != handsModeWas[side];
             handsModeWas[side] = mode;
             // fingering: the hand moved off her pussy - its own, apart from a shaft's
@@ -641,17 +676,17 @@ public sealed partial class Plugin {
             var fingerLeft = set.FingerLeft * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Left / right##finger", ref fingerLeft, -5f, 5f, "%.1f cm")) { set.FingerLeft = fingerLeft / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Toward her left (+) or her right (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Toward her left (+) or her right (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, "FingerLeft");
             var fingerHigh = set.FingerHigh * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Up / down##finger", ref fingerHigh, -5f, 5f, "%.1f cm")) { set.FingerHigh = fingerHigh / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Up her body (+) or down, toward her feet (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Up her body (+) or down, toward her feet (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, "FingerHigh");
             var fingerForward = set.FingerForward * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Forward / back##finger", ref fingerForward, -5f, 5f, "%.1f cm")) { set.FingerForward = fingerForward / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Toward her front (+) or her back (-).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Toward her front (+) or her back (-).");
             changed |= ResetIconOf(set, HandStrokeDefault, "FingerForward");
             ImGui.TreePop();
             }
@@ -662,11 +697,11 @@ public sealed partial class Plugin {
             if(strokeOpen) {
             ImGui.SetNextItemWidth(width);
             changed |= ImGui.Combo("Grip from", ref set.From, HandStrokeFroms, HandStrokeFroms.Length);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stroking only.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Stroking only.");
             changed |= ResetIconOf(set, HandStrokeDefault, "From");
             ImGui.SetNextItemWidth(width);
             changed |= ImGui.Combo("Thumb toward", ref set.Thumb, HandThumbWays, HandThumbWays.Length);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stroking only.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Stroking only.");
             changed |= ResetIconOf(set, HandStrokeDefault, "Thumb");
             var left = set.Left * 100f;
             ImGui.SetNextItemWidth(width);
@@ -679,8 +714,50 @@ public sealed partial class Plugin {
             var thick = set.Thick * 100f;
             ImGui.SetNextItemWidth(width);
             if(ImGui.SliderFloat("Thickness", ref thick, -2f, 4f, "%+.1f cm")) { set.Thick = thick / 100f; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Stroking only.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Stroking only.");
             changed |= ResetIconOf(set, HandStrokeDefault, "Thick");
+            ImGui.TreePop();
+            }
+            // a flaccid penis: patted from above instead - its own speed and how hard
+            if(turned) ImGui.SetNextItemOpen(mode == 3);
+            if(mode == 3) ImGui.PushStyleColor(ImGuiCol.Text, OptionsWindow.SoundLit);
+            var patOpen = ImGui.TreeNode("Tapping##handpat");
+            if(mode == 3) ImGui.PopStyleColor();
+            if(ImGui.IsItemHovered()) PluginTip.Text("On a flaccid penis the hand taps it instead of stroking.");
+            if(patOpen) {
+            ImGui.SetNextItemWidth(width);
+            changed |= ImGui.SliderFloat("Speed##pat", ref set.PatSpeed, 20f, 200f, "%.0f a minute");
+            changed |= ResetIconOf(set, HandStrokeDefault, "PatSpeed");
+            var patHard = set.PatStrength * 100f;
+            ImGui.SetNextItemWidth(width);
+            if(ImGui.SliderFloat("Strength##pat", ref patHard, 10f, 100f, "%.0f%%")) { set.PatStrength = patHard / 100f; changed = true; }
+            changed |= ResetIconOf(set, HandStrokeDefault, "PatStrength");
+            var patLeft = set.PatLeft * 100f;
+            ImGui.SetNextItemWidth(width);
+            if(ImGui.SliderFloat("Left / right##pat", ref patLeft, -10f, 10f, "%.1f cm")) { set.PatLeft = patLeft / 100f; changed = true; }
+            if(ImGui.IsItemHovered()) PluginTip.Text("Toward their left (+) or their right (-).");
+            changed |= ResetIconOf(set, HandStrokeDefault, "PatLeft");
+            var patUp = set.PatUp * 100f;
+            ImGui.SetNextItemWidth(width);
+            if(ImGui.SliderFloat("Up / down##pat", ref patUp, -10f, 10f, "%.1f cm")) { set.PatUp = patUp / 100f; changed = true; }
+            changed |= ResetIconOf(set, HandStrokeDefault, "PatUp");
+            var patForward = set.PatForward * 100f;
+            ImGui.SetNextItemWidth(width);
+            if(ImGui.SliderFloat("Forward / back##pat", ref patForward, -5f, 5f, "%.1f cm")) { set.PatForward = patForward / 100f; changed = true; }
+            if(ImGui.IsItemHovered()) PluginTip.Text("Further out in front of them (+) or closer (-).");
+            changed |= ResetIconOf(set, HandStrokeDefault, "PatForward");
+            ImGui.SetNextItemWidth(width);
+            changed |= ImGui.SliderFloat("Turn##pat", ref set.PatTurn, -90f, 90f, "%.0f\u00b0");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Round them: the hand comes more from their left (+) or their right (-).");
+            changed |= ResetIconOf(set, HandStrokeDefault, "PatTurn");
+            ImGui.SetNextItemWidth(width);
+            changed |= ImGui.SliderFloat("Tilt##pat", ref set.PatTilt, -60f, 60f, "%.0f\u00b0");
+            if(ImGui.IsItemHovered()) PluginTip.Text("The fingers toward them (+) or away (-).");
+            changed |= ResetIconOf(set, HandStrokeDefault, "PatTilt");
+            ImGui.SetNextItemWidth(width);
+            changed |= ImGui.SliderFloat("Roll##pat", ref set.PatRoll, -90f, 90f, "%.0f\u00b0");
+            if(ImGui.IsItemHovered()) PluginTip.Text("The hand rolled round its fingers.");
+            changed |= ResetIconOf(set, HandStrokeDefault, "PatRoll");
             ImGui.TreePop();
             }
             ImGui.PopID();

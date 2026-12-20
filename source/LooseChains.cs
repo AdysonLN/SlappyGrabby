@@ -120,7 +120,16 @@ public sealed partial class Plugin {
     /// <summary>An ear / tail / the lock of hair being pulled as a line (model space), base to tip (see ChainLine).</summary>
     private unsafe bool LooseLine(nint actor, ZoneDef zone, List<Vector3> points) {
         points.Clear();
-        return LooseChain(actor, zone, out var pose, out var links, out _) && ChainLine(pose, links, zone.Kind, points);
+        return LooseChain(actor, zone, out var pose, out var links, out _) && ChainLineShown(actor, pose, links, zone.Kind, points);
+    }
+
+    /// <summary>ChainLine where it's drawn: off the bone update, a crouched one's hair / ears moved with their head and a
+    /// tail with their hips (the game's pose has them standing - CrouchShown).</summary>
+    private unsafe bool ChainLineShown(nint actor, hkaPose* pose, List<int> links, ZoneKind kind, List<Vector3> points) {
+        if(!ChainLine(pose, links, kind, points)) return false;
+        var part = kind == ZoneKind.Tail ? CrouchShiftHips : CrouchShiftHead;
+        for(var i = 0; i < points.Count; i++) points[i] = CrouchShown(actor, points[i], part);
+        return true;
     }
 
     /// <summary>A chain as a line (model space), base to tip: through its links' joints and on past the last one to about
@@ -223,7 +232,7 @@ public sealed partial class Plugin {
     private unsafe void LooseGripFromPose(HandHold hold) {
         var zone = ZoneDef.All[hold.Zone];
         var line = new List<Vector3>();
-        if(!LooseChain(hold.Actor, zone, out var pose, out var links, out var names) || !ChainLine(pose, links, zone.Kind, line) ||
+        if(!LooseChain(hold.Actor, zone, out var pose, out var links, out var names) || !ChainLineShown(hold.Actor, pose, links, zone.Kind, line) ||
             !AlongLine(line, hold.GripT, out var at, out var dir, out var total) || !Root(hold.Actor, out var rootAt, out var rootTurn, out var rootScale)) {
             if((DateTime.UtcNow - hold.LooseAt).TotalSeconds > 0.5) hold.Loose = false;
             return;
@@ -788,7 +797,7 @@ public sealed partial class Plugin {
         var best = float.MaxValue;
         var line = new List<Vector3>();
         foreach(var chain in HairChains(actor)) {
-            if(!ChainLine((hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
+            if(!ChainLineShown(actor, (hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
             for(var k = 0; k <= 10; k++)
                 if(AlongLine(line, k / 10f, out var at, out _, out _) && Vector3.DistanceSquared(at, spot) < best) { best = Vector3.DistanceSquared(at, spot); key = chain.Key; }
         }
@@ -798,6 +807,8 @@ public sealed partial class Plugin {
     /// <summary>The lock a point of the hair mesh hangs from, and how far along it: the lock it's weighted to most (of
     /// two about as much: the one passing nearer it, as posed now). None weighted to it - hair on the head bone only, the
     /// crown: none (a hand rests there). With a hand on their hair already, only that lock.</summary>
+    private readonly Dictionary<string, float> hairVertexWeights = new();   // (HairAtVertex's: kept, not made each frame the mouse is on hair)
+    private readonly List<Vector3> hairVertexLine = new();
     private unsafe bool HairAtVertex(nint actor, int vertex, out string key, out float along) {
         key = string.Empty; along = 0.6f;
         if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
@@ -805,7 +816,8 @@ public sealed partial class Plugin {
         if(v.Area != TouchArea.Hair) return false;
         var pose = Pose(actor, out _);
         if(pose == null || !SkinPointNow(BodyFor(actor), pose, cloud, v, out var spot, out _)) return false;
-        var weighted = new Dictionary<string, float>();
+        var weighted = hairVertexWeights;
+        weighted.Clear();
         for(var k = 0; k < v.Bones.Length && k < v.Weights.Length; k++)
             if(v.Weights[k] > 0 && v.Bones[k] >= 0 && v.Bones[k] < cloud.BoneNames.Count && HairBone(cloud.BoneNames[v.Bones[k]]))
                 weighted[cloud.BoneNames[v.Bones[k]]] = weighted.GetValueOrDefault(cloud.BoneNames[v.Bones[k]]) + v.Weights[k];
@@ -814,13 +826,13 @@ public sealed partial class Plugin {
         const float AboutAsMuch = 0.1f;   // (weight: two locks this close in it - the nearer one)
         var bestWeight = 0f;
         var best = float.MaxValue;
-        var line = new List<Vector3>();
+        var line = hairVertexLine;
         foreach(var chain in HairChains(actor)) {
             if(only != null && chain.Key != only) continue;
             var weight = 0f;
             foreach(var name in chain.Names) weight += weighted.GetValueOrDefault(name);
             if(weight <= 0.05f || weight < bestWeight - AboutAsMuch) continue;
-            if(!ChainLine((hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
+            if(!ChainLineShown(actor, (hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
             var total = 0f;
             for(var k = 1; k < line.Count; k++) total += Vector3.Distance(line[k - 1], line[k]);
             if(total < 1e-4f) continue;
@@ -859,7 +871,7 @@ public sealed partial class Plugin {
         // (the hair mesh under the mouse told the lock and how far along: that spot of it)
         if(!held && hairAim is { } aim && aim.Actor == actor) {
             var aimed = chains.Find(c => c.Key == aim.Key);
-            if(aimed == null || !ChainLine((hkaPose*)aimed.Pose, aimed.Links, ZoneKind.Hair, line) || !AlongLine(line, aim.Along, out at, out dir, out var aimLength)) return false;
+            if(aimed == null || !ChainLineShown(actor, (hkaPose*)aimed.Pose, aimed.Links, ZoneKind.Hair, line) || !AlongLine(line, aim.Along, out at, out dir, out var aimLength)) return false;
             key = aimed.Key;
             along = aim.Along;
             lever = aimLength * along;
@@ -867,7 +879,7 @@ public sealed partial class Plugin {
         }
         if(held) {
             var chain = picked ?? chains[0];
-            if(!ChainLine((hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line) || !AlongLine(line, along, out at, out dir, out var length)) return false;
+            if(!ChainLineShown(actor, (hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line) || !AlongLine(line, along, out at, out dir, out var length)) return false;
             key = chain.Key;
             lever = length * along;
             return true;
@@ -877,7 +889,7 @@ public sealed partial class Plugin {
         var found = new List<(HairChain Chain, float Along, Vector3 At, Vector3 Dir, float Lever, float Score, float Depth)>();
         foreach(var chain in chains) {
             if(only != null && chain != only) continue;
-            if(!ChainLine((hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
+            if(!ChainLineShown(actor, (hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
             var total = 0f;
             for(var k = 1; k < line.Count; k++) total += Vector3.Distance(line[k - 1], line[k]);
             if(total < 1e-4f) continue;

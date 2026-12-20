@@ -110,7 +110,7 @@ public sealed partial class Plugin {
                 Save();
             }
             if(ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { fightBarDrag = null; config.FightBarAt = null; Save(); }
-            if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) ImGui.SetTooltip("Drag to move the fight bar. Double-click: back to the bottom middle.");
+            if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) PluginTip.Show("Fight bar", null, ("Move", "Drag"), ("Reset to bottom center", "Double LMB"));
 
             var blockHeld = false;
             for(var i = 0; i < 6; i++) {
@@ -123,7 +123,7 @@ public sealed partial class Plugin {
 
             ImGui.SameLine();
             if(ImGui.Button("X##fightleave", small)) FightEnd("you left the fight.");
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Leave the fight (also: /slappy fight leave).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Leave the fight (also: /slappy fight leave).");
         }
         ImGui.End();
         ImGui.PopStyleVar(2);
@@ -175,11 +175,11 @@ public sealed partial class Plugin {
             }
         }
         if(hovered) {
-            if(which == FightHeal) ImGui.SetTooltip($"Heal [{FightKeyNames[which]}]\n+{FightHealBy} health - every {FightHealCooldown:0} s.");
-            else if(which == FightBlock) ImGui.SetTooltip($"Block [{FightKeyNames[which]}] - hold it\nHits do much less and can't stagger you. No attacking while you block.");
+            if(which == FightHeal) PluginTip.Text($"Heal [{FightKeyNames[which]}]\n+{FightHealBy} health - every {FightHealCooldown:0} s.");
+            else if(which == FightBlock) PluginTip.Text($"Block [{FightKeyNames[which]}] - hold it\nHits do much less and can't stagger you. No attacking while you block.");
             else {
                 var move = FightMoves[which];
-                ImGui.SetTooltip($"{move.Name} [{FightKeyNames[which]}]\n{move.Damage} damage - every {move.Cooldown:0.#} s." +
+                PluginTip.Text($"{move.Name} [{FightKeyNames[which]}]\n{move.Damage} damage - every {move.Cooldown:0.#} s." +
                     (move.Stagger > 0 ? $"\n{move.Stagger * 100:0}% to stagger: no moving or attacking for {FightStaggerTime:0} s." : string.Empty));
             }
         }

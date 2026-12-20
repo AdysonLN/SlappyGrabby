@@ -240,8 +240,9 @@ public sealed partial class Plugin {
                 if(!prop && jiggleRuns.TryGetValue(from, out var giver)) ReactImpact(from, giver, false, -way, t.Fastest);
                 PlayPlap(on, holeAt, t.Fastest);
                 ToyHitNote(ToyHit.Plap, from, on, t.Fastest);   // (your toy: the test prop in you too)
-                MoanImpact(on, t.Fastest);
-                if(!prop) { CountImpact(from, on); MoanImpact(from, t.Fastest); }
+                var depth = Math.Clamp(1 - deepest / length, 0, 1);
+                MoanImpact(on, from, t.Fastest, depth);
+                if(!prop) { CountImpact(from, on); MoanImpact(from, on, t.Fastest, depth); }
                 if(LoggingOn) Log.Debug($"[jiggle] impact {t.Fastest:0.00} m/s at {deepest:0.000} of {length:0.000}");
             }
             // (the mouth: each stroke back out - the sounds of it, and the one giving's moans)
@@ -314,7 +315,7 @@ public sealed partial class Plugin {
 
     private unsafe void JiggleOne(nint actor, JiggleRun run, float dt) {
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
-        if(CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= CarryLooseWithin) { foreach(var p in run.Parts) p.On = false; return; }
+        if((CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= CarryLooseWithin) || OffScreen(actor)) { foreach(var p in run.Parts) p.On = false; return; }
         ReactOne(actor, run, dt);
         var settings = JiggleSettingsOf(actor);
         var size = MathF.Max(rootScale.Y, 0.01f);
@@ -503,6 +504,7 @@ public sealed partial class Plugin {
     private void JiggleLog(nint actor, JiggleSpec spec, string what) {
         var now = DateTime.UtcNow;
         if((now - jiggleLoggedAt).TotalSeconds > 1) { jiggleLoggedAt = now; jiggleLogged = 0; }
+        if(SelfActor()?.Address != actor) return;   // (yours only: a crowd's filled the log - and took time doing it)
         if(jiggleLogged++ >= 10) return;
         var who = SelfActor() is { } self && self.Address == actor ? "you" : "them";
         Log.Warning($"[jiggle] {who}, {spec.Bone} ({JiggleStyleNames[JiggleStyleIndex(actor, spec.Setting)]}): {what}");

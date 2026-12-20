@@ -1,7 +1,8 @@
 name: publish
 
-# Puts latest.zip up as the download of the "latest" release (so its downloads are counted), and keeps the
-# listing (repo.json) in step: the version once the download is there, and the download count.
+# Puts latest.zip up as the download of the "latest" release - and testing.zip, when there is one, as the "testing"
+# release's (so their downloads are counted) - and keeps the listing (repo.json) in step: the versions once the
+# downloads are there (the testing one only while it's newer than the current build), and the download count.
 on:
   push:
     branches: [main]
@@ -28,44 +29,80 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag=latest
-          want=$(sha256sum latest.zip | cut -d' ' -f1)
-          version=$(tr -d ' \r\n' < version.txt)
-          before=0
 
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" latest.zip --target "$GITHUB_SHA" --title "Slappy & Grabby" \
-              --notes "$(printf 'The current build - installed through the plugin installer.\n\nbefore: 0\nzip: %s' "$want")"
-          else
-            body=$(gh release view "$tag" --json body --jq .body)
-            before=$(printf '%s\n' "$body" | sed -n 's/^before: \([0-9][0-9]*\).*/\1/p' | head -1)
-            before=${before:-0}
-            have=$(printf '%s\n' "$body" | sed -n 's/^zip: \([0-9a-f][0-9a-f]*\).*/\1/p' | head -1)
-            if [ "$have" != "$want" ]; then
-              # a new build: what the old one was downloaded is kept in the notes - a replaced file counts from 0 again
-              count=$(gh release view "$tag" --json assets --jq '[.assets[].downloadCount] | add // 0')
-              before=$((before + count))
-              git tag -f "$tag" "$GITHUB_SHA"
-              git push -f origin "refs/tags/$tag"
-              gh release upload "$tag" latest.zip --clobber
-              gh release edit "$tag" \
-                --notes "$(printf 'The current build - installed through the plugin installer.\n\nbefore: %s\nzip: %s' "$before" "$want")"
+          # One release per channel: "latest" (latest.zip, everyone) and "testing" (testing.zip, those who chose to
+          # receive testing versions in the plugin installer). Each keeps what its replaced files were downloaded in its
+          # notes - a replaced file counts from 0 again. Prints that release's total.
+          publish() {
+            local tag=$1 file=$2 title=$3 note=$4
+            local want before have count
+            want=$(sha256sum "$file" | cut -d' ' -f1)
+            before=0
+            if ! gh release view "$tag" >/dev/null 2>&1; then
+              gh release create "$tag" "$file" --target "$GITHUB_SHA" --title "$title" $( [ "$tag" = testing ] && echo --prerelease ) \
+                --notes "$(printf '%s\n\nbefore: 0\nzip: %s' "$note" "$want")" >&2
+            else
+              body=$(gh release view "$tag" --json body --jq .body)
+              before=$(printf '%s\n' "$body" | sed -n 's/^before: \([0-9][0-9]*\).*/\1/p' | head -1)
+              before=${before:-0}
+              have=$(printf '%s\n' "$body" | sed -n 's/^zip: \([0-9a-f][0-9a-f]*\).*/\1/p' | head -1)
+              if [ "$have" != "$want" ]; then
+                count=$(gh release view "$tag" --json assets --jq '[.assets[].downloadCount] | add // 0')
+                before=$((before + count))
+                git tag -f "$tag" "$GITHUB_SHA" >&2
+                git push -f origin "refs/tags/$tag" >&2
+                gh release upload "$tag" "$file" --clobber >&2
+                gh release edit "$tag" --notes "$(printf '%s\n\nbefore: %s\nzip: %s' "$note" "$before" "$want")" >&2
+              fi
             fi
+            count=$(gh release view "$tag" --json assets --jq '[.assets[].downloadCount] | add // 0')
+            echo $((before + count))
+          }
+
+          version=$(tr -d ' \r\n' < version.txt)
+          total=$(publish latest latest.zip "Slappy & Grabby" "The current build - installed through the plugin installer.")
+          latest="https://github.com/$REPO/releases/download/latest/latest.zip"
+
+          # the testing build: only while there is one, newer than the current build
+          testing_version=""
+          testing_link="$latest"
+          if [ -f testing.zip ] && [ -f testing-version.txt ]; then
+            testing_version=$(tr -d ' \r\n' < testing-version.txt)
+            tested=$(publish testing testing.zip "Slappy & Grabby (testing)" "The testing build - for those who receive testing versions in the plugin installer.")
+            total=$((total + tested))
+            testing_link="https://github.com/$REPO/releases/download/testing/testing.zip"
           fi
 
-          count=$(gh release view "$tag" --json assets --jq '[.assets[].downloadCount] | add // 0')
-          total=$((before + count))
-          python3 - "$total" "$version" "https://github.com/$REPO/releases/download/$tag/latest.zip" <<'PY'
+          python3 - "$total" "$version" "$latest" "$testing_version" "$testing_link" <<'PY'
           import json, sys, time
-          total, version, link = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+          total, version, link, testing, testing_link = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+          def newer(a, b):
+              try: return tuple(int(x) for x in a.split('.')) > tuple(int(x) for x in b.split('.'))
+              except ValueError: return False
+          # (a testing build only while it's newer than the current one - otherwise everyone gets the current one)
+          if not (testing and newer(testing, version)): testing, testing_link = version, link
+          # (the testing build's own API level - Dalamud only offers a testing version that names one, the one it runs)
+          import zipfile
+          def api_level(path):
+              try:
+                  with zipfile.ZipFile(path) as z:
+                      for name in z.namelist():
+                          if name.endswith('.json') and '/' not in name and not name.endswith('deps.json'):
+                              level = json.loads(z.read(name).decode('utf-8-sig')).get('DalamudApiLevel')
+                              if isinstance(level, int): return level
+              except Exception: pass
+              return None
           listing = json.load(open('repo.json', encoding='utf-8'))
+          testing_api = api_level('testing.zip') if testing_link != link else None
           for plugin in listing:
-              if plugin.get('AssemblyVersion') != version:
+              plugin['TestingDalamudApiLevel'] = testing_api or plugin.get('DalamudApiLevel')
+              if plugin.get('AssemblyVersion') != version or plugin.get('TestingAssemblyVersion') != testing:
                   plugin['AssemblyVersion'] = version
-                  plugin['TestingAssemblyVersion'] = version
+                  plugin['TestingAssemblyVersion'] = testing
                   plugin['LastUpdate'] = int(time.time())
-              for key in ('DownloadLinkInstall', 'DownloadLinkTesting', 'DownloadLinkUpdate'):
-                  plugin[key] = link
+              plugin['DownloadLinkInstall'] = link
+              plugin['DownloadLinkUpdate'] = link
+              plugin['DownloadLinkTesting'] = testing_link
               plugin['DownloadCount'] = max(total, int(plugin.get('DownloadCount') or 0))
           open('repo.json', 'w', encoding='utf-8').write(json.dumps(listing, indent=2, ensure_ascii=False) + '\n')
           PY

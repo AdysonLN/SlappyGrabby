@@ -167,7 +167,7 @@ public sealed partial class Plugin {
         var scale = UiScale;
         ImGui.Spacing();
         if(ImGui.Checkbox("Connect to my toys (18+)##toyson", ref config.ToysOn)) { changed = true; if(!config.ToysOn) StopToys(); }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your toys buzz with what happens to you - impacts and depth in a DPS, slaps.\nNeeds Intiface Central running on this PC, its server started (intiface.com/central).\nNothing leaves this PC: only what you give or take reaches your toys, and none of it is sent anywhere.");
+        if(ImGui.IsItemHovered()) PluginTip.Text("Your toys buzz with what happens to you - impacts and depth in a DPS, slaps.\nNeeds Intiface Central running on this PC, its server started (intiface.com/central).\nNothing leaves this PC: only what you give or take reaches your toys, and none of it is sent anywhere.");
         // (the address: taken once it's typed, not on every letter)
         if(!toyUrlEditing) toyUrlEdit = config.ToysUrl;
         ImGui.SetNextItemWidth(220 * scale);
@@ -178,7 +178,7 @@ public sealed partial class Plugin {
             config.ToysUrl = typed.Length > 0 ? typed : DefaultToysUrl;
             changed = true;
         }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Where Intiface Central's server is - as its Server tab shows it. Usually {DefaultToysUrl}");
+        if(ImGui.IsItemHovered()) PluginTip.Text($"Where Intiface Central's server is - as its Server tab shows it. Usually {DefaultToysUrl}");
         var link = toyLink;
         var connected = link is { Connected: true };
         ImGui.AlignTextToFramePadding();
@@ -193,14 +193,14 @@ public sealed partial class Plugin {
         ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.95f, 0.25f, 0.25f, 1f));
         if(ImGui.Button("Stop all toys##toysstop", new Vector2(160 * scale, ImGui.GetFrameHeight() * 1.5f))) ToysPanic("the Stop button");
         ImGui.PopStyleColor(3);
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("Every toy stops at once, and toys are turned off.\nAlso: the stop key (Keybinds), /slappy toys stop");
+        if(ImGui.IsItemHovered()) PluginTip.Text("Every toy stops at once, and toys are turned off.\nAlso: the stop key (Keybinds), /slappy toys stop");
         ImGui.SameLine();
         ImGui.BeginDisabled(!connected);
         if(ImGui.Button("Scan##toysscan")) link?.Scan();
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Look for toys again - turn yours on first.");
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Look for toys again - turn yours on first.");
         ImGui.SameLine();
         if(ImGui.Button("Test##toystest")) link?.Pulse(ToyChannel.Test, 1f, 0.5, 0.5);
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Half a second at the max intensity - a stroker strokes once.");
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Half a second at the max intensity - a stroker strokes once.");
         ImGui.EndDisabled();
         // (the toys found: each ticked unless you've unticked it)
         if(link != null && connected) {
@@ -252,24 +252,24 @@ public sealed partial class Plugin {
         ImGui.SetNextItemWidth(220 * scale);
         var most = Math.Clamp(config.ToysMax, 0f, 1f) * 100f;
         if(ImGui.SliderFloat("Max intensity##toysmax", ref most, 0f, 100f, "%.0f%%")) { config.ToysMax = Math.Clamp(most / 100f, 0f, 1f); changed = true; }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("Never stronger than this - everything below is a share of it.");
+        if(ImGui.IsItemHovered()) PluginTip.Text("Never stronger than this - everything below is a share of it.");
         ImGui.Spacing();
         bool Row(string name, string id, ref bool taken, ref bool given, ref float strength, string tip) {
             var rowChanged = false;
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(name);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip(tip);
+            if(ImGui.IsItemHovered()) PluginTip.Text(tip);
             ImGui.SameLine(80 * scale);
             rowChanged |= ImGui.Checkbox($"Taken##toys{id}taken", ref taken);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Done to you.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Done to you.");
             ImGui.SameLine(160 * scale);
             rowChanged |= ImGui.Checkbox($"Given##toys{id}given", ref given);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Done by you to someone.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Done by you to someone.");
             ImGui.SameLine(240 * scale);
             ImGui.SetNextItemWidth(160 * scale);
             var percent = Math.Clamp(strength, 0f, 1f) * 100f;
             if(ImGui.SliderFloat($"##toys{id}strength", ref percent, 0f, 100f, "%.0f%%")) { strength = Math.Clamp(percent / 100f, 0f, 1f); rowChanged = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("How strong (of the max intensity).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("How strong (of the max intensity).");
             return rowChanged;
         }
         changed |= Row("Impacts", "plaps", ref config.ToysPlapsTaken, ref config.ToysPlapsGiven, ref config.ToysPlapsStrength, "A DPS's impacts: a buzz each - harder, stronger.");

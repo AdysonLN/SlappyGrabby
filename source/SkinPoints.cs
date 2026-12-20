@@ -60,6 +60,7 @@ public sealed partial class Plugin {
     }
 
     private sealed class SkinCloud {
+        public readonly DroolSurface Lip = new(), Tongue = new();
         public readonly List<string> BoneNames = new();
         public readonly Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)> Rest = new();   // every skeleton bone
         public readonly List<SkinVertex> Vertices = new();
@@ -75,6 +76,7 @@ public sealed partial class Plugin {
         // space, rest pose) and how far from it its furthest point is - to tell which of the skin is near the mouse
         // without working every point of it out
         public (int Bone, Vector3 Local, float Radius)[]? Patches;
+        public PickState? PickScratch;   // (the mouse's look over this skin: its lists, kept from frame to frame)
         public int[][] PatchPoints = Array.Empty<int[]>();   // (each patch's skin points: into Vertices)
         public int[] LoosePoints = Array.Empty<int>();       // (the points in no patch: always looked at)
         public int[][] BonePatches = Array.Empty<int[]>();   // (per bone: its patches - none: empty)
@@ -85,7 +87,7 @@ public sealed partial class Plugin {
         // the character's own hands: each hand / finger skin point in its bone's own space (rest pose), by side
         public readonly List<HandPoint>[] Hand = { new(), new() };
         public string Note = string.Empty;
-        public bool Done;
+        public volatile bool Done;
         public bool HasTail;                      // (some of it follows the tail's bones - a tail drawn: set as it's read)
         public TailFit? TailFit;                  // (its tail's middle and thickness along its bones - made when first held: TailFit.cs)
         public string Signature = string.Empty;   // race + model files it was read from (changes: read again)
@@ -95,6 +97,7 @@ public sealed partial class Plugin {
         public readonly float[] PalmDepth = { -1, -1 };
         // bone update: each skin bone's rest-to-now transform, cached for the frame
         public int[] FrameStamp = Array.Empty<int>();
+        public int ClimaxPosedFrame = -1;
         public Matrix4x4[] FrameMats = Array.Empty<Matrix4x4>(), RestUndo = Array.Empty<Matrix4x4>();
         public bool[] FrameOk = Array.Empty<bool>();
         public int[]? TorsoBones, TorsoBonesHalf;   // (the bones its torso's points hang off - all / every other one's - each once)
@@ -339,12 +342,16 @@ public sealed partial class Plugin {
                 try {
                     var bytes = ReadModelBytes(file);
                     if(bytes == null) { report.Add($"{shortName}: not found ({file})"); continue; }
-                    mdl = cloud.Masks.TryGetValue(file, out var mask) ? MdlReader.Read(bytes, shown: mask) : MdlReader.Read(bytes);
+                    mdl = cloud.Masks.TryGetValue(file, out var mask) ? MdlReader.Read(bytes, shown: mask, keepTriangles: IsDroolBone) : MdlReader.Read(bytes);
                 } catch(Exception ex) {
                     report.Add($"{shortName}: unreadable ({ex.GetType().Name}: {file})");
                     Log.Warning($"[skin] couldn't read {file}: {ex}");
                     continue;
                 }
+                // Include mouth materials here only. Other pickers still exclude them.
+                foreach(var mesh in mdl.Meshes)
+                    if(!mesh.Hidden && Array.Exists(mesh.Bones, IsDroolBone))
+                        CollectDroolMesh(cloud, mesh, reshape != null ? ReshapeFor : null);
                 int vertices = 0, handCount = 0;
                 // which slot it is: rings, bracelets, earrings... are worn on the body, they aren't its skin;
                 // the hands' skin is in the gloves / hands model (or a body model)
@@ -1290,7 +1297,11 @@ public sealed partial class Plugin {
             // (and of the one under the mouse, only the skin round the bones that are near it: each bone on the screen
             // with how far its skin reaches from it - the rest of the body's points not worked out at all)
             if(cloud.Patches == null) MakePatches(cloud);
-            var state = new PickState(cloud.BoneNames.Count, cloud.Patches!.Length);
+            // (its working lists kept with the skin - one skin per character - and only cleared: not made anew each frame)
+            var state = cloud.PickScratch;
+            if(state == null || state.Known.Length != cloud.BoneNames.Count || state.Near.Length != cloud.Patches!.Length)
+                cloud.PickScratch = state = new PickState(cloud.BoneNames.Count, cloud.Patches!.Length);
+            else { Array.Clear(state.Known); Array.Clear(state.Near); }
             float front;
             using(Time("pick: bones")) front = PickBonesNear(who, cloud, at, turn, scale, mouse, camera, wide + cell * 2, state);
             // (someone else's hands, to hold them: not by their bones' skin - looked at whatever)

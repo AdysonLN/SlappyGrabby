@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // UI thread.
 public sealed partial class Plugin {
     private readonly Dictionary<string, float[]> soundClips = new();
-    private readonly ConcurrentQueue<(string Name, Vector3? At, float Volume, float Offset, bool Fx, bool Voice, float? Far)> soundQueue = new();
+    private readonly ConcurrentQueue<(string Name, Vector3? At, float Volume, float Offset, bool Fx, bool Voice, float? Far, nint Source)> soundQueue = new();
     private IWavePlayer? soundOut;
     private volatile bool soundOutStopped;     // (the device changed or went away: opened again on the next sound)
     private string soundDeviceId = string.Empty;          // (the device our sounds go to now - none: the plain output)
@@ -59,9 +59,9 @@ public sealed partial class Plugin {
     /// <paramref name="offset"/> seconds into it.
     /// <paramref name="voice"/>: as loud as the game's voices are set (the moans) - anything else, its sound effects.
     /// <paramref name="dps"/>: a DPS sound whatever its name says (the licks: kisses' wet ones).</summary>
-    private void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false, bool dps = false, float? far = null) {
+    private void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false, bool dps = false, float? far = null, nint source = 0) {
         if(soundBroken || !(dps ? config.SoundDps : SoundKindOn(name))) return;
-        soundQueue.Enqueue((name, at, volume, offset, fx, voice, far));
+        soundQueue.Enqueue((name, at, volume, offset, fx, voice, far, source));
     }
 
     /// <summary>Its kind turned on (Settings, Sound): by the sound's name - slaps, the leash's chains / clips / plugs,
@@ -95,34 +95,41 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One of several takes, at random (e.g. "chain_soft" -> chain_soft_1 .. _5).</summary>
-    private void PlaySoundOf(string family, int takes, Vector3? at = null, float volume = 1) =>
-        PlaySound($"{family}_{random.Next(1, takes + 1)}", at, volume);
+    private void PlaySoundOf(string family, int takes, Vector3? at = null, float volume = 1, nint source = 0) =>
+        PlaySound($"{family}_{random.Next(1, takes + 1)}", at, volume, source: source);
 
     /// <summary>Every frame (UI): what was asked for, started.</summary>
     private void UpdateSounds() {
         UpdateSoundReverb();
         SoundDeviceWatch();
         UpdateSoundHush();
+        SweepPairAudio();
         while(soundQueue.TryDequeue(out var s)) {
-            try { StartSound(s.Name, s.At, s.Volume, s.Offset, s.Fx, s.Voice, s.Far); }
+            try {
+                if(AllowSound(s.Source, out var channel))
+                    StartSound(s.Name, s.At, s.Volume, s.Offset, s.Fx, s.Voice, s.Far, channel);
+            }
             catch(Exception ex) { soundBroken = true; Log.Error(ex, "Sound playback failed - sounds are off till the plugin's reloaded."); }
         }
         while(demoQueue.TryDequeue(out var d)) {
             if(soundBroken || soundHush.Se) continue;
-            try { StartClip(d.Clip, d.At, d.Volume, 0f, d.Fx, false, d.Far); }
+            try {
+                if(AllowSound(d.Source, out var channel))
+                    StartClip(d.Clip, d.At, d.Volume, 0f, d.Fx, false, d.Far, channel);
+            }
             catch(Exception ex) { soundBroken = true; Log.Error(ex, "Sound playback failed - sounds are off till the plugin's reloaded."); }
         }
     }
 
-    private void StartSound(string name, Vector3? at, float volume, float offset, bool fx, bool voice, float? far = null) {
+    private void StartSound(string name, Vector3? at, float volume, float offset, bool fx, bool voice, float? far, PairChannel? channel) {
         if(voice ? soundHush.Voice : soundHush.Se) return;   // (tabbed out, and the game's quiet there too: not played at all)
         var clip = SoundClip(name);
         if(clip == null) return;
-        StartClip(clip, at, volume, offset, fx, voice, far);
+        StartClip(clip, at, volume, offset, fx, voice, far, channel);
     }
 
     /// <summary>A clip played: <paramref name="far"/> - heard up to this far from the camera (null: as set, Sound).</summary>
-    private void StartClip(float[] clip, Vector3? at, float volume, float offset, bool fx, bool voice, float? far) {
+    private void StartClip(float[] clip, Vector3? at, float volume, float offset, bool fx, bool voice, float? far, PairChannel? channel) {
         EnsureSoundOut();
         var gain = volume * config.SoundVolume * GameSoundVolume(voice);
         var pan = 0f;
@@ -150,8 +157,8 @@ public sealed partial class Plugin {
         if(gain <= 0.001f) return;
         // (the room: duller and more reverb further off - the DPS impacts, or every sound)
         var (smooth, send) = fx || (config.SfxAll && config.RoomEcho) ? SoundRoom(heard) : (1f, 0f);
-        soundMixer!.AddMixerInput(new SoundVoice(clip, (int)(offset * SoundRate), gain, pan, soundHush, voice, smooth));
-        if(send > 0f && soundReverb is { } reverb && reverb.Wet > 0f) reverb.Input.AddMixerInput(new SoundSend(clip, (int)(offset * SoundRate), gain * send, smooth, soundHush, voice));
+        soundMixer!.AddMixerInput(new SoundVoice(clip, (int)(offset * SoundRate), gain, pan, soundHush, voice, smooth, channel));
+        if(send > 0f && soundReverb is { } reverb && reverb.Wet > 0f) reverb.Input.AddMixerInput(new SoundSend(clip, (int)(offset * SoundRate), gain * send, smooth, soundHush, voice, channel));
     }
 
     // ---- tabbed out: as the game's own sound does (System Configuration, Sound: play sounds while window is inactive)
@@ -367,7 +374,9 @@ public sealed partial class Plugin {
         private float low;
         public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(SoundRate, 2);
 
-        public SoundVoice(float[] clip, int start, float gain, float pan, SoundHush hush, bool voice, float smooth = 1f) {
+        private readonly PairChannel? channel;
+        public SoundVoice(float[] clip, int start, float gain, float pan, SoundHush hush, bool voice, float smooth, PairChannel? channel) {
+            this.channel = channel;
             this.clip = clip;
             this.smooth = smooth;
             this.hush = hush;
@@ -380,14 +389,18 @@ public sealed partial class Plugin {
         }
 
         public int Read(float[] buffer, int offset, int count) {
+            if(channel?.Stopped == true) return 0;
             var frames = Math.Min(count / 2, clip.Length - at);
             // (hushed: still running on, silent - back where it would be once it's heard again)
             var on = (voice ? hush.Voice : hush.Se) ? 0f : 1f;
+            var audible = false;
             for(var i = 0; i < frames; i++) {
                 var s = smooth >= 1f ? clip[at + i] : (low += (clip[at + i] - low) * smooth);
+                audible |= s != 0;
                 buffer[offset + i * 2] = s * left * on;
                 buffer[offset + i * 2 + 1] = s * right * on;
             }
+            if(channel != null && audible && on > 0) channel.Heard(frames);
             at += frames;
             return frames * 2;   // (0 once done: the mixer drops it)
         }

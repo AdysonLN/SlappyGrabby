@@ -1178,17 +1178,17 @@ public sealed partial class Plugin {
                 Save();
             }
             if(ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { phoneBarDrag = null; config.PhoneBarAt = null; Save(); }
-            if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) ImGui.SetTooltip("Drag to move the phone's bars. Double-click: back to the bottom middle.");
+            if(ImGui.IsItemHovered() && !ImGui.IsItemActive()) PluginTip.Show("Phone bars", null, ("Move", "Drag"), ("Reset to bottom center", "Double LMB"));
             ImGui.SameLine();
             // the case's colour (put on once you let go of the picker - each colour's a new phone made)
             var colour = phoneCaseDraft ?? config.PhoneCaseColor ?? new Vector3(1f, 0.74545455f, 0.9884299f);
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, swatch / 2);
             if(ImGui.ColorButton("##phonecase", new Vector4(colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(swatch, swatch))) ImGui.OpenPopup("##phonecasepick");
             ImGui.PopStyleVar();
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The case's colour");
-            if(ImGui.BeginPopup("##phonecasepick")) {
+            if(ImGui.IsItemHovered()) PluginTip.Text("The case's colour");
+            if(PluginTip.BeginPopup("##phonecasepick")) {
                 if(ImGui.ColorPicker3("##phonecasecolour", ref colour, ImGuiColorEditFlags.NoSidePreview | ImGuiColorEditFlags.NoSmallPreview)) phoneCaseDraft = colour;
-                ImGui.EndPopup();
+                PluginTip.EndPopup();
             }
             if(phoneCaseDraft is { } draft && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
                 phoneCaseDraft = null;
@@ -1200,7 +1200,7 @@ public sealed partial class Plugin {
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, swatch / 2);
             if(ImGui.Button((config.PhoneRightHand ? "R" : "L") + "##phonehand", new Vector2(swatch, swatch))) { config.PhoneRightHand = !config.PhoneRightHand; Save(); }
             ImGui.PopStyleVar();
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip($"Held in your {(config.PhoneRightHand ? "right" : "left")} hand - click to swap (everything mirrored). In Selfie, a right click anywhere swaps it too.");
+            if(ImGui.IsItemHovered()) PluginTip.Show(null, $"Held in your {(config.PhoneRightHand ? "right" : "left")} hand. Switching mirrors the controls.", ("Switch hands", "LMB"), ("Switch anywhere in Selfie", "RMB"));
             ImGui.SameLine();
             void Mode(string label, int mode) {
                 var on = phoneCam == mode;
@@ -1210,11 +1210,11 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
             }
             Mode("Selfie", 0);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The camera on the phone, looking at you - turn the camera to move the phone round your face." +
+            if(ImGui.IsItemHovered()) PluginTip.Text("The camera on the phone, looking at you - turn the camera to move the phone round your face." +
                 (config.PhoneAimKey != 0 ? $"\nHold {ComboLabel(config.PhoneAimKey)} and turn: the phone stays put, only its view turns (down over your body). Tap it: back on your face." : ""));
             Mode("Back", 1);
             Mode("Me", 2);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("The camera back to normal - see yourself holding the phone.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("The camera back to normal - see yourself holding the phone.");
             if(ImGui.Button("Close", size)) PutPhoneAway();
             // the grid (and the black round the shot) - on / off, remembered
             ImGui.SameLine();
@@ -1223,7 +1223,7 @@ public sealed partial class Plugin {
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 3 * scale);
             if(ImGui.Checkbox("Grid##phonegrid", ref grid)) { config.PhoneGrid = grid; Save(); }
             ImGui.PopStyleVar();
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Selfie / Back: the shot's grid (thirds), black outside it.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Selfie / Back: the shot's grid (thirds), black outside it.");
         }
         ImGui.End();
         ImGui.PopStyleVar(2);
