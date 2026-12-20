@@ -103,6 +103,9 @@ public sealed partial class Plugin {
         public int[]? SurfNear;
         public SurfaceMesh? SurfTried;      // (the surface it last tried to land on: one it couldn't isn't tried again every frame)
         public bool ReachMoveDue;           // (landed on the surface, not yet checked for being a little too near its shoulder: SurfaceReachMove, once a landing)
+        public int ReachMoved;              // (...moved this landing so far - checked again once after each, twice at most - and the spot first asked
+        public int ReachAskTri = -1;        // for, on the surface: never moved further than ReachFromAsked from it)
+        public Vector3 ReachAskBary;
         public string ReachMoveNote = string.Empty;   // (dev, for the game checks - DebugReach: what that check last decided, the frame's own
         public float JudgedScore, JudgedShort, JudgedPast = float.NaN;   // judging of the anchor (score, short term m, Past), the slide judge's last
         public float SlideThere = float.NaN;                 // score and whether it let the slide through)
@@ -3074,8 +3077,10 @@ public sealed partial class Plugin {
                             return (target, face, fingers);
                         }
                         (palmTarget, palmFace, fingerWay) = AimOn(spotMine, outMine, hold.ClickedVertex, false);
-                        // (gliding over: judged on the anchor's own spot, its own facing - the posed palm's still on its way)
-                        if(gliding) {
+                        // (gliding over: judged on the anchor's own spot, its own facing - the posed palm's still on its way. On the
+                        // surface only: the points' landing isn't on the spot a slide was judged on (it drifts), and judged there at
+                        // once a slide up the back flipped out and back that the glide used to carry over)
+                        if(gliding && hold.SurfMesh != null) {
                             var judged = AimOn(ToMine(anchorSpot), SafeNormal(TurnToMine(anchorFacing), -faceWas), hold.ClickedVertex, true);
                             judgeShift = palmTarget - judged.Palm;
                             (judgeFace, judgeFingers) = (judged.Face, judged.Fingers);
