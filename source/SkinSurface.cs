@@ -24,7 +24,8 @@ internal sealed class SurfaceSource {
     public readonly List<Vector3> Rest = new();                 // rest pose (model space), already reshaped to the race
     public readonly List<ushort> Bones = new();                 // Slots a vertex, into SkinCloud.BoneNames
     public readonly List<byte> Weights = new();                 // Slots a vertex, out of 255 (0: the slot's unused)
-    public readonly List<byte> Kind = new(), Area = new();      // (ZoneKind, TouchArea: the enums live in the plugin)
+    public const byte NoKind = 255;                             // (Kind of drawn skin the points leave out: it hides what's behind it, it's never picked)
+    public readonly List<byte> Kind = new(), Area = new();      // (ZoneKind or NoKind, TouchArea: the enums live in the plugin)
     public readonly List<byte> ArmSide = new();                 // the arm it's on: 0 left, 1 right, 255 neither
     public readonly List<bool> OwnSkin = new();
     public readonly List<int> Model = new(), Point = new();     // Point: the kept skin point for it (SkinCloud.Vertices), -1 none
@@ -58,8 +59,10 @@ internal sealed class SurfaceSource {
     /// wound, area-weighted). Two layers nearer than a cell - a cloth and its lining, a hair card's two sides - face
     /// opposite ways, so they stay two; cloth just over the skin is another mesh, so it never merges with the skin. Each
     /// group becomes its member nearest the group's middle, taken whole (its own position, bones and weights: real
-    /// weights, not blended ones). A vertex at the same spot as another mesh's (the body's top and legs meeting at the
-    /// waist) is kept as it is, so the two still weld there; copies at one spot within a mesh (a UV seam) are one.
+    /// weights, not blended ones) - of its members with a kind, if it has any (a group on the rim of the skin the points
+    /// leave out stays pickable, <see cref="NoKind"/>). A vertex at the same spot as another mesh's (the body's top and
+    /// legs meeting at the waist) is kept as it is, so the two still weld there; copies at one spot within a mesh (a UV
+    /// seam) are one.
     /// Triangles with two corners in one group are left out; each set of three groups is made once, the way most of
     /// its triangles go round (repeats are one, opposite ways cancel out); a vertex no triangle uses is left out.
     /// <paramref name="taken"/>: for each vertex of the result, the vertex of this source it is. <paramref name="cellOf"/>:
@@ -123,12 +126,15 @@ internal sealed class SurfaceSource {
             sums[group] += p;
             members[group]++;
         }
-        // each group's member nearest its middle
+        // each group's member nearest its middle - of those with a kind, if any
         var pick = new int[sums.Count];
         var nearest = new float[sums.Count];
         Array.Fill(pick, -1);
+        var kinded = new bool[sums.Count];
+        for(var v = 0; v < n; v++) if(At(Kind, v, (byte)0) != NoKind) kinded[groupOf[v]] = true;
         for(var v = 0; v < n; v++) {
             var g = groupOf[v];
+            if(kinded[g] && At(Kind, v, (byte)0) == NoKind) continue;
             var d = Vector3.DistanceSquared(rest[v], sums[g] / members[g]);
             if(pick[g] < 0 || d < nearest[g]) { pick[g] = v; nearest[g] = d; }
         }

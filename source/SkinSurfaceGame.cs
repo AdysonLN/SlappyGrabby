@@ -42,19 +42,9 @@ public sealed partial class Plugin {
         ["j_kosi"] = "j_sebo_a", ["j_sebo_a"] = "j_sebo_b", ["j_sebo_b"] = "j_sebo_c", ["j_sebo_c"] = "j_kubi", ["j_kubi"] = "j_kao", ["j_kao"] = null,
     };
 
-    // the arm's own skin (upper arm, elbow, forearm, wrist): which arm a vertex is on, by the bone it follows most
-    private static readonly string[] ArmBones = { "j_ude_a_", "j_ude_b_", "n_hhiji_", "n_hte_", "j_te_" };
-
     private long surfaceDropAt;
     private int surfaceBuilds;                           // (being built now - one at a time, but yours and a hold's target)
     private readonly object surfaceTrim = new();
-
-    private static byte ArmSideOf(string bone) {
-        foreach(var arm in ArmBones)
-            if(bone.StartsWith(arm, StringComparison.Ordinal) && bone.Length == arm.Length + 1)
-                return bone[^1] == 'l' ? (byte)0 : bone[^1] == 'r' ? (byte)1 : (byte)255;
-        return 255;
-    }
 
     /// <summary>
     /// Asks for a character's surface (main thread): built in the background if it isn't there, isn't being built and
@@ -193,27 +183,37 @@ public sealed partial class Plugin {
             var weights = new byte[SurfaceSource.Slots];
             var armSide = new Dictionary<int, byte>();
             var hairModels = new HashSet<int>();   // (the hair's meshes, by SkinVertex.Model: decimated coarser)
+            var unposed = 0;                       // (skin the points leave out, with a bone the real skin's points don't use: left out)
             foreach(var (became, triangles, hair) in meshes) {
                 var index = new int[became.Length];
                 for(var i = 0; i < became.Length; i++) {
                     index[i] = -1;
                     if(became[i] is not { } v) continue;
                     if(hair) hairModels.Add(v.Model);
-                    // (its bones by name in the real skin's list: one not there is left out, the rest share its weight)
+                    // (its bones by name in the real skin's list: one not there is left out, the rest share its weight - but
+                    // skin only the surface has is left out whole then: posed by the rest of its bones it would stand where
+                    // no skin is, a finger held straight by the hand's bone)
                     int slots = 0, main = -1;
                     float total = 0, most = 0;
+                    var lost = false;
                     for(var k = 0; k < v.Bones.Length && k < v.Weights.Length && slots < SurfaceSource.Slots; k++) {
-                        if((uint)v.Bones[k] >= (uint)shadow.BoneNames.Count || !(v.Weights[k] > 0) || !slotOf.TryGetValue(shadow.BoneNames[v.Bones[k]], out var slot)) continue;
+                        if(!(v.Weights[k] > 0)) continue;
+                        if((uint)v.Bones[k] >= (uint)shadow.BoneNames.Count || !slotOf.TryGetValue(shadow.BoneNames[v.Bones[k]], out var slot)) { lost = true; continue; }
                         bones[slots] = (ushort)slot;
                         shares[slots] = v.Weights[k];
                         total += v.Weights[k];
                         if(v.Weights[k] > most) { most = v.Weights[k]; main = slot; }
                         slots++;
                     }
+                    if(v.SurfaceOnly && lost) { unposed++; continue; }
                     if(slots == 0) continue;
                     for(var k = 0; k < slots; k++) weights[k] = (byte)Math.Clamp(MathF.Round(shares[k] / total * 255), 0, 255);
-                    if(!armSide.TryGetValue(main, out var side)) armSide[main] = side = ArmSideOf(cloud.BoneNames[main]);
-                    index[i] = source.AddVertex(v.Rest, bones.AsSpan(0, slots), weights.AsSpan(0, slots), (byte)v.Kind, (byte)v.Area, side, v.OwnSkin, v.Model, -1);
+                    // (the arm or hand it's on, as the rest of the plugin tells it: the shoulder cap and the hands are in now)
+                    if(!armSide.TryGetValue(main, out var side)) armSide[main] = side = ArmOrHandSide(cloud.BoneNames[main]) is var limb and >= 0 ? (byte)limb : (byte)255;
+                    // (skin the points leave out: no kind, no touch zone - it hides what's behind it, it's never the pick)
+                    index[i] = v.SurfaceOnly
+                        ? source.AddVertex(v.Rest, bones.AsSpan(0, slots), weights.AsSpan(0, slots), SurfaceSource.NoKind, 0, side, v.OwnSkin, v.Model, -1)
+                        : source.AddVertex(v.Rest, bones.AsSpan(0, slots), weights.AsSpan(0, slots), (byte)v.Kind, (byte)v.Area, side, v.OwnSkin, v.Model, -1);
                     vertices.Add(v);
                 }
                 if(triangles == null) continue;
@@ -225,7 +225,8 @@ public sealed partial class Plugin {
                 }
             }
             var small = source.Decimate(SurfaceCell, out var taken, model => hairModels.Contains(model) ? SurfaceHairCell : SurfaceCell);
-            for(var i = 0; i < small.Rest.Count; i++) small.Point[i] = KeptNear(cloud, small.Rest[i], (ZoneKind)small.Kind[i], (TouchArea)small.Area[i]);
+            for(var i = 0; i < small.Rest.Count; i++)
+                small.Point[i] = small.Kind[i] == SurfaceSource.NoKind ? -1 : KeptNear(cloud, small.Rest[i], (ZoneKind)small.Kind[i], (TouchArea)small.Area[i]);
             (Vector3 At, Quaternion Turn)? RestOf(int bone) =>
                 bone < cloud.BoneNames.Count && cloud.Rest.TryGetValue(cloud.BoneNames[bone], out var rest) ? (rest.At, rest.Turn) : null;
             var mesh = SurfaceMesh.Build(small, RestOf);
@@ -298,12 +299,14 @@ public sealed partial class Plugin {
             int turned = 0, sheets = 0;
             for(var p = 0; p < pieces; p++) { if(mesh.Sign[p] < 0) turned++; if(mesh.Sheet[p]) sheets++; }
             // (how much of each stands for the other: of the same kind and zone only)
-            int withPoint = 0, onIt = 0;
+            int withPoint = 0, onIt = 0, noKind = 0;
             foreach(var point in mesh.Point) if(point >= 0) withPoint++;
             foreach(var s in surf) if(s >= 0) onIt++;
+            foreach(var k in mesh.Kind) if(k == SurfaceSource.NoKind) noKind++;
             var bytes = mesh.Bytes;
             var summary = $"surface: {mesh.Rest.Length} vertices, {mesh.TriCount} triangles (decimated at {SurfaceCell * 1000:0} mm, the hair at {SurfaceHairCell * 1000:0} mm, from {source.Rest.Count} vertices, " +
-                          $"{source.Tri.Count / 3} triangles; {mesh.Dropped} dropped), {withPoint} of {mesh.Rest.Length} with a point, {onIt} of {surf.Length} points on it, " +
+                          $"{source.Tri.Count / 3} triangles; {mesh.Dropped} dropped), {withPoint} of {mesh.Rest.Length} with a point, " +
+                          $"{noKind} with no kind (skin the points leave out; {unposed} more left out - a bone the points don't use), {onIt} of {surf.Length} points on it, " +
                           $"{pieces} pieces ({turned} turned over, {sheets} sheets), {capsules.Length} capsules, " +
                           $"{bytes / 1048576.0:0.00} MB ({bytes} bytes, {bytes / Math.Max(mesh.Rest.Length, 1)} a vertex), the shadow read took " +
                           $"{clock.Elapsed.TotalMilliseconds:0} ms in all (the surface {clock.Elapsed.TotalMilliseconds - readMs:0} ms of it)";
@@ -343,6 +346,10 @@ public sealed partial class Plugin {
     // beside it - the points tried, and the patches, vertices and triangles worked out for them
     private int pickCoverPatches, pickCoverVertices, pickCoverTriangles;
     private int pickBesideTried, pickBesidePatches, pickBesideVertices, pickBesideTriangles;
+    private int pickInsideSeen;                 // (under the cursor the inside of a closed piece: seen through an opening - not a result)
+    private nint pickNearWho;                   // (and the hit under the cursor nearest the camera: whose, its triangle (-1 none), how far)
+    private int pickNearTri;
+    private float pickNearDepth;
 
     /// <summary>A pick's working arrays over one surface - the UI side's own (the bone update keeps its own): made for that
     /// surface, made again when the skin's surface is another one. Each bone, patch and vertex is worked out at most once a
@@ -536,14 +543,17 @@ public sealed partial class Plugin {
     /// <summary>
     /// MeshPick on the bodies' surfaces (every body in pickBodies has one, nearest first). Under the cursor: only the patches
     /// covering it are worked out, and of their triangles the one nearest the camera is what's there - nothing behind it can
-    /// be picked through it. Someone's hand right under the cursor and nearer still wins (as the points' pick has it). The
-    /// hit's kept point is the result, if it can be picked; if not, or there's no hit (beside the body): SurfacePickBeside.
+    /// be picked through it. Someone's hand right under the cursor wins unless a surface covers it by more than
+    /// PickHiddenBehind (the hand's own skin is in the surface too). The hit's kept point is the result, if it can be
+    /// picked and the camera sees its outside (a closed piece's inside is seen only through an opening: the neck, a hem);
+    /// if not, or there's no hit (beside the body): SurfacePickBeside.
     /// </summary>
     private bool SurfacePickAll(Vector2 mouse, Vector3 camera, float wide, nint pickSelf, out nint actor, out ZoneKind kind, out int side, out int vertex,
         out SurfaceHit hit) {
         actor = 0; kind = default; side = -1; vertex = -1; hit = default;
         pickCoverPatches = pickCoverVertices = pickCoverTriangles = 0;
         pickBesideTried = pickBesidePatches = pickBesideVertices = pickBesideTriangles = 0;
+        pickInsideSeen = 0;
         pickSurfaces.Clear();
         SurfacePick? best = null;
         var bestTri = -1;
@@ -574,27 +584,37 @@ public sealed partial class Plugin {
             // someone else's hands: picked too - grabbed at the wrist (holding hands is the hold hands key's only)
             if(pickSelf != 0 && who != pickSelf) PickHands(who, cloud, at, turn, scale, mouse, camera, wide, ref handsDepth);
         }
-        // someone's hand right under the cursor, in front of the skin there
+        pickNearWho = best?.Who ?? 0;
+        pickNearTri = bestTri;
+        pickNearDepth = bestDepth;
+        // someone's hand right under the cursor, not hidden behind the skin there (its own skin is a few mm either side of
+        // the hand's spot: only a surface in front by more than that hides it)
         var under = PickUnderCursor * UiScale;
         var hand = -1;
-        var handDepth = bestDepth;
+        var handDepth = float.MaxValue;
         for(var c = 0; c < pickCandidates.Count; c++)
-            if(pickCandidates[c].Distance < under && pickCandidates[c].Depth < handDepth) { handDepth = pickCandidates[c].Depth; hand = c; }
+            if(pickCandidates[c].Distance < under && pickCandidates[c].Depth < bestDepth + PickHiddenBehind && pickCandidates[c].Depth < handDepth) {
+                handDepth = pickCandidates[c].Depth;
+                hand = c;
+            }
         if(hand >= 0) {
             actor = pickCandidates[hand].Who;
             kind = ZoneKind.Hand;
             side = pickCandidates[hand].HandSide;
             return true;
         }
-        // the skin under the cursor: its kept point, if it can be picked there
-        if(best != null && SurfaceCorner(best, bestTri, bestBary) is var corner and >= 0 &&
+        // the skin under the cursor: its kept point, if it can be picked there - and not the inside of a closed piece (seen
+        // through an opening: the neck, the mouth, a hem - the near skin is beside it)
+        var hitSide = best != null ? SurfaceSide(best, bestTri, camera) : 0;
+        if(best != null && hitSide < 0 && !best.Mesh.Sheet[best.Mesh.PieceOf(bestTri)]) pickInsideSeen++;
+        else if(best != null && SurfaceCorner(best, bestTri, bestBary) is var corner and >= 0 &&
            PickTakes((ZoneKind)best.Mesh.Kind[corner], (TouchArea)best.Mesh.Area[corner])) {
             var point = best.Cloud.Vertices[best.Mesh.Point[corner]];
             actor = best.Who;
             kind = point.Kind;
             vertex = point.Index;
             side = SideOfPart(point.PartBone);
-            hit = new SurfaceHit(best.Mesh, bestTri, bestBary, SurfaceSide(best, bestTri, camera));
+            hit = new SurfaceHit(best.Mesh, bestTri, bestBary, hitSide);
             return true;
         }
         return SurfacePickBeside(mouse, camera, wide, out actor, out kind, out side, out vertex);
@@ -665,9 +685,17 @@ public sealed partial class Plugin {
     /// yet: the points' ran - asked again a moment later, it's being built). <paramref name="vertexWorld"/>: the picked
     /// skin point where it is now; <paramref name="hitWorld"/>: the spot on the hit triangle (NaN: none).
     /// </summary>
+    internal bool DebugPickAt(Vector2 screen, bool surface, out nint actor, out int vertex, out Vector3 vertexWorld, out bool onSurface,
+        out Vector3 hitWorld, IEnumerable<nint>? actors = null) =>
+        DebugPickAt(screen, surface, out actor, out vertex, out vertexWorld, out onSurface, out hitWorld, out _, out _, out _, out _, actors);
+
+    /// <summary>The same, and what the surface's pick found right under the cursor whatever it picked in the end (for
+    /// DebugPickBrute to be compared with): whose surface, the triangle nearest the camera (-1 none - or not the surface's
+    /// pick) and how far (m), and whether it was the inside of a closed piece (then not the result: beside it was).</summary>
     internal unsafe bool DebugPickAt(Vector2 screen, bool surface, out nint actor, out int vertex, out Vector3 vertexWorld, out bool onSurface,
-        out Vector3 hitWorld, IEnumerable<nint>? actors = null) {
+        out Vector3 hitWorld, out nint nearActor, out int nearTri, out float nearDepth, out bool insideSeen, IEnumerable<nint>? actors = null) {
         actor = 0; vertex = -1; vertexWorld = hitWorld = new Vector3(float.NaN); onSurface = false;
+        nearActor = 0; nearTri = -1; nearDepth = float.MaxValue; insideSeen = false;
         if(!CameraPosition(out var camera)) return false;
         bool picked;
         SurfaceHit hit;
@@ -675,6 +703,7 @@ public sealed partial class Plugin {
         try { picked = MeshPick(screen, camera, actors ?? pickActors, out actor, out _, out _, out vertex, out hit); }
         finally { pickSurfaceForce = null; }
         onSurface = pickRanOnSurface;
+        if(onSurface) { nearActor = pickNearWho; nearTri = pickNearTri; nearDepth = pickNearDepth; insideSeen = pickInsideSeen > 0; }
         if(!picked || vertex < 0 || !skins.TryGetValue(actor, out var cloud) || vertex >= cloud.Vertices.Count) return picked;
         var pose = Pose(actor, out _);
         if(pose != null && Root(actor, out var at, out var turn, out var scale) && SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[vertex], out var model, out _))
@@ -683,6 +712,42 @@ public sealed partial class Plugin {
             var corners = hit.Mesh.Tri;
             hitWorld = pick.World[corners[hit.Tri * 3]] * hit.Bary.X + pick.World[corners[hit.Tri * 3 + 1]] * hit.Bary.Y + pick.World[corners[hit.Tri * 3 + 2]] * hit.Bary.Z;
         }
+        return true;
+    }
+
+    /// <summary>
+    /// Dev only (the game checks): the triangle under a spot on the screen nearest the camera, of ALL of one character's
+    /// surface - every vertex worked out and put on the screen, not only the patches covering the spot - with the same
+    /// transparency as the pick (a pick at the spot on that character first, for the bones and the scratch). Its triangle
+    /// and how far (m), the side the camera sees (+1 outside, -1 inside), whether its piece is a sheet, and the kind byte
+    /// of its corner weighted most (SurfaceSource.NoKind: skin the points leave out). False: no hit, or no surface there.
+    /// </summary>
+    internal bool DebugPickBrute(Vector2 screen, nint actor, out int tri, out float depth, out int side, out bool sheet, out int kind) {
+        tri = -1; depth = float.MaxValue; side = 0; sheet = false; kind = -1;
+        if(!CameraPosition(out var camera)) return false;
+        pickSurfaceForce = true;
+        try { MeshPick(screen, camera, new[] { actor }, out _, out _, out _, out _, out _); }
+        finally { pickSurfaceForce = null; }
+        if(!pickRanOnSurface) return false;
+        var pick = pickSurfaces.Find(p => p.Who == actor);
+        if(pick == null) return false;
+        var mesh = pick.Mesh;
+        // (in the same round as that pick: what it worked out already stays, the rest is worked out now)
+        for(var v = 0; v < mesh.Rest.Length; v++) SurfaceSkinVertex(pick, v);
+        for(var i = 0; i < pick.FreshCount; i++) {
+            var v = pick.Fresh[i];
+            var world = pick.World[v];
+            pick.Ok[v] = GameGui.WorldToScreen(world, out var onScreen, out _) && float.IsFinite(onScreen.X + onScreen.Y);
+            pick.Screen[v] = onScreen;
+            pick.Depth[v] = Vector3.Distance(camera, world);
+        }
+        pick.FreshCount = 0;
+        var all = new int[mesh.TriCount];
+        for(var t = 0; t < all.Length; t++) all[t] = t;
+        if(!mesh.HitAt(screen, all, pick.Screen, pick.Depth, pick.Ok, pick.Opaque, out tri, out var bary, out depth)) return false;
+        side = SurfaceSide(pick, tri, camera);
+        sheet = mesh.Sheet[mesh.PieceOf(tri)];
+        kind = mesh.Kind[mesh.NearestCorner(tri, bary)];
         return true;
     }
 }

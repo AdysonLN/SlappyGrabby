@@ -31,6 +31,8 @@ public sealed partial class Plugin {
         public int MainBone = -1;                // the patch of skin it's in (into SkinCloud.Patches) - set with them
         public bool OwnSkin;                     // the body's or face's own skin (its skin material) - not something worn over it
         public int Model;                        // which piece it's from - one mesh of one model file (worn: the same piece again, or not)
+        public bool SurfaceOnly;                 // (the surface's read only: skin the points leave out - the shoulder cap, elbow, hands -
+                                                 // only Rest, RestNormal, Bones, Weights, OwnSkin, Model set; never a point)
     }
 
     /// <summary>The zones a hand just rests on (the skin's other parts can't be grabbed at all).</summary>
@@ -356,6 +358,37 @@ public sealed partial class Plugin {
                     }
                     return reshapeCache[bone] = m;
                 }
+                // every bone a vertex is weighted to that the skeleton has (the game blends them all), their weights to one,
+                // and where it is and faces at rest - made for another race: reshaped onto this skeleton first, per bone by its
+                // weights (as the game does). A kept point's, and a vertex only the surface takes; null: none of its bones
+                SkinVertex? Shaped(Vector3 p, Vector3 normal, byte[] slots, float[] weights, int n, string[] meshBones) {
+                    var used = new List<int>();
+                    var ws = new List<float>();
+                    for(var k = 0; k < n; k++) {
+                        if(weights[k] <= 0 || slots[k] >= meshBones.Length) continue;
+                        var bone = meshBones[slots[k]];
+                        if(!cloud.Rest.ContainsKey(bone)) continue;
+                        used.Add(Slot(bone));
+                        ws.Add(weights[k]);
+                    }
+                    if(used.Count == 0) return null;
+                    var total = 0f;
+                    foreach(var w in ws) total += w;
+                    for(var k = 0; k < ws.Count; k++) ws[k] /= total;
+                    var pos = p;
+                    var facing = normal;
+                    if(reshape != null) {
+                        pos = Vector3.Zero;
+                        facing = Vector3.Zero;
+                        for(var k = 0; k < used.Count; k++) {
+                            var m = ReshapeFor(cloud.BoneNames[used[k]]);
+                            pos += m.Apply(p) * ws[k];
+                            facing += (m.Apply(normal) - m.Apply(Vector3.Zero)) * ws[k];
+                        }
+                        facing = facing.LengthSquared() > 1e-8f ? Vector3.Normalize(facing) : Vector3.Zero;
+                    }
+                    return new SkinVertex { Rest = pos, RestNormal = facing, Bones = used.ToArray(), Weights = ws.ToArray() };
+                }
                 MdlReader mdl;
                 try {
                     var bytes = ReadModelBytes(file);
@@ -396,6 +429,13 @@ public sealed partial class Plugin {
                     var model = StringComparer.OrdinalIgnoreCase.GetHashCode(group);   // (the piece itself: one mesh of one model - a jacket and the top under it can be one file)
                     var became = forSurface ? new SkinVertex?[mesh.Vertices.Count] : null;
                     if(became != null && !hiddenBody) surfaceMeshes.Add((became, mesh.Triangles, hairMesh));   // (the body never drawn: no surface to land on)
+                    // (for the surface: a drawn vertex the points leave out is still skin there - without it the shoulders and
+                    // the wrists were holes the mouse saw through the body, measured 2026-12-20)
+                    SkinVertex? SurfaceOnly(Vector3 p, Vector3 normal, byte[] slots, float[] weights, int n) {
+                        var only = Shaped(p, normal, slots, weights, n, mesh.Bones);
+                        if(only != null) { only.SurfaceOnly = true; only.OwnSkin = ownSkin; only.Model = model; }
+                        return only;
+                    }
                     var vertexNo = -1;
                     foreach(var (p, normal, slots, weights) in mesh.Vertices) {
                         vertices++;
@@ -406,6 +446,8 @@ public sealed partial class Plugin {
                         for(var k = 0; k < n; k++) if(slots[k] < mesh.Bones.Length && (top < 0 || weights[k] > weights[top])) top = k;
                         if(handModel && top >= 0 && weights[top] >= 0.5f && handBones.TryGetValue(mesh.Bones[slots[top]], out var handSide) &&
                             cloud.Rest.ContainsKey(mesh.Bones[slots[top]])) {
+                            // (the surface has the hand's skin as it's drawn, nails too - it closes the wrist)
+                            if(became != null) became[vertexNo] = SurfaceOnly(p, normal, slots, weights, n);
                             // (nails aren't the finger: a long nail would stop the finger short of the skin)
                             if(nails) continue;
                             var hp = HandPointOf(cloud, mesh.Bones, slots, weights, n, mesh.Bones[slots[top]], p, reshape != null ? ReshapeFor : null);
@@ -453,40 +495,19 @@ public sealed partial class Plugin {
                             if(sum > 0 && torsoWeight / sum >= 0.5f) { kind = ZoneKind.Body; best = 1; }
                             else if(sum > 0 && touchWeight / sum >= 0.5f) { kind = ZoneKind.Skin; best = 1; partBone = touchBone; }
                         }
-                        if(kind == null || best < 0.05f || sum <= 0) continue;
-                        // keep every bone it's weighted to (the game blends them all)
-                        var used = new List<int>();
-                        var ws = new List<float>();
-                        for(var k = 0; k < n; k++) {
-                            if(weights[k] <= 0 || slots[k] >= mesh.Bones.Length) continue;
-                            var bone = mesh.Bones[slots[k]];
-                            if(!cloud.Rest.ContainsKey(bone)) continue;
-                            used.Add(Slot(bone));
-                            ws.Add(weights[k]);
+                        if(kind == null || best < 0.05f || sum <= 0) {
+                            // (not a point - mostly a twist / helper bone's, n_hkata, n_hhiji, n_hte - but drawn: the surface's)
+                            if(became != null) became[vertexNo] = SurfaceOnly(p, normal, slots, weights, n);
+                            continue;
                         }
-                        if(used.Count == 0) continue;
-                        var total = 0f;
-                        foreach(var w in ws) total += w;
-                        for(var k = 0; k < ws.Count; k++) ws[k] /= total;
-                        // made for another race: reshaped onto this skeleton first, per bone by its weights (as the game does)
-                        var pos = p;
-                        var facing = normal;
-                        if(reshape != null) {
-                            pos = Vector3.Zero;
-                            facing = Vector3.Zero;
-                            for(var k = 0; k < used.Count; k++) {
-                                var m = ReshapeFor(cloud.BoneNames[used[k]]);
-                                pos += m.Apply(p) * ws[k];
-                                facing += (m.Apply(normal) - m.Apply(Vector3.Zero)) * ws[k];
-                            }
-                            facing = facing.LengthSquared() > 1e-8f ? Vector3.Normalize(facing) : Vector3.Zero;
-                        }
+                        if(Shaped(p, normal, slots, weights, n, mesh.Bones) is not { } skinVertex) continue;
+                        var facing = skinVertex.RestNormal;
                         if(!found.TryGetValue(kind.Value, out var byFile)) found[kind.Value] = byFile = new();
                         if(!byFile.TryGetValue(group, out var list)) byFile[group] = list = new();
                         // (skin to rest a hand on: which touch zone it's in - by the bone it follows most)
                         var area = kind is ZoneKind.Body or ZoneKind.Skin && top >= 0
                             ? AreaOf(mesh.Bones[slots[top]], facing.LengthSquared() > 1e-8f ? facing : normal, hairMesh) : TouchArea.None;
-                        var skinVertex = new SkinVertex { Rest = pos, RestNormal = facing, Bones = used.ToArray(), Weights = ws.ToArray(), Kind = kind.Value, PartBone = partBone, Area = area, OwnSkin = ownSkin, Model = model };
+                        skinVertex.Kind = kind.Value; skinVertex.PartBone = partBone; skinVertex.Area = area; skinVertex.OwnSkin = ownSkin; skinVertex.Model = model;
                         list.Add(skinVertex);
                         if(became != null) became[vertexNo] = skinVertex;
                         counts[kind.Value] = counts.GetValueOrDefault(kind.Value) + 1;

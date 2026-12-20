@@ -36,6 +36,7 @@ internal static class Program {
         Floods();
         Capsules();
         Decimation();
+        NoKindBand();
         Cost();
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
@@ -610,6 +611,103 @@ internal static class Program {
             $"decimating a mesh coarser than a cell: unchanged ({coarse.Source.Rest.Count} -> {same.Rest.Count} vertices, {coarse.Source.Tri.Count / 3} -> {same.Tri.Count / 3} triangles)");
         var withCopies = TorsoAndArmSource().Decimate(Cell);
         Console.WriteLine($"     torso and arm as exported (seam and pole copies): {TorsoAndArmSource().Rest.Count} -> {withCopies.Rest.Count} vertices");
+    }
+
+    // ---- skin the points leave out (no kind: the shoulder cap, the elbow, the hands)
+
+    private const float BandLow = 0.04f, BandHigh = 0.10f;   // (a band round the torso with no kind, as the shoulders are)
+
+    /// <summary>A torso fine enough to be decimated (about 3 mm between its vertices) with a band of no kind round it; or,
+    /// without <paramref name="band"/>, with the band's triangles left out - as the surface was built before skin with no
+    /// kind went into it (a triangle with a corner that wasn't a point: none).</summary>
+    private static SurfaceSource BandedTorso(bool band) {
+        var maker = new Maker();
+        maker.Revolve(CapsuleRings(TorsoLow, TorsoHigh, TorsoR, 40, 160), Vector3.Zero, 256, 0, 0);
+        var source = maker.Source;
+        bool InBand(int v) => source.Rest[v].Y > BandLow && source.Rest[v].Y < BandHigh;
+        if(band) {
+            for(var v = 0; v < source.Rest.Count; v++) if(InBand(v)) source.Kind[v] = SurfaceSource.NoKind;
+            return source;
+        }
+        var kept = new List<int>();
+        for(var t = 0; t + 2 < source.Tri.Count; t += 3)
+            if(!InBand(source.Tri[t]) && !InBand(source.Tri[t + 1]) && !InBand(source.Tri[t + 2])) kept.AddRange(new[] { source.Tri[t], source.Tri[t + 1], source.Tri[t + 2] });
+        source.Tri.Clear();
+        source.Tri.AddRange(kept);
+        return source;
+    }
+
+    /// <summary>Of a grid of spots (8 px apart) over a mesh seen from a camera: how many are on it, and how many of those
+    /// show the inside of a piece that isn't a sheet - what the pick sees through a hole. (A triangle seen within about 12°
+    /// of edge on is neither side: the grid's first column lies right on a straight view's outline, where the near and
+    /// far triangles meet - measured: about 50 a view either way, the torso closed or not.)</summary>
+    private static (int Spots, int Inside) InsideSeen(SurfaceMesh mesh, Camera camera) {
+        var all = AllTris(mesh);
+        var screen = new Vector2[mesh.Rest.Length];
+        var depth = new float[mesh.Rest.Length];
+        var ok = new bool[mesh.Rest.Length];
+        ProjectAll(mesh, camera, screen, depth, ok);
+        Vector2 low = new(float.MaxValue), high = new(float.MinValue);
+        for(var v = 0; v < screen.Length; v++) if(ok[v] && mesh.FirstTri[v] >= 0) { low = Vector2.Min(low, screen[v]); high = Vector2.Max(high, screen[v]); }
+        int spots = 0, inside = 0;
+        for(var y = low.Y; y <= high.Y; y += 8)
+            for(var x = low.X; x <= high.X; x += 8) {
+                if(!mesh.HitAt(new Vector2(x, y), all, screen, depth, ok, null, out var tri, out _, out _)) continue;
+                spots++;
+                if(Vector3.Dot(mesh.FaceNormal(tri), Vector3.Normalize(camera.At - Middle(mesh, tri))) < -0.2f && !mesh.Sheet[mesh.PieceOf(tri)]) inside++;
+            }
+        return (spots, inside);
+    }
+
+    private static void NoKindBand() {
+        SurfaceMesh BuildOf(SurfaceSource source) => SurfaceMesh.Build(source.Decimate(Cell), b => b < BoneRest.Length ? BoneRest[b] : null);
+        var mesh = BuildOf(BandedTorso(true));
+        int noKind = 0, misplaced = 0;
+        for(var v = 0; v < mesh.Rest.Length; v++) {
+            var y = mesh.Rest[v].Y;
+            var none = mesh.Kind[v] == SurfaceSource.NoKind;
+            if(none) noKind++;
+            // (a cell's group on the band's rim can take either: only well inside or outside it is judged)
+            if(none ? y < BandLow - Cell || y > BandHigh + Cell : y > BandLow + Cell && y < BandHigh - Cell) misplaced++;
+        }
+        var edges = new Dictionary<(int, int), int>();
+        for(var t = 0; t < mesh.TriCount; t++)
+            for(var k = 0; k < 3; k++) {
+                var edge = (mesh.Weld[mesh.Tri[t * 3 + k]], mesh.Weld[mesh.Tri[t * 3 + (k + 1) % 3]]);
+                edges[edge] = edges.GetValueOrDefault(edge) + 1;
+            }
+        var open = edges.Count(e => edges.GetValueOrDefault((e.Key.Item2, e.Key.Item1)) != e.Value);
+        Check(mesh.PieceCount == 1 && mesh.Sign[0] == 1 && !mesh.Sheet[0] && open == 0 && noKind > 100 && misplaced == 0,
+            $"torso with a band of no kind, decimated: one closed piece, wound out ({mesh.PieceCount} pieces, sign {mesh.Sign[0]}, {open} open edges; " +
+            $"{noKind} of {mesh.Rest.Length} vertices with no kind, {misplaced} off the band)");
+        // (from six sides: straight on, and from above and below, where a hole round the body is seen into)
+        var froms = new[] {
+            new Vector3(0, 0.07f, 1.6f), new Vector3(0, 0.07f, -1.6f), new Vector3(-1.6f, 0.07f, 0.1f), new Vector3(1.6f, 0.07f, -0.1f),
+            new Vector3(0.9f, 1.3f, 0.8f), new Vector3(-0.8f, -1.2f, 0.9f),
+        };
+        var at = new Vector3(0, 0.07f, 0);
+        var seen = froms.Select(from => InsideSeen(mesh, Camera.Looking(from, at))).ToArray();
+        Check(seen.All(s => s.Spots > 500 && s.Inside == 0),
+            $"torso with a band of no kind, HitAt from six sides: never a triangle's inside (spots / inside: {string.Join(", ", seen.Select(s => $"{s.Spots} / {s.Inside}"))})");
+        var holed = BuildOf(BandedTorso(false));
+        var through = froms.Select(from => InsideSeen(holed, Camera.Looking(from, at))).ToArray();
+        Check(holed.PieceCount == 2 && through.Any(s => s.Inside > 0),
+            $"the same torso with the band left out (as before): seen into through the hole ({holed.PieceCount} pieces; spots / inside: {string.Join(", ", through.Select(s => $"{s.Spots} / {s.Inside}"))})");
+
+        // a sheet whose cells mix no kind and a kind (a few of each 6 x 6 with one): every cell comes out with the kind
+        var mixed = new SurfaceSource();
+        Sheet(mixed, 0.06f, 0, true, 0);
+        for(var v = 0; v < mixed.Rest.Count; v++) if((v / 61 + v % 61) % 7 != 0) mixed.Kind[v] = SurfaceSource.NoKind;
+        var decimated = mixed.Decimate(Cell);
+        int withKind = 0, without = 0, inner = 0;
+        for(var v = 0; v < decimated.Rest.Count; v++) {
+            if(decimated.Kind[v] != SurfaceSource.NoKind) { withKind++; continue; }
+            without++;
+            // (only the far edge's cells, a row of 6 or a single vertex, can have no member with a kind)
+            if(decimated.Rest[v].X < 0.0595f && decimated.Rest[v].Y < 0.0595f) inner++;
+        }
+        Check(withKind >= 81 && inner == 0,
+            $"decimated, cells mixing no kind and a kind: the kind ({withKind} vertices with it, {without} without - {inner} of those not on the far edge)");
     }
 
     private static void Cost() {
