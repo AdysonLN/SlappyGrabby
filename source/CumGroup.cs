@@ -41,9 +41,12 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } self || SelfLalafell || !config.Enabled || !Root(self.Address, out var mine, out _, out _)) { if(cumGroupActors.Length > 0) cumGroupActors = Array.Empty<nint>(); return; }
         List<nint>? now = null;
         var me = MyIdent();
-        foreach(var (ident, remote) in remotes) {
+        foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || !ObjectAlive(remote.Owner)) continue;
-            if(!cumGroup.Contains(ident) && !(me.Length > 0 && remote.CumGroup is { } theirs && Array.IndexOf(theirs, me) >= 0)) continue;
+            // (yours are kept by who they are - the remotes by their sync id: looked up by theirs, it never matched, and only
+            // the ones who'd added you were in it)
+            var added = cumGroup.Count > 0 && cumGroup.Contains(IdentOf(remote.Owner));
+            if(!added && !(me.Length > 0 && remote.CumGroup is { } theirs && Array.IndexOf(theirs, me) >= 0)) continue;
             if(DrawnLalafell(remote.Owner) || !Root(remote.Owner, out var at, out _, out _) || Vector3.Distance(mine, at) > CumGroupWithin) continue;
             (now ??= new()).Add(remote.Owner);
         }
