@@ -125,6 +125,8 @@ internal static class Program {
     /// from her points by height between her bones (no mesh in the rig), the arms' points left out. The arms' own capsules
     /// aren't in it: the reaching arm's are skipped, and the other one is wherever the animation has it.
     /// </summary>
+    private static readonly List<string> BodyNames = new();   // (BodySet's capsules, by what they're round)
+
     private static (Vector3 A, Vector3 B, float R)[] BodySet() {
         float Y(string bone) => ByName[bone].At.Y;
         var arms = new List<(Vector3, Vector3)>();
@@ -135,26 +137,28 @@ internal static class Program {
         }
         var body = Skins.Where(k => k.Kind is not ("Ears" or "Tail" or "Hair") && arms.All(a => ArmReaching.SegmentDistance(k.At, a.Item1, a.Item2) > 0.07f)).Select(k => k.At).ToList();
         var set = new List<(Vector3, Vector3, float)>();
+        BodyNames.Clear();
         var hips = Y("j_asi_a_l");
         var top = body.Max(p => p.Y);
-        void Band(float low, float high, int split, Func<Vector3, bool>? take = null) {
+        void Band(string name, float low, float high, int split, Func<Vector3, bool>? take = null) {
             var points = body.Where(p => p.Y >= low && p.Y < high && (take == null || take(p))).ToList();
-            if(split == 0) { set.Add(Fit(points, 0)); return; }
+            void Add((Vector3, Vector3, float) c, string what) { set.Add(c); BodyNames.Add(what); }
+            if(split == 0) { Add(Fit(points, 0), name); return; }
             var left = Fit(points.Where(p => p.X < 0).ToList(), -1);
             var right = Fit(points.Where(p => p.X >= 0).ToList(), 1);
-            if(right.A.X - left.A.X < 0.03f) { set.Add(Fit(points, 0)); return; }
-            set.Add(left);
-            set.Add(right);
-            if(split == 2) set.Add(Fit(points.Where(p => p.X > left.A.X && p.X < right.A.X).ToList(), 0, frontAndBack: true));
+            if(right.A.X - left.A.X < 0.03f) { Add(Fit(points, 0), name); return; }
+            Add(left, name + " right");
+            Add(right, name + " left");
+            if(split == 2) Add(Fit(points.Where(p => p.X > left.A.X && p.X < right.A.X).ToList(), 0, frontAndBack: true), name + " middle");
         }
-        Band(hips - 0.06f, Y("j_kosi"), 2);
-        Band(Y("j_sebo_a"), Y("j_sebo_b"), 1);
-        Band(Y("j_sebo_b"), Y("j_sebo_c"), 1);
-        Band(Y("j_sebo_c"), Y("j_kubi"), 1);
-        Band(Y("j_kubi"), Y("j_kao"), 0);
-        Band(Y("j_kao"), top + 0.01f, 0);
-        Band(hips - 0.36f, hips - 0.06f, 0, p => p.X > 0);
-        Band(hips - 0.36f, hips - 0.06f, 0, p => p.X < 0);
+        Band("pelvis", hips - 0.06f, Y("j_kosi"), 2);
+        Band("waist", Y("j_sebo_a"), Y("j_sebo_b"), 1);
+        Band("ribs", Y("j_sebo_b"), Y("j_sebo_c"), 1);
+        Band("chest", Y("j_sebo_c"), Y("j_kubi"), 1);
+        Band("neck", Y("j_kubi"), Y("j_kao"), 0);
+        Band("head", Y("j_kao"), top + 0.01f, 0);
+        Band("left thigh", hips - 0.36f, hips - 0.06f, 0, p => p.X > 0);
+        Band("right thigh", hips - 0.36f, hips - 0.06f, 0, p => p.X < 0);
         return set.ToArray();
     }
 
@@ -252,6 +256,7 @@ internal static class Program {
         var arms = new[] { ArmOf(0), ArmOf(1) };
         if(args.Length >= 2 && args[0] == "map") { Map(arms, args[1]); return 0; }
         if(args.Length >= 1 && args[0] == "spots") { Detail(arms); return 0; }
+        if(args.Length >= 1 && args[0] == "slides") { Slides(arms, (_, _) => { }, true); return 0; }
         var failed = 0;
         void Check(bool ok, string what) {
             Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}");
@@ -267,7 +272,7 @@ internal static class Program {
         }
         Slide(arms[0], Check);
         BodyCapsules(arms, Check);
-        SlideJerks(arms, Check);
+        Slides(arms, Check, false);
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
@@ -309,18 +314,112 @@ internal static class Program {
     }
     private static Vector3 lastElbow;
 
-    /// <summary>A hand slid over its own side and up the back and the same way back, as the plugin runs it: Follow every
-    /// frame at 60 a second, every 12th frame a slow one (80 ms - the game's frames as a test drives it), the way it'd have
-    /// where it was last frame (Hands.cs: steady on your own body), out of reach kept as Hands.cs keeps it. How often the
-    /// elbow's way turns more than 5 degrees in one frame, the most, and how far it swings round the reach in all.</summary>
-    private static (int Over, float Most, float Travel) SlideTurns(Arm arm, IReadOnlyList<(Vector3 At, Vector3 Normal)> path) {
+    /// <summary>How the elbow's way went on a slide (ArmReach.cs Follow): its swing round the reach line frame by frame.</summary>
+    private sealed class SlideRun {
+        public readonly List<float> Theta = new();    // (degrees: the swing added up, frame by frame)
+        public readonly List<float> Swing = new();    // (degrees a frame, as at 60 a second)
+        public readonly Dictionary<int, string> Why = new();   // (at each frame it turned back: what made it)
+        public int Over5, Switches, Frames, TurnAt = -1;   // (TurnAt: where the hand's path turns back, in Theta's frames)
+        public float Most, DeepMost;
+        public List<int> Reversals(float over) => ReversalsOf(Theta, over);
+        public float Moved;   // (degrees: all the swing, there and back)
+        public float Net => Theta.Count > 0 ? MathF.Abs(Theta[^1] - Theta[0]) : 0;
+        // (the travel that goes somewhere: from turn to turn, those back over 3 degrees)
+        public float Useful {
+            get {
+                var at = new List<int> { 0 };
+                at.AddRange(Reversals(3));
+                at.Add(Theta.Count - 1);
+                var sum = 0f;
+                for(var k = 1; k < at.Count; k++) sum += MathF.Abs(Theta[at[k]] - Theta[at[k - 1]]);
+                return sum;
+            }
+        }
+        public float SpeedChangeMost {
+            get { var most = 0f; for(var k = 1; k < Swing.Count; k++) most = MathF.Max(most, MathF.Abs(Swing[k] - Swing[k - 1])); return most; }
+        }
+        public int Kicks { get { var n = 0; for(var k = 1; k < Swing.Count; k++) if(MathF.Abs(Swing[k] - Swing[k - 1]) > 1.5f) n++; return n; } }
+        public int Still => Swing.Count(s => MathF.Abs(s) < 0.05f);
+        public int Top => Swing.Count(s => MathF.Abs(s) >= 0.95f * 2);
+    }
+
+    // (where an angle turned back by more than `over` degrees: the frames of its furthest point before)
+    private static List<int> ReversalsOf(List<float> theta, float over) {
+        var at = new List<int>();
+        if(theta.Count == 0) return at;
+        var dir = 0;
+        float hi = theta[0], lo = theta[0];
+        int hiAt = 0, loAt = 0;
+        for(var k = 1; k < theta.Count; k++) {
+            var v = theta[k];
+            if(v > hi) { hi = v; hiAt = k; }
+            if(v < lo) { lo = v; loAt = k; }
+            if(dir >= 0 && hi - v > over) {
+                if(dir == 1) at.Add(hiAt);
+                dir = -1;
+                lo = v;
+                loAt = k;
+            } else if(dir <= 0 && v - lo > over) {
+                if(dir == -1) at.Add(loAt);
+                dir = 1;
+                hi = v;
+                hiAt = k;
+            }
+        }
+        return at;
+    }
+
+    // (the arm's sinking into each capsule, summed over the points the model looks at - ArmReach.cs Depth, per capsule)
+    private static float[] DepthEach(ArmAsk a, Vector3 pole) {
+        var elbow = ArmReaching.Elbow(a, pole);
+        var each = new float[a.Capsules.Count];
+        void At(Vector3 p, float r) {
+            if(Vector3.DistanceSquared(p, a.Shoulder) < a.ShoulderZone * a.ShoulderZone) return;
+            var x = Math.Clamp(Vector3.Distance(p, a.Wrist) / 0.12f, 0, 1);
+            for(var c = 0; c < each.Length; c++) {
+                var (ca, cb, cr) = a.Capsules[c];
+                var deep = cr + r - ArmReaching.SegmentDistance(p, ca, cb);
+                if(deep > 0) each[c] += deep * x * x * (3 - 2 * x);
+            }
+        }
+        for(var k = 2; k <= 5; k++) At(Vector3.Lerp(a.Shoulder, elbow, k / 5f), a.UpperR);
+        for(var k = 0; k <= 4; k++) At(Vector3.Lerp(elbow, a.Wrist, k / 5f), a.ForeR);
+        return each;
+    }
+
+    // (what makes the swing go the way it now goes: of the score's terms, the one that falls most that way - 3 degrees
+    // either side of where it is)
+    private static string WhyTurn(ArmAsk a, Vector3 now, float sign, IReadOnlyList<string> names) {
+        var dir = a.Dir;
+        Vector3 Turned(float deg) => Vector3.Transform(now, Quaternion.CreateFromAxisAngle(dir, deg * MathF.PI / 180));
+        Vector3 there = Turned(3 * sign), back = Turned(-3 * sign);
+        var (_, wristT, sunkT, shoulderT) = ArmReaching.Cost(a, ArmReaching.Judge(a, there), 0);
+        var (_, wristB, sunkB, shoulderB) = ArmReaching.Cost(a, ArmReaching.Judge(a, back), 0);
+        var terms = new[] { ("wrist", wristT - wristB), ("depth", sunkT - sunkB), ("shoulder", shoulderT - shoulderB) };
+        var (term, fall) = terms.OrderBy(t => t.Item2).First();
+        if(fall > -1e-4f) return "nothing (the way it'd have)";
+        if(term != "depth") return term;
+        var t2 = DepthEach(a, there);
+        var b2 = DepthEach(a, back);
+        var most = 0;
+        for(var c = 1; c < t2.Length; c++) if(t2[c] - b2[c] < t2[most] - b2[most]) most = c;
+        return $"depth ({(most < names.Count ? names[most] : "torso")})";
+    }
+
+    /// <summary>A hand slid along a path and the same way back at the pace a player drags (half a centimetre a frame), as
+    /// the plugin runs it: Follow every frame at 60 a second (<paramref name="slow"/>: every 12th frame a slow one, 80 ms -
+    /// the game's frames as a test drives it), the way it'd have where it was last frame (Hands.cs: steady on your own
+    /// body), out of reach kept as Hands.cs keeps it.</summary>
+    private static SlideRun SlideOf(Arm arm, IReadOnlyList<(Vector3 At, Vector3 Normal)> path, bool slow, IReadOnlyList<string> names, (Vector3 A, Vector3 B, float R)[] judgeBy) {
+        var run = new SlideRun();
         var kept = new ArmSwing();
         Vector3 last = default;
         var outNow = false;
-        float weight = 0, most = 0, travel = 0;
-        int over = 0, frames = 0;
-        const float pace = 0.005f;   // (half a centimetre a frame)
+        float weight = 0, theta = 0, lastSign = 0;
+        var frames = 0;
+        const float pace = 0.005f;
         for(var k = 0; k + 1 < path.Count; k++) {
+            if(k == (path.Count - 1) / 2) run.TurnAt = run.Theta.Count;
             var steps = Math.Max(1, (int)MathF.Ceiling(Vector3.Distance(path[k].At, path[k + 1].At) / pace));
             for(var f = 0; f < steps; f++) {
                 var t = (float)f / steps;
@@ -329,58 +428,117 @@ internal static class Program {
                 var pole = last == default ? -Vector3.UnitY : ArmReaching.Unit(last - dir * Vector3.Dot(last, dir), -Vector3.UnitY);
                 var reach = ArmReaching.Reach(arm.Ask, pole);
                 outNow = outNow ? reach.Score > ArmReaching.CalmUnder : reach.Score > ArmReaching.OutPast;
-                var dt = frames % 12 == 11 ? 0.08f : 1 / 60f;
+                var dt = slow && frames % 12 == 11 ? 0.08f : 1 / 60f;
                 weight = MathF.Min(1, weight + dt / 0.25f);
+                var goalWas = kept.GoalWay;
                 var step = ArmReaching.Follow(arm.Ask, ref kept, pole, last, Quaternion.Identity, weight, false, false, outNow, dt);
+                frames++;
                 if(last != default && weight >= 1) {
                     var now = Vector3.Normalize(step.Pole);
                     var turned = MathF.Acos(Math.Clamp(Vector3.Dot(now, Vector3.Normalize(last)), -1, 1)) * 180 / MathF.PI;
-                    if(turned > 5) over++;
-                    most = MathF.Max(most, turned);
-                    // (the swing round the reach alone - the reach's own turn left out)
-                    travel += MathF.Acos(Math.Clamp(Vector3.Dot(pole, now), -1, 1)) * 180 / MathF.PI;
+                    if(turned > 5) run.Over5++;
+                    run.Most = MathF.Max(run.Most, turned);
+                    // (the swing round the reach line alone - the line's own turn left out - signed)
+                    var swing = MathF.Atan2(Vector3.Dot(Vector3.Cross(pole, now), dir), Vector3.Dot(pole, now)) * 180 / MathF.PI;
+                    theta += swing;
+                    run.Moved += MathF.Abs(swing);
+                    run.Theta.Add(theta);
+                    run.Swing.Add(swing * (1 / 60f) / dt);
+                    var sign = MathF.Abs(swing) > 0.05f ? MathF.Sign(swing) : 0;
+                    if(sign != 0 && lastSign != 0 && sign != lastSign) run.Why[run.Theta.Count - 1] = WhyTurn(arm.Ask, now, sign, names);
+                    if(sign != 0) lastSign = sign;
+                    if(goalWas != default && MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(goalWas), Vector3.Normalize(kept.GoalWay)), -1, 1)) > 10 * MathF.PI / 180) run.Switches++;
+                    // (how deep in the body, as its capsules have it, whichever the run kept out of)
+                    var own = arm.Ask.Capsules.ToArray();
+                    arm.Ask.Capsules.Clear();
+                    arm.Ask.Capsules.AddRange(judgeBy);
+                    run.DeepMost = MathF.Max(run.DeepMost, ArmReaching.Judge(arm.Ask, now).Deep);
+                    arm.Ask.Capsules.Clear();
+                    arm.Ask.Capsules.AddRange(own);
+                    run.Frames++;
                 }
-                frames++;
                 last = step.Pole;
             }
         }
-        return (over, most, travel);
+        return run;
     }
 
-    // (a hand's slide: from the front of its own side round the hip to the back at a height, up the back to the shoulder
-    // blades - and the same way back)
-    private static List<(Vector3 At, Vector3 Normal)> SidePath(int side, float atY) {
-        var sx = side == 0 ? 1f : -1f;
+    // (a slide there and the same way back, through skin points near the spots)
+    private static List<(Vector3 At, Vector3 Normal)> PathThrough(IEnumerable<(Vector3 At, Vector3 Facing)> spots) {
         var path = new List<(Vector3, Vector3)>();
-        void Add(Vector3 at, Vector3 facing) { var skin = Nearest(at, facing); path.Add((skin.At, skin.Normal)); }
-        for(var deg = 0; deg <= 160; deg += 10) {
-            var a = deg * MathF.PI / 180;
-            Add(new Vector3(sx * 0.14f * MathF.Sin(a), atY, 0.09f * MathF.Cos(a)), new Vector3(sx * MathF.Sin(a), 0, MathF.Cos(a)));
-        }
-        for(var y = atY; y <= 1.22f; y += 0.02f) Add(new Vector3(sx * 0.06f, y, -0.1f), -Vector3.UnitZ);
+        foreach(var (at, facing) in spots) { var skin = Nearest(at, Vector3.Normalize(facing)); path.Add((skin.At, skin.Normal)); }
         for(var k = path.Count - 2; k >= 0; k--) path.Add(path[k]);
         return path;
     }
 
-    /// <summary>The slides with the torso's capsule and with the body's: the body's turns the elbow's way more than 5 degrees
-    /// a frame no more often than the torso's does (in game, 2026-12-20, it did 1 to 13 times a slide, up to 14 degrees, the
-    /// torso's 0 or 1). Over the hips the body's swings the elbow round twice as far, keeping the arm out of them - smoothly,
-    /// but a slow frame swung it as far as the pace goes in that long (12 degrees in 0.1 s): the swing is kept to a frame's
-    /// worth at 30 a second (ArmReach.cs Follow).</summary>
-    private static void SlideJerks(Arm[] arms, Action<bool, string> check) {
-        var body = BodySet();
-        for(var side = 0; side < 2; side++)
-            foreach(var (y, where) in new[] { (1.0f, "the waist"), (0.93f, "the hip") }) {
-                var path = SidePath(side, y);
-                UseCapsules(arms, TorsoCapsule());
-                var torso = SlideTurns(arms[side], path);
-                UseCapsules(arms, body);
-                var fitted = SlideTurns(arms[side], path);
-                UseCapsules(arms, TorsoCapsule());
-                check(fitted.Over <= torso.Over, FormattableString.Invariant(
-                    $"slide over the {(side == 0 ? "left" : "right")} side at {where} and up the back: the elbow's way over 5° a frame {fitted.Over} times with the body's capsules (most {fitted.Most:0.0}°, swung {fitted.Travel:0}° in all), {torso.Over} with the torso's (most {torso.Most:0.0}°, swung {torso.Travel:0}°)"));
+    // the slides, each hand on its own side (sx: +1 the left hand, her left)
+    private static (string Name, List<(Vector3 At, Vector3 Normal)> Path)[] SlidePaths(int side) {
+        var sx = side == 0 ? 1f : -1f;
+        IEnumerable<(Vector3, Vector3)> Round(float y, int to) {
+            for(var deg = 0; deg <= to; deg += 10) {
+                var a = deg * MathF.PI / 180;
+                yield return (new Vector3(sx * 0.14f * MathF.Sin(a), y, 0.09f * MathF.Cos(a)), new Vector3(sx * MathF.Sin(a), 0, MathF.Cos(a)));
             }
+        }
+        IEnumerable<(Vector3, Vector3)> Up(float x, float z, float from, float to, Vector3 facing) {
+            for(var y = from; y <= to + 1e-4f; y += 0.02f) yield return (new Vector3(x, y, z), facing);
+        }
+        return new[] {
+            ("the waist round to the back and up it", PathThrough(Round(1.0f, 160).Concat(Up(sx * 0.06f, -0.1f, 1.0f, 1.22f, -Vector3.UnitZ)))),
+            ("the hip round to the back and up it", PathThrough(Round(0.93f, 160).Concat(Up(sx * 0.06f, -0.1f, 0.93f, 1.22f, -Vector3.UnitZ)))),
+            ("up the back", PathThrough(Up(sx * 0.05f, -0.11f, 0.95f, 1.25f, -Vector3.UnitZ))),
+            ("the thigh up over the hip to the waist", PathThrough(Up(sx * 0.135f, 0.02f, 0.72f, 1.05f, new Vector3(sx, 0, 0.15f)))),
+            ("the belly round the hip to the low back", PathThrough(Round(0.97f, 165))),
+        };
     }
+
+    /// <summary>
+    /// The slides with the torso's capsule and with the body's, steady at 60 a second and with slow frames. A person's
+    /// elbow drifts: it starts and stops gently, turns back only where the hand's path does, and doesn't answer every bump
+    /// it passes. So with the body's capsules: no turn back over 3 degrees the torso's run doesn't have there too (within a
+    /// quarter of a second), the swing no more than 1.3 times what the torso's run swings from turn to turn, its speed
+    /// changing at most 0.7 degrees a frame (60 a second, steady), never more than 5 degrees a frame, and the arm no
+    /// deeper in the body than before (SlideDeepMost, measured 2026-12-20).
+    /// <paramref name="table"/>: all of it printed, a line a run, with what made each turn back.
+    /// </summary>
+    private static void Slides(Arm[] arms, Action<bool, string> check, bool table) {
+        var body = BodySet();
+        var names = BodyNames.ToArray();
+        var deepest = 0f;
+        for(var side = 0; side < 2; side++)
+            foreach(var (name, path) in SlidePaths(side))
+                foreach(var slow in new[] { false, true }) {
+                    UseCapsules(arms, TorsoCapsule());
+                    var torso = SlideOf(arms[side], path, slow, new[] { "torso" }, body);
+                    UseCapsules(arms, body);
+                    var fitted = SlideOf(arms[side], path, slow, names, body);
+                    UseCapsules(arms, TorsoCapsule());
+                    deepest = MathF.Max(deepest, fitted.DeepMost);
+                    var what = $"{(side == 0 ? "left" : "right")} hand, {name}{(slow ? ", slow frames" : "")}";
+                    if(table) {
+                        foreach(var (set, run) in new[] { ("torso", torso), ("body ", fitted) }) {
+                            // (the first time it went the other way after its furthest point)
+                            var causes = run.Reversals(1).Select(at => Enumerable.Range(at - 3, 90).Where(run.Why.ContainsKey).Select(k => run.Why[k]).FirstOrDefault() ?? "?")
+                                .GroupBy(c => c).Select(g => $"{g.Key} {g.Count()}");
+                            Console.WriteLine(FormattableString.Invariant(
+                                $"  {what} | {set} | travel {run.Moved:0} net {run.Net:0} useful {run.Useful:0} | back >1° {run.Reversals(1).Count} >3° {run.Reversals(3).Count} | most {run.Most:0.0}°/frame | still {100f * run.Still / Math.Max(run.Frames, 1):0}% top {100f * run.Top / Math.Max(run.Frames, 1):0}% | speed change most {run.SpeedChangeMost:0.00}°, >1.5° {run.Kicks} | switches {run.Switches} | deepest in the body {run.DeepMost * 100:0.0} cm | turned back by: {string.Join(", ", causes)}"));
+                        }
+                        continue;
+                    }
+                    // (a turn back is the hand's when its path turns back - the elbow a second behind it at most - or the torso's run
+                    // has one there too, within a quarter of a second)
+                    var torsoBack = torso.Reversals(3);
+                    var alone = fitted.Reversals(3).Count(at => !torsoBack.Any(t => Math.Abs(t - at) <= 15) && !(at >= fitted.TurnAt - 15 && at <= fitted.TurnAt + 60));
+                    // (the swing against the torso's only where the torso's capsule keeps the arm out of the body too: over the
+                    // hips and thighs it leaves it 2 to 4 cm in, and the swing round them is what the body's capsules are for)
+                    var compared = torso.DeepMost < 0.01f;
+                    check(alone == 0 && (!compared || fitted.Moved <= 1.3f * torso.Useful + 1) && fitted.Over5 <= torso.Over5 && (slow || fitted.SpeedChangeMost <= 0.7f && torso.SpeedChangeMost <= 0.7f),
+                        FormattableString.Invariant($"slide, {what}: {alone} turns back over 3° the hand's path and the torso's run haven't; swung {fitted.Moved:0}° (the torso's {torso.Useful:0}° turn to turn{(compared ? "" : $", not compared: it leaves the arm {torso.DeepMost * 100:0.0} cm in the body")}); speed change {fitted.SpeedChangeMost:0.00}° a frame at most (the torso's {torso.SpeedChangeMost:0.00}); over 5° a frame {fitted.Over5} (the torso's {torso.Over5}); {fitted.DeepMost * 100:0.0} cm in the body at most"));
+                }
+        if(!table) check(deepest <= SlideDeepMost + 0.005f, FormattableString.Invariant($"slides: the arm {deepest * 100:0.0} cm in the body's capsules at the deepest (before: {SlideDeepMost * 100:0.0})"));
+    }
+
+    private const float SlideDeepMost = 0.005f;   // (the arm in the body on these slides at the deepest, Follow as it was - measured 2026-12-20)
 
     /// <summary>
     /// The capsules fitted to the body in place of the torso's one (ElbowSwing.cs AddBodyCapsules), over all of her skin:

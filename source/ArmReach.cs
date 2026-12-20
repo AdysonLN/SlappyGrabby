@@ -35,6 +35,7 @@ internal struct ArmSwing {
     public Vector3 Way, GoalWay;
     public bool Has;
     public float JumpWait;   // (seconds till it may pick a far way for the shoulder's sake again)
+    public float Rate;       // (radians a second, signed: how fast it swings now - eased up and down, ArmReaching.Ease)
 }
 
 /// <summary>One arm this frame, and what's asked of it (model space).</summary>
@@ -102,6 +103,8 @@ internal static class ArmReaching {
     private const float Speed = 120f * MathF.PI / 180;          // the most the elbow swings, radians a second
     private const float Switch = 0.15f;                          // how much better another way has to be for the elbow to go there
     private const float SwingFrameMost = 1 / 30f;                // (seconds) the most of the pace a frame swings the elbow
+    private const float Accel = 2160f * MathF.PI / 180;          // (radians a second, a second) how quickly the swing speeds up and slows down
+    private const float Settle = 0.03f;                          // (of the cost) a way nearby has to be this much better for the elbow to go on there
     private const float Clear = 0.12f;                           // (model units) the torso counts less near the hand: none at it, all of it this far off
     private const float PathStep = 10f * MathF.PI / 180;        // (the way there looked at this often)
     private const float ShoulderHard = 100f;                     // (the price of a shoulder past where the hand lets go)
@@ -351,6 +354,25 @@ internal static class ArmReaching {
     }
 
     /// <summary>
+    /// The elbow's swing this frame toward <paramref name="to"/> (radians, from where it is), eased: its speed
+    /// (<paramref name="rate"/>, kept on the hold) changes by at most Accel a second, up to Speed, and slows in time to
+    /// stop there. Measured 2026-12-20: at a steady 120 degrees a second, the elbow went from still to full speed and back
+    /// in one frame, a person's starts and stops gently.
+    /// </summary>
+    private static float Ease(ref float rate, float to, float dt) {
+        if(dt <= 0) return 0;
+        var change = Accel * dt;
+        // (the speed it can still stop from in time, slowing by `change` a frame)
+        var stop = change * (-0.5f + MathF.Sqrt(0.25f + 2 * MathF.Abs(to) / (change * dt)));
+        var want = MathF.Sign(to) * MathF.Min(Speed, stop);
+        var before = rate;
+        rate += Math.Clamp(want - rate, -change, change);
+        // (there, and that a step no bigger than slowing down takes: stopped there)
+        if(MathF.Abs(to) <= change * dt && MathF.Abs(to - before * dt) <= change * dt) { rate = 0; return to; }
+        return rate * dt;
+    }
+
+    /// <summary>
     /// The elbow's way (square to the reach) as the hold keeps it; <paramref name="pole"/> is the way it'd have (a small
     /// price for going off it), <paramref name="lastPole"/> where it was posed last frame (a hold that only now comes
     /// here). Kept in the chest's frame (<paramref name="chestTurn"/>), not as a swing off <paramref name="pole"/>: that
@@ -384,29 +406,34 @@ internal static class ArmReaching {
         // (no more a frame than a 30th of a second's worth: a slow frame swung the elbow as far as the pace goes in that long,
         // 12 degrees at once - over the hips, where the body's capsules keep it swinging round them, in game the elbow jerked
         // up to 14 degrees a frame, measured 2026-12-20)
-        var step = Speed * Math.Clamp(dt, 0, SwingFrameMost);
+        var easeDt = Math.Clamp(dt, 0, SwingFrameMost);
         float goal, moved;
         if(held) {
             // out of reach: no way round is any good - left where it is while the hand lets go
-            goal = moved = 0;
+            // (and slowed to a stop, not stopped dead)
+            goal = 0;
+            moved = Ease(ref kept.Rate, goal, easeDt);
             kept.Has = true;
         } else if(!kept.Has) {
             // a new hold: the best way at once (it's blending in from the animation's arm anyway)
             goal = 0;
             var bestCost = Cost(0);
             foreach(var s in Sweep) { var c = Cost(s); if(c < bestCost) { bestCost = c; goal = s; } }
-            moved = takenOver ? Math.Clamp(goal, -step, step) : goal;
+            kept.Rate = 0;
+            moved = takenOver ? Ease(ref kept.Rate, goal, easeDt) : goal;
             kept.Has = true;
             kept.JumpWait = 0;
         } else if(cheap) {
             // (a pair's arm some way off: no search - on to where it was going)
             goal = AngleTo(was, Flat(Vector3.Transform(kept.GoalWay, chestTurn), was));
-            moved = Math.Clamp(goal, -step, step);
+            moved = Ease(ref kept.Rate, goal, easeDt);
         } else {
             // where it's going: refined in small steps; another way taken only if clearly better, there and on the way
             goal = AngleTo(was, Flat(Vector3.Transform(kept.GoalWay, chestTurn), was));
             var goalCost = Cost(goal);
-            void Near(float s) { var c = Cost(s); if(c < goalCost - 1e-4f) { goal = s; goalCost = c; } }
+            // (only for a clear gain: the best way drifts as the hand moves, and the elbow went after every bit of it -
+            // answering each capsule it passed, measured 2026-12-20)
+            void Near(float s) { var c = Cost(s); if(c < goalCost - Settle) { goal = s; goalCost = c; } }
             const float fine = 3f * MathF.PI / 180;
             Near(Wrap(goal - fine)); Near(Wrap(goal + fine));
             if(MathF.Abs(goal) < 10f * MathF.PI / 180) Near(0);
@@ -429,7 +456,8 @@ internal static class ArmReaching {
                 }
             }
             if(far && stuck) kept.JumpWait = JumpPause;
-            moved = early ? goal : Math.Clamp(goal, -step, step);
+            if(early) kept.Rate = 0;
+            moved = early ? goal : Ease(ref kept.Rate, goal, easeDt);
         }
         var now = Swung(moved);
         var toChest = Quaternion.Inverse(chestTurn);
