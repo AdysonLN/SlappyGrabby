@@ -392,20 +392,31 @@ public sealed partial class Plugin {
         landingWords = words;
     }
 
-    private int LandingNeighbours(Vector3 at, out Vector3 around) {
+    private int LandingNeighbours(Vector3 at, out Vector3 around) => LandingNeighbours(at, default, out around, out _);
+
+    /// <summary>The landing's skin points within <see cref="LocalReach"/> of a point: how many, and their sum. With the
+    /// point's own facing given, also whether skin right by it (2.5 cm) faces the other way - a lining, a hem's inside.</summary>
+    private int LandingNeighbours(Vector3 at, Vector3 normal, out Vector3 around, out bool opposed) {
         around = Vector3.Zero;
+        opposed = false;
         var count = 0;
+        int close = 0, against = 0;
+        var facings = normal != Vector3.Zero;
+        const float closeBy = 0.025f * 0.025f;
         var words = landingWords;
-        if(words < 0) {
+        if(words < 0 && !facings) {
             around = landingSum;
             return landingPoints.Count;
         }
-        if(words == 0) {
+        if(words <= 0) {
             foreach(var q in landingPoints) {
-                if(Vector3.DistanceSquared(q.At, at) > LocalReach * LocalReach) continue;
+                var d = Vector3.DistanceSquared(q.At, at);
+                if(d > LocalReach * LocalReach) continue;
                 around += q.At;
                 count++;
+                if(facings && d < closeBy) { close++; if(Vector3.Dot(q.Normal, normal) < -0.3f) against++; }
             }
+            opposed = against * 5 > close;
             return count;
         }
         var x = LandingBin(at.X) * words;
@@ -417,11 +428,14 @@ public sealed partial class Plugin {
             while(bits != 0) {
                 var q = landingPoints[(w << 6) + BitOperations.TrailingZeroCount(bits)];
                 bits &= bits - 1;
-                if(Vector3.DistanceSquared(q.At, at) > LocalReach * LocalReach) continue;
+                var d = Vector3.DistanceSquared(q.At, at);
+                if(d > LocalReach * LocalReach) continue;
                 around += q.At;
                 count++;
+                if(facings && d < closeBy) { close++; if(Vector3.Dot(q.Normal, normal) < -0.3f) against++; }
             }
         }
+        opposed = against * 5 > close;
         return count;
     }
 
@@ -520,7 +534,16 @@ public sealed partial class Plugin {
                     if(MathF.Abs(lean) > 0.25f) return lean < 0 ? -1 : 1;
                 }
             }
-            var count = LandingNeighbours(at, out var around);
+            // resting on the skin: the skin's own facing is its outside. Told from the skin round it (below), every hollow
+            // came out inside out - the small of the back, an armpit, between the breasts: a fifth of the back's points, half
+            // the chest's sides (measured) - and the hand lay palm up, inside the body. So the body's own skin as it faces;
+            // something worn too, unless skin right by it faces the other way (a lining, a hem's inside: those from the skin
+            // round them, as before - and hair, whose cards face anywhere)
+            var vertex = cloud.Vertices[index];
+            var faced = touch && vertex.Area != TouchArea.Hair;
+            if(faced && vertex.OwnSkin) return 1;
+            var count = LandingNeighbours(at, faced ? normal : default, out var around, out var opposed);
+            if(faced && !opposed) return 1;
             if(count < 4) return Vector3.Dot(normal, at - middle) < 0 ? -1 : 1;
             return Vector3.Dot(normal, at - around / count) < 0 ? -1 : 1;
         }
