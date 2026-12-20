@@ -670,6 +670,35 @@ internal sealed class SurfaceMesh {
         }
     }
 
+    /// <summary>
+    /// A flood (<see cref="Flood"/>: nearest first) thinned to at most <paramref name="most"/> vertices, evenly over its
+    /// whole reach: every so many taken, from the nearest on - so as much of its far edge is left as of its middle (the
+    /// nearest <paramref name="most"/> alone would leave the hand's far side with no skin under it). In place; allocates nothing.
+    /// </summary>
+    public static void Thin(List<int> vertices, int most) {
+        if(most <= 0) { vertices.Clear(); return; }
+        if(vertices.Count <= most) return;
+        var step = (double)vertices.Count / most;
+        var kept = 0;
+        for(var k = 0; k < most; k++) vertices[kept++] = vertices[(int)(k * step)];
+        vertices.RemoveRange(kept, vertices.Count - kept);
+    }
+
+    /// <summary>
+    /// Which way a hand landing on a triangle faces, against the surface's outward there: +1 along it, -1 against. A closed
+    /// piece's outward is its outside, whatever side of it was clicked (the body: one closed piece, measured). A sheet's
+    /// winding says nothing (hair cards, overlays, a lined garment's thin shell: their files' normals agree 70 to 90%), so
+    /// it's the side clicked (<paramref name="side"/>, as <c>SurfaceHit.Side</c>: +1 its outside, -1 its inside) - or, with
+    /// none (0), the side <paramref name="toward"/> points to from the spot (the way to the shoulder the arm comes from)
+    /// against <paramref name="facing"/>, the surface's outward there (as posed, both in one space).
+    /// </summary>
+    public int LandingSign(int tri, int side, Vector3 facing, Vector3 toward) {
+        var piece = (uint)tri < (uint)TriCount ? PieceOf(tri) : -1;
+        if(piece < 0 || piece >= Sheet.Length || !Sheet[piece]) return 1;
+        if(side != 0) return side > 0 ? 1 : -1;
+        return Vector3.Dot(facing, toward) < 0 ? -1 : 1;
+    }
+
     /// <summary>About how much memory the surface holds (bytes).</summary>
     public long Bytes {
         get {

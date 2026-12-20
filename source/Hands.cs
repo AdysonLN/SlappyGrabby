@@ -93,6 +93,19 @@ public sealed partial class Plugin {
         public SkinCloud? AnchorCloud;
         public float[]? AnchorSign, NearSign;   // each one's facing sign (out of the body), from the skin round it
         public float AnchorWheel = float.NaN;   // the butt: the wheel's slide when anchored (changed: land again)
+        public SurfaceHit ClickedHit;       // where on the skin's surface ClickedVertex was clicked (no Mesh: it wasn't - a pair's, the mirrored hand's, a hug's...)
+        public SurfaceHit SlideHit;         // (...and SlideTo)
+        public SurfaceMesh? SurfMesh;       // resting on the skin: the surface it landed on (SkinSurfaceGame.cs AnchorSurface) - not the skin's Surface now: land again; null: on the points
+        public SkinCloud? SurfCloud;
+        public int SurfTri = -1;            // (...the triangle it's on and its corners' weights there, which way it faces against the
+        public Vector3 SurfBary;            // surface's outward (+1 / -1: a sheet's side), and the surface's vertices round it - for the palm and fingers)
+        public int SurfSign = 1;
+        public int[]? SurfNear;
+        public SurfaceMesh? SurfTried;      // (the surface it last tried to land on: one it couldn't isn't tried again every frame)
+        public string LandedHow = string.Empty;   // (dev, for the game checks - DebugHandAnchor: how it last landed, the flood before thinning, on a sheet,
+        public int SurfFlooded;                   // where its spot is now and which way it faces, where the spot clicked is now - target's model space)
+        public bool SurfSheet;
+        public Vector3 SurfSpotNow = new(float.NaN), SurfFacingNow, SurfHitNow = new(float.NaN);
         public Vector3 IntendedPalm;        // where the bone update put the palm (world), before Customize+ & co
         public Vector3 TargetWorld;         // where the palm was wanted (world) - reached or not...
         public int TargetFrame = -1;        // ...worked out in this frame (a kiss after it: the arm reaches for it again from the lean)
@@ -299,7 +312,7 @@ public sealed partial class Plugin {
     /// False = out of reach: use the normal mouse grab.</summary>
     private string handsMissWhy = string.Empty;   // (the last time a hand didn't reach: why - for the log)
 
-    private bool TryStartHands(Target first, Target? second, int? onlySide = null, int clicked = -1, float reachFactor = 1f) {
+    private bool TryStartHands(Target first, Target? second, int? onlySide = null, int clicked = -1, float reachFactor = 1f, SurfaceHit clickedHit = default) {
         var self = SelfActor();
         if(self == null) return false;
         var pick = new List<Target> { first };
@@ -416,6 +429,7 @@ public sealed partial class Plugin {
                     var hold = hands[sides[i]]!;
                     hold.ClickedVertex = spot;
                     hold.ClickedCloud = clickedCloud;
+                    hold.ClickedHit = i == 0 ? clickedHit : default;   // (the mirrored hand's spot wasn't clicked: found from its point)
                     var v = clickedCloud.Vertices[spot];
                     if(v.Kind == ZoneKind.Penis && !float.IsNaN(v.T)) hold.GripT = Math.Clamp(v.T, GripMin, GripMax);
                 }
@@ -2849,6 +2863,7 @@ public sealed partial class Plugin {
             var slideJudge = false;
             var slideVertex = -1;
             SkinCloud? slideCloud = null;
+            SurfaceHit slideHit = default;
             Vector3 slideTarget = default, slideFace = default, slideFingers = default;
             var unit = 1 / MathF.Max(rootScale.Y, 0.01f);
             var wheel = (def.Kind == ZoneKind.Butt ? 0 : handDistance) * unit;   // the butt's wheel slides the spot instead
@@ -2925,11 +2940,21 @@ public sealed partial class Plugin {
                 } else {
                     // breasts / butt: stuck to the skin points it landed on (landing again when the butt's wheel slides it)
                     var slide = def.Kind == ZoneKind.Butt ? handDistance : 0;
-                    if(hold.Anchor == null || hold.AnchorCloud != skinCloud || hold.AnchorWheel != slide) {
+                    // the surface on: on the skin's surface instead (AnchorSurface) - resting on the skin and the parts alike -
+                    // once it's there (built when first needed), and landed again when it's dropped or built anew; it can't
+                    // serve: the points
+                    // (read once: it may go from another thread any time)
+                    var surfaceNow = config.SurfaceSkin ? skinCloud.Surface : null;
+                    var onSurface = hold.SurfMesh != null && hold.SurfMesh == surfaceNow && hold.SurfCloud == skinCloud;
+                    var onPoints = hold.Anchor != null && hold.AnchorCloud == skinCloud;
+                    bool AnchoredNow(out Vector3 at, out Vector3 face) => hold.SurfMesh != null
+                        ? SurfaceAnchorNow(hold, ToMine, TurnToMine, out at, out face) : AnchorNow(hold, ToMine, TurnToMine, out at, out face);
+                    // (on the points with a surface there now: tried on it - once for each surface)
+                    var landAgain = hold.AnchorWheel != slide || (surfaceNow != null ? !onSurface && (!onPoints || hold.SurfTried != surfaceNow) : !onPoints);
+                    if(landAgain) {
                         // (moving from one spot to another: where it was, to glide over from)
                         Vector3 oldSpot = default, oldFacing = default;
-                        var hadSpot = hold.Anchor != null && hold.AnchorCloud == skinCloud &&
-                            AnchorNow(hold, ToMine, TurnToMine, out oldSpot, out oldFacing);
+                        var hadSpot = (onSurface || onPoints) && AnchoredNow(out oldSpot, out oldFacing);
                         // land where the grip puts it; the butt's wheel then slides that spot along the skin, forward /
                         // back across the cheek (+: back), and lands again there
                         // where it lands: the spot you clicked on the skin (as it is now), else where the grip puts it
@@ -2943,15 +2968,30 @@ public sealed partial class Plugin {
                             if(clickPose != null && SkinPointNow(BodyFor(hold.Actor), clickPose, skinCloud, skinCloud.Vertices[hold.ClickedVertex], out var clickedAt, out _))
                                 landAt = clickedAt;
                         }
-                        if(AnchorHand(hold, skinCloud, def.Kind, landAt)) {
+                        var landed = false;
+                        if(surfaceNow != null) {
+                            if(!handsCheapNow) hold.SurfTried = surfaceNow;   // (a pair's hand some way off doesn't land: not tried yet)
+                            landed = AnchorSurface(hold, skinCloud, surfaceNow, def.Kind, landAt, FromMine(shoulder));
+                        }
+                        // (on the points: off the surface - unless they can't serve either, then it stays where it was)
+                        if(!landed && AnchorHand(hold, skinCloud, def.Kind, landAt)) {
+                            landed = true;
+                            hold.SurfMesh = null;
+                            hold.LandedHow = "points";
+                        }
+                        if(landed) {
                             hold.AnchorWheel = slide;
-                            if(slide != 0 && AnchorNow(hold, ToMine, TurnToMine, out var baseSpot, out var baseFacing)) {
+                            if(slide != 0 && AnchoredNow(out var baseSpot, out var baseFacing)) {
                                 var forwardThere = Vector3.Transform(Vector3.Transform(partForward, rootTurn), Quaternion.Inverse(tTurn));
                                 var slideWay = SafeNormal(forwardThere - baseFacing * Vector3.Dot(forwardThere, baseFacing), forwardThere);
-                                AnchorHand(hold, skinCloud, def.Kind, baseSpot - slideWay * slide / MathF.Max(tScale.Y, 0.01f));
+                                var slidAt = baseSpot - slideWay * slide / MathF.Max(tScale.Y, 0.01f);
+                                // (on the surface: the surface nearest there of the skin round the landing - never another layer;
+                                // none there: the landing it slid from stays, not the points)
+                                if(hold.SurfMesh != null) AnchorSurface(hold, skinCloud, hold.SurfMesh, def.Kind, slidAt, FromMine(shoulder), slid: true);
+                                else AnchorHand(hold, skinCloud, def.Kind, slidAt);
                             }
                             // glide over from the old spot (what's left of it is added on, fading out)
-                            if(hadSpot && AnchorNow(hold, ToMine, TurnToMine, out var newSpot, out var newFacing)) {
+                            if(hadSpot && AnchoredNow(out var newSpot, out var newFacing)) {
                                 hold.SpotLag += oldSpot - newSpot;
                                 hold.FacingFrom = SafeNormal(Vector3.Lerp(oldFacing, newFacing, hold.FacingBlend), newFacing);
                                 hold.FacingBlend = 0;
@@ -2968,7 +3008,7 @@ public sealed partial class Plugin {
                     hold.SpotLag = (hold.SpotLag + push) * fade;
                     fade = MathF.Exp(-glideDt * GlideSpeed);
                     hold.FacingBlend = 1 - (1 - hold.FacingBlend) * fade;
-                    if(AnchorNow(hold, ToMine, TurnToMine, out var spot, out var facing)) {
+                    if(AnchoredNow(out var spot, out var facing)) {
                         spot += hold.SpotLag;
                         if(hold.FacingBlend < 1 && hold.FacingFrom != Vector3.Zero)
                             facing = SafeNormal(Vector3.Lerp(hold.FacingFrom, facing, hold.FacingBlend), facing);
@@ -3019,10 +3059,20 @@ public sealed partial class Plugin {
                             TouchAim(spotMine, shoulderAtNow, hold.ClickedVertex, outMine, ref palmTarget, ref palmFace, ref fingerWay);
                             // asked to slide to another skin point: where the hand would be there, turned how - for the arm to
                             // say whether it reaches it (below, once this frame's arm is read)
-                            if(hold.SlideTo >= 0 && hold.SlideCloud == skinCloud && hold.SlideTo < skinCloud.Vertices.Count && Pose(hold.Actor, out _) is var slidePose && slidePose != null &&
-                               SkinPointNow(BodyFor(hold.Actor), slidePose, skinCloud, skinCloud.Vertices[hold.SlideTo], out var slideAt, out var slideNormal)) {
-                                // (its skin faces the same side as the skin the hand's on - some skins' own facings point inward)
-                                var slideOut = SafeNormal(TurnToMine(Vector3.Dot(slideNormal, facing) < 0 ? -slideNormal : slideNormal), outMine);
+                            // (on the surface: the very spot the mouse is on, facing as a landing there would - else the skin
+                            // point's, its skin facing the same side as the skin the hand's on: some skins' own facings point inward)
+                            Vector3 slideAt = default, slideOut = default;
+                            var slideFound = false;
+                            if(hold.SlideTo >= 0 && hold.SlideCloud == skinCloud && hold.SlideTo < skinCloud.Vertices.Count && Pose(hold.Actor, out _) is var slidePose && slidePose != null) {
+                                if(surfaceNow != null && SurfaceHitNow(hold.Actor, skinCloud, surfaceNow, hold.SlideHit, hold.SlideTo, out slideAt, out var slideFacing)) {
+                                    slideOut = SafeNormal(TurnToMine(slideFacing), outMine);
+                                    slideFound = true;
+                                } else if(SkinPointNow(BodyFor(hold.Actor), slidePose, skinCloud, skinCloud.Vertices[hold.SlideTo], out slideAt, out var slideNormal)) {
+                                    slideOut = SafeNormal(TurnToMine(Vector3.Dot(slideNormal, facing) < 0 ? -slideNormal : slideNormal), outMine);
+                                    slideFound = true;
+                                }
+                            }
+                            if(slideFound) {
                                 var slideMine = ToMine(slideAt);
                                 slideTarget = slideMine + slideOut * (palmDepth + wheel);
                                 slideFace = -slideOut;
@@ -3031,6 +3081,7 @@ public sealed partial class Plugin {
                                 slideJudge = true;
                                 slideVertex = hold.SlideTo;
                                 slideCloud = skinCloud;
+                                slideHit = hold.SlideHit;
                             }
                         } else if(hold.Actor != actor && Read(pose, upper, out var shoulderNow, out _)) {
                             // someone else: the fingers carry on the way your arm reaches (the wrist stays fairly
@@ -3050,7 +3101,7 @@ public sealed partial class Plugin {
                 }
             }
             // (a slide that can't be judged - not on the skin's own points yet: gone to as it is)
-            if(hold.SlideTo >= 0 && !slideJudge) { hold.ClickedVertex = hold.SlideTo; hold.ClickedCloud = hold.SlideCloud; hold.AnchorWheel = float.NaN; }
+            if(hold.SlideTo >= 0 && !slideJudge) { hold.ClickedVertex = hold.SlideTo; hold.ClickedCloud = hold.SlideCloud; hold.ClickedHit = hold.SlideHit; hold.AnchorWheel = float.NaN; }
             hold.SlideTo = -1;
             if(onSkin) tubeOn = grip;
             else palmTarget += fallbackShift;
@@ -3327,7 +3378,7 @@ public sealed partial class Plugin {
                     // (a pair's arm some way off, a hand read wrong: not judged - gone to)
                     if(slideJudge) {
                         var there = plainOffset && !handsCheapNow ? AimReach(WristFor(slideTarget, slideFingers, slideFace), slideFingers, slideFace, armNear, armFar, pole).Score : 0;
-                        if(there < ArmReaching.SlideUnder || there <= hold.ReachScore) { hold.ClickedVertex = slideVertex; hold.ClickedCloud = slideCloud; hold.AnchorWheel = float.NaN; }
+                        if(there < ArmReaching.SlideUnder || there <= hold.ReachScore) { hold.ClickedVertex = slideVertex; hold.ClickedCloud = slideCloud; hold.ClickedHit = slideHit; hold.AnchorWheel = float.NaN; }
                     }
                     slideJudge = false;
                     if(probePoles != null) probePoles[5] = pole;

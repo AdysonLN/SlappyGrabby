@@ -5,6 +5,7 @@ using System.IO;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
+using FFXIVClientStructs.Havok.Animation.Rig;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
@@ -14,7 +15,8 @@ namespace GrabbySlappy;
 // when nothing has asked for it for a while: a character's models hold many more vertices than its kept skin points,
 // and a busy zone has many skins read - so it's decimated (6 mm, the hair 12 mm), and only built for those (one at a
 // time, at most SurfacesKept of others' at once). The mouse picks on it (SurfacePickAll): the triangle under the cursor
-// nearest the camera - never skin behind it.
+// nearest the camera - never skin behind it. A hand resting on the skin lands on it (AnchorSurface): on that triangle,
+// facing its outside, with the skin round it walked along the surface - never through the body to the other side.
 
 /// <summary>Where a pick hit a character's surface: the surface (another than the skin's Surface now: dropped or built
 /// again since - not to be used), the triangle, its corners' weights there, and the side clicked - +1 its outside faced the
@@ -140,10 +142,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A skin's surface let go. Its capsules stay (a reader on another thread may have just read the surface;
-    /// they're only used while it's there, and the next build replaces them), the pick's arrays over it go.</summary>
+    /// they're only used while it's there, and the next build replaces them), the pick's and the landing's arrays over it
+    /// go (each reads its own into a local once, and makes it again for the surface there then).</summary>
     private static void DropSurface(SkinCloud cloud, string note) {
         cloud.Surface = null;
         cloud.SurfacePickScratch = null;
+        cloud.SurfaceLandScratch = null;
         cloud.SurfaceNote = note;
     }
 
@@ -748,6 +752,326 @@ public sealed partial class Plugin {
         side = SurfaceSide(pick, tri, camera);
         sheet = mesh.Sheet[mesh.PieceOf(tri)];
         kind = mesh.Kind[mesh.NearestCorner(tri, bary)];
+        return true;
+    }
+
+    // ---------------------------------------------------------------- a hand landing on the surface (bone update)
+
+    private const float SurfaceFloodReach = 0.16f;   // (m along the surface, at rest: the skin round a landing, for the palm and fingers)
+    private const int SurfaceFloodMost = 450;        // (...thinned to this many at most)
+    private const float SurfaceLandNear = 0.04f;     // (m: the surface nearest a spot is looked for in the patches whose ball comes this near it)
+    private const float SurfaceLayers = 0.01f;       // (m: surface this much further off than the nearest is as near - of those, the one facing the shoulder)
+
+    /// <summary>A landing's working arrays over one surface - the bone update's own (the pick keeps its own): made for that
+    /// surface, made again when the skin's surface is another one. Each vertex is worked out at most once a landing (Round).</summary>
+    private sealed class SurfaceLanding {
+        public readonly SurfaceMesh Mesh;
+        public readonly Vector3[] Now;            // per vertex: where it is now (its character's model space; NaN: its bones not found)
+        public readonly int[] VertexRound;
+        public readonly Vector3[] PatchAt;        // per patch: its middle at rest (model space; NaN: its bone's rest not known)
+        public readonly List<int> Flood = new();
+        public readonly Func<int, bool>[] OffArm; // (per hand side: a vertex not on that arm's own skin - the flood's, made once)
+        public readonly int[] FloodMark;          // (per vertex: FloodRound - in the flood a wheel's slide stays within)
+        public int[] Tris = new int[1024];        // (the triangles looked at for the surface nearest a spot, TriCount of them)
+        public int TriCount, Round, FloodRound;
+
+        public SurfaceLanding(SurfaceMesh mesh, SkinCloud cloud) {
+            Mesh = mesh;
+            Now = new Vector3[mesh.Rest.Length];
+            VertexRound = new int[mesh.Rest.Length];
+            FloodMark = new int[mesh.Rest.Length];
+            PatchAt = new Vector3[mesh.Patches.Length];
+            for(var p = 0; p < PatchAt.Length; p++) {
+                var (bone, local, _) = mesh.Patches[p];
+                PatchAt[p] = bone < cloud.BoneNames.Count && cloud.Rest.TryGetValue(cloud.BoneNames[bone], out var rest)
+                    ? rest.At + Vector3.Transform(local, rest.Turn) : new Vector3(float.NaN);
+            }
+            OffArm = new Func<int, bool>[] { v => mesh.ArmSide[v] != 0, v => mesh.ArmSide[v] != 1 };
+        }
+
+        public void Begin() {
+            if(++Round == int.MaxValue) { Array.Clear(VertexRound); Round = 1; }
+            TriCount = 0;
+        }
+
+        public void AddTris(int[] tris) {
+            if(TriCount + tris.Length > Tris.Length) Array.Resize(ref Tris, Math.Max(Tris.Length * 2, TriCount + tris.Length));
+            Array.Copy(tris, 0, Tris, TriCount, tris.Length);
+            TriCount += tris.Length;
+        }
+
+        /// <summary>The vertices of Flood (as it is now) marked: InFlood says yes to them and the vertices welded to them.</summary>
+        public void MarkFlood() {
+            if(++FloodRound == int.MaxValue) { Array.Clear(FloodMark); FloodRound = 1; }
+            foreach(var v in Flood) FloodMark[v] = FloodRound;
+        }
+
+        public bool InFlood(int v) => FloodMark[Mesh.Weld[v]] == FloodRound;
+    }
+
+    /// <summary>A surface vertex where it's drawn now and its outward facing (its character's model space), from its bones
+    /// as they are this frame (SkinBoneNow, as SkinPointNow moves a skin point). False if none of its bones is found.</summary>
+    private unsafe bool SurfaceVertexNow(Body body, hkaPose* pose, SkinCloud cloud, SurfaceMesh mesh, int v, out Vector3 at, out Vector3 normal) {
+        at = normal = default;
+        var sum = Vector3.Zero;
+        var facing = Vector3.Zero;
+        var total = 0f;
+        var rest = mesh.Rest[v];
+        var restNormal = mesh.Normal[v];
+        var bones = cloud.BoneNames.Count;
+        for(var k = 0; k < SurfaceMesh.Slots; k++) {
+            var w = mesh.Weights[v * SurfaceMesh.Slots + k];
+            if(w == 0) continue;
+            int bone = mesh.Bones[v * SurfaceMesh.Slots + k];
+            if(bone >= bones || !SkinBoneNow(body, pose, cloud, bone, out var m)) continue;
+            sum += Vector3.Transform(rest, m) * w;
+            facing += Vector3.TransformNormal(restNormal, m) * w;
+            total += w;
+        }
+        if(total <= 2.55f) return false;   // (as the pick has it: under a hundredth of its weight found)
+        at = sum / total;
+        normal = facing.LengthSquared() > 1e-10f ? Vector3.Normalize(facing) : Vector3.Zero;
+        return true;
+    }
+
+    /// <summary>The spot at <paramref name="bary"/> on a surface triangle as drawn now, and its facing: its corners' outward
+    /// blended, times <paramref name="sign"/> (the triangle's own facing where they cancel out - a two-sided card).</summary>
+    private unsafe bool SurfaceSpotNow(Body body, hkaPose* pose, SkinCloud cloud, SurfaceMesh mesh, int tri, Vector3 bary, int sign, out Vector3 at, out Vector3 facing) {
+        at = facing = default;
+        if((uint)tri >= (uint)mesh.TriCount) return false;
+        var corners = mesh.Tri;
+        if(!SurfaceVertexNow(body, pose, cloud, mesh, corners[tri * 3], out var a, out var na) ||
+           !SurfaceVertexNow(body, pose, cloud, mesh, corners[tri * 3 + 1], out var b, out var nb) ||
+           !SurfaceVertexNow(body, pose, cloud, mesh, corners[tri * 3 + 2], out var c, out var nc)) return false;
+        at = a * bary.X + b * bary.Y + c * bary.Z;
+        var n = na * bary.X + nb * bary.Y + nc * bary.Z;
+        if(n.LengthSquared() < 1e-8f) n = Vector3.Cross(b - a, c - a);
+        facing = SafeNormal(n * sign, Vector3.UnitZ);
+        return float.IsFinite(at.X + at.Y + at.Z);
+    }
+
+    /// <summary>Whether a pick's hit is on <paramref name="mesh"/> and stands for <paramref name="vertex"/> (one of its
+    /// corners' kept point: what the pick gave with it) - a hit left over from another spot is never used.</summary>
+    private static bool HitFor(SurfaceHit hit, SurfaceMesh mesh, int vertex) {
+        if(hit.Mesh != mesh || (uint)hit.Tri >= (uint)mesh.TriCount || vertex < 0 || !float.IsFinite(hit.Bary.X + hit.Bary.Y + hit.Bary.Z)) return false;
+        for(var k = 0; k < 3; k++) if(mesh.Point[mesh.Tri[hit.Tri * 3 + k]] == vertex) return true;
+        return false;
+    }
+
+    /// <summary>A surface vertex as a spot on a triangle: one using it (FirstTri), at that corner.</summary>
+    private static bool CornerOf(SurfaceMesh mesh, int v, out int tri, out Vector3 bary) {
+        tri = -1;
+        bary = default;
+        if((uint)v >= (uint)mesh.Rest.Length) return false;
+        var t = mesh.FirstTri[v];
+        if((uint)t >= (uint)mesh.TriCount) return false;
+        for(var k = 0; k < 3; k++)
+            if(mesh.Weld[mesh.Tri[t * 3 + k]] == mesh.Weld[v]) {
+                tri = t;
+                bary = k == 0 ? Vector3.UnitX : k == 1 ? Vector3.UnitY : Vector3.UnitZ;
+                return true;
+            }
+        return false;
+    }
+
+    /// <summary>
+    /// D6: a hand lands on the skin's surface - on a triangle, at its corners' weights: the spot clicked (the hold's hit),
+    /// else the clicked skin point's own surface vertex (a pair's click, the group grab's mirrored hand...), else the surface
+    /// nearest <paramref name="spot"/> (SurfaceClosest). Which way it faces: SurfaceMesh.LandingSign - a closed piece (the
+    /// body) its outside, whatever side was clicked; a sheet the side clicked, else the side toward
+    /// <paramref name="shoulder"/> (the arm's, in their model space as <paramref name="spot"/> is). The skin round it, for the
+    /// palm and fingers: walked along the surface from there (never the far side of a thin part, nor a lining), thinned
+    /// evenly - on your own body, never onto the touching arm's own skin. False when the surface can't serve: AnchorHand then.
+    /// A resting hand lands on any body skin (no kind too: the shoulder cap); a part's (breasts, butt with the thighs,
+    /// balls) only on that part - the skin round it is still all of it, whatever kind.
+    /// <paramref name="slid"/>: the butt's wheel slid the hand's landing (on this surface) along the skin to
+    /// <paramref name="spot"/> - it lands on the surface nearest there, of the skin round that landing (before thinning)
+    /// only, so never onto another layer; false: none there (that landing stays).
+    /// </summary>
+    private unsafe bool AnchorSurface(HandHold hold, SkinCloud cloud, SurfaceMesh mesh, ZoneKind kind, Vector3 spot, Vector3 shoulder, bool slid = false) {
+        if(handsCheapNow) return false;   // (a pair's hand some way off: on its spot, not stuck to the skin)
+        if(slid && (hold.SurfMesh != mesh || hold.SurfCloud != cloud)) return false;
+        using var timing = Time("hands: landing on skin");
+        var pose = Pose(hold.Actor, out _);
+        if(pose == null) return false;
+        var body = BodyFor(hold.Actor);
+        var scratch = cloud.SurfaceLandScratch;
+        if(scratch == null || scratch.Mesh != mesh) cloud.SurfaceLandScratch = scratch = new SurfaceLanding(mesh, cloud);
+        var touch = kind == ZoneKind.Skin;
+        var also = kind == ZoneKind.Butt ? ZoneKind.Thighs : kind;
+        // (on your own body: not the touching arm's own skin - it's right by the hand, but not what it rests on, nor what the
+        // fingers of a hand on a breast find)
+        var ownArm = hold.OwnBody && hold.Side is 0 or 1 ? hold.Side : -1;
+        var offArm = ownArm >= 0 ? scratch.OffArm[ownArm] : null;
+        // (skin the points leave out - no kind: the shoulder cap - is body skin a resting hand may land on, never a part)
+        bool Takes(int v) => (touch ? mesh.Kind[v] == SurfaceSource.NoKind || ZoneDef.Touchable((ZoneKind)mesh.Kind[v]) : mesh.Kind[v] == (byte)kind || mesh.Kind[v] == (byte)also) &&
+                             (ownArm < 0 || mesh.ArmSide[v] != ownArm);
+        int tri;
+        Vector3 bary;
+        var side = 0;
+        string how;
+        var clicked = hold.ClickedCloud == cloud && hold.ClickedVertex >= 0 && hold.ClickedVertex < cloud.Vertices.Count ? hold.ClickedVertex : -1;
+        if(slid) {
+            using(Time("landing: flood")) {
+                mesh.Flood(hold.SurfTri, hold.SurfBary, SurfaceFloodReach, offArm, scratch.Flood);
+                scratch.MarkFlood();
+            }
+            bool InFloodTakes(int v) => scratch.InFlood(v) && Takes(v);
+            using(Time("landing: nearest"))
+                if(!SurfaceClosest(scratch, body, pose, cloud, spot, shoulder, InFloodTakes, out tri, out bary)) return false;
+            how = "slid by the wheel, the surface nearest";
+        } else if(HitFor(hold.ClickedHit, mesh, clicked)) {
+            (tri, bary, side) = (hold.ClickedHit.Tri, hold.ClickedHit.Bary, hold.ClickedHit.Side);
+            how = "the spot clicked";
+        } else if(clicked >= 0 && CornerOf(mesh, cloud.Vertices[clicked].Surf, out tri, out bary)) how = "the clicked point's surface vertex";
+        else {
+            using(Time("landing: nearest"))
+                if(!SurfaceClosest(scratch, body, pose, cloud, spot, shoulder, Takes, out tri, out bary)) return false;
+            how = "the surface nearest";
+        }
+        if(!SurfaceSpotNow(body, pose, cloud, mesh, tri, bary, 1, out var at, out var outward)) return false;
+        // (slid: still on the piece it slid on - facing as it did there)
+        var sign = slid ? hold.SurfSign : mesh.LandingSign(tri, side, outward, shoulder - at);
+        var flood = scratch.Flood;
+        int flooded;
+        using(Time("landing: flood")) {
+            mesh.Flood(tri, bary, SurfaceFloodReach, offArm, flood);
+            flooded = flood.Count;
+            SurfaceMesh.Thin(flood, SurfaceFloodMost);
+        }
+        if(flood.Count < 8) return false;   // (too little skin round it for the palm and fingers: the points' way)
+        var piece = mesh.PieceOf(tri);
+        hold.SurfMesh = mesh;
+        hold.SurfCloud = cloud;
+        hold.SurfTri = tri;
+        hold.SurfBary = bary;
+        hold.SurfSign = sign;
+        hold.SurfNear = flood.ToArray();
+        hold.SurfFlooded = flooded;
+        hold.SurfSheet = piece >= 0 && piece < mesh.Sheet.Length && mesh.Sheet[piece];
+        hold.LandedHow = $"surface ({how})";
+        // (the points' landing let go: a hold is on one or the other)
+        hold.Anchor = hold.Near = null;
+        hold.AnchorSign = hold.NearSign = null;
+        hold.AnchorCloud = null;
+        return true;
+    }
+
+    /// <summary>
+    /// No spot on the surface to land on (not clicked on it; the clicked point has no surface vertex): the surface nearest
+    /// <paramref name="spot"/>, of the triangles whose corners <paramref name="takes"/> - and of those about as near
+    /// (SurfaceLayers), the nearest facing <paramref name="shoulder"/> (a garment's outside, not its lining; the near side of
+    /// a thin part; a sheet faces either way). Only the patches whose ball comes near the spot are worked out (a triangle
+    /// costs about 50 ns: all of them would be milliseconds).
+    /// </summary>
+    private unsafe bool SurfaceClosest(SurfaceLanding scratch, Body body, hkaPose* pose, SkinCloud cloud, Vector3 spot, Vector3 shoulder, Func<int, bool> takes,
+        out int tri, out Vector3 bary) {
+        tri = -1;
+        bary = default;
+        var mesh = scratch.Mesh;
+        scratch.Begin();
+        var round = scratch.Round;
+        for(var p = 0; p <= mesh.Patches.Length; p++) {
+            int[] verts, tris;
+            if(p == mesh.Patches.Length) { verts = mesh.LooseVerts; tris = mesh.LooseTris; }   // (the ones in no patch: always)
+            else {
+                var (bone, _, radius) = mesh.Patches[p];
+                var middle = scratch.PatchAt[p];
+                if(!float.IsFinite(middle.X) || bone >= cloud.BoneNames.Count || !SkinBoneNow(body, pose, cloud, bone, out var m)) continue;
+                var grow = MathF.Max(new Vector3(m.M11, m.M12, m.M13).Length(), MathF.Max(new Vector3(m.M21, m.M22, m.M23).Length(), new Vector3(m.M31, m.M32, m.M33).Length()));
+                if(Vector3.Distance(Vector3.Transform(middle, m), spot) > radius * grow + SurfaceLandNear) continue;
+                (verts, tris) = (mesh.PatchVerts[p], mesh.PatchTris[p]);
+            }
+            foreach(var v in verts) {
+                if(scratch.VertexRound[v] == round) continue;
+                scratch.VertexRound[v] = round;
+                // (a vertex not found: NaN, so no triangle of it is ever the nearest)
+                scratch.Now[v] = SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out _) ? at : new Vector3(float.NaN);
+            }
+            scratch.AddTris(tris);
+        }
+        var near = new ReadOnlySpan<int>(scratch.Tris, 0, scratch.TriCount);
+        var now = scratch.Now;
+        var corners = mesh.Tri;
+        bool Taken(int t) => takes(corners[t * 3]) && takes(corners[t * 3 + 1]) && takes(corners[t * 3 + 2]);
+        if(!mesh.Closest(spot, near, now, Taken, out tri, out bary, out var nearest)) return false;
+        bool Facing(int t) {
+            if(!Taken(t)) return false;
+            var piece = mesh.PieceOf(t);
+            if(piece >= 0 && piece < mesh.Sheet.Length && mesh.Sheet[piece]) return true;
+            Vector3 a = now[corners[t * 3]], b = now[corners[t * 3 + 1]], c = now[corners[t * 3 + 2]];
+            return Vector3.Dot(Vector3.Cross(b - a, c - a), shoulder - (a + b + c) / 3) > 0;
+        }
+        if(mesh.Closest(spot, near, now, Facing, out var facingTri, out var facingBary, out var facingDistance) && facingDistance <= nearest + SurfaceLayers)
+            (tri, bary) = (facingTri, facingBary);
+        return true;
+    }
+
+    /// <summary>The counterpart of AnchorNow for a hand landed on the surface (AnchorSurface): the spot it landed on and its
+    /// facing as drawn now (target's model space); and the surface round it into contactAt / contactNormal (the hand's model
+    /// space, through <paramref name="toMine"/>), so the palm and fingers find it as they find the points. False when the
+    /// surface it landed on isn't the skin's any more (dropped, built again: it lands again).</summary>
+    private unsafe bool SurfaceAnchorNow(HandHold hold, Func<Vector3, Vector3> toMine, Func<Vector3, Vector3> turnToMine, out Vector3 spot, out Vector3 facing) {
+        using var timing = Time("hands: skin under hand");
+        spot = facing = default;
+        var cloud = hold.SurfCloud;
+        var mesh = hold.SurfMesh;
+        var near = hold.SurfNear;
+        if(cloud == null || mesh == null || near == null || mesh != cloud.Surface) return false;
+        var pose = Pose(hold.Actor, out _);
+        if(pose == null) return false;
+        var body = BodyFor(hold.Actor);
+        if(!SurfaceSpotNow(body, pose, cloud, mesh, hold.SurfTri, hold.SurfBary, hold.SurfSign, out spot, out facing)) return false;
+        // (for the game checks: where it is, and where the spot clicked is)
+        hold.SurfSpotNow = spot;
+        hold.SurfFacingNow = facing;
+        var hit = hold.ClickedHit;
+        hold.SurfHitNow = hit.Mesh == mesh && SurfaceSpotNow(body, pose, cloud, mesh, hit.Tri, hit.Bary, 1, out var hitAt, out _) ? hitAt : new Vector3(float.NaN);
+        contactAt.Clear();
+        contactNormal.Clear();
+        var sign = hold.SurfSign;   // (the flood is all of one piece: one way for all of it)
+        foreach(var v in near) {
+            if(!SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out var normal) || normal == Vector3.Zero) continue;
+            contactAt.Add(toMine(at));
+            contactNormal.Add(SafeNormal(turnToMine(normal * sign), Vector3.UnitZ));
+        }
+        contactVersion++;   // (the grid for finding the nearest of them is made again when next asked)
+        return contactAt.Count >= 8;
+    }
+
+    /// <summary>Where a pick's hit on <paramref name="mesh"/> (the skin's surface now) is drawn now, and which way a hand
+    /// there faces (target's model space): a closed piece its outside, a sheet the side clicked. False if the hit isn't on
+    /// it, or doesn't stand for <paramref name="vertex"/>.</summary>
+    private unsafe bool SurfaceHitNow(nint actor, SkinCloud cloud, SurfaceMesh mesh, SurfaceHit hit, int vertex, out Vector3 at, out Vector3 facing) {
+        at = facing = default;
+        if(!HitFor(hit, mesh, vertex)) return false;
+        var pose = Pose(actor, out _);
+        if(pose == null || !SurfaceSpotNow(BodyFor(actor), pose, cloud, mesh, hit.Tri, hit.Bary, 1, out at, out facing)) return false;
+        facing *= mesh.LandingSign(hit.Tri, hit.Side, facing, Vector3.Zero);
+        return true;
+    }
+
+    /// <summary>
+    /// Dev only (for the game checks; goes in S9): how a hand's last landing on the skin went - <paramref name="path"/>
+    /// "surface (how its spot was found)" or "points" (empty: none yet) - and, on the surface, the spot it landed on and its
+    /// facing now, the spot clicked now (world; NaN: not known, or no spot clicked on the surface), the skin round it
+    /// walked along the surface before and after thinning, and whether the piece it's on is a sheet.
+    /// </summary>
+    internal bool DebugHandAnchor(int side, out string path, out Vector3 spot, out Vector3 facing, out Vector3 clicked, out int flooded, out int kept, out bool sheet) {
+        path = string.Empty;
+        spot = facing = clicked = new Vector3(float.NaN);
+        flooded = kept = 0;
+        sheet = false;
+        if(side is not (0 or 1) || hands[side] is not { } hold) return false;
+        path = hold.LandedHow;
+        if(hold.SurfMesh == null || !Root(hold.Actor, out var at, out var turn, out var scale)) return path.Length > 0;
+        flooded = hold.SurfFlooded;
+        kept = hold.SurfNear?.Length ?? 0;
+        sheet = hold.SurfSheet;
+        Vector3 World(Vector3 model) => at + Vector3.Transform(model * scale, turn);
+        spot = World(hold.SurfSpotNow);
+        facing = SafeNormal(Vector3.Transform(hold.SurfFacingNow, turn), new Vector3(float.NaN));
+        if(float.IsFinite(hold.SurfHitNow.X)) clicked = World(hold.SurfHitNow);
         return true;
     }
 }

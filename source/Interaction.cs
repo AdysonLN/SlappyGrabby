@@ -30,6 +30,7 @@ public sealed partial class Plugin {
         public bool Hands;            // grabbed with your character's hand(s), not by dragging
         public ImGuiMouseButton Button;   // left click: your left hand; right click: your right hand
         public int Vertex = -1;           // the skin point clicked (the hand goes there), -1: by circle
+        public SurfaceHit Hit;            // (...and where on the skin's surface: a hand resting on the skin lands right there)
         public HandHold? Touch;           // a hand resting on the skin (anywhere): it slides along under the mouse
         public bool Approaching;          // too far for your hand: walking over to them (the button still held) - grabbed once in reach
         public DateTime ApproachAt;
@@ -168,6 +169,7 @@ public sealed partial class Plugin {
         }
         // on the body itself: the part whose real skin is under the mouse (its circle only where the skin isn't known)
         var meshVertex = -1;
+        SurfaceHit meshHit = default;
         // a lock of hair: an ear / the tail under the mouse nearer the camera wins over it
         if(haveCamera && hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hair) {
             var front = Vector3.Distance(circleCamera, targets[hovered].Centre);
@@ -187,7 +189,7 @@ public sealed partial class Plugin {
             int pickedVertex, pickedSide;
             nint pickedActor;
             ZoneKind pickedKind;
-            SurfaceHit pickedHit;   // (where on the surface: kept with the pick - nothing reads it yet)
+            SurfaceHit pickedHit;   // (where on the surface: kept with the pick - a hand resting on the skin lands there)
             // (the mouse resting: what's under it a moment ago still is - looked for again only ~20 times a second, or
             // as soon as the mouse moves)
             var pickNow = DateTime.UtcNow;
@@ -206,6 +208,7 @@ public sealed partial class Plugin {
                WristSkin(handCloud, pickedSide) is var wristAt and >= 0) {
                 pickedKind = ZoneKind.Skin;
                 pickedVertex = wristAt;
+                pickedHit = default;   // (not where the mouse is)
             }
             if(picked && TouchRefused(pickedActor)) picked = false;   // (their Touch off for you: nothing of theirs to grab)
             // the hair itself under the mouse: the lock that bit of it hangs from, taken there - anywhere on the hair, not
@@ -222,8 +225,9 @@ public sealed partial class Plugin {
             }
             if(picked) {
                 meshVertex = pickedVertex;
+                meshHit = pickedHit;
                 // middle mouse held: the hand already on that part slides to this spot (the group key: both, mirrored)
-                if(slideDown) MoveHandTo(pickedActor, pickedKind, pickedSide, pickedVertex, group);
+                if(slideDown) MoveHandTo(pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit, group);
                 if(pickedKind == ZoneKind.Hand) hovered = -1;
                 else if(config.UseHands && ZoneDef.Touchable(pickedKind)) {
                     // anywhere else on the body (with hands): the hand rests there - and slides along while held
@@ -232,6 +236,7 @@ public sealed partial class Plugin {
                     if(press is { Grabbing: true, Touch: { Releasing: false } touching } && touching.Actor == pickedActor &&
                         touching.ClickedVertex != pickedVertex && skins.TryGetValue(pickedActor, out var touchCloud) && SlideDue(touching)) {
                         // (lands again there, gliding over - if the arm reaches it there: Hands.cs)
+                        touching.SlideHit = pickedHit;   // (before SlideTo: the bone update goes by that)
                         touching.SlideTo = pickedVertex;
                         touching.SlideCloud = touchCloud;
                     }
@@ -265,7 +270,7 @@ public sealed partial class Plugin {
                 Target = targets[hovered], StartMouse = mouse, StartTime = now, Pair = pair >= 0 ? targets[pair] : null,
                 Button = handClicked[1] || (handDown[1] && !handDown[0])   // (which hand - kept as the mouse button it's by default)
                     ? ImGuiMouseButton.Right : ImGuiMouseButton.Left,
-                Vertex = meshVertex,
+                Vertex = meshVertex, Hit = meshHit,
             };
             // (hair: the lock under the mouse is the one slapped / pulled)
             if(press.Target.Lock is { } pressedLock) PickHair(press.Target.Actor, pressedLock);
@@ -295,7 +300,7 @@ public sealed partial class Plugin {
                 // (one part: the hand of the button you clicked with - the other hand stays where it is)
                 press.Hands = (config.UseHands || (ZoneDef.All[press.Target.Zone].Kind == ZoneKind.Hand && IsPair(press.Target.Actor))) &&
                     TryStartHands(press.Target, press.Pair,
-                    press.Pair == null ? (press.Button == ImGuiMouseButton.Right ? 1 : 0) : null, press.Vertex);
+                    press.Pair == null ? (press.Button == ImGuiMouseButton.Right ? 1 : 0) : null, press.Vertex, clickedHit: press.Hit);
                 if(press.Hands) HandsStarted(press);
                 if(!press.Hands && SelfActor() is { } why)
                     Log.Warning($"[hands] no hand on {NameOf(press.Target.Actor)}'s {ZoneDef.All[press.Target.Zone].Name}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
@@ -328,7 +333,7 @@ public sealed partial class Plugin {
                     if(t.Actor == walking.Target.Actor && t.Zone == walking.Target.Zone && t.Lock == walking.Target.Lock) { walking.Target = t; walking.ActorAtPress = ActorAt(t.Actor); break; }
                 // (a little inside your reach - 10% - not at its very edge; got there and still not: as far as it does reach)
                 var factor = walking.ArrivedAt is { } got && (DateTime.UtcNow - got).TotalSeconds > 0.6 ? 1f : 0.9f;
-                if(TryStartHands(walking.Target, walking.Pair, walking.Pair == null ? (walking.Button == ImGuiMouseButton.Right ? 1 : 0) : null, walking.Vertex, factor)) {
+                if(TryStartHands(walking.Target, walking.Pair, walking.Pair == null ? (walking.Button == ImGuiMouseButton.Right ? 1 : 0) : null, walking.Vertex, factor, walking.Hit)) {
                     walking.Hands = true;
                     walking.Approaching = false;
                     HandsStarted(walking);
@@ -710,7 +715,7 @@ public sealed partial class Plugin {
             // (by hand: harder - a real swing behind it)
             Action hit = pair is { } both ? () => SlapBoth(t, both, now) : () => SlapOne(t, now);
             Action handHit = pair is { } both2 ? () => SlapBoth(t, both2, now, HandSlapBoost) : () => SlapOne(t, now, HandSlapBoost);
-            if(!(config.UseHands && config.HandSlaps && HandSlap(t, pair, press.Button, press.Vertex, handHit))) hit();
+            if(!(config.UseHands && config.HandSlaps && HandSlap(t, pair, press.Button, press.Vertex, handHit, press.Hit))) hit();
         }
         press = null;
     }
@@ -799,13 +804,13 @@ public sealed partial class Plugin {
 
     /// <summary>A slap with your hand (the button's - both for a group slap): it swings in, the hit when it lands, and
     /// it's straight back. False: no free hand / out of reach (the slap's done without one).</summary>
-    private bool HandSlap(Target t, Target? pair, ImGuiMouseButton button, int vertex, Action hit) {
+    private bool HandSlap(Target t, Target? pair, ImGuiMouseButton button, int vertex, Action hit, SurfaceHit clickedHit = default) {
         if(ZoneDef.All[t.Zone].Kind is not (ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Penis or ZoneKind.Skin or ZoneKind.Balls)) return false;
         int? side = pair == null ? (button == ImGuiMouseButton.Right ? 1 : 0) : null;
         // (a hand busy holding something: not that one)
         if(side is { } one ? hands[one] is { Releasing: false } : hands[0] is { Releasing: false } || hands[1] is { Releasing: false }) return false;
         var before = new[] { hands[0], hands[1] };
-        if(!TryStartHands(t, pair, side, vertex)) return false;
+        if(!TryStartHands(t, pair, side, vertex, clickedHit: clickedHit)) return false;
         var first = true;
         for(var s = 0; s < 2; s++) {
             if(hands[s] is not { } swung || swung == before[s]) continue;
@@ -828,8 +833,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Middle-drag: the hand holding that part (the one on that side) slides to that skin point - the penis:
-    /// to that point along the shaft. With the group key the other hand goes to the same spot mirrored.</summary>
-    private void MoveHandTo(nint actor, ZoneKind kind, int side, int vertex, bool both) {
+    /// to that point along the shaft. With the group key the other hand goes to the same spot mirrored. <paramref name="hit"/>:
+    /// where on the skin's surface the mouse is (the hand lands right there; the mirrored one by its point).</summary>
+    private void MoveHandTo(nint actor, ZoneKind kind, int side, int vertex, SurfaceHit hit, bool both) {
         if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return;
         // anywhere on the body: the hand resting nearest there slides over (just the one)
         if(ZoneDef.Touchable(kind)) {
@@ -843,6 +849,7 @@ public sealed partial class Plugin {
             }
             if(nearest != null && nearest.ClickedVertex != vertex && SlideDue(nearest)) {
                 // (only if the arm reaches it there: Hands.cs)
+                nearest.SlideHit = hit;   // (before SlideTo: the bone update goes by that)
                 nearest.SlideTo = vertex;
                 nearest.SlideCloud = cloud;
             }
@@ -865,6 +872,7 @@ public sealed partial class Plugin {
             if(!SlideDue(hold)) continue;
             hold.ClickedVertex = spot;
             hold.ClickedCloud = cloud;
+            hold.ClickedHit = spot == vertex ? hit : default;
             hold.AnchorWheel = float.NaN;   // lands again there (the bone update picks it up)
         }
     }

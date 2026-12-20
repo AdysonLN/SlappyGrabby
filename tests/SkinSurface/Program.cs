@@ -34,6 +34,7 @@ internal static class Program {
         Hits();
         Nearest();
         Floods();
+        Landings();
         Capsules();
         Decimation();
         NoKindBand();
@@ -438,6 +439,71 @@ internal static class Program {
         Check(reached.Count > 0 && bottom == 0, $"Flood doesn't walk onto or past vertices it's told to leave ({reached.Count} reached, {bottom} below)");
     }
 
+    // (the saddle's surface and its true facing, as Orientation has them)
+    private static Vector3 HollowAt(float u, float y) {
+        var r = TorsoR - Saddle(u, y);
+        return new Vector3(MathF.Sin(u) * r, y, MathF.Cos(u) * r);
+    }
+
+    private static Vector3 HollowOut(float u, float y) {
+        const float h = 1e-3f;
+        return Vector3.Normalize(Vector3.Cross(HollowAt(u + h, y) - HollowAt(u - h, y), HollowAt(u, y + h) - HollowAt(u, y - h)));
+    }
+
+    private static void Landings() {
+        // the skin round a hand in the hollow of the back, thinned: evenly over its reach, not just the nearest
+        var hollow = Hollow();
+        var all = AllTris(hollow);
+        var reached = new List<int>();
+        hollow.Closest(HollowAt(MathF.PI, 0), all, hollow.Rest, null, out var back, out var bary, out _);
+        hollow.Flood(back, bary, 0.16f, null, reached);
+        var start = hollow.RestAt(back, bary);
+        var full = reached.ToList();
+        var most = full.Count / 4;
+        SurfaceMesh.Thin(reached, most);
+        float Far(List<int> list) => list.Max(v => Vector3.Distance(hollow.Rest[v], start));
+        float Inner(List<int> list) => (float)list.Count(v => Vector3.Distance(hollow.Rest[v], start) < 0.08f) / list.Count;
+        Check(full.Count > 150 && reached.Count == most && reached[0] == full[0] && reached.Distinct().Count() == most && reached.All(full.Contains),
+            $"Thin a flood of {full.Count} to {most}: that many, each once, the nearest first, all of the flood's");
+        Check(Far(reached) >= 0.9f * Far(full) && MathF.Abs(Inner(reached) - Inner(full)) < 0.05f,
+            $"Thin: evenly - its far edge kept ({Far(reached) * 100:0.0} of {Far(full) * 100:0.0} cm), as much within 8 cm as before ({Inner(reached):0.00} / {Inner(full):0.00})");
+        var few = full.Take(10).ToList();
+        SurfaceMesh.Thin(few, 450);
+        Check(few.SequenceEqual(full.Take(10)), "Thin: a flood with fewer than that left as it is");
+
+        // a hand landing in the hollow faces out - from either side clicked, or none (the body's a closed piece)
+        int spots = 0, wrong = 0;
+        var worst = 1f;
+        for(var y = -0.12f; y <= 0.121f; y += 0.04f)
+            for(var s = -0.04f; s <= 0.041f; s += 0.02f) {
+                var u = MathF.PI + s / TorsoR;
+                if(!hollow.Closest(HollowAt(u, y), all, hollow.Rest, null, out var tri, out var at, out _)) continue;
+                spots++;
+                var outward = hollow.NormalAt(tri, at);
+                foreach(var side in new[] { 1, -1, 0 }) {
+                    var facing = outward * hollow.LandingSign(tri, side, outward, -outward);   // (the shoulder taken inside it: still out)
+                    var agree = Vector3.Dot(facing, HollowOut(u, y));
+                    worst = MathF.Min(worst, agree);
+                    if(agree < 0.9f) wrong++;
+                }
+            }
+        Check(spots == 35 && wrong == 0, $"a landing in the saddle faces out whichever side was clicked ({spots} spots, {wrong} not; worst agreement {worst:0.000})");
+
+        // a sheet (the lined skirt, wound with its outside facing the body): the side clicked; with none, the shoulder's
+        var dressed = Dressed();
+        var every = AllTris(dressed);
+        dressed.Closest(new Vector3(0, (SkirtLow + SkirtHigh) / 2, SkirtOut + 0.01f), every, dressed.Rest, t => TriModel(dressed, t) == 2, out var skirt, out var on, out _);
+        var wound = dressed.NormalAt(skirt, on);
+        var front = Vector3.UnitZ;   // (the shoulder: in front of the skirt)
+        var clicked = dressed.LandingSign(skirt, 1, wound, front) == 1 && dressed.LandingSign(skirt, -1, wound, front) == -1;
+        var shoulders = Vector3.Dot(wound * dressed.LandingSign(skirt, 0, wound, front), front);
+        Check(clicked && shoulders > 0.9f, $"a landing on a sheet: the side clicked; with none, toward the shoulder ({shoulders:0.000} that way)");
+        dressed.Closest(new Vector3(0, 0.12f, ShirtR + 0.01f), every, dressed.Rest, t => TriModel(dressed, t) == 1, out var shirt, out on, out _);
+        var shirtOut = dressed.NormalAt(shirt, on);
+        Check(dressed.LandingSign(shirt, -1, shirtOut, -front) == 1 && Vector3.Dot(shirtOut, front) > 0.9f,
+            "a landing on the open shirt (turned out, not a sheet): out, its inside clicked or not");
+    }
+
     private static (Vector3 A, Vector3 B, float R) Posed(BoneCapsule c) {
         var (at, turn) = BoneRest[c.Bone];
         return (at + Vector3.Transform(c.A, turn), at + Vector3.Transform(c.B, turn), c.Radius);
@@ -742,6 +808,18 @@ internal static class Program {
         clock.Restart();
         for(var k = 0; k < 200; k++) mesh.Flood(tri, bary, 0.16f, null, reached);
         var flood = clock.Elapsed.TotalMilliseconds / 200;
+        // (a landing's flood on a torso as fine as the plugin decimates the skin, 6 mm: thousands reached, thinned to 450)
+        var maker = new Maker();
+        maker.Revolve(CapsuleRings(TorsoLow, TorsoHigh, TorsoR, 24, 84), Vector3.Zero, 136, 0, 0);
+        var fine = maker.Build();
+        fine.Closest(new Vector3(0, 0.1f, TorsoR), AllTris(fine), fine.Rest, null, out var fineTri, out var fineBary, out _);
+        var thinned = new List<int>();
+        fine.Flood(fineTri, fineBary, 0.16f, null, thinned);
+        var fineReached = thinned.Count;
+        clock.Restart();
+        for(var k = 0; k < 50; k++) { fine.Flood(fineTri, fineBary, 0.16f, null, thinned); SurfaceMesh.Thin(thinned, 450); }
+        var fineFlood = clock.Elapsed.TotalMilliseconds / 50;
+        Console.WriteLine($"     a landing's flood at 6 mm: {fineReached} reached in 16 cm, thinned to {thinned.Count}: {fineFlood * 1000:0} µs");
         clock.Restart();
         TorsoAndArm();
         var build = clock.Elapsed.TotalMilliseconds;

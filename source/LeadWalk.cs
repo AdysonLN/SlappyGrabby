@@ -1568,6 +1568,10 @@ public sealed partial class Plugin {
                 h.Actor = to;
                 h.ClickedVertex = -1;
                 h.ClickedCloud = null;
+                h.ClickedHit = default;
+                h.SurfMesh = null;
+                h.SurfCloud = null;
+                h.SurfNear = null;
                 h.Anchor = h.Near = null;
                 h.AnchorCloud = null;
                 h.AnchorSign = h.NearSign = null;

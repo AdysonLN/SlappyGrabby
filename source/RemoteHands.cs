@@ -759,7 +759,7 @@ public sealed partial class Plugin {
                 // (a lock of hair: their hand gone over to another lock - that one's pulled now, unless another hand has this one)
                 if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0 && PickHair(target, w.HairLock, hold)) hold.HairLock = w.HairLock;
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
-                if(w.Clicked != hold.ClickedRest) { hold.ClickedRest = w.Clicked; hold.ClickedCloud = null; hold.ClickedVertex = -1; }
+                if(w.Clicked != hold.ClickedRest) { hold.ClickedRest = w.Clicked; hold.ClickedCloud = null; hold.ClickedVertex = -1; hold.ClickedHit = default; }
                 if(hold.ClickedRest is { } rest && hold.ClickedCloud == null && skins.TryGetValue(target, out var cloud) && cloud.Done) {
                     var kind = ZoneDef.All[hold.Zone].Kind;
                     var sideOfPart = SideOf(hold.Zone);
@@ -776,6 +776,7 @@ public sealed partial class Plugin {
                     if(best >= 0) {
                         hold.ClickedVertex = best;
                         hold.ClickedCloud = cloud;
+                        hold.ClickedHit = default;   // (a rest position, not a hit here: the point's own surface vertex)
                         // land there, gliding over from where it was (the anchor kept: dropping it lost the old spot to
                         // glide from - every update jumped the hand straight over)
                         hold.AnchorWheel = float.NaN;
