@@ -315,6 +315,99 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- breasts / butt: stuck to the skin it landed on
 
+    // Scratch for sequential hand landings in the bone hook. Only the final
+    // anchor and contact arrays escape to HandHold.
+    private readonly List<(int Index, Vector3 At, Vector3 Normal)> landingPoints = new();
+    private readonly List<(int Index, Vector3 At, Vector3 Normal)> landingInner = new(12);
+    private readonly List<int> landingNear = new();
+    private readonly Dictionary<string, Vector3?> landingBones = new();
+    private int[] landingByVertex = Array.Empty<int>();
+
+    // A bit per sorted point in each axis bin. Adjacent bins overlap by one
+    // cell, so a query needs only three masks. Wrapping can add candidates
+    // but the exact distance test still decides which points contribute.
+    private const int LandingBins = 32;
+    private ulong[] landingMasks = Array.Empty<ulong>();
+    private int landingWords;
+    private Vector3 landingSum;
+
+    // 1/16 m is just wider than LocalReach, so no neighbour is over one cell away.
+    private const float LandingScale = 16f;
+    private static int LandingBin(float value) => (int)MathF.Floor(value * LandingScale) & (LandingBins - 1);
+
+    private void BuildLandingMasks() {
+        landingWords = 0;
+        if(landingPoints.Count < 256) return;
+        // A compact patch can occupy only adjacent bins, making every point
+        // a candidate. The original linear scan is faster in that case.
+        var min = landingPoints[0].At;
+        var max = min;
+        foreach(var point in landingPoints) {
+            var at = point.At;
+            if(!(Vector3.Abs(at).LengthSquared() < 1e12f)) return;
+            min = Vector3.Min(min, at);
+            max = Vector3.Max(max, at);
+        }
+        // The bounding box diagonal bounds every pairwise distance. If the
+        // entire patch fits, each query has the same sum in the same order.
+        if(Vector3.DistanceSquared(min, max) <= LocalReach * LocalReach) {
+            landingSum = Vector3.Zero;
+            foreach(var point in landingPoints) landingSum += point.At;
+            landingWords = -1;
+            return;
+        }
+        var span = (max - min) * LandingScale;
+        if(MathF.Max(span.X, MathF.Max(span.Y, span.Z)) <= 1f) return;
+        var words = (landingPoints.Count + 63) / 64;
+        var length = 3 * LandingBins * words;
+        if(landingMasks.Length < length) landingMasks = new ulong[length];
+        else Array.Clear(landingMasks, 0, length);
+        for(var i = 0; i < landingPoints.Count; i++) {
+            var at = landingPoints[i].At;
+            var bit = 1UL << (i & 63);
+            for(var axis = 0; axis < 3; axis++) {
+                var cell = LandingBin(at[axis]);
+                var offset = axis * LandingBins * words + (i >> 6);
+                for(var d = -1; d <= 1; d++)
+                    landingMasks[offset + ((cell + d) & (LandingBins - 1)) * words] |= bit;
+            }
+        }
+        landingWords = words;
+    }
+
+    private int LandingNeighbours(Vector3 at, out Vector3 around) {
+        around = Vector3.Zero;
+        var count = 0;
+        var words = landingWords;
+        if(words < 0) {
+            around = landingSum;
+            return landingPoints.Count;
+        }
+        if(words == 0) {
+            foreach(var q in landingPoints) {
+                if(Vector3.DistanceSquared(q.At, at) > LocalReach * LocalReach) continue;
+                around += q.At;
+                count++;
+            }
+            return count;
+        }
+        var x = LandingBin(at.X) * words;
+        var y = (LandingBins + LandingBin(at.Y)) * words;
+        var z = (2 * LandingBins + LandingBin(at.Z)) * words;
+        for(var w = 0; w < words; w++) {
+            var bits = landingMasks[x + w] & landingMasks[y + w] & landingMasks[z + w];
+            // Low bits first preserves the original floating-point summation order.
+            while(bits != 0) {
+                var q = landingPoints[(w << 6) + BitOperations.TrailingZeroCount(bits)];
+                bits &= bits - 1;
+                if(Vector3.DistanceSquared(q.At, at) > LocalReach * LocalReach) continue;
+                around += q.At;
+                count++;
+            }
+        }
+        return count;
+    }
+
     /// <summary>Picks the skin points the hand lands on (the dozen nearest the grip's spot) and the skin around them
     /// (for the fingers). Spots in the target's model space.</summary>
     private unsafe bool AnchorHand(HandHold hold, SkinCloud cloud, ZoneKind kind, Vector3 spot) {
@@ -325,7 +418,8 @@ public sealed partial class Plugin {
         var body = BodyFor(hold.Actor);
         var also = kind == ZoneKind.Butt ? ZoneKind.Thighs : kind;
         var touch = kind == ZoneKind.Skin;   // resting anywhere: any touchable skin, near the spot
-        var points = new List<(int Index, Vector3 At, Vector3 Normal)>();
+        var points = landingPoints;
+        points.Clear();
         var part = Time("landing: skin now");
         var middle = Vector3.Zero;
         for(var i = 0; i < cloud.Vertices.Count; i++) {
@@ -344,17 +438,12 @@ public sealed partial class Plugin {
         part = Time("landing: sort");
         points.Sort((a, b) => Vector3.DistanceSquared(a.At, spot).CompareTo(Vector3.DistanceSquared(b.At, spot)));
         part.Dispose();
+        using(Time("landing: index")) BuildLandingMasks();
         part = Time("landing: edges, near");
         // the deadzone: not on the part's very edge (the skin round a point there is all to one side - which way is
         // out can't be told, the palm would flip) - the hand lands on the nearest skin a little way in from it
         bool Edge(Vector3 at, Vector3 normal) {
-            var around = Vector3.Zero;
-            var count = 0;
-            foreach(var q in points) {
-                if(Vector3.DistanceSquared(q.At, at) > LocalReach * LocalReach) continue;
-                around += q.At;
-                count++;
-            }
+            var count = LandingNeighbours(at, out var around);
             if(count < 6) return true;
             var off = around / count - at;
             var n = SafeNormal(normal, Vector3.UnitZ);
@@ -365,7 +454,8 @@ public sealed partial class Plugin {
         // point against every other: that was millions of checks each time a hand landed - every frame, dragging one)
         var inner = points;
         if(!touch) {
-            var found = new List<(int Index, Vector3 At, Vector3 Normal)>(12);
+            var found = landingInner;
+            found.Clear();
             foreach(var p in points) {
                 if(Edge(p.At, p.Normal)) continue;
                 found.Add(p);
@@ -375,25 +465,27 @@ public sealed partial class Plugin {
         }
         var anchor = new int[12];
         var anchorAt = Vector3.Zero;
-        var anchorFacing = Vector3.Zero;
-        for(var k = 0; k < anchor.Length; k++) { anchor[k] = inner[k].Index; anchorAt += inner[k].At; anchorFacing += inner[k].Normal; }
+        for(var k = 0; k < anchor.Length; k++) { anchor[k] = inner[k].Index; anchorAt += inner[k].At; }
         anchorAt /= anchor.Length;
         // the skin round it, for the fingers to touch
-        var near = new List<int>();
+        var near = landingNear;
+        near.Clear();
         var reach = 0.16f * 0.16f;
         foreach(var p in points) if(Vector3.DistanceSquared(p.At, anchorAt) < reach) near.Add(p.Index);
         if(near.Count > 450) {
             var step = near.Count / 450f;
-            var thin = new List<int>();
-            for(var f = 0f; f < near.Count; f += step) thin.Add(near[(int)f]);
-            near = thin;
+            var kept = 0;
+            for(var f = 0f; f < near.Count; f += step) near[kept++] = near[(int)f];
+            near.RemoveRange(kept, near.Count - kept);
         }
         // each point's outside, from its own neighbourhood: a breast / cheek / shaft bulges, so the outside is away from
         // the middle of the skin round it (one guess for the whole part goes wrong on its far sides)
-        var byIndex = new Dictionary<int, (Vector3 At, Vector3 Normal)>();
-        foreach(var p in points) byIndex[p.Index] = (p.At, p.Normal);
+        // Only indices from this landing's points are queried.
+        if(landingByVertex.Length < cloud.Vertices.Count) landingByVertex = new int[cloud.Vertices.Count];
+        for(var i = 0; i < points.Count; i++) landingByVertex[points[i].Index] = i;
         // (a breast / cheek: away from its own bone inside it, where that's clear - right to its edges)
-        var boneAt = new Dictionary<string, Vector3?>();
+        var boneAt = landingBones;
+        boneAt.Clear();
         Vector3? BoneOf(int index) {
             var name = cloud.Vertices[index].PartBone;
             if(touch || string.IsNullOrEmpty(name)) return null;
@@ -403,7 +495,7 @@ public sealed partial class Plugin {
             return found;
         }
         float SignOf(int index) {
-            var (at, normal) = byIndex[index];
+            var (_, at, normal) = points[landingByVertex[index]];
             if(BoneOf(index) is { } inside) {
                 var away = at - inside;
                 if(away.LengthSquared() > 1e-8f && normal.LengthSquared() > 1e-8f) {
@@ -411,13 +503,7 @@ public sealed partial class Plugin {
                     if(MathF.Abs(lean) > 0.25f) return lean < 0 ? -1 : 1;
                 }
             }
-            var around = Vector3.Zero;
-            var count = 0;
-            foreach(var q in points) {
-                if(Vector3.DistanceSquared(q.At, at) > LocalReach * LocalReach) continue;
-                around += q.At;
-                count++;
-            }
+            var count = LandingNeighbours(at, out var around);
             if(count < 4) return Vector3.Dot(normal, at - middle) < 0 ? -1 : 1;
             return Vector3.Dot(normal, at - around / count) < 0 ? -1 : 1;
         }

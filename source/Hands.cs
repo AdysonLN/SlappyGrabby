@@ -1665,7 +1665,9 @@ public sealed partial class Plugin {
         target = default;
         if(!CameraPosition(out var camera)) return false;
         scratch.Clear();
-        AddTargets(actor, camera, scratch, everything: true);
+        // (a hand on the skin itself, or on a hand: found on the mesh - never a circle)
+        if((uint)zone >= (uint)ZoneDef.All.Length || ZoneDef.All[zone].Kind is ZoneKind.Skin or ZoneKind.Hand) return false;
+        AddTargets(actor, camera, scratch, heldZone: zone);   // (only the part held: not every part's circle for the one)
         foreach(var t in scratch) if(t.Zone == zone) { target = t; return true; }
         return false;
     }

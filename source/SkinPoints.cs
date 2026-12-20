@@ -75,6 +75,7 @@ public sealed partial class Plugin {
         // space, rest pose) and how far from it its furthest point is - to tell which of the skin is near the mouse
         // without working every point of it out
         public (int Bone, Vector3 Local, float Radius)[]? Patches;
+        public PickState? PickScratch;   // (the mouse's look over this skin: its lists, kept from frame to frame)
         public int[][] PatchPoints = Array.Empty<int[]>();   // (each patch's skin points: into Vertices)
         public int[] LoosePoints = Array.Empty<int>();       // (the points in no patch: always looked at)
         public int[][] BonePatches = Array.Empty<int[]>();   // (per bone: its patches - none: empty)
@@ -1257,7 +1258,11 @@ public sealed partial class Plugin {
             // (and of the one under the mouse, only the skin round the bones that are near it: each bone on the screen
             // with how far its skin reaches from it - the rest of the body's points not worked out at all)
             if(cloud.Patches == null) MakePatches(cloud);
-            var state = new PickState(cloud.BoneNames.Count, cloud.Patches!.Length);
+            // (its working lists kept with the skin - one skin per character - and only cleared: not made anew each frame)
+            var state = cloud.PickScratch;
+            if(state == null || state.Known.Length != cloud.BoneNames.Count || state.Near.Length != cloud.Patches!.Length)
+                cloud.PickScratch = state = new PickState(cloud.BoneNames.Count, cloud.Patches!.Length);
+            else { Array.Clear(state.Known); Array.Clear(state.Near); }
             float front;
             using(Time("pick: bones")) front = PickBonesNear(who, cloud, at, turn, scale, mouse, camera, wide + cell * 2, state);
             // (someone else's hands, to hold them: not by their bones' skin - looked at whatever)

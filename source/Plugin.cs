@@ -1205,6 +1205,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         return ((renderFrame + (int)((actor >> 4) & 1)) & 1) == 0;
     }
 
+    private readonly HashSet<nint> deltaAlive = new();
+
     private void OnDraw() {
         using var allUi = Time("all: ui");
         Step("frame start", () => {
@@ -1281,7 +1283,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             var followedNow = deltaActors;
             var fluidsNow = fluidDeltaActors;
             if(followedNow.Length > 0 || fluidsNow.Length > 0) {
-                var alive = new System.Collections.Generic.HashSet<nint>();
+                var alive = deltaAlive;
+                alive.Clear();
                 foreach(var obj in Objects) alive.Add(obj.Address);
                 foreach(var followed in followedNow) if(alive.Contains(followed) && DeltaDue(followed)) UpdateDelta(followed);
                 foreach(var followed in fluidsNow) if(alive.Contains(followed) && Array.IndexOf(followedNow, followed) < 0 && DeltaDue(followed)) UpdateDelta(followed);

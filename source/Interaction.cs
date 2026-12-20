@@ -182,8 +182,8 @@ public sealed partial class Plugin {
         var hairHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hair;
         if(config.MeshPick && !looseHovered && CameraPosition(out var pickCamera)) {
             // (anyone in reach - not only those with a circle: a Lalafell has few of them, the skin's what's picked)
-            var actors = new List<nint>(pickActors);
-            foreach(var t in targets) if(!actors.Contains(t.Actor)) actors.Add(t.Actor);
+            // (everyone with a circle is in it already: added before any of their circles are made)
+            var actors = pickActors;
             bool picked;
             int pickedVertex, pickedSide;
             nint pickedActor;
@@ -424,7 +424,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private void AddTargets(nint actor, Vector3 camera, List<Target> into, bool everything = false) {
+    private void AddTargets(nint actor, Vector3 camera, List<Target> into, int? heldZone = null) {
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
         var body = BodyFor(actor);
         try {
@@ -444,7 +444,7 @@ public sealed partial class Plugin {
                 chestForward = SafeNormal(Vector3.Cross(SafeNormal(muneL - muneR, left), chestUp), forward);
             void AddCircle(int z, ZoneDef zone, Vector3 centre, Vector3 outward, Vector3 spin, Vector3 slapWay, float alongAt = float.NaN, float lever = 0, string? hairLock = null) {
                 var world = rootAt + Vector3.Transform(centre * rootScale, rootTurn);
-                if(!everything && Vector3.Distance(camera, world) > config.MaxDistance * Math.Max(0.6f, size)) return;
+                if(!heldZone.HasValue && Vector3.Distance(camera, world) > config.MaxDistance * Math.Max(0.6f, size)) return;
                 if(!GameGui.WorldToScreen(world, out var screen)) return;
                 // the circle's size on screen: its radius, side-on to the camera
                 var view = SafeNormal(world - camera, Vector3.UnitZ);
@@ -455,13 +455,13 @@ public sealed partial class Plugin {
             }
             for(var z = 0; z < ZoneDef.All.Length; z++) {
                 var zone = ZoneDef.All[z];
-                if(!everything && !config.ZoneOn(zone.Kind)) continue;
+                if(heldZone.HasValue ? z != heldZone.Value : !config.ZoneOn(zone.Kind)) continue;
                 if(LalaOff(zone.Kind) && LalaGuard(actor)) continue;
                 if(zone.Kind is ZoneKind.Skin or ZoneKind.Hand) continue;   // (by the skin itself, no circle)
                 if(zone.Kind == ZoneKind.Hair) {
                     // hair: one circle, on the lock nearest the mouse where it's nearest (everything: on the lock being
                     // pulled - where a hand on it is looked for). Their hair set not to be grabbed: none
-                    if(!HairRefused(actor) && HairSpot(actor, camera, zone.Radius * size, everything, out var hairLock, out var hairAlong, out var hairAt, out var hairDir, out var hairLever))
+                    if(!HairRefused(actor) && HairSpot(actor, camera, zone.Radius * size, heldZone.HasValue, out var hairLock, out var hairAlong, out var hairAt, out var hairDir, out var hairLever))
                         AddCircle(z, zone, hairAt, hairDir, hairDir, Vector3.Zero, hairAlong, hairLever, hairLock);
                     continue;
                 }
