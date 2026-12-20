@@ -517,6 +517,18 @@ public sealed partial class Plugin {
         return float.IsFinite(room) ? room : 0f;
     }
 
+    // by character: the room in their mouth, measured on the UI side - the face as drawn, after Customize+ (the bend runs
+    // before it, and would read a scaled head as it was)
+    private readonly Dictionary<nint, float> mouthRooms = new();
+
+    /// <summary>(UI) Something's in this one's mouth: its room measured as their face is drawn now.</summary>
+    private void MouthRoomNote(nint actor) {
+        var room = MouthRoom(actor);
+        if(mouthRooms.Count > 32) mouthRooms.Clear();
+        if(room > 0f) mouthRooms[actor] = room;
+        else mouthRooms.Remove(actor);
+    }
+
     private static readonly (string Bone, Vector3 At)[] MouthMarks = {
         ("j_f_eye_l", new(0.0250f, 0.0319f, 0.0390f)),
         ("j_f_eye_r", new(-0.0250f, 0.0319f, 0.0390f)),

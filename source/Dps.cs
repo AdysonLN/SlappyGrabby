@@ -742,11 +742,11 @@ public sealed partial class Plugin {
         TitsLeadsFind();
         if(!Client.IsGPosing) { dpsBeforeGpose = dpsNow; dpsAnalBeforeGpose = dpsAnal; }   // (what's going, should GPose come next - GposeScene.cs)
         DpsWindowFollow(self.Address);
-        foreach(var (shaft, _, _, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); }
+        foreach(var (shaft, on, which, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); if(which == 2) MouthRoomNote(on); }
         DpsLogTick();
         BendLogTick();
         SoftLogTick();
-        if(dpsLeft.Count > 0) foreach(var key in dpsLeft.Keys.ToArray()) if(!active.Any(a => a.Item1 == key)) { dpsLeft.Remove(key); dpsAfter.Remove(key); }
+        if(dpsLeft.Count > 0) foreach(var key in dpsLeft.Keys.ToArray()) if(!active.Any(a => a.Item1 == key)) { dpsLeft.Remove(key); dpsAfter.Remove(key); dpsAcrossAfter.Remove(key); }
         if(dpsWeight.Count > 0) foreach(var key in dpsWeight.Keys.ToArray()) if(!active.Any(a => a.Item1 == key)) dpsWeight.Remove(key);
         // (whoever stopped asking: their "once" is used up)
         if(dpsOnce.Count > 0) dpsOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || !r.Dps.Links.Any(l => l.To == mine));
@@ -1166,14 +1166,15 @@ public sealed partial class Plugin {
             if(MeasuredRadius(from) is var measured and > 0f && mid >= 0 && mid < pose->ModelPose.Length) {
                 var ms = pose->ModelPose[mid].Scale;
                 var crossNow = (MathF.Abs(ms.X) + MathF.Abs(ms.Y) + MathF.Abs(ms.Z) - MathF.Max(MathF.Abs(ms.X), MathF.Max(MathF.Abs(ms.Y), MathF.Abs(ms.Z)))) / 2f;
-                if(model != null && chain.Length / 2 < model.Grow.Length && model.Grow[chain.Length / 2] is var after and > 0.2f and < 5f) crossNow *= after;
+                // (...and as much thicker as what comes after us (Customize+) draws it - not seen in the bones here)
+                if(dpsAcrossAfter.TryGetValue(from, out var after) && after is > 0.2f and < 5f) crossNow *= after;
                 radius = measured * crossNow * size;
             }
             if(which == 2) {
                 // (the mouth: it goes in thin enough to fit the mouth it's in - its real thickness against how much room
                 // that face has inside (MouthRoom); not measured yet: a usual one a fifth thinner, a thick one up to two
                 // fifths. Eased: the bones' scale bounces. The mouth opens no wider round it than that)
-                var mouthRoom = radius > 0.002f && float.IsFinite(radius) ? MouthRoom(on) : 0f;
+                var mouthRoom = radius > 0.002f && float.IsFinite(radius) && mouthRooms.TryGetValue(on, out var seenRoom) ? seenRoom : 0f;
                 var want = mouthRoom > 0f ? Math.Clamp(mouthRoom / radius, MouthThinLeast, 1f) : MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
                 thin = mouthFitThin.TryGetValue(from, out var thinWas) && float.IsFinite(thinWas) ? thinWas + (want - thinWas) * 0.2f : want;
                 if(mouthFitThin.Count > 64) mouthFitThin.Clear();
@@ -1387,6 +1388,32 @@ public sealed partial class Plugin {
         dpsLeft[from] = (renderFrame, joints, kept);
     }
 
+    // by character: how much thicker across its shaft's middle is drawn than we left it (Customize+), eased
+    private readonly Dictionary<nint, float> dpsAcrossAfter = new();
+
+    /// <summary>(UI) How much thicker across the shaft's middle joint is drawn than we left it: its scale drawn against
+    /// as written, on the two axes that aren't the way to the next joint.</summary>
+    private void DpsAcrossLearn(nint actor, Vector3[] at, Quaternion[] turn, hkQsTransformf[] left, Vector3[] drawnScale) {
+        var count = at.Length;
+        if(count < 2) return;
+        var mid = count / 2;
+        var next = mid + 1 < count ? mid + 1 : mid - 1;
+        var to = Vector3.Abs(Vector3.Transform(at[next] - at[mid], Quaternion.Inverse(turn[mid])));
+        var along = to.X >= to.Y && to.X >= to.Z ? 0 : to.Y >= to.Z ? 1 : 2;
+        var ls = ToVector(left[mid].Scale);
+        var ds = drawnScale[mid];
+        float Ratio(int k) {
+            var l = MathF.Abs(k == 0 ? ls.X : k == 1 ? ls.Y : ls.Z);
+            return l > 1e-3f ? MathF.Abs(k == 0 ? ds.X : k == 1 ? ds.Y : ds.Z) / l : 1f;
+        }
+        var across = 0f;
+        for(var k = 0; k < 3; k++) if(k != along) across += Ratio(k) * 0.5f;
+        if(!float.IsFinite(across)) return;
+        across = Math.Clamp(across, 0.3f, 5f);
+        if(dpsAcrossAfter.Count > 64) dpsAcrossAfter.Clear();
+        dpsAcrossAfter[actor] = dpsAcrossAfter.TryGetValue(actor, out var was) ? was + (across - was) * 0.2f : across;
+    }
+
     /// <summary>(UI) The shaft as it's drawn against how we left it: what came after us.</summary>
     private unsafe void DpsMeasureAfter(nint actor) {
         try {
@@ -1407,6 +1434,7 @@ public sealed partial class Plugin {
                 drawnAt[i] = ToVector(drawn.Translation);
                 drawnTurn[i] = DpsQ(drawn);
                 drawnScale[i] = ToVector(drawn.Scale);
+                if(i == count - 1) DpsAcrossLearn(actor, at, turn, left.Joints, drawnScale);
                 // (drawn metres from where it was left: nothing to learn from - and what was learnt so far put it there: forgotten,
                 // or it's never measured again and stays as it is)
                 if(!float.IsFinite(drawnAt[i].X + drawnAt[i].Y + drawnAt[i].Z) || !float.IsFinite(drawnTurn[i].W) || Vector3.Distance(drawnAt[i], at[i]) > 3f) { dpsAfter.Remove(actor); return; }
