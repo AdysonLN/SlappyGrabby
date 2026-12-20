@@ -1479,16 +1479,16 @@ public sealed partial class Plugin {
                     rowCogs[rows.Count] = () => {
                         void Slide(string label, ref float value, float most, string format) {
                             ImGui.SetNextItemWidth(150 * Scale);
-                            ImGui.SliderFloat(label, ref value, -most, most, format);
+                            ImGui.DragFloat(label, ref value, Plugin.CarryDragStep(most > 10f ? 0.2f : 0.001f), -most, most, format);
                         }
                         ImGui.TextDisabled("Carried one: moved");
                         Slide("Left / right##scx", ref sc.Nudge.X, 2f, "%.3f m");
                         Slide("Up / down##scy", ref sc.Nudge.Y, 2f, "%.3f m");
                         Slide("Forward / back##scz", ref sc.Nudge.Z, 2f, "%.3f m");
                         ImGui.TextDisabled("Turned");
-                        Slide("Tip fwd / back##scrx", ref sc.Turn.X, 180f, "%.0f\u00b0");
-                        Slide("Turn##scry", ref sc.Turn.Y, 180f, "%.0f\u00b0");
-                        Slide("Roll##scrz", ref sc.Turn.Z, 180f, "%.0f\u00b0");
+                        Slide("Tip fwd / back##scrx", ref sc.Turn.X, 180f, "%.1f\u00b0");
+                        Slide("Turn##scry", ref sc.Turn.Y, 180f, "%.1f\u00b0");
+                        Slide("Roll##scrz", ref sc.Turn.Z, 180f, "%.1f\u00b0");
                         if(ImGui.Button("Reset##screset")) { sc.Nudge = default; sc.Turn = default; }
                     };
                     rows.Add(($"{plugin.ShownNameOf(c)}  →  {plugin.ShownNameOf(d)}", Teal, -1, null, null, null, () => plugin.SceneCarryRemove(c, d), null, "Carry"));
