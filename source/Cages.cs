@@ -52,13 +52,26 @@ public sealed partial class Plugin {
             var character = (Character*)actor;
             foreach(var cage in cages.ToArray()) {
                 var draw = CageDrawSlot(cage.Slot);
-                if(!cage.On || cage.Model == 0 || draw < 0) continue;
+                if(!cage.On || cage.Model == 0 || draw < 0 || InvisiblePiece(cage.Model, cage.Variant)) continue;
                 var worn = character->DrawData.Equipment((DrawDataContainer.EquipmentSlot)draw);
                 if(worn.Id == cage.Model && worn.Variant == cage.Variant) return cage;
             }
         } catch { }
         return null;
     }
+
+    // (the Emperor's New pieces - drawn as nothing, worn with all sorts of bodies: never a cage, whatever was set up with
+    // one. Known by their English names - the same pieces whatever the game's language)
+    private static readonly Lazy<HashSet<uint>> invisibleModels = new(() => {
+        var set = new HashSet<uint>();
+        try {
+            foreach(var row in Data.GetExcelSheet<Lumina.Excel.Sheets.Item>(Dalamud.Game.ClientLanguage.English))
+                if(row.ModelMain != 0 && row.Name.ExtractText().StartsWith("The Emperor's New ", StringComparison.Ordinal)) set.Add((uint)(row.ModelMain & 0xFFFFFF));
+        } catch(Exception ex) { Log.Warning($"[cages] the invisible pieces couldn't be read: {ex.Message}"); }
+        return set;
+    });
+
+    private static bool InvisiblePiece(ushort model, byte variant) => invisibleModels.Value.Contains(model | ((uint)variant << 16));
 
     /// <summary>The cage's hole (or drip point) and the way it shoots (world), off the hips as posed now.</summary>
     private unsafe bool CageHole(nint actor, CageSetup cage, bool drip, out Vector3 at, out Vector3 dir) {
@@ -172,6 +185,7 @@ public sealed partial class Plugin {
                 if(ImGui.Button("Use what I'm wearing there##cageworn") && self != 0) { plugin.CagePickWorn(self, cage); changed = true; }
                 if(ImGui.IsItemHovered()) PluginTip.Text("Takes the piece you have on that body part now.");
                 if(cage.Item != 0 && cage.Model == 0) ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "That piece has no model of its own - pick another.");
+                else if(cage.Model != 0 && InvisiblePiece(cage.Model, cage.Variant)) ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "That piece is invisible - it can't be a cage. Pick another.");
                 ImGui.Spacing();
                 ImGui.TextDisabled("Hole (off the hips)");
                 changed |= Cm("Left / right##cagehx", ref cage.Hole.X, 25f, "Toward your left (+) or your right (-).");
