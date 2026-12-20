@@ -19,6 +19,20 @@ public sealed partial class Plugin {
 
     private static float SegmentDistance(Vector3 p, Vector3 a, Vector3 b) => ArmReaching.SegmentDistance(p, a, b);
 
+    /// <summary>Whether this frame's arm (<see cref="ElbowSwingFor"/> has read it) reaches another aim than the one it's
+    /// posed for: its wrist there, the hand turned so - the hand's turn as meant (the posed one's eased toward it), or a
+    /// spot the hand's asked to slide to.</summary>
+    private ArmReached AimReach(Vector3 wristTarget, Vector3 fingerWay, Vector3 palmFace, float armNear, float armFar, Vector3 pole) {
+        var ask = swingAsk;
+        var (dir, d, near, fingers, face) = (ask.Dir, ask.D, ask.Short, ask.FingerWay, ask.PalmFace);
+        ask.Aim(wristTarget, armNear, armFar);
+        ask.FingerWay = fingerWay;
+        ask.PalmFace = palmFace;
+        var reach = ArmReaching.Reach(ask, pole);
+        (ask.Dir, ask.D, ask.Short, ask.FingerWay, ask.PalmFace) = (dir, d, near, fingers, face);
+        return reach;
+    }
+
     /// <summary>A torso as a capsule round its spine (Instant Pose's CapsuleBody: the hips to the chest bone, 0.6 of half the
     /// shoulders' width thick), in your model space through <paramref name="toMine"/>.</summary>
     private unsafe void AddTorsoCapsule(hkaPose* pose, Body body, Func<Vector3, Vector3> toMine) {
@@ -33,10 +47,12 @@ public sealed partial class Plugin {
     /// not as a swing off <paramref name="pole"/>: that moves from frame to frame. <paramref name="distance"/>: how far from the
     /// shoulder the wrist is wanted (<paramref name="d"/>: as near as the arm gets, no nearer than <paramref name="armNear"/>).
     /// <paramref name="skinTorso"/>: your torso's skin points (Avoid the body on), else the capsules. Also notes on the hold
-    /// whether the arm reaches the spot at all (ReachScore, ReachOut).</summary>
+    /// whether the arm reaches the spot at all (ReachScore, ReachOut) - with the hand turned as meant
+    /// (<paramref name="meantWrist"/>, <paramref name="meantFingers"/>, <paramref name="meantFace"/>), not as it's eased there:
+    /// by the eased turn, the answer came a third of a second after the spot - measured, a hand slid to its own shoulder.</summary>
     private unsafe Vector3 ElbowSwingFor(HandHold hold, nint actor, Body body, hkaPose* pose, int side, int upper, int fore, Vector3 shoulder, Vector3 dir, float d, float distance,
-        float armNear, float upperLength, float foreLength, Vector3 fingerWay, Vector3 palmFace, Vector3 pole, Vector3 lastPole, Quaternion chestTurn, bool skinTorso,
-        Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt) {
+        float armNear, float armFar, float upperLength, float foreLength, Vector3 fingerWay, Vector3 palmFace, Vector3 meantWrist, Vector3 meantFingers, Vector3 meantFace,
+        Vector3 pole, Vector3 lastPole, Quaternion chestTurn, bool skinTorso, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt) {
         using var timing = Time("hands: elbow swing");
         var ask = swingAsk;
         ask.Shoulder = shoulder;
@@ -92,7 +108,7 @@ public sealed partial class Plugin {
         // what's never let go of for it: leaning in to a kiss, a test hold; a pair's arm some way off: as last worked out)
         if(hold.Slap || hold.Pat || hold.Test || (kissWeight.TryGetValue(actor, out var kissW) && kissW > 0.01f)) { hold.ReachScore = 0; hold.ReachOut = false; }
         else if(!handsCheapNow) {
-            var reach = ArmReaching.Reach(ask, pole);
+            var reach = AimReach(meantWrist, meantFingers, meantFace, armNear, armFar, pole);
             hold.ReachScore = reach.Score;
             var wasOut = hold.ReachOut;
             hold.ReachOut = wasOut ? reach.Score > ArmReaching.CalmUnder : reach.Score > ArmReaching.OutPast;

@@ -103,6 +103,7 @@ internal static class ArmReaching {
     public const float DeepMost = 0.09f;                         // (model units) the arm in a torso
     public const float ShortMost = 0.015f;                       // (model units) the wrist wanted nearer the shoulder than the arm folds
     public const float OutPast = 1f, BackUnder = 0.8f, CalmUnder = 0.9f, FarOut = 1.5f;
+    public const float SlideUnder = 0.7f;                        // a hand slid over the skin goes no further out than this (it stops there)
     private static readonly float[] Sweep = BuildSweep();
 
     private static float[] BuildSweep() {

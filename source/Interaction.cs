@@ -230,9 +230,9 @@ public sealed partial class Plugin {
                     if(SkinTarget(pickedActor, pickedVertex, out var skinTarget)) { targets.Add(skinTarget); hovered = targets.Count - 1; }
                     if(press is { Grabbing: true, Touch: { Releasing: false } touching } && touching.Actor == pickedActor &&
                         touching.ClickedVertex != pickedVertex && skins.TryGetValue(pickedActor, out var touchCloud) && SlideDue(touching)) {
-                        touching.ClickedVertex = pickedVertex;
-                        touching.ClickedCloud = touchCloud;
-                        touching.AnchorWheel = float.NaN;   // lands again there, gliding over
+                        // (lands again there, gliding over - if the arm reaches it there: Hands.cs)
+                        touching.SlideTo = pickedVertex;
+                        touching.SlideCloud = touchCloud;
                     }
                 } else if(pickedKind is ZoneKind.Ears or ZoneKind.Tail) {
                     // an ear / the tail: the circle (of its bones) nearest the mouse
@@ -841,9 +841,9 @@ public sealed partial class Plugin {
                 if(from < nearestDistance) { nearestDistance = from; nearest = hold; }
             }
             if(nearest != null && nearest.ClickedVertex != vertex && SlideDue(nearest)) {
-                nearest.ClickedVertex = vertex;
-                nearest.ClickedCloud = cloud;
-                nearest.AnchorWheel = float.NaN;
+                // (only if the arm reaches it there: Hands.cs)
+                nearest.SlideTo = vertex;
+                nearest.SlideCloud = cloud;
             }
             return;
         }
