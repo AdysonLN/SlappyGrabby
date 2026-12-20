@@ -27,6 +27,7 @@ public sealed partial class Plugin {
         public float Tilt = float.NaN;
         public float Speed = float.NaN, Amount, Phase;
         public Vector2 Nudge;
+        public int PatMode;         // (stroking: 0 by itself, 1 always stroked, 2 always tapped - "pk")
         public Vector3 PatTurn;     // (tapping a flaccid penis: the hand turned round them / tilted / rolled, degrees - "pt")
         public float FingerHigh;    // (fingering: up her - its own key, "gh": an older client takes "gn" only as two)
         public float Thick;
@@ -280,6 +281,7 @@ public sealed partial class Plugin {
                 if(hold.StrokeThick != 0) text.Append(",\"gk\":").Append(F(hold.StrokeThick));
                 if(hold.StrokeNudge != Vector2.Zero) text.Append(",\"gn\":[").Append(F(hold.StrokeNudge.X)).Append(',').Append(F(hold.StrokeNudge.Y)).Append(']');
                 if(hold.FingerHigh != 0) text.Append(",\"gh\":").Append(F(hold.FingerHigh));
+                if(hold.Stroking && hold.PatMode != 0) text.Append(",\"pk\":").Append(hold.PatMode);
                 if(hold.PatTurn != Vector3.Zero) text.Append(",\"pt\":[").Append(F(MathF.Round(hold.PatTurn.X))).Append(',').Append(F(MathF.Round(hold.PatTurn.Y))).Append(',').Append(F(MathF.Round(hold.PatTurn.Z))).Append(']');
                 if(hold.ClickedVertex >= 0 && hold.ClickedCloud is { } cloud && hold.ClickedVertex < cloud.Vertices.Count) {
                     var rest = cloud.Vertices[hold.ClickedVertex].Rest;
@@ -428,6 +430,7 @@ public sealed partial class Plugin {
             if(h.TryGetProperty("gn", out var gn) && gn.ValueKind == JsonValueKind.Array && gn.GetArrayLength() == 2 &&
                gn[0].TryGetSingle(out var nx) && gn[1].TryGetSingle(out var ny) && float.IsFinite(nx) && float.IsFinite(ny))
                 w.Nudge = new Vector2(Math.Clamp(nx, -0.1f, 0.1f), Math.Clamp(ny, -0.1f, 0.1f));
+            w.PatMode = Math.Clamp((int)Num(h, "pk", 0f), 0, 2);
             w.PatTurn = Vector3.Zero;
             if(h.TryGetProperty("pt", out var pt) && pt.ValueKind == JsonValueKind.Array && pt.GetArrayLength() == 3 && pt[0].TryGetSingle(out var ptx) &&
                pt[1].TryGetSingle(out var pty) && pt[2].TryGetSingle(out var ptz) && float.IsFinite(ptx + pty + ptz))
@@ -752,6 +755,7 @@ public sealed partial class Plugin {
                 hold.StrokeNudge = w.Nudge;
                 hold.FingerHigh = w.FingerHigh;
                 hold.PatTurn = w.PatTurn;
+                hold.PatMode = w.PatMode;
                 hold.StrokeThick = w.Thick;
                 hold.ThumbToBase = w.ThumbToBase;
                 if(w.Stroking) hold.Stroking = true;   // (stroking on their screen: stroking here too - not left to whether this DPS is known here)

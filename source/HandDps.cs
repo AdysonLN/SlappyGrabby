@@ -260,7 +260,7 @@ public sealed partial class Plugin {
             var analWanted = wantedAnal.Contains(key);
             // (switched between the butthole and the front: taken again the other way, at once)
             if(was.From == from && (was.Hold.FingerWhich == 1) != analWanted) { handDpsWrongSince[key] = clockNow - 1; }
-            else if(was.From == from && (analWanted ? true : Fingered(from)) is { } finger) {
+            else if(was.From == from && HandFingers(from, key.On, key.Side, analWanted) is { } finger) {
                 if(finger == was.Hold.Finger) handDpsWrongSince.Remove(key);
                 else handDpsWrongSince.TryAdd(key, clockNow);
             }
@@ -284,7 +284,7 @@ public sealed partial class Plugin {
                     // (not known yet whether she has a penis drawn: no hold till it is - never stroking her bare shaft bones; the
                     // butthole: fingered whatever's in front)
                     var anal = wantedAnal.Contains(key);
-                    if((anal ? true : Fingered(from)) is not { } finger) {
+                    if(HandFingers(from, on, side, anal) is not { } finger) {
                         if(LoggingOn && renderFrame % 120 == 0) Log.Warning($"[hand dps] {NameOf(from)}'s models are being read - the {SideName[side]} hand waits");
                         continue;
                     }
@@ -346,7 +346,8 @@ public sealed partial class Plugin {
                 var buildUp = on == me && from == me ? SoloStrokeSpeed(me) : 1f;
                 var speedNow = Math.Clamp(Math.Clamp(strokeSet, 10f, 240f) * buildUp, 10f, 240f * MathF.Max(1f, buildUp));
                 // (a flaccid penis: patted, not stroked - at the pats' own speed)
-                var patting = !going.Hold.Finger && PatsOn(from);
+                going.Hold.PatMode = Math.Clamp(stroke.Motion, 0, 2);
+                var patting = !going.Hold.Finger && PatsFor(from, going.Hold.PatMode);
                 going.Hold.Pat = patting;
                 if(patting) speedNow = Math.Clamp(stroke.PatSpeed, 20f, 200f);
                 phase += dt * speedNow / 60.0 * Math.PI * 2;
@@ -444,7 +445,7 @@ public sealed partial class Plugin {
             var grip = hold.GripT;
             hold.Stroking = true;
             // (a flaccid penis - whoever's hand: patted here as on their screen; each pat as the palm comes down on it)
-            hold.Pat = !hold.Finger && from != toyActor && PatsOn(from);
+            hold.Pat = !hold.Finger && from != toyActor && PatsFor(from, hold.PatMode);
             if(hold.Pat) {
                 if(PatLanded(key, hold.StrokePhase)) {
                     PatHit(from, on, hold);
@@ -624,6 +625,26 @@ public sealed partial class Plugin {
         return HandStrokeGrip(phase, two ? MathF.Min(lowest + handWidth, 0.9f) : lowest, amount);
     }
 
+
+    /// <summary>Whether a hand fingers them (true) or takes a shaft (false); null - their models not read yet. Tapping
+    /// picked for that hand: the shaft, whatever their body's read as (a flaccid one not found, say).</summary>
+    private bool? HandFingers(nint from, nint on, int side, bool anal) =>
+        anal ? true : HandStrokeOf(side, SettingsFor(on)).Motion == 2 ? false : Fingered(from);
+
+    /// <summary>(The DPS tiles' part picker) your hand's way on a penis: 0 by itself, 1 stroked, 2 tapped.</summary>
+    internal int HandMotionOf(int which) => HandStrokeOf(which == DpsLeftHand ? 0 : 1).Motion;
+    /// <summary>(The part picker) the hand's yours: giving, or on yourself.</summary>
+    internal bool HandIsMine(bool bottom) {
+        var me = Objects.LocalPlayer?.Address ?? 0;
+        var target = Targets.Target?.Address ?? 0;
+        return !bottom || target == 0 || target == me;
+    }
+    internal void SetHandMotion(int which, int motion) {
+        var set = HandStrokeOf(which == DpsLeftHand ? 0 : 1);
+        if(set.Motion == motion) return;
+        set.Motion = motion;
+        Save();
+    }
     private static readonly string[] HandThumbWays = { "The tip", "The base" };
     private static readonly string[] HandStrokeFroms = { "The side", "The top", "Underneath" };
 

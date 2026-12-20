@@ -36,6 +36,13 @@ public sealed partial class Plugin {
     /// <summary>Whether a hand DPS on this one taps instead of strokes: their penis is the flaccid one.</summary>
     private bool PatsOn(nint actor) => actor != 0 && PropShaftOf(actor) == null && PenisModeOf(actor) == PenisFlaccid;
 
+    /// <summary>...as the hand's owner set it: by itself (the flaccid one), always stroked, always tapped.</summary>
+    private bool PatsFor(nint actor, int mode) => mode switch {
+        1 => false,
+        2 => actor != 0 && PropShaftOf(actor) == null,
+        _ => PatsOn(actor),
+    };
+
     private static float PatEase(float x) { x = Math.Clamp(x, 0f, 1f); return x * x * (3 - 2 * x); }
 
     /// <summary>The wrist through a tap (as the example): its angle (degrees, the fingers from straight down - + toward
@@ -60,13 +67,20 @@ public sealed partial class Plugin {
     private void PatFrame(HandHold hold) {
         if(!hold.Pat || !Root(hold.Actor, out var at, out var turn, out var scale)) return;
         var body = BodyFor(hold.Actor);
-        if(!ModelPoint(hold.Actor, body, PatBones[0], out var root) || !ModelPoint(hold.Actor, body, PatBones[^1], out var end)) return;
         if(!BodyFrameNow(hold.Actor, out _, out var up, out var forward)) return;
         var size = Math.Clamp(hold.Size, 0.3f, 3f);
         var upWorld = SafeNormal(Vector3.Transform(up, turn), Vector3.UnitY);
         var forwardWorld = SafeNormal(Vector3.Transform(forward, turn), Vector3.UnitZ);
-        var rootWorld = at + Vector3.Transform(root * scale, turn);
-        var endWorld = at + Vector3.Transform(end * scale, turn);
+        Vector3 rootWorld, endWorld;
+        // (a cage set up as one: from the hips out to its hole - it has no bones of its own, maybe)
+        if(CageOf(hold.Actor) is { } cage && CageHole(hold.Actor, cage, false, out var hole, out _) && CageHole(hold.Actor, new CageSetup { Hole = new Vector3(0f, -2f, 4f) }, false, out var hips, out _)) {
+            rootWorld = hips;
+            endWorld = hole;
+        } else {
+            if(!ModelPoint(hold.Actor, body, PatBones[0], out var root) || !ModelPoint(hold.Actor, body, PatBones[^1], out var end)) return;
+            rootWorld = at + Vector3.Transform(root * scale, turn);
+            endWorld = at + Vector3.Transform(end * scale, turn);
+        }
         hold.ShaftDirWorld = SafeNormal(endWorld - rootWorld, -upWorld);
         hold.SurfaceWorld = rootWorld + upWorld * PatWristUp * size + forwardWorld * PatWristForward * size;
         hold.GripPointWorld = Vector3.Lerp(rootWorld, endWorld, 0.6f);
@@ -166,12 +180,40 @@ public sealed partial class Plugin {
             var rad = MathF.PI / 180f;
             if(a >= 0 && Read(pose, a, out var aAt, out _)) RotateSubtree(body, pose, a, aAt, Quaternion.CreateFromAxisAngle(left, shaftBy * 0.25f * rad), patTouched);
             if(b >= 0 && Read(pose, b, out var bAt, out _)) RotateSubtree(body, pose, b, bAt, Quaternion.CreateFromAxisAngle(left, shaftBy * 0.75f * rad), patTouched);
-            foreach(var ball in new[] { bl, br })
-                if(ball >= 0 && Read(pose, ball, out var ballAt, out _)) RotateSubtree(body, pose, ball, ballAt, Quaternion.CreateFromAxisAngle(left, ballsBy * rad), patTouched);
+            // (tapped on the erect one: knocked too - standing out, down a little; gone soft (dynamic / perma soft),
+            // hanging: swung back like the flaccid one)
+            if(PenisModeOf(actor) != PenisFlaccid) {
+                var soft = softStates.TryGetValue(actor, out var softNow) ? Math.Clamp(softNow.Soft, 0f, 1f) : 0f;
+                int ea = BoneIndex(body, pose, "iv_ochinko_a"), eb = BoneIndex(body, pose, "iv_ochinko_b");
+                if(ea >= 0 && Read(pose, ea, out var eaAt, out _)) RotateSubtree(body, pose, ea, eaAt, Quaternion.CreateFromAxisAngle(left, shaftBy * (0.2f + 0.1f * soft) * rad), patTouched);
+                if(eb >= 0 && Read(pose, eb, out var ebAt, out _)) RotateSubtree(body, pose, eb, ebAt, Quaternion.CreateFromAxisAngle(left, shaftBy * (0.3f + 0.4f * soft) * rad), patTouched);
+            }
+            // (the balls: whichever bones the body has them on - the penis models' iv_kougan, the physics ones - each once)
+            var parents = pose->Skeleton->ParentIndices;
+            bool Under(int bone, int above) {
+                for(var p = bone; p >= 0 && p < parents.Length; p = parents[p]) if(p == above) return true;
+                return false;
+            }
+            foreach(var side in new[] { "l", "r" }) {
+                int kougan = BoneIndex(body, pose, $"iv_kougan_{side}"), phys = BoneIndex(body, pose, $"iv_kintama_phys_{side}");
+                foreach(var ball in new[] { kougan, phys }) {
+                    if(ball < 0 || (ball == phys && kougan >= 0 && Under(phys, kougan)) || (ball == kougan && phys >= 0 && Under(kougan, phys))) continue;
+                    if(Read(pose, ball, out var ballAt, out _)) RotateSubtree(body, pose, ball, ballAt, Quaternion.CreateFromAxisAngle(left, ballsBy * rad), patTouched);
+                }
+            }
             Read(pose, d, out var endAfter, out _);
             Read(pose, bl, out var ballAfter, out _);
             patKicksWritten[actor] = (shaft, balls, endAfter, ballAfter);
         }
+    }
+
+    /// <summary>Whether a hand's tapping this one's penis now (yours, a pair's, a GPose one).</summary>
+    private bool PatTapped(nint actor) {
+        if(actor == 0) return false;
+        foreach(var h in hands) if(h is { Pat: true, Releasing: false } && h.Actor == actor) return true;
+        foreach(var remote in remotes.Values) foreach(var h in remote.Hands) if(h is { Pat: true, Releasing: false } && h.Actor == actor) return true;
+        foreach(var set in gposeHands.Values) foreach(var h in set) if(h is { Pat: true, Releasing: false } && h.Actor == actor) return true;
+        return false;
     }
 
     /// <summary>Each tap, as the fingers land (whoever's hand: run on every screen from its speed and place in the loop).</summary>

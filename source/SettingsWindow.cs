@@ -659,7 +659,21 @@ public sealed partial class Plugin {
             var going = plugin.DpsAnalGoing(which, partPickBottom);
             var front = plugin.DpsFrontWord(which, partPickBottom);
             ImGui.TextDisabled(which == 2 ? "Mouth on" : DpsHand(which) ? (which == DpsLeftHand ? "Left hand on" : "Right hand on") : DpsNames[which]);
-            if(ImGui.Selectable($"{front}##partfront", going == false)) { if(going != false) plugin.DpsCommand(which, partPickBottom, false); ImGui.CloseCurrentPopup(); }
+            // (your hand on a penis: stroked - or tapped, whether it's read as the flaccid one or not)
+            var tapPick = DpsHand(which) && plugin.HandIsMine(partPickBottom);
+            var tapping = tapPick && plugin.HandMotionOf(which) == 2;
+            if(ImGui.Selectable($"{front}##partfront", going == false && !tapping)) {
+                // (switched over while going: taken again the other way - HandDps sees it)
+                if(tapPick && tapping) plugin.SetHandMotion(which, 0);
+                if(going != false) plugin.DpsCommand(which, partPickBottom, false);
+                ImGui.CloseCurrentPopup();
+            }
+            if(tapPick && ImGui.Selectable("Tapping##parttap", going == false && tapping)) {
+                plugin.SetHandMotion(which, 2);
+                if(going != false) plugin.DpsCommand(which, partPickBottom, false);
+                ImGui.CloseCurrentPopup();
+            }
+            if(tapPick && ImGui.IsItemHovered()) PluginTip.Text("Tapped with the hand instead of stroked.");
             if(ImGui.Selectable($"Butthole##partback", going == true)) { if(going != true) plugin.DpsCommand(which, partPickBottom, true); ImGui.CloseCurrentPopup(); }
             if(going != null) {
                 ImGui.Separator();
