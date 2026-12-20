@@ -1,0 +1,637 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Numerics;
+
+namespace GrabbySlappy.Tests;
+
+// The skin's surface (source/SkinSurface.cs) run on meshes made here: capsules standing in for a torso and an arm, the
+// torso wound inside out, the torso with a saddle pressed into its back, a shirt and a lined garment round it, and a
+// torso of two meshes meeting at a seam. Each is made as exported meshes are: the wrap's seam and each pole are copies of
+// one vertex per column, so the welding has something to do. Made in code on purpose: a dump of a real body would put a
+// body mod's geometry in the repo. No game needed.
+internal static class Program {
+    private const float TorsoR = 0.13f, TorsoLow = -0.25f, TorsoHigh = 0.25f;
+    private const float ArmX = 0.25f, ArmR = 0.04f, ArmLow = -0.15f, ArmHigh = 0.15f;
+    // bones: 0 the torso's (at its low end), 1 the arm's (at its top) - both turned, so the capsules have to be in their
+    // own space to come out right
+    private static readonly (Vector3 At, Quaternion Turn)[] BoneRest = {
+        (new(0, TorsoLow, 0), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.5f)),
+        (new(ArmX, ArmHigh, 0), Quaternion.CreateFromAxisAngle(Vector3.UnitX, 1.2f)),
+    };
+    private static readonly Vector3[] ChildAt = { new(0, TorsoHigh, 0), new(ArmX, ArmLow, 0) };
+
+    private static int failed;
+
+    private static void Check(bool ok, string what) {
+        Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}");
+        if(!ok) failed++;
+    }
+
+    private static int Main() {
+        Orientation();
+        Hits();
+        Nearest();
+        Floods();
+        Capsules();
+        Decimation();
+        Cost();
+        Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    // ---- the meshes
+
+    /// <summary>A capsule's outline, bottom to top: (height, radius) of each ring, a pole at each end.</summary>
+    private static List<(float Y, float R)> CapsuleRings(float low, float high, float r, int caps, int mid) {
+        var rings = new List<(float, float)>();
+        for(var k = 0; k <= caps; k++) { var a = -MathF.PI / 2 + k * MathF.PI / 2 / caps; rings.Add((low + r * MathF.Sin(a), r * MathF.Cos(a))); }
+        for(var k = 1; k < mid; k++) rings.Add((low + (high - low) * k / mid, r));
+        for(var k = 0; k <= caps; k++) { var a = k * MathF.PI / 2 / caps; rings.Add((high + r * MathF.Sin(a), r * MathF.Cos(a))); }
+        return rings;
+    }
+
+    private sealed class Maker {
+        public readonly SurfaceSource Source = new();
+
+        /// <summary>A surface turned round a line upright through <paramref name="centre"/>: each ring <paramref name="cols"/>
+        /// columns and one more (a copy of the first, as a UV seam has), wound outward (bottom to top, round from the
+        /// front to the left) unless <paramref name="inward"/>. <paramref name="wide"/>: stretched sideways;
+        /// <paramref name="pressed"/>: how far in each spot is pushed (round the line from the front, height).
+        /// <paramref name="copies"/> off: no copies at all - the wrap closes on its first column, a pole is one vertex.</summary>
+        public void Revolve(List<(float Y, float R)> rings, Vector3 centre, int cols, int model, ushort bone, bool inward = false, float wide = 1,
+            Func<float, float, float>? pressed = null, bool copies = true) {
+            ushort[] bones = { bone };
+            byte[] weights = { 255 };
+            var ids = new int[rings.Count, cols + 1];
+            for(var i = 0; i < rings.Count; i++) {
+                var (y, r) = rings[i];
+                for(var j = 0; j <= cols; j++) {
+                    if(!copies && (j == cols || r < 1e-5f && j > 0)) { ids[i, j] = ids[i, j == cols ? 0 : j - 1]; continue; }
+                    var u = 2 * MathF.PI * j / cols;
+                    var radius = r - (pressed?.Invoke(u, y) ?? 0);
+                    ids[i, j] = Source.AddVertex(centre + new Vector3(MathF.Sin(u) * radius * wide, y, MathF.Cos(u) * radius), bones, weights, 0, 0, 255, true, model, -1);
+                }
+            }
+            void Tri(int a, int b, int c) { if(a != b && b != c && c != a) Source.AddTri(a, b, c); }
+            for(var i = 0; i + 1 < rings.Count; i++)
+                for(var j = 0; j < cols; j++) {
+                    if(inward) {
+                        Tri(ids[i, j], ids[i + 1, j], ids[i, j + 1]);
+                        Tri(ids[i, j + 1], ids[i + 1, j], ids[i + 1, j + 1]);
+                    } else {
+                        Tri(ids[i, j], ids[i, j + 1], ids[i + 1, j]);
+                        Tri(ids[i, j + 1], ids[i + 1, j + 1], ids[i + 1, j]);
+                    }
+                }
+        }
+
+        public SurfaceMesh Build() => SurfaceMesh.Build(Source, b => b < BoneRest.Length ? BoneRest[b] : null);
+    }
+
+    private static List<(float Y, float R)> TorsoRings() => CapsuleRings(TorsoLow, TorsoHigh, TorsoR, 8, 16);
+
+    // 1. a torso, and an arm beside it
+    private static SurfaceSource TorsoAndArmSource() {
+        var maker = new Maker();
+        maker.Revolve(TorsoRings(), Vector3.Zero, 32, 0, 0);
+        maker.Revolve(CapsuleRings(ArmLow, ArmHigh, ArmR, 4, 10), new Vector3(ArmX, 0, 0), 16, 1, 1);
+        return maker.Source;
+    }
+
+    private static SurfaceMesh TorsoAndArm() => SurfaceMesh.Build(TorsoAndArmSource(), b => b < BoneRest.Length ? BoneRest[b] : null);
+
+    // 2. the torso wound inside out
+    private static SurfaceMesh InsideOut() {
+        var maker = new Maker();
+        maker.Revolve(TorsoRings(), Vector3.Zero, 32, 0, 0, inward: true);
+        return maker.Build();
+    }
+
+    // 3. a saddle pressed into the torso's back: hollow across, bulging up and down at its middle, a pit above and below
+    private static float Saddle(float u, float y) {
+        var s = TorsoR * (u - MathF.PI);
+        var q = y / 0.15f * (y / 0.15f);
+        return 0.03f * MathF.Exp(-(s / 0.05f) * (s / 0.05f)) * (1 + 2 * q) * MathF.Exp(-q);
+    }
+
+    private static SurfaceMesh Hollow() {
+        var maker = new Maker();
+        maker.Revolve(CapsuleRings(TorsoLow, TorsoHigh, TorsoR, 8, 24), Vector3.Zero, 64, 0, 0, pressed: Saddle);
+        return maker.Build();
+    }
+
+    // 4. the torso in a shirt 5 mm off it (an open tube, wound inward) and a lined skirt below that (a thin closed shell:
+    //    outside, lining and the rims between, wound inward as well)
+    private const float ShirtR = TorsoR + 0.005f, SkirtOut = 0.145f, SkirtIn = 0.14f, SkirtLow = -0.25f, SkirtHigh = -0.03f;
+
+    private static SurfaceMesh Dressed() {
+        var maker = new Maker();
+        maker.Revolve(TorsoRings(), Vector3.Zero, 32, 0, 0);
+        var shirt = new List<(float, float)>();
+        for(var k = 0; k <= 10; k++) shirt.Add((0.025f * k, ShirtR));
+        maker.Revolve(shirt, Vector3.Zero, 32, 1, 0, inward: true);
+        var skirt = new List<(float, float)>();
+        for(var k = 0; k <= 11; k++) skirt.Add((SkirtLow + (SkirtHigh - SkirtLow) * k / 11, SkirtOut));
+        for(var k = 11; k >= 0; k--) skirt.Add((SkirtLow + (SkirtHigh - SkirtLow) * k / 11, SkirtIn));
+        skirt.Add((SkirtLow, SkirtOut));
+        maker.Revolve(skirt, Vector3.Zero, 32, 2, 0, inward: true);
+        return maker.Build();
+    }
+
+    // 5. the torso as two meshes, top and bottom, each with its own copy of the ring where they meet
+    private static SurfaceMesh Halves() {
+        var maker = new Maker();
+        var rings = TorsoRings();
+        maker.Revolve(rings.Where(r => r.Y >= -1e-6f).ToList(), Vector3.Zero, 32, 0, 0);
+        maker.Revolve(rings.Where(r => r.Y <= 1e-6f).ToList(), Vector3.Zero, 32, 1, 0);
+        return maker.Build();
+    }
+
+    // ---- helpers
+
+    private static Vector3 Middle(SurfaceMesh mesh, int tri) => mesh.RestAt(tri, new Vector3(1f / 3));
+
+    private static int TriModel(SurfaceMesh mesh, int tri) => mesh.Model[mesh.Tri[tri * 3]];
+
+    private static int[] AllTris(SurfaceMesh mesh) => Enumerable.Range(0, mesh.TriCount).ToArray();
+
+    private static Vector3 OnSegment(Vector3 p, Vector3 a, Vector3 b) {
+        var ab = b - a;
+        return a + ab * Math.Clamp(Vector3.Dot(p - a, ab) / ab.LengthSquared(), 0, 1);
+    }
+
+    // (the way out of a capsule at a spot of its surface)
+    private static Vector3 OutOf(Vector3 p, Vector3 a, Vector3 b) => Vector3.Normalize(p - OnSegment(p, a, b));
+
+    private static Vector3 Radial(Vector3 p) => Vector3.Normalize(new Vector3(p.X, 0, p.Z));
+
+    /// <summary>The worst agreement of the used vertices' normals (those <paramref name="which"/> takes) with the way out.</summary>
+    private static float WorstNormal(SurfaceMesh mesh, Func<int, bool> which, Func<Vector3, Vector3> wayOut) {
+        var worst = 1f;
+        for(var v = 0; v < mesh.Rest.Length; v++)
+            if(mesh.FirstTri[v] >= 0 && which(v)) worst = MathF.Min(worst, Vector3.Dot(mesh.Normal[v], wayOut(mesh.Rest[v])));
+        return worst;
+    }
+
+    private readonly record struct Camera(Vector3 At, Vector3 Forward, Vector3 Right, Vector3 Up) {
+        public const float Focal = 1500, MidX = 960, MidY = 540;
+
+        public static Camera Looking(Vector3 from, Vector3 to) {
+            var f = Vector3.Normalize(to - from);
+            var r = Vector3.Normalize(Vector3.Cross(f, Vector3.UnitY));
+            return new Camera(from, f, r, Vector3.Cross(r, f));
+        }
+
+        public bool Project(Vector3 p, out Vector2 screen, out float depth) {
+            var d = p - At;
+            var z = Vector3.Dot(d, Forward);
+            depth = d.Length();
+            screen = z > 0.01f ? new Vector2(MidX + Focal * Vector3.Dot(d, Right) / z, MidY - Focal * Vector3.Dot(d, Up) / z) : default;
+            return z > 0.01f;
+        }
+
+        public Vector3 Ray(Vector2 s) => Vector3.Normalize(Forward + Right * ((s.X - MidX) / Focal) + Up * ((MidY - s.Y) / Focal));
+    }
+
+    private static void ProjectAll(SurfaceMesh mesh, Camera camera, Vector2[] screen, float[] depth, bool[] ok) {
+        for(var v = 0; v < mesh.Rest.Length; v++) ok[v] = camera.Project(mesh.Rest[v], out screen[v], out depth[v]);
+    }
+
+    // (the truth to judge HitAt by: the nearest triangle a ray from the camera goes through, in 3D)
+    private static int RayHit(SurfaceMesh mesh, Vector3 from, Vector3 dir, out float distance) {
+        var best = -1;
+        distance = float.MaxValue;
+        for(var t = 0; t < mesh.TriCount; t++) {
+            var (a, b, c) = mesh.Corners(t);
+            Vector3 e1 = b - a, e2 = c - a, pv = Vector3.Cross(dir, e2);
+            var det = Vector3.Dot(e1, pv);
+            if(MathF.Abs(det) < 1e-12f) continue;
+            var tv = from - a;
+            var u = Vector3.Dot(tv, pv) / det;
+            if(u < 0 || u > 1) continue;
+            var q = Vector3.Cross(tv, e1);
+            var v = Vector3.Dot(dir, q) / det;
+            if(v < 0 || u + v > 1) continue;
+            var d = Vector3.Dot(e2, q) / det;
+            if(d > 0 && d < distance) { distance = d; best = t; }
+        }
+        return best;
+    }
+
+    private static bool Facing(SurfaceMesh mesh, int tri, Camera camera) => Vector3.Dot(mesh.FaceNormal(tri), camera.At - Middle(mesh, tri)) > 0;
+
+    // ---- the checks
+
+    private static void Orientation() {
+        var one = TorsoAndArm();
+        Vector3 torsoA = new(0, TorsoLow, 0), torsoB = new(0, TorsoHigh, 0), armA = new(ArmX, ArmLow, 0), armB = new(ArmX, ArmHigh, 0);
+        Check(one.PieceCount == 2 && one.Sign.All(s => s == 1) && !one.Sheet.Any(s => s),
+            $"torso and arm: 2 pieces, both wound out, neither a sheet ({one.PieceCount} pieces, signs {string.Join(" ", one.Sign)})");
+        var worst = WorstNormal(one, v => one.Model[v] == 0, p => OutOf(p, torsoA, torsoB));
+        var worstArm = WorstNormal(one, v => one.Model[v] == 1, p => OutOf(p, armA, armB));
+        Check(worst > 0.9f && worstArm > 0.9f, $"torso and arm: every normal points out (worst agreement {worst:0.000} torso, {worstArm:0.000} arm)");
+        var poles = WorstNormal(one, v => one.Model[v] == 0 && MathF.Abs(one.Rest[v].Y) > TorsoHigh + TorsoR - 1e-4f, p => MathF.Sign(p.Y) * Vector3.UnitY);
+        Check(poles > 0.999f, $"welding: the poles' copies are one vertex - their normal is the axis ({poles:0.0000})");
+        Check(one.Dropped > 0 && one.Dropped == 2 * (32 + 16),
+            $"welding: the triangles at the poles with two corners at one spot are left out ({one.Dropped}, wanted {2 * (32 + 16)})");
+        var firstTri = Enumerable.Range(0, one.Rest.Length).All(v => one.FirstTri[v] >= 0 &&
+            Enumerable.Range(0, 3).Any(k => one.Weld[one.Tri[one.FirstTri[v] * 3 + k]] == one.Weld[v]));
+        Check(firstTri, "every vertex has a triangle at its spot (FirstTri)");
+        // (closed: every edge, by its welded ends, in two triangles - once each way round, the winding turned out alike)
+        var edges = new Dictionary<(int, int), int>();
+        for(var t = 0; t < one.TriCount; t++)
+            for(var k = 0; k < 3; k++) {
+                var edge = (one.Weld[one.Tri[t * 3 + k]], one.Weld[one.Tri[t * 3 + (k + 1) % 3]]);
+                edges[edge] = edges.GetValueOrDefault(edge) + 1;
+            }
+        var closed = edges.All(e => e.Value == 1 && edges.GetValueOrDefault((e.Key.Item2, e.Key.Item1)) == 1);
+        Check(closed, $"torso and arm are closed: each edge in two triangles, wound alike ({edges.Count} edge sides)");
+
+        var two = InsideOut();
+        var worstTwo = WorstNormal(two, _ => true, p => OutOf(p, torsoA, torsoB));
+        Check(two.PieceCount == 1 && two.Sign[0] == -1 && !two.Sheet[0], $"torso inside out: turned over (sign {two.Sign[0]})");
+        Check(worstTwo > 0.9f, $"torso inside out: every normal still points out (worst agreement {worstTwo:0.000})");
+        var faces = Enumerable.Range(0, two.TriCount).Min(t => Vector3.Dot(two.FaceNormal(t), OutOf(Middle(two, t), torsoA, torsoB)));
+        Check(faces > 0.5f, $"torso inside out: every triangle's own facing points out after the build ({faces:0.000})");
+
+        var three = Hollow();
+        // (the surface's true facing there: across its two directions)
+        Vector3 SurfaceAt(float u, float y) {
+            var r = TorsoR - Saddle(u, y);
+            return new Vector3(MathF.Sin(u) * r, y, MathF.Cos(u) * r);
+        }
+        Vector3 TrueOut(Vector3 p) {
+            var u = MathF.Atan2(p.X, p.Z);
+            if(u < 0) u += 2 * MathF.PI;
+            const float h = 1e-3f;
+            var du = SurfaceAt(u + h, p.Y) - SurfaceAt(u - h, p.Y);
+            var dy = SurfaceAt(u, p.Y + h) - SurfaceAt(u, p.Y - h);
+            return Vector3.Normalize(Vector3.Cross(du, dy));
+        }
+        bool InHollow(int v) {
+            var p = three.Rest[v];
+            if(MathF.Abs(p.Y) >= TorsoHigh) return false;
+            var u = MathF.Atan2(p.X, p.Z);
+            if(u < 0) u += 2 * MathF.PI;
+            return Saddle(u, p.Y) > 0.005f;
+        }
+        var hollow = Enumerable.Range(0, three.Rest.Length).Count(InHollow);
+        var worstThree = WorstNormal(three, InHollow, TrueOut);
+        var rimmed = WorstNormal(three, InHollow, Radial);
+        Check(three.PieceCount == 1 && three.Sign[0] == 1 && !three.Sheet[0], $"saddle in the back: one piece, wound out (sign {three.Sign[0]})");
+        Check(hollow > 50 && worstThree > 0.9f,
+            $"saddle in the back: every normal in the hollow points out ({hollow} vertices, worst agreement {worstThree:0.000} with the surface's own, {rimmed:0.000} with the torso's)");
+
+        var four = Dressed();
+        int shirtPiece = four.Piece[Array.FindIndex(four.Model, m => m == 1)], skirtPiece = four.Piece[Array.FindIndex(four.Model, m => m == 2)];
+        Check(four.PieceCount == 3, $"dressed: torso, shirt, skirt are 3 pieces ({four.PieceCount})");
+        var shirtOut = WorstNormal(four, v => four.Model[v] == 1, Radial);
+        Check(four.Sign[shirtPiece] == -1 && !four.Sheet[shirtPiece] && shirtOut > 0.9f,
+            $"dressed: the open shirt (wound in) is turned out (sign {four.Sign[shirtPiece]}, worst agreement {shirtOut:0.000})");
+        // (wound in, a sheet keeps that: the skirt's outside faces the body, its lining away)
+        var skirtOutside = WorstNormal(four, v => four.Model[v] == 2 &&
+            new Vector2(four.Rest[v].X, four.Rest[v].Z).Length() > SkirtOut - 1e-4f && four.Rest[v].Y > SkirtLow + 0.01f && four.Rest[v].Y < SkirtHigh - 0.01f, p => -Radial(p));
+        var skirtLining = WorstNormal(four, v => four.Model[v] == 2 &&
+            new Vector2(four.Rest[v].X, four.Rest[v].Z).Length() < SkirtIn + 1e-4f && four.Rest[v].Y > SkirtLow + 0.01f && four.Rest[v].Y < SkirtHigh - 0.01f, Radial);
+        Check(four.Sheet[skirtPiece] && four.Sign[skirtPiece] == 1 && skirtOutside > 0.9f && skirtLining > 0.9f,
+            $"dressed: the lined skirt is a sheet and keeps its winding (sheet {four.Sheet[skirtPiece]}, sign {four.Sign[skirtPiece]}, {skirtOutside:0.000} / {skirtLining:0.000})");
+
+        var five = Halves();
+        var worstFive = WorstNormal(five, _ => true, p => OutOf(p, torsoA, torsoB));
+        Check(five.PieceCount == 1 && five.Sign[0] == 1, $"two halves meeting at a seam: one piece after welding ({five.PieceCount}), wound out");
+        Check(worstFive > 0.9f, $"two halves: every normal points out, at the seam too ({worstFive:0.000})");
+    }
+
+    private static void Hits() {
+        var mesh = TorsoAndArm();
+        var all = AllTris(mesh);
+        var screen = new Vector2[mesh.Rest.Length];
+        var depth = new float[mesh.Rest.Length];
+        var ok = new bool[mesh.Rest.Length];
+        var sides = new (string Name, Vector3 From)[] {
+            ("front", new(0, 0.1f, 1.6f)), ("back", new(0, -0.1f, -1.6f)), ("the arm's side", new(1.6f, 0.05f, 0.2f)), ("the other side", new(-1.6f, 0, -0.1f)),
+        };
+        foreach(var (name, from) in sides) {
+            var camera = Camera.Looking(from, Vector3.Zero);
+            ProjectAll(mesh, camera, screen, depth, ok);
+            Vector2 low = new(float.MaxValue), high = new(float.MinValue);
+            for(var v = 0; v < screen.Length; v++) { low = Vector2.Min(low, screen[v]); high = Vector2.Max(high, screen[v]); }
+            bool Inside(Vector2 s) => RayHit(mesh, camera.At, camera.Ray(s), out _) >= 0;
+            int spots = 0, wrong = 0;
+            var worst = 0f;
+            for(var y = low.Y; y <= high.Y; y += 6)
+                for(var x = low.X; x <= high.X; x += 6) {
+                    var s = new Vector2(x, y);
+                    var truth = RayHit(mesh, camera.At, camera.Ray(s), out var far);
+                    if(truth < 0) continue;
+                    spots++;
+                    if(!mesh.HitAt(s, all, screen, depth, ok, null, out var tri, out var bary, out _) || !Facing(mesh, tri, camera)) { wrong++; continue; }
+                    var off = Vector3.Distance(mesh.RestAt(tri, bary), camera.At + camera.Ray(s) * far);
+                    if(off > 0.01f) wrong++;
+                    worst = MathF.Max(worst, off);
+                }
+            Check(spots > 500 && wrong == 0, $"HitAt from {name}: {spots} spots on the body, the near side every time ({wrong} wrong; off the true hit {worst * 1000:0.00} mm at most)");
+            // (2 px inside the outline: found by halving between a spot off the body and one on it, along rows and columns)
+            int edges = 0, farSide = 0;
+            void Edge(Vector2 outside, Vector2 inside) {
+                for(var k = 0; k < 14; k++) { var mid = (outside + inside) / 2; if(Inside(mid)) inside = mid; else outside = mid; }
+                var s = inside + Vector2.Normalize(inside - outside) * 2;
+                if(!Inside(s)) return;
+                edges++;
+                if(!mesh.HitAt(s, all, screen, depth, ok, null, out var tri, out _, out _) || !Facing(mesh, tri, camera)) farSide++;
+            }
+            for(var y = low.Y + 3; y < high.Y; y += 8) {
+                for(var x = low.X - 4; x <= high.X + 4; x += 3) if(Inside(new(x, y))) { Edge(new(x - 3, y), new(x, y)); break; }
+                for(var x = high.X + 4; x >= low.X - 4; x -= 3) if(Inside(new(x, y))) { Edge(new(x + 3, y), new(x, y)); break; }
+            }
+            for(var x = low.X + 3; x < high.X; x += 8) {
+                for(var y = low.Y - 4; y <= high.Y + 4; y += 3) if(Inside(new(x, y))) { Edge(new(x, y - 3), new(x, y)); break; }
+                for(var y = high.Y + 4; y >= low.Y - 4; y -= 3) if(Inside(new(x, y))) { Edge(new(x, y + 3), new(x, y)); break; }
+            }
+            Check(edges > 100 && farSide == 0, $"HitAt from {name}, 2 px inside the outline: never the far side ({edges} spots, {farSide} on the far side)");
+        }
+
+        // seen from the arm's side, the arm is in front of the torso
+        {
+            var camera = Camera.Looking(new Vector3(1.6f, 0, 0), Vector3.Zero);
+            ProjectAll(mesh, camera, screen, depth, ok);
+            camera.Project(new Vector3(ArmX + ArmR, 0.02f, 0.01f), out var s, out _);
+            var onArm = mesh.HitAt(s, all, screen, depth, ok, null, out var tri, out _, out var armDepth) && TriModel(mesh, tri) == 1 && Facing(mesh, tri, camera);
+            Check(onArm, "HitAt from the arm's side, on the arm: the arm's near side");
+            var behind = mesh.HitAt(s, all, screen, depth, ok, t => TriModel(mesh, t) != 1, out var torso, out _, out var torsoDepth);
+            Check(behind && TriModel(mesh, torso) == 0 && Facing(mesh, torso, camera) && torsoDepth > armDepth,
+                "HitAt with the arm made transparent: the torso behind it, its near side");
+            // (at the hit triangle's middle, so no other triangle has that spot on its edge)
+            var front = tri;
+            camera.Project(Middle(mesh, front), out var inMiddle, out _);
+            var again = mesh.HitAt(inMiddle, all, screen, depth, ok, null, out var same, out _, out var frontDepth) && same == front;
+            var through = mesh.HitAt(inMiddle, all, screen, depth, ok, t => t != front, out var back, out _, out var backDepth);
+            Check(again && through && TriModel(mesh, back) == 1 && !Facing(mesh, back, camera) && backDepth > frontDepth,
+                $"HitAt with the hit triangle made transparent: the one behind it, the arm's far side ({(backDepth - frontDepth) * 1000:0.0} mm further)");
+            for(var v = 0; v < ok.Length; v++) if(mesh.Model[v] == 1) ok[v] = false;
+            var hidden = mesh.HitAt(s, all, screen, depth, ok, null, out var under, out _, out _);
+            Check(hidden && TriModel(mesh, under) == 0, "HitAt passes over a triangle with a corner not on the screen");
+            var nothing = mesh.HitAt(new Vector2(-500, -500), all, screen, depth, ok, null, out var none, out _, out _);
+            Check(!nothing && none == -1, "HitAt off the body: no hit");
+        }
+    }
+
+    private static void Nearest() {
+        var mesh = Dressed();
+        var all = AllTris(mesh);
+        var rest = mesh.Rest;
+        // (a triangle of each layer at the front)
+        mesh.Closest(new Vector3(0, 0.12f, ShirtR), all, rest, t => TriModel(mesh, t) == 1, out var shirt, out _, out _);
+        mesh.Closest(new Vector3(0, 0.12f, TorsoR), all, rest, t => TriModel(mesh, t) == 0, out var torso, out _, out _);
+        var outside = Middle(mesh, shirt) + mesh.FaceNormal(shirt) * 0.02f;
+        var got = mesh.Closest(outside, all, rest, null, out var tri, out _, out var distance);
+        Check(got && TriModel(mesh, tri) == 1 && MathF.Abs(distance - 0.02f) < 1e-4f,
+            $"Closest from 2 cm outside the shirt: the shirt, {distance * 1000:0.000} mm (wanted 20)");
+        var between = Middle(mesh, torso) + mesh.FaceNormal(torso) * 0.001f;
+        got = mesh.Closest(between, all, rest, null, out tri, out _, out distance);
+        Check(got && TriModel(mesh, tri) == 0 && MathF.Abs(distance - 0.001f) < 1e-4f,
+            $"Closest from between skin and shirt, 1 mm off the skin: the skin, {distance * 1000:0.000} mm (wanted 1)");
+        got = mesh.Closest(outside, all, rest, t => TriModel(mesh, t) == 0, out tri, out var bary, out distance);
+        var spot = mesh.RestAt(tri, bary);
+        Check(got && TriModel(mesh, tri) == 0 && MathF.Abs(Vector3.Distance(spot, outside) - distance) < 1e-5f,
+            $"Closest with only the skin taken: the skin under the shirt ({distance * 1000:0.0} mm)");
+        got = mesh.Closest(new Vector3(0, TorsoHigh + 0.5f, 0), all, rest, null, out tri, out bary, out distance);
+        Check(got && MathF.Abs(distance - (0.5f - TorsoR)) < 0.002f && MathF.Abs(bary.X + bary.Y + bary.Z - 1) < 1e-5f,
+            $"Closest above the head: the pole, {distance * 1000:0.0} mm (wanted {(0.5f - TorsoR) * 1000:0})");
+    }
+
+    private static void Floods() {
+        var mesh = Dressed();
+        var all = AllTris(mesh);
+        var reached = new List<int>();
+        // from the front of the torso, under the shirt
+        mesh.Closest(new Vector3(0, 0.1f, TorsoR), all, mesh.Rest, t => TriModel(mesh, t) == 0, out var front, out var bary, out _);
+        mesh.Flood(front, bary, 0.16f, null, reached);
+        var back = reached.Count(v => mesh.Rest[v].Z < 0);
+        var others = reached.Count(v => mesh.Model[v] != 0);
+        Check(reached.Count > 30 && back == 0 && others == 0,
+            $"Flood 16 cm from the torso's front: none of the back, the shirt 5 mm off or the skirt ({reached.Count} reached; {back} back, {others} worn)");
+        var once = reached.Distinct().Count() == reached.Count && reached.All(v => mesh.Weld[v] == v);
+        Check(once, "Flood: each spot once");
+        var start = mesh.RestAt(front, bary);
+        Check(reached.All(v => Vector3.Distance(mesh.Rest[v], start) <= 0.16f + 1e-4f), "Flood: nothing further in space than its reach");
+        // from the skirt's outside, the middle of it: its rims are 11 cm off
+        mesh.Closest(new Vector3(0, (SkirtLow + SkirtHigh) / 2, SkirtOut + 0.01f), all, mesh.Rest, t => TriModel(mesh, t) == 2, out var skirt, out bary, out _);
+        mesh.Flood(skirt, bary, 0.08f, null, reached);
+        var lining = reached.Count(v => new Vector2(mesh.Rest[v].X, mesh.Rest[v].Z).Length() < SkirtOut - 0.0025f);
+        Check(reached.Count > 15 && lining == 0, $"Flood 8 cm on the skirt's outside: none of its lining 5 mm under it ({reached.Count} reached, {lining} lining)");
+        mesh.Flood(skirt, bary, 0.2f, null, reached);
+        lining = reached.Count(v => new Vector2(mesh.Rest[v].X, mesh.Rest[v].Z).Length() < SkirtOut - 0.0025f);
+        Check(lining > 0, $"Flood 20 cm on the skirt's outside: round its rim onto the lining ({lining} lining)");
+
+        var halves = Halves();
+        var whole = AllTris(halves);
+        halves.Closest(new Vector3(0, 0.03f, TorsoR), whole, halves.Rest, t => TriModel(halves, t) == 0, out var above, out bary, out _);
+        halves.Flood(above, bary, 0.08f, null, reached);
+        int top = reached.Count(v => halves.Model[v] == 0 && halves.Rest[v].Y > 1e-4f), bottom = reached.Count(v => halves.Rest[v].Y < -1e-4f);
+        Check(top > 0 && bottom > 0, $"Flood from 3 cm above the seam between two meshes: across it ({top} above, {bottom} below)");
+        halves.Flood(above, bary, 0.08f, v => halves.Rest[v].Y >= -1e-4f, reached);
+        bottom = reached.Count(v => halves.Rest[v].Y < -1e-4f);
+        Check(reached.Count > 0 && bottom == 0, $"Flood doesn't walk onto or past vertices it's told to leave ({reached.Count} reached, {bottom} below)");
+    }
+
+    private static (Vector3 A, Vector3 B, float R) Posed(BoneCapsule c) {
+        var (at, turn) = BoneRest[c.Bone];
+        return (at + Vector3.Transform(c.A, turn), at + Vector3.Transform(c.B, turn), c.Radius);
+    }
+
+    private static void Capsules() {
+        var mesh = TorsoAndArm();
+        var fitted = BodyCapsules.Fit(mesh, new[] { "n_hara", "j_ude_a_r" }, b => BoneRest[b], b => ChildAt[b]);
+        Check(fitted.Length == 2 && fitted.Count(c => c.Bone == 0) == 1 && fitted.Count(c => c.Bone == 1) == 1, $"capsules: one each for torso and arm ({fitted.Length})");
+        foreach(var (bone, name, a, b, r) in new[] {
+                    (0, "torso", new Vector3(0, TorsoLow, 0), new Vector3(0, TorsoHigh, 0), TorsoR),
+                    (1, "arm", new Vector3(ArmX, ArmLow, 0), new Vector3(ArmX, ArmHigh, 0), ArmR) }) {
+            if(fitted.All(c => c.Bone != bone)) continue;
+            var (fa, fb, fr) = Posed(fitted.First(c => c.Bone == bone));
+            var ends = MathF.Min(MathF.Max(Vector3.Distance(fa, a), Vector3.Distance(fb, b)), MathF.Max(Vector3.Distance(fa, b), Vector3.Distance(fb, a)));
+            Check(MathF.Abs(fr - r) <= 0.1f * r && ends <= 0.02f,
+                $"capsule fit, {name}: radius {fr * 100:0.00} cm (made {r * 100:0.00}), ends {ends * 100:0.00} cm off the ones it was made from");
+        }
+        var posed = fitted.Select(Posed).ToArray();
+        float Gap(Vector3 p) => BodyCapsules.Gap(p, posed);
+        Check(Gap(new Vector3(0, 0, 0)) < -0.1f && Gap(new Vector3(ArmX, 0, 0)) < -0.03f && MathF.Abs(Gap(new Vector3(0, 0.1f, 0.2f)) - 0.07f) < 0.005f &&
+              Gap(new Vector3(-0.5f, 0, 0)) > 0.3f && BodyCapsules.Gap(Vector3.Zero, ReadOnlySpan<(Vector3, Vector3, float)>.Empty) == float.MaxValue,
+            $"Gap: inside below 0, outside above (torso's middle {Gap(Vector3.Zero) * 100:0.0}, arm's {Gap(new Vector3(ArmX, 0, 0)) * 100:0.0}, 7 cm in front {Gap(new Vector3(0, 0.1f, 0.2f)) * 100:0.0} cm)");
+
+        // a pelvis wider than deep: two capsules side by side, the surface close round them (the front and back middle,
+        // between the two round ends, is where it's furthest: 2.7 cm on this one, measured)
+        var maker = new Maker();
+        const float wide = 1.5f;
+        maker.Revolve(TorsoRings(), Vector3.Zero, 48, 0, 0, wide: wide);
+        var pelvis = maker.Build();
+        var split = BodyCapsules.Fit(pelvis, new[] { "j_kosi" }, b => BoneRest[b], b => ChildAt[b]);
+        var halves = split.Select(Posed).ToArray();
+        var side = halves.Length == 2 && halves.Any(c => c.A.X < -0.01f && c.B.X < -0.01f) && halves.Any(c => c.A.X > 0.01f && c.B.X > 0.01f);
+        var worst = 0f;
+        for(var v = 0; v < pelvis.Rest.Length; v++)
+            if(MathF.Abs(pelvis.Rest[v].Y) < TorsoHigh - 0.05f) worst = MathF.Max(worst, MathF.Abs(BodyCapsules.Gap(pelvis.Rest[v], halves)));
+        var report = string.Join(", ", halves.Select(c => $"x {(c.A.X + c.B.X) / 2 * 100:0.0} r {c.R * 100:0.0}"));
+        Check(side && worst < 0.03f, $"capsule fit, pelvis 39 x 26 cm: two side by side ({report} cm), the skin within {worst * 100:0.0} cm of them");
+    }
+
+    // ---- decimation
+
+    private const float Cell = 0.006f;   // (as the plugin decimates)
+
+    /// <summary>A flat sheet of 1 mm squares, <paramref name="size"/> wide, at height <paramref name="z"/>; wound facing +Z, or -Z.</summary>
+    private static void Sheet(SurfaceSource source, float size, float z, bool up, int model) {
+        var n = (int)MathF.Round(size / 0.001f);
+        var first = source.Rest.Count;
+        ushort[] bones = { 0 };
+        byte[] weights = { 255 };
+        for(var i = 0; i <= n; i++)
+            for(var j = 0; j <= n; j++) source.AddVertex(new Vector3(i * 0.001f, j * 0.001f, z), bones, weights, 0, 0, 255, true, model, -1);
+        int Id(int i, int j) => first + i * (n + 1) + j;
+        for(var i = 0; i < n; i++)
+            for(var j = 0; j < n; j++) {
+                if(up) { source.AddTri(Id(i, j), Id(i + 1, j), Id(i, j + 1)); source.AddTri(Id(i + 1, j), Id(i + 1, j + 1), Id(i, j + 1)); }
+                else { source.AddTri(Id(i, j), Id(i, j + 1), Id(i + 1, j)); source.AddTri(Id(i + 1, j), Id(i, j + 1), Id(i + 1, j + 1)); }
+            }
+    }
+
+    private static void Decimation() {
+        // a ball 10 cm across, 1 mm between its vertices, made of two halves (two meshes) meeting at its middle
+        const float r = 0.05f;
+        const int rows = 158, cols = 314;
+        var rings = new List<(float Y, float R)>();
+        for(var k = 0; k <= rows; k++) { var a = -MathF.PI / 2 + MathF.PI * k / rows; rings.Add((r * MathF.Sin(a), r * MathF.Cos(a))); }
+        var maker = new Maker();
+        maker.Revolve(rings.GetRange(rows / 2, rows / 2 + 1), Vector3.Zero, cols, 0, 0);
+        maker.Revolve(rings.GetRange(0, rows / 2 + 1), Vector3.Zero, cols, 1, 0);
+        var dense = maker.Source;
+        var clock = Stopwatch.StartNew();
+        var small = dense.Decimate(Cell);
+        var took = clock.Elapsed.TotalMilliseconds;
+        var mesh = SurfaceMesh.Build(small, b => b < BoneRest.Length ? BoneRest[b] : null);
+        var expected = 4 * MathF.PI * r * r / (Cell * Cell);
+        Console.WriteLine($"     ball 1 mm: {dense.Rest.Count} vertices, {dense.Tri.Count / 3} triangles -> {small.Rest.Count} vertices, {small.Tri.Count / 3} triangles at {Cell * 1000:0} mm ({took:0} ms)");
+        Check(small.Rest.Count >= expected / 5 && small.Rest.Count <= expected * 5,
+            $"decimated ball: {small.Rest.Count} vertices, between a fifth and five times area / cell² ({expected:0})");
+        var off = small.Rest.Max(p => MathF.Abs(p.Length() - r));
+        Check(off < 1e-5f, $"decimated ball: every vertex on the ball's surface ({off * 1000:0.0000} mm off at most)");
+        Check(mesh.PieceCount == 1 && mesh.Sign[0] == 1 && !mesh.Sheet[0],
+            $"decimated ball: one piece across the seam of its two meshes, wound out ({mesh.PieceCount} pieces, sign {mesh.Sign[0]})");
+        var worst = WorstNormal(mesh, _ => true, p => Vector3.Normalize(p));
+        Check(worst > 0, $"decimated ball: every normal points out (worst agreement {worst:0.000})");
+        var edges = new Dictionary<(int, int), int>();
+        for(var t = 0; t < mesh.TriCount; t++)
+            for(var k = 0; k < 3; k++) {
+                var edge = (mesh.Weld[mesh.Tri[t * 3 + k]], mesh.Weld[mesh.Tri[t * 3 + (k + 1) % 3]]);
+                edges[edge] = edges.GetValueOrDefault(edge) + 1;
+            }
+        var open = edges.Count(e => edges.GetValueOrDefault((e.Key.Item2, e.Key.Item1)) != e.Value);        Check(open == 0, $"decimated ball: closed - each edge as often one way round as the other ({open} edges not)");
+        // the near side from four sides, within a cell of the ball's true surface
+        var all = AllTris(mesh);
+        var screen = new Vector2[mesh.Rest.Length];
+        var depth = new float[mesh.Rest.Length];
+        var ok = new bool[mesh.Rest.Length];
+        foreach(var from in new[] { new Vector3(0, 0.02f, 0.3f), new Vector3(0, -0.02f, -0.3f), new Vector3(0.3f, 0.01f, 0.05f), new Vector3(-0.3f, 0, -0.04f) }) {
+            var camera = Camera.Looking(from, Vector3.Zero);
+            ProjectAll(mesh, camera, screen, depth, ok);
+            int spots = 0, wrong = 0;
+            var furthest = 0f;
+            for(var y = Camera.MidY - 300; y <= Camera.MidY + 300; y += 6)
+                for(var x = Camera.MidX - 300; x <= Camera.MidX + 300; x += 6) {
+                    var s = new Vector2(x, y);
+                    var dir = camera.Ray(s);
+                    var b = Vector3.Dot(camera.At, dir);
+                    var disc = b * b - (camera.At.LengthSquared() - r * r);
+                    if(disc < 0) continue;
+                    var truth = camera.At + dir * (-b - MathF.Sqrt(disc));
+                    if(Vector3.Dot(Vector3.Normalize(truth), -dir) < 0.2f) continue;   // (the outline: the facets are inside the ball there)
+                    spots++;
+                    if(!mesh.HitAt(s, all, screen, depth, ok, null, out var tri, out var bary, out _) || !Facing(mesh, tri, camera)) { wrong++; continue; }
+                    var distance = Vector3.Distance(mesh.RestAt(tri, bary), truth);
+                    furthest = MathF.Max(furthest, distance);
+                    if(distance > Cell) wrong++;
+                }
+            Check(spots > 1000 && wrong == 0, $"decimated ball, HitAt from {from}: the near side within a cell of the true hit ({spots} spots, {wrong} wrong, {furthest * 1000:0.00} mm off at most)");
+        }
+
+        // two sheets 3 mm apart (one mesh), facing away from each other - as a cloth and its lining, in one cube of a cell
+        var layers = new SurfaceSource();
+        Sheet(layers, 0.06f, 0.0045f, true, 0);
+        Sheet(layers, 0.06f, 0.0015f, false, 0);
+        var apart = layers.Decimate(Cell);
+        bool Upper(int v) => apart.Rest[v].Z > 0.003f;
+        var across = 0;
+        int upper = 0, lower = 0;
+        for(var t = 0; t + 2 < apart.Tri.Count; t += 3) {
+            bool a = Upper(apart.Tri[t]), b = Upper(apart.Tri[t + 1]), c = Upper(apart.Tri[t + 2]);
+            if(a != b || b != c) across++;
+            else if(a) upper++;
+            else lower++;
+        }
+        Console.WriteLine($"     two sheets 1 mm: {layers.Rest.Count} vertices, {layers.Tri.Count / 3} triangles -> {apart.Rest.Count} vertices, {apart.Tri.Count / 3} triangles");
+        Check(across == 0 && upper > 50 && lower > 50, $"decimated sheets 3 mm apart, facing apart: two layers still, nothing merged across ({upper} / {lower} triangles, {across} across)");
+
+        // a two-sided card: two layers at one spot (each its own vertices), wound opposite ways - both sides stay
+        var card = new SurfaceSource();
+        Sheet(card, 0.06f, 0.002f, true, 0);
+        Sheet(card, 0.06f, 0.002f, false, 0);
+        var sides = card.Decimate(Cell);
+        int front = 0, behind = 0;
+        for(var t = 0; t + 2 < sides.Tri.Count; t += 3) {
+            var z = Vector3.Cross(sides.Rest[sides.Tri[t + 1]] - sides.Rest[sides.Tri[t]], sides.Rest[sides.Tri[t + 2]] - sides.Rest[sides.Tri[t]]).Z;
+            if(z > 0) front++; else if(z < 0) behind++;
+        }
+        Check(front > 50 && front == behind, $"decimated two-sided card (two layers at one spot): both sides still there ({front} / {behind} triangles)");
+
+        // a mesh already coarser than a cell - its vertices further apart than a cube's diagonal everywhere, poles included: as it was
+        var coarse = new Maker();
+        coarse.Revolve(CapsuleRings(TorsoLow, TorsoHigh, TorsoR, 3, 8), Vector3.Zero, 12, 0, 0, copies: false);
+        coarse.Revolve(CapsuleRings(ArmLow, ArmHigh, ArmR, 2, 6), new Vector3(ArmX, 0, 0), 8, 1, 1, copies: false);
+        var same = coarse.Source.Decimate(Cell);
+        Check(same.Rest.Count == coarse.Source.Rest.Count && same.Tri.Count == coarse.Source.Tri.Count,
+            $"decimating a mesh coarser than a cell: unchanged ({coarse.Source.Rest.Count} -> {same.Rest.Count} vertices, {coarse.Source.Tri.Count / 3} -> {same.Tri.Count / 3} triangles)");
+        var withCopies = TorsoAndArmSource().Decimate(Cell);
+        Console.WriteLine($"     torso and arm as exported (seam and pole copies): {TorsoAndArmSource().Rest.Count} -> {withCopies.Rest.Count} vertices");
+    }
+
+    private static void Cost() {
+        var mesh = TorsoAndArm();
+        var all = AllTris(mesh);
+        var screen = new Vector2[mesh.Rest.Length];
+        var depth = new float[mesh.Rest.Length];
+        var ok = new bool[mesh.Rest.Length];
+        var camera = Camera.Looking(new Vector3(0, 0.1f, 1.6f), Vector3.Zero);
+        ProjectAll(mesh, camera, screen, depth, ok);
+        camera.Project(new Vector3(0.05f, 0.1f, TorsoR), out var s, out _);
+        Func<int, bool> opaque = t => t >= 0;
+        var p = new Vector3(0.05f, 0.1f, TorsoR + 0.02f);
+        mesh.HitAt(s, all, screen, depth, ok, opaque, out _, out _, out _);
+        mesh.Closest(p, all, mesh.Rest, opaque, out _, out _, out _);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for(var k = 0; k < 100; k++) {
+            mesh.HitAt(s, all, screen, depth, ok, opaque, out _, out _, out _);
+            mesh.Closest(p, all, mesh.Rest, opaque, out _, out _, out _);
+        }
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Check(allocated == 0, $"HitAt and Closest allocate nothing ({allocated} bytes over 100 calls)");
+        var clock = Stopwatch.StartNew();
+        for(var k = 0; k < 2000; k++) mesh.HitAt(s, all, screen, depth, ok, null, out _, out _, out _);
+        var hit = clock.Elapsed.TotalMilliseconds / 2000;
+        clock.Restart();
+        for(var k = 0; k < 2000; k++) mesh.Closest(p, all, mesh.Rest, null, out _, out _, out _);
+        var closest = clock.Elapsed.TotalMilliseconds / 2000;
+        var reached = new List<int>();
+        mesh.Closest(new Vector3(0, 0.1f, TorsoR), all, mesh.Rest, null, out var tri, out var bary, out _);
+        mesh.Flood(tri, bary, 0.16f, null, reached);
+        clock.Restart();
+        for(var k = 0; k < 200; k++) mesh.Flood(tri, bary, 0.16f, null, reached);
+        var flood = clock.Elapsed.TotalMilliseconds / 200;
+        clock.Restart();
+        TorsoAndArm();
+        var build = clock.Elapsed.TotalMilliseconds;
+        Console.WriteLine($"     cost on {mesh.TriCount} triangles, {mesh.Rest.Length} vertices: HitAt {hit * 1000:0.0} µs, Closest {closest * 1000:0.0} µs, " +
+                          $"Flood 16 cm ({reached.Count} reached) {flood * 1000:0.0} µs, Build {build:0.0} ms; {mesh.Bytes} bytes ({(float)mesh.Bytes / mesh.Rest.Length:0} a vertex)");
+    }
+}

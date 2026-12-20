@@ -419,6 +419,14 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) PluginTip.Text("How close the mouse has to be to a skin dot to grab it (pixels, default 48).");
                 ImGui.Unindent();
             }
+            changed |= ImGui.Checkbox("Use the mesh's surface (new)", ref config.SurfaceSkin);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Picking, a hand's landing and keeping the arm out of the body on the models' triangles\n" +
+                "instead of the skin's dots. Being built: nothing uses it yet.");
+            if(plugin.YourSurfaceNote() is { Length: > 0 } surfaceNote) {
+                ImGui.Indent();
+                ImGui.TextWrapped(surfaceNote);
+                ImGui.Unindent();
+            }
             changed |= ImGui.Checkbox("Show circles", ref config.ShowCircles);
             if(ImGui.IsItemHovered()) PluginTip.Text("Off: nothing is drawn, but you can still grab and slap the same spots.");
             changed |= ImGui.Checkbox("Grab surfaces (test)", ref config.WorldGrabTest);

@@ -54,6 +54,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ThighJiggleBones;              // thighs: the iv_daitai_phys soft bones instead of j_asi_a
     public bool ShowCircles;
     public bool MeshPick = true;               // pick parts on the body's real skin (circles only where it isn't known)
+    public bool SurfaceSkin = true;            // (being built) pick, land and keep out on the mesh's triangles rather than the skin's points
     public float PickDistance = 48f;           // how near the mouse a skin dot has to be to be picked (pixels)
     // grab with hands: your character reaches out with a hand (out of reach: the normal grab)
     public bool UseHands = true;

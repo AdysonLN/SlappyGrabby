@@ -834,7 +834,7 @@ public sealed partial class Plugin {
             }
             if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Penis) { GripFromPose(hold); SlapShaftSide(hold); PatFrame(hold); }
             else if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) LooseGripFromPose(hold);
-            if(config.SnapToSkin) RequestSkin(hold.Actor);
+            if(config.SnapToSkin) { RequestSkin(hold.Actor); RequestSurface(hold.Actor); }
         }
     }
 
@@ -870,7 +870,7 @@ public sealed partial class Plugin {
                 if(key != null) { hairPicked[hold.Actor] = key; hold.HairLock = key; }
             }
             LooseGripFromPose(hold);
-            if(SelfActor() is { } self && config.SnapToSkin) RequestSkin(self.Address);
+            if(SelfActor() is { } self && config.SnapToSkin) { RequestSkin(self.Address); RequestSurface(self.Address); }
             return;
         }
         ChainFor(hold);
@@ -878,7 +878,8 @@ public sealed partial class Plugin {
         if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Penis && !isToy) RequestMeasure(hold.Actor);
         if(config.SnapToSkin && !isToy) {
             RequestSkin(hold.Actor);
-            if(SelfActor() is { } me) RequestSkin(me.Address);   // your own hands' skin too
+            RequestSurface(hold.Actor);
+            if(SelfActor() is { } me) { RequestSkin(me.Address); RequestSurface(me.Address); }   // your own hands' skin too
         }
         if(!hold.HasChain) return;
         var along = Vector3.Dot(grabbedAt - hold.ChainBase, hold.ShaftDirWorld) / MathF.Max(hold.ShaftLength, 0.02f);

@@ -1,0 +1,790 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace GrabbySlappy;
+
+// The skin as a surface of triangles, beside the points of SkinCloud (SkinPoints.cs): where the surface is, which side of
+// it is outside, what is under a spot on the screen, and which skin is round a spot along the surface. Pure: the models
+// are read and the bones posed in the plugin; tests/SkinSurface runs it on meshes made in code.
+//  - SurfaceSource.Decimate: fewer vertices first (a cell of a few millimetres), each layer and each mesh kept apart.
+//  - Build: vertices at the same rest position are one (welded, across meshes too: the body's top and legs join at the
+//    waist), triangles are joined over the edges they share, and each connected piece is turned outward as a whole by
+//    its volume - not by the files' own normals (inverted in some mods) or by the shape round a spot (that turned over
+//    18% of the lower back, measured 2026-12-20). A piece too flat to tell (hair cards, a lined garment's thin shell)
+//    keeps its winding.
+//  - HitAt: the triangle under a spot on the screen nearest the camera. Closest: the nearest point of the surface.
+//  - Flood: the skin round a spot within a path along the surface - so never the far side of a thin part or a lining,
+//    however near they are in space.
+//  - BodyCapsules: capsules fitted to the skin following each bone, for the arms' model (ArmReach.cs).
+
+/// <summary>What the models give for a character's surface: each vertex drawn, and the triangles (filled by the reader).</summary>
+internal sealed class SurfaceSource {
+    public const int Slots = 8;                                 // (bones a vertex, as the game blends them)
+    public readonly List<Vector3> Rest = new();                 // rest pose (model space), already reshaped to the race
+    public readonly List<ushort> Bones = new();                 // Slots a vertex, into SkinCloud.BoneNames
+    public readonly List<byte> Weights = new();                 // Slots a vertex, out of 255 (0: the slot's unused)
+    public readonly List<byte> Kind = new(), Area = new();      // (ZoneKind, TouchArea: the enums live in the plugin)
+    public readonly List<byte> ArmSide = new();                 // the arm it's on: 0 left, 1 right, 255 neither
+    public readonly List<bool> OwnSkin = new();
+    public readonly List<int> Model = new(), Point = new();     // Point: the kept skin point for it (SkinCloud.Vertices), -1 none
+    public readonly List<int> Tri = new();                      // 3 a triangle, into the lists above
+
+    /// <summary>A vertex; <paramref name="bones"/> / <paramref name="weights"/> up to <see cref="Slots"/> (the rest unused). Its index.</summary>
+    public int AddVertex(Vector3 rest, ReadOnlySpan<ushort> bones, ReadOnlySpan<byte> weights, byte kind, byte area, byte armSide, bool ownSkin,
+        int model, int point) {
+        Rest.Add(rest);
+        for(var k = 0; k < Slots; k++) {
+            var used = k < bones.Length && k < weights.Length;
+            Bones.Add(used ? bones[k] : (ushort)0);
+            Weights.Add(used ? weights[k] : (byte)0);
+        }
+        Kind.Add(kind); Area.Add(area); ArmSide.Add(armSide); OwnSkin.Add(ownSkin); Model.Add(model); Point.Add(point);
+        return Rest.Count - 1;
+    }
+
+    public void AddTri(int a, int b, int c) { Tri.Add(a); Tri.Add(b); Tri.Add(c); }
+
+    private static T At<T>(List<T> list, int i, T missing) => i < list.Count ? list[i] : missing;
+
+    /// <summary>The same surface with fewer vertices (vertex clustering): <see cref="Decimate(float, out int[])"/>.</summary>
+    public SurfaceSource Decimate(float cell) => Decimate(cell, out _);
+
+    /// <summary>
+    /// The same surface with fewer vertices, for picking and landing (measured 2026-12-20: a character's models have
+    /// 190,000 vertices - hair, face and a necklace most of them - against 13,000 kept skin points; all of them would be
+    /// about 25 MB a character and a pick ten times slower). Vertices are grouped by mesh (Model), by the cube of side
+    /// <paramref name="cell"/> they are in at rest, and by the octant their normal points into (from their triangles as
+    /// wound, area-weighted). Two layers nearer than a cell - a cloth and its lining, a hair card's two sides - face
+    /// opposite ways, so they stay two; cloth just over the skin is another mesh, so it never merges with the skin. Each
+    /// group becomes its member nearest the group's middle, taken whole (its own position, bones and weights: real
+    /// weights, not blended ones). A vertex at the same spot as another mesh's (the body's top and legs meeting at the
+    /// waist) is kept as it is, so the two still weld there; copies at one spot within a mesh (a UV seam) are one.
+    /// Triangles with two corners in one group are left out; each set of three groups is made once, the way most of
+    /// its triangles go round (repeats are one, opposite ways cancel out); a vertex no triangle uses is left out.
+    /// <paramref name="taken"/>: for each vertex of the result, the vertex of this source it is.
+    /// </summary>
+    public SurfaceSource Decimate(float cell, out int[] taken) {
+        var n = Rest.Count;
+        var count = Tri.Count / 3 * 3;
+        bool Corner(int i) => (uint)Tri[i] < (uint)n;
+        // (copies at one spot - a UV seam's - are one vertex here: grouped apart they'd leave a crack along the seam,
+        // measured on a ball's seam)
+        var rest = Rest.ToArray();
+        var weld = SurfaceMesh.WeldAll(rest);
+        // each vertex's facing from its triangles as they're wound (no turning out yet), and each spot's: its copies'
+        // together - unless they face opposite ways (a two-sided card made of two layers at one spot: each copy then by
+        // its own, or its two sides would be one vertex and cancel out below)
+        var own = new Vector3[n];
+        for(var t = 0; t < count; t += 3) {
+            if(!Corner(t) || !Corner(t + 1) || !Corner(t + 2)) continue;
+            int a = Tri[t], b = Tri[t + 1], c = Tri[t + 2];
+            var cross = Vector3.Cross(Rest[b] - Rest[a], Rest[c] - Rest[a]);
+            if(!float.IsFinite(cross.X + cross.Y + cross.Z)) continue;
+            own[a] += cross; own[b] += cross; own[c] += cross;
+        }
+        var together = new Vector3[n];
+        var size = new float[n];
+        for(var v = 0; v < n; v++) { together[weld[v]] += own[v]; size[weld[v]] += own[v].Length(); }
+        Vector3 Facing(int v) => together[weld[v]].Length() >= 0.5f * size[weld[v]] ? together[weld[v]] : own[v];
+        // (a spot another mesh has a vertex at too: kept whole there, so the meshes still weld)
+        var shared = new bool[n];
+        for(var v = 0; v < n; v++) if(At(Model, v, -1) != At(Model, weld[v], -1)) shared[weld[v]] = true;
+        // the groups
+        var groupOf = new int[n];
+        var groups = new Dictionary<(int, int, int, int, int), int>();
+        var sums = new List<Vector3>();
+        var members = new List<int>();
+        static int Cell(float x, float size) => (int)MathF.Floor(Math.Clamp(x / size, -1e9f, 1e9f));
+        for(var v = 0; v < n; v++) {
+            var p = rest[v];
+            var finite = float.IsFinite(p.X + p.Y + p.Z);
+            if(!finite || shared[weld[v]] || !(cell > 0)) {
+                groupOf[v] = sums.Count;
+                sums.Add(finite ? p : Vector3.Zero);
+                members.Add(1);
+                continue;
+            }
+            var f = Facing(v);
+            var at = rest[weld[v]];
+            var octant = (f.X < 0 ? 1 : 0) | (f.Y < 0 ? 2 : 0) | (f.Z < 0 ? 4 : 0);
+            var key = (At(Model, v, -1), Cell(at.X, cell), Cell(at.Y, cell), Cell(at.Z, cell), octant);
+            if(!groups.TryGetValue(key, out var group)) { groups[key] = group = sums.Count; sums.Add(Vector3.Zero); members.Add(0); }
+            groupOf[v] = group;
+            sums[group] += p;
+            members[group]++;
+        }
+        // each group's member nearest its middle
+        var pick = new int[sums.Count];
+        var nearest = new float[sums.Count];
+        Array.Fill(pick, -1);
+        for(var v = 0; v < n; v++) {
+            var g = groupOf[v];
+            var d = Vector3.DistanceSquared(rest[v], sums[g] / members[g]);
+            if(pick[g] < 0 || d < nearest[g]) { pick[g] = v; nearest[g] = d; }
+        }
+        // the triangles between groups, each once
+        var result = new SurfaceSource();
+        var index = new int[sums.Count];
+        Array.Fill(index, -1);
+        var from = new List<int>();
+        var seen = new Dictionary<(int, int, int), int>();
+        var made = new List<((int A, int B, int C) Corners, int Net)>();
+        int Vertex(int g) {
+            if(index[g] >= 0) return index[g];
+            var v = pick[g];
+            result.Rest.Add(rest[v]);
+            for(var k = 0; k < Slots; k++) {
+                result.Bones.Add(At(Bones, v * Slots + k, (ushort)0));
+                result.Weights.Add(At(Weights, v * Slots + k, (byte)0));
+            }
+            result.Kind.Add(At(Kind, v, (byte)0)); result.Area.Add(At(Area, v, (byte)0)); result.ArmSide.Add(At(ArmSide, v, (byte)255));
+            result.OwnSkin.Add(At(OwnSkin, v, false)); result.Model.Add(At(Model, v, -1)); result.Point.Add(At(Point, v, -1));
+            from.Add(v);
+            return index[g] = result.Rest.Count - 1;
+        }
+        for(var t = 0; t < count; t += 3) {
+            if(!Corner(t) || !Corner(t + 1) || !Corner(t + 2)) continue;
+            int a = groupOf[Tri[t]], b = groupOf[Tri[t + 1]], c = groupOf[Tri[t + 2]];
+            if(a == b || b == c || c == a) continue;
+            // (its three groups from the smallest, and which way round: one key for all six orders)
+            var (s, x, y) = b < a && b < c ? (b, c, a) : c < a && c < b ? (c, a, b) : (a, b, c);
+            var key = (s, Math.Min(x, y), Math.Max(x, y));
+            var way = x < y ? 1 : -1;
+            if(seen.TryGetValue(key, out var again)) made[again] = (key, made[again].Net + way);
+            else { seen[key] = made.Count; made.Add((key, way)); }
+        }
+        // each set of three groups once, the way most of its triangles go round: repeats are one, and one way round
+        // against the other cancels out - a fold, where groups crowd (as round a pole: many thin triangles in one cube).
+        // Kept as a sum, every edge stays as often one way round as the other: still closed (measured: dropping only the
+        // repeats, or the triangles turned over, left a pole's fold open)
+        foreach(var ((a, lo, hi), net) in made) {
+            if(net > 0) result.AddTri(Vertex(a), Vertex(lo), Vertex(hi));
+            else if(net < 0) result.AddTri(Vertex(a), Vertex(hi), Vertex(lo));
+        }
+        taken = from.ToArray();
+        return result;
+    }
+}
+
+/// <summary>A character's skin as a surface (<see cref="Build"/> once per skin read, in the background). Every array is
+/// read only after the build; <see cref="HitAt"/> and <see cref="Closest"/> keep nothing, <see cref="Flood"/> keeps its
+/// own scratch under a lock - any thread may call them.</summary>
+internal sealed class SurfaceMesh {
+    public const int Slots = SurfaceSource.Slots;
+    public const float WeldDistance = 0.0001f;   // (m: vertices this near at rest are one)
+    public const float SheetVolume = 0.02f;      // (a piece holding less than this times its area^1.5 is flat: its winding's kept)
+    public const float PatchSize = 0.09f;        // (m: a patch is the surface following one bone within a cube this big, in that bone's space)
+
+    // per vertex, as many as the source had (triangles never use one of them that had broken data)
+    public Vector3[] Rest = Array.Empty<Vector3>();
+    public Vector3[] Normal = Array.Empty<Vector3>();     // outward, from the turned triangles round it (area-weighted); zero: in no triangle
+    public ushort[] Bones = Array.Empty<ushort>();         // Slots a vertex
+    public byte[] Weights = Array.Empty<byte>();           // Slots a vertex (0: unused)
+    public byte[] Kind = Array.Empty<byte>(), Area = Array.Empty<byte>(), ArmSide = Array.Empty<byte>();
+    public bool[] OwnSkin = Array.Empty<bool>();
+    public int[] Model = Array.Empty<int>(), Point = Array.Empty<int>();
+    public int[] Weld = Array.Empty<int>();                // the first vertex at its rest position (itself, if none came before it)
+    public int[] FirstTri = Array.Empty<int>();            // a triangle using it (or another vertex at its position), -1 none
+    public int[] Piece = Array.Empty<int>();               // its connected piece, -1 none
+    // per triangle: its corners, wound so their normal (b - a) x (c - a) points out - a piece with Sign -1 had its
+    // triangles turned over at the build (nothing walks from triangle to triangle: the triangles over each edge, and
+    // each triangle's piece, are only kept while building - PieceOf for the piece)
+    public int[] Tri = Array.Empty<int>();                 // 3 a triangle
+    // per piece
+    public sbyte[] Sign = Array.Empty<sbyte>();            // -1: its winding pointed in (turned over at the build)
+    public bool[] Sheet = Array.Empty<bool>();             // too flat to tell: its winding kept as it was
+    // patches (for culling, as SkinPoints.cs MakePatches does for the points): each patch's bone, middle and reach in that
+    // bone's rest space, its triangles and their vertices; each bone's patches and a ball round all of them; and what
+    // follows no bone that's known
+    public (int Bone, Vector3 Local, float Radius)[] Patches = Array.Empty<(int, Vector3, float)>();
+    public int[][] PatchTris = Array.Empty<int[]>(), PatchVerts = Array.Empty<int[]>();
+    public int[][] BonePatches = Array.Empty<int[]>();
+    public (Vector3 Local, float Radius)[] BoneBalls = Array.Empty<(Vector3, float)>();
+    public int[] LooseTris = Array.Empty<int>(), LooseVerts = Array.Empty<int>();
+    public int Dropped;                                    // the source's triangles left out (corners out of range, at one spot, no area)
+
+    // each welded vertex's neighbours over the triangles' edges: Links[LinkStart[v] .. LinkStart[v + 1]]
+    private int[] linkStart = Array.Empty<int>(), links = Array.Empty<int>();
+    private readonly object floodLock = new();
+    private readonly PriorityQueue<int, float> floodQueue = new();
+    private float[]? floodDistance;
+    private int[]? floodSeen;
+    private int floodRound;
+
+    public int TriCount => Tri.Length / 3;
+    public int PieceCount => Sign.Length;
+
+    private static bool Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
+
+    private static T[] Copy<T>(List<T> list, int count, T missing) {
+        var array = new T[count];
+        for(var i = 0; i < count; i++) array[i] = i < list.Count ? list[i] : missing;
+        return array;
+    }
+
+    /// <summary>The surface of a character's skin. <paramref name="boneRest"/>: a bone's rest position and turn (model
+    /// space), null if not known (its triangles then go in no patch). Broken data (indices past the vertices, positions
+    /// not finite, lists of different lengths) is left out, never thrown on.</summary>
+    public static SurfaceMesh Build(SurfaceSource source, Func<int, (Vector3 At, Quaternion Turn)?> boneRest) {
+        var m = new SurfaceMesh();
+        var n = source.Rest.Count;
+        m.Rest = source.Rest.ToArray();
+        m.Bones = new ushort[n * Slots];
+        m.Weights = new byte[n * Slots];
+        for(var i = 0; i < n * Slots && i < source.Bones.Count && i < source.Weights.Count; i++) { m.Bones[i] = source.Bones[i]; m.Weights[i] = source.Weights[i]; }
+        m.Kind = Copy(source.Kind, n, (byte)0);
+        m.Area = Copy(source.Area, n, (byte)0);
+        m.ArmSide = Copy(source.ArmSide, n, (byte)255);
+        m.OwnSkin = Copy(source.OwnSkin, n, false);
+        m.Model = Copy(source.Model, n, -1);
+        m.Point = Copy(source.Point, n, -1);
+        m.Weld = WeldAll(m.Rest);
+        // the triangles: none with a corner out of range or not finite, none with two corners at one spot, none without area
+        var kept = new List<int>(source.Tri.Count);
+        for(var t = 0; t + 2 < source.Tri.Count; t += 3) {
+            int a = source.Tri[t], b = source.Tri[t + 1], c = source.Tri[t + 2];
+            if((uint)a >= (uint)n || (uint)b >= (uint)n || (uint)c >= (uint)n) { m.Dropped++; continue; }
+            if(m.Weld[a] == m.Weld[b] || m.Weld[b] == m.Weld[c] || m.Weld[c] == m.Weld[a]) { m.Dropped++; continue; }
+            var cross = Vector3.Cross(m.Rest[b] - m.Rest[a], m.Rest[c] - m.Rest[a]);
+            if(!(cross.LengthSquared() > 1e-20f)) { m.Dropped++; continue; }   // (also not finite)
+            kept.Add(a); kept.Add(b); kept.Add(c);
+        }
+        m.Tri = kept.ToArray();
+        var count = m.TriCount;
+        // the edges, by the welded vertices at their ends: the ones in a row after sorting are one edge
+        var keys = new long[count * 3];
+        var ids = new int[count * 3];
+        for(var e = 0; e < keys.Length; e++) {
+            int wa = m.Weld[m.Tri[e]], wb = m.Weld[m.Tri[e - e % 3 + (e % 3 + 1) % 3]];
+            keys[e] = ((long)Math.Min(wa, wb) << 32) | (uint)Math.Max(wa, wb);
+            ids[e] = e;
+        }
+        Array.Sort(keys, ids);
+        // the connected pieces: triangles joined over every edge they share
+        var up = new int[count];
+        for(var t = 0; t < count; t++) up[t] = t;
+        int Root(int t) {
+            while(up[t] != t) { up[t] = up[up[t]]; t = up[t]; }
+            return t;
+        }
+        for(var s = 0; s < keys.Length;) {
+            var e = s + 1;
+            while(e < keys.Length && keys[e] == keys[s]) e++;
+            for(var i = s + 1; i < e; i++) { int ra = Root(ids[s] / 3), rb = Root(ids[i] / 3); if(ra != rb) up[rb] = ra; }
+            s = e;
+        }
+        var triPiece = new int[count];
+        var pieceOf = new int[count];
+        Array.Fill(pieceOf, -1);
+        var pieces = 0;
+        for(var t = 0; t < count; t++) {
+            var root = Root(t);
+            if(pieceOf[root] < 0) pieceOf[root] = pieces++;
+            triPiece[t] = pieceOf[root];
+        }
+        // each piece turned out as a whole: its signed volume about its own middle (the sum of area * normal * (the
+        // triangle's middle - the piece's) is three times it, positive with the normals pointing out)
+        var area = new double[pieces];
+        var middle = new Vector3[pieces];
+        for(var t = 0; t < count; t++) {
+            var (a, b, c) = m.Corners(t);
+            var size = Vector3.Cross(b - a, c - a).Length() * 0.5f;
+            area[triPiece[t]] += size;
+            middle[triPiece[t]] += (a + b + c) / 3 * size;
+        }
+        for(var p = 0; p < pieces; p++) middle[p] = area[p] > 0 ? middle[p] / (float)area[p] : Vector3.Zero;
+        var volume = new double[pieces];
+        for(var t = 0; t < count; t++) {
+            var (a, b, c) = m.Corners(t);
+            var p = triPiece[t];
+            volume[p] += Vector3.Dot(Vector3.Cross(b - a, c - a) * 0.5f, (a + b + c) / 3 - middle[p]) / 3.0;
+        }
+        m.Sign = new sbyte[pieces];
+        m.Sheet = new bool[pieces];
+        for(var p = 0; p < pieces; p++) {
+            m.Sheet[p] = Math.Abs(volume[p]) <= SheetVolume * Math.Pow(area[p], 1.5);
+            m.Sign[p] = (sbyte)(m.Sheet[p] || volume[p] > 0 ? 1 : -1);
+        }
+        for(var t = 0; t < count; t++)
+            if(m.Sign[triPiece[t]] < 0) (m.Tri[t * 3 + 1], m.Tri[t * 3 + 2]) = (m.Tri[t * 3 + 2], m.Tri[t * 3 + 1]);
+        // normals: each welded vertex's from the turned triangles round it, weighted by their area; a triangle at each vertex
+        var sum = new Vector3[n];
+        m.FirstTri = new int[n];
+        Array.Fill(m.FirstTri, -1);
+        var weldTri = new int[n];
+        Array.Fill(weldTri, -1);
+        for(var t = 0; t < count; t++) {
+            var (a, b, c) = m.Corners(t);
+            var cross = Vector3.Cross(b - a, c - a);
+            for(var k = 0; k < 3; k++) {
+                var v = m.Tri[t * 3 + k];
+                sum[m.Weld[v]] += cross;
+                if(m.FirstTri[v] < 0) m.FirstTri[v] = t;
+                if(weldTri[m.Weld[v]] < 0) weldTri[m.Weld[v]] = t;
+            }
+        }
+        m.Normal = new Vector3[n];
+        m.Piece = new int[n];
+        for(var v = 0; v < n; v++) {
+            var s = sum[m.Weld[v]];
+            m.Normal[v] = s.LengthSquared() > 1e-30f ? Vector3.Normalize(s) : Vector3.Zero;
+            if(m.FirstTri[v] < 0) m.FirstTri[v] = weldTri[m.Weld[v]];
+            m.Piece[v] = m.FirstTri[v] >= 0 ? triPiece[m.FirstTri[v]] : -1;
+        }
+        // the walk's links: each edge once, both ways
+        var linkCount = new int[n + 1];
+        for(var s = 0; s < keys.Length;) {
+            var e = s + 1;
+            while(e < keys.Length && keys[e] == keys[s]) e++;
+            linkCount[(int)(keys[s] >> 32)]++;
+            linkCount[(int)(keys[s] & 0xffffffff)]++;
+            s = e;
+        }
+        m.linkStart = new int[n + 1];
+        for(var v = 0; v < n; v++) m.linkStart[v + 1] = m.linkStart[v] + linkCount[v];
+        m.links = new int[m.linkStart[n]];
+        var fill = new int[n];
+        Array.Copy(m.linkStart, fill, n);
+        for(var s = 0; s < keys.Length;) {
+            var e = s + 1;
+            while(e < keys.Length && keys[e] == keys[s]) e++;
+            int a = (int)(keys[s] >> 32), b = (int)(keys[s] & 0xffffffff);
+            m.links[fill[a]++] = b;
+            m.links[fill[b]++] = a;
+            s = e;
+        }
+        m.MakePatches(boneRest);
+        return m;
+    }
+
+    // (a grid of cells as big as the weld distance: a vertex near one before it is in its cell or one next to it)
+    internal static int[] WeldAll(Vector3[] rest) {
+        var n = rest.Length;
+        var weld = new int[n];
+        var next = new int[n];
+        var cells = new Dictionary<(int, int, int), int>();
+        static int Cell(float x) => (int)MathF.Floor(Math.Clamp(x / WeldDistance, -1e9f, 1e9f));
+        for(var v = 0; v < n; v++) {
+            weld[v] = v;
+            next[v] = -1;
+            var p = rest[v];
+            if(!Finite(p)) continue;
+            int cx = Cell(p.X), cy = Cell(p.Y), cz = Cell(p.Z);
+            var found = -1;
+            for(var dx = -1; dx <= 1 && found < 0; dx++)
+                for(var dy = -1; dy <= 1 && found < 0; dy++)
+                    for(var dz = -1; dz <= 1 && found < 0; dz++) {
+                        if(!cells.TryGetValue((cx + dx, cy + dy, cz + dz), out var w)) continue;
+                        for(; w >= 0; w = next[w])
+                            if(Vector3.DistanceSquared(rest[w], p) <= WeldDistance * WeldDistance) { found = w; break; }
+                    }
+            if(found >= 0) { weld[v] = found; continue; }
+            next[v] = cells.TryGetValue((cx, cy, cz), out var head) ? head : -1;
+            cells[(cx, cy, cz)] = v;
+        }
+        return weld;
+    }
+
+    /// <summary>A triangle's corners at rest.</summary>
+    public (Vector3 A, Vector3 B, Vector3 C) Corners(int tri) => (Rest[Tri[tri * 3]], Rest[Tri[tri * 3 + 1]], Rest[Tri[tri * 3 + 2]]);
+
+    /// <summary>The spot at <paramref name="bary"/> (the corners' weights) on a triangle, at rest.</summary>
+    public Vector3 RestAt(int tri, Vector3 bary) => Rest[Tri[tri * 3]] * bary.X + Rest[Tri[tri * 3 + 1]] * bary.Y + Rest[Tri[tri * 3 + 2]] * bary.Z;
+
+    /// <summary>The outward facing at <paramref name="bary"/> on a triangle, at rest: its corners' normals blended.</summary>
+    public Vector3 NormalAt(int tri, Vector3 bary) {
+        var n = Normal[Tri[tri * 3]] * bary.X + Normal[Tri[tri * 3 + 1]] * bary.Y + Normal[Tri[tri * 3 + 2]] * bary.Z;
+        return n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : FaceNormal(tri);
+    }
+
+    /// <summary>A triangle's own outward facing, at rest.</summary>
+    public Vector3 FaceNormal(int tri) {
+        var (a, b, c) = Corners(tri);
+        var n = Vector3.Cross(b - a, c - a);
+        return n.LengthSquared() > 1e-30f ? Vector3.Normalize(n) : Vector3.UnitY;
+    }
+
+    /// <summary>A triangle's piece (its first corner's).</summary>
+    public int PieceOf(int tri) => Piece[Tri[tri * 3]];
+
+    /// <summary>The corner of a triangle weighted most at <paramref name="bary"/> (a vertex index).</summary>
+    public int NearestCorner(int tri, Vector3 bary) =>
+        Tri[tri * 3 + (bary.X >= bary.Y && bary.X >= bary.Z ? 0 : bary.Y >= bary.Z ? 1 : 2)];
+
+    /// <summary>The bone a vertex follows most, -1 none.</summary>
+    public int MainBone(int vertex) {
+        var best = -1;
+        var most = 0;
+        for(var k = 0; k < Slots; k++) {
+            var w = Weights[vertex * Slots + k];
+            if(w > most) { most = w; best = Bones[vertex * Slots + k]; }
+        }
+        return best;
+    }
+
+    // the patches: each triangle goes with the bone its corners follow most, in a cube of that bone's rest space
+    private void MakePatches(Func<int, (Vector3 At, Quaternion Turn)?> boneRest) {
+        var boneCount = 0;
+        for(var i = 0; i < Weights.Length; i++) if(Weights[i] > 0) boneCount = Math.Max(boneCount, Bones[i] + 1);
+        var restAt = new Vector3[boneCount];
+        var undo = new Quaternion[boneCount];
+        var known = new bool[boneCount];
+        for(var b = 0; b < boneCount; b++) {
+            if(boneRest(b) is not { } rest || !Finite(rest.At)) continue;
+            var turn = rest.Turn;
+            if(!float.IsFinite(turn.X + turn.Y + turn.Z + turn.W) || turn.LengthSquared() < 1e-12f) continue;
+            known[b] = true;
+            restAt[b] = rest.At;
+            undo[b] = Quaternion.Inverse(Quaternion.Normalize(turn));
+        }
+        Vector3 Local(int bone, Vector3 p) => Vector3.Transform(p - restAt[bone], undo[bone]);
+        var weight = new float[boneCount];
+        var index = new Dictionary<(int, int, int, int), int>();
+        var bones = new List<int>();
+        var tris = new List<List<int>>();
+        var loose = new List<int>();
+        for(var t = 0; t < TriCount; t++) {
+            var main = -1;
+            var most = 0f;
+            for(var pass = 0; pass < 2; pass++)
+                for(var k = 0; k < 3; k++) {
+                    var v = Tri[t * 3 + k];
+                    for(var s = 0; s < Slots; s++) {
+                        var w = Weights[v * Slots + s];
+                        if(w == 0) continue;
+                        var b = Bones[v * Slots + s];
+                        if(pass == 0) weight[b] += w;
+                        else {
+                            if(weight[b] > most) { most = weight[b]; main = b; }
+                            weight[b] = 0;
+                        }
+                    }
+                }
+            // (each bone's sum is looked at on its first slot in the second pass, then cleared - the first bone of the
+            // most wins)
+            if(main < 0 || !known[main]) { loose.Add(t); continue; }
+            var (a, bb, c) = Corners(t);
+            var local = Local(main, (a + bb + c) / 3);
+            if(!Finite(local)) { loose.Add(t); continue; }
+            var key = (main, (int)MathF.Floor(local.X / PatchSize), (int)MathF.Floor(local.Y / PatchSize), (int)MathF.Floor(local.Z / PatchSize));
+            if(!index.TryGetValue(key, out var patch)) { index[key] = patch = bones.Count; bones.Add(main); tris.Add(new List<int>()); }
+            tris[patch].Add(t);
+        }
+        // each patch's vertices (each once), middle and reach
+        var seen = new int[Rest.Length];
+        Array.Fill(seen, -1);
+        var verts = new List<int>();
+        Patches = new (int, Vector3, float)[bones.Count];
+        PatchTris = new int[bones.Count][];
+        PatchVerts = new int[bones.Count][];
+        var members = new int[bones.Count];
+        for(var p = 0; p < bones.Count; p++) {
+            verts.Clear();
+            foreach(var t in tris[p])
+                for(var k = 0; k < 3; k++) { var v = Tri[t * 3 + k]; if(seen[v] != p) { seen[v] = p; verts.Add(v); } }
+            var bone = bones[p];
+            var middle = Vector3.Zero;
+            foreach(var v in verts) middle += Local(bone, Rest[v]);
+            middle /= Math.Max(verts.Count, 1);
+            var reach = 0f;
+            foreach(var v in verts) reach = MathF.Max(reach, Vector3.Distance(Local(bone, Rest[v]), middle));
+            Patches[p] = (bone, middle, reach);
+            PatchTris[p] = tris[p].ToArray();
+            PatchVerts[p] = verts.ToArray();
+            members[p] = verts.Count;
+        }
+        LooseTris = loose.ToArray();
+        verts.Clear();
+        foreach(var t in loose)
+            for(var k = 0; k < 3; k++) { var v = Tri[t * 3 + k]; if(seen[v] != -2) { seen[v] = -2; verts.Add(v); } }
+        LooseVerts = verts.ToArray();
+        // each bone's patches, and a ball round all of them
+        var ofBone = new List<int>?[boneCount];
+        var middles = new Vector3[boneCount];
+        var counts = new int[boneCount];
+        for(var p = 0; p < Patches.Length; p++) {
+            var b = Patches[p].Bone;
+            (ofBone[b] ??= new List<int>()).Add(p);
+            middles[b] += Patches[p].Local * members[p];
+            counts[b] += members[p];
+        }
+        BonePatches = new int[boneCount][];
+        BoneBalls = new (Vector3, float)[boneCount];
+        for(var b = 0; b < boneCount; b++) {
+            BonePatches[b] = ofBone[b]?.ToArray() ?? Array.Empty<int>();
+            if(counts[b] == 0) continue;
+            var middle = middles[b] / counts[b];
+            var reach = 0f;
+            foreach(var p in BonePatches[b]) reach = MathF.Max(reach, Vector3.Distance(Patches[p].Local, middle) + Patches[p].Radius);
+            BoneBalls[b] = (middle, reach);
+        }
+    }
+
+    private static float Cross2(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
+
+    /// <summary>
+    /// The triangle under <paramref name="at"/> on the screen nearest the camera, of <paramref name="tris"/>. Each vertex's
+    /// spot on the screen, its distance from the camera and whether it's on the screen at all are in
+    /// <paramref name="screen"/>, <paramref name="depth"/> and <paramref name="ok"/> (by vertex; only the corners of
+    /// <paramref name="tris"/> are read). A triangle with a corner not on the screen is passed over, and so is one
+    /// <paramref name="opaque"/> says no to (asked only of a triangle that would be the nearest yet). The hit's weights
+    /// are the corners' on the screen, its depth blended by them. Allocates nothing.
+    /// </summary>
+    public bool HitAt(Vector2 at, ReadOnlySpan<int> tris, Vector2[] screen, float[] depth, bool[] ok, Func<int, bool>? opaque,
+        out int tri, out Vector3 bary, out float hitDepth) {
+        const float edge = 1e-5f;   // (a spot right on an edge between two triangles is in both - never in neither)
+        tri = -1;
+        bary = default;
+        hitDepth = float.MaxValue;
+        var count = (uint)TriCount;
+        var corners = Tri;
+        foreach(var t in tris) {
+            if((uint)t >= count) continue;
+            int a = corners[t * 3], b = corners[t * 3 + 1], c = corners[t * 3 + 2];
+            if(!ok[a] || !ok[b] || !ok[c]) continue;
+            Vector2 pa = screen[a], pb = screen[b], pc = screen[c];
+            if(at.X < MathF.Min(pa.X, MathF.Min(pb.X, pc.X)) || at.X > MathF.Max(pa.X, MathF.Max(pb.X, pc.X)) ||
+               at.Y < MathF.Min(pa.Y, MathF.Min(pb.Y, pc.Y)) || at.Y > MathF.Max(pa.Y, MathF.Max(pb.Y, pc.Y))) continue;
+            var size = Cross2(pb - pa, pc - pa);
+            if(MathF.Abs(size) < 1e-6f) continue;   // (edge on: nothing to hit)
+            var wa = Cross2(pb - at, pc - at) / size;
+            var wb = Cross2(pc - at, pa - at) / size;
+            var wc = 1 - wa - wb;
+            if(wa < -edge || wb < -edge || wc < -edge) continue;
+            var d = wa * depth[a] + wb * depth[b] + wc * depth[c];
+            if(!(d < hitDepth)) continue;
+            if(opaque != null && !opaque(t)) continue;
+            tri = t;
+            hitDepth = d;
+            wa = MathF.Max(wa, 0); wb = MathF.Max(wb, 0); wc = MathF.Max(wc, 0);
+            var all = wa + wb + wc;
+            bary = new Vector3(wa, wb, wc) / all;
+        }
+        return tri >= 0;
+    }
+
+    /// <summary>The point of <paramref name="tris"/> nearest <paramref name="p"/>, with the corners where they are now
+    /// (<paramref name="now"/>, by vertex): the triangle, its corners' weights there and how far it is. Only triangles
+    /// <paramref name="take"/> says yes to (all: null). Allocates nothing.</summary>
+    public bool Closest(Vector3 p, ReadOnlySpan<int> tris, Vector3[] now, Func<int, bool>? take, out int tri, out Vector3 bary, out float distance) {
+        tri = -1;
+        bary = default;
+        var best = float.MaxValue;
+        var reach = float.MaxValue;   // (the nearest yet: a triangle whose box is further off than that is passed over)
+        var count = (uint)TriCount;
+        var corners = Tri;
+        foreach(var t in tris) {
+            if((uint)t >= count) continue;
+            Vector3 a = now[corners[t * 3]], b = now[corners[t * 3 + 1]], c = now[corners[t * 3 + 2]];
+            if(p.X + reach < MathF.Min(a.X, MathF.Min(b.X, c.X)) || p.X - reach > MathF.Max(a.X, MathF.Max(b.X, c.X)) ||
+               p.Y + reach < MathF.Min(a.Y, MathF.Min(b.Y, c.Y)) || p.Y - reach > MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) ||
+               p.Z + reach < MathF.Min(a.Z, MathF.Min(b.Z, c.Z)) || p.Z - reach > MathF.Max(a.Z, MathF.Max(b.Z, c.Z))) continue;
+            var w = ClosestOn(p, a, b, c);
+            var d = Vector3.DistanceSquared(p, a * w.X + b * w.Y + c * w.Z);
+            if(!(d < best)) continue;
+            if(take != null && !take(t)) continue;
+            best = d;
+            reach = MathF.Sqrt(d);
+            tri = t;
+            bary = w;
+        }
+        distance = tri >= 0 ? MathF.Sqrt(best) : float.MaxValue;
+        return tri >= 0;
+    }
+
+    // (the weights of the point of a triangle nearest p: Ericson, Real-Time Collision Detection 5.1.5)
+    private static Vector3 ClosestOn(Vector3 p, Vector3 a, Vector3 b, Vector3 c) {
+        Vector3 ab = b - a, ac = c - a, ap = p - a;
+        float d1 = Vector3.Dot(ab, ap), d2 = Vector3.Dot(ac, ap);
+        if(d1 <= 0 && d2 <= 0) return new Vector3(1, 0, 0);
+        var bp = p - b;
+        float d3 = Vector3.Dot(ab, bp), d4 = Vector3.Dot(ac, bp);
+        if(d3 >= 0 && d4 <= d3) return new Vector3(0, 1, 0);
+        var vc = d1 * d4 - d3 * d2;
+        if(vc <= 0 && d1 >= 0 && d3 <= 0) { var v = d1 / (d1 - d3); return new Vector3(1 - v, v, 0); }
+        var cp = p - c;
+        float d5 = Vector3.Dot(ab, cp), d6 = Vector3.Dot(ac, cp);
+        if(d6 >= 0 && d5 <= d6) return new Vector3(0, 0, 1);
+        var vb = d5 * d2 - d1 * d6;
+        if(vb <= 0 && d2 >= 0 && d6 <= 0) { var w = d2 / (d2 - d6); return new Vector3(1 - w, 0, w); }
+        var va = d3 * d6 - d5 * d4;
+        if(va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { var w = (d4 - d3) / (d4 - d3 + (d5 - d6)); return new Vector3(0, 1 - w, w); }
+        var all = va + vb + vc;
+        if(!(MathF.Abs(all) > 1e-30f)) return new Vector3(1, 0, 0);
+        float vv = vb / all, ww = vc / all;
+        return new Vector3(1 - vv - ww, vv, ww);
+    }
+
+    /// <summary>
+    /// The vertices reached from the spot at <paramref name="bary"/> on <paramref name="tri"/> by walking along the
+    /// triangles' edges (at rest, over welded vertices) no further than <paramref name="reach"/>, nearest first - one
+    /// vertex for each spot (the first at it, <see cref="Weld"/>). A vertex <paramref name="takeVertex"/> says no to is
+    /// not walked onto, nor past. The far side of a thin part, or a lining, is only reached round its edge.
+    /// <paramref name="vertices"/> is cleared first.
+    /// </summary>
+    public void Flood(int tri, Vector3 bary, float reach, Func<int, bool>? takeVertex, List<int> vertices) {
+        vertices.Clear();
+        if(tri < 0 || tri >= TriCount || !(reach >= 0)) return;
+        lock(floodLock) {
+            var distance = floodDistance ??= new float[Rest.Length];
+            var seen = floodSeen ??= new int[Rest.Length];
+            if(++floodRound == int.MaxValue) { Array.Clear(seen); floodRound = 1; }
+            var round = floodRound;
+            var queue = floodQueue;
+            queue.Clear();
+            void Step(int v, float d) {
+                if(d > reach || seen[v] == round && distance[v] <= d) return;
+                if(takeVertex != null && !takeVertex(v)) return;
+                seen[v] = round;
+                distance[v] = d;
+                queue.Enqueue(v, d);
+            }
+            var start = RestAt(tri, bary);
+            for(var k = 0; k < 3; k++) { var v = Weld[Tri[tri * 3 + k]]; Step(v, Vector3.Distance(start, Rest[v])); }
+            while(queue.TryDequeue(out var v, out var d)) {
+                if(d > distance[v]) continue;   // (reached again by a shorter way after this was queued - or already taken)
+                distance[v] = -1;
+                vertices.Add(v);
+                for(var l = linkStart[v]; l < linkStart[v + 1]; l++) {
+                    var w = links[l];
+                    if(seen[w] == round && distance[w] < 0) continue;
+                    Step(w, d + Vector3.Distance(Rest[v], Rest[w]));
+                }
+            }
+        }
+    }
+
+    /// <summary>About how much memory the surface holds (bytes).</summary>
+    public long Bytes {
+        get {
+            long bytes = Rest.Length * 24L + Bones.Length * 2L + Weights.Length + Kind.Length * 3L + OwnSkin.Length +
+                         (Model.Length + Point.Length + Weld.Length + FirstTri.Length + Piece.Length) * 4L +
+                         Tri.Length * 4L + Sign.Length + Sheet.Length +
+                         Patches.Length * 24L + BoneBalls.Length * 16L + (LooseTris.Length + LooseVerts.Length) * 4L +
+                         (linkStart.Length + links.Length) * 4L;
+            foreach(var list in PatchTris) bytes += 24 + list.Length * 4L;
+            foreach(var list in PatchVerts) bytes += 24 + list.Length * 4L;
+            foreach(var list in BonePatches) bytes += 24 + list.Length * 4L;
+            if(floodDistance != null) bytes += floodDistance.Length * 8L;
+            return bytes;
+        }
+    }
+}
+
+/// <summary>A capsule round the skin following a bone: its ends in the bone's own rest space, its radius (model units).</summary>
+internal readonly record struct BoneCapsule(int Bone, Vector3 A, Vector3 B, float Radius);
+
+/// <summary>Capsules fitted to a body's surface, one a bone (two side by side for the pelvis and the spine, which are wider
+/// than deep), for the arms' model to keep out of.</summary>
+internal static class BodyCapsules {
+    public const int Fewest = 40;   // (a bone with fewer vertices of its own gets none - a half of a split one, half that)
+    private static readonly string[] SideBySide = { "j_kosi", "j_sebo_a", "j_sebo_b", "j_sebo_c" };
+
+    /// <summary>
+    /// The capsules of a surface. Per bone: the vertices that follow it most (its own skin, if it has any; else all);
+    /// the axis the way to its child at rest (<paramref name="childAt"/>: the child's rest position, model space; null:
+    /// the way the vertices spread most); the segment from the 5th to the 95th percentile along it, pulled in by the radius
+    /// at each end; the radius the 60th percentile of the distance from the axis. The axis runs through the middle of the
+    /// vertices' spread across it (5th to 95th percentile) - for a half of the pelvis or the spine, the depth's half in
+    /// from its outer side, so the two round ends fill a body wider than deep.
+    /// </summary>
+    public static BoneCapsule[] Fit(SurfaceMesh mesh, IReadOnlyList<string> boneNames, Func<int, (Vector3 At, Quaternion Turn)?> boneRest,
+        Func<int, Vector3?> childAt) {
+        var bones = mesh.BonePatches.Length;
+        var all = new List<int>?[bones];
+        var own = new List<int>?[bones];
+        for(var v = 0; v < mesh.Rest.Length; v++) {
+            if(mesh.Weld[v] != v || mesh.FirstTri[v] < 0) continue;   // (each spot of the surface once)
+            var bone = mesh.MainBone(v);
+            if(bone < 0 || bone >= bones) continue;
+            (all[bone] ??= new List<int>()).Add(v);
+            if(mesh.OwnSkin[v]) (own[bone] ??= new List<int>()).Add(v);
+        }
+        var capsules = new List<BoneCapsule>();
+        var points = new List<Vector3>();
+        for(var bone = 0; bone < bones; bone++) {
+            var list = own[bone] is { Count: > 0 } ? own[bone]! : all[bone];
+            if(list == null || list.Count < Fewest || boneRest(bone) is not { } rest) continue;
+            var undo = Quaternion.Inverse(Quaternion.Normalize(rest.Turn));
+            points.Clear();
+            foreach(var v in list) points.Add(mesh.Rest[v]);
+            var axis = childAt(bone) is { } child && Vector3.Distance(child, rest.At) > 0.001f ? Vector3.Normalize(child - rest.At) : Spread(points);
+            // (across: the body's left and right, square to the axis)
+            var across = Vector3.UnitX - axis * Vector3.Dot(Vector3.UnitX, axis);
+            if(across.LengthSquared() < 0.01f) across = Vector3.UnitZ - axis * Vector3.Dot(Vector3.UnitZ, axis);
+            across = Vector3.Normalize(across);
+            var name = bone < boneNames.Count ? boneNames[bone] : "";
+            if(Array.IndexOf(SideBySide, name) >= 0) {
+                for(var side = -1; side <= 1; side += 2) {
+                    var half = new List<Vector3>();
+                    foreach(var p in points) if(Vector3.Dot(p - rest.At, across) >= 0 == side > 0) half.Add(p);
+                    if(half.Count >= Fewest / 2) capsules.Add(FitOne(bone, half, rest.At, undo, axis, across, side));
+                }
+            } else capsules.Add(FitOne(bone, points, rest.At, undo, axis, across, 0));
+        }
+        return capsules.ToArray();
+    }
+
+    private static BoneCapsule FitOne(int bone, List<Vector3> points, Vector3 at, Quaternion undo, Vector3 axis, Vector3 across, int side) {
+        var deep = Vector3.Cross(axis, across);
+        var n = points.Count;
+        float[] along = new float[n], side1 = new float[n], side2 = new float[n];
+        for(var i = 0; i < n; i++) {
+            var d = points[i] - at;
+            along[i] = Vector3.Dot(d, axis);
+            side1[i] = Vector3.Dot(d, across);
+            side2[i] = Vector3.Dot(d, deep);
+        }
+        float acrossLow = Percentile(side1, 0.05f), acrossHigh = Percentile(side1, 0.95f);
+        float deepLow = Percentile(side2, 0.05f), deepHigh = Percentile(side2, 0.95f);
+        var deepMid = (deepLow + deepHigh) / 2;
+        var depth = (deepHigh - deepLow) / 2;
+        var acrossMid = side > 0 ? MathF.Max(acrossHigh - depth, 0) : side < 0 ? MathF.Min(acrossLow + depth, 0) : (acrossLow + acrossHigh) / 2;
+        var off = new float[n];
+        for(var i = 0; i < n; i++) off[i] = new Vector2(side1[i] - acrossMid, side2[i] - deepMid).Length();
+        var radius = Percentile(off, 0.6f);
+        float low = Percentile(along, 0.05f) + radius, high = Percentile(along, 0.95f) - radius;
+        if(low > high) low = high = (low + high) / 2;
+        var line = at + across * acrossMid + deep * deepMid;
+        return new BoneCapsule(bone, Vector3.Transform(line + axis * low - at, undo), Vector3.Transform(line + axis * high - at, undo), radius);
+    }
+
+    private static float Percentile(float[] values, float q) {
+        var sorted = (float[])values.Clone();
+        Array.Sort(sorted);
+        return sorted[Math.Clamp((int)MathF.Round(q * (sorted.Length - 1)), 0, sorted.Length - 1)];
+    }
+
+    // the way a set of points spreads most (the covariance's largest axis, by power iteration)
+    private static Vector3 Spread(List<Vector3> points) {
+        var mean = Vector3.Zero;
+        foreach(var p in points) mean += p;
+        mean /= points.Count;
+        float xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+        foreach(var p in points) {
+            var d = p - mean;
+            xx += d.X * d.X; xy += d.X * d.Y; xz += d.X * d.Z; yy += d.Y * d.Y; yz += d.Y * d.Z; zz += d.Z * d.Z;
+        }
+        var way = xx >= yy && xx >= zz ? Vector3.UnitX : yy >= zz ? Vector3.UnitY : Vector3.UnitZ;
+        for(var k = 0; k < 32; k++) {
+            var next = new Vector3(xx * way.X + xy * way.Y + xz * way.Z, xy * way.X + yy * way.Y + yz * way.Z, xz * way.X + yz * way.Y + zz * way.Z);
+            if(next.LengthSquared() < 1e-30f) break;
+            way = Vector3.Normalize(next);
+        }
+        return way;
+    }
+
+    /// <summary>How far <paramref name="p"/> is outside the nearest of the capsules (posed: in one space with it): above 0
+    /// outside, below inside. float.MaxValue with none.</summary>
+    public static float Gap(Vector3 p, ReadOnlySpan<(Vector3 A, Vector3 B, float R)> posed) {
+        var gap = float.MaxValue;
+        foreach(var c in posed) {
+            var ab = c.B - c.A;
+            var l = ab.LengthSquared();
+            var t = l < 1e-12f ? 0 : Math.Clamp(Vector3.Dot(p - c.A, ab) / l, 0, 1);
+            gap = MathF.Min(gap, Vector3.Distance(p, c.A + ab * t) - c.R);
+        }
+        return gap;
+    }
+}

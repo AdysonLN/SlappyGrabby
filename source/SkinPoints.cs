@@ -25,7 +25,8 @@ public sealed partial class Plugin {
         public float T = float.NaN;   // penis: how far along the shaft (0 = base, 1 = last joint; past it: the tip)
         public int Chain = -1;        // penis: which chain (erect / flaccid)
         public string PartBone = string.Empty;   // the part bone it follows most (its side: _l / _r)
-        public int Index;                        // its place in its cloud's list
+        public int Index = -1;                   // its place in its cloud's list (-1: not kept - thinned out)
+        public int Surf = -1;                    // kept: its vertex of the cloud's surface (SkinCloud.Surface), -1 none
         public TouchArea Area;                   // skin a hand rests on: which of the touch zones it's in (None: not one)
         public int MainBone = -1;                // the patch of skin it's in (into SkinCloud.Patches) - set with them
         public bool OwnSkin;                     // the body's or face's own skin (its skin material) - not something worn over it
@@ -101,6 +102,15 @@ public sealed partial class Plugin {
         public Matrix4x4[] FrameMats = Array.Empty<Matrix4x4>(), RestUndo = Array.Empty<Matrix4x4>();
         public bool[] FrameOk = Array.Empty<bool>();
         public int[]? TorsoBones, TorsoBonesHalf;   // (the bones its torso's points hang off - all / every other one's - each once)
+        // the skin as a surface of triangles (SkinSurfaceGame.cs): built when asked for (RequestSurface), dropped again
+        // when not asked for a while - null: none now. Published last, after the kept points' Surf and the capsules (round
+        // the body's bones, for the arms to keep out of): read those only while it isn't null
+        public volatile SurfaceMesh? Surface;
+        public BoneCapsule[] Capsules = Array.Empty<BoneCapsule>();
+        public string SurfaceNote = string.Empty;          // (its summary and pieces, for the dev window)
+        public long SurfaceUsedAt;                         // (ms: last asked for)
+        public long SurfaceFailedAt = long.MinValue / 2;   // (ms: its last build failed then - not tried again for a while)
+        public volatile bool SurfaceBuilding;
     }
 
     private readonly ConcurrentDictionary<nint, SkinCloud> skins = new();
@@ -278,11 +288,17 @@ public sealed partial class Plugin {
         return string.Empty;
     }
 
-    private void LoadSkin(SkinCloud cloud, List<string> files, Dictionary<string, string> gamePaths) {
+    /// <param name="surfaceFor">A second, quiet read of a skin already read (SkinSurfaceGame.cs RequestSurface): then
+    /// every mesh's triangles are read too, and the surface is built from them for that skin - this one's thrown away.</param>
+    private void LoadSkin(SkinCloud cloud, List<string> files, Dictionary<string, string> gamePaths,
+        (SkinCloud Real, System.Diagnostics.Stopwatch Clock)? surfaceFor = null) {
         // a file's name for its race / slot: the game path it stands in for, if known
         string Known(string file) => gamePaths.TryGetValue(file, out var game) && !string.IsNullOrEmpty(game) ? game : file;
         var parts = SkinBones();
         var report = new List<string>();
+        var forSurface = surfaceFor != null;
+        // (for the surface: each drawn mesh's vertices - the skin point each became, none: not skin - and its triangles)
+        var surfaceMeshes = new List<(SkinVertex?[] Became, List<int>? Triangles)>();
         // per part: each file's vertices for it (only the file with the most is kept - the body, not a piercing)
         var found = new Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>>();   // by part: each mesh's points
         var groupNames = new Dictionary<string, string>();
@@ -342,16 +358,19 @@ public sealed partial class Plugin {
                 try {
                     var bytes = ReadModelBytes(file);
                     if(bytes == null) { report.Add($"{shortName}: not found ({file})"); continue; }
-                    mdl = cloud.Masks.TryGetValue(file, out var mask) ? MdlReader.Read(bytes, shown: mask, keepTriangles: IsDroolBone) : MdlReader.Read(bytes);
+                    // (for the surface: every mesh's triangles)
+                    if(forSurface) mdl = cloud.Masks.TryGetValue(file, out var drawn) ? MdlReader.Read(bytes, shown: drawn, keepTriangles: _ => true) : MdlReader.Read(bytes, keepTriangles: _ => true);
+                    else mdl = cloud.Masks.TryGetValue(file, out var mask) ? MdlReader.Read(bytes, shown: mask, keepTriangles: IsDroolBone) : MdlReader.Read(bytes);
                 } catch(Exception ex) {
                     report.Add($"{shortName}: unreadable ({ex.GetType().Name}: {file})");
-                    Log.Warning($"[skin] couldn't read {file}: {ex}");
+                    if(!forSurface) Log.Warning($"[skin] couldn't read {file}: {ex}");
                     continue;
                 }
                 // Include mouth materials here only. Other pickers still exclude them.
-                foreach(var mesh in mdl.Meshes)
-                    if(!mesh.Hidden && Array.Exists(mesh.Bones, IsDroolBone))
-                        CollectDroolMesh(cloud, mesh, reshape != null ? ReshapeFor : null);
+                if(!forSurface)
+                    foreach(var mesh in mdl.Meshes)
+                        if(!mesh.Hidden && Array.Exists(mesh.Bones, IsDroolBone))
+                            CollectDroolMesh(cloud, mesh, reshape != null ? ReshapeFor : null);
                 int vertices = 0, handCount = 0;
                 // which slot it is: rings, bracelets, earrings... are worn on the body, they aren't its skin;
                 // the hands' skin is in the gloves / hands model (or a body model)
@@ -373,8 +392,12 @@ public sealed partial class Plugin {
                     var hairMesh = IsHairMaterial(mesh.Material);
                     var ownSkin = IsSkinMaterial(mesh.Material);
                     var model = StringComparer.OrdinalIgnoreCase.GetHashCode(group);   // (the piece itself: one mesh of one model - a jacket and the top under it can be one file)
+                    var became = forSurface ? new SkinVertex?[mesh.Vertices.Count] : null;
+                    if(became != null && !hiddenBody) surfaceMeshes.Add((became, mesh.Triangles));   // (the body never drawn: no surface to land on)
+                    var vertexNo = -1;
                     foreach(var (p, normal, slots, weights) in mesh.Vertices) {
                         vertices++;
+                        vertexNo++;
                         var n = Math.Min(slots.Length, weights.Length);
                         // the hands: a point that mostly follows one hand / finger bone, kept in that bone's own space
                         var top = -1;
@@ -461,7 +484,9 @@ public sealed partial class Plugin {
                         // (skin to rest a hand on: which touch zone it's in - by the bone it follows most)
                         var area = kind is ZoneKind.Body or ZoneKind.Skin && top >= 0
                             ? AreaOf(mesh.Bones[slots[top]], facing.LengthSquared() > 1e-8f ? facing : normal, hairMesh) : TouchArea.None;
-                        list.Add(new SkinVertex { Rest = pos, RestNormal = facing, Bones = used.ToArray(), Weights = ws.ToArray(), Kind = kind.Value, PartBone = partBone, Area = area, OwnSkin = ownSkin, Model = model });
+                        var skinVertex = new SkinVertex { Rest = pos, RestNormal = facing, Bones = used.ToArray(), Weights = ws.ToArray(), Kind = kind.Value, PartBone = partBone, Area = area, OwnSkin = ownSkin, Model = model };
+                        list.Add(skinVertex);
+                        if(became != null) became[vertexNo] = skinVertex;
                         counts[kind.Value] = counts.GetValueOrDefault(kind.Value) + 1;
                     }
                 }
@@ -469,7 +494,8 @@ public sealed partial class Plugin {
                 foreach(var (k, c) in counts) parts2.Add($"{k} {c}");
                 if(handCount > 0) parts2.Add($"Hands {handCount}");
                 report.Add($"{shortName} (v{mdl.Version & 0xFF}, race {modelRace:0000}{(named == 0 ? " (guessed)" : string.Empty)}{(reshape != null ? $" -> {cloud.Race:0000}" : string.Empty)}): {mdl.Meshes.Count} meshes, {vertices} verts{(cloud.Masks.TryGetValue(file, out var shownMask) ? $" (drawn: {mdl.Meshes.Sum(m => m.Vertices.Count)} of {mdl.Meshes.Sum(m => m.Total)}; attributes {shownMask.Attributes:x}, shapes {shownMask.Shapes:x})" : string.Empty)}{(parts2.Count > 0 ? ", " + string.Join(", ", parts2) : string.Empty)}");
-                if(LoggingOn) Log.Warning($"[skin] {Path.GetFileName(file)}: {report[^1]}"); else Log.Information($"[skin] {file}: {report[^1]}");
+                // (the second read, for the surface: quiet - its one line comes with the surface)
+                if(!forSurface) { if(LoggingOn) Log.Warning($"[skin] {Path.GetFileName(file)}: {report[^1]}"); else Log.Information($"[skin] {file}: {report[^1]}"); }
             }
             var kept = new List<string>();
             for(var side = 0; side < 2; side++) {
@@ -563,6 +589,8 @@ public sealed partial class Plugin {
             for(var i = 0; i < cloud.Vertices.Count; i++) cloud.Vertices[i].Index = i;
             cloud.RestGrid = MakeRestGrid(cloud);
             cloud.Note = $"Drawn as race {cloud.Race:0000} ({cloud.RaceFrom}).\nUsing: {(kept.Count > 0 ? string.Join(", ", kept) : "nothing")}.\n" + string.Join("\n", report);
+            // (the second read: its surface, for the skin it was read for - its own failure caught inside)
+            if(surfaceFor is { } real) BuildSurface(real.Real, cloud, surfaceMeshes, real.Clock);
         } catch(Exception ex) {
             Log.Warning(ex, "Reading the skin failed.");
             cloud.Note = $"Reading the skin failed: {ex.Message}\n" + string.Join("\n", report);
@@ -1308,6 +1336,7 @@ public sealed partial class Plugin {
             if(HoldsHandsWith(who) && SelfActor() is { } holder && who != holder.Address) front = 0;
             if(front == float.MaxValue) continue;
             pickBodies.Add((who, cloud, at, turn, scale, front, state));
+            RequestSurface(who);   // (only the bodies near the mouse: their surface, built if it isn't there)
         }
         pickBodies.Sort((a, b) => a.Front.CompareTo(b.Front));
         foreach(var (who, cloud, at, turn, scale, front, state) in pickBodies) {
