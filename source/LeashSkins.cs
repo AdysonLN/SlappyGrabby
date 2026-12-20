@@ -48,6 +48,10 @@ public sealed partial class Plugin {
         var name = id.Replace('|', '_').Replace('/', '_');
         foreach(var old in Directory.GetFiles(folder, $"skin_{name}_*.mtrl")) try { File.Delete(old); } catch(Exception) { }
         var file = Path.Combine(folder, $"skin_{name}_{version}.mtrl");
+        if(TypePart(id) == DroolType) {
+            File.WriteAllBytes(file, BuildSkinMaterial(new LeashSkinLook(), seeThrough: true, drool: true));
+            return file;
+        }
         // (the handle a colour of its own: the leather that colour - picked as you see it, the table's is linear)
         var look = SkinLook(SkinPart(id)).Copy();
         if(HandlePart(id) is { } handle) look.Leather = new Vector3(MathF.Pow(handle.X, 2.2f), MathF.Pow(handle.Y, 2.2f), MathF.Pow(handle.Z, 2.2f));
@@ -64,6 +68,8 @@ public sealed partial class Plugin {
     internal const string DripNormalPath = "chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_drip_n.tex";
     internal const byte DripAlpha = 170;
     internal const string CumIdPath = "chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_cum_id.tex";
+    private const string DroolTexturePath = "chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_";
+    private static readonly string[] DroolMaps = { "drool2_n.tex", "drool2_m.tex", "drool2_id.tex" };
 
     /// <summary>The cum's colour map: all of it the first pair of the colour table, cloudy between its two rows - the cum's
     /// colour and a darker, thinner one (which the fade shows more through) - in soft blotches that tile.</summary>
@@ -162,10 +168,11 @@ public sealed partial class Plugin {
         return r;
     }
 
-    internal static byte[] BuildSkinMaterial(LeashSkinLook look, bool phone = false, bool seeThrough = false) {
+    internal static byte[] BuildSkinMaterial(LeashSkinLook look, bool phone = false, bool seeThrough = false, bool drool = false) {
         const string tex = "chara/monster/m8146/obj/body/b0001/texture/";
         // (see-through - the drips: a normal map of its own, its alpha how much shows; the material's transparency on)
-        var textures = new[] { seeThrough ? DripNormalPath : tex + "v01_m8146b0001_n.tex", tex + "v01_m8146b0001_m.tex", seeThrough ? CumIdPath : tex + "v01_m8146b0001_id.tex" };
+        var textures = drool ? Array.ConvertAll(DroolMaps, map => DroolTexturePath + map) :
+            new[] { seeThrough ? DripNormalPath : tex + "v01_m8146b0001_n.tex", tex + "v01_m8146b0001_m.tex", seeThrough ? CumIdPath : tex + "v01_m8146b0001_id.tex" };
         // the strings
         var strings = new MemoryStream();
         var textureOffsets = new List<ushort>();
@@ -188,6 +195,12 @@ public sealed partial class Plugin {
         var w = new BinaryWriter(table);
         // (the cum: its second row the thinner patches - darker, glowing less, so the fade shows more through them)
         var thinner = SkinRow(look.Leather * 0.72f, Math.Clamp(look.LeatherRough, 0.02f, 1), 0, 0.9f, look.LeatherGlow * 0.7f);
+        if(drool) {
+            // Dedicated film and glint rows. The ID map puts highlights on the wet lip,
+            // thread edges and bead. Keep both nonmetallic and independent of fluid colour.
+            leather = SkinRow(new Vector3(.27f, .29f, .31f), .095f, 0, 1.15f, Vector3.Zero);
+            thinner = SkinRow(new Vector3(.79f, .85f, .89f), .047f, 0, 2.35f, new Vector3(.045f, .05f, .055f));
+        }
         for(var row = 0; row < 32; row++) foreach(var f in row switch { 1 when seeThrough => thinner, 2 or 3 => metal, 4 or 5 => plastic, 6 or 7 => lining, _ => leather }) w.Write((Half)f);
         w.Write(new byte[128]);
         var dataSet = table.ToArray();
