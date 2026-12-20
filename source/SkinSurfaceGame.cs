@@ -980,18 +980,20 @@ public sealed partial class Plugin {
     private readonly List<Vector3> reachMoveAt = new(), reachMoveOut = new();
 
     /// <summary>
-    /// A hand just landed on the surface (AnchorSurface), its spot out of the arm's reach only for being too near its own
-    /// shoulder - nearer than the arm folds, by no more than ReachMoveShort; not the shoulder's range, the wrist's stops or a
-    /// body: moved to the nearest spot round it the arm reaches (SurfaceMesh.NearestReached: along the surface, of the skin
-    /// round it the hold may land on - the same piece, a part on its part - at most ReachMoveMost away, so well in reach
-    /// (ArmReaching.SlideUnder: as far as a slide goes). <paramref name="reach"/> judges a spot on the skin, its outward and
-    /// the turn from the landing's outward to it (the hand's model space, as this frame's arm). Gliding over, as a landing
-    /// does. True if it moved (<paramref name="reached"/>: there; <paramref name="scale"/>: the hand's model space to the
-    /// world, for how far it moved in the dev note).
+    /// A hand just landed on the surface (AnchorSurface), its spot out of the arm's reach for being too near its own shoulder
+    /// - the short term alone puts it out (nearer than the arm folds, by no more than ReachMoveShort; a folded arm may have
+    /// its wrist a little past its stop too, and that's judged at the spot it moves to): moved to the nearest spot round it
+    /// the arm reaches as a whole (SurfaceMesh.NearestReached: along the surface, of the skin round it the hold may land on -
+    /// the same piece, a part on its part - at most ReachMoveMost away, and well in reach: ArmReaching.SlideUnder, as far as
+    /// a slide goes). <paramref name="reach"/> judges a spot on the skin and its outward (the hand's model space) as the
+    /// frame would judge a hold landed there (Hands.cs AimOn). Gliding over, as a landing does. True if it moved
+    /// (<paramref name="reached"/>: there; <paramref name="scale"/>: the hand's model space to the world, for the dev note).
+    /// What it decided goes into hold.ReachMoveNote.
     /// </summary>
     private unsafe bool SurfaceReachMove(HandHold hold, ZoneKind kind, Func<Vector3, Vector3> toMine, Func<Vector3, Vector3> turnToMine, Func<Vector3, Vector3> fromMine,
-        Vector3 shoulderMine, float scale, Func<Vector3, Vector3, Quaternion, ArmReached> reach, out ArmReached reached) {
+        Vector3 shoulderMine, float scale, Func<Vector3, Vector3, ArmReached> reach, out ArmReached reached) {
         reached = default;
+        hold.ReachMoveNote = "not checked (not on the surface now)";
         var cloud = hold.SurfCloud;
         var mesh = hold.SurfMesh;
         if(cloud == null || mesh == null || mesh != cloud.Surface || cloud.SurfaceLandScratch is not { } scratch || scratch.Mesh != mesh) return false;
@@ -1002,8 +1004,14 @@ public sealed partial class Plugin {
         var landedAtMine = toMine(landedAt);
         var landedOutMine = SafeNormal(turnToMine(landedOut), Vector3.UnitZ);
         // (reached, or out of reach for something else, or too far too near: as it is)
-        var asked = reach(landedAtMine, landedOutMine, Quaternion.Identity);
-        if(asked.Score <= ArmReaching.OutPast || asked.Short > ReachMoveShort || ArmReaching.Past(swingAsk, asked.Way) > ArmReaching.OutPast) return false;
+        var asked = reach(landedAtMine, landedOutMine);
+        var shortCm = asked.Short * scale * 100;
+        if(asked.Score <= ArmReaching.OutPast) { hold.ReachMoveNote = FormattableString.Invariant($"reaches ({asked.Score:0.00})"); return false; }
+        if(asked.Short / ArmReaching.ShortMost <= ArmReaching.OutPast) {
+            hold.ReachMoveNote = FormattableString.Invariant($"not too near (score {asked.Score:0.00}, short {shortCm:0.0} cm)");
+            return false;
+        }
+        if(asked.Short > ReachMoveShort) { hold.ReachMoveNote = FormattableString.Invariant($"too far too near (short {shortCm:0.0} cm)"); return false; }
         using var timing = Time("landing: reach move");
         reachMoveVertex.Clear(); reachMoveAlong.Clear(); reachMoveFrom.Clear(); reachMoveAt.Clear(); reachMoveOut.Clear();
         reachMoveVertex.Add(-1); reachMoveAlong.Add(0); reachMoveFrom.Add(Vector3.Distance(landedAtMine, shoulderMine)); reachMoveAt.Add(landedAtMine); reachMoveOut.Add(landedOutMine);
@@ -1022,18 +1030,27 @@ public sealed partial class Plugin {
             reachMoveOut.Add(SafeNormal(turnToMine(normal * hold.SurfSign), landedOutMine));
         }
         ArmReached found = default;
+        var best = float.MaxValue;
         bool Reaches(int i) {
             if(i == 0) return false;   // (the landing's own: just judged)
-            var there = reach(reachMoveAt[i], reachMoveOut[i], FromTo(landedOutMine, reachMoveOut[i]));
+            var there = reach(reachMoveAt[i], reachMoveOut[i]);
+            best = MathF.Min(best, there.Score);
             if(there.Score > ArmReaching.SlideUnder) return false;
             found = there;
             return true;
         }
-        var chosen = SurfaceMesh.NearestReached(CollectionsMarshal.AsSpan(reachMoveAlong), CollectionsMarshal.AsSpan(reachMoveFrom), ReachMoveRing, ReachMoveMost, Reaches, out _);
-        if(chosen <= 0) return false;
+        var chosen = SurfaceMesh.NearestReached(CollectionsMarshal.AsSpan(reachMoveAlong), CollectionsMarshal.AsSpan(reachMoveFrom), ReachMoveRing, ReachMoveMost, Reaches, out var tests);
+        if(chosen <= 0) {
+            hold.ReachMoveNote = tests > 1 ? FormattableString.Invariant($"none of {tests - 1} reaches (best {best:0.00})") : "none round it to try";
+            return false;
+        }
         var moved = Vector3.Distance(landedAtMine, reachMoveAt[chosen]) * scale;   // (m, in the world)
-        if(!AnchorSurface(hold, cloud, mesh, kind, default, fromMine(shoulderMine), moveTo: reachMoveVertex[chosen])) return false;
+        if(!AnchorSurface(hold, cloud, mesh, kind, default, fromMine(shoulderMine), moveTo: reachMoveVertex[chosen])) {
+            hold.ReachMoveNote = "couldn't land there";
+            return false;
+        }
         hold.LandedHow = FormattableString.Invariant($"surface (moved {moved * 100:0.0} cm to where the arm reaches)");
+        hold.ReachMoveNote = FormattableString.Invariant($"moved {moved * 100:0.0} cm: {asked.Score:0.00} -> {found.Score:0.00}, {tests} tests");
         // glide over from where it was (as a landing does)
         if(SurfaceSpotNow(body, pose, cloud, mesh, hold.SurfTri, hold.SurfBary, hold.SurfSign, out var newAt, out var newOut)) {
             hold.SpotLag += landedAt - newAt;
@@ -1126,15 +1143,21 @@ public sealed partial class Plugin {
         return contactAt.Count >= 8;
     }
 
-    /// <summary>Where a pick's hit on <paramref name="mesh"/> (the skin's surface now) is drawn now, and which way a hand
-    /// there faces (target's model space): a closed piece its outside, a sheet the side clicked. False if the hit isn't on
-    /// it, or doesn't stand for <paramref name="vertex"/>.</summary>
-    private unsafe bool SurfaceHitNow(nint actor, SkinCloud cloud, SurfaceMesh mesh, SurfaceHit hit, int vertex, out Vector3 at, out Vector3 facing) {
+    /// <summary>Where a hold asked to go to skin point <paramref name="vertex"/> would land on <paramref name="mesh"/> (the
+    /// skin's surface now), as AnchorSurface lands it, drawn now, and which way a hand there faces (target's model space):
+    /// the pick's hit if it stands for the point, else the point's own surface vertex - a closed piece its outside, a sheet
+    /// the side clicked, else the side <paramref name="shoulder"/> is on. False if neither (AnchorSurface would look for the
+    /// surface nearest it).</summary>
+    private unsafe bool SurfaceLandingNow(nint actor, SkinCloud cloud, SurfaceMesh mesh, SurfaceHit hit, int vertex, Vector3 shoulder, out Vector3 at, out Vector3 facing) {
         at = facing = default;
-        if(!HitFor(hit, mesh, vertex)) return false;
+        int tri;
+        Vector3 bary;
+        var side = 0;
+        if(HitFor(hit, mesh, vertex)) (tri, bary, side) = (hit.Tri, hit.Bary, hit.Side);
+        else if(vertex < 0 || vertex >= cloud.Vertices.Count || !CornerOf(mesh, cloud.Vertices[vertex].Surf, out tri, out bary)) return false;
         var pose = Pose(actor, out _);
-        if(pose == null || !SurfaceSpotNow(BodyFor(actor), pose, cloud, mesh, hit.Tri, hit.Bary, 1, out at, out facing)) return false;
-        facing *= mesh.LandingSign(hit.Tri, hit.Side, facing, Vector3.Zero);
+        if(pose == null || !SurfaceSpotNow(BodyFor(actor), pose, cloud, mesh, tri, bary, 1, out at, out facing)) return false;
+        facing *= mesh.LandingSign(tri, side, facing, shoulder - at);
         return true;
     }
 
@@ -1159,6 +1182,31 @@ public sealed partial class Plugin {
         spot = World(hold.SurfSpotNow);
         facing = SafeNormal(Vector3.Transform(hold.SurfFacingNow, turn), new Vector3(float.NaN));
         if(float.IsFinite(hold.SurfHitNow.X)) clicked = World(hold.SurfHitNow);
+        return true;
+    }
+
+    private bool reachReadout;   // (DebugReach has been read: the frame's judging of the anchor gets its Past worked out too - one more reach test a frame)
+
+    /// <summary>
+    /// Dev only (for the game checks; goes in S9): a hand's reach as last judged. <paramref name="move"/>: what the check of
+    /// its last surface landing decided (SurfaceReachMove: "reaches (0.42)", "not too near (score 1.30, short 0.4 cm)", "too
+    /// far too near (short 7.1 cm)", "moved 3.1 cm: 2.10 -> 0.55, 4 tests", "none of 8 reaches (best 0.92)", "none round it
+    /// to try", "couldn't land there", "not checked (not on the surface now)"; empty: none yet). The frame's own judging of
+    /// the spot it's anchored on: <paramref name="score"/>, <paramref name="shortBy"/> (m, model space: how much nearer the
+    /// shoulder than the arm folds), <paramref name="past"/> (the shoulder, wrist and body part alone: NaN until read once -
+    /// from then on worked out every frame). The slide judge's last: <paramref name="slideThere"/> (NaN: none yet) and
+    /// whether it let the slide through.
+    /// </summary>
+    internal bool DebugReach(int side, out string move, out float score, out float shortBy, out float past, out float slideThere, out bool slideTaken) {
+        reachReadout = true;
+        move = string.Empty;
+        score = shortBy = 0;
+        past = slideThere = float.NaN;
+        slideTaken = false;
+        if(side is not (0 or 1) || hands[side] is not { } hold) return false;
+        move = hold.ReachMoveNote;
+        (score, shortBy, past) = (hold.JudgedScore, hold.JudgedShort, hold.JudgedPast);
+        (slideThere, slideTaken) = (hold.SlideThere, hold.SlideTaken);
         return true;
     }
 }
