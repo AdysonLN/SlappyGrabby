@@ -27,10 +27,10 @@
     "TestingAssemblyVersion": "0.1.1584",
     "IsTestingExclusive": false,
     "DownloadLinkInstall": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/latest/latest.zip",
-    "DownloadLinkTesting": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/testing/testing.zip",
+    "DownloadLinkTesting": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/latest/latest.zip",
     "DownloadLinkUpdate": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/latest/latest.zip",
     "LastUpdate": 1797735235,
-    "DownloadCount": 89061,
+    "DownloadCount": 89906,
     "TestingDalamudApiLevel": 15
   }
 ]
