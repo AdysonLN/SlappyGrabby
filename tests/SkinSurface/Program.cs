@@ -503,7 +503,7 @@ internal static class Program {
         Check(dressed.LandingSign(shirt, -1, shirtOut, -front) == 1 && Vector3.Dot(shirtOut, front) > 0.9f,
             "a landing on the open shirt (turned out, not a sheet): out, its inside clicked or not");
 
-        // a landing too near the shoulder: moved to the nearest spot round it the arm reaches (as SurfaceReachMove asks:
+        // a landing too near the shoulder: moved to the nearest spot round it the arm reaches (as SurfaceReachPick asks:
         // the skin round it 8 cm along the surface, rings of 1 cm). The shoulder 10 cm above the front of the torso, 3 cm out
         dressed.Closest(new Vector3(0, 0.1f, TorsoR), every, dressed.Rest, t => TriModel(dressed, t) == 0, out var chest, out var chestAt, out _);
         var landed = dressed.RestAt(chest, chestAt);
@@ -525,6 +525,13 @@ internal static class Program {
         Check(refused == -1 && refusedTests <= 9, $"a landing 15 cm too near: none within 8 cm reaches - left as it is ({refusedTests} reach tests)");
         var again = Enumerable.Range(0, 5).Select(_ => Move(0.03f, out _)).Distinct().ToArray();
         Check(again.Length == 1 && again[0] == moved, "a landing too near: the same spot every time for the same spots");
+        // (SurfaceReachSpots aims, in a run where none reaches, the spots a judging run will test: those must be all it tests)
+        var aimed = new HashSet<int>();
+        SurfaceMesh.NearestReached(along, fromShoulder, 0.01f, 0.08f, i => { aimed.Add(i); return false; }, out var aimedTests);
+        var tested = new List<int>();
+        SurfaceMesh.NearestReached(along, fromShoulder, 0.01f, 0.08f, i => { tested.Add(i); return fromShoulder[i] >= asked + 0.03f; }, out _);
+        Check(tested.Count > 1 && tested.All(aimed.Contains) && aimed.Count == aimedTests,
+            $"a landing too near: the spots aimed beforehand ({aimed.Count}) are all the judging tests ({tested.Count})");
     }
 
     private static (Vector3 A, Vector3 B, float R) Posed(BoneCapsule c) {

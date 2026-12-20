@@ -102,14 +102,22 @@ public sealed partial class Plugin {
         public int SurfSign = 1;
         public int[]? SurfNear;
         public SurfaceMesh? SurfTried;      // (the surface it last tried to land on: one it couldn't isn't tried again every frame)
-        public bool ReachMoveDue;           // (landed on the surface, not yet checked for being a little too near its shoulder: SurfaceReachMove, once a landing)
+        public bool ReachMoveDue;           // (landed on the surface, not yet checked for being a little too near its shoulder: SurfaceReachGate, once a landing)
+        public bool ReachSearchDue;         // (...the frame's judging says it is: the spots round it aimed next frame, the nearest the arm reaches taken)
+        public float ReachDueFor;           // (...waiting since the landing / the move for an aim that's settled: seconds, frames - ReachWaitMost at most)
+        public int ReachDueFrames;
+        public float ReachGateScore;        // (...the judging that sent it looking round, and on which frame)
+        public string ReachGateWhen = string.Empty;
+        public Vector3 ReachUndoWas = new(float.NaN);   // (what the palm's later changes did to it last frame: settled once they hold still)
         public int ReachMoved;              // (...moved this landing so far - checked again once after each, twice at most - and the spot first asked
         public int ReachAskTri = -1;        // for, on the surface: never moved further than ReachFromAsked from it)
         public Vector3 ReachAskBary;
         public string ReachMoveNote = string.Empty;   // (dev, for the game checks - DebugReach: what that check last decided, the frame's own
         public float JudgedScore, JudgedShort, JudgedPast = float.NaN;   // judging of the anchor (score, short term m, Past), the slide judge's last
-        public float SlideThere = float.NaN;                 // score and whether it let the slide through)
-        public bool SlideTaken;
+        public float SlideThere = float.NaN;                 // score and whether it let the slide through; the wrist judged (world), the
+        public bool SlideTaken;                              // turn judged (world), the arm's nearest (model), how far the later changes
+        public Vector3 JudgedWrist = new(float.NaN), JudgedFingers, JudgedFace;   // moved the judged palm (m, world))
+        public float JudgedNear, JudgedUndo;
         public string LandedHow = string.Empty;   // (dev, for the game checks - DebugHandAnchor: how it last landed, the flood before thinning, on a sheet,
         public int SurfFlooded;                   // where its spot is now and which way it faces, where the spot clicked is now - target's model space)
         public bool SurfSheet;
@@ -2894,10 +2902,9 @@ public sealed partial class Plugin {
             SkinCloud? slideCloud = null;
             SurfaceHit slideHit = default;
             Vector3 slideTarget = default, slideFace = default, slideFingers = default;
-            // (gliding over to a new spot: the anchor's own aim, for the arm to judge - the posed palm minus that, its turn)
-            Vector3? judgeShift = null;
+            // (gliding over to a new spot: the anchor's own aim, for the arm to judge - its palm and turn)
+            Vector3? judgePalm = null;
             Vector3 judgeFace = default, judgeFingers = default;
-            Func<Vector3, Vector3, (Vector3 Palm, Vector3 Face, Vector3 Fingers)>? aimOnSkin = null;   // (a landing to check: the aim on a spot)
             var unit = 1 / MathF.Max(rootScale.Y, 0.01f);
             var wheel = (def.Kind == ZoneKind.Butt ? 0 : handDistance) * unit;   // the butt's wheel slides the spot instead
             var measuredDepth = PalmDepth(actor, side);
@@ -3054,7 +3061,7 @@ public sealed partial class Plugin {
                         var shoulderRead = Read(pose, upper, out var shoulderAtNow, out _);
                         // the aim of a hold on a spot of the skin (your model space): where the palm goes, turned how - the hand
                         // posed on its spot as it glides over; and for the arm to judge the spot itself (the anchor's, not where
-                        // the glide has the palm now), a spot it's asked to slide to, and one it may be moved to (SurfaceReachMove)
+                        // the glide has the palm now), a spot it's asked to slide to, and one it may be moved to (SurfaceReachSpots)
                         // - one aim for all, so what's judged is what the hand will do there. `across`: the fingers laid across
                         // the palm, as the frame lays the posed hand's further on
                         (Vector3 Palm, Vector3 Face, Vector3 Fingers) AimOn(Vector3 onSkinAt, Vector3 outward, int vertex, bool across) {
@@ -3082,11 +3089,12 @@ public sealed partial class Plugin {
                         // once a slide up the back flipped out and back that the glide used to carry over)
                         if(gliding && hold.SurfMesh != null) {
                             var judged = AimOn(ToMine(anchorSpot), SafeNormal(TurnToMine(anchorFacing), -faceWas), hold.ClickedVertex, true);
-                            judgeShift = palmTarget - judged.Palm;
-                            (judgeFace, judgeFingers) = (judged.Face, judged.Fingers);
+                            (judgePalm, judgeFace, judgeFingers) = (judged.Palm, judged.Face, judged.Fingers);
                         }
-                        // (a landing to check for being a little too near your shoulder: the same aim, on the spots round it)
-                        if(hold.ReachMoveDue) aimOnSkin = (at, outward) => AimOn(at, outward, hold.ClickedVertex, true);
+                        // (a landing judged a little too near your shoulder (SurfaceReachGate, last frame): the spots round it it may
+                        // move to, aimed the same way here - judged with the arm below, as the anchor is)
+                        if(hold.ReachSearchDue && hold.SurfMesh != null && hold.SurfMesh == surfaceNow && hold.SurfCloud == skinCloud && shoulderRead)
+                            SurfaceReachSpots(hold, def.Kind, ToMine, TurnToMine, shoulder, FromMine(shoulder), rootScale.Y, (at, outward) => AimOn(at, outward, hold.ClickedVertex, true));
                         // resting on the skin: flat on the skin under the whole palm (its facing averaged over a palm's
                         // width, not just the spot); the fingers the way the arm reaches - and on a rounded part (an
                         // arm, a thigh, a waist) turned to go round it, so they wrap it
@@ -3142,7 +3150,8 @@ public sealed partial class Plugin {
                                 }
                             }
                             if(slideFound) {
-                                (slideTarget, slideFace, slideFingers) = AimOn(ToMine(slideAt), slideOut, hold.SlideTo, true);
+                                // (on the points: as before the surface - the fingers not laid across the palm for the judge)
+                                (slideTarget, slideFace, slideFingers) = AimOn(ToMine(slideAt), slideOut, hold.SlideTo, hold.SurfMesh != null);
                                 slideJudge = true;
                                 slideVertex = hold.SlideTo;
                                 slideCloud = skinCloud;
@@ -3188,7 +3197,7 @@ public sealed partial class Plugin {
             // (the turn as meant: whether the arm reaches the spot is judged by it - ElbowSwing.cs; gliding over to a new
             // spot, the turn meant there, not on the way)
             Vector3 meantFace = palmFace, meantFingers = SafeNormal(fingerWay - palmFace * Vector3.Dot(fingerWay, palmFace), fingerWay);
-            if(judgeShift != null) (meantFace, meantFingers) = (judgeFace, SafeNormal(judgeFingers - judgeFace * Vector3.Dot(judgeFingers, judgeFace), judgeFingers));
+            if(judgePalm != null) (meantFace, meantFingers) = (judgeFace, SafeNormal(judgeFingers - judgeFace * Vector3.Dot(judgeFingers, judgeFace), judgeFingers));
             if(!hold.Slap && !hold.Pat && def.Kind != ZoneKind.Hand && !fingering) {
                 if(hold.SmoothFace == Vector3.Zero || hold.SmoothFingers == Vector3.Zero) { hold.SmoothFace = palmFace; hold.SmoothFingers = fingerWay; }
                 else {
@@ -3201,20 +3210,38 @@ public sealed partial class Plugin {
             }
             // both hands on the same spot: the one placed later rests on the back of the other - not sunk through it. Off
             // the skin by a hand's thickness where they meet, less as they come apart (none 8 cm off)
+            Vector3? stackOn = null;
             if(!hold.Slap && !hold.Pat && def.Kind != ZoneKind.Hand && hands[1 - side] is { Releasing: false, Away: false, Slap: false } under &&
-               under.Actor == hold.Actor && under.PlacedAt < hold.PlacedAt && under.TargetFrame >= renderFrame - 1 && palmFace != Vector3.Zero) {
-                var underAt = Vector3.Transform(under.TargetWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
-                var apart = Vector3.Distance(underAt, palmTarget);
-                const float stackWithin = 0.08f, handThick = 0.035f;
-                if(float.IsFinite(apart) && apart < stackWithin) {
-                    var lift = 1f - apart / stackWithin;
-                    palmTarget -= palmFace * (handThick * lift * lift * (3f - 2f * lift));
-                }
-            }
+               under.Actor == hold.Actor && under.PlacedAt < hold.PlacedAt && under.TargetFrame >= renderFrame - 1 && palmFace != Vector3.Zero)
+                stackOn = Vector3.Transform(under.TargetWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
             // aimed so the hand as drawn (after Customize+'s sizes) lands there
+            var undoes = Matrix4x4.Invert(handDelta, out var handUndo);
+            // (what's done to a palm's spot from here on - the posed one's, and the ones the arm judges: the anchor's, a spot
+            // it may be moved to, one it's asked to slide to - so what's judged is what the arm will be asked for)
+            Vector3 PalmLater(Vector3 palm, Vector3 face) {
+                if(stackOn is { } underAt) {
+                    var apart = Vector3.Distance(underAt, palm);
+                    const float stackWithin = 0.08f, handThick = 0.035f;
+                    if(float.IsFinite(apart) && apart < stackWithin) {
+                        var lift = 1f - apart / stackWithin;
+                        palm -= face * (handThick * lift * lift * (3f - 2f * lift));
+                    }
+                }
+                return undoes ? Vector3.Transform(palm, handUndo) : palm;
+            }
+            // (the spot the arm judges: the anchor's own, gliding over to it - else where the palm's posed)
+            var palmPosed = palmTarget;
+            palmTarget = PalmLater(palmTarget, palmFace);
+            var judgedPalm = judgePalm is { } anchorPalm ? PalmLater(anchorPalm, judgeFace) : palmTarget;
+            // (a landing's check waits for an aim that's settled: blended in, the hand's Customize+ undo measured on a frame
+            // posed so and holding still - on a hold's first frame it's not measured yet, while it blends in it's off by what
+            // the blend leaves of Customize+'s turns. Measured: the arm's judging rose 0.5 from the first frame to the next)
+            var undoShift = palmTarget - palmPosed;
+            var aimSettled = !hold.Releasing && !hold.Away && SmoothStep(hold.Weight) >= 0.999f && (!cancelling || hold.HasWantedHand) &&
+                hold.TargetFrame == renderFrame - 1 && float.IsFinite(hold.ReachUndoWas.X) && Vector3.Distance(undoShift, hold.ReachUndoWas) * rootScale.Y <= ReachSettleWithin;
+            hold.ReachUndoWas = undoShift;
             fingerDelta = handDelta;
-            if(Matrix4x4.Invert(handDelta, out var handUndo)) {
-                palmTarget = Vector3.Transform(palmTarget, handUndo);
+            if(undoes) {
                 palmFace = SafeNormal(Vector3.TransformNormal(palmFace, handUndo), palmFace);
                 fingerWay = SafeNormal(Vector3.TransformNormal(fingerWay, handUndo), fingerWay);
                 if(fingering) {
@@ -3410,46 +3437,64 @@ public sealed partial class Plugin {
                         palmAt - Vector3.Transform(palmOnHand, Quaternion.Normalize(TurnFrame(restFingersAt, restNormalAt, fingers, face) * restHandAt));
                     // (judged on the anchor's own spot - gliding over to it, not where the palm's got to: judged there, a hand
                     // gliding back down from near its shoulder was out of reach on the way, and let go)
-                    var meantWrist = plainOffset ? WristFor(palmTarget - (judgeShift ?? Vector3.Zero), meantFingers, meantFace) : wristTarget;
-                    var (outBefore, swingBefore) = (hold.ReachOut, hold.Swing);
+                    var meantWrist = plainOffset ? WristFor(judgedPalm, meantFingers, meantFace) : wristTarget;
+                    var (outBefore, swingBefore, poleIn) = (hold.ReachOut, hold.Swing, pole);
                     pole = ElbowSwingFor(hold, actor, body, pose, side, upper, fore, shoulder, dir, d, distance, armNear, armFar, upperLength, foreLength, fingerWay, palmFace,
                         meantWrist, meantFingers, meantFace, pole, lastPole, chestTurn, torsoOn && config.AvoidBody, rootAt, rootTurn, rootScale, dt);
+                    var judgedShort = plainOffset ? MathF.Max(0, armNear - Vector3.Distance(meantWrist, shoulder)) : 0;
                     // (dev, for the game checks: the frame's own judging of the anchor - its short term always, its Past only
                     // while DebugReach is read: one more reach test a frame)
-                    hold.JudgedScore = hold.ReachScore;
-                    hold.JudgedShort = plainOffset ? MathF.Max(0, armNear - Vector3.Distance(meantWrist, shoulder)) : 0;
+                    (hold.JudgedScore, hold.JudgedShort, hold.JudgedNear) = (hold.ReachScore, judgedShort, armNear);
+                    (hold.JudgedWrist, hold.JudgedFingers, hold.JudgedFace) = (ToWorld(meantWrist), Vector3.Transform(meantFingers, rootTurn), Vector3.Transform(meantFace, rootTurn));
+                    hold.JudgedUndo = Vector3.Distance(judgedPalm, judgePalm ?? palmPosed) * rootScale.Y;
                     if(reachReadout && plainOffset && !handsCheapNow)
-                        using(Time("hands: reach readout")) hold.JudgedPast = ArmReaching.Past(swingAsk, AimReach(meantWrist, meantFingers, meantFace, armNear, armFar, pole).Way);
+                        using(Time("hands: reach readout")) hold.JudgedPast = ArmReaching.Past(swingAsk, AimReach(meantWrist, meantFingers, meantFace, armNear, armFar, poleIn).Way);
                     // just landed on the surface, a little too near its own shoulder for the arm (the palm's spot was exact - the
                     // points' landing drifted off it): moved to the nearest spot round it the arm reaches - once a landing, kept
-                    // till it lands again (SkinSurfaceGame.cs SurfaceReachMove). Each spot judged as the frame would judge a hold
-                    // landed there (AimOn: its aim, this frame's arm)
-                    if(hold.ReachMoveDue && aimOnSkin != null && plainOffset && !handsCheapNow && config.SurfaceSkin && hold.SurfMesh != null && !hold.Slap && !hold.Pat && !hold.Test &&
-                       !(kissWeight.TryGetValue(actor, out var kissNow) && kissNow > 0.01f) && Root(hold.Actor, out var onAt, out var onTurn, out var onScale)) {
-                        hold.ReachMoveDue = false;
-                        var mineTurn = Quaternion.Inverse(rootTurn);
-                        Vector3 OnToMine(Vector3 p) => Vector3.Transform(onAt + Vector3.Transform(p * onScale, onTurn) - rootAt, mineTurn) / rootScale;
-                        Vector3 OnTurnToMine(Vector3 v) => Vector3.Transform(Vector3.Transform(v, onTurn), mineTurn);
-                        Vector3 OnFromMine(Vector3 p) => Vector3.Transform(rootAt + Vector3.Transform(p * rootScale, rootTurn) - onAt, Quaternion.Inverse(onTurn)) / onScale;
-                        var poleNow = pole;
-                        var aimThere = aimOnSkin;
-                        ArmReached ReachThere(Vector3 onSkin, Vector3 outward) {
-                            var aim = aimThere(onSkin, outward);
-                            return AimReach(WristFor(aim.Palm, aim.Fingers, aim.Face), aim.Fingers, aim.Face, armNear, armFar, poleNow);
-                        }
-                        if(SurfaceReachMove(hold, def.Kind, OnToMine, OnTurnToMine, OnFromMine, shoulder, rootScale.Y, ReachThere, out var movedReach)) {
-                            // (this frame's arm was judged for the spot it was: not let go of for that, its elbow not held - where
-                            // it's going reaches; from the next frame on it's judged there)
-                            if(hold.ReachOut && !outBefore) (hold.ReachOut, hold.Swing) = (false, swingBefore);
-                            hold.ReachScore = movedReach.Score;
-                        }
+                    // till it lands again (SkinSurfaceGame.cs SurfaceReachGate / SurfaceReachPick). One judge: whether it's too
+                    // near is this frame's own judging of the anchor (just above - what lets go of it too), on the first frame
+                    // whose aim has settled; the spots round it are aimed in the landing section the frame after (as the anchor
+                    // is) and judged here as it is - the same later changes to the palm (PalmLater), this frame's arm, the elbow's
+                    // way the anchor was judged with
+                    var reachCheck = hold.ReachMoveDue && config.SurfaceSkin && hold.SurfMesh != null;
+                    var movedNow = false;
+                    if(reachCheck) {
+                        var frameNow = hold.ReachDueFrames++;
+                        hold.ReachDueFor += Math.Clamp(dt, 0, 0.1f);
+                        var judging = onSkin && plainOffset && !handsCheapNow && !hold.Slap && !hold.Pat && !hold.Test && !(kissWeight.TryGetValue(actor, out var kissNow) && kissNow > 0.01f);
+                        if(hold.ReachSearchDue) {
+                            hold.ReachSearchDue = false;
+                            ArmReached ReachAt(Vector3 palm, Vector3 face, Vector3 fingers) {
+                                var fingersFlat = SafeNormal(fingers - face * Vector3.Dot(fingers, face), fingers);
+                                return AimReach(WristFor(PalmLater(palm, face), fingersFlat, face), fingersFlat, face, armNear, armFar, poleIn);
+                            }
+                            if(judging && SurfaceReachPick(hold, def.Kind, rootScale.Y, frameNow, ReachAt, out var movedReach)) {
+                                movedNow = true;
+                                hold.ReachScore = movedReach.Score;
+                            } else if(!judging) SurfaceReachDone(hold, FormattableString.Invariant($"not looked round (couldn't be judged), frame {frameNow}"));
+                        } else if(judging && (aimSettled || hold.ReachDueFor >= ReachWaitMost))
+                            hold.ReachSearchDue = SurfaceReachGate(hold, hold.ReachScore, judgedShort, rootScale.Y, frameNow, aimSettled);
+                        else if(hold.ReachDueFor >= ReachWaitMost)
+                            SurfaceReachDone(hold, FormattableString.Invariant($"not checked (couldn't be judged in {ReachWaitMost:0.00} s), frame {frameNow}"));
+                    }
+                    // (from a landing until its check is done, and on the frame it moves: not out of the arm's reach - not let go of
+                    // for that meanwhile, its elbow's way not held but followed as for a spot in reach)
+                    // (only a spot the move could help: too near its shoulder, by about as much as it moves for. One out of
+                    // reach for the shoulder's range or a body is let go of at once, as before - never gone for first)
+                    if((reachCheck && hold.ReachMoveDue && judgedShort > 0 && judgedShort <= ReachMoveShort + 0.02f || movedNow) && hold.ReachOut) {
+                        (hold.ReachOut, hold.Swing) = (false, swingBefore);
+                        var step = ArmReaching.Follow(swingAsk, ref hold.Swing, poleIn, lastPole, chestTurn, hold.Weight, hold.Releasing || hold.Away, handsCheapNow, false, dt);
+                        (hold.ElbowSwing, hold.ShoulderGuess, hold.ElbowSwingCost, hold.ElbowSwingParts) = (step.Off, step.Shoulder, step.Cost, step.Parts);
+                        pole = step.Pole;
                     }
                     // a hand resting on the skin, asked to slide to another spot: only if the arm reaches it there - or no
                     // worse than where it is (the anchor's own, judged above). Dragged on past what the arm reaches, it stops
                     // at the last spot it could (before: it went on, and let go out there)
                     // (a pair's arm some way off, a hand read wrong: not judged - gone to)
+                    // (on the surface: its palm with the same later changes as the anchor's; on the points as before it)
                     if(slideJudge) {
-                        var there = plainOffset && !handsCheapNow ? AimReach(WristFor(slideTarget, slideFingers, slideFace), slideFingers, slideFace, armNear, armFar, pole).Score : 0;
+                        var slidePalm = hold.SurfMesh != null ? PalmLater(slideTarget, slideFace) : slideTarget;
+                        var there = plainOffset && !handsCheapNow ? AimReach(WristFor(slidePalm, slideFingers, slideFace), slideFingers, slideFace, armNear, armFar, pole).Score : 0;
                         var taken = there < ArmReaching.SlideUnder || there <= hold.ReachScore;
                         (hold.SlideThere, hold.SlideTaken) = (there, taken);
                         if(taken) { hold.ClickedVertex = slideVertex; hold.ClickedCloud = slideCloud; hold.ClickedHit = slideHit; hold.AnchorWheel = float.NaN; }
