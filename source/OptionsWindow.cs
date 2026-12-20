@@ -15,6 +15,7 @@ public sealed class HandStroke {
     public float FingerLeft, FingerHigh, FingerForward;   // fingering, moved off her pussy: toward her left / right, up / down her, her front / her back (metres, 5 cm at most)
     public float Thick;           // the shaft taken as this much thicker for the grip (metres, on its radius)
     public int Thumb;             // the thumb toward: 0 the tip, 1 the base
+    public int Motion;                // on a penis: 0 by itself (tapped if it's the flaccid one), 1 always stroked, 2 always tapped
     public float PatSpeed = 60f;      // a flaccid penis: pats a minute
     public float PatStrength = 0.5f;  // ...how hard (0.1 - 1)
     public float PatTurn, PatTilt, PatRoll;    // ...the hand turned round them (from their left / right), tilted, rolled (degrees)
@@ -808,21 +809,48 @@ public sealed partial class Plugin {
         private static readonly string[] CumStyleNames = { "Ropes", "Ropes+Droplets" };
         private static readonly string[] CumShapeNames = { "Smooth", "Splats" };
 
-        /// <summary>The Penis dropdown: whether you shoot taking it - and the tip's opening, where the shots come from.</summary>
+        private static readonly string[] CageSquirtStyles = { "Stream", "Splash" };
+
+        /// <summary>The Penis dropdown - and at its bottom, the cages set up.</summary>
         private bool PenisSettings(Settings config) {
+            var changed = PenisSettingsBody(config);
+            if(!plugin.EditingAnActor && ImGui.TreeNode("Cage Setup##cagesetup")) {
+                if(SelfActor() is { } me && plugin.CageOf(me.Address) is { } cage)
+                    ImGui.TextDisabled($"In a cage: {(cage.Item != 0 && plugin.wearableNames != null && plugin.wearableNames.TryGetValue(cage.Item, out var n) ? n : "set up")} - shots and drips from its hole.");
+                changed |= ImGui.Checkbox("Squirt in cages##cagesquirt", ref config.CageSquirt);
+                if(ImGui.IsItemHovered()) PluginTip.Text("Coming in a cage: it squirts out of the cage's hole instead of cum.");
+                changed |= plugin.ResetIcon("CageSquirt");
+                if(config.CageSquirt) {
+                    ImGui.SameLine();
+                    ImGui.SetNextItemWidth(110 * Scale);
+                    changed |= ImGui.Combo("##cagesquirtstyle", ref config.CageSquirtStyle, CageSquirtStyles, CageSquirtStyles.Length);
+                }
+                if(ImGui.Button("Setup cages##setupcages")) plugin.cageWindow.IsOpen = true;
+                if(ImGui.IsItemHovered()) PluginTip.Text("Pick gear pieces that are chastity cages - and where each one's hole and drip point are.");
+                ImGui.TreePop();
+            }
+            return changed;
+        }
+
+        /// <summary>The Penis dropdown: whether you shoot taking it - and the tip's opening, where the shots come from.</summary>
+        private bool PenisSettingsBody(Settings config) {
             var changed = false;
+            // (the four toggles: two a row)
+            var column = 190 * Scale;
             if(ImGui.Checkbox(plugin.EditingAnActor ? "It has a penis##ihavepenis" : "I have a penis##ihavepenis", ref config.IHavePenis)) {
                 if(config.IHavePenis) config.IHavePussy = false;   // (the two: one or the other)
                 changed = true;
             }
             if(ImGui.IsItemHovered()) PluginTip.Text("Always counted as having one, even if it isn't found on the body.\nOff: found on the body as usual.");
             changed |= plugin.ResetIcon("IHavePenis");
+            ImGui.SameLine(column);
             changed |= ImGui.Checkbox("Dynamic penis##penisrests", ref config.PenisRests);
             if(ImGui.IsItemHovered()) PluginTip.Text("Goes soft when left alone, hard when touched.");
             changed |= plugin.ResetIcon("PenisRests");
             changed |= ImGui.Checkbox("Perma soft##penispermasoft", ref config.PenisPermaSoft);
             if(ImGui.IsItemHovered()) PluginTip.Text("Stays soft always - touched, used, whatever happens.");
             changed |= plugin.ResetIcon("PenisPermaSoft");
+            ImGui.SameLine(column);
             changed |= ImGui.Checkbox("Penis physics##penisphysicson", ref config.PenisPhysicsOn);
             if(ImGui.IsItemHovered()) PluginTip.Text("Swings and bounces as you move - a little when hard, more when soft.");
             changed |= plugin.ResetIcon("PenisPhysicsOn");
@@ -852,7 +880,7 @@ public sealed partial class Plugin {
                     if(ImGui.IsItemHovered()) PluginTip.Text("Left alone this long, it starts to go soft. Touching, stroking or slapping it firms it up again.");
                     changed |= plugin.ResetIcon("PenisStaysHard");
                 }
-                ImGui.TextDisabled("Soft:");
+                if(ImGui.TreeNode("Perma Soft Penis settings##penissoftset")) {
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Toward the tummy##penisup", ref config.PenisSwingUp, 0f, 180f, "%.0f\u00b0");
                 if(ImGui.IsItemHovered()) PluginTip.Text("How far toward your upper body it may go, off where it'd point hard - standing or lying.");
                 changed |= plugin.ResetIcon("PenisSwingUp");
@@ -868,9 +896,10 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Offset up / down##penissoftup", ref config.PenisSoftUp, -5f, 5f, "%.2f cm");
                 if(ImGui.IsItemHovered()) PluginTip.Show(null, "Soft: moves it up (+) or down (-).", ("Type a number", "Ctrl + LMB"));
                 changed |= plugin.ResetIcon("PenisSoftUp");
+                ImGui.TreePop();
+                }
             }
-            ImGui.Spacing();
-            ImGui.TextDisabled("Balls:");
+            if(ImGui.TreeNode("Balls##ballsset")) {
             changed |= ImGui.Checkbox("Ball physics##ballphysics", ref config.BallPhysics);
             if(ImGui.IsItemHovered()) PluginTip.Text("They swing as you move and droop toward the ground lying down or bent over.");
             changed |= plugin.ResetIcon("BallPhysics");
@@ -887,7 +916,8 @@ public sealed partial class Plugin {
             changed |= ImGui.Checkbox("Draw in after cumming##ballsshrink", ref config.BallsShrink);
             if(ImGui.IsItemHovered()) PluginTip.Text("Back to normal after 3 minutes.");
             changed |= plugin.ResetIcon("BallsShrink");
-            ImGui.Spacing();
+            ImGui.TreePop();
+            }
             if(!ImGui.TreeNode(mode == PenisFlaccid ? "Tip opening (flaccid)###penistip" : "Tip opening (erect)###penistip")) return changed;
             plugin.penisSettingsSeenAt = Environment.TickCount64;   // (its marker: only while this is open)
             // (the very end: clicked on your model - where drips come out)

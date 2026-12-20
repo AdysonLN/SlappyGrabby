@@ -15,6 +15,7 @@ public sealed partial class Plugin {
     /// body has its bones - as it always was).</summary>
     internal int PenisModeOf(nint actor) {
         if(actor == 0) return PenisNone;
+        if(CageOf(actor) != null) return PenisFlaccid;   // (in a cage set up as one: a flaccid penis - Cages.cs)
         if(actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) is { PenisMode: { } sent }) return sent;   // (theirs: "I have a penis" counted in by them)
         if(SaysHasPussy(actor)) return PenisNone;   // ("I have a pussy" ticked: no penis - a pussy - whatever's read)
         var read = PenisModeRead(actor);

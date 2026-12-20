@@ -43,6 +43,8 @@ public sealed partial class Plugin {
         "SquirtAim", "MilkAim", "SquirtAimSide", "MilkAimSide", "SquirtPower", "MilkPower",
         // (penis, dangling, Grab Tits, the test toy)
         "PenisPermaSoft", "PermaDangle", "GrabTitsMode", "GrabTitsSpeed", "DpsToySpeed", "DpsToySize",
+        // (cages: squirting in them - which cages are on is kept apart, "CagesOn")
+        "CageSquirt", "CageSquirtStyle",
     };
     private static readonly JsonSerializerOptions DpsPresetJson = new() { IncludeFields = true };
 
@@ -55,6 +57,8 @@ public sealed partial class Plugin {
         var values = new Dictionary<string, object?>();
         foreach(var name in DpsPresetFields)
             if(typeof(Settings).GetField(name, BindingFlags.Public | BindingFlags.Instance) is { } field) values[name] = field.GetValue(EditingSettings);
+        // (the cages switched on: by their ids - the cages themselves stay in your settings)
+        values["CagesOn"] = (EditingSettings.Cages ?? new List<CageSetup>()).Where(c => c.On).Select(c => c.Id).ToList();
         return JsonSerializer.Serialize(values, DpsPresetJson);
     }
 
@@ -71,6 +75,11 @@ public sealed partial class Plugin {
                     try { if(value.Deserialize(field.FieldType, DpsPresetJson) is { } got) { field.SetValue(target, got); read = true; } } catch(Exception) { }
                 if(!read) ResetPut(target, SettingsDefaults, name);
             }
+            // (the cages: on as the preset saved them - one saved before cages, or not in it: off)
+            var cagesOn = new HashSet<string>();
+            if(doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("CagesOn", out var on) && on.ValueKind == JsonValueKind.Array)
+                foreach(var id in on.EnumerateArray()) if(id.ValueKind == JsonValueKind.String && id.GetString() is { } s) cagesOn.Add(s);
+            foreach(var cage in target.Cages ?? new List<CageSetup>()) cage.On = cagesOn.Contains(cage.Id);
         } catch(Exception ex) { Log.Warning($"[dps presets] {preset.Name} couldn't be read: {ex.Message}"); }
         if(target != mainConfig && gposeEditing != 0) RebuildStyle(gposeEditing);
         // (in GPose: its pairs, found again by name among the actors here)
