@@ -102,6 +102,7 @@ public sealed partial class Plugin {
         public int SurfSign = 1;
         public int[]? SurfNear;
         public SurfaceMesh? SurfTried;      // (the surface it last tried to land on: one it couldn't isn't tried again every frame)
+        public bool ReachMoveDue;           // (landed on the surface, not yet checked for being a little too near its shoulder: SurfaceReachMove, once a landing)
         public string LandedHow = string.Empty;   // (dev, for the game checks - DebugHandAnchor: how it last landed, the flood before thinning, on a sheet,
         public int SurfFlooded;                   // where its spot is now and which way it faces, where the spot clicked is now - target's model space)
         public bool SurfSheet;
@@ -3370,8 +3371,33 @@ public sealed partial class Plugin {
                     Vector3 WristFor(Vector3 palmAt, Vector3 fingers, Vector3 face) =>
                         palmAt - Vector3.Transform(palmOnHand, Quaternion.Normalize(TurnFrame(restFingersAt, restNormalAt, fingers, face) * restHandAt));
                     var meantWrist = plainOffset ? WristFor(palmTarget, meantFingers, meantFace) : wristTarget;
+                    var (outBefore, swingBefore) = (hold.ReachOut, hold.Swing);
                     pole = ElbowSwingFor(hold, actor, body, pose, side, upper, fore, shoulder, dir, d, distance, armNear, armFar, upperLength, foreLength, fingerWay, palmFace,
                         meantWrist, meantFingers, meantFace, pole, lastPole, chestTurn, torsoOn && config.AvoidBody, rootAt, rootTurn, rootScale, dt);
+                    // just landed on the surface, a little too near its own shoulder for the arm (the palm's spot was exact - the
+                    // points' landing drifted off it): moved to the nearest spot round it the arm reaches - once a landing, kept
+                    // till it lands again (SkinSurfaceGame.cs SurfaceReachMove). Judged as the slide is: this frame's arm, the
+                    // hand turned as meant (turned with the skin there)
+                    if(hold.ReachMoveDue && plainOffset && !handsCheapNow && config.SurfaceSkin && hold.SurfMesh != null && !hold.Slap && !hold.Pat && !hold.Test &&
+                       !(kissWeight.TryGetValue(actor, out var kissNow) && kissNow > 0.01f) && Root(hold.Actor, out var onAt, out var onTurn, out var onScale)) {
+                        hold.ReachMoveDue = false;
+                        var mineTurn = Quaternion.Inverse(rootTurn);
+                        Vector3 OnToMine(Vector3 p) => Vector3.Transform(onAt + Vector3.Transform(p * onScale, onTurn) - rootAt, mineTurn) / rootScale;
+                        Vector3 OnTurnToMine(Vector3 v) => Vector3.Transform(Vector3.Transform(v, onTurn), mineTurn);
+                        Vector3 OnFromMine(Vector3 p) => Vector3.Transform(rootAt + Vector3.Transform(p * rootScale, rootTurn) - onAt, Quaternion.Inverse(onTurn)) / onScale;
+                        var poleNow = pole;
+                        ArmReached ReachThere(Vector3 onSkin, Vector3 outward, Quaternion turned) {
+                            var face = SafeNormal(Vector3.Transform(meantFace, turned), -outward);
+                            var fingers = SafeNormal(Vector3.Transform(meantFingers, turned), meantFingers);
+                            return AimReach(WristFor(onSkin + outward * (palmDepth + wheel), fingers, face), fingers, face, armNear, armFar, poleNow);
+                        }
+                        if(SurfaceReachMove(hold, def.Kind, OnToMine, OnTurnToMine, OnFromMine, shoulder, rootScale.Y, ReachThere, out var movedReach)) {
+                            // (this frame's arm was judged for the spot it was: not let go of for that, its elbow not held - where
+                            // it's going reaches)
+                            if(hold.ReachOut && !outBefore) (hold.ReachOut, hold.Swing) = (false, swingBefore);
+                            hold.ReachScore = movedReach.Score;
+                        }
+                    }
                     // a hand resting on the skin, asked to slide to another spot: only if the arm reaches it there - or no
                     // worse than where it is. Dragged on past what the arm reaches, it stops at the last spot it could
                     // (before: it went on, and let go out there)

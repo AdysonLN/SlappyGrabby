@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -886,32 +887,31 @@ public sealed partial class Plugin {
     /// balls) only on that part - the skin round it is still all of it, whatever kind.
     /// <paramref name="slid"/>: the butt's wheel slid the hand's landing (on this surface) along the skin to
     /// <paramref name="spot"/> - it lands on the surface nearest there, of the skin round that landing (before thinning)
-    /// only, so never onto another layer; false: none there (that landing stays).
+    /// only, so never onto another layer; false: none there (that landing stays). <paramref name="moveTo"/>: the landing (on
+    /// this surface) moved to that surface vertex, where the arm reaches (SurfaceReachMove). Any other landing is checked once
+    /// for that (ReachMoveDue).
     /// </summary>
-    private unsafe bool AnchorSurface(HandHold hold, SkinCloud cloud, SurfaceMesh mesh, ZoneKind kind, Vector3 spot, Vector3 shoulder, bool slid = false) {
+    private unsafe bool AnchorSurface(HandHold hold, SkinCloud cloud, SurfaceMesh mesh, ZoneKind kind, Vector3 spot, Vector3 shoulder, bool slid = false, int moveTo = -1) {
         if(handsCheapNow) return false;   // (a pair's hand some way off: on its spot, not stuck to the skin)
-        if(slid && (hold.SurfMesh != mesh || hold.SurfCloud != cloud)) return false;
+        if((slid || moveTo >= 0) && (hold.SurfMesh != mesh || hold.SurfCloud != cloud)) return false;
         using var timing = Time("hands: landing on skin");
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
         var body = BodyFor(hold.Actor);
         var scratch = cloud.SurfaceLandScratch;
         if(scratch == null || scratch.Mesh != mesh) cloud.SurfaceLandScratch = scratch = new SurfaceLanding(mesh, cloud);
-        var touch = kind == ZoneKind.Skin;
-        var also = kind == ZoneKind.Butt ? ZoneKind.Thighs : kind;
-        // (on your own body: not the touching arm's own skin - it's right by the hand, but not what it rests on, nor what the
-        // fingers of a hand on a breast find)
-        var ownArm = hold.OwnBody && hold.Side is 0 or 1 ? hold.Side : -1;
+        var ownArm = SurfaceOwnArm(hold);
         var offArm = ownArm >= 0 ? scratch.OffArm[ownArm] : null;
-        // (skin the points leave out - no kind: the shoulder cap - is body skin a resting hand may land on, never a part)
-        bool Takes(int v) => (touch ? mesh.Kind[v] == SurfaceSource.NoKind || ZoneDef.Touchable((ZoneKind)mesh.Kind[v]) : mesh.Kind[v] == (byte)kind || mesh.Kind[v] == (byte)also) &&
-                             (ownArm < 0 || mesh.ArmSide[v] != ownArm);
+        bool Takes(int v) => SurfaceTakes(mesh, kind, ownArm, v);
         int tri;
         Vector3 bary;
         var side = 0;
         string how;
         var clicked = hold.ClickedCloud == cloud && hold.ClickedVertex >= 0 && hold.ClickedVertex < cloud.Vertices.Count ? hold.ClickedVertex : -1;
-        if(slid) {
+        if(moveTo >= 0) {
+            if(!CornerOf(mesh, moveTo, out tri, out bary)) return false;
+            how = "moved to where the arm reaches";
+        } else if(slid) {
             using(Time("landing: flood")) {
                 mesh.Flood(hold.SurfTri, hold.SurfBary, SurfaceFloodReach, offArm, scratch.Flood);
                 scratch.MarkFlood();
@@ -930,8 +930,8 @@ public sealed partial class Plugin {
             how = "the surface nearest";
         }
         if(!SurfaceSpotNow(body, pose, cloud, mesh, tri, bary, 1, out var at, out var outward)) return false;
-        // (slid: still on the piece it slid on - facing as it did there)
-        var sign = slid ? hold.SurfSign : mesh.LandingSign(tri, side, outward, shoulder - at);
+        // (slid or moved: still on the piece it was on - facing as it did there)
+        var sign = slid || moveTo >= 0 ? hold.SurfSign : mesh.LandingSign(tri, side, outward, shoulder - at);
         var flood = scratch.Flood;
         int flooded;
         using(Time("landing: flood")) {
@@ -950,10 +950,97 @@ public sealed partial class Plugin {
         hold.SurfFlooded = flooded;
         hold.SurfSheet = piece >= 0 && piece < mesh.Sheet.Length && mesh.Sheet[piece];
         hold.LandedHow = $"surface ({how})";
+        hold.ReachMoveDue = moveTo < 0;
         // (the points' landing let go: a hold is on one or the other)
         hold.Anchor = hold.Near = null;
         hold.AnchorSign = hold.NearSign = null;
         hold.AnchorCloud = null;
+        return true;
+    }
+
+    /// <summary>On your own body, the arm whose skin a hand's landing leaves out (its own: right by the hand, but not what it
+    /// rests on, nor what the fingers of a hand on a breast find); -1 none.</summary>
+    private static int SurfaceOwnArm(HandHold hold) => hold.OwnBody && hold.Side is 0 or 1 ? hold.Side : -1;
+
+    /// <summary>Whether a hold may land on a surface vertex: resting on the skin, any body skin (skin the points leave out -
+    /// no kind: the shoulder cap - too); a part, only that part (the butt with the thighs) - never the arm <paramref name="ownArm"/>.</summary>
+    private static bool SurfaceTakes(SurfaceMesh mesh, ZoneKind kind, int ownArm, int v) {
+        var also = kind == ZoneKind.Butt ? ZoneKind.Thighs : kind;
+        var taken = kind == ZoneKind.Skin ? mesh.Kind[v] == SurfaceSource.NoKind || ZoneDef.Touchable((ZoneKind)mesh.Kind[v]) : mesh.Kind[v] == (byte)kind || mesh.Kind[v] == (byte)also;
+        return taken && (ownArm < 0 || mesh.ArmSide[v] != ownArm);
+    }
+
+    private const float ReachMoveShort = 0.06f;   // (model units: a landing nearer the shoulder than the arm folds by more than this is not moved - too far off what was asked)
+    private const float ReachMoveMost = 0.08f;    // (m along the surface, at rest: as far as a landing is moved to where the arm reaches)
+    private const float ReachMoveRing = 0.01f;    // (m: ...looked for ring by ring, this wide - one reach test a ring)
+    // (the spots round a landing it may move to - the bone update's only: surface vertex, along the surface, from the
+    // shoulder, where it is now and its outward (the hand's model space))
+    private readonly List<int> reachMoveVertex = new();
+    private readonly List<float> reachMoveAlong = new(), reachMoveFrom = new();
+    private readonly List<Vector3> reachMoveAt = new(), reachMoveOut = new();
+
+    /// <summary>
+    /// A hand just landed on the surface (AnchorSurface), its spot out of the arm's reach only for being too near its own
+    /// shoulder - nearer than the arm folds, by no more than ReachMoveShort; not the shoulder's range, the wrist's stops or a
+    /// body: moved to the nearest spot round it the arm reaches (SurfaceMesh.NearestReached: along the surface, of the skin
+    /// round it the hold may land on - the same piece, a part on its part - at most ReachMoveMost away, so well in reach
+    /// (ArmReaching.SlideUnder: as far as a slide goes). <paramref name="reach"/> judges a spot on the skin, its outward and
+    /// the turn from the landing's outward to it (the hand's model space, as this frame's arm). Gliding over, as a landing
+    /// does. True if it moved (<paramref name="reached"/>: there; <paramref name="scale"/>: the hand's model space to the
+    /// world, for how far it moved in the dev note).
+    /// </summary>
+    private unsafe bool SurfaceReachMove(HandHold hold, ZoneKind kind, Func<Vector3, Vector3> toMine, Func<Vector3, Vector3> turnToMine, Func<Vector3, Vector3> fromMine,
+        Vector3 shoulderMine, float scale, Func<Vector3, Vector3, Quaternion, ArmReached> reach, out ArmReached reached) {
+        reached = default;
+        var cloud = hold.SurfCloud;
+        var mesh = hold.SurfMesh;
+        if(cloud == null || mesh == null || mesh != cloud.Surface || cloud.SurfaceLandScratch is not { } scratch || scratch.Mesh != mesh) return false;
+        var pose = Pose(hold.Actor, out _);
+        if(pose == null) return false;
+        var body = BodyFor(hold.Actor);
+        if(!SurfaceSpotNow(body, pose, cloud, mesh, hold.SurfTri, hold.SurfBary, hold.SurfSign, out var landedAt, out var landedOut)) return false;
+        var landedAtMine = toMine(landedAt);
+        var landedOutMine = SafeNormal(turnToMine(landedOut), Vector3.UnitZ);
+        // (reached, or out of reach for something else, or too far too near: as it is)
+        var asked = reach(landedAtMine, landedOutMine, Quaternion.Identity);
+        if(asked.Score <= ArmReaching.OutPast || asked.Short > ReachMoveShort || ArmReaching.Past(swingAsk, asked.Way) > ArmReaching.OutPast) return false;
+        using var timing = Time("landing: reach move");
+        reachMoveVertex.Clear(); reachMoveAlong.Clear(); reachMoveFrom.Clear(); reachMoveAt.Clear(); reachMoveOut.Clear();
+        reachMoveVertex.Add(-1); reachMoveAlong.Add(0); reachMoveFrom.Add(Vector3.Distance(landedAtMine, shoulderMine)); reachMoveAt.Add(landedAtMine); reachMoveOut.Add(landedOutMine);
+        var ownArm = SurfaceOwnArm(hold);
+        var flood = scratch.Flood;
+        mesh.Flood(hold.SurfTri, hold.SurfBary, ReachMoveMost, v => SurfaceTakes(mesh, kind, ownArm, v), flood);
+        var start = mesh.RestAt(hold.SurfTri, hold.SurfBary);
+        foreach(var v in flood) {
+            if(!SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out var normal) || normal == Vector3.Zero) continue;
+            var atMine = toMine(at);
+            reachMoveVertex.Add(v);
+            // (the flood walks along the surface, nearest first: as the crow flies at rest is about that, this near)
+            reachMoveAlong.Add(Vector3.Distance(mesh.Rest[v], start));
+            reachMoveFrom.Add(Vector3.Distance(atMine, shoulderMine));
+            reachMoveAt.Add(atMine);
+            reachMoveOut.Add(SafeNormal(turnToMine(normal * hold.SurfSign), landedOutMine));
+        }
+        ArmReached found = default;
+        bool Reaches(int i) {
+            if(i == 0) return false;   // (the landing's own: just judged)
+            var there = reach(reachMoveAt[i], reachMoveOut[i], FromTo(landedOutMine, reachMoveOut[i]));
+            if(there.Score > ArmReaching.SlideUnder) return false;
+            found = there;
+            return true;
+        }
+        var chosen = SurfaceMesh.NearestReached(CollectionsMarshal.AsSpan(reachMoveAlong), CollectionsMarshal.AsSpan(reachMoveFrom), ReachMoveRing, ReachMoveMost, Reaches, out _);
+        if(chosen <= 0) return false;
+        var moved = Vector3.Distance(landedAtMine, reachMoveAt[chosen]) * scale;   // (m, in the world)
+        if(!AnchorSurface(hold, cloud, mesh, kind, default, fromMine(shoulderMine), moveTo: reachMoveVertex[chosen])) return false;
+        hold.LandedHow = FormattableString.Invariant($"surface (moved {moved * 100:0.0} cm to where the arm reaches)");
+        // glide over from where it was (as a landing does)
+        if(SurfaceSpotNow(body, pose, cloud, mesh, hold.SurfTri, hold.SurfBary, hold.SurfSign, out var newAt, out var newOut)) {
+            hold.SpotLag += landedAt - newAt;
+            hold.FacingFrom = SafeNormal(Vector3.Lerp(landedOut, newOut, hold.FacingBlend), newOut);
+            hold.FacingBlend = 0;
+        }
+        reached = found;
         return true;
     }
 
