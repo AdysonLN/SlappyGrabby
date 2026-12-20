@@ -111,6 +111,7 @@ public sealed partial class Plugin {
         public SurfacePick? SurfacePickScratch;            // (the mouse's look over that surface: the pick's own arrays, UI side only)
         public SurfaceLanding? SurfaceLandScratch;         // (a hand landing on that surface: its own arrays, the bone update only)
         public BoneCapsule[] Capsules = Array.Empty<BoneCapsule>();
+        public CapsuleFit[] CapsuleFits = Array.Empty<CapsuleFit>();   // (how well each of those fits its skin: dev readout only)
         public string SurfaceNote = string.Empty;          // (its summary and pieces, for the dev window)
         public long SurfaceUsedAt;                         // (ms: last asked for)
         public long SurfaceFailedAt = long.MinValue / 2;   // (ms: its last build failed then - not tried again for a while)

@@ -55,6 +55,9 @@ internal sealed class ArmAsk {
     public Vector3 Forward;                // the way the chest faces (zero: not known)
     // the torsos: capsules round the spines, or your own skin (the gap from a point to it)
     public readonly List<(Vector3 A, Vector3 B, float R)> Capsules = new();
+    // (of those, the ones the arm can touch aimed as it is now, made ready to test: ArmReaching.Gather)
+    internal ArmReaching.NearCapsule[] Near = new ArmReaching.NearCapsule[32];
+    internal int NearCount;
     public Func<Vector3, float>? SkinGap;
     public float UpperR = 0.04f, ForeR = 0.032f, ShoulderZone = 0.12f, TouchAllowed = 0.01f;
 
@@ -87,11 +90,18 @@ internal sealed class ArmAsk {
 }
 
 internal static class ArmReaching {
+    /// <summary>A capsule made ready for Depth: its first end, the way to the other, that squared, its radius, middle and half length.</summary>
+    internal struct NearCapsule {
+        public Vector3 A, AB, Mid;
+        public float L, R, Half;
+    }
+
     public const float RollMost = 175f * MathF.PI / 180, BendMost = 90f * MathF.PI / 180;   // (where the hands' posing stops the forearm's roll, the wrist's bend)
     private const float EasyBend = 70f * MathF.PI / 180;        // the wrist bends this far at no price
     private const float EasyRoll = 140f * MathF.PI / 180;       // the forearm rolls this far at no price
     private const float Speed = 120f * MathF.PI / 180;          // the most the elbow swings, radians a second
     private const float Switch = 0.15f;                          // how much better another way has to be for the elbow to go there
+    private const float SwingFrameMost = 1 / 30f;                // (seconds) the most of the pace a frame swings the elbow
     private const float Clear = 0.12f;                           // (model units) the torso counts less near the hand: none at it, all of it this far off
     private const float PathStep = 10f * MathF.PI / 180;        // (the way there looked at this often)
     private const float ShoulderHard = 100f;                     // (the price of a shoulder past where the hand lets go)
@@ -213,6 +223,33 @@ internal static class ArmReaching {
         return (roll, 2 * MathF.Acos(Math.Clamp(MathF.Abs(bendQ.W), 0, 1)));
     }
 
+    /// <summary>
+    /// The capsules the arm can touch aimed as it is now (Shoulder, Dir, D), whichever way round the elbow goes: into
+    /// a.Near. The elbow is on a circle round the shoulder-to-wrist line, so all of the arm is within the circle's reach
+    /// of that segment - a capsule further off than that and both thicknesses can't be touched (a body has some 20: measured
+    /// 2026-12-20, judging all of them took the elbow's swing from 0.15 to 0.6 ms a hand). Each Reach and Follow gathers
+    /// once: their ways differ only in the elbow's way round. Depth then passes a capsule by the ball round it before the
+    /// segment, and by the squared distance before any square root.
+    /// </summary>
+    internal static void Gather(ArmAsk a) {
+        a.NearCount = 0;
+        if(a.SkinGap != null) return;
+        var cos = Math.Clamp((a.Upper * a.Upper + a.D * a.D - a.Fore * a.Fore) / (2 * a.Upper * MathF.Max(a.D, 1e-4f)), -1, 1);
+        var round = a.Upper * MathF.Sqrt(MathF.Max(0, 1 - cos * cos));
+        // (the circle's middle off the segment's ends: an elbow behind the shoulder, or past the wrist)
+        var off = MathF.Max(0, MathF.Max(-a.Upper * cos, a.Upper * cos - a.D));
+        var reach = MathF.Sqrt(round * round + off * off) + MathF.Max(a.UpperR, a.ForeR);
+        var wrist = a.Wrist;
+        foreach(var c in a.Capsules) {
+            var mid = (c.A + c.B) / 2;
+            var half = Vector3.Distance(c.A, c.B) / 2;
+            if(SegmentDistance(mid, a.Shoulder, wrist) - half - c.R > reach) continue;
+            if(a.NearCount == a.Near.Length) Array.Resize(ref a.Near, a.Near.Length * 2);
+            var ab = c.B - c.A;
+            a.Near[a.NearCount++] = new NearCapsule { A = c.A, AB = ab, L = ab.LengthSquared(), R = c.R, Mid = mid, Half = half };
+        }
+    }
+
     private static float Depth(ArmAsk a, Vector3 p, float r) {
         // (the shoulder / armpit always touches the body: not counted)
         if(Vector3.DistanceSquared(p, a.Shoulder) < a.ShoulderZone * a.ShoulderZone) return 0;
@@ -220,7 +257,23 @@ internal static class ArmReaching {
         if(a.SkinGap != null) deep = r - a.SkinGap(p) - a.TouchAllowed;
         else {
             deep = 0;
-            foreach(var c in a.Capsules) deep = MathF.Max(deep, c.R + r - SegmentDistance(p, c.A, c.B));
+            // (as far in as the deepest: a capsule the point isn't near is passed over by the ball round it, one it isn't in
+            // before any square root. Written out by component: a Debug build - the plugin's in game - calls each Vector3
+            // operator, and this runs some 2000 times a reach)
+            var near = a.Near;
+            for(var i = 0; i < a.NearCount; i++) {
+                ref readonly var c = ref near[i];
+                var touch = c.R + r;
+                var ball = c.Half + touch;
+                float mx = p.X - c.Mid.X, my = p.Y - c.Mid.Y, mz = p.Z - c.Mid.Z;
+                if(mx * mx + my * my + mz * mz >= ball * ball) continue;
+                float ax = p.X - c.A.X, ay = p.Y - c.A.Y, az = p.Z - c.A.Z;
+                var t = c.L < 1e-12f ? 0 : Math.Clamp((ax * c.AB.X + ay * c.AB.Y + az * c.AB.Z) / c.L, 0, 1);
+                float dx = p.X - (c.A.X + c.AB.X * t), dy = p.Y - (c.A.Y + c.AB.Y * t), dz = p.Z - (c.A.Z + c.AB.Z * t);
+                var d2 = dx * dx + dy * dy + dz * dz;
+                if(d2 >= touch * touch) continue;
+                deep = MathF.Max(deep, touch - MathF.Sqrt(d2));
+            }
         }
         if(deep <= 0) return 0;
         // (none at the hand - it's on the body - all of it a torso's width off)
@@ -229,6 +282,12 @@ internal static class ArmReaching {
 
     /// <summary>The arm with its elbow out along <paramref name="pole"/> (square to the shoulder-to-wrist line).</summary>
     public static ArmWay Judge(ArmAsk a, Vector3 pole) {
+        Gather(a);
+        return Judged(a, pole);
+    }
+
+    // (Judge with the capsules gathered already)
+    private static ArmWay Judged(ArmAsk a, Vector3 pole) {
         var elbow = Elbow(a, pole);
         var wrist = a.Wrist;
         var (roll, bend) = a.WristModel ? WristTurn(a, elbow, pole) : (0f, 0f);
@@ -269,10 +328,11 @@ internal static class ArmReaching {
         pole = Unit(pole - dir * Vector3.Dot(pole, dir), Unit(Vector3.Cross(dir, Vector3.UnitX), Vector3.UnitZ));
         Vector3 Swung(float s) => Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, s));
         var bestAt = 0f;
-        var best = Judge(a, pole);
+        Gather(a);
+        var best = Judged(a, pole);
         var least = Past(a, best);
         void Try(float s) {
-            var w = Judge(a, Swung(s));
+            var w = Judged(a, Swung(s));
             var p = Past(a, w);
             if(p < least) { least = p; best = w; bestAt = s; }
         }
@@ -311,7 +371,8 @@ internal static class ArmReaching {
         var was = kept.Has ? Flat(Vector3.Transform(kept.Way, chestTurn), pole) : takenOver ? Flat(lastPole, pole) : pole;
         var poleAt = AngleTo(was, pole);
         Vector3 Swung(float s) => Vector3.Transform(was, Quaternion.CreateFromAxisAngle(dir, s));
-        float Cost(float s) => ArmReaching.Cost(a, Judge(a, Swung(s)), Wrap(s - poleAt)).Total;
+        Gather(a);
+        float Cost(float s) => ArmReaching.Cost(a, Judged(a, Swung(s)), Wrap(s - poleAt)).Total;
         // the worst on the way there (the short way round): a better way the elbow would have to swing through a bad one to
         // get to isn't better
         float Path(float to, float there) {
@@ -320,7 +381,10 @@ internal static class ArmReaching {
             for(var k = 1; k < steps; k++) worst = MathF.Max(worst, Cost(to * k / steps));
             return worst;
         }
-        var step = Speed * Math.Clamp(dt, 0, 0.1f);
+        // (no more a frame than a 30th of a second's worth: a slow frame swung the elbow as far as the pace goes in that long,
+        // 12 degrees at once - over the hips, where the body's capsules keep it swinging round them, in game the elbow jerked
+        // up to 14 degrees a frame, measured 2026-12-20)
+        var step = Speed * Math.Clamp(dt, 0, SwingFrameMost);
         float goal, moved;
         if(held) {
             // out of reach: no way round is any good - left where it is while the hand lets go
@@ -371,7 +435,7 @@ internal static class ArmReaching {
         var toChest = Quaternion.Inverse(chestTurn);
         kept.Way = Vector3.Transform(now, toChest);
         kept.GoalWay = Vector3.Transform(Swung(goal), toChest);
-        var way = Judge(a, now);
+        var way = Judged(a, now);
         var cost = ArmReaching.Cost(a, way, Wrap(moved - poleAt));
         return new SwingStep(now, AngleTo(pole, now), way.Shoulder, cost.Total, new Vector3(cost.Wrist, cost.Sunk, cost.Shoulder));
     }

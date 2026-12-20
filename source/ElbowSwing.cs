@@ -42,6 +42,35 @@ public sealed partial class Plugin {
         if(float.IsFinite(radius) && radius > 0.01f && radius < 1f) swingAsk.Capsules.Add((toMine(hips), toMine(chest), radius));
     }
 
+    private static readonly string[][] ArmCapsuleBones = { new[] { "j_ude_a_l", "j_ude_b_l" }, new[] { "j_ude_a_r", "j_ude_b_r" } };
+
+    /// <summary>
+    /// A body as the capsules fitted to its skin (SkinSurfaceGame.cs BuildSurface: the pelvis, spine, neck, head, legs and
+    /// arms), each through its bone as it is now, into your model space through <paramref name="toMine"/> - only the ones
+    /// the arm can get to (nearer its shoulder than the arm is long). <paramref name="skipArm"/>: the reaching arm's own,
+    /// on its own body (0 left, 1 right; -1 none) - it's the arm itself. The one the hand rests on stays: near the hand the
+    /// model counts a torso less and less (none at the wrist, ArmReach.cs Depth), as it does every capsule. False: no
+    /// surface or no capsules (the torso's one capsule then).
+    /// </summary>
+    private unsafe bool AddBodyCapsules(nint who, hkaPose* pose, Func<Vector3, Vector3> toMine, int skipArm) {
+        if(!skins.TryGetValue(who, out var cloud) || cloud.Surface == null) return false;
+        var capsules = cloud.Capsules;   // (read once: a build may replace them meanwhile)
+        if(capsules.Length == 0) return false;
+        var body = BodyFor(who);
+        var ask = swingAsk;
+        var grow = Vector3.Distance(toMine(Vector3.UnitX), toMine(Vector3.Zero));
+        var most = ask.Upper + ask.Fore + MathF.Max(ask.UpperR, ask.ForeR);
+        var skip = skipArm is 0 or 1 ? ArmCapsuleBones[skipArm] : null;
+        foreach(var c in capsules) {
+            if(skip != null && c.Bone < cloud.BoneNames.Count && Array.IndexOf(skip, cloud.BoneNames[c.Bone]) >= 0) continue;
+            if(!CapsuleNow(body, pose, cloud, c, out var a, out var b, out var r)) continue;
+            (a, b, r) = (toMine(a), toMine(b), r * grow);
+            if(SegmentDistance(ask.Shoulder, a, b) - r > most) continue;
+            ask.Capsules.Add((a, b, r));
+        }
+        return true;
+    }
+
     /// <summary>The elbow's way (square to <paramref name="dir"/>) as the hold keeps it - see above; <paramref name="pole"/>
     /// is the way it'd have (a small price for going off it). The way's kept in the chest's frame (<paramref name="chestTurn"/>),
     /// not as a swing off <paramref name="pole"/>: that moves from frame to frame. <paramref name="distance"/>: how far from the
@@ -71,11 +100,14 @@ public sealed partial class Plugin {
         ask.Capsules.Clear();
         ask.SkinGap = skinTorso ? torsoGapOf ??= TorsoGap : null;
         if(!skinTorso) {
-            AddTorsoCapsule(pose, body, p => p);
+            // (with the mesh's surface: the capsules fitted to it, yours and theirs; a body without them yet, the torso's one)
+            var fitted = config.SurfaceSkin;
+            if(!fitted || !AddBodyCapsules(actor, pose, p => p, side)) AddTorsoCapsule(pose, body, p => p);
             if(hold.Actor != actor && ObjectAlive(hold.Actor) && Pose(hold.Actor, out _) is var theirPose && theirPose != null && theirPose->ModelInSync != 0 &&
                Root(hold.Actor, out var tAt, out var tTurn, out var tScale)) {
                 var back = Quaternion.Inverse(rootTurn);
-                AddTorsoCapsule(theirPose, HandBody(hold.Actor), p => Vector3.Transform(tAt + Vector3.Transform(p * tScale, tTurn) - rootAt, back) / rootScale);
+                Vector3 TheirsToMine(Vector3 p) => Vector3.Transform(tAt + Vector3.Transform(p * tScale, tTurn) - rootAt, back) / rootScale;
+                if(!fitted || !AddBodyCapsules(hold.Actor, theirPose, TheirsToMine, -1)) AddTorsoCapsule(theirPose, HandBody(hold.Actor), TheirsToMine);
             }
         }
         // the shoulder's range: its rest turn, its parent's turn now, and the upper arm's own frame (along it, its elbow's inside)
