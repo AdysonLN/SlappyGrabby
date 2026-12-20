@@ -1159,7 +1159,7 @@ public sealed partial class Plugin {
                 }
                 girth = Math.Clamp((MathF.Abs(sc.X) + MathF.Abs(sc.Y) + MathF.Abs(sc.Z) - MathF.Max(MathF.Abs(sc.X), MathF.Max(MathF.Abs(sc.Y), MathF.Abs(sc.Z)))) / 2f / against, 0.3f, 4f);
             }
-            // (the mouth: it goes in thinner - a usual one a hair, a thick one by up to a quarter - and the mouth opens no
+            // (the mouth: it goes in thinner - a usual one by a fifth, a thick one by up to two fifths - and the mouth opens no
             // wider round it than that)
             if(which == 2) thin = MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
             if(which == 2) MouthNote(on, (length - far) * size, weight, girth * thin);
@@ -1518,9 +1518,10 @@ public sealed partial class Plugin {
     private const float DpsPastStop = 0.08f;   // (what's past the point keeps this much of its length: bunched up just behind it)
     private const float DpsSmallest = 0.2f;    // (and a joint all the way past it shrinks to this)
     // (in a mouth: as thick across as it's kept - a usual one, and less by this much more for each time as thick again, up
-    // to twice; thinned from this far before the lips to this far past them, m)
-    private const float MouthThinUsual = 0.95f, MouthThinThick = 0.2f;
-    private const float MouthThinBefore = 0.025f, MouthThinPast = 0.005f;
+    // to twice; thinned from this far before the lips to this far past them, m - long enough to span a few joints, so it
+    // tapers rather than steps, and most of the way there at the lips)
+    private const float MouthThinUsual = 0.82f, MouthThinThick = 0.22f;
+    private const float MouthThinBefore = 0.06f, MouthThinPast = 0.02f;
 
     /// <summary>A bone and everything hanging off it moved (model space).</summary>
     private static unsafe void DpsSlide(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched) {
