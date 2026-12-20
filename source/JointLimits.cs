@@ -31,13 +31,18 @@ public sealed partial class Plugin {
     private static unsafe float JointOver(Body body, hkaPose* pose, string name, float room) {
         var entry = Array.FindIndex(JointLimitTable, e => e.Bone == name);
         if(entry < 0 || pose == null || pose->Skeleton == null) return 0f;
-        var (_, twistMin, twistMax, bendMin, bendMax) = JointLimitTable[entry];
         var index = BoneIndex(body, pose, name);
         if(index < 0 || index >= pose->Skeleton->ReferencePose.Length) return 0f;
         int parent = pose->Skeleton->ParentIndices[index];
         if(parent < 0 || !Read(pose, index, out _, out var turn) || !Read(pose, parent, out _, out var upTurn)) return 0f;
         var r = pose->Skeleton->ReferencePose[index].Rotation;
-        var rest = Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W));
+        return JointOverTurn(entry, Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W)), upTurn, turn, room);
+    }
+
+    /// <summary><see cref="JointOver"/> for a turn not posed yet: the bone (<paramref name="entry"/> in the table) at model turn
+    /// <paramref name="turn"/> under a parent at <paramref name="upTurn"/>, its rest (local) turn <paramref name="rest"/>.</summary>
+    private static float JointOverTurn(int entry, Quaternion rest, Quaternion upTurn, Quaternion turn, float room) {
+        var (_, twistMin, twistMax, bendMin, bendMax) = JointLimitTable[entry];
         var off = Quaternion.Normalize(Quaternion.Inverse(rest) * Quaternion.Inverse(upTurn) * turn);
         if(off.W < 0) off = Quaternion.Negate(off);
         var twistQ = new Quaternion(off.X, 0f, 0f, off.W);
