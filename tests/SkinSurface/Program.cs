@@ -37,6 +37,7 @@ internal static class Program {
         Landings();
         Capsules();
         Seating();
+        HandWays();
         PelvisFit();
         Decimation();
         NoKindBand();
@@ -708,6 +709,176 @@ internal static class Program {
             for(var r = 0; r < runs; r++) HandSeat.Seat(thinAt, thinFacing, palm, down, Vector3.UnitX, offsets, 1, 0, Vector3.UnitY, 0.03f, tiltMost, 0.04f, out _);
             var each = clock.Elapsed.TotalMilliseconds / runs;
             Check(each < 0.2, $"tilting and seating a hand on 450 skin points across the groove: {each * 1000:0} µs a frame");
+        }
+    }
+
+    // ---- the fingers' way of a hand sliding over the skin (HandWay): a waist 15 cm round its middle, the body's frame (x its
+    // left, y up, z forward), the areas as TouchPresets.cs has them on the left side - the tummy, the hip (its side), the back,
+    // the leg below the hip joint (no shape: the way the arm reaches) - each with its shape's way; slid at 20 cm/s, 60 frames
+    // a second, each landing a little off the path (the spot it lands on hops about as it slides)
+
+    private static void HandWays() {
+        const float radius = 0.15f, frame = 1 / 60f, speed = 0.2f;
+        var shoulder = new Vector3(0.18f, 0.45f, 0);
+        Vector3[] shapes = {
+            Vector3.Zero,                                         // 0: none - the arm's way
+            Vector3.Normalize(new Vector3(-0.923f, -0.335f, 0.186f)),   // 1: the tummy
+            Vector3.Normalize(new Vector3(-0.390f, -0.144f, 0.909f)),   // 2: the hip
+            Vector3.Normalize(new Vector3(-0.448f, -0.859f, -0.247f)),  // 3: the back
+        };
+        int AreaOf(Vector3 p) => p.Y < -0.175f ? 0 : p.Z < -0.025f ? 3 : p.X > 0.13f ? 2 : 1;
+        Vector3 Outward(Vector3 p) => Vector3.Normalize(new Vector3(p.X, 0, p.Z));
+        Vector3 Flat(Vector3 v, Vector3 n) => Vector3.Normalize(v - n * Vector3.Dot(v, n));
+        Vector3 WayOf(int area, Vector3 p) => Flat(area == 0 ? p - shoulder : shapes[area], Outward(p));
+        float Degrees(Vector3 a, Vector3 b) => MathF.Acos(Math.Clamp(Vector3.Dot(a, b), -1, 1)) * 180 / MathF.PI;
+        void Slide(string name, Func<float, Vector3> path, float length, int borders) {
+            var random = new Random(7);
+            var c = new HandWayChoice<(int Area, int Side, bool Gate)>();
+            Vector3? was = null, rawWas = null;
+            float most = 0, rawMost = 0;
+            int switches = 0, hops = 0, lastHere = -1;
+            var nowWas = -1;
+            for(var s = 0f; s <= length; s += speed * frame) {
+                var p = path(s);
+                var n = Outward(p);
+                // (the spot landed on: up to 1.5 cm off the path, along the skin)
+                var off = Flat(new Vector3((float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f, (float)random.NextDouble() - 0.5f), n) * 0.015f * (float)random.NextDouble();
+                var landed = p + off;
+                var here = AreaOf(landed);
+                if(lastHere >= 0 && here != lastHere) hops++;
+                lastHere = here;
+                HandWay.Step(ref c, (here, 0, true), landed, frame);
+                if(nowWas >= 0 && c.Now.Area != nowWas) switches++;
+                nowWas = c.Now.Area;
+                var fingers = c.Turned >= 1 ? WayOf(c.Now.Area, p) : HandWay.Blended(WayOf(c.From.Area, p), WayOf(c.Now.Area, p), n, c.Turned, ref c.TurnSign);
+                if(was is { } before) most = MathF.Max(most, Degrees(before, fingers));
+                // (as before: each landing's own way, at once)
+                var raw = WayOf(here, p);
+                if(rawWas is { } rawBefore) rawMost = MathF.Max(rawMost, Degrees(rawBefore, raw));
+                rawWas = raw;
+                was = fingers;
+            }
+            // (a frame's turn, over the 3.3 mm a frame slides: per 5 mm)
+            var per5 = most * 0.005f / (speed * frame);
+            Check(per5 < 8 && switches == borders,
+                $"sliding {name}: the fingers' way turned {per5:0.0} degrees at most per 5 mm (under 8), {switches} new ways for the {borders} edges crossed (the spots landed on: {hops} changes of area; each landing's own way at once: {rawMost * 0.005f / (speed * frame):0} degrees)");
+        }
+        // belly round the hip to the lower back, at the waist: the tummy, the hip, the back
+        Slide("from the belly round the hip to the lower back", s => {
+            var a = 0.15f + s / radius;
+            return new Vector3(radius * MathF.Sin(a), -0.05f, radius * MathF.Cos(a));
+        }, radius * (MathF.PI - 0.3f), 2);
+        // up the side of the thigh over the hip to the waist: the leg (the arm's way), then the hip
+        Slide("up the thigh over the hip to the waist", s => new Vector3(radius * MathF.Sin(1.4f), -0.35f + s, radius * MathF.Cos(1.4f)), 0.33f, 1);
+        // (to the hip's edge and back: never past it by enough - no new way, nothing turned)
+        {
+            var c = new HandWayChoice<(int Area, int Side, bool Gate)>();
+            var switches = 0;
+            for(var k = 0; k <= 120; k++) {
+                var y = -0.25f + 0.09f * (1 - MathF.Abs(k - 60) / 60f);   // up to 1 cm past the edge, then back down
+                var p = new Vector3(radius * MathF.Sin(1.4f), y, radius * MathF.Cos(1.4f));
+                var before = c.Now.Area;
+                HandWay.Step(ref c, (AreaOf(p), 0, true), p, frame);
+                if(k > 0 && c.Now.Area != before) switches++;
+            }
+            Check(switches == 0 && c.Now.Area == 0, $"slid 1 cm past the hip's edge and back: the way kept ({switches} new ways)");
+        }
+        // (the hand still, the choice changed - the arm or the body moving: taken after a while, turned over time)
+        {
+            var c = new HandWayChoice<(int Area, int Side, bool Gate)>();
+            var p = new Vector3(0.1f, 0, 0.11f);
+            HandWay.Step(ref c, (1, 0, true), p, frame);
+            var taken = -1f;
+            float most = 0;
+            var was = WayOf(1, p);
+            for(var k = 1; k <= 240; k++) {
+                HandWay.Step(ref c, (2, 0, true), p, frame);
+                if(taken < 0 && c.Now.Area == 2) taken = k * frame;
+                var fingers = c.Turned >= 1 ? WayOf(c.Now.Area, p) : HandWay.Blended(WayOf(c.From.Area, p), WayOf(c.Now.Area, p), Outward(p), c.Turned, ref c.TurnSign);
+                most = MathF.Max(most, Degrees(was, fingers));
+                was = fingers;
+            }
+            Check(taken >= HandWay.SwitchAfter - 0.02f && taken <= HandWay.SwitchAfter + 0.05f && most < 2 && Degrees(was, WayOf(2, p)) < 0.1f,
+                $"the hand still, another way chosen: taken after {taken:0.00} s, turned {most:0.00} degrees a frame at most, there in the end");
+        }
+        // (a hand shape's way nearly along the skin's facing - the tummy's on the side of the waist, 13 degrees off it, as
+        // measured in the game: laid flat, it points anywhere - the skin's facing 3 degrees off swings it by 14. OnSkin goes
+        // the arm's way there; leaning off the facing as the hand slides on, it turns over to its own, smoothly)
+        {
+            var arm = Vector3.Normalize(new Vector3(0, -1, 0.3f));
+            Vector3 Way(float sine) => new(-MathF.Sqrt(1 - sine * sine), 0.3f * sine, 0.95f * sine);
+            Vector3 Facing(float wobble, float round) => Vector3.Normalize(new Vector3(1, MathF.Sin(wobble) * MathF.Cos(round), MathF.Sin(wobble) * MathF.Sin(round)));
+            float rawSwing = 0, laidSwing = 0;
+            var (rawAt, laidAt) = (Flat(Way(0.22f), Vector3.UnitX), HandWay.OnSkin(Way(0.22f), Vector3.UnitX, arm));
+            for(var k = 0; k < 36; k++) {
+                var n = Facing(3 * MathF.PI / 180, k * MathF.PI / 18);
+                rawSwing = MathF.Max(rawSwing, Degrees(rawAt, Flat(Way(0.22f), n)));
+                laidSwing = MathF.Max(laidSwing, Degrees(laidAt, HandWay.OnSkin(Way(0.22f), n, arm)));
+            }
+            float most = 0;
+            var was = HandWay.OnSkin(Way(0.2f), Vector3.UnitX, arm);
+            for(var k = 1; k <= 200; k++) {
+                var now = HandWay.OnSkin(Way(0.2f + 0.5f * k / 200), Vector3.UnitX, arm);
+                most = MathF.Max(most, Degrees(was, now));
+                was = now;
+            }
+            Check(laidSwing < 3.5f && most < 2 && Degrees(was, Flat(Way(0.7f), Vector3.UnitX)) < 0.1f,
+                $"a hand shape's way 13 degrees off the skin's facing, the facing 3 degrees off any way: laid on the skin it swings {laidSwing:0.0} degrees, about as the facing (its flat part alone: {rawSwing:0.0}); leaning off to 44 degrees, it turns over to its own {most:0.0} degrees a step at most (200 steps)");
+        }
+        // (the fingers as posed: turned toward what they're asked, no faster than TurnMost)
+        {
+            var n = Vector3.UnitX;
+            var from = Vector3.UnitY;
+            var to = Vector3.Transform(from, Quaternion.CreateFromAxisAngle(n, 170 * MathF.PI / 180));
+            var now = from;
+            float most = 0;
+            var frames = 0;
+            while(Degrees(now, to) > 0.5f && frames < 600) {
+                var next = HandWay.TurnToward(now, to, n, 0.25f, HandWay.TurnMost * frame);
+                most = MathF.Max(most, Degrees(now, next));
+                now = next;
+                frames++;
+            }
+            Check(most <= HandWay.TurnMost * frame * 180 / MathF.PI + 0.01f && frames < 600,
+                $"the fingers as posed, asked to turn 170 degrees: {most:0.0} degrees a frame at most, there in {frames * frame:0.00} s");
+        }
+        // (landed 20 cm off in one go - clicked elsewhere, not slid: the new way at once)
+        {
+            var c = new HandWayChoice<(int Area, int Side, bool Gate)>();
+            HandWay.Step(ref c, (1, 0, true), Vector3.Zero, frame);
+            HandWay.Step(ref c, (3, 0, true), new Vector3(0, 0, -0.2f), frame);
+            Check(c.Now.Area == 3 && c.Turned >= 1, $"landed 20 cm off in one go: the new way at once ({c.Now.Area}, turned {c.Turned:0.00})");
+        }
+        // (a half turn: always the same way round, never back across the middle)
+        {
+            var n = Vector3.UnitX;
+            var from = Vector3.UnitY;
+            var to = Vector3.Transform(from, Quaternion.CreateFromAxisAngle(n, 179.5f * MathF.PI / 180));
+            var sign = 0;
+            var was = from;
+            float most = 0;
+            for(var k = 1; k <= 100; k++) {
+                // (the way it turns to wobbling a degree either side of the half turn)
+                var wobble = Quaternion.CreateFromAxisAngle(n, (k % 2 == 0 ? 1 : -1) * MathF.PI / 180);
+                var fingers = HandWay.Blended(from, Vector3.Transform(to, wobble), n, k / 100f, ref sign);
+                most = MathF.Max(most, Degrees(was, fingers));
+                was = fingers;
+            }
+            Check(most < 4, $"turned a half turn round, the way it turns to wobbling across it: {most:0.0} degrees a step at most (under 4)");
+        }
+        // (the way round a rounded part, at right angles to the arm's: kept, never swapped from landing to landing)
+        {
+            var round = Vector3.UnitZ;
+            var kept = Vector3.Zero;
+            var swaps = 0;
+            for(var k = 0; k < 100; k++) {
+                var reach = Vector3.Normalize(new Vector3(0, -1, (k % 2 == 0 ? 0.1f : -0.1f)));
+                var way = HandWay.RoundWay((k % 3 == 0 ? -1 : 1) * round, reach, kept);
+                if(kept != Vector3.Zero && Vector3.Dot(way, kept) < 0) swaps++;
+                kept = way;
+            }
+            var clearly = HandWay.RoundWay(round, Vector3.Normalize(new Vector3(0, -0.5f, -1)), Vector3.UnitZ);
+            Check(swaps == 0 && clearly.Z < 0, $"the way round a rounded part, the arm's way across it: kept ({swaps} swaps), turned only once the other's clearly nearer");
         }
     }
 

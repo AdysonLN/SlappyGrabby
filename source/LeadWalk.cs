@@ -1577,6 +1577,7 @@ public sealed partial class Plugin {
                 h.AnchorSign = h.NearSign = null;
                 h.Preset = null;
                 h.PresetVertex = -2;
+                (h.Way, h.RoundWayWas) = (default, default);
             }
         if(partners.Remove(from, out var set)) partners[to] = set;
         // (your leashes on them too - the copy's on the leash now, or the real one again)

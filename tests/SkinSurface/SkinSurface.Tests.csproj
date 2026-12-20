@@ -10,5 +10,6 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="..\..\source\SkinSurface.cs" Link="SkinSurface.cs"/>
+		<Compile Include="..\..\source\HandWay.cs" Link="HandWay.cs"/>
 	</ItemGroup>
 </Project>
