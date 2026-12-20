@@ -1420,4 +1420,97 @@ public sealed partial class Plugin {
     /// <summary>Dev only: DebugReach as it was (the earlier test scripts).</summary>
     internal bool DebugReach(int side, out string move, out float score, out float shortBy, out float past, out float slideThere, out bool slideTaken) =>
         DebugReach(side, out move, out score, out shortBy, out past, out slideThere, out slideTaken, out _, out _, out _, out _, out _);
+
+    // ---------------------------------------------------------------- seating the hand (D8's second half)
+
+    private const float SeatEase = 12f;     // (a second: how fast the lift follows what the skin asks for - never flickers)
+    private const float SeatMost = 0.04f;   // (m, in the world: lifted no further than this)
+    private const float SeatReach = 0.03f;  // (m, in the world: how far round a sample the skin's looked for - none that near: out of it)
+    private static readonly string[] SeatBones = { "j_hito_a", "j_naka_a", "j_kusu_a", "j_ko_a" };
+    // (each skeleton's hands, left and right: the five samples against the palm's middle, in the hand's own frame - along the
+    // fingers, along the palm's facing, across - from the skeleton's reference pose; null: the bones aren't there)
+    private readonly Dictionary<(nint Skeleton, int Side), Vector3[]?> seatOffsets = new();
+    private bool seatReadout;   // (DebugSeat has been read: the samples' height as posed worked out too - five more lookups a frame)
+
+    /// <summary>The heel of the hand and the four finger bases against the palm's middle (PalmCentre: 0.6 of the way from the
+    /// wrist to the middle finger's base), in the hand's frame as PalmNormal reads it (x the way the fingers point, y the way
+    /// the palm faces, z across), from the skeleton's reference pose - cached per skeleton and side. Null: not readable.</summary>
+    private unsafe Vector3[]? SeatOffsets(Body body, hkaPose* pose, int side) {
+        if(pose == null || pose->Skeleton == null) return null;
+        var key = ((nint)pose->Skeleton, side);
+        if(seatOffsets.TryGetValue(key, out var known)) return known;
+        Vector3[]? offsets = null;
+        var s = SideName[side];
+        var count = pose->Skeleton->ReferencePose.Length;
+        bool RestAt(string name, out Vector3 at) {
+            var index = BoneIndex(body, pose, name);
+            at = index >= 0 && index < count ? RestTransform(pose, index).At : default;
+            return index >= 0 && index < count;
+        }
+        if(RestAt($"j_te_{s}", out var wrist) && RestAt($"j_hito_a_{s}", out var index) && RestAt($"j_naka_a_{s}", out var middle) &&
+           RestAt($"j_kusu_a_{s}", out var ring) && RestAt($"j_ko_a_{s}", out var little)) {
+            var along = middle - wrist;
+            var normal = Vector3.Cross(along, index - little) * (side == 0 ? 1 : -1) * (config.FlipPalm ? -1 : 1);
+            if(along.LengthSquared() > 1e-10f && normal.LengthSquared() > 1e-10f) {
+                along = Vector3.Normalize(along);
+                normal = Vector3.Normalize(normal);
+                var across = Vector3.Cross(normal, along);
+                var centre = Vector3.Lerp(wrist, middle, 0.6f);
+                // (the heel: near the wrist, on the palm's line)
+                var heel = Vector3.Lerp(wrist, middle, 0.15f);
+                offsets = new Vector3[5];
+                var k = 0;
+                foreach(var p in new[] { heel, index, middle, ring, little }) {
+                    var off = p - centre;
+                    offsets[k++] = new Vector3(Vector3.Dot(off, along), Vector3.Dot(off, normal), Vector3.Dot(off, across));
+                }
+            }
+        }
+        seatOffsets[key] = offsets;
+        return offsets;
+    }
+
+    /// <summary>
+    /// Seats a hand resting on the surface on the skin round it (contactAt / contactNormal, filled by SurfaceAnchorNow this
+    /// frame): its palm's skin at the five samples (SeatOffsets, posed round <paramref name="palm"/> - the palm's middle on
+    /// its bones - turned by <paramref name="face"/> and <paramref name="fingers"/>, as big as the hand's drawn
+    /// (<paramref name="grow"/>), <paramref name="palmDepth"/> off the bones toward the skin) lifted along
+    /// <paramref name="way"/> till none is inside it (HandSeat.Lift, SeatMost at most), into hold.SeatLift eased (SeatEase).
+    /// <paramref name="unit"/>: the world's metre in the hand's model space, <paramref name="scale"/> back.
+    /// </summary>
+    private unsafe void SeatHand(HandHold hold, Body body, hkaPose* pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
+        float grow, float palmDepth, float unit, float scale, float dt) {
+        using var timing = Time("hands: seat");
+        var offsets = SeatOffsets(body, pose, side);
+        if(offsets == null || contactAt.Count < 8) return;
+        var n = SafeNormal(face, -way);
+        var f = SafeNormal(fingers - n * Vector3.Dot(fingers, n), Vector3.Cross(n, Vector3.UnitX));
+        var a = Vector3.Cross(n, f);
+        Span<Vector3> samples = stackalloc Vector3[5];
+        for(var k = 0; k < 5; k++) {
+            var o = offsets[k];
+            samples[k] = palm + (f * o.X + n * o.Y + a * o.Z) * grow + n * palmDepth;
+        }
+        var at = CollectionsMarshal.AsSpan(contactAt);
+        var facing = CollectionsMarshal.AsSpan(contactNormal);
+        var want = HandSeat.Lift(at, facing, samples, way, SeatReach * unit, SeatMost * unit);
+        hold.SeatLift += (want - hold.SeatLift) * (1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * SeatEase));
+        if(!seatReadout) return;
+        var depths = hold.SeatDepths ??= new float[5];
+        for(var k = 0; k < 5; k++) depths[k] = HandSeat.HeightAbove(at, facing, samples[k] + way * hold.SeatLift, SeatReach * unit) * scale * 100;
+    }
+
+    /// <summary>Dev only (for the game checks; goes in S9): a hand seated on the surface - its five samples' height out of the
+    /// skin as posed (<paramref name="depths"/>, cm in the world, below 0 inside; the heel of the hand, then the index, middle,
+    /// ring and little fingers' bases; NaN: no skin near; null: not seated, or not read yet - from the first read on worked
+    /// out every frame) and how far it's lifted (<paramref name="lift"/>, cm in the world, eased).</summary>
+    internal bool DebugSeat(int side, out float[]? depths, out float lift) {
+        seatReadout = true;
+        depths = null;
+        lift = 0;
+        if(side is not (0 or 1) || hands[side] is not { } hold || !Root(SelfActor()?.Address ?? 0, out _, out _, out var scale)) return false;
+        depths = hold.SeatDepths is { } d ? (float[])d.Clone() : null;
+        lift = hold.SeatLift * scale.Y * 100;
+        return true;
+    }
 }

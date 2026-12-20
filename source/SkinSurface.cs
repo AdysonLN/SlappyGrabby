@@ -744,6 +744,96 @@ internal sealed class SurfaceMesh {
     }
 }
 
+/// <summary>
+/// Seating a hand on the skin round it (D8's second half): a few points of the palm's skin (the heel of the hand, the four
+/// finger bases) against the skin's points round the hand - their spots and outward facings, the hand's model space - so
+/// a hand bridges a hollow (the small of the back, between the breasts) instead of sinking its heel and fingers into its rim.
+/// No triangles: the skin round the hand is dense enough (some 450 points over 16 cm).
+/// </summary>
+internal static class HandSeat {
+    private const int Nearest = 4;   // (a sample's height: from this many of the skin's points nearest it)
+
+    /// <summary>How far <paramref name="p"/> is out of the skin (below 0: inside it), from the skin's points within
+    /// <paramref name="reach"/> of it - each one's height along its own facing, the nearest counting most. NaN: none that near.</summary>
+    public static float HeightAbove(ReadOnlySpan<Vector3> at, ReadOnlySpan<Vector3> facing, Vector3 p, float reach) {
+        Span<int> best = stackalloc int[Nearest];
+        Span<float> bestD = stackalloc float[Nearest];
+        var found = 0;
+        var most = reach * reach;
+        // (written out by component: a Debug build calls each Vector3 operator, and this runs some 2000 times a hand)
+        var length = Math.Min(at.Length, facing.Length);
+        for(var i = 0; i < length; i++) {
+            var q = at[i];
+            float dx = p.X - q.X, dy = p.Y - q.Y, dz = p.Z - q.Z;
+            var d2 = dx * dx + dy * dy + dz * dz;
+            if(d2 >= most) continue;
+            // (kept nearest first; all kept: it takes the furthest one's place - nearer than that, as `most` says)
+            var k = found < Nearest ? found++ : Nearest - 1;
+            while(k > 0 && bestD[k - 1] > d2) { best[k] = best[k - 1]; bestD[k] = bestD[k - 1]; k--; }
+            best[k] = i;
+            bestD[k] = d2;
+            if(found == Nearest) most = bestD[Nearest - 1];
+        }
+        if(found == 0) return float.NaN;
+        float sum = 0, weights = 0;
+        for(var k = 0; k < found; k++) {
+            var i = best[k];
+            var w = 1 / (MathF.Sqrt(bestD[k]) + reach * 0.1f);
+            sum += w * Vector3.Dot(p - at[i], facing[i]);
+            weights += w;
+        }
+        return sum / weights;
+    }
+
+    /// <summary>How far to lift a hand along <paramref name="way"/> (its palm's outward) so none of <paramref name="samples"/>
+    /// (points of its palm's skin, as posed) is inside the skin: the deepest one's depth, taken again from where that puts
+    /// them (a groove's sides slope - a few rounds), <paramref name="most"/> at most. <paramref name="reach"/>: how far round
+    /// a sample the skin is looked for (one with none that near counts as out of it).</summary>
+    public static float Lift(ReadOnlySpan<Vector3> at, ReadOnlySpan<Vector3> facing, ReadOnlySpan<Vector3> samples, Vector3 way, float reach, float most) {
+        // (first, for each sample, the skin's points that can be near it however far it's lifted - within reach of the way it
+        // goes up: a few dozen of the 450, so the rounds after look through those only. More than room for: all of them)
+        const int Room = 64;
+        var count = Math.Min(samples.Length, 8);
+        Span<Vector3> nearAt = stackalloc Vector3[8 * Room];
+        Span<Vector3> nearFacing = stackalloc Vector3[8 * Room];
+        Span<int> found = stackalloc int[8];
+        found.Clear();
+        var reach2 = reach * reach;
+        var length = Math.Min(at.Length, facing.Length);
+        float wx = way.X, wy = way.Y, wz = way.Z;
+        for(var k = 0; k < count; k++) {
+            var s = samples[k];
+            float sx = s.X, sy = s.Y, sz = s.Z;
+            var n = 0;
+            for(var i = 0; i < length && n <= Room; i++) {
+                var q = at[i];
+                float ox = q.X - sx, oy = q.Y - sy, oz = q.Z - sz;
+                var t = ox * wx + oy * wy + oz * wz;
+                t = t < 0 ? 0 : t > most ? most : t;
+                float dx = ox - wx * t, dy = oy - wy * t, dz = oz - wz * t;
+                if(dx * dx + dy * dy + dz * dz >= reach2) continue;
+                if(n < Room) { nearAt[k * Room + n] = q; nearFacing[k * Room + n] = facing[i]; }
+                n++;
+            }
+            found[k] = n;
+        }
+        float HeightOf(int k, Vector3 p, ReadOnlySpan<Vector3> allAt, ReadOnlySpan<Vector3> allFacing, Span<Vector3> someAt, Span<Vector3> someFacing, Span<int> some) =>
+            some[k] > Room ? HeightAbove(allAt, allFacing, p, reach) : HeightAbove(someAt.Slice(k * Room, some[k]), someFacing.Slice(k * Room, some[k]), p, reach);
+        var lift = 0f;
+        for(var round = 0; round < 4; round++) {
+            var deepest = 0f;
+            for(var k = 0; k < samples.Length; k++) {
+                var p = samples[k] + way * lift;
+                var h = k < count ? HeightOf(k, p, at, facing, nearAt, nearFacing, found) : HeightAbove(at, facing, p, reach);
+                if(float.IsFinite(h) && -h > deepest) deepest = -h;
+            }
+            if(deepest <= 1e-4f || lift >= most) break;
+            lift = MathF.Min(most, lift + deepest);
+        }
+        return lift;
+    }
+}
+
 /// <summary>A capsule round the skin following a bone: its ends in the bone's own rest space, its radius (model units).</summary>
 internal readonly record struct BoneCapsule(int Bone, Vector3 A, Vector3 B, float Radius);
 

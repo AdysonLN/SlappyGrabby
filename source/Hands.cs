@@ -118,6 +118,8 @@ public sealed partial class Plugin {
         public bool SlideTaken;                              // turn judged (world), the arm's nearest (model), how far the later changes
         public Vector3 JudgedWrist = new(float.NaN), JudgedFingers, JudgedFace;   // moved the judged palm (m, world))
         public float JudgedNear, JudgedUndo;
+        public float SeatLift;              // (on the surface: how far the palm's lifted off the skin to sit on it, eased - SkinSurfaceGame.cs SeatHand)
+        public float[]? SeatDepths;         // (dev, for the game checks - DebugSeat: its five samples' height out of the skin as posed, cm; NaN none near)
         public string LandedHow = string.Empty;   // (dev, for the game checks - DebugHandAnchor: how it last landed, the flood before thinning, on a sheet,
         public int SurfFlooded;                   // where its spot is now and which way it faces, where the spot clicked is now - target's model space)
         public bool SurfSheet;
@@ -3197,6 +3199,7 @@ public sealed partial class Plugin {
             // (the turn as meant: whether the arm reaches the spot is judged by it - ElbowSwing.cs; gliding over to a new
             // spot, the turn meant there, not on the way)
             Vector3 meantFace = palmFace, meantFingers = SafeNormal(fingerWay - palmFace * Vector3.Dot(fingerWay, palmFace), fingerWay);
+            var facePosed = palmFace;   // (the posed palm's facing, not eased: what it's seated along - below)
             if(judgePalm != null) (meantFace, meantFingers) = (judgeFace, SafeNormal(judgeFingers - judgeFace * Vector3.Dot(judgeFingers, judgeFace), judgeFingers));
             if(!hold.Slap && !hold.Pat && def.Kind != ZoneKind.Hand && !fingering) {
                 if(hold.SmoothFace == Vector3.Zero || hold.SmoothFingers == Vector3.Zero) { hold.SmoothFace = palmFace; hold.SmoothFingers = fingerWay; }
@@ -3229,10 +3232,21 @@ public sealed partial class Plugin {
                 }
                 return undoes ? Vector3.Transform(palm, handUndo) : palm;
             }
+            // a hand resting on the surface sits on it: lifted along its palm's outward till none of its palm's skin (the heel of
+            // the hand, the four finger bases, turned as it is now) is inside the skin round it - it bridges a hollow (the small of
+            // the back, between the breasts) instead of sinking its heel and fingers into the rims (SkinSurfaceGame.cs SeatHand,
+            // eased). Every palm the arm judges for it is lifted as much, along its own facing: the anchor's, a spot it's asked to
+            // slide to, one it may be moved to - so the judges still see the palm that's posed. Not on the points (as before)
+            var seated = contactOn && hold.SurfMesh != null && !hold.Slap && !hold.Pat && !grip && !looseGrip && !fingering && !met && def.Kind != ZoneKind.Hand;
+            if(!seated) (hold.SeatLift, hold.SeatDepths) = (0, null);
+            else if(!handsCheapNow) SeatHand(hold, body, pose, side, palmTarget, palmFace, fingerWay, SafeNormal(-facePosed, -palmFace), handGrow, palmDepth, unit, rootScale.Y, dt);
+            var seatLift = seated ? hold.SeatLift : 0;
+            Vector3 Seated(Vector3 palm, Vector3 face) => seatLift > 0 ? palm - SafeNormal(face, Vector3.Zero) * seatLift : palm;
+            palmTarget = Seated(palmTarget, facePosed);
             // (the spot the arm judges: the anchor's own, gliding over to it - else where the palm's posed)
             var palmPosed = palmTarget;
             palmTarget = PalmLater(palmTarget, palmFace);
-            var judgedPalm = judgePalm is { } anchorPalm ? PalmLater(anchorPalm, judgeFace) : palmTarget;
+            var judgedPalm = judgePalm is { } anchorPalm ? PalmLater(Seated(anchorPalm, judgeFace), judgeFace) : palmTarget;
             // (a landing's check waits for an aim that's settled: blended in, the hand's Customize+ undo measured on a frame
             // posed so and holding still - on a hold's first frame it's not measured yet, while it blends in it's off by what
             // the blend leaves of Customize+'s turns. Measured: the arm's judging rose 0.5 from the first frame to the next)
@@ -3446,7 +3460,7 @@ public sealed partial class Plugin {
                     // while DebugReach is read: one more reach test a frame)
                     (hold.JudgedScore, hold.JudgedShort, hold.JudgedNear) = (hold.ReachScore, judgedShort, armNear);
                     (hold.JudgedWrist, hold.JudgedFingers, hold.JudgedFace) = (ToWorld(meantWrist), Vector3.Transform(meantFingers, rootTurn), Vector3.Transform(meantFace, rootTurn));
-                    hold.JudgedUndo = Vector3.Distance(judgedPalm, judgePalm ?? palmPosed) * rootScale.Y;
+                    hold.JudgedUndo = Vector3.Distance(judgedPalm, judgePalm is { } seatedFrom ? Seated(seatedFrom, judgeFace) : palmPosed) * rootScale.Y;
                     if(reachReadout && plainOffset && !handsCheapNow)
                         using(Time("hands: reach readout")) hold.JudgedPast = ArmReaching.Past(swingAsk, AimReach(meantWrist, meantFingers, meantFace, armNear, armFar, poleIn).Way);
                     // just landed on the surface, a little too near its own shoulder for the arm (the palm's spot was exact - the
@@ -3466,7 +3480,7 @@ public sealed partial class Plugin {
                             hold.ReachSearchDue = false;
                             ArmReached ReachAt(Vector3 palm, Vector3 face, Vector3 fingers) {
                                 var fingersFlat = SafeNormal(fingers - face * Vector3.Dot(fingers, face), fingers);
-                                return AimReach(WristFor(PalmLater(palm, face), fingersFlat, face), fingersFlat, face, armNear, armFar, poleIn);
+                                return AimReach(WristFor(PalmLater(Seated(palm, face), face), fingersFlat, face), fingersFlat, face, armNear, armFar, poleIn);
                             }
                             if(judging && SurfaceReachPick(hold, def.Kind, rootScale.Y, frameNow, ReachAt, out var movedReach)) {
                                 movedNow = true;
@@ -3493,7 +3507,7 @@ public sealed partial class Plugin {
                     // (a pair's arm some way off, a hand read wrong: not judged - gone to)
                     // (on the surface: its palm with the same later changes as the anchor's; on the points as before it)
                     if(slideJudge) {
-                        var slidePalm = hold.SurfMesh != null ? PalmLater(slideTarget, slideFace) : slideTarget;
+                        var slidePalm = hold.SurfMesh != null ? PalmLater(Seated(slideTarget, slideFace), slideFace) : slideTarget;
                         var there = plainOffset && !handsCheapNow ? AimReach(WristFor(slidePalm, slideFingers, slideFace), slideFingers, slideFace, armNear, armFar, pole).Score : 0;
                         var taken = there < ArmReaching.SlideUnder || there <= hold.ReachScore;
                         (hold.SlideThere, hold.SlideTaken) = (there, taken);

@@ -36,6 +36,7 @@ internal static class Program {
         Floods();
         Landings();
         Capsules();
+        Seating();
         PelvisFit();
         Decimation();
         NoKindBand();
@@ -552,6 +553,62 @@ internal static class Program {
         SurfaceMesh.NearestReached(along, fromShoulder, 0.01f, 0.08f, i => { tested.Add(i); return fromShoulder[i] >= asked + 0.03f; }, out _);
         Check(tested.Count > 1 && tested.All(aimed.Contains) && aimed.Count == aimedTests,
             $"a landing too near: the spots aimed beforehand ({aimed.Count}) are all the judging tests ({tested.Count})");
+    }
+
+    // ---- seating a hand (HandSeat): skin as points with their facings, 1 cm apart over 32 cm, height y = h(x, z)
+
+    private static (Vector3[] At, Vector3[] Facing) Skin(Func<float, float, float> h) {
+        var at = new List<Vector3>();
+        var facing = new List<Vector3>();
+        const float e = 1e-4f;
+        for(var i = -16; i <= 16; i++)
+            for(var j = -16; j <= 16; j++) {
+                float x = i * 0.01f, z = j * 0.01f;
+                at.Add(new Vector3(x, h(x, z), z));
+                var dx = (h(x + e, z) - h(x - e, z)) / (2 * e);
+                var dz = (h(x, z + e) - h(x, z - e)) / (2 * e);
+                facing.Add(Vector3.Normalize(new Vector3(-dx, 1, -dz)));
+            }
+        return (at.ToArray(), facing.ToArray());
+    }
+
+    private static void Seating() {
+        // a flat hand's palm skin, its middle on the skin at the spot: the heel 5 cm back, the four finger bases 3.5 cm on,
+        // 2 cm apart across - the fingers along x
+        Vector3[] Hand(float y) => new[] {
+            new Vector3(-0.05f, y, 0), new Vector3(0.035f, y, -0.03f), new Vector3(0.035f, y, -0.01f), new Vector3(0.035f, y, 0.01f), new Vector3(0.035f, y, 0.03f) };
+        float Seat(Func<float, float, float> h, out float worst) {
+            var (at, facing) = Skin(h);
+            var samples = Hand(h(0, 0));
+            var lift = HandSeat.Lift(at, facing, samples, Vector3.UnitY, 0.03f, 0.04f);
+            worst = samples.Min(s => HandSeat.HeightAbove(at, facing, s + Vector3.UnitY * lift, 0.03f));
+            return lift;
+        }
+        // a groove like the small of the back's: 1.5 cm deep, its sides 2 cm wide each way - across it, the heel and the
+        // finger bases rest on its rims
+        var groove = Seat((x, _) => -0.015f * MathF.Exp(-x * x / (2 * 0.02f * 0.02f)), out var grooveWorst);
+        Check(grooveWorst >= -0.001f && groove > 0.012f && groove <= 0.016f,
+            $"seated across a groove 1.5 cm deep: lifted {groove * 100:0.00} cm, no sample inside ({grooveWorst * 100:0.00} cm out at worst)");
+        // a crease like between the breasts: the sides rising 0.3 a cm each way, rounded off at the bottom
+        var crease = Seat((x, _) => 0.3f * MathF.Sqrt(x * x + 0.005f * 0.005f), out var creaseWorst);
+        Check(creaseWorst >= -0.001f && crease > 0.008f,
+            $"seated across a crease: lifted {crease * 100:0.00} cm, no sample inside ({creaseWorst * 100:0.00} cm out at worst)");
+        // a dome like a belly (15 cm round): the hand on its top sits on it as it is
+        var dome = Seat((x, z) => -(x * x + z * z) / (2 * 0.15f), out var domeWorst);
+        Check(dome < 0.002f && domeWorst >= -0.001f, $"seated on a dome 15 cm round: lifted {dome * 1000:0.0} mm (under 2 mm), {domeWorst * 100:0.00} cm out at worst");
+        // (no skin near: nothing to sit on - not lifted)
+        var none = HandSeat.Lift(ReadOnlySpan<Vector3>.Empty, ReadOnlySpan<Vector3>.Empty, Hand(0), Vector3.UnitY, 0.03f, 0.04f);
+        Check(none == 0, "seated with no skin round it: not lifted");
+        // (its cost a frame: the skin round a hand is at most 450 points - the groove's thinned to that, every frame's lift)
+        var (grooveAt, grooveFacing) = Skin((x, _) => -0.015f * MathF.Exp(-x * x / (2 * 0.02f * 0.02f)));
+        var thinAt = grooveAt.Where((_, i) => i % 2 == 0).Take(450).ToArray();
+        var thinFacing = grooveFacing.Where((_, i) => i % 2 == 0).Take(450).ToArray();
+        var hand = Hand(-0.015f);
+        var clock = Stopwatch.StartNew();
+        const int runs = 2000;
+        for(var r = 0; r < runs; r++) HandSeat.Lift(thinAt, thinFacing, hand, Vector3.UnitY, 0.03f, 0.04f);
+        var each = clock.Elapsed.TotalMilliseconds / runs;
+        Check(each < 0.2, $"seating a hand on 450 skin points across the groove: {each * 1000:0} µs a frame");
     }
 
     private static (Vector3 A, Vector3 B, float R) Posed(BoneCapsule c) {
