@@ -80,7 +80,7 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("Anus##driptest")) p.DripTestStart(1);
             ImGui.SameLine();
-            ImGui.Checkbox("Keep dripping##driptest", ref p.dripLoop);
+            UiToggle("Keep dripping##driptest", ref p.dripLoop);
             if(p.DripTestBusy) { ImGui.SameLine(); if(ImGui.Button("Stop##driptest")) p.DripTestStop(); }
             // (a flood: pushed out of a hole)
             ImGui.BeginDisabled(p.ClimaxOn);
@@ -105,7 +105,7 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("Anus##stringdrip")) p.StringDripStart(1);
             ImGui.SameLine();
-            ImGui.Checkbox("Keep going##stringdrip", ref p.stringLoop);
+            UiToggle("Keep going##stringdrip", ref p.stringLoop);
             if(p.StringDripOn) { ImGui.SameLine(); if(ImGui.Button("Stop##stringdrip")) p.StringDripStop(); }
             // (the new fluids: squirting out of the pussy, milk out of both nipples)
             ImGui.AlignTextToFramePadding();
@@ -113,7 +113,7 @@ public sealed partial class Plugin {
             ImGui.SameLine(110);
             if(ImGui.Button("Go##squirt") && !p.SquirtStart()) Say("[Slappy & Grabby] set up the pussy's hole first (Configure Holes)");
             ImGui.SameLine();
-            ImGui.Checkbox("Keep going##squirt", ref p.squirtLoop);
+            UiToggle("Keep going##squirt", ref p.squirtLoop);
             ImGui.SameLine();
             if(ImGui.Button(p.fluidPicking == 1 ? "Picking...##squirtpick" : "Pick spot##squirtpick")) p.fluidPicking = p.fluidPicking == 1 ? 0 : 1;
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "Defaults to the vaginal opening in Configure Holes.", ("Select origin on body", "LMB"));
@@ -124,7 +124,7 @@ public sealed partial class Plugin {
             ImGui.SameLine(110);
             if(ImGui.Button("Go##milk")) p.MilkStart();
             ImGui.SameLine();
-            ImGui.Checkbox("Keep going##milk", ref p.milkLoop);
+            UiToggle("Keep going##milk", ref p.milkLoop);
             ImGui.SameLine();
             if(ImGui.Button(p.fluidPicking == 2 ? "Picking...##milkpick" : "Pick spot##milkpick")) p.fluidPicking = p.fluidPicking == 2 ? 0 : 2;
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "The same spot applies to both sides. Defaults to the breast tips.", ("Select a nipple", "LMB"));

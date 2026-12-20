@@ -35,7 +35,8 @@ public sealed partial class Plugin {
     // whenever it applies them again (new clothes, mods, undressing), kept as an auto pair through that)
     private readonly Dictionary<nint, (string Ident, DateTime At)> autoSeen = new();
     private const double AutoKeepSeconds = 30;
-    private volatile List<string> autoFoundNow = new();
+    private sealed record AutoReport(List<string> Responded, List<string> Active, DateTime At);
+    private volatile AutoReport autoReport = new(new(),new(),default);
     private DateTime autoQueriedAt;
 
     /// <summary>The game's update (its main loop): the sync plugins asked who they sync around you - they only answer
@@ -65,17 +66,20 @@ public sealed partial class Plugin {
             autoQueriedAt = DateTime.UtcNow;
             var found = new HashSet<nint>();
             var names = new List<string>();
+            var active = new List<string>();
             if(!Client.IsGPosing)
                 foreach(var (name, gate) in SyncPlugins) {
                     try {
                         var addresses = Interface.GetIpcSubscriber<List<nint>>(gate).InvokeFunc();
                         if(addresses == null) continue;
                         if(!names.Contains(name)) names.Add(name);
-                        foreach(var a in addresses) if(a != 0) found.Add(a);
+                        var any = false;
+                        foreach(var a in addresses) if(a != 0) { found.Add(a); any = true; }
+                        if(any && !active.Contains(name)) active.Add(name);
                     } catch(Exception) { }   // (not installed / not ready / an older version without it)
                 }
             autoHandledFound = found;
-            autoFoundNow = names;
+            autoReport = new(names,active,Client.IsGPosing ? default : DateTime.UtcNow);
         } catch(Exception ex) {
             autoHandledFound = new();
             Log.Warning($"[auto] asking the sync plugins failed ({ex.Message})");
@@ -91,7 +95,7 @@ public sealed partial class Plugin {
         var fresh = new HashSet<nint>();
         if(config.AutoPair) {
             foreach(var a in autoHandledFound) fresh.Add(a);
-            autoFound.AddRange(autoFoundNow);
+            autoFound.AddRange(autoReport.Responded);
         } else autoSeen.Clear();
         // their hashes (players only - the same as pairs find each other by)
         var idents = new SortedSet<string>(StringComparer.Ordinal);
@@ -194,6 +198,7 @@ public sealed partial class Plugin {
         autoSeen.Clear();
         autoHandledFound = new();
         autoQueriedAt = default;
+        autoReport = new(new(),new(),default);
         autoSent = string.Empty;
         autoAskedAt = default;
     }

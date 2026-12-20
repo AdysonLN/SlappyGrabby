@@ -211,14 +211,14 @@ public sealed partial class Plugin {
                     if(ImGui.Button(names[m] + "##phmode")) plugin.phoneCam = m;
                 }
             }
-            changed |= ImGui.Checkbox("Show 1:1 frame##phg", ref config.PhoneGuideSquare);
+            changed |= UiToggle("Show 1:1 frame##phg", ref config.PhoneGuideSquare);
             if(ImGui.IsItemHovered()) PluginTip.Text("Debug: the biggest square that fits, centred (with thirds) - what a 1:1 crop keeps.");
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Show 16:9 frame##phg", ref config.PhoneGuideWide);
+            changed |= UiToggle("Show 16:9 frame##phg", ref config.PhoneGuideWide);
             if(ImGui.IsItemHovered()) PluginTip.Text("Debug: the biggest 16:9 frame that fits, centred (with thirds) - what a 16:9 crop keeps.");
             ImGui.SetNextItemWidth(Width);
             changed |= ImGui.SliderFloat("Phone size (every mode)##ph", ref config.PhoneSize, 0.4f, 3f, "x%.2f");
-            changed |= ImGui.Checkbox("Hide the phone hand in Selfie / Back (your screen only)##phh", ref config.PhoneHideHand);
+            changed |= UiToggle("Hide the phone hand in Selfie / Back (your screen only)##phh", ref config.PhoneHideHand);
             if(ImGui.IsItemHovered()) PluginTip.Text("The hand holding the phone is shrunk away on your own screen in Selfie / Back - it's right at the camera. Pairs still see it.");
             ImGui.Spacing();
 
@@ -361,13 +361,13 @@ public sealed partial class Plugin {
                 Slider("Wrist twisted##ph", ref p.WristTwist, dp.WristTwist, -180f, 180f, "%.0f deg", "The hand twisted round its own length (palm turned up / down). The arm stays.");
             }
             if(phoneEditMode != 1 && Section($"{name}: head and eyes###phlook", otherColour, false)) {
-                changed |= ImGui.Checkbox("Head turns to look at the phone##ph", ref p.Look);
+                changed |= UiToggle("Head turns to look at the phone##ph", ref p.Look);
                 Slider("Chest's share##ph", ref p.ChestShare, dp.ChestShare, 0f, 1f, "%.2f", "How much the upper body twists toward the phone.");
                 Slider("Neck's share##ph", ref p.NeckShare, dp.NeckShare, 0f, 1f, "%.2f", "How much of the turn the neck takes (the head does the rest).");
                 Slider("Head turns at most##ph", ref p.LookMost, dp.LookMost, 0f, 180f, "%.0f deg", "How far the head turns at most.");
                 Slider("Where your eyes are: up##ph", ref p.EyesUp, dp.EyesUp, -0.3f, 0.3f, "%.3f m", "Where on your head the eyes are (from the head bone) - what's aimed at the phone / camera.");
                 Slider("Where your eyes are: forward##ph", ref p.EyesForward, dp.EyesForward, -0.3f, 0.3f, "%.3f m", "Where on your head the eyes are (from the head bone) - what's aimed at the phone / camera.");
-                changed |= ImGui.Checkbox("Eyes look at it too##ph", ref p.Eyes);
+                changed |= UiToggle("Eyes look at it too##ph", ref p.Eyes);
                 Slider("Eyes turn at most##ph", ref p.EyesMost, dp.EyesMost, 0f, 45f, "%.0f deg", "How far the eyes turn at most.");
                 ImGui.TextDisabled("In Selfie the eyes look right at the camera (at the phone otherwise).");
             }
@@ -409,7 +409,7 @@ public sealed partial class Plugin {
 
         private bool Grab(Settings config) {
             var changed = false;
-            changed |= ImGui.Checkbox("Pick parts on the body", ref config.MeshPick);
+            changed |= UiToggle("Pick parts on the body", ref config.MeshPick);
             if(ImGui.IsItemHovered()) PluginTip.Text("Grab / slap exactly where the mouse is on the body's real skin (read from the models)\n" +
                 "instead of by circles. Circles still work where the skin isn't known.");
             if(config.MeshPick) {
@@ -419,22 +419,22 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) PluginTip.Text("How close the mouse has to be to a skin dot to grab it (pixels, default 48).");
                 ImGui.Unindent();
             }
-            changed |= ImGui.Checkbox("Show circles", ref config.ShowCircles);
+            changed |= UiToggle("Show circles", ref config.ShowCircles);
             if(ImGui.IsItemHovered()) PluginTip.Text("Off: nothing is drawn, but you can still grab and slap the same spots.");
-            changed |= ImGui.Checkbox("Grab surfaces (test)", ref config.WorldGrabTest);
-            changed |= ImGui.Checkbox("Grab with hands", ref config.UseHands);
+            changed |= UiToggle("Grab surfaces (test)", ref config.WorldGrabTest);
+            changed |= UiToggle("Grab with hands", ref config.UseHands);
             if(ImGui.IsItemHovered()) PluginTip.Text("Holding a part makes your character grab it with a hand (both with the group key).\n" +
                 "Too far for your arm: the normal grab instead.");
             if(config.UseHands) {
-                changed |= ImGui.Checkbox("...too far: walk over to them first", ref config.GrabApproach);
+                changed |= UiToggle("...too far: walk over to them first", ref config.GrabApproach);
                 if(ImGui.IsItemHovered()) PluginTip.Text("Grabbing someone out of your arm's reach (button held): you walk over to them and your hand takes hold.\nAny movement key of yours stops it.");
-                changed |= ImGui.Checkbox("Slap with hands", ref config.HandSlaps);
+                changed |= UiToggle("Slap with hands", ref config.HandSlaps);
             }
             ImGui.Spacing();
             ImGui.TextDisabled("Who");
-            changed |= ImGui.Checkbox("Yourself", ref config.Self);
+            changed |= UiToggle("Yourself", ref config.Self);
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Other characters", ref config.Others);
+            changed |= UiToggle("Other characters", ref config.Others);
             ImGui.Spacing();
             ImGui.TextDisabled("Feel");
             ImGui.SetNextItemWidth(Width);
@@ -449,26 +449,26 @@ public sealed partial class Plugin {
 
         private bool Parts(Settings config) {
             var changed = false;
-            changed |= ImGui.Checkbox("Butt", ref config.Butt);
+            changed |= UiToggle("Butt", ref config.Butt);
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Breasts", ref config.Breasts);
+            changed |= UiToggle("Breasts", ref config.Breasts);
             ImGui.SameLine();
-            if(ImGui.Checkbox("Vanilla Belly", ref config.Belly)) { if(config.Belly) config.RueBelly = false; changed = true; }
+            if(UiToggle("Vanilla Belly", ref config.Belly)) { if(config.Belly) config.RueBelly = false; changed = true; }
             ImGui.SameLine();
-            if(ImGui.Checkbox("Vanilla Thighs", ref config.Thighs)) { if(config.Thighs) config.ThighJiggleBones = false; changed = true; }
-            changed |= ImGui.Checkbox("Penis", ref config.Penis);
+            if(UiToggle("Vanilla Thighs", ref config.Thighs)) { if(config.Thighs) config.ThighJiggleBones = false; changed = true; }
+            changed |= UiToggle("Penis", ref config.Penis);
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Balls", ref config.Balls);
+            changed |= UiToggle("Balls", ref config.Balls);
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Hair", ref config.Hair);
+            changed |= UiToggle("Hair", ref config.Hair);
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Tail", ref config.Tail);
+            changed |= UiToggle("Tail", ref config.Tail);
             if(ImGui.IsItemHovered()) ImGui.SetTooltip("Only on someone whose tail is drawn (not one hidden by a mod).");
-            if(Settings.LooseGrabOn) changed |= ImGui.Checkbox("Ears", ref config.Ears);
-            if(ImGui.Checkbox("Rue belly", ref config.RueBelly)) { if(config.RueBelly) config.Belly = false; changed = true; }
+            if(Settings.LooseGrabOn) changed |= UiToggle("Ears", ref config.Ears);
+            if(UiToggle("Rue belly", ref config.RueBelly)) { if(config.RueBelly) config.Belly = false; changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Text("The belly's own soft bones (iv_fukubu_phys) instead of the lower spine.");
             ImGui.SameLine();
-            if(ImGui.Checkbox("Thigh jiggle bones", ref config.ThighJiggleBones)) { if(config.ThighJiggleBones) config.Thighs = false; changed = true; }
+            if(UiToggle("Thigh jiggle bones", ref config.ThighJiggleBones)) { if(config.ThighJiggleBones) config.Thighs = false; changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Text("The soft bones inside the thighs (iv_daitai_phys) instead of the thigh bone.");
             if(plugin.missingBones.Count > 0)
                 ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "Not in the skeleton (can't move): " + string.Join(", ", plugin.missingBones));
@@ -477,13 +477,13 @@ public sealed partial class Plugin {
 
         private bool Walking(Settings config) {
             var changed = false;
-            changed |= ImGui.Checkbox("Walk hand in hand", ref config.LeadByHand);
+            changed |= UiToggle("Walk hand in hand", ref config.LeadByHand);
             if(ImGui.IsItemHovered()) PluginTip.Text("Holding someone's hand and moving off: on your screen they come along beside you.");
             if(config.LeadByHand) {
                 ImGui.Indent();
-                changed |= ImGui.Checkbox("Keep NPCs with you out of range", ref config.KeepNpcsInView);
-                if(config.KeepNpcsInView) changed |= ImGui.Checkbox("...and through teleports", ref config.NpcsThroughTeleports);
-                changed |= ImGui.Checkbox("Test: players who aren't synced count as pairs (your screen only)", ref config.LeadStrangersTest);
+                changed |= UiToggle("Keep NPCs with you out of range", ref config.KeepNpcsInView);
+                if(config.KeepNpcsInView) changed |= UiToggle("...and through teleports", ref config.NpcsThroughTeleports);
+                changed |= UiToggle("Test: players who aren't synced count as pairs (your screen only)", ref config.LeadStrangersTest);
                 if(ImGui.IsItemHovered()) PluginTip.Text("For testing without sync: you can grab, slap, lead and leash any player -\ntheir real character held and walked by us, like a pair. Only you see it - turn off before a release.");
                 ImGui.Unindent();
             }
@@ -514,11 +514,11 @@ public sealed partial class Plugin {
                 if(ImGui.Button("Lock into my animation##testclone")) plugin.LockTestCloneAnim();
                 if(ImGui.IsItemHovered()) PluginTip.Text("It does what you're doing now, and stays in it");
                 if(plugin.testCloneAnim != 0) { ImGui.SameLine(); if(ImGui.Button("Let it go##testcloneanim")) plugin.FreeTestCloneAnim(); }
-                ImGui.Checkbox("Freeze its animation##testclonefreeze", ref plugin.testCloneFrozen);
+                UiToggle("Freeze its animation##testclonefreeze", ref plugin.testCloneFrozen);
                 if(!plugin.fightDummyOn) { if(ImGui.Button("Fight the copy##testclone")) plugin.FightDummyStart(); }
                 else if(ImGui.Button("Stop the fight##testclone")) plugin.FightCommand("leave");
                 ImGui.SameLine();
-                ImGui.Checkbox("It hits back##testclone", ref plugin.FightDummyHitsBack);
+                UiToggle("It hits back##testclone", ref plugin.FightDummyHitsBack);
                 if(ImGui.IsItemHovered()) PluginTip.Text("The copy swings at you now and then (and blocks) - so being hit, staggered and knocked out can be tried.\nAlso: /slappy fight with the copy targeted.");
             }
             if(plugin.testCloneNote.Length > 0) ImGui.TextDisabled(plugin.testCloneNote);
@@ -530,7 +530,7 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(Width);
             changed |= LeashSpots(config);
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("Leash sounds", ref config.SoundLeash);
+            changed |= UiToggle("Leash sounds", ref config.SoundLeash);
             ImGui.SameLine();
             ImGui.SetNextItemWidth(Width * 0.7f);
             changed |= Percent("Volume##sound", ref config.SoundVolume, 0f, 2f, "On top of the game's own sound effects volume.");
@@ -541,9 +541,9 @@ public sealed partial class Plugin {
             changed |= Percent("Chain thickness", ref config.LeashThickness, 0.3f, 3f, "The chain's links thicker or thinner (the same length).");
             ImGui.TextDisabled($"Leash length now: {1.314f * config.LeashSize:0.00} m");
             ImGui.Spacing();
-            changed |= ImGui.Checkbox("Leashes window", ref config.LeashWindow);
+            changed |= UiToggle("Leashes window", ref config.LeashWindow);
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "Show leash assignments on clipping or with /slappy leashes.", ("Move players", "Drag"));
-            changed |= ImGui.Checkbox("Yanks", ref config.LeashYank);
+            changed |= UiToggle("Yanks", ref config.LeashYank);
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "A yank pulls them toward your hand. While walking, they also step toward you.", ("Yank leashed player", "LMB"));
             if(config.LeashYank) {
                 ImGui.Indent();
@@ -553,7 +553,7 @@ public sealed partial class Plugin {
                 changed |= ImGui.SliderFloat("Pulled a step", ref config.LeashYankStep, 0f, 1f, "%.2f m");
                 ImGui.SetNextItemWidth(Width);
                 changed |= ImGui.SliderFloat("Your arm jerks back", ref config.LeashYankArm, 0f, 60f, "%.0f deg");
-                changed |= ImGui.Checkbox("Stagger animation", ref config.LeashYankAnimOn);
+                changed |= UiToggle("Stagger animation", ref config.LeashYankAnimOn);
                 if(ImGui.IsItemHovered()) PluginTip.Text("They play one of the game's own animations as they're yanked - the hard landing stagger (normal/damage), unless another's picked below.");
                 if(config.LeashYankAnimOn) {
                     ImGui.SameLine();
@@ -581,11 +581,11 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(Width);
             changed |= ImGui.SliderFloat("Clip on within", ref config.LeashReach, 0.6f, 4f, "%.2f m");
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "Maximum distance for attaching a leash, including with the assigned key.", ("Attach leash", "Ctrl / Alt + LMB"));
-            changed |= ImGui.Checkbox("Tall ones bend down to the leash", ref config.LeashBend);
+            changed |= UiToggle("Tall ones bend down to the leash", ref config.LeashBend);
             if(ImGui.IsItemHovered()) PluginTip.Text("Someone taller than the one clipping a leash on them bends down toward the hand reaching for\ntheir throat (more the taller they are) - and straightens up again once it's on.");
             if(config.LeashBend) {
                 ImGui.Indent();
-                changed |= ImGui.Checkbox("Whatever their heights", ref config.LeashBendAlways);
+                changed |= UiToggle("Whatever their heights", ref config.LeashBendAlways);
                 if(ImGui.IsItemHovered()) PluginTip.Text("To try it out: they bend the whole way even if they're not taller.");
                 ImGui.SetNextItemWidth(Width);
                 changed |= ImGui.SliderFloat("Bend at most", ref config.LeashBendMax, 0f, 80f, "%.0f deg");
@@ -652,10 +652,10 @@ public sealed partial class Plugin {
                 Slider("Down##crotch", ref config.LeashCrotchDown, -0.08f, 0.08f);
                 ImGui.TextDisabled("On a minion");
                 Slider("Out of its skin##minion", ref config.LeashMinionOut, -0.02f, 0.05f, "%.3f");
-                changed |= ImGui.Checkbox("Kneel down to clip it on (when it's low)##minion", ref config.LeashKneel);
+                changed |= UiToggle("Kneel down to clip it on (when it's low)##minion", ref config.LeashKneel);
                 if(config.LeashKneel) Slider("...when this far below your hand##minion", ref config.LeashKneelBelow, 0.1f, 1.2f);
                 ImGui.TextDisabled("Crash test");
-                changed |= ImGui.Checkbox("Leash stand-in: a different, plain minion (none of our files)##vanilla", ref config.LeashVanillaTest);
+                changed |= UiToggle("Leash stand-in: a different, plain minion (none of our files)##vanilla", ref config.LeashVanillaTest);
                 if(ImGui.IsItemHovered()) PluginTip.Text("For testing only: a new leash comes out as some other plain minion (no rope, not the Wind-Up Leviathan) -\nif the hot spring crash still happens with this, our leash files aren't the cause.");
                 ImGui.TextDisabled("Retractable");
                 Slider("Cord goes out to##ret", ref config.LeashRetractMax, 0.5f, 8f, "%.1f m");
@@ -694,7 +694,7 @@ public sealed partial class Plugin {
             changed |= ImGui.SliderFloat("Clip forward", ref config.LeashClipForward, -0.05f, 0.2f, "%.3f m");
             ImGui.SetNextItemWidth(Width);
             changed |= ImGui.SliderFloat("Clip down", ref config.LeashClipDown, -0.1f, 0.15f, "%.3f m");
-            changed |= ImGui.Checkbox("Ring slides round the collar", ref config.LeashRingSlides);
+            changed |= UiToggle("Ring slides round the collar", ref config.LeashRingSlides);
             if(ImGui.IsItemHovered()) PluginTip.Text("The clip slides round the neck toward the hand pulling - walked in front of you, it's at the\nback of the neck, so the chain doesn't run back through them. Off: always at the throat.");
             if(config.LeashRingSlides) {
                 ImGui.SetNextItemWidth(Width);
@@ -719,10 +719,10 @@ public sealed partial class Plugin {
             if(ImGui.SliderFloat("Hand distance", ref cm, Plugin.HandCloser * 100, Plugin.HandFurther * 100, "%+.1f cm")) { config.HandDistance = cm / 100; changed = true; }
             ImGui.EndDisabled();
             ImGui.Spacing();
-            if(ImGui.Checkbox("Logging", ref config.DebugLog)) { LoggingOn = config.DebugLog; changed = true; }
+            if(UiToggle("Logging", ref config.DebugLog)) { LoggingOn = config.DebugLog; changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Text("Everything to the log (off: only errors). Anyone can turn it on with /slappy debug.");
             // (always clickable: greyed out with logging off, a ticked box couldn't be unticked)
-            changed |= ImGui.Checkbox("Perf timings", ref config.PerfLog);
+            changed |= UiToggle("Perf timings", ref config.PerfLog);
             if(ImGui.IsItemHovered()) PluginTip.Text("The time each step takes per frame, logged every few seconds (only while Logging is on).");
             ImGui.Spacing();
             if(ImGui.Button("Tuning...")) plugin.tuningWindow.Toggle();
@@ -762,12 +762,12 @@ public sealed partial class Plugin {
                 changed |= ImGui.SliderFloat("Forearms up", ref config.LeashFrontForearm, 0f, 70f, "%.0f deg");
                 if(ImGui.IsItemHovered()) PluginTip.Text("...and the forearms bent on up that much more at the elbow.");
             }
-            changed |= ImGui.Checkbox("Show the spots", ref config.LeashShowSpots);
+            changed |= UiToggle("Show the spots", ref config.LeashShowSpots);
             if(ImGui.IsItemHovered()) PluginTip.Text("The six spots drawn on the ground round you: blue the left hand's, orange the right's,\nbright where someone's on that leash (a white line to where they really are).");
             ImGui.SameLine();
-            changed |= ImGui.Checkbox("Put them there now", ref config.LeashPlaceNow);
+            changed |= UiToggle("Put them there now", ref config.LeashPlaceNow);
             if(ImGui.IsItemHovered()) PluginTip.Text("The leashed walk straight onto their spots and stay on them, standing too, facing your way -\nto see how it looks while you set it up. Off: they're only pulled there as you walk.");
-            changed |= ImGui.Checkbox("Sized to the leashed one", ref config.LeashScaleByBody);
+            changed |= UiToggle("Sized to the leashed one", ref config.LeashScaleByBody);
             if(ImGui.IsItemHovered()) PluginTip.Text("The leash bigger / smaller with the one on it (race and height - their neck's height standing),\nand their spots that much nearer / further too.");
             if(config.LeashScaleByBody) {
                 ImGui.SetNextItemWidth(Width);

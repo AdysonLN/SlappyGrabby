@@ -342,10 +342,10 @@ public sealed partial class Plugin {
         public override void OnClose() { plugin.SequenceStop(); if(plugin.TimelinePausedNow) plugin.TimelinePause(false); }
 
         public override unsafe void Draw() {
-            ImGui.Checkbox("Target's", ref plugin.timelineTarget);
+            UiToggle("Target's", ref plugin.timelineTarget);
             if(ImGui.IsItemHovered()) PluginTip.Text("Your target's animation instead of yours.");
             ImGui.SameLine();
-            ImGui.Checkbox("Hold the partner too", ref plugin.timelineWithPartner);
+            UiToggle("Hold the partner too", ref plugin.timelineWithPartner);
             DrawPartner();
             ImGui.Separator();
             var who = plugin.TimelineWho();
