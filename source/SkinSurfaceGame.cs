@@ -1425,6 +1425,7 @@ public sealed partial class Plugin {
 
     private const float SeatEase = 12f;     // (a second: how fast the lift follows what the skin asks for - never flickers)
     private const float SeatMost = 0.04f;   // (m, in the world: lifted no further than this)
+    private const float SeatTiltMost = 15f;  // (degrees: tilted onto the skin no further than this - the lift takes the rest)
     private const float SeatReach = 0.03f;  // (m, in the world: how far round a sample the skin's looked for - none that near: out of it)
     private static readonly string[] SeatBones = { "j_hito_a", "j_naka_a", "j_kusu_a", "j_ko_a" };
     // (each skeleton's hands, left and right: the five samples against the palm's middle, in the hand's own frame - along the
@@ -1474,8 +1475,10 @@ public sealed partial class Plugin {
     /// Seats a hand resting on the surface on the skin round it (contactAt / contactNormal, filled by SurfaceAnchorNow this
     /// frame): its palm's skin at the five samples (SeatOffsets, posed round <paramref name="palm"/> - the palm's middle on
     /// its bones - turned by <paramref name="face"/> and <paramref name="fingers"/>, as big as the hand's drawn
-    /// (<paramref name="grow"/>), <paramref name="palmDepth"/> off the bones toward the skin) lifted along
-    /// <paramref name="way"/> till none is inside it (HandSeat.Lift, SeatMost at most), into hold.SeatLift eased (SeatEase).
+    /// (<paramref name="grow"/>), <paramref name="palmDepth"/> off the bones toward the skin) tilted onto the skin, then
+    /// lifted along <paramref name="way"/> (its outward, not tilted) till none is inside it (HandSeat.Seat: SeatTiltMost,
+    /// SeatMost at most), into hold.SeatSlope and hold.SeatLift, eased (SeatEase). Worked out from the palm as posed before
+    /// it's seated: no feedback.
     /// <paramref name="unit"/>: the world's metre in the hand's model space, <paramref name="scale"/> back.
     /// </summary>
     private unsafe void SeatHand(HandHold hold, Body body, hkaPose* pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
@@ -1483,34 +1486,39 @@ public sealed partial class Plugin {
         using var timing = Time("hands: seat");
         var offsets = SeatOffsets(body, pose, side);
         if(offsets == null || contactAt.Count < 8) return;
-        var n = SafeNormal(face, -way);
-        var f = SafeNormal(fingers - n * Vector3.Dot(fingers, n), Vector3.Cross(n, Vector3.UnitX));
-        var a = Vector3.Cross(n, f);
-        Span<Vector3> samples = stackalloc Vector3[5];
-        for(var k = 0; k < 5; k++) {
-            var o = offsets[k];
-            samples[k] = palm + (f * o.X + n * o.Y + a * o.Z) * grow + n * palmDepth;
-        }
         var at = CollectionsMarshal.AsSpan(contactAt);
         var facing = CollectionsMarshal.AsSpan(contactNormal);
-        var want = HandSeat.Lift(at, facing, samples, way, SeatReach * unit, SeatMost * unit);
-        hold.SeatLift += (want - hold.SeatLift) * (1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * SeatEase));
+        var want = HandSeat.Seat(at, facing, palm, face, fingers, offsets, grow, palmDepth, way, SeatReach * unit, SeatTiltMost * MathF.PI / 180, SeatMost * unit, out var slope);
+        var step = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * SeatEase);
+        hold.SeatLift += (want - hold.SeatLift) * step;
+        hold.SeatSlope += (slope - hold.SeatSlope) * step;
         if(!seatReadout) return;
+        // (for the readout: the samples as posed - tilted and lifted as far as they are now)
+        HandSeat.Turned(face, fingers, hold.SeatSlope, out var faceNow, out var fingersNow);
+        HandSeat.Frame(faceNow, fingersNow, out var along, out var faceTurned, out var across);
         var depths = hold.SeatDepths ??= new float[5];
-        for(var k = 0; k < 5; k++) depths[k] = HandSeat.HeightAbove(at, facing, samples[k] + way * hold.SeatLift, SeatReach * unit) * scale * 100;
+        for(var k = 0; k < 5; k++)
+            depths[k] = HandSeat.HeightAbove(at, facing, HandSeat.Place(palm, along, faceTurned, across, offsets[k], grow, palmDepth) + way * hold.SeatLift, SeatReach * unit) * scale * 100;
     }
 
     /// <summary>Dev only (for the game checks; goes in S9): a hand seated on the surface - its five samples' height out of the
     /// skin as posed (<paramref name="depths"/>, cm in the world, below 0 inside; the heel of the hand, then the index, middle,
     /// ring and little fingers' bases; NaN: no skin near; null: not seated, or not read yet - from the first read on worked
     /// out every frame) and how far it's lifted (<paramref name="lift"/>, cm in the world, eased).</summary>
-    internal bool DebugSeat(int side, out float[]? depths, out float lift) {
+    internal bool DebugSeat(int side, out float[]? depths, out float lift) => DebugSeat(side, out depths, out lift, out _, out _);
+
+    /// <summary>DebugSeat, and how far the hand's tilted onto the skin (eased): <paramref name="pitch"/> (degrees, + the
+    /// fingers' end toward the skin) and <paramref name="roll"/> (degrees, + the side the palm's facing x the fingers' way
+    /// points to toward the skin; HandSeat.Frame's axes).</summary>
+    internal bool DebugSeat(int side, out float[]? depths, out float lift, out float pitch, out float roll) {
         seatReadout = true;
         depths = null;
-        lift = 0;
+        lift = pitch = roll = 0;
         if(side is not (0 or 1) || hands[side] is not { } hold || !Root(SelfActor()?.Address ?? 0, out _, out _, out var scale)) return false;
         depths = hold.SeatDepths is { } d ? (float[])d.Clone() : null;
         lift = hold.SeatLift * scale.Y * 100;
+        pitch = MathF.Asin(Math.Clamp(hold.SeatSlope.X, -1, 1)) * 180 / MathF.PI;
+        roll = MathF.Asin(Math.Clamp(hold.SeatSlope.Y, -1, 1)) * 180 / MathF.PI;
         return true;
     }
 }

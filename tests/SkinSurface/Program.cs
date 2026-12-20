@@ -609,6 +609,103 @@ internal static class Program {
         for(var r = 0; r < runs; r++) HandSeat.Lift(thinAt, thinFacing, hand, Vector3.UnitY, 0.03f, 0.04f);
         var each = clock.Elapsed.TotalMilliseconds / runs;
         Check(each < 0.2, $"seating a hand on 450 skin points across the groove: {each * 1000:0} µs a frame");
+        Tilting();
+    }
+
+    // ---- tilting a hand onto the skin first, then lifting it (HandSeat.Seat, D19)
+
+    private static void Tilting() {
+        // the same hand as Seating's, as the plugin gives it: its samples against the palm's middle (along the fingers, along
+        // the facing, across), the palm facing down (-y) onto the skin, the fingers along x - across is then z
+        var offsets = new[] { new Vector3(-0.05f, 0, 0), new Vector3(0.035f, 0, -0.03f), new Vector3(0.035f, 0, -0.01f), new Vector3(0.035f, 0, 0.01f), new Vector3(0.035f, 0, 0.03f) };
+        var down = -Vector3.UnitY;
+        const float tiltMost = 15 * MathF.PI / 180;
+        Vector3[] Placed(Vector3 palm, Vector2 slope, float lift) {
+            HandSeat.Turned(down, Vector3.UnitX, slope, out var face, out var fingers);
+            HandSeat.Frame(face, fingers, out var along, out var f, out var across);
+            return offsets.Select(o => HandSeat.Place(palm, along, f, across, o, 1, 0) + Vector3.UnitY * lift).ToArray();
+        }
+        float Seat((Vector3[] At, Vector3[] Facing) skin, Vector3 palm, out Vector2 slope, out float lowest, out float highest) {
+            var lift = HandSeat.Seat(skin.At, skin.Facing, palm, down, Vector3.UnitX, offsets, 1, 0, Vector3.UnitY, 0.03f, tiltMost, 0.04f, out slope);
+            var heights = Placed(palm, slope, lift).Select(s => HandSeat.HeightAbove(skin.At, skin.Facing, s, 0.03f)).ToArray();
+            (lowest, highest) = (heights.Min(), heights.Max());
+            return lift;
+        }
+        float Degrees(Vector2 slope) => MathF.Asin(MathF.Min(1, slope.Length())) * 180 / MathF.PI;
+        // (a) a flat patch 12 degrees off the palm's facing - rolled (sloping across the hand), then pitched (along it): the
+        // hand turned onto it, its facing the skin's, the sample that was inside come up
+        var tan12 = MathF.Tan(12 * MathF.PI / 180);
+        foreach(var (name, h, skinUp) in new (string, Func<float, float, float>, Vector3)[] {
+                    ("rolled", (_, z) => tan12 * z, Vector3.Normalize(new Vector3(0, 1, -tan12))),
+                    ("pitched", (x, _) => tan12 * x, Vector3.Normalize(new Vector3(-tan12, 1, 0))) }) {
+            var skin = Skin(h);
+            var lift = Seat(skin, Vector3.Zero, out var slope, out var lowest, out var highest);
+            HandSeat.Turned(down, Vector3.UnitX, slope, out var face, out _);
+            var faceOff = MathF.Acos(Math.Clamp(Vector3.Dot(-face, skinUp), -1, 1)) * 180 / MathF.PI;
+            Check(MathF.Abs(Degrees(slope) - 12) < 1 && faceOff < 1 && lift < 0.001f && lowest >= -0.001f && highest <= 0.001f,
+                $"tilted onto a flat patch {name} 12 degrees: turned {Degrees(slope):0.0} degrees ({faceOff:0.00} off the skin's facing), lifted {lift * 1000:0.0} mm, the samples {lowest * 1000:0.0} to {highest * 1000:0.0} mm off it");
+            // (the sample deepest in before - the far finger base rolled, the finger bases pitched - is higher after)
+            var before = Placed(Vector3.Zero, Vector2.Zero, 0);
+            var after = Placed(Vector3.Zero, slope, lift);
+            var deepest = Enumerable.Range(0, 5).MinBy(k => HandSeat.HeightAbove(skin.At, skin.Facing, before[k], 0.03f));
+            Check(after[deepest].Y > before[deepest].Y + 0.003f && HandSeat.HeightAbove(skin.At, skin.Facing, before[deepest], 0.03f) < -0.003f,
+                $"tilted onto a flat patch {name}: the sample inside ({HandSeat.HeightAbove(skin.At, skin.Facing, before[deepest], 0.03f) * 1000:0.0} mm) came up {(after[deepest].Y - before[deepest].Y) * 1000:0.0} mm");
+        }
+        // (b) the groove and the crease from before, the hand centred on them (the heel and the finger bases as far from their
+        // middle - 0.75 cm behind the palm's): hardly turned, lifted as the lift alone did
+        const float middle = -0.0075f;
+        foreach(var (name, h) in new (string, Func<float, float, float>)[] {
+                    ("a groove 1.5 cm deep", (x, _) => -0.015f * MathF.Exp(-(x - middle) * (x - middle) / (2 * 0.02f * 0.02f))),
+                    ("a crease", (x, _) => 0.3f * MathF.Sqrt((x - middle) * (x - middle) + 0.005f * 0.005f)) }) {
+            var skin = Skin(h);
+            var palm = new Vector3(0, h(0, 0), 0);
+            var lift = Seat(skin, palm, out var slope, out var lowest, out _);
+            var alone = HandSeat.Lift(skin.At, skin.Facing, Placed(palm, Vector2.Zero, 0), Vector3.UnitY, 0.03f, 0.04f);
+            Check(Degrees(slope) < 2 && MathF.Abs(lift - alone) < 0.001f && lowest >= -0.001f,
+                $"seated across {name}, centred: turned {Degrees(slope):0.00} degrees (under 2), lifted {lift * 100:0.00} cm (the lift alone {alone * 100:0.00}), {lowest * 1000:0.0} mm out at worst");
+        }
+        // (c) a groove 1.5 cm deep and 8 cm wide (its sides 4 cm each way), running along the fingers, the hand on its side -
+        // the heel on its slope's steepest: tilted onto that slope, lying along it
+        {
+            Func<float, float, float> h = (_, z) => -0.015f * MathF.Exp(-(z - 0.04f) * (z - 0.04f) / (2 * 0.04f * 0.04f));
+            var skin = Skin(h);
+            var palm = new Vector3(0, h(0, 0), 0);
+            var lift = Seat(skin, palm, out var slope, out var lowest, out var highest);
+            var flatLift = HandSeat.Lift(skin.At, skin.Facing, Placed(palm, Vector2.Zero, 0), Vector3.UnitY, 0.03f, 0.04f);
+            var flatHighest = Placed(palm, Vector2.Zero, flatLift).Max(s => HandSeat.HeightAbove(skin.At, skin.Facing, s, 0.03f));
+            Check(lowest >= -0.001f && highest <= 0.003f,
+                $"seated on a groove's side: turned {Degrees(slope):0.0} degrees, lifted {lift * 1000:0.0} mm, the samples {lowest * 1000:0.0} to {highest * 1000:0.0} mm off the skin (lifted alone: {flatLift * 1000:0.0} mm, up to {flatHighest * 1000:0.0} mm off)");
+        }
+        // (d) the dome (a belly, 15 cm round), the hand's middle on its top: hardly turned, not lifted
+        {
+            var skin = Skin((x, z) => -(x * x + z * z) / (2 * 0.15f));
+            var lift = Seat(skin, Vector3.Zero, out var slope, out var lowest, out _);
+            Check(Degrees(slope) < 2 && lift < 0.002f && lowest >= -0.001f,
+                $"seated on a dome 15 cm round: turned {Degrees(slope):0.00} degrees, lifted {lift * 1000:0.0} mm (under 2), {lowest * 1000:0.0} mm out at worst");
+        }
+        // (e) a flat patch 25 degrees off - steeper than the cap: turned as far as the cap, the lift takes the rest
+        {
+            var tan25 = MathF.Tan(25 * MathF.PI / 180);
+            var skin = Skin((_, z) => tan25 * z);
+            var lift = Seat(skin, Vector3.Zero, out var slope, out var lowest, out _);
+            Check(MathF.Abs(Degrees(slope) - 15) < 0.1f && lift > 0.004f && lowest >= -0.001f,
+                $"seated on a patch 25 degrees off: turned {Degrees(slope):0.0} degrees (the cap, 15), lifted {lift * 1000:0.0} mm, {lowest * 1000:0.0} mm out at worst");
+        }
+        // (no skin near: nothing to sit on - neither turned nor lifted)
+        var none = HandSeat.Seat(ReadOnlySpan<Vector3>.Empty, ReadOnlySpan<Vector3>.Empty, Vector3.Zero, down, Vector3.UnitX, offsets, 1, 0, Vector3.UnitY, 0.03f, tiltMost, 0.04f, out var noSlope);
+        Check(none == 0 && noSlope == Vector2.Zero, "seated with no skin round it: neither turned nor lifted");
+        // (f) its cost a frame: the groove's skin thinned to 450 points, as Seating's
+        {
+            var (grooveAt, grooveFacing) = Skin((x, _) => -0.015f * MathF.Exp(-x * x / (2 * 0.02f * 0.02f)));
+            var thinAt = grooveAt.Where((_, i) => i % 2 == 0).Take(450).ToArray();
+            var thinFacing = grooveFacing.Where((_, i) => i % 2 == 0).Take(450).ToArray();
+            var palm = new Vector3(0, -0.015f, 0);
+            var clock = Stopwatch.StartNew();
+            const int runs = 2000;
+            for(var r = 0; r < runs; r++) HandSeat.Seat(thinAt, thinFacing, palm, down, Vector3.UnitX, offsets, 1, 0, Vector3.UnitY, 0.03f, tiltMost, 0.04f, out _);
+            var each = clock.Elapsed.TotalMilliseconds / runs;
+            Check(each < 0.2, $"tilting and seating a hand on 450 skin points across the groove: {each * 1000:0} µs a frame");
+        }
     }
 
     private static (Vector3 A, Vector3 B, float R) Posed(BoneCapsule c) {
