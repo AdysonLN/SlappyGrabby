@@ -663,8 +663,8 @@ public sealed partial class Plugin {
             var tapPick = DpsHand(which) && plugin.HandIsMine(partPickBottom);
             var tapping = tapPick && plugin.HandMotionOf(which) == 2;
             if(ImGui.Selectable($"{front}##partfront", going == false && !tapping)) {
-                // (switched over while going: taken again the other way - HandDps sees it)
-                if(tapPick && tapping) plugin.SetHandMotion(which, 0);
+                // (picked: stroked - whatever the shaft's read as, flaccid or caged; switched over while going: HandDps sees it)
+                if(tapPick) plugin.SetHandMotion(which, 1);
                 if(going != false) plugin.DpsCommand(which, partPickBottom, false);
                 ImGui.CloseCurrentPopup();
             }

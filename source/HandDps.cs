@@ -633,11 +633,12 @@ public sealed partial class Plugin {
 
     /// <summary>(The DPS tiles' part picker) your hand's way on a penis: 0 by itself, 1 stroked, 2 tapped.</summary>
     internal int HandMotionOf(int which) => HandStrokeOf(which == DpsLeftHand ? 0 : 1).Motion;
-    /// <summary>(The part picker) the hand's yours: giving, or on yourself.</summary>
+    /// <summary>(The part picker) the hand's yours: on their shaft (the bottom row - theirs into your hand), or on yourself.
+    /// (The top row with someone targeted is their hand on yours: theirs to pick.)</summary>
     internal bool HandIsMine(bool bottom) {
         var me = Objects.LocalPlayer?.Address ?? 0;
         var target = Targets.Target?.Address ?? 0;
-        return !bottom || target == 0 || target == me;
+        return bottom || target == 0 || target == me;
     }
     internal void SetHandMotion(int which, int motion) {
         var set = HandStrokeOf(which == DpsLeftHand ? 0 : 1);
