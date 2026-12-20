@@ -68,16 +68,16 @@ public sealed partial class Plugin {
         public bool HasRoll;
         public float ArmSwing;              // natural arms (the penis grip): the elbow swung round the shoulder-to-wrist line from Pole (degrees; searched near last frame's)
         public bool HasArmSwing;
-        public Vector3 SwingWay, SwingGoalWay;     // plain holds: the elbow's way and where it's swinging to, in the chest's frame (ElbowSwingFor)
+        public ArmSwing Swing;                     // plain holds: the elbow's way and where it's swinging to, in the chest's frame (ElbowSwingFor)
         public float ElbowSwing;                   // (...and how far that's swung off the way it'd have, radians - for the log)
         public float ElbowSwingCost;               // (...and how bad that swing still is: wrist past its easy bend, arm in a torso - for the log)
         public Vector3 ElbowSwingParts;            // (that cost's wrist, torso and shoulder parts - for the log)
-        public bool HasElbowSwing;
-        public float ShoulderGuess, ShoulderBias;  // (...the shoulder past its range as estimated for the swing, and how far the posed one's been off it, degrees)
-        public int SwingFrame;                     // (...the frame that estimate's from)
-        public float SwingJumpWait;                // (...seconds till the elbow may jump to another way again)
-        public Quaternion HandInChest;             // (plain holds: the hand's turn as posed last frame, in the chest's frame)
-        public bool HasHandInChest;
+        public float ShoulderGuess;                // (...the shoulder past its range as worked out for the swing, degrees)
+        public int SwingFrame;                     // (...the frame that and the reach below are from)
+        public float ReachScore;                   // plain holds: how far past what an arm does the spot is (ArmReaching.Reach; 1: the limit)
+        public bool ReachOut;                      // (...out of reach: the arm's kept calm - no re-aiming, the elbow where it is - while the hand lets go)
+        public float ReachBackFor;                 // (...let go of for that: seconds the spot's been well back in reach)
+        public string ReachWhy = string.Empty;     // (...and what it was out of reach by, for the log)
         public float? ArmGoal;              // (...crossing over to another side the wrist can do: the swing it's going to,
         public int ArmWay;                  // and which way round: +1 / -1)
         public float NaturalTwist;          // (...the hand's twist the wrist was last asked for, degrees: the next kept within half a turn of it)
@@ -1278,7 +1278,7 @@ public sealed partial class Plugin {
 
     // the palm must face where it goes: the roll is shared out along the forearm (not stopped short), only a near
     // half turn is held back (so it never flips over); the wrist bends up to 90 degrees
-    private const float MaxForearmRoll = 175f * MathF.PI / 180, MaxWristBend = 90f * MathF.PI / 180;
+    private const float MaxForearmRoll = ArmReaching.RollMost, MaxWristBend = ArmReaching.BendMost;   // (175 and 90 degrees: ArmReach.cs judges a reach by the same)
     private const float MaxHoldingRoll = 95f * MathF.PI / 180;
 
     /// <summary>Turns the hand by <paramref name="turn"/> the way an arm does: its roll round the forearm shared out -
@@ -3170,24 +3170,23 @@ public sealed partial class Plugin {
             // any other hold: the same - the hand's turn as it'll end up, and where the palm sits on it, so the first round
             // already aims the wrist where the palm lands on the spot (aimed at the spot itself, the elbow's way was chosen
             // for a wrist a hand's length off)
-            // (the turn as it was posed last frame where there is one: the wrist's limits held it back from the whole turn, and
-            // aimed for the whole turn the first round's arm was off from the last's - the shoulder's range misjudged by 3-5 deg)
+            // (the turn wanted, never the one posed last frame: fed back, a hand that couldn't turn onto its spot moved the
+            // next frame's aim, and that the hand's turn again - near its own shoulder the aim went round 17 deg a frame)
             if(hold.TargetFrame < renderFrame - 1) {
-                hold.HasElbowSwing = hold.HasHandInChest = false;
-                hold.ShoulderBias = 0;
+                hold.Swing = default;
+                hold.ReachOut = false;
+                hold.ReachBackFor = 0;
             }
             // (only the holds whose elbow is swung below - a grip, holding hands: as before)
             var plainOffset = false;
             if(natural == null && !fingering && !grip && def.Kind != ZoneKind.Hand) {
                 ResetToReference(body, pose, hand, touched);
                 if(PalmNormal(body, pose, side, out var plainNormal, out var plainFingers, out _) && Read(pose, hand, out var plainWrist, out var plainHand)) {
-                    handGoal = hold.HasHandInChest ? Quaternion.Normalize(chestTurn * hold.HandInChest)
-                        : Quaternion.Normalize(TurnFrame(plainFingers, plainNormal, fingerWay, palmFace) * plainHand);
+                    handGoal = Quaternion.Normalize(TurnFrame(plainFingers, plainNormal, fingerWay, palmFace) * plainHand);
                     palmOnHand = Vector3.Transform(PalmCentre(body, pose, side, plainWrist) - plainWrist, Quaternion.Inverse(plainHand));
                     plainOffset = true;
                 }
             }
-            if(!plainOffset) hold.HasHandInChest = false;
             // (not posed so this frame - the setting off, not a grip, no arm to pose - or not posed last frame (a pair too far
             // off to pose, a hold parked for GPose): started fresh)
             if(natural == null || hold.TargetFrame < renderFrame - 1) {
@@ -3206,7 +3205,10 @@ public sealed partial class Plugin {
                 Read(pose, hand, out var wrist, out _);
                 // (fingering: the middle knuckle is what's put on the spot - the hand turned as far as the wrist goes, the
                 // fingers then still start on the way in)
-                var palmNow = round > 0 ? (fingering && Read(pose, BoneIndex(body, pose, $"j_naka_a_{s}"), out var knuckleNow, out _) ? knuckleNow : PalmCentre(body, pose, side, wrist))
+                // (a spot out of the arm's reach - ElbowSwing.cs: aimed once, by the hand's turn as wanted. Its palm can't get
+                // there; aimed again by where it got to, the arm chased it from frame to frame while the hand let go)
+                var calm = plainOffset && hold.ReachOut && hold.SwingFrame == renderFrame;
+                var palmNow = round > 0 && !calm ? (fingering && Read(pose, BoneIndex(body, pose, $"j_naka_a_{s}"), out var knuckleNow, out _) ? knuckleNow : PalmCentre(body, pose, side, wrist))
                     : natural != null || plainOffset ? wrist + Vector3.Transform(palmOnHand, handGoal) : wrist;
                 var wristTarget = palmTarget - (palmNow - wrist);
                 float upperLength = Vector3.Distance(shoulder, elbow), foreLength = Vector3.Distance(elbow, wrist);
@@ -3272,13 +3274,13 @@ public sealed partial class Plugin {
                 // your chest, not into it. Kept from frame to frame, never hopping (ElbowSwing.cs)
                 var swingKept = round == 0 && natural == null && !grip && !fingering && def.Kind != ZoneKind.Hand;
                 if(swingKept) {
-                    pole = ElbowSwingFor(hold, actor, body, pose, side, upper, fore, shoulder, dir, d, upperLength, foreLength, wristTarget, fingerWay, palmFace, pole,
+                    pole = ElbowSwingFor(hold, actor, body, pose, side, upper, fore, shoulder, dir, d, distance, armNear, upperLength, foreLength, fingerWay, palmFace, pole,
                         lastPole, chestTurn, torsoOn && config.AvoidBody, rootAt, rootTurn, rootScale, dt);
                     if(probePoles != null) probePoles[5] = pole;
                 } else if(round == 0) {
                     // (not swung here this frame - a grip, fingering: started afresh when it is again, from where its elbow is then)
-                    hold.HasElbowSwing = false;
-                    hold.ShoulderBias = 0;
+                    hold.Swing = default;
+                    hold.ReachOut = false;
                 }
                 // eased between frames, so the elbow never flips over (the swing above is already: eased again, the elbow lagged
                 // where it was put, and the shoulder's range came out off from its estimate)
@@ -3428,10 +3430,16 @@ public sealed partial class Plugin {
                     var kissing = kissWeight.TryGetValue(actor, out var kissW) && kissW > 0.01f;
                     // (how far past what a shoulder does this reach takes it - let go of past it, taken again only well
                     // inside it: no flickering at the edge. Not holding hands - that's its own - nor leaning into a kiss)
-                    var shoulderOver = def.Kind == ZoneKind.Hand || kissing ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom);
-                    var shoulderBack = def.Kind == ZoneKind.Hand || kissing ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom - 10f);
-                    // (a plain hold's elbow swing: how far its estimate of the shoulder's range is off, learnt - ElbowSwing.cs)
-                    if(!hold.Away) ShoulderSeen(hold, JointOver(body, pose, "j_ude_a_" + s, 0));
+                    // (a plain hold - its elbow swung, ElbowSwing.cs: by whether the arm can get to the spot at all, worked out
+                    // there before posing, from the spot and the body alone - the shoulder, the wrist, the arm through a body,
+                    // nearer than it folds. By the shoulder as posed, a hand on your own back let go and took hold again
+                    // every two or three seconds: held, its elbow was somewhere else than let go. Not a slap or a tap)
+                    var swung = hold.SwingFrame == renderFrame && !hold.Slap && !hold.Pat;
+                    var noShoulderCheck = def.Kind == ZoneKind.Hand || kissing || swung;
+                    var shoulderOver = noShoulderCheck ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom);
+                    var shoulderBack = noShoulderCheck ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom - 10f);
+                    var reachOff = swung && !kissing && hold.ReachOut;
+                    hold.ReachBackFor = swung && hold.Away && hold.ReachScore < ArmReaching.BackUnder ? hold.ReachBackFor + Math.Clamp(dt, 0, 0.1f) : 0;
                     if(hold.Actor != actor && def.Kind != ZoneKind.Hand) {
                         // (from your chest, against the way your chest faces as animated - not the model's +Z: sat on a
                         // chair the body's turned round from that, and everyone in front of you read as behind)
@@ -3484,19 +3492,25 @@ public sealed partial class Plugin {
                         var shoulderOff = shoulderOver > 0f && !noShoulder;
                         var tooFar = distance > reach * (1 + letGo) && !kissing;
                         var riding = local && hold.Actor != actor && SelfRiding();
-                        var off = tooFar || turnedAway > config.FaceAwayAngle || shoulderOff || riding;
+                        var off = tooFar || turnedAway > config.FaceAwayAngle || shoulderOff || reachOff || riding;
                         // (on the way down to it - the legs are still taking the body there: not let go of meanwhile)
                         if(crouched != null && crouched.KissedFrame == renderFrame && crouched.To.Ok && crouched.To.Miss < 0.05f && turnedAway <= config.FaceAwayAngle) off = false;
                         hold.FarFor = off ? hold.FarFor + Math.Clamp(dt, 0, 0.1f) : 0;
-                        if(hold.FarFor > 0.3f) {
+                        // (a spot the arm can't get to, and the hand hardly on its way yet - or well out of reach: at once, the
+                        // arm never goes for it)
+                        if(hold.FarFor > 0.3f || (off && reachOff && (hold.Weight < 0.5f || hold.ReachScore > ArmReaching.FarOut))) {
                             hold.Away = true;
-                            hold.AwayWhy = FormattableString.Invariant($"{(tooFar ? $"too far ({distance:0.00} of {reach * (1 + letGo):0.00}) " : "")}{(turnedAway > config.FaceAwayAngle ? $"turned away {turnedAway:0}° " : "")}{(shoulderOff ? $"shoulder {shoulderOver:0}° past " : "")}{(riding ? "riding " : "")}").TrimEnd();
+                            hold.ReachBackFor = 0;
+                            hold.AwayWhy = FormattableString.Invariant($"{(tooFar ? $"too far ({distance:0.00} of {reach * (1 + letGo):0.00}) " : "")}{(turnedAway > config.FaceAwayAngle ? $"turned away {turnedAway:0}° " : "")}{(shoulderOff ? $"shoulder {shoulderOver:0}° past " : "")}{(reachOff ? $"out of the arm's reach ({hold.ReachScore:0.00}: {hold.ReachWhy}) " : "")}{(riding ? "riding " : "")}").TrimEnd();
                             if(!hold.Finger) LetPartGoForNow(hold);   // (fingering: no part pulled to let go of)
-                            if(local) Log.Warning(FormattableString.Invariant($"[hands] let go for now (side {side}): distance {distance:0.000} reach {reach:0.000} (past by {letGo:0.00}), turned away {turnedAway:0}° (most {config.FaceAwayAngle:0}), shoulder past its range by {shoulderOver:0}°, riding {SelfRiding()}, self {hold.Actor == actor}, target {palmTarget}"));
+                            if(local) Log.Warning(FormattableString.Invariant($"[hands] let go for now (side {side}): distance {distance:0.000} reach {reach:0.000} (past by {letGo:0.00}), turned away {turnedAway:0}° (most {config.FaceAwayAngle:0}), shoulder past its range by {shoulderOver:0}°, arm's reach {(swung ? hold.ReachScore : 0):0.00}{(reachOff ? $" ({hold.ReachWhy})" : "")}, riding {SelfRiding()}, self {hold.Actor == actor}, target {palmTarget}"));
                         }
                     } else if((distance < reach * (1 + config.LetGoPast / 100f - 0.13f) || kissing) && turnedAway < config.FaceAwayAngle - 10 && (shoulderBack <= 0f || noShoulder) &&
-                        !(local && hold.Actor != actor && SelfRiding())) {
+                        (!swung || kissing || hold.ReachBackFor > 0.2f) && !(local && hold.Actor != actor && SelfRiding())) {
+                        // (a plain hold: only once the spot's been well back in the arm's reach a moment - not at its edge)
                         hold.Away = false; hold.FarFor = 0;
+                        // (and the arm all the way back at the animation's: its elbow's way picked afresh)
+                        if(swung && hold.Weight < 0.05f) hold.Swing = default;
                         if(!hold.Finger) TakePartAgain(hold);
                     }
                 }
@@ -3528,11 +3542,6 @@ public sealed partial class Plugin {
                         $"tube {tubeRadius * rootScale.Y * 200:0.0} cm thick = {(MeasuredRadius(hold.Actor) > 0 ? $"measured {MeasuredRadius(hold.Actor) * 200:0.0} x fit {config.PenisFit:0.00}" : $"setting {config.PenisRadius * 200:0.0}")} x scale {hold.ShaftScale:0.00}") +
                         (MeasuredRadius(hold.Actor) > 0 ? string.Empty : $"\n{(measuring.ContainsKey(hold.Actor) ? "measuring..." : measureNote)}") : string.Empty,
                 };
-            }
-            // (the hand's turn as posed - the wrist's limits in it - for next frame's first aim)
-            if(plainOffset && Read(pose, hand, out _, out var handAsPosed)) {
-                hold.HandInChest = Quaternion.Normalize(Quaternion.Inverse(chestTurn) * handAsPosed);
-                hold.HasHandInChest = true;
             }
             // blend in / out: between the animation's arm and ours
             // (a slap's swing speeds up into the hit - eased in, not out)
