@@ -19,11 +19,35 @@ public sealed partial class Plugin
         public ActorPreview? Preview { get; init; }
         public long JoinedTick { get; init; }
         public long? StartTick { get; init; }
+        public long? HostStart { get; init; }
         // Local feedback only. Never included in the duo packet.
         public volatile string? StartProblem;
         public volatile bool Posed;
     }
     private volatile DuoState? duoState;
+    private (int Token, DuoStage Stage) lastDuoSent;
+
+    // State snapshots repeat. Trace only transitions addressed to this client,
+    // including packets rejected before the consent prompt.
+    private void TraceDuoReceived(RemotePlayer remote, JsonElement data)
+    {
+        if (!LoggingOn || !data.TryGetProperty("duo", out var a) || a.ValueKind != JsonValueKind.Array ||
+            a.GetArrayLength() != 7 || a[0].ValueKind != JsonValueKind.String || !a[0].ValueEquals(syncUid) ||
+            !a[1].NumInt32(out var token) || !a[3].NumInt32(out var stage) ||
+            a[4].ValueKind != JsonValueKind.Number || !a[4].TryGetInt64(out var at)) return;
+        var key = (token, (DuoStage)stage, remote.Duo != null);
+        if (remote.LastDuoTrace == key) return;
+        remote.LastDuoTrace = key;
+        Log.Debug($"[duo-trace] #{token} received {(DuoStage)stage} parsed={remote.Duo != null} ageMs={DuoNow - at} local={duoState?.Stage}");
+    }
+
+    private void TraceDuoSent()
+    {
+        if (!LoggingOn || duoState is not { Preview: null } s || lastDuoSent == (s.Token, s.Stage)) return;
+        lastDuoSent = (s.Token, s.Stage);
+        Log.Debug($"[duo-trace] #{s.Token} queued {s.Stage} {s.Kind}");
+    }
+
     private static long DuoNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     private const int DuoStartDelay = 500;
 
@@ -67,9 +91,31 @@ public sealed partial class Plugin
             a[0].ValueKind != JsonValueKind.String || a[0].GetString() is not { Length: > 0 and <= 128 } peer ||
             !a[1].NumInt32(out var token) || token <= 0 || !a[2].NumInt32(out var kind) || kind < 0 || kind >= DuoNames.Length ||
             !a[3].NumInt32(out var stage) || stage is < 0 or > 3 || a[4].ValueKind != JsonValueKind.Number ||
-            !a[4].TryGetInt64(out var at) || at < DuoNow - 40000 || at > DuoNow + 5000 ||
+            !a[4].TryGetInt64(out var at) ||
             !a[5].NumInt32(out var play) || play is < 0 or > 2 || !a[6].NumInt32(out var face) || face is < 0 or > 1) return null;
-        return new(peer, token, (DuoKind)kind, (DuoStage)stage, at, play, face == 1);
+        var now = DuoNow;
+        var original = at;
+        // Compare timestamps from the same clock. Legacy peers only send At.
+        if (d.TryGetProperty("duoSent", out var stamp))
+        {
+            if (stamp.ValueKind != JsonValueKind.Number || !stamp.TryGetInt64(out var sent) ||
+                sent < now - 300000 || sent > now + 300000 || at < sent - 40000 || at > sent + DuoStartDelay) return null;
+            // Keep the original start for the round-trip correction in LocalDuoStart.
+            if (Math.Abs(sent - now) > 1000) at += now - sent;
+        }
+        else if (at < now - 40000 || at > now + 5000) return null;
+        return new(peer, token, (DuoKind)kind, (DuoStage)stage, at, play, face == 1)
+            { HostStart = stage == (int)DuoStage.Playing ? original : null };
+    }
+    private static DuoState? ReceiveDuo(JsonElement data, DuoState? previous, bool buffered)
+    {
+        var next = ReadDuo(data);
+        if (next is not { Stage: DuoStage.Invite }) return next;
+        // A cached state isn't a fresh request. Repeated snapshots must not extend consent.
+        if (buffered) return null;
+        if (previous is { Stage: DuoStage.Invite } && SameDuo(next, previous, next.Peer) && previous.At < next.At)
+            return previous;
+        return next;
     }
     private bool NearDuo(RemotePlayer r) => SelfActor() is { } me && r.Owner != 0 && r.Owner != me.Address &&
         ObjectAlive(r.Owner) && Root(r.Owner, out var at, out _, out _) && Vector3.DistanceSquared(at, me.Position) < 4;
@@ -96,6 +142,11 @@ public sealed partial class Plugin
     }
     private static bool SameDuo(DuoState s, DuoState? other, string self) =>
         other != null && other.Peer == self && other.Token == s.Token && other.Kind == s.Kind;
+    // Crossed invitations: both clients keep the same request. The other side
+    // goes through the normal permission check on its next update.
+    private static bool YieldInvite(DuoState local, DuoState? incoming, string self, long now) =>
+        incoming is { Stage: DuoStage.Invite } && incoming.Peer == self && now - incoming.At < 15000 &&
+        (incoming.Token < local.Token || (incoming.Token == local.Token && string.CompareOrdinal(local.Peer, self) < 0));
     private void ReplyDuo(RemotePlayer r, DuoState invite, bool join)
     {
         r.AnsweredDuoToken = invite.Token;
@@ -151,6 +202,8 @@ public sealed partial class Plugin
                 note = s.StartProblem ?? (note.Length > 0 ? note : "No start confirmation from the other player.");
                 Say($"[Slappy & Grabby] {DuoNames[(int)s.Kind]}: {note}");
             }
+            if (LoggingOn && s.Preview == null && note.Length > 0)
+                Log.Debug($"[duo-trace] #{s.Token} end {s.Stage} {note}");
             duoNote = note;
             duoState = null;
         }
@@ -172,6 +225,7 @@ public sealed partial class Plugin
         {
             case DuoStage.Invite:
                 if (now - s.At > 15000) End("Invitation expired.");
+                else if (YieldInvite(s, other, syncUid, now) && peer.AnsweredDuoToken != other!.Token) End("");
                 else if (matched && other!.Stage == DuoStage.Declined) End("Invitation declined.");
                 else if (matched && other!.Stage == DuoStage.Joined) duoState = s with { Stage = DuoStage.Playing, At = now + DuoStartDelay };
                 break;
@@ -182,10 +236,11 @@ public sealed partial class Plugin
                 if (s.StartTick == null)
                 {
                     var received = Environment.TickCount64;
-                    var start = LocalDuoStart(s.JoinedTick, received, now, other.At);
-                    var correction = (start - received) - (other.At - now);
-                    if (correction != 0)
-                        Log.Information($"[pair emotes] {s.Kind}: start adjusted by {correction} ms, round trip {received - s.JoinedTick} ms");
+                    var hostStart = other.HostStart ?? other.At;
+                    var start = LocalDuoStart(s.JoinedTick, received, now, hostStart);
+                    var correction = (start - received) - (hostStart - now);
+                    if (LoggingOn && correction != 0)
+                        Log.Debug($"[duo-trace] #{s.Token} {s.Kind}: start adjusted by {correction} ms, round trip {received - s.JoinedTick} ms");
                     duoState = s with { StartTick = start, StartProblem = "Start confirmed, but the pose was interrupted." };
                 }
                 else if (DuoElapsed(other, s) >= Duration(s.Kind) * 1000) End("");
