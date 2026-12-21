@@ -128,32 +128,53 @@ public sealed partial class Plugin {
     /// <summary>An expression whose own animation is the tongue out (picking it puts the tongue out).</summary>
     private static bool TongueStyleOn(Settings c) => c.IdleFace == 220 || (c.IdleFaceCombine && c.IdleFaceMouth == 220);
 
-    private sealed class IdleFaceWindow : ZoomWindow {
-        private float footerHeight;
-        private float minHeight;
-        private string search = string.Empty;
-        private string favoriteName = string.Empty;
-        private bool blendOpen, tongueOpen;   // (the two sections below the list: folded to start with)
-        private IdleFacePreset? beforeFavorite;   // (a favorite worn: the settings as they were before it - back on leaving it)
+    private abstract class CharacterListWindow : ZoomWindow {
+        private float footerHeight, minHeight;
 
-        public IdleFaceWindow(Plugin plugin) : base(plugin, "Face###GrabbySlappyIdleFace", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
+        protected CharacterListWindow(Plugin plugin, string name) : base(plugin, name,
+            ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             Size = new Vector2(420, 680);
             SizeCondition = ImGuiCond.FirstUseEver;
         }
 
-        // (a column of the list: wide enough for the longest name)
-        private static float IdleColumn() => MathF.Max(ImGui.GetFontSize() * 11.6f, ImGui.CalcTextSize("Holding Back Laughter").X + ImGui.GetFontSize() * 1.8f);
+        protected static float ListColumn() => MathF.Max(ImGui.GetFontSize() * 11.6f,
+            ImGui.CalcTextSize("Holding Back Laughter").X + ImGui.GetFontSize() * 1.8f);
 
         public override void PreDraw() {
             ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
             var style = ImGui.GetStyle();
             var em = ImGui.GetFontSize();
-            var width = MathF.Ceiling(2 * IdleColumn() + style.ScrollbarSize + 2 * (style.ItemSpacing.X + style.WindowPadding.X));
+            var width = MathF.Ceiling(2 * ListColumn() + style.ScrollbarSize + 2 * (style.ItemSpacing.X + style.WindowPadding.X));
             var cap = ImGui.GetMainViewport().WorkSize.Y;
             ImGui.SetNextWindowSizeConstraints(new Vector2(width, MathF.Min(cap, MathF.Max(minHeight, 26 * em))), new Vector2(width, cap));
         }
 
         public override void PostDraw() => ImGui.PopStyleColor();
+
+        protected float ListHeight() {
+            var em = ImGui.GetFontSize();
+            return MathF.Max(3 * em, ImGui.GetContentRegionAvail().Y - (footerHeight > 0 ? footerHeight : 6 * em));
+        }
+
+        protected void MeasureFooter(float listTop, float footerStart) {
+            footerHeight = ImGui.GetCursorPosY() - footerStart;
+            minHeight = listTop + 3 * ImGui.GetFontSize() + footerHeight + ImGui.GetStyle().WindowPadding.Y;
+        }
+
+        protected static void Outline(bool lit) {
+            if(lit || ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) return;
+            ImGui.GetWindowDrawList().AddRect(ImGui.GetItemRectMin(), ImGui.GetItemRectMax(),
+                ImGui.GetColorU32(new Vector4(1, 1, 1, .2f)), 5 * UiScale);
+        }
+    }
+
+    private sealed class IdleFaceWindow : CharacterListWindow {
+        private string search = string.Empty;
+        private string favoriteName = string.Empty;
+        private bool blendOpen, tongueOpen;   // (the two sections below the list: folded to start with)
+        private IdleFacePreset? beforeFavorite;   // (a favorite worn: the settings as they were before it - back on leaving it)
+
+        public IdleFaceWindow(Plugin plugin) : base(plugin, "Face###GrabbySlappyIdleFace") { }
 
         protected override void DrawBody() {
             var config = plugin.mainConfig;
@@ -163,7 +184,7 @@ public sealed partial class Plugin {
             var changed = false;
             var em = ImGui.GetFontSize();
             var gap = ImGui.GetStyle().ItemSpacing.X;
-            var column = IdleColumn();
+            var column = ListColumn();
             var width = column * 2 + ImGui.GetStyle().ScrollbarSize + gap * 2;
             var combine = config.IdleFaceCombine;
             var eyesPick = IdleLookFor(config.IdleFace);
@@ -224,10 +245,15 @@ public sealed partial class Plugin {
             PanelOutline(config.IdleFaceInEmotes);
             if(ImGui.IsItemHovered()) PluginTip.Text("On: your expression stays on through emotes and animations.\nOff: an animation that has its own expression shows that instead, and yours comes back after.");
             var sign = plugin.characterSign;
-            // (only when it matters: a sign whose own face goes over yours)
-            if(sign.Kind != Gesture.None && SuggestiveSign(sign.Kind) && sign.Face)
+            if(plugin.duoState is { Stage: DuoStage.Joined or DuoStage.Playing } duo)
+                ExpressionNotice(width, "Pair emote: " + DuoNames[(int)duo.Kind], duo.Face
+                    ? "This emote can change your expression.\nStop it in Signs to restore your idle face."
+                    : "Matching Face is off for this emote.\nResetting Face keeps the emote active.");
+            else if(sign.Kind != Gesture.None)
                 ExpressionNotice(width, "Sign active: " + GestureNames[(int)sign.Kind],
-                    "This sign can override your expression.\nLower hands or turn off Matching Face in Signs.");
+                    sign.Face && (SuggestiveSign(sign.Kind) || sign.Kind == Gesture.CheekHook || GestureLook(sign.Kind) > 0)
+                    ? "This sign can override your expression.\nLower hands or disable Matching Face."
+                    : "This sign leaves your expression alone.\nResetting Face keeps the sign active.");
 
             // ---- search, then the list
             ImGui.SetNextItemWidth(width);
@@ -235,7 +261,7 @@ public sealed partial class Plugin {
             var query = search.Trim();
             bool Matches(string name) => query.Length == 0 || name.Contains(query, StringComparison.OrdinalIgnoreCase);
             var listTop = ImGui.GetCursorPosY();
-            var height = MathF.Max(3 * em, ImGui.GetContentRegionAvail().Y - (footerHeight > 0 ? footerHeight : 6 * em));
+            var height = ListHeight();
             if(ImGui.BeginChild("##idlelist", new Vector2(width, height), false)) {
                 Favorites();
                 Grid("Expressions", 2);
@@ -431,8 +457,7 @@ public sealed partial class Plugin {
             if(OptionsWindow.ToolButton("Restore defaults",FontAwesomeIcon.Undo,half,SettingsWindow.Coral,
                 hint:"Clear the idle expression and restore its settings. Favorites and shared DPS anchor points are kept.")) Reset(true);
             PanelOutline(false);
-            footerHeight = ImGui.GetCursorPosY() - footerStart;
-            minHeight = listTop + 3 * em + footerHeight + ImGui.GetStyle().WindowPadding.Y;
+            MeasureFooter(listTop, footerStart);
             if(changed) {
                 if(plugin.phoneUp) plugin.UnlinkPhoneFace();
                 plugin.Save();
@@ -452,11 +477,6 @@ public sealed partial class Plugin {
                 draw.AddText(new Vector2(at.X + w + 6 * UiScale, centre.Y - label.Y / 2), ImGui.GetColorU32(lit || hovered ? SettingsWindow.White : SettingsWindow.Soft), "Tongue");
             }
 
-            // (an outline on a button not lit or hovered - they had none)
-            void Outline(bool lit) {
-                if(lit || ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) return;
-                ImGui.GetWindowDrawList().AddRect(ImGui.GetItemRectMin(), ImGui.GetItemRectMax(), ImGui.GetColorU32(new Vector4(1, 1, 1, .2f)), 5 * UiScale);
-            }
 
             // (a section heading as the others - icon, name, line - that folds what's under it away)
             // (reserve: room left of the arrow for small buttons of its own - drawn by extras, given that room's top-left)

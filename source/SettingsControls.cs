@@ -40,14 +40,15 @@ public sealed partial class Plugin {
     private static void ExpressionNotice(float width, string title, string message) {
         var em = ImGui.GetFontSize();
         var at = ImGui.GetCursorScreenPos();
-        var size = new Vector2(width, 4.4f * em);
+        var wrap = width - 1.3f * em;
+        var size = new Vector2(width, 2.4f * em + ImGui.CalcTextSize(message, false, wrap).Y);
         var draw = ImGui.GetWindowDrawList();
         var accent = SettingsWindow.Amber;
         draw.AddRectFilled(at, at + size, ImGui.GetColorU32(accent with { W = .13f }), .35f * em);
         draw.AddRect(at, at + size, ImGui.GetColorU32(accent with { W = .55f }), .35f * em);
         SettingsWindow.IconText(draw, at + new Vector2(1.1f, 1f) * em, FontAwesomeIcon.ExclamationTriangle, accent, 1f);
         draw.AddText(at + new Vector2(2.1f, .5f) * em, ImGui.GetColorU32(accent), title);
-        draw.AddText(at + new Vector2(.65f, 1.9f) * em, ImGui.GetColorU32(ImGuiCol.Text), message);
+        draw.AddText(ImGui.GetFont(), em, at + new Vector2(.65f, 1.9f) * em, ImGui.GetColorU32(ImGuiCol.Text), message, wrap);
         ImGui.Dummy(size);
     }
 
@@ -100,7 +101,17 @@ public sealed partial class Plugin {
         }
         private readonly Dictionary<string, Motion> transitions = new();
 
-        private bool Switch(Option option, ref float value, float width) {
+        internal bool EmoteSwitch(ref Settings.EmotePolicy value, float width, bool individual = false) {
+            float selected = (int)value;
+            ImGui.PushID("PairEmotes");
+            var changed = Switch(EmoteOption, ref selected, width, individual);
+            ImGui.PopID();
+            if(changed) value = (Settings.EmotePolicy)(int)selected;
+            if(!individual && ImGui.IsItemHovered()) PluginTip.Text(EmoteOption.Tip);
+            return changed;
+        }
+
+        private bool Switch(Option option, ref float value, float width, bool individual = false) {
             var count = option.Kind == Control.Permission ? 3 : 2;
             var height = ImGui.GetFrameHeight();
             var at = ImGui.GetCursorScreenPos();
@@ -112,11 +123,12 @@ public sealed partial class Plugin {
             var selected = option.Kind == Control.Touch ? (int)value / 2 : (int)value;
             var cell = width / count;
             var index = Math.Clamp((int)((ImGui.GetMousePos().X - at.X) / cell), 0, count - 1);
-            var changed = pressed && selected != index;
-            transitions.TryGetValue(option.Id, out var motion);
+            var changed = pressed && (individual || selected != index);
+            var key = individual ? "PersonalPairEmotes" : option.Id;
+            transitions.TryGetValue(key, out var motion);
             if(changed) {
                 motion = new Motion { From = motion.At(selected), Started = ImGui.GetTime() };
-                transitions[option.Id] = motion;
+                transitions[key] = motion;
                 selected = index;
                 value = option.Kind == Control.Touch ? selected * 2 : selected;
             }
@@ -191,6 +203,7 @@ public sealed partial class Plugin {
         internal bool Consent(Settings config) {
             var changed = false;
             var width = Em * 13f;
+            var labelWidth = MathF.Max(Em * 7.5f, ImGui.CalcTextSize(EmoteOption.Title).X + 2 * Em);
             ImGui.TextUnformatted("Default permissions");
             ImGui.TextDisabled("Individual permissions take priority.");
             foreach(var option in Catalog) {
@@ -207,7 +220,7 @@ public sealed partial class Plugin {
                     ImGui.AlignTextToFramePadding();
                     ImGui.TextUnformatted(option.Title);
                 }
-                ImGui.SameLine(Em * 7.5f);
+                ImGui.SameLine(labelWidth);
                 changed |= ControlFor(option, config, width);
                 if(ImGui.IsItemHovered()) PluginTip.Text(option.Tip.Length == 0 ? option.Description : option.Tip);
                 ImGui.PopID();
@@ -215,7 +228,7 @@ public sealed partial class Plugin {
                     // (a sound as a request comes in: one of the game's chat sounds)
                     ImGui.AlignTextToFramePadding();
                     ImGui.TextUnformatted("Request sound");
-                    ImGui.SameLine(Em * 7.5f);
+                    ImGui.SameLine(labelWidth);
                     ImGui.SetNextItemWidth(width);
                     var sound = Math.Clamp(config.ConsentSound, 0, ConsentSounds.Length - 1);
                     if(ImGui.Combo("##requestSound", ref sound, ConsentSounds, ConsentSounds.Length)) { config.ConsentSound = sound; changed = true; PlayConsentSound(sound); }

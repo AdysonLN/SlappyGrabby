@@ -18,6 +18,7 @@ namespace GrabbySlappy;
 [Serializable]
 /// <summary>Your choices for one auto pair (by their character - kept for next time you meet).</summary>
 public sealed class AutoPairPref {
+    public Settings.EmotePolicy? PairEmotes;
     public string Ident = string.Empty;  // their character's hash
     public string Name = string.Empty;   // (as last seen - for the list)
     public bool Paused;                  // not auto-paired with them
@@ -45,6 +46,7 @@ public sealed class CodePin {
 }
 
 public sealed class SyncPair {
+    public Settings.EmotePolicy? PairEmotes;
     public string Uid = string.Empty;
     public string Note = string.Empty;
     public bool HandsOk;                 // whitelisted for walking hand in hand (your yes - they still give theirs)

@@ -186,6 +186,7 @@ public sealed partial class Plugin {
         public SignChoice? RaisedSign;
         public Vector3? PointAim;
         public DuoState? Duo;
+        public int AnsweredDuoToken;
         public readonly (Vector3 Move, Quaternion Turn, Vector3 Elbow)?[] SignEdit = new (Vector3, Quaternion, Vector3)?[2];   // (their sign's edit, each hand: SignEdit.cs)
         public ushort Face;                                  // (the face pose they hold - Expressions.cs; 0: none)
         public int FacePlays;                      // (how their hold's drawn - eased to PhoneHeld, not snapped)

@@ -40,6 +40,8 @@ public sealed class Settings : IPluginConfiguration {
     // what someone you haven't set anything for starts with (the cog's Consent tab): asked each time unless ticked - grabs and slaps shown unless unticked
     public bool DefHandsOk, DefLeashOk, DefCarryOk, DefKissOk, DefUndressOk, DefDpsOk;
     public bool DefTouchOk = true;
+    public enum EmotePolicy { Allow, Ask, Deny }
+    public EmotePolicy PairEmotes = EmotePolicy.Ask;
     // (a default left unticked: its requests said no to at once - no prompt shown. Only while that default's unticked)
     public bool AutoDenyHands, AutoDenyLeash, AutoDenyCarry, AutoDenyKiss, AutoDenyUndress, AutoDenyDps;
     public enum ConsentDisplay { DalamudToast, CenteredWindow }
