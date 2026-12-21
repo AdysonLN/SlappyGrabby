@@ -15,11 +15,19 @@ public sealed partial class Plugin {
         if(arm == null || arm.FaceWeight <= 0 || !SignAllowed(actor, arm.Choice.Kind)) return default;
         if(PairedSign(arm.Choice.Kind) && (left?.Choice.Kind != arm.Choice.Kind || right?.Choice.Kind != arm.Choice.Kind))
             return default;
-        return SignExpression.Sample(arm);
+        var expression = SignExpression.Sample(arm);
+        if(arm.Choice.Kind == Gesture.CheekHook) {
+            static float Pull(SignArm? a) => a is { Posed: true, Choice.Kind: Gesture.CheekHook }
+                ? a.Travel * SmoothStep(a.FaceWeight) : 0;
+            expression = expression with { PullLeft = Pull(left), PullRight = Pull(right) };
+        }
+        return expression;
     }
 
     private readonly record struct SignExpression(Gesture Kind, float Weight, float Yaw, float Up,
         float Lids, float Smile, float Open, float Clearance, float Reach, float Curl, float Side) {
+        public float PullLeft { get; init; }
+        public float PullRight { get; init; }
         public static SignExpression Sample(SignArm arm) {
             static float Ramp(float x) => SmoothStep(Math.Clamp(x, 0, 1));
             var kind = arm.Choice.Kind;
@@ -38,6 +46,9 @@ public sealed partial class Plugin {
                     clearance, reach, flex * curl, flex * sway);
             }
             switch(kind) {
+                case Gesture.CheekHook:
+                    return Pose(.009f * drift, .012f * glance, .035f * travel, .18f,
+                        .24f + .18f * travel, 0, 0, 0);
                 case Gesture.MouthStroke:
                     var near = .5f - .5f * travel;
                     return Pose(.009f * drift, .012f * near - .018f * glance,

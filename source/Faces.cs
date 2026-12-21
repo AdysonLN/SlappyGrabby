@@ -41,6 +41,8 @@ public sealed partial class Plugin {
         public int ShiftBone = -2;
         public Vector3 LowerLip;
         public int LowerLipFrame = -2;
+        public readonly Vector3?[] Corners = new Vector3?[2];
+        public int CornerFrame = -2;
     }
 
     private readonly Dictionary<nint, FaceMood> faceMoods = new();
@@ -494,6 +496,22 @@ public sealed partial class Plugin {
             Blend(FaceWorried, amount * 0.85f * Math.Clamp((m.ArousalShown - 0.15f) / 0.45f, 0f, 1f));
             Blend(FaceWince, amount * 0.7f * Math.Clamp((m.ArousalShown - 0.7f) / 0.3f, 0f, 1f));
         }
+        if(idleLook?.Gesture is IdleGesture.Chew or IdleGesture.Talk) {
+            var slide = m.Motion.ChewSide * baseAmount;
+            var round = m.Motion.RoundLips * baseAmount;
+            foreach(var delta in idleLook.Style.Face) {
+                if(!names.TryGetValue(delta.Bone, out var joint) || joint >= count) continue;
+                var bone = delta.Bone;
+                var outward = bone.EndsWith("_l", StringComparison.Ordinal) ? -1 : 1;
+                if(bone == "j_ago") local[joint].At.Z -= .0024f * slide;
+                else if(bone.Contains("hoho") && outward * slide > 0)
+                    local[joint].At += new Vector3(.001f, .0006f, .003f * outward) * MathF.Abs(slide);
+                else if(bone.Contains("lip") && !bone.Contains("_02")) {
+                    var pinch = bone.Contains("slip") ? .0045f : .0015f;
+                    local[joint].At += new Vector3(.003f * round, 0, -.0012f * slide - outward * pinch * round);
+                }
+            }
+        }
         // the reaction on top: up quick, held, eased off
         var faceOn = MathF.Max(m.Show, m.In ? 0f : 1f) * (1f - m.KissHide) * MathF.Min(m.Strength, 1f);
         // (a style: the reactions lighter, and only on the brows and cheeks - its mouth, tongue and eyes its own)
@@ -519,6 +537,21 @@ public sealed partial class Plugin {
             Blend(SignFaceLayers.Smile, signAmount * sign.Smile, guide: true);
             Blend(sign.Kind == Gesture.MouthStroke ? FaceLayers.Gasp : FaceLayers.Open, signAmount * sign.Open, guide: true);
             Blend(FaceBlink, signAmount * sign.Lids, guide: true);
+            if(sign.Kind == Gesture.CheekHook) {
+                PullCorner("l", -1, sign.PullLeft);
+                PullCorner("r", 1, sign.PullRight);
+                void PullCorner(string side, float direction, float pull) {
+                    if(pull <= 0) return;
+                    var shift = new Vector3(.004f, -.004f, direction * .012f) * pull * (1 - m.KissHide);
+                    void Move(string part, float share) {
+                        if(names.TryGetValue("j_f_" + part + "_" + side, out var index) && index < count)
+                            local[index].At += shift * share;
+                    }
+                    Move("uslip", 1); Move("dslip", 1);
+                    Move("umlip_01", .55f); Move("dmlip_01", .55f);
+                    Move("hoho", .37f); Move("dhoho", .42f);
+                }
+            }
         }
         if(!previewing && !picking && !m.Idle) {
             // Shared by Automatic and every style. Preserve the style's individual expression
@@ -602,8 +635,24 @@ public sealed partial class Plugin {
                 MathF.Min(1f, MathF.Max(sign.Weight, m.Strength) + 0.3f) * (1f - m.KissHide), guide: m.Idle);
         // (back to the character's space: each from the one it hangs on - and written)
         var result = new hkQsTransformf[count];
+        var pop = idleLook?.Gesture == IdleGesture.DoubleTake
+            ? m.Motion.EyePop * baseAmount * MathF.Min(1.45f, 1 + over * .2f) : 0;
+        int popHead = -1, popLeft = -1, popRight = -1;
+        if(pop > .001f && names.TryGetValue("j_kao", out var popRoot)) {
+            popHead = popRoot;
+            if(names.TryGetValue("j_f_eye_l", out var lEye)) popLeft = lEye;
+            if(names.TryGetValue("j_f_eye_r", out var rEye)) popRight = rEye;
+        }
         for(var i = 0; i < count; i++) {
             int p = parents[i];
+            // Move along the head's forward axis even while looking at a target.
+            // Apply before composing the children so each iris travels with its eye.
+            if((i == popLeft || i == popRight) && popHead >= 0 && popHead < i && p >= 0 && p < i) {
+                var forward = Q(result[popHead].Rotation) * Quaternion.Inverse(RestTurn(pose, popHead));
+                var inParent = Quaternion.Inverse(Q(result[p].Rotation)) * forward;
+                local[i].At += Vector3.Transform(Vector3.UnitZ, inParent) * (.023f * pop);
+                local[i].Size *= 1 + .48f * pop;
+            }
             result[i] = p >= 0 && p < i ? Compose(result[p], local[i]) : game[i];
         }
         for(var i = 0; i < count; i++) {
@@ -619,6 +668,16 @@ public sealed partial class Plugin {
             var center = (V(result[leftLip].Translation) + V(result[rightLip].Translation)) * .5f;
             w.LowerLip = Vector3.Transform(center - V(result[head].Translation), Quaternion.Inverse(Q(result[head].Rotation)));
             w.LowerLipFrame = renderFrame;
+        }
+        if(sign.Kind == Gesture.CheekHook && names.TryGetValue("j_kao", out var skull) && skull < count) {
+            for(int side = 0; side < 2; side++) {
+                w.Corners[side] = null;
+                if(!names.TryGetValue("j_f_uslip_" + SideName[side], out var upper) || upper >= count ||
+                   !names.TryGetValue("j_f_dslip_" + SideName[side], out var bottom) || bottom >= count) continue;
+                var middle = (V(result[upper].Translation) + V(result[bottom].Translation)) * .5f;
+                w.Corners[side] = Vector3.Transform(middle - V(result[skull].Translation), Quaternion.Inverse(Q(result[skull].Rotation)));
+            }
+            w.CornerFrame = renderFrame;
         }
         faceDrawnNow.Add((w, (nint)pose, count));
         m.FacePosed = true;

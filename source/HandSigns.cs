@@ -74,7 +74,7 @@ public sealed partial class Plugin {
         if(!phoneUp) {
             var sign = characterSign;
             return config.Enabled && !FightActive && sign.Kind != Gesture.None && SelfActor() is { } me && SignAllowed(me.Address, sign.Kind)
-                ? CharacterSignState(sign) + SignEditState(sign) : string.Empty;
+                ? CharacterSignState(sign) + SignEditState(sign) + PointState(sign) : string.Empty;
         }
         if(mySign == 0) return string.Empty;
         var p = MySignPlace(mySign);
@@ -89,6 +89,8 @@ public sealed partial class Plugin {
 
     private static void ReceiveSign(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.RaisedSign = ReadCharacterSign(d);
+        remote.PointAim = remote.RaisedSign?.Kind == Gesture.Point ? ReadPoint(d) : null;
+        remote.Duo = ReadDuo(d);
         ReceiveSignEdit(remote, d);
         remote.Sign = 0;
         if(!d.TryGetProperty("sg", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() < 1) return;
@@ -204,15 +206,44 @@ public sealed partial class Plugin {
             Vector3? contact = null;   // (a sign that touches: where - the lips - an edit's turn goes round it)
             var height = place.Up;
             var forward = place.Dist;
-            if(SuggestiveSign(raised.Choice.Kind)) {
+            if(raised.Choice.Duo is { } duo && Root(actor, out var origin, out var rot, out var scale)) {
+                var inv = Quaternion.Inverse(rot);
+                var goal = duo.Goal(side);
+                spot = Vector3.Transform(goal.Wrist-origin,inv)/scale;
+                fingersWay = Vector3.Transform(goal.Fingers, inv);
+                palmWay = Vector3.Transform(goal.Palm, inv);
+            } else if(SuggestiveSign(raised.Choice.Kind) || AtFace(raised.Choice.Kind)) {
                 var face = heading;
                 var lips = head;
+                Vector3? landmark = null, digit = null;
                 var lowerLip = false;
-                if(!paired && Read(pose, headIndex, out _, out var headTurn)) {
+                if((!paired || AtFace(raised.Choice.Kind)) && Read(pose, headIndex, out _, out var headTurn)) {
                     var rest = RestTurn(pose, headIndex);
                     face = Quaternion.Normalize(headTurn * Quaternion.Inverse(rest));
                     var unit = KissUnit(body, pose, pose->Skeleton->ReferencePose.Length);
                     var anchor = KissLipsOf(actor, pose, headIndex, rest, unit);
+                    var kind = raised.Choice.Kind;
+                    if(kind is Gesture.Shush or Gesture.Salute or Gesture.Thinking or Gesture.CallMe or Gesture.CheekHook) {
+                        // Face landmarks scale with the head, independently of the size of the hand.
+                        var mouth = KissLipsBase(actor, pose, headIndex, rest, unit);
+                        var both = raised.Choice.ActiveSides == 3;
+                        var where = kind switch {
+                            Gesture.CallMe => new Vector3(.086f * outward, .051f, .017f) * unit,
+                            Gesture.Salute => mouth + new Vector3(.065f * outward, .074f, -.012f) * unit,
+                            Gesture.Shush => mouth + new Vector3(both ? .012f * outward : 0, .011f, .009f) * unit,
+                            Gesture.Thinking => mouth + new Vector3(.017f * outward, -.025f, .002f) * unit,
+                            _ => mouth + new Vector3(.024f * outward, 0, -.002f) * unit
+                        };
+                        if(kind == Gesture.CheekHook && faceWrites.TryGetValue(actor, out var saved) &&
+                            saved.CornerFrame == renderFrame - 1 && saved.Corners[side] is { } corner) {
+                            var measured = Vector3.Transform(corner, rest);
+                            if(Vector3.DistanceSquared(measured, mouth) < .0064f * unit * unit)
+                                where = measured + new Vector3(0, 0, .003f * unit);
+                        }
+                        var offset = new Vector3(outward * raised.Choice.Width, raised.Choice.Height, raised.Choice.Reach);
+                        landmark = head + Vector3.Transform(where + offset * (.01f * handLength), face);
+                        digit = ContactDigit(body, pose, raised, wrist, handLength);
+                    }
                     if(raised.Choice.Kind == Gesture.LipTease && faceWrites.TryGetValue(actor, out var write) &&
                        write.LowerLipFrame == renderFrame - 1) {
                         var lower = Vector3.Transform(write.LowerLip, rest);
@@ -226,12 +257,16 @@ public sealed partial class Plugin {
                     }
                     lips += Vector3.Transform(anchor, face);
                 }
-                (spot, fingersWay, palmWay, contact) = CloseSignGoal(raised, length, handLength, chest, heading, lips, face, lowerLip);
+                (spot, fingersWay, palmWay, contact) = AtFace(raised.Choice.Kind)
+                    ? SocialContact(raised, handLength, lips, face, landmark, digit)
+                    : CloseSignGoal(raised, length, handLength, chest, heading, lips, face, lowerLip);
                 var local = Vector3.Transform(spot - shoulder, Quaternion.Inverse(heading)) / MathF.Max(length, .001f);
                 height = local.Y;
                 forward = local.Z;
             } else {
-                if(paired) {
+                if(raised.Choice.Kind == Gesture.CrossedArms) {
+                    spot = chest + Body(new Vector3(-outward*.22f, -.13f+.05f*outward, .32f+.035f*outward)) * length;
+                } else if(paired && raised.Choice.Kind < Gesture.Salute) {
                     var middle = chest + Body(new Vector3(0, .125f + place.Up, place.Dist)) * length;
                     spot = middle + Body(Vector3.UnitX) * (place.Side * outward * handLength);
                 } else {
@@ -243,6 +278,20 @@ public sealed partial class Plugin {
                 var frame = paired ? pitch * tilt : tilt * pitch;
                 fingersWay = Body(Vector3.Transform(Vector3.UnitY, frame));
                 palmWay = Body(Vector3.Transform(Vector3.UnitZ, frame * turn));
+                if(raised.Choice.Kind == Gesture.Point &&
+                   (actor == SelfActor()?.Address ? PointAim() : RemoteFor(actor)?.PointAim) is { } aim &&
+                   Root(actor, out var pos, out var orientation, out var size)) {
+                    var direction = SafeNormal(Vector3.Transform(aim-pos,Quaternion.Inverse(orientation))/size - shoulder, fingersWay);
+                    var align = FromTo(fingersWay,direction);
+                    palmWay = Vector3.Transform(palmWay,align);
+                    fingersWay = direction;
+                    spot = shoulder + direction * (.89f * length);
+                }
+            }
+            if(raised.Choice.Duo != null || raised.Choice.Kind >= Gesture.Salute) {
+                var offset = Vector3.Transform(spot-shoulder,Quaternion.Inverse(heading))/MathF.Max(.001f,length);
+                height=offset.Y;
+                forward=offset.Z;
             }
             // (the hand's edit - moved in the body's frame, turned round the wrist: SignEdit.cs)
             if(SignEditOf(actor, raised) is { } edited) {
@@ -342,6 +391,30 @@ public sealed partial class Plugin {
         if(!handsPosedNow.TryGetValue(actor, out var posedNow)) handsPosedNow[actor] = posedNow = new HashSet<int>();
         posedNow.UnionWith(touched);
         if(raised != null) raised.Posed = true;
+    }
+
+    // Measure the knuckle and first phalanx on the current rig. The stock hand
+    // ends at B, so the pad beyond it is estimated from the palm length.
+    private unsafe Vector3? ContactDigit(Body body, hkaPose* pose, SignArm arm, Vector3 wrist, float palm) {
+        if(palm < .001f || !HandFrame(body, pose, arm.Side, out var f, out var n, out var across)) return null;
+        var thumb = arm.Choice.Kind == Gesture.CallMe;
+        var j = thumb ? 0 : 2;
+        var side = SideName[arm.Side];
+        if(!Read(pose, BoneIndex(body, pose, $"{SignJoints[j]}_{side}"), out var a, out _) ||
+           !Read(pose, BoneIndex(body, pose, $"{SignJoints[j+1]}_{side}"), out var b, out _)) return null;
+        var baseAt = (a - wrist) / palm;
+        var root = new Vector3(Vector3.Dot(baseAt, f), Vector3.Dot(baseAt, n),
+            Vector3.Dot(baseAt, across) * (arm.Side == 0 ? -1 : 1));
+        Vector3 Ray(int joint) => new(arm.Shape[6*joint], arm.Shape[6*joint+1], arm.Shape[6*joint+2]);
+        var first = Vector3.Distance(a,b) / palm;
+        if(first is < .12f or > .95f || !float.IsFinite(first + root.LengthSquared())) return null;
+        var tip = root + first * Ray(j) + (thumb ? .39f : .52f) * Ray(j+1);
+        if(!thumb && arm.Choice.Kind == Gesture.CheekHook &&
+            Read(pose, BoneIndex(body, pose, $"iv_hito_c_{side}"), out var c, out _)) {
+            var last = .52f - Math.Clamp(Vector3.Distance(b,c) / palm, 0, .52f);
+            tip += last * (Ray(j+2) - Ray(j+1));
+        }
+        return tip;
     }
 
     /// <summary>Where the camera the sign's shown to is, from the head (the body's frame): the phone - yours as it is

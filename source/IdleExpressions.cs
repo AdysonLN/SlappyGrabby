@@ -11,7 +11,7 @@ public sealed partial class Plugin {
     private enum IdleGesture {
         Quiet, Scan, Startle, SideEye, Delight, Question, Focus, Squeeze, Shy,
         Ponder, Pout, Downcast, Scoff, Nervous, Sleepy, Shut, WinkLeft, WinkRight,
-        Grin, Laugh
+        Grin, Laugh, Chew, Talk, DoubleTake
     }
 
     private enum IdleLipPose { Closed, Teeth, Parted }
@@ -207,6 +207,50 @@ public sealed partial class Plugin {
             var style = ReactiveStyle(id)!;
             looks.Add(id, new(style, icon, IdleGesture.Quiet, 6.4f, IdleLipPose.Parted));
         }
+        // Expressions use their own combinations of the measured regions.
+        // Keep the jaw and lips from the same pose for exposed teeth.
+        FaceDelta[] Detail(string part, float forward, float lift, float spread = 0) =>
+            [new("j_f_" + part + "_l", new(forward, lift, -spread), Quaternion.Identity, Vector3.One),
+             new("j_f_" + part + "_r", new(forward, lift, spread), Quaternion.Identity, Vector3.One)];
+        var puff = MixFace((Detail("dhoho", .004f, .001f, .005f), 1f, ""),
+            (Detail("hoho", .003f, 0, .003f), 1f, ""));
+        void Mood(int id, string name, Icon icon, IdleGesture move, float period,
+            FaceDelta[] eyes, FaceDelta[] brow, FaceDelta[] cheeks, FaceDelta[] mouth,
+            IdleLipPose lip = IdleLipPose.Closed, float rest = .68f) =>
+            Bake(id, name, icon, move, period, [..Part(eyes, FaceRegion.Eyes), ..Part(brow, FaceRegion.Brows),
+                ..Part(cheeks, FaceRegion.Cheeks), ..Part(mouth, FaceRegion.Mouth)], lip, rest);
+        Mood(200, "Eyebrow Raise", Icon.Question, IdleGesture.Question, 4.7f, FaceCalm,
+            Split(IdlePose.Surprised(), IdlePose.Concentrate()), FaceSmirk, IdleLips(.32f, -.06f));
+        Mood(201, "Judging", Icon.Meh, IdleGesture.SideEye, 5.3f, IdlePose.Annoyed(), skeptical, FaceRelaxed, IdleLips(-.31f,-.08f));
+        Mood(202, "Unimpressed", Icon.MehBlank, IdleGesture.Quiet, 6.7f, FaceGiverLidded, IdlePose.Annoyed(), FaceCalm, Lips(-.13f));
+        Mood(203, "Suspicious", Icon.QuestionCircle, IdleGesture.Scan, 4.4f, IdlePose.Furrow(), IdlePose.Concentrate(), FaceWince, Lips(-.2f,.17f));
+        Mood(204, "Mischievous", Icon.GrinWink, IdleGesture.SideEye, 4.5f, FaceSmirk, raised, FaceSmile, IdleLips(.92f,.19f));
+        Mood(205, "Cocky", Icon.Grin, IdleGesture.Grin, 5.1f, FaceGiverFocus, skeptical, FaceSmirk, IdlePose.Taunt(), IdleLipPose.Teeth);
+        Mood(206, "Flustered", Icon.Flushed, IdleGesture.Nervous, 3.9f, IdlePose.Confused(), worried, FaceSmile, IdleLips(.59f,.26f,.12f), rest:.31f);
+        Mood(207, "Embarrassed", Icon.Flushed, IdleGesture.Shy, 5.7f, FaceGiverSmile, IdlePose.Apologetic(), FaceSmile, Lips(.38f,.25f));
+        Mood(208, "Crazy", Icon.GrinStars, IdleGesture.Startle, 3.2f, IdlePose.Scared(), raised, IdlePose.Laugh(), IdlePose.BigGrin(), IdleLipPose.Teeth,.94f);
+        Mood(209, "Bored", Icon.Tired, IdleGesture.Sleepy, 7.8f, FaceGiverLidded, FaceCalm, FaceRelaxed, IdleLips(-.1f,-.23f));
+        Mood(210, "Puppy Eyes", Icon.SadTear, IdleGesture.Shy, 5.6f, IdlePose.Amazed(), IdlePose.Worried(), FaceWorried, Lips(-.54f,.6f));
+        Mood(211, "Sulking", Icon.Frown, IdleGesture.Pout, 5f, IdlePose.Annoyed(), IdlePose.Furrow(), puff, Lips(-.69f,.68f));
+        Mood(212, "Holding Back Laughter", Icon.GrinBeamSweat, IdleGesture.Laugh, 5.3f, FaceGiverSmile, raised, IdlePose.Laugh(), Lips(.94f,.31f),rest:.35f);
+        Mood(213, "Disgusted", Icon.Meh, IdleGesture.Scoff, 4.9f, IdlePose.Sneer(), IdlePose.Furrow(), IdlePose.Sneer(), IdlePose.Sneer(), IdleLipPose.Teeth);
+        Mood(214, "Disappointed", Icon.SadCry, IdleGesture.Downcast, 6.1f, FaceRelaxed, IdlePose.Sad(), FaceWorried, Lips(-.67f));
+        Mood(215, "Lost in Thought", Icon.Brain, IdleGesture.Ponder, 8.6f, IdlePose.Reflect(), IdlePose.Ponder(), FaceRelaxed, Lips(.06f,.15f));
+        Mood(216, "Whistling", Icon.Kiss, IdleGesture.Scan, 5.1f, FaceCalm, FaceGasp, puff,
+            MixFace((IdlePose.PuckerUp(),.83f,""),(Open(.14f),1f,"")), IdleLipPose.Parted,.82f);
+        Mood(217, "Cheek Puff", Icon.Flushed, IdleGesture.Quiet, 4.4f, FaceGiverFocus, FaceGasp, puff, Lips(.02f,.85f));
+        Mood(218, "Lip Bite", Icon.Smile, IdleGesture.Shy, 5.2f, FaceSmirk, worried, FaceSmirk,
+            MixFace((IdlePose.BigGrin(),.43f,""),(Detail("dlip_01",-.003f,.002f),1f,"")), IdleLipPose.Teeth,.6f);
+        Mood(219, "Teasing", Icon.GrinTongueSquint, IdleGesture.Question, 4.8f, FaceGiverSmile, skeptical, FaceSmile, IdleLips(.18f,.89f));
+        Mood(220, "Tongue Out", Icon.GrinTongueSquint, IdleGesture.Scan, 5.6f, FaceCalm, FaceGasp, FaceSmile, Open(.64f,.52f), IdleLipPose.Parted);
+        Mood(221, "Smitten", Icon.SmileBeam, IdleGesture.Quiet, 6.1f, FaceGiverSmile, worried, FaceSmile, Lips(.73f,.13f));
+        Mood(222, "Dead Inside", Icon.MehBlank, IdleGesture.Quiet, 10f, [], [], [], []);
+        Mood(223, "Chewing", Icon.Smile, IdleGesture.Chew, 4.8f, FaceCalm, FaceRelaxed, puff,
+            MixFace((Open(.15f),1f,""), (Lips(.08f,.36f),1f,"")), IdleLipPose.Parted, 0);
+        Mood(224, "Talking", Icon.Comment, IdleGesture.Talk, 4.2f, FaceCalm, raised, FaceSmile,
+            Open(.54f,.22f), IdleLipPose.Parted, 0);
+        Mood(225, "Eye Pop", Icon.Surprise, IdleGesture.DoubleTake, 4.3f, IdlePose.Surprised(), raised,
+            IdlePose.Amazed(), Open(.88f), IdleLipPose.Parted, .04f);
         Original(9, Icon.Flushed);
         Original(14, Icon.MehRollingEyes);
         Original(18, Icon.GrinTongueSquint);
@@ -215,6 +259,7 @@ public sealed partial class Plugin {
 
     private sealed partial class FaceMotion {
         public float IdleEyes, IdleBrows, IdleCheeks, IdleMouth, IdleClose, Wink;
+        public float ChewSide, RoundLips, EyePop;
         public float IdleTempo = 1f;
         private float idleStep;
         private int idlePass;
@@ -253,7 +298,7 @@ public sealed partial class Plugin {
             var breath = .5f + .5f * (float)Math.Sin(now * 1.43);
             var yaw = side * (.046f * glance - .025f * second);
             var up = .023f * accent - .018f * second;
-            Wink = IdleClose = 0;
+            ChewSide = RoundLips = EyePop = Wink = IdleClose = 0;
             switch(look.Gesture) {
                 case IdleGesture.Scan:
                     yaw *= 2.7f; up += .055f * second; break;
@@ -270,6 +315,10 @@ public sealed partial class Plugin {
                 case IdleGesture.Laugh:
                     up += .04f * accent;
                     IdleClose = .54f * accent; break;
+                case IdleGesture.DoubleTake:
+                    yaw = up = 0;
+                    if(t is > .04f and < .56f) m.NextBlink = Math.Max(m.NextBlink, now + .25);
+                    break;
                 case IdleGesture.Question:
                     yaw *= 1.9f; up = .083f * glance - .042f * second; break;
                 case IdleGesture.Focus:
@@ -305,6 +354,15 @@ public sealed partial class Plugin {
                     yaw = (look.Gesture == IdleGesture.WinkLeft ? 1 : -1) * .045f * glance;
                     break;
             }
+            switch(look.Style.Id) {
+                case 210: up = .045f + .055f * accent; break;
+                case 215: up = .055f + .075f * glance; break;
+                case 220: IdleClose = 0; break;
+                case 222:
+                    yaw = up = 0;
+                    if(now - m.BlinkAt < .2) m.NextBlink = Math.Max(m.NextBlink, m.BlinkAt + 11);
+                    break;
+            }
             yaw += (m.Sign.Yaw - yaw) * m.Sign.Weight;
             up += (m.Sign.Up - up) * m.Sign.Weight;
             GazeSide = Follow(GazeSide, yaw, dt, .035f, .055f);
@@ -317,6 +375,35 @@ public sealed partial class Plugin {
                 IdleCheeks = Laugh(t - .008f);
                 IdleMouth = Laugh(t - .015f);
             }
+            if(look.Gesture == IdleGesture.Chew) {
+                // Two clusters of bites with a pause to swallow. Load the opposite cheek on the next pass.
+                var biting = Pulse(t, .01f, .045f, .36f, .075f) + Pulse(t, .54f, .045f, .23f, .08f);
+                var cycle = MathF.Tau * (8 * t + .055f * MathF.Sin(t * MathF.Tau * 3));
+                IdleMouth = biting * (.5f - .5f * MathF.Cos(cycle));
+                ChewSide = side * biting * (.54f + .46f * MathF.Sin(cycle));
+                IdleCheeks = .18f + .72f * biting - .43f * IdleMouth;
+                IdleClose = .27f * Pulse(t, .86f, .05f, .015f, .065f);
+            } else if(look.Gesture == IdleGesture.Talk) {
+                // Short and long syllables, lip closures, a rounded vowel and a break between phrases.
+                float Syllable(float at, float width, float height) =>
+                    height * Pulse(t, at, width * .38f, width * .17f, width * .45f);
+                IdleMouth = Syllable(.02f,.069f,.62f) + Syllable(.083f,.052f,.38f)
+                    + Syllable(.145f,.097f,.98f) + Syllable(.237f,.071f,.48f) + Syllable(.31f,.08f,.71f)
+                    + Syllable(.49f,.062f,.48f) + Syllable(.56f,.103f,.83f)
+                    + Syllable(.65f,.06f,.32f) + Syllable(.713f,.11f,.68f);
+                RoundLips = Pulse(t,.126f,.043f,.025f,.061f) + .82f * Pulse(t,.53f,.056f,.032f,.05f);
+                IdleBrows = .84f * Pulse(t,.07f,.06f,.06f,.14f) + .62f * Pulse(t,.48f,.05f,.12f,.17f);
+            } else if(look.Gesture == IdleGesture.DoubleTake) {
+                var surprise = Pulse(t, .115f, .043f, .22f, .17f);
+                EyePop = .77f * surprise + .23f * Pulse(t,.134f,.032f,.009f,.054f)
+                    + .12f * Pulse(t,.23f,.028f,.01f,.067f) + .19f * Pulse(t,.505f,.034f,0,.068f);
+                IdleEyes = IdleBrows = surprise;
+                IdleMouth = Pulse(t,.147f,.079f,.22f,.21f);
+                IdleClose = .52f * Pulse(t,.04f,.04f,0,.04f) + .85f * Pulse(t,.605f,.024f,.014f,.039f);
+            }
+            if(look.Style.Id == 217) IdleCheeks = .5f + .5f * MathF.Sin(t * MathF.Tau);
+            if(look.Style.Id == 216) IdleMouth = .5f + .5f * MathF.Sin(t * 4 * MathF.Tau);
+            if(look.Style.Id == 219 && t is > .32f and < .49f) m.TongueWanted = true;
             // No breath, lip-round or voice input to the jaw in idle mode.
             AdvanceTongue(m, dt, 0, breath, 0);
         }

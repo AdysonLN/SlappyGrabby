@@ -238,6 +238,11 @@ public sealed partial class Plugin {
         if(m.Idle && style.Preview is { } idle) {
             var f = m.Motion;
             BlendRegions(style, idle, into, f.IdleEyes, f.IdleBrows, f.IdleCheeks, f.IdleMouth);
+            if(style.Id == 217) {
+                for(int i=0;i<into.Length;i++)
+                    if(idle.Regions[i]==FaceRegion.Cheeks && into[i].Bone.EndsWith("_r",StringComparison.Ordinal))
+                        into[i]=BetweenPoses(face[i],idle.Accent[i],1-f.IdleCheeks);
+            }
             return into;
         }
         if(actor == exprDemoActor && exprCycling && style.Preview is { } preview) {

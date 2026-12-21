@@ -25,7 +25,10 @@ public sealed partial class Plugin {
             face = (mainConfig.IdleFace, mainConfig.IdleFaceStrength, mainConfig.IdleFaceTongue, mainConfig.IdleFaceDrool);
         } else if(RemoteFor(actor) is { } remote) {
             face = remote.IdleFace ?? default;
+        } else if(IsActor(actor)) {
+            face = default;
         } else return null;
+        if(MatchingLook(actor) is var match && match > 0) return (match, 1f, false, false, default);
         var sign = SignFaceFor(actor);
         if(IdleLookFor(face.Style) == null)
             return sign.Weight > 0 ? (0, 1f, false, false, sign) : null;
@@ -36,6 +39,7 @@ public sealed partial class Plugin {
     private void IdleFaceMoods(double now) {
         if(!config.Enabled) return;
         if(SelfActor() is { } me) Want(me.Address);
+        if(duoState?.Preview is { } preview && PreviewActorReady(preview.Actor)) Want(preview.Actor.Address);
         foreach(var remote in remotes.Values) Want(remote.Owner);
 
         void Want(nint actor) {
@@ -91,22 +95,25 @@ public sealed partial class Plugin {
             ImGui.TextColored(SettingsWindow.Muted, "Visible to nearby pairs outside DPS.");
             ImGui.Separator();
             ImGui.Spacing();
-            var column = ImGui.GetFontSize() * 10.5f;
+            var column = MathF.Max(ImGui.GetFontSize() * 10.5f,
+                ImGui.CalcTextSize("Holding Back Laughter").X + ImGui.GetFontSize() * 1.8f);
             var height = MathF.Min(21 * ImGui.GetTextLineHeightWithSpacing(), ImGui.GetIO().DisplaySize.Y * .53f);
             if(ImGui.BeginChild("##idlelist", new Vector2(column * 2 + ImGui.GetStyle().ScrollbarSize + ImGui.GetStyle().ItemSpacing.X * 2, height), false)) {
-                Grid("Everyday", true);
+                Grid("Expressions", 2);
                 ImGui.Spacing();
-                Grid("More expressions", false);
+                Grid("Everyday", 1);
+                ImGui.Spacing();
+                Grid("More expressions", 0);
             }
             ImGui.EndChild();
 
-            void Grid(string label, bool everyday) {
+            void Grid(string label, int group) {
                 ImGui.TextColored(SettingsWindow.Soft, label);
                 if(!ImGui.BeginTable(label + "##idlefaces", 2, ImGuiTableFlags.SizingFixedFit)) return;
                 ImGui.TableSetupColumn("a", ImGuiTableColumnFlags.WidthFixed, column);
                 ImGui.TableSetupColumn("b", ImGuiTableColumnFlags.WidthFixed, column);
                 foreach(var (id, look) in IdleLooks.Value) {
-                    if(everyday != (id >= 100 || id == 4)) continue;
+                    if(group != (id >= 200 ? 2 : id >= 100 || id == 4 ? 1 : 0)) continue;
                     ImGui.TableNextColumn();
                     changed |= Choice(id, look.Icon, look.Style.Name);
                     if(ImGui.IsItemHovered()) {
@@ -115,10 +122,10 @@ public sealed partial class Plugin {
                             IdleLipPose.Parted => "This expression parts the lips.",
                             _ => "Closed lips unless Tongue out is enabled."
                         };
-                        PluginTip.Text(everyday ? lips + "\nBased on a female Miqo'te pose." : lips);
+                        PluginTip.Text(id == 219 ? "A brief tongue peek with each smile." : group == 1 ? lips + "\nBased on a female Miqo'te pose." : lips);
                     }
                 }
-                if(everyday) {
+                if(group == 2) {
                     ImGui.TableNextColumn();
                     changed |= Choice(0, FontAwesomeIcon.Meh, "None");
                 }
@@ -159,7 +166,9 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 var clicked = ImGui.Selectable(name + "##idleface" + id, picked);
                 if(!clicked || picked) return false;
+                if(config.IdleFace == 220) config.IdleFaceTongue = false;
                 config.IdleFace = id;
+                if(id == 220) config.IdleFaceTongue = true;
                 return true;
             }
         }

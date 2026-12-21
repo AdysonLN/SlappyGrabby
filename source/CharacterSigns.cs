@@ -12,12 +12,21 @@ public sealed partial class Plugin {
     // ID 13 is retired. Never interpret a sign from an older client as a new one.
     private enum Gesture {
         None, Wave, Peace, ThumbsUp, Horns, NumberOne, HighFive, Rock, FistPump, MiddleFinger, Heart, Diamond, Prayer,
-        InAndOut = 14, MouthStroke, LipTease, LipV
+        InAndOut = 14, MouthStroke, LipTease, LipV,
+        Salute, FingerGuns, Point, Okay, CrossedFingers, ThumbsDown,
+        FingerHeart, CallMe, Shush, Thinking, Facepalm, ChefKiss, Beckon, BlowKiss, PinkyPromise,
+        CrossedArms, CatPaws, BunnyEars, Watching, Frame, Shrug, Tiny, Money, Gasp, CheekHook,
+        // Internal finger keyframes, never received as a user selection.
+        Hook, Rub, Catch, PinkyHook, ThumbPress, Slap, ThumbGuard, ThumbPinned
     }
     private static readonly string[] GestureNames = ["None", "Wave", "Peace", "Thumbs up", "Horns", "Erm Actually", "High five", "Rock", "Fist pump",
-        "Middle finger", "Heart", "Diamond", "Prayer", "", "In & out", "Mouth stroke", "Lip tease", "Lip V"];
-    private static bool PairedSign(Gesture kind) => kind is Gesture.Heart or Gesture.Diamond or Gesture.Prayer or Gesture.InAndOut;
-    private static bool SuggestiveSign(Gesture kind) => kind >= Gesture.InAndOut;
+        "Middle finger", "Heart", "Diamond", "Prayer", "", "In & out", "Mouth stroke", "Lip tease", "Lip V",
+        "Salute", "Finger Guns", "Point", "Okay", "Fingers Crossed", "Thumbs Down",
+        "Finger Heart", "Call Me", "Shush", "Thinking", "Facepalm", "Chef's Kiss", "Beckon", "Blow Kiss", "Pinky Promise",
+        "Crossed Arms", "Cat Paws", "Bunny Ears", "Keep Watching", "Finger Frame", "Shrug", "Tiny", "Money", "Dramatic Gasp", "Cheek Hook"];
+    private static bool PairedSign(Gesture kind) => kind is Gesture.Heart or Gesture.Diamond or Gesture.Prayer or Gesture.InAndOut
+        or Gesture.CrossedArms or Gesture.CatPaws or Gesture.BunnyEars or Gesture.Frame or Gesture.Shrug;
+    private static bool SuggestiveSign(Gesture kind) => kind is >= Gesture.InAndOut and <= Gesture.LipV;
     private static bool SignAllowed(nint actor, Gesture kind) {
         if(!SuggestiveSign(kind)) return true;
         if(actor == 0 || LalaGuard(actor)) return false;
@@ -29,13 +38,15 @@ public sealed partial class Plugin {
     // shared by the UI, sync and bone update. Sides: 1 left, 2 right, 3 both.
     private sealed record SignChoice(Gesture Kind = Gesture.None, int Sides = 2, bool Animate = true,
         float Height = 0, float Width = 0, float Reach = 0, float Tilt = 0, bool Face = true, bool Tongue = true) {
-        public int ActiveSides => PairedSign(Kind) ? 3 : Sides;
+        public DuoPose? Duo { get; init; }
+        public float? MirrorTime { get; init; }
+        public int ActiveSides => Duo?.Sides ?? (PairedSign(Kind) ? 3 : Sides);
     }
     private volatile SignChoice characterSign = new();
 
     private static string CharacterSignState(SignChoice s) => s.Kind == Gesture.None ? string.Empty :
         FormattableString.Invariant($",\"hsg\":[{(int)s.Kind},{s.ActiveSides},{(s.Animate ? 1 : 0)},{s.Height:0.#},{s.Width:0.#},{s.Reach:0.#},{s.Tilt:0.#}]") +
-        (SuggestiveSign(s.Kind) && s.Face ? (s.Tongue ? ",\"hsgf\":3" : ",\"hsgf\":1") : "");
+        (s.Face ? (SuggestiveSign(s.Kind) && s.Tongue ? ",\"hsgf\":3" : ",\"hsgf\":1") : "");
 
     private static SignChoice? ReadCharacterSign(JsonElement d) {
         if(!d.TryGetProperty("hsg", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != 7 ||
@@ -44,7 +55,7 @@ public sealed partial class Plugin {
            !a[2].NumInt32(out var motion) || motion is < 0 or > 1) return null;
         float Offset(int i, float limit) => a[i].NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, -limit, limit) : 0;
         // Old packets carry only the hand pose. Never add a face on their behalf.
-        var face = SuggestiveSign((Gesture)id) && d.TryGetProperty("hsgf", out var flags) &&
+        var face = d.TryGetProperty("hsgf", out var flags) &&
             flags.NumInt32(out var value) && value is 1 or 3 ? value : 0;
         return new((Gesture)id, sides, motion == 1, Offset(3, 45), Offset(4, 30), Offset(5, 35), Offset(6, 55), face != 0, face == 3);
     }
@@ -90,7 +101,104 @@ public sealed partial class Plugin {
         Fold(11, 92, -9, 198);
         var thumb = new Vector3(.69f, .69f, .24f);
         var end = new Vector3(.31f, .09f, .95f);
+        void Open(float spread, float curl) {
+            Finger(2, 4 - 15 * spread, curl, curl + 3, curl + 5);
+            Finger(5, 1 - 3 * spread, curl + 1, curl + 4, curl + 6);
+            Finger(8, -2 + 10 * spread, curl + 3, curl + 8, curl + 10);
+            Finger(11, -5 + 23 * spread, curl + 5, curl + 10, curl + 14);
+            thumb = new(.89f,.15f,-.21f-.58f*spread);
+            end = new(.95f,.06f,-.1f-.4f*spread);
+        }
         switch(kind) {
+            case Gesture.Salute: Open(0, -3); break;
+            case Gesture.FingerGuns:
+            case Gesture.Frame:
+                Finger(2, 0, 0, 1, 2);
+                if(kind == Gesture.FingerGuns) Finger(5, -2, 1, 3, 5);
+                thumb = new(.18f,.12f,-.98f); end = new(.06f,.01f,-1); break;
+            case Gesture.Point:
+            case Gesture.Shush:
+                Finger(2, 0, 0, 1, 3);
+                if(kind == Gesture.Shush) {
+                    Finger(5, 3, 59, 146, 164);
+                    Finger(8, 3, 68, 153, 170);
+                    Finger(11, 6, 74, 160, 178);
+                    thumb = new(.79f,.58f,.16f); end = new(.28f,.22f,.93f);
+                }
+                break;
+            case Gesture.Okay:
+                // Present the ring edge-on to the palm, fanning the other three fingers away.
+                Finger(2, 0, 40, 123, 142);
+                Finger(5, 5, -6, 0, 4); Finger(8, 16, -4, 3, 7); Finger(11, 30, 0, 8, 12);
+                Joint(0, new(.74f,.65f,.04f), new(.05f,0,-1));
+                Joint(1, new(.99f,.14f,.08f), new(.05f,0,-1));
+                return shape;
+            case Gesture.CrossedFingers:
+                Finger(2, 14, 11, 6, 3); Finger(5, -15, -12, 0, 5); break;
+            case Gesture.ThumbsDown:
+                thumb = new(.19f,.19f,-.97f); end = new(.08f,.03f,-1); break;
+            case Gesture.FingerHeart:
+                Finger(2, -29, 66, 59, 65);
+                thumb = new(.97f,.25f,.04f); end = new(.86f,.02f,.57f); break;
+            case Gesture.CallMe:
+                Finger(11, 50, 7, 12, 16); thumb = new(.26f,.09f,-1); end = new(.21f,0,-1); break;
+            case Gesture.CheekHook:
+                Finger(2, 0, 18, 78, 105);
+                Finger(5, 5, 56, 144, 164); Finger(8, 6, 63, 154, 172); Finger(11, 8, 70, 161, 181);
+                thumb = new(.8f,.49f,-.3f); end = new(.89f,.43f,.12f); break;
+            case Gesture.Thinking:
+                Finger(2, -7, 7, 21, 33); thumb = new(.48f,.33f,-.87f); end = new(.53f,.12f,-.84f); break;
+            case Gesture.Facepalm: Open(.38f, 7); break;
+            case Gesture.Gasp: Open(.08f, 8); break;
+            case Gesture.Shrug: Open(.47f, 9); break;
+            case Gesture.CrossedArms: Open(.18f, 14); break;
+            case Gesture.BlowKiss: Open(.09f, 3); break;
+            case Gesture.Catch: Open(.26f, 35); thumb = new(.6f,.68f,-.29f); break;
+            case Gesture.ChefKiss:
+                Finger(2, 2, 39, 93, 110); Finger(5, -7, 42, 99, 116);
+                Finger(8, -18, 46, 99, 120); Finger(11, -29, 48, 105, 121);
+                thumb = new(.77f,.61f,.19f); end = new(.93f,.27f,.26f); break;
+            case Gesture.Beckon: Finger(2, 0, 12, 38, 50); break;
+            case Gesture.Hook: Finger(2, 0, 62, 155, 181); break;
+            case Gesture.PinkyPromise: Finger(11, 12, 4, 8, 12); break;
+            case Gesture.PinkyHook: Finger(11, 17, 15, 103, 134); break;
+            case Gesture.ThumbGuard:
+            case Gesture.ThumbPress:
+            case Gesture.ThumbPinned:
+                // Grip the other hand with the curled fingers. Keep the nail roll
+                // consistent across all three keys, including the horizontal pin.
+                for(int j = 2; j < 14; j += 3) Finger(j, 0, 58, 153, 182);
+                var (baseDir, tipDir) = kind switch {
+                    Gesture.ThumbGuard => (new Vector3(.69f,.18f,-.73f), new Vector3(.49f,.12f,-.86f)),
+                    Gesture.ThumbPress => (new Vector3(.69f,.46f,-.56f), new Vector3(.37f,.85f,.37f)),
+                    _ => (new Vector3(.89f,.45f,-.09f), new Vector3(.96f,.25f,.12f))
+                };
+                Joint(0,baseDir,new(-.57f,.18f,-.82f));
+                Joint(1,tipDir,new(-.57f,.18f,-.82f));
+                return shape;
+            case Gesture.Slap:
+                // Open the gaps between fingers while keeping the same contact
+                // plane as Prayer. The thumb stays behind the striking surface.
+                Finger(2,-8,-3,-14,-14); Finger(5,-1,-6,-16,-16);
+                Finger(8,6,-9,-14,-14); Finger(11,13,-10,-15,-15);
+                Joint(0,new(.81f,-.12f,-.57f),new(-.35f,-.28f,-.92f));
+                Joint(1,new(.91f,-.07f,-.39f),new(-.35f,-.28f,-.92f));
+                return shape;
+            case Gesture.CatPaws: Open(.12f, 38);
+                for(int j=2;j<=11;j+=3) Finger(j, 2-j*.5f, 38+j, 126+j, 153+j);
+                thumb = new(.75f,.61f,.22f); end = new(.77f,.1f,.64f); break;
+            case Gesture.BunnyEars:
+                Finger(2,-13,0,4,7); Finger(5,10,1,6,9); break;
+            case Gesture.Watching:
+                Finger(2,-9,0,0,1); Finger(5,9,0,0,1); break;
+            case Gesture.Tiny:
+                Finger(2,-3,31,104,121);
+                thumb = new(.78f,.62f,.02f); end = new(.98f,.15f,.03f); break;
+            case Gesture.Money:
+            case Gesture.Rub:
+                Finger(2, 1, 32, 63, 85); Finger(5,-3,39,74,96);
+                thumb = kind == Gesture.Rub ? new(.72f,.68f,.18f) : new(.86f,.48f,.06f);
+                end = kind == Gesture.Rub ? new(.47f,-.05f,.88f) : new(.92f,.04f,.39f); break;
             case Gesture.Wave:
             case Gesture.HighFive:
                 var spread = kind == Gesture.Wave ? .65f : 1f;
@@ -214,6 +322,7 @@ public sealed partial class Plugin {
         var wave = Phrase(5.8f, 2.45f, 2.15f);
         var sway = s.Animate ? .65f * MathF.Sin(time * 1.18f) + .35f * MathF.Sin(time * 1.93f) : 0f;
         var pump = Phrase(6.7f, 1.85f, 1.28f);
+        if(s.Kind >= Gesture.Salute) return SocialTarget(s, time, sway);
         if(SuggestiveSign(s.Kind)) {
             var rate = s.Kind switch { Gesture.InAndOut => .73f, Gesture.MouthStroke => .94f, Gesture.LipTease => .32f, _ => .21f };
             var travel = s.Animate ? MathF.Sin(time * MathF.Tau * rate + .38f * sway) : 0f;
@@ -314,6 +423,19 @@ public sealed partial class Plugin {
     // Keep the elbow below the raised fist and let the forearm carry the
     // inward tilt. Other signs keep their usual space beside the torso.
     private static Vector3 SignElbowPole(Gesture kind, float outward) {
+        switch(kind) {
+            case Gesture.Salute: return new(1.65f * outward, -.12f, -.28f);
+            case Gesture.CallMe: return new(.94f * outward, -1, -.32f);
+            case Gesture.Shush:
+            case Gesture.CheekHook: return new(.19f * outward, -1, .32f);
+            case Gesture.Thinking: return new(.49f * outward, -1, .48f);
+            case Gesture.BunnyEars: return new(.25f * outward, -1, -.08f);
+            case Gesture.Shrug: return new(.33f * outward, -1, .45f);
+            case Gesture.Frame: return new(1.2f * outward, -.7f, .06f);
+            case Gesture.Watching:
+            case Gesture.BlowKiss:
+            case Gesture.ChefKiss: return new(.39f * outward, -1, .56f);
+        }
         var width = kind == Gesture.MiddleFinger ? .24f : PairedSign(kind) ? 1f : .6f;
         return new(outward * width, -1, .14f);
     }
@@ -327,9 +449,12 @@ public sealed partial class Plugin {
     }
 
     private sealed class SignArm(int side, SignChoice choice) {
+        public ActorOne? PreviewActor;
         public readonly int Side = side;
         public readonly HandHold Wrist = new() { Side = side };
         public readonly float[] Shape = GestureShape(choice.Kind, side);
+        private readonly float[] startShape = GestureShape(choice.Kind, side);
+        private readonly float[]? accentShape = AccentShape(choice.Kind, side);
         public SignChoice Choice = choice;
         public readonly SignPlace Place = new();
         public float Pitch, Weight, Time, Travel;
@@ -346,10 +471,10 @@ public sealed partial class Plugin {
             var first = Weight == 0;
             Weight = Math.Clamp(Weight + dt * (lowering ? -3.4f : 2.35f), 0, 1);
             Posed = false;
-            var face = SuggestiveSign(Choice.Kind) && Choice.Face && !lowering;
+            var face = Choice.Face && !lowering;
             FaceWeight = Math.Min(Weight, Math.Clamp(FaceWeight + dt * (face ? 3f : -3.4f), 0, 1));
-            TongueWeight = Math.Min(FaceWeight, Math.Clamp(TongueWeight + dt * (face && Choice.Tongue ? 3f : -4f), 0, 1));
-            Time += dt;
+            TongueWeight = Math.Min(FaceWeight, Math.Clamp(TongueWeight + dt * (face && SuggestiveSign(Choice.Kind) && Choice.Tongue ? 3f : -4f), 0, 1));
+            Time = Choice.MirrorTime ?? Time + dt;
             var target = GestureTarget(Choice, Time);
             var k = first ? 1f : 1 - MathF.Exp(-dt * 20);
             Place.Side += (target.Offset.X - Place.Side) * k;
@@ -359,6 +484,18 @@ public sealed partial class Plugin {
             Place.Tilt += (target.Tilt - Place.Tilt) * k;
             Pitch += (target.Pitch - Pitch) * k;
             Travel += (target.Travel - Travel) * k;
+            if(Choice.Duo is { } duo) {
+                var goal = duo.Goal(Side);
+                for(int i = 0; i < Shape.Length; i++) {
+                    var targetValue = goal.Shape[i];
+                    if(goal.Accent != null) targetValue += (goal.Accent[i] - targetValue) * goal.Mix;
+                    Shape[i] += (targetValue - Shape[i]) * k;
+                }
+            } else if(accentShape != null) {
+                var mix = Travel;
+                for(int i = 0; i < Shape.Length; i++)
+                    Shape[i] = startShape[i] + (accentShape[i] - startShape[i]) * mix;
+            } else if(Choice.Kind == Gesture.HighFive) startShape.CopyTo(Shape,0);
         }
     }
 
@@ -367,13 +504,15 @@ public sealed partial class Plugin {
 
     private void ApplyCharacterSigns(List<nint> recorded, float dt) {
         var self = SelfActor()?.Address ?? 0;
+        var local = duoState;
         bool Busy(nint who, int side, RemotePlayer? remote) =>
             (who == self ? phoneUp || FightActive || hands[side] != null :
                 remote?.PhoneUp == true || remote?.Fight.In == true || remote?.Hands[side] != null)
+            || (who != self && remote == null && gposeHands.TryGetValue(who, out var held) && held[side] != null)
             || phoneWeight.ContainsKey(who) || signWeight.ContainsKey(who)
             || leashFistPosed.ContainsKey((who, side)) || carryWeight.ContainsKey(who)
             || carryPosed.Contains(who) || carryCarriers.Contains(who) || BalloonDangles(who);
-        void Want(nint who, SignChoice? choice, RemotePlayer? remote) {
+        void Want(nint who, SignChoice? choice, RemotePlayer? remote, ActorOne? actor = null) {
             if(who == 0 || choice == null || choice.Kind == Gesture.None || !ObjectAlive(who) || !SignAllowed(who, choice.Kind)) return;
             if(PairedSign(choice.Kind)) {
                 // Wait for both arms to finish their previous gesture. Start
@@ -385,11 +524,16 @@ public sealed partial class Plugin {
             }
             for(var side = 0; side < 2; side++)
                 if((choice.ActiveSides & (1 << side)) != 0 && !signArms.ContainsKey((who, side)) && !Busy(who, side, remote))
-                    signArms[(who, side)] = new SignArm(side, choice);
+                    signArms[(who, side)] = new SignArm(side, choice) { PreviewActor = actor };
         }
+        BuildDuos(self, local, recorded, Busy);
+        SignChoice? Request(nint who, RemotePlayer? other) => duoSigns.TryGetValue(who, out var active) ? active
+            : who == self ? characterSign : other?.RaisedSign;
         if(config.Enabled) {
-            Want(self, characterSign, null);
-            foreach(var r in remotes.Values) Want(r.Owner, r.RaisedSign, r);
+            Want(self, Request(self,null), null);
+            if(local?.Preview is { Actor: var actor } && duoSigns.TryGetValue(actor.Address, out var pose))
+                Want(actor.Address, pose, null, actor);
+            foreach(var r in remotes.Values) Want(r.Owner, Request(r.Owner,r), r);
         }
         if(signArms.Count == 0) return;
         signArmKeys.Clear();
@@ -400,7 +544,9 @@ public sealed partial class Plugin {
             var remote = mine ? null : RemoteFor(who);
             if(!ObjectAlive(who)) { signArms.Remove(key); continue; }
             var arm = signArms[key];
-            var request = mine ? characterSign : remote?.RaisedSign;
+            // An actor slot can be reused while its previous gesture is fading out.
+            if(arm.PreviewActor is { } owner && !PreviewActorReady(owner)) { signArms.Remove(key); continue; }
+            var request = Request(who, remote);
             // Another controller owns this hand. Don't ease over its writes.
             if(Busy(who, side, remote) || !SignAllowed(who, arm.Choice.Kind)) { signArms.Remove(key); continue; }
             var lowering = !config.Enabled || request == null || request.Kind != arm.Choice.Kind || (request.ActiveSides & (1 << side)) == 0 ||
@@ -449,44 +595,75 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             ImGui.Checkbox("Animate", ref animate);
             ImGui.Spacing();
-            var size = new Vector2(ImGui.GetFontSize() * 10.5f, ImGui.GetFrameHeight() * 1.24f);
+            plugin.DuoStatus();
+            ImGui.Checkbox("Matching Face##sign", ref face);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Use the gesture's expression until the hands lower. Pair emotes use your choice when you join.");
+            var size = new Vector2(ImGui.GetFontSize() * 11.25f, ImGui.GetFrameHeight() * 1.22f);
             void Choice(int i) {
                 var picked = kind == (Gesture)i;
                 if(picked) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(.08f, .43f, .39f, 1));
                 if(ImGui.Button(GestureNames[i] + "##gesture", size)) kind = picked ? Gesture.None : (Gesture)i;
                 if(picked) ImGui.PopStyleColor();
             }
-            for(var i = 1; i < (int)Gesture.Heart; i++) {
-                if(i % 2 == 0) ImGui.SameLine();
-                Choice(i);
-            }
-            ImGui.Spacing();
-            ImGui.TextColored(SettingsWindow.Soft, "Two hands");
-            for(var i = (int)Gesture.Heart; i <= (int)Gesture.Prayer; i++) {
-                if((i - (int)Gesture.Heart) % 2 == 1) ImGui.SameLine();
-                Choice(i);
-            }
-            if(SelfActor() is { } me && SignAllowed(me.Address, Gesture.InAndOut)) {
-                ImGui.Spacing();
-                ImGui.TextColored(SettingsWindow.Soft, "Suggestive");
-                ImGui.SameLine();
-                ImGui.Checkbox("Face##sign", ref face);
-                if(ImGui.IsItemHovered()) PluginTip.Text("Match the expression to the sign. Lower your hands to return to your idle face.");
-                ImGui.SameLine();
-                ImGui.BeginDisabled(!face);
-                ImGui.Checkbox("Tongue##sign", ref tongue);
-                ImGui.EndDisabled();
-                for(var i = (int)Gesture.InAndOut; i < GestureNames.Length; i++) {
-                    if((i - (int)Gesture.InAndOut) % 2 == 1) ImGui.SameLine();
+            void Classic() {
+                for(var i = 1; i < (int)Gesture.Heart; i++) {
+                    if(i % 2 == 0) ImGui.SameLine();
                     Choice(i);
-                    if(ImGui.IsItemHovered()) PluginTip.Text((Gesture)i switch {
-                        Gesture.InAndOut => "Both hands. The right index slides through a loop on the left.",
-                        Gesture.MouthStroke => "A loose grip moving back and forth in front of the lips.",
-                        Gesture.LipTease => "Rest a fingertip on the lower lip.",
-                        _ => "Frame the lips with two fingers."
-                    });
+                }
+                ImGui.Spacing();
+                ImGui.TextColored(SettingsWindow.Soft, "Two hands");
+                for(var i = (int)Gesture.Heart; i <= (int)Gesture.Prayer; i++) {
+                    if((i - (int)Gesture.Heart) % 2 == 1) ImGui.SameLine();
+                    Choice(i);
+                }
+                if(SelfActor() is { } me && SignAllowed(me.Address, Gesture.InAndOut)) {
+                    ImGui.Spacing();
+                    ImGui.TextColored(SettingsWindow.Soft, "Suggestive");
+                    ImGui.SameLine();
+                    ImGui.BeginDisabled(!face);
+                    ImGui.Checkbox("Tongue##sign", ref tongue);
+                    ImGui.EndDisabled();
+                    for(var i = (int)Gesture.InAndOut; i <= (int)Gesture.LipV; i++) {
+                        if((i - (int)Gesture.InAndOut) % 2 == 1) ImGui.SameLine();
+                        Choice(i);
+                        if(ImGui.IsItemHovered()) PluginTip.Text((Gesture)i switch {
+                            Gesture.InAndOut => "Both hands. The right index slides through a loop on the left.",
+                            Gesture.MouthStroke => "A loose grip moving back and forth in front of the lips.",
+                            Gesture.LipTease => "Rest a fingertip on the lower lip.",
+                            _ => "Frame the lips with two fingers."
+                        });
+                    }
                 }
             }
+            void NewSigns() {
+                void Group(string title, Gesture first, Gesture last) {
+                    ImGui.TextColored(SettingsWindow.Soft,title);
+                    for(int i=(int)first;i<=(int)last;i++) {
+                        if((i-(int)first)%2==1) ImGui.SameLine();
+                        Choice(i);
+                    }
+                    ImGui.Spacing();
+                }
+                Group("Everyday",Gesture.Salute,Gesture.ThumbsDown);
+                Group("Expressive",Gesture.FingerHeart,Gesture.PinkyPromise);
+                Group("Poses",Gesture.CrossedArms,Gesture.CheekHook);
+            }
+            if(ImGui.BeginTabBar("##signcategories")) {
+                void Tab(string title,Action draw) {
+                    if(!ImGui.BeginTabItem(title)) return;
+                    var width = size.X*2 + ImGui.GetStyle().ItemSpacing.X + ImGui.GetStyle().ScrollbarSize;
+                    var height = MathF.Min(ImGui.GetIO().DisplaySize.Y*.48f, (size.Y+ImGui.GetStyle().ItemSpacing.Y)*13);
+                    if(ImGui.BeginChild("##signlist"+title, new Vector2(width,height),false)) draw();
+                    ImGui.EndChild();
+                    ImGui.EndTabItem();
+                }
+                Tab("Signs",Classic);
+                Tab("Gestures",NewSigns);
+                Tab("Pair Emotes",()=>plugin.DrawDuoMenu(size));
+                ImGui.EndTabBar();
+            }
+            if(kind==Gesture.Point) plugin.DrawPointMode();
+            else plugin.pickPoint=false;
             if(paired != PairedSign(kind) || SuggestiveSign(s.Kind) != SuggestiveSign(kind))
                 height = width = reach = tilt = 0;
             ImGui.Spacing();
@@ -506,6 +683,7 @@ public sealed partial class Plugin {
             }
             ImGui.SameLine();
             if(ImGui.Button("Lower hands", size)) {
+                plugin.duoState=null;
                 if(PairedSign(kind) || SuggestiveSign(kind)) height = width = reach = tilt = 0;
                 kind = Gesture.None;
             }

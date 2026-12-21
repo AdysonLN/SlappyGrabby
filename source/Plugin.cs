@@ -1099,8 +1099,10 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.Toggle();
                 else if(arg.Equals("faces", StringComparison.OrdinalIgnoreCase) || arg.Equals("face", StringComparison.OrdinalIgnoreCase)) idleFaceWindow.Toggle();
                 else if(arg.Equals("signs", StringComparison.OrdinalIgnoreCase)) signsWindow.Toggle();
-                else if(arg.Equals("signs off", StringComparison.OrdinalIgnoreCase)) characterSign = PairedSign(characterSign.Kind) || SuggestiveSign(characterSign.Kind)
-                    ? characterSign with { Kind = Gesture.None, Height = 0, Width = 0, Reach = 0, Tilt = 0 } : characterSign with { Kind = Gesture.None };
+                else if(arg.Equals("signs off", StringComparison.OrdinalIgnoreCase)) {
+                    duoState = null;
+                    characterSign = characterSign with { Kind = Gesture.None, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
+                }
                 else if(arg.Equals("emote record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) EmoteRecordCommand(); }
                 else if(arg.Equals("timeline", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) timelineWindow.Toggle(); }
                 else if(arg.Equals("dps dev", StringComparison.OrdinalIgnoreCase)) dpsDevWindow.Toggle();
@@ -1306,6 +1308,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("status notes", UpdateStatusNotes, () => { CloseNoteToasts(); RemoveNoteBars(); });
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
         if(!config.Enabled) {
+            duoState = null;
             if(offAt == default) { offAt = DateTime.UtcNow; Step("turn off", TurnOffEverything); }
             if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) Step("sync", UpdateSync);   // (the let go sent first)
             else if(sync != null) StopSync();
@@ -1315,6 +1318,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("floor probe", UpdateFloorProbe);
         Step("sync", UpdateSync);
         Step("hand consent", UpdateHandConsent);
+        Step("pair emotes", UpdateDuo);
         Step("leash consent", UpdateLeashConsent);
         Step("balloons off", DespawnFloatedOff);
         Step("lead", () => {

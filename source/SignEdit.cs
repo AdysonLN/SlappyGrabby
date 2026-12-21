@@ -35,6 +35,7 @@ public sealed partial class Plugin {
 
     /// <summary>The edit on this sign hand: yours from your settings, a pair's as they sent it.</summary>
     private SignEditData? SignEditOf(nint actor, SignArm arm) {
+        if(arm.Choice.Duo != null) return null;
         if(SelfActor() is { } me && me.Address == actor)
             return config.SignEdits.TryGetValue(SignEditKey(arm.Choice.Kind, arm.Side), out var e) ? SignEditRead(e) : null;
         return RemoteFor(actor) is { } remote && remote.RaisedSign?.Kind == arm.Choice.Kind && remote.SignEdit[arm.Side] is { } t ? new SignEditData(t.Move, t.Turn, t.Elbow) : null;
@@ -99,7 +100,7 @@ public sealed partial class Plugin {
     /// <summary>(Each frame, before the clicks are looked at) the handles on your raised sign hands - and the drags on them.</summary>
     private void DrawSignGizmos() {
         signGizmoBusy = false;
-        if(!signEditOn || !signsWindow.IsOpen || SelfActor() is not { } me || characterSign.Kind == Gesture.None) {
+        if(!signEditOn || !signsWindow.IsOpen || SelfActor() is not { } me || characterSign.Kind == Gesture.None || duoState != null) {
             EndSignDrag();
             return;
         }
