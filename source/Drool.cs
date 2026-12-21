@@ -50,7 +50,7 @@ public sealed partial class Plugin {
 
         void DrawDrool(nint who, FaceMood face, DroolPick? picker) {
             if(!config.Enabled || !face.DroolWanted || !face.FacePosed || face.Mouth || face.KissHide > .01f ||
-               !ObjectAlive(who) || DrawnLalafell(who)) { face.Drool = null; return; }
+               !ObjectAlive(who) || (DrawnLalafell(who) && !face.Idle)) { face.Drool = null; return; }   // (a Lalafell: an idle face's - silly, not a DPS's)
             if(face.Drool == null && (!face.In && !face.Idle || face.Show < .45f)) return;   // (an idle face's drool too: IdleFace.cs)
             // (only close by and on the screen: within 4 m of the camera to start - kept to 4.5 m once going, so it
             // doesn't flicker at the edge)

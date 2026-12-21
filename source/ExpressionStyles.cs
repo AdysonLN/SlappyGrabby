@@ -225,15 +225,17 @@ public sealed partial class Plugin {
     }
 
     private readonly Dictionary<nint, FaceDelta[]> styleNow = new();
+    private readonly Dictionary<nint, FaceDelta[]> styleNowMouth = new();   // (a combined idle face's mouth: its own)
 
     /// <summary>The style as it is this frame: each bone's change scaled - built up by how far gone, the jaw and tongue
     /// swaying slowly, rolled eyes fluttering a little (further at the peak), a thrust's kick through the brows, lids and
     /// jaw - eased in and out, never a jump (a kick that snapped in twitched the face).</summary>
-    private FaceDelta[] StyleMoving(nint actor, FaceMood m, ExprStyle style, double now) {
+    private FaceDelta[] StyleMoving(nint actor, FaceMood m, ExprStyle style, double now, bool mouthPart = false) {
         var face = style.Face;
-        if(!styleNow.TryGetValue(actor, out var into) || into.Length != face.Length) {
-            if(styleNow.Count > 32) styleNow.Clear();
-            styleNow[actor] = into = new FaceDelta[face.Length];
+        var buffers = mouthPart ? styleNowMouth : styleNow;
+        if(!buffers.TryGetValue(actor, out var into) || into.Length != face.Length) {
+            if(buffers.Count > 32) buffers.Clear();
+            buffers[actor] = into = new FaceDelta[face.Length];
         }
         if(m.Idle && style.Preview is { } idle) {
             var f = m.Motion;

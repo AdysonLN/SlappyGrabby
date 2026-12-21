@@ -144,8 +144,8 @@ public sealed partial class Plugin {
         public (bool PussyOn, float Pussy, bool ButtOn, float Butt)? Holes;   // (DPS: their pussy, butthole open round it - how much)
         public (float From, float To)? BellyDepth;          // (where their belly starts to swell, and is all the way - m)
         public (bool On, float Strength, int Style, bool Tongue, bool Drool, int GiverStyle, bool GiverTongue)? Faces;
-        public (int Style, float Strength, bool Tongue, bool Drool, float Mouth)? IdleFace;
-        public float FaceTongueLift, IdleTongueLift;   // (their tongue tipped up / down, degrees - the DPS faces', the idle face's)
+        public (int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle)? IdleFace;
+        public float FaceTongueLift, FaceTongueSide, IdleTongueLift, IdleTongueSide;   // (their tongue tipped up / down, degrees - the DPS faces', the idle face's)
         public Vector3 FaceLipRest, FaceTongueRest;
         public (bool On, int Voice, float Volume, float Rate)? Moan;    // (their moans - Moans.cs)
         public (bool On, float At, float Give)? Knot;        // (their shaft's knot - Knot.cs)
@@ -176,11 +176,9 @@ public sealed partial class Plugin {
         public bool PhoneUp;                                 // (their selfie phone up - Phone.cs)
         public Vector3 PhoneOffset;
         public string PhoneLook = string.Empty;
+        public Vector3? PhoneStick;   // (their selfie stick: from the grip to its far end, their body's frame - null: none)
         public PhonePose? PhoneHeld;                         // (how they hold it - their "Me"; null: an older plugin, yours used)
         public Vector3 PhoneOffsetShown = new(float.NaN);   // (where their phone's drawn - eased to PhoneOffset)
-        public Vector3 PhoneGlideFrom = new(float.NaN);      // (a new spot from them: glided to from where it was drawn, over about the time since the last)
-        public DateTime PhoneGlideAt, PhoneChangedAt;
-        public float PhoneGlideTakes = 0.25f;
         public float[]? PhoneHeldShown;
         public int Sign;                                     // (the hand sign they're making - HandSigns.cs; 0: none)
         public SignPlace? SignHeld;

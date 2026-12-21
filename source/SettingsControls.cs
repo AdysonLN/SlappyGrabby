@@ -24,7 +24,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private static Vector4 PanelAccent => ImGui.GetStyle().Colors[(int)ImGuiCol.CheckMark];
+    private static readonly Vector4 PanelAccent = new(0.85f, 0.85f, 0.85f, 1f);
     private static Vector4 PanelSelection => Vector4.Lerp(SettingsWindow.ActionBackground,PanelAccent,0.42f);
 
     private static bool PanelChoice(string label, float width, bool selected, FontAwesomeIcon? icon = null) =>

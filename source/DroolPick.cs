@@ -69,6 +69,7 @@ public sealed partial class Plugin {
     private sealed class DroolPick {
         public required nint Actor;
         public required bool Tongue;
+        public bool Idle;   // (the idle face's drool - the Face window: a Lalafell's too)
         public volatile DroolFrame? Frame;
         public volatile DroolHover? Hover;
         public Vector3[] Screen = Array.Empty<Vector3>();
@@ -84,7 +85,7 @@ public sealed partial class Plugin {
     private unsafe DroolPick? BeginDroolPickFrame() {
         var pick = droolPick;
         if(pick != null && (!mainConfig.Enabled || renderFrame - droolPickShown > 4 ||
-           !ObjectAlive(pick.Actor) || LalaGuard(pick.Actor))) pick = null;
+           !ObjectAlive(pick.Actor) || (!pick.Idle && LalaGuard(pick.Actor)))) pick = null;
         if(posedDroolPick is { } old && old != pick && faceWrites.TryGetValue(old.Actor, out var w)) {
             var pose = ObjectAlive(old.Actor) ? FacePose(old.Actor, alternateJaw: true) : null;
             if(pose != null && faceShapes.TryGetValue(old.Actor, out var shape) && shape.Skeleton == (nint)pose->Skeleton &&
@@ -163,9 +164,9 @@ public sealed partial class Plugin {
 
     private bool UpdateDroolPick() {
         if(droolPick is not { } pick) return false;
-        if(!mainConfig.Enabled || !EditingSettings.FacesOn || !EditingSettings.FaceDrool ||
+        if(!mainConfig.Enabled || (pick.Idle ? !mainConfig.IdleFaceDrool : !EditingSettings.FacesOn || !EditingSettings.FaceDrool) ||
            renderFrame - droolPickShown > 4 || FluidPickWho() != pick.Actor || !ObjectAlive(pick.Actor) ||
-           LalaGuard(pick.Actor) || KeyDown(VirtualKey.ESCAPE)) {
+           (!pick.Idle && LalaGuard(pick.Actor)) || KeyDown(VirtualKey.ESCAPE)) {
             droolPick = null;
             return true;
         }
