@@ -93,10 +93,10 @@ public sealed partial class Plugin {
         var clicked = ImGui.InvisibleButton(id, size);
         var hovered = ImGui.IsItemHovered();
         var alpha = ImGui.GetStyle().Alpha;   // (in a part that's off: faded with it)
-        var colour = hovered ? new Vector4(1f, 0.55f, 0.82f, 1f) : same ? new Vector4(0.5f, 0.5f, 0.55f, 0.55f) : new Vector4(0.88f, 0.88f, 0.92f, 0.95f);
+        var colour = hovered ? PanelAccent : ImGui.GetStyle().Colors[(int)(same ? ImGuiCol.TextDisabled : ImGuiCol.Text)];
         colour.W *= alpha;
         SettingsWindow.IconText(ImGui.GetWindowDrawList(), at + size / 2, FontAwesomeIcon.Redo, colour, 0.8f);
-        if(hovered) PluginTip.Text(same ? "As it comes" : "Back to as it comes");
+        if(hovered) PluginTip.Action(same ? "Already at default" : "Restore default");
         return clicked;
     }
 

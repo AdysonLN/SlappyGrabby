@@ -463,7 +463,7 @@ public sealed partial class Plugin {
             changed |= UiToggle("Hair", ref config.Hair);
             ImGui.SameLine();
             changed |= UiToggle("Tail", ref config.Tail);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Only on someone whose tail is drawn (not one hidden by a mod).");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Only on someone whose tail is drawn (not one hidden by a mod).");
             if(Settings.LooseGrabOn) changed |= UiToggle("Ears", ref config.Ears);
             if(UiToggle("Rue belly", ref config.RueBelly)) { if(config.RueBelly) config.Belly = false; changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Text("The belly's own soft bones (iv_fukubu_phys) instead of the lower spine.");

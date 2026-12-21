@@ -15,6 +15,8 @@ public sealed partial class Plugin {
     // size, as other windows are: nothing in it grows or shrinks. What's in it reflows instead: the spots wrap to fit, the
     // settings scroll in whatever height is left.
     private sealed class DpsWindow : Window {
+        public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
+        public override void PostDraw() => ImGui.PopStyleColor();
         private readonly Plugin plugin;
 
         public DpsWindow(Plugin plugin) : base("DPS###GrabbySlappyDpsWindow", ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
@@ -30,6 +32,7 @@ public sealed partial class Plugin {
         public override void Draw() {
             var was = UiZoom;
             UiZoom = 1f;
+            using var controls = new PanelStyle();
             var size = ImGui.GetWindowSize();
             try {
                 if(plugin.settingsWindow.DrawDpsWindow(ImGui.GetContentRegionAvail().X)) plugin.Save();
@@ -51,6 +54,8 @@ public sealed partial class Plugin {
     // Your spots' setup: at Dalamud's own size like the DPS window (nothing grows or shrinks), its dropdowns the same thin
     // violet bars; as big as what's open in it.
     private sealed class DpsConfigWindow : Window {
+        public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
+        public override void PostDraw() => ImGui.PopStyleColor();
         private readonly Plugin plugin;
 
         public DpsConfigWindow(Plugin plugin) : base("Configure Holes###GrabbySlappyDpsConfig", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
@@ -68,6 +73,7 @@ public sealed partial class Plugin {
         public override void Draw() {
             var was = UiZoom;
             UiZoom = 1f;
+            using var controls = new PanelStyle();
             var size = ImGui.GetWindowSize();
             var global = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
             // (its width's yours - its height follows what's open, up to most of the screen; past that it scrolls)
@@ -84,7 +90,7 @@ public sealed partial class Plugin {
                     {
                         var pillHeight = ImGui.GetFrameHeight();
                         var toyLabel = "Test Toy";
-                        var toySize = new Vector2(ImGui.CalcTextSize(toyLabel).X + 22 * global, pillHeight);
+                        var toySize = new Vector2(ImGui.CalcTextSize(toyLabel).X + 36 * global, pillHeight);
                         var rowAt = ImGui.GetCursorScreenPos();
                         var full = ImGui.GetContentRegionAvail().X;
                         ImGui.TextUnformatted("See-through");
@@ -96,7 +102,7 @@ public sealed partial class Plugin {
                         if(!SelfLalafell || Client.IsGPosing) {   // (as the presets: no DPS for a Lalafell outside GPose)
                             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + full - toySize.X, rowAt.Y));
                             var toyOn = plugin.dpsPropOn;
-                            if(toyOn ? SettingsWindow.DpsHazardPill("holetoy", toyLabel, toySize) : SettingsWindow.DpsPill("holetoy", toyLabel, toySize, SettingsWindow.DpsPinkLit, true)) plugin.dpsPropOn = !toyOn;
+                            if(SettingsWindow.ToyButton("holetoy", toyLabel, toySize, toyOn)) plugin.dpsPropOn = !toyOn;
                             if(ImGui.IsItemHovered()) PluginTip.Text(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
                         }
                         ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + pillHeight + ImGui.GetStyle().ItemSpacing.Y));

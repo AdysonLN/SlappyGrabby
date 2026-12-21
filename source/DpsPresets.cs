@@ -126,7 +126,11 @@ public sealed partial class Plugin {
             ImGui.EndCombo();
         }
         ImGui.SameLine();
-        if(ImGui.Button((big ? "SAVE" : "Save") + "##dpspresetsave")) { if(dpsPresetName.Length == 0) dpsPresetName = $"Preset {presets.Count + 1}"; ImGui.OpenPopup("##dpspresetname"); }
+        if(SettingsWindow.ActionButton("##dpspresetsave", Dalamud.Interface.FontAwesomeIcon.Save, big ? "SAVE" : "Save",
+            new System.Numerics.Vector2(OptionsWindow.PresetSaveWidth, ImGui.GetFrameHeight()), false, SettingsWindow.Teal, PanelSelection)) {
+            if(dpsPresetName.Length == 0) dpsPresetName = $"Preset {presets.Count + 1}";
+            ImGui.OpenPopup("##dpspresetname");
+        }
         if(PluginTip.BeginPopup("##dpspresetname")) {
             ImGui.TextUnformatted(Client.IsGPosing && dpsPose.Count > 0 ? "Save the DPS settings - and who's posed into whom here - as:" : "Save the DPS settings as:");
             ImGui.SetNextItemWidth(220 * scale);

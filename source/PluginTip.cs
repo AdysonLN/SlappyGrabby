@@ -62,6 +62,10 @@ internal static class PluginTip {
     internal static void Action(string label, string key = "LMB") => Show(null, null, (label, key));
 
     internal static void Show(string? title, string? detail, params (string Label, string Key)[] actions) {
+        ShowWithHint(title, detail, null, actions);
+    }
+
+    internal static void ShowWithHint(string? title, string? detail, string? hint, params (string Label, string Key)[] actions) {
         Begin();
         if(title != null) ImGui.TextUnformatted(title);
         if(!string.IsNullOrEmpty(detail)) {
@@ -74,6 +78,7 @@ internal static class PluginTip {
             var font = ImGui.GetFontSize();
             var padding = new Vector2(0.34f, 0.14f) * font;
             var width = title == null ? 0f : ImGui.CalcTextSize(title).X;
+            if(hint != null) width = MathF.Max(width, MathF.Min(24 * font, ImGui.CalcTextSize(hint).X));
             if(detail != null) width = MathF.Max(width, MathF.Min(24 * font, ImGui.CalcTextSize(detail).X));
             foreach(var (label, key) in actions)
                 width = MathF.Max(width, ImGui.CalcTextSize(label).X + font + BadgeWidth(key, padding));
@@ -84,6 +89,12 @@ internal static class PluginTip {
                 ImGui.GetWindowDrawList().AddText(at + new Vector2(0, padding.Y), ImGui.GetColorU32(ImGuiCol.Text), label);
                 Badge(key, at + new Vector2(width - BadgeWidth(key, padding), 0), padding, height);
             }
+        }
+        if(hint != null) {
+            ImGui.Separator();
+            ImGui.PushStyleColor(ImGuiCol.Text, ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]);
+            Body(hint);
+            ImGui.PopStyleColor();
         }
         End();
     }

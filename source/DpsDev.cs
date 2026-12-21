@@ -45,7 +45,7 @@ public sealed partial class Plugin {
             ImGui.InputText("##exprname", ref expressionName, 40);
             ImGui.SameLine();
             if(ImGui.Button("Capture my face##expr")) p.ExpressionCapture(expressionName);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Customize+ off; saved to the plugin folder's expressions");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Customize+ off; saved to the plugin folder's expressions");
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Style");
             ImGui.SameLine(110);
@@ -59,10 +59,10 @@ public sealed partial class Plugin {
             if(ImGui.Button("Next##expr")) p.SelectExpression(p.exprStyleIndex + 1);
             ImGui.SetCursorPosX(110);
             if(ImGui.Button(p.exprCycling ? "Replay this##expr" : "Demo##expr")) p.SelectExpression(p.exprStyleIndex);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Preview this style on yourself for 30 seconds.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Preview this style on yourself for 30 seconds.");
             ImGui.SameLine();
             if(ImGui.Button($"Play all {Previews.Value.Length}##expr")) p.exprDemoAsk = 2;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Play each named expression once for six seconds.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Play each named expression once for six seconds.");
             ImGui.SameLine();
             ImGui.BeginDisabled(!p.ExpressionDemoOn);
             if(ImGui.Button("Stop##exprdemo")) p.exprDemoAsk = -1;

@@ -105,10 +105,11 @@ public sealed partial class Plugin {
         var label = tongue ? "Pick tongue" : "Pick lip";
         ImGui.PushID(label);
         ImGui.BeginDisabled(who == 0 || !config.Enabled || LalaGuard(who));
-        if(ImGui.Button(active ? "Cancel" : label)) {
+        if(OptionsWindow.ToolButton(active ? "Cancel" : label,active ? Dalamud.Interface.FontAwesomeIcon.Times : Dalamud.Interface.FontAwesomeIcon.Crosshairs,
+            ImGui.GetFontSize()*8.5f,PanelAccent,active:active)) {
             droolPick = active ? null : new DroolPick { Actor = who, Tongue = tongue };
         }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("Click a point on the posed surface. The strand will follow the skin as it moves.");
+        if(ImGui.IsItemHovered()) PluginTip.Show(label,"The point follows the skin as it moves.",(active ? "Cancel picking" : "Choose a point","LMB"));
         var reset = ResetIcon(tongue ? "FaceTongueRest" : "FaceLipRest");
         if(reset) droolPick = null;
         ImGui.EndDisabled();

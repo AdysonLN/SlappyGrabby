@@ -223,21 +223,21 @@ public sealed partial class Plugin {
                 // (a stroker a level can't drive: always strokes - no choice to show)
                 if(device.Strokes && device.LevelMotors) {
                     routeChanged |= UiToggle($"Strokes follow depth##toystrokes{device.Name}", ref route.Strokes);
-                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Its stroker goes with the depth: all the way in - the sleeve down, out - up.\nThe Depth row's Taken / Given say whose - not scaled by its strength or the max intensity.\nThe wrong way round? Turn Reverse on for it in Intiface Central.\nOff: driven by a level, like the others.");
+                    if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Its stroker goes with the depth: all the way in - the sleeve down, out - up.\nThe Depth row's Taken / Given say whose - not scaled by its strength or the max intensity.\nThe wrong way round? Turn Reverse on for it in Intiface Central.\nOff: driven by a level, like the others.");
                 }
                 // (a stroker and nothing else: nothing a level would drive)
                 ImGui.BeginDisabled(device.Strokes && (route.Strokes || !device.LevelMotors) && !device.OtherMotors);
                 routeChanged |= UiToggle($"Impacts##toyroutep{device.Name}", ref route.Impacts);
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with the impacts (the Impacts row below).");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This toy buzzes with the impacts (the Impacts row below).");
                 ImGui.SameLine();
                 routeChanged |= UiToggle($"Depth##toyrouted{device.Name}", ref route.Depth);
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with the depth (the Depth row below).");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This toy buzzes with the depth (the Depth row below).");
                 ImGui.SameLine();
                 routeChanged |= UiToggle($"Slaps##toyroutes{device.Name}", ref route.Slaps);
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with slaps (the Slaps row below).");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This toy buzzes with slaps (the Slaps row below).");
                 ImGui.SameLine();
                 routeChanged |= UiToggle($"Remote##toyrouter{device.Name}", ref route.Remote);
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with a pair's toy remote on yours (the Remote row below).");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This toy buzzes with a pair's toy remote on yours (the Remote row below).");
                 ImGui.EndDisabled();
                 ImGui.EndDisabled();
                 ImGui.Unindent();
@@ -279,15 +279,15 @@ public sealed partial class Plugin {
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Remote");
         const string remoteTip = "A pair's toy remote on your toys (/slappy remote): your real toys buzz as theirs on you do.";
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip(remoteTip);
+        if(ImGui.IsItemHovered()) PluginTip.Text(remoteTip);
         ImGui.SameLine(80 * scale);
         changed |= UiToggle("Taken##toysremotetaken", ref config.ToysRemoteTaken);
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip(remoteTip);
+        if(ImGui.IsItemHovered()) PluginTip.Text(remoteTip);
         ImGui.SameLine(240 * scale);
         ImGui.SetNextItemWidth(160 * scale);
         var remotePercent = Math.Clamp(config.ToysRemoteStrength, 0f, 1f) * 100f;
         if(ImGui.SliderFloat("##toysremotestrength", ref remotePercent, 0f, 100f, "%.0f%%")) { config.ToysRemoteStrength = Math.Clamp(remotePercent / 100f, 0f, 1f); changed = true; }
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("How strong (of the max intensity).");
+        if(ImGui.IsItemHovered()) PluginTip.Text("How strong (of the max intensity).");
         ImGui.Spacing();
         ImGui.TextDisabled("Only what's done to you or by you - nobody else's. Nothing leaves this PC.");
         return changed;

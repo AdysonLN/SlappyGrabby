@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
@@ -418,11 +419,14 @@ public sealed partial class Plugin {
     }
 
     private sealed class SignsWindow : ZoomWindow {
+        public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
+        public override void PostDraw() => ImGui.PopStyleColor();
         public SignsWindow(Plugin plugin) : base(plugin, "Signs###GrabbySlappySigns",
             ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) { }
 
         protected override void DrawBody() {
             var s = plugin.characterSign;
+            if(!plugin.mainConfig.Enabled) { ImGui.TextDisabled("Enable Slappy to select a sign."); return; }
             var kind = s.Kind;
             var sides = s.Sides;
             var animate = s.Animate;
@@ -432,50 +436,44 @@ public sealed partial class Plugin {
             var width = s.Width;
             var reach = s.Reach;
             var tilt = s.Tilt;
-            ImGui.TextColored(SettingsWindow.Soft, "Hand signs");
-            ImGui.SameLine();
-            ImGui.TextColored(SettingsWindow.Teal, GestureNames[(int)kind]);
-            ImGui.TextColored(SettingsWindow.Muted, plugin.phoneUp ? "Paused while the phone is up." :
-                "Free hands only. Nearby pairs can see it.");
-            ImGui.Separator();
+            var gap = ImGui.GetStyle().ItemSpacing.X;
+            var cell = ImGui.GetFontSize() * 11.6f;
+            var full = cell*2+gap;
+            if(IdleLookFor(plugin.mainConfig.IdleFace) is { } idle)
+                ExpressionNotice(full, "Face active: " + idle.Style.Name, "Lowering your hands keeps the idle face.\nChoose None in Face to clear it.");
+            PanelHeading(GestureNames[(int)kind],FontAwesomeIcon.HandPaper,full);
+            ImGui.TextDisabled(plugin.phoneUp ? "Paused while the phone is up." : "Free hands only. Nearby pairs can see it.");
+            if(UiToggle("Preserve Sign", ref plugin.mainConfig.PreserveSign)) plugin.Save();
+            if(ImGui.IsItemHovered()) PluginTip.Text("Resume this sign when switching Slappy back on. Logging out or unloading always lowers your hands.");
             var paired = PairedSign(kind);
             ImGui.BeginDisabled(paired);
-            if(ImGui.RadioButton("Left", !paired && sides == 1)) sides = 1;
+            var sideWidth = (full-2*gap)/3;
+            if(PanelChoice("Left",sideWidth,!paired && sides == 1)) sides = 1;
             ImGui.SameLine();
-            if(ImGui.RadioButton("Right", !paired && sides == 2)) sides = 2;
+            if(PanelChoice("Right",sideWidth,!paired && sides == 2)) sides = 2;
             ImGui.SameLine();
-            if(ImGui.RadioButton("Both", paired || sides == 3)) sides = 3;
+            if(PanelChoice("Both",sideWidth,paired || sides == 3)) sides = 3;
             ImGui.EndDisabled();
-            ImGui.SameLine();
-            ImGui.Checkbox("Animate", ref animate);
-            ImGui.Spacing();
-            var size = new Vector2(ImGui.GetFontSize() * 10.5f, ImGui.GetFrameHeight() * 1.24f);
+            if(paired && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This sign uses both hands.");
+            PanelHeading("One hand",FontAwesomeIcon.HandPointer,full);
             void Choice(int i) {
                 var picked = kind == (Gesture)i;
-                if(picked) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(.08f, .43f, .39f, 1));
-                if(ImGui.Button(GestureNames[i] + "##gesture", size)) kind = picked ? Gesture.None : (Gesture)i;
-                if(picked) ImGui.PopStyleColor();
+                if(PanelChoice(GestureNames[i],cell,picked)) kind = picked ? Gesture.None : (Gesture)i;
             }
             for(var i = 1; i < (int)Gesture.Heart; i++) {
                 if(i % 2 == 0) ImGui.SameLine();
                 Choice(i);
             }
             ImGui.Spacing();
-            ImGui.TextColored(SettingsWindow.Soft, "Two hands");
+            PanelHeading("Two hands",FontAwesomeIcon.Hands,full);
             for(var i = (int)Gesture.Heart; i <= (int)Gesture.Prayer; i++) {
                 if((i - (int)Gesture.Heart) % 2 == 1) ImGui.SameLine();
                 Choice(i);
             }
-            if(SelfActor() is { } me && SignAllowed(me.Address, Gesture.InAndOut)) {
+            var showExpressions = SelfActor() is { } me && SignAllowed(me.Address, Gesture.InAndOut);
+            if(showExpressions) {
                 ImGui.Spacing();
-                ImGui.TextColored(SettingsWindow.Soft, "Suggestive");
-                ImGui.SameLine();
-                ImGui.Checkbox("Face##sign", ref face);
-                if(ImGui.IsItemHovered()) PluginTip.Text("Match the expression to the sign. Lower your hands to return to your idle face.");
-                ImGui.SameLine();
-                ImGui.BeginDisabled(!face);
-                ImGui.Checkbox("Tongue##sign", ref tongue);
-                ImGui.EndDisabled();
+                PanelHeading("Suggestive",FontAwesomeIcon.Smile,full);
                 for(var i = (int)Gesture.InAndOut; i < GestureNames.Length; i++) {
                     if((i - (int)Gesture.InAndOut) % 2 == 1) ImGui.SameLine();
                     Choice(i);
@@ -490,25 +488,46 @@ public sealed partial class Plugin {
             if(paired != PairedSign(kind) || SuggestiveSign(s.Kind) != SuggestiveSign(kind))
                 height = width = reach = tilt = 0;
             ImGui.Spacing();
-            ImGui.TextColored(SettingsWindow.Soft, "Position");
+            PanelHeading("Motion and expression",FontAwesomeIcon.SlidersH,full);
+            UiToggle("Animate",ref animate);
+            if(showExpressions) {
+                ImGui.SameLine();
+                UiToggle("Face##sign",ref face);
+                if(ImGui.IsItemHovered()) PluginTip.Text("Match the expression to suggestive signs. Lower your hands to return to your idle face.");
+                ImGui.SameLine();
+                ImGui.BeginDisabled(!face);
+                UiToggle("Tongue##sign",ref tongue);
+                ImGui.EndDisabled();
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Include tongue movement when the gesture has a matching expression.");
+            }
+            PanelHeading("Position",FontAwesomeIcon.ArrowsAlt,full);
             ImGui.BeginDisabled(kind == Gesture.None);
-            ImGui.Checkbox("Edit##signedit", ref plugin.signEditOn);
+            UiToggle("Edit position##signedit",ref plugin.signEditOn);
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                PluginTip.Text("A handle on your sign hand: left drag moves it, hold right and drag to turn it (Shift: roll), the wheel brings it nearer or further. Kept for each sign and hand.");
-            ImGui.EndDisabled();
+                PluginTip.Show("Position handles","Saved per gesture and hand.",("Move","Drag"),("Rotate","RMB + drag"),("Roll","Shift + RMB"),("Depth","Wheel"));
             if(plugin.signEditOn && kind != Gesture.None) {
                 ImGui.SameLine();
-                ImGui.TextColored(SettingsWindow.Muted, plugin.HasSignEdit(kind) ? "edited" : "as it comes");
+                ImGui.TextDisabled(plugin.HasSignEdit(kind) ? "Custom" : "Default");
             }
-            if(ImGui.Button("Reset position", size)) {
+            if(OptionsWindow.ToolButton("Reset position",FontAwesomeIcon.Redo,cell,PanelAccent,
+                hint:"Restore both hand positions for this sign only.")) {
                 height = width = reach = tilt = 0;
                 plugin.ResetSignEdit(kind);
             }
             ImGui.SameLine();
-            if(ImGui.Button("Lower hands", size)) {
+            if(OptionsWindow.ToolButton("Lower hands",FontAwesomeIcon.HandPaper,cell,SettingsWindow.Coral)) {
                 if(PairedSign(kind) || SuggestiveSign(kind)) height = width = reach = tilt = 0;
                 kind = Gesture.None;
             }
+            ImGui.EndDisabled();
+            if(OptionsWindow.ToolButton("Restore defaults",FontAwesomeIcon.Undo,full,SettingsWindow.Soft,
+                hint:"Lower hands and reset hand selection, motion and expression. Saved gesture positions are kept.")) {
+                plugin.signEditOn = false;
+                plugin.characterSign = new();
+                if(plugin.mainConfig.PreserveSign) { plugin.mainConfig.PreserveSign = false; plugin.Save(); }
+                return;
+            }
+            if(kind == Gesture.None) plugin.signEditOn = false;
             if(kind != s.Kind || sides != s.Sides || animate != s.Animate || face != s.Face || tongue != s.Tongue ||
                 height != s.Height || width != s.Width || reach != s.Reach || tilt != s.Tilt)
                 plugin.characterSign = new(kind, sides, animate, height, width, reach, tilt, face, tongue);

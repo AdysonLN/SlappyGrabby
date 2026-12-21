@@ -144,7 +144,7 @@ public sealed partial class Plugin {
         public (bool PussyOn, float Pussy, bool ButtOn, float Butt)? Holes;   // (DPS: their pussy, butthole open round it - how much)
         public (float From, float To)? BellyDepth;          // (where their belly starts to swell, and is all the way - m)
         public (bool On, float Strength, int Style, bool Tongue, bool Drool, int GiverStyle, bool GiverTongue)? Faces;
-        public (int Style, float Strength, bool Tongue, bool Drool)? IdleFace;   // their idle face (IdleFace.cs)
+        public (int Style, float Strength, bool Tongue, bool Drool, float Mouth)? IdleFace;
         public float FaceTongueLift, IdleTongueLift;   // (their tongue tipped up / down, degrees - the DPS faces', the idle face's)
         public Vector3 FaceLipRest, FaceTongueRest;
         public (bool On, int Voice, float Volume, float Rate)? Moan;    // (their moans - Moans.cs)

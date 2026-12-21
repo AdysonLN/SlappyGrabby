@@ -410,12 +410,13 @@ public sealed partial class Plugin {
             if(ImGui.InvisibleButton("##compacton", switchSize)) { config.Enabled = !config.Enabled; changed = true; }
             Tip($"The whole plugin on or off.  (version {BuildVersion})");
             var on = config.Enabled;
-            draw.AddRectFilled(switchAt, switchAt + switchSize, ImGui.GetColorU32(on ? new Vector4(0.2f, 0.7f, 0.3f, 1f) : TileBg), switchSize.Y / 2);
+            draw.AddRectFilled(switchAt, switchAt + switchSize, ImGui.GetColorU32(on ? ImGuiCol.CheckMark : ImGuiCol.FrameBg), switchSize.Y / 2);
+            var contrast = ImGui.GetColorU32(on ? ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg] with { W = 1 } : ImGui.GetStyle().Colors[(int)ImGuiCol.Text]);
             var knob = switchSize.Y / 2 - 2 * Scale;
-            draw.AddCircleFilled(switchAt + new Vector2(on ? switchSize.X - switchSize.Y / 2 : switchSize.Y / 2, switchSize.Y / 2), knob, ImGui.GetColorU32(White), 20);
+            draw.AddCircleFilled(switchAt + new Vector2(on ? switchSize.X - switchSize.Y / 2 : switchSize.Y / 2, switchSize.Y / 2), knob, contrast, 20);
             var word = on ? "ON" : "OFF";
             var wordSize = ImGui.CalcTextSize(word) * 0.75f;
-            draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.75f, switchAt + new Vector2(on ? 7 * Scale : switchSize.X - wordSize.X - 7 * Scale, (switchSize.Y - wordSize.Y) / 2), ImGui.GetColorU32(White), word);
+            draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.75f, switchAt + new Vector2(on ? 7 * Scale : switchSize.X - wordSize.X - 7 * Scale, (switchSize.Y - wordSize.Y) / 2), contrast, word);
             return changed;
         }
 
@@ -1542,18 +1543,12 @@ public sealed partial class Plugin {
             return pressed;
         }
 
-        /// <summary>A rounded button with words - filled in its colour, or quiet.</summary>
-        internal static bool DpsPill(string id, string label, Vector2 size, Vector4 fill, bool quiet = false) {
-            var at = ImGui.GetCursorScreenPos();
-            var pressed = ImGui.InvisibleButton("##" + id, size);
-            var hovered = ImGui.IsItemHovered();
-            var draw = ImGui.GetWindowDrawList();
-            var bg = quiet ? (hovered ? TileHover : TileBg) : hovered ? fill * new Vector4(1.12f, 1.12f, 1.12f, 1f) : fill;
-            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), size.Y / 2);
-            var text = ImGui.CalcTextSize(label);
-            draw.AddText(at + (size - text) / 2, ImGui.GetColorU32(White), label);
-            return pressed;
-        }
+        internal static bool DpsPill(string id, string label, Vector2 size, Vector4 fill) =>
+            ActionButton("##" + id,null,label,size,true,Coral,fill);
+
+        internal static bool ToyButton(string id, string label, Vector2 size, bool active) =>
+            active ? DpsHazardPill(id, label, size) :
+                ActionButton("##" + id, FontAwesomeIcon.Flask, label, size, false, Coral, DpsPinkLit);
 
         private static readonly Vector4 HazardYellow = new(1f, 0.8f, 0.1f, 1f);
         private static readonly Vector4 HazardBlack = new(0.07f, 0.07f, 0.07f, 1f);
@@ -1575,11 +1570,12 @@ public sealed partial class Plugin {
             var at = ImGui.GetCursorScreenPos();
             var pressed = ImGui.InvisibleButton("##" + id, size);
             var draw = ImGui.GetWindowDrawList();
-            var rounding = size.Y / 2;
+            var rounding = 5 * Scale;
             draw.AddRectFilled(at, at + size, ImGui.GetColorU32(ImGui.IsItemHovered() ? HazardYellow * new Vector4(1.08f, 1.08f, 1.08f, 1f) : HazardYellow), rounding);
             HazardStripes(draw, at + new Vector2(rounding * 0.5f, 0), at + size - new Vector2(rounding * 0.5f, 0));
             var text = ImGui.CalcTextSize(label);
-            draw.AddText(at + (size - text) / 2, ImGui.GetColorU32(HazardBlack), label);
+            IconText(draw, at + new Vector2((size.X - text.X) / 2 - 3 * Scale, size.Y / 2), FontAwesomeIcon.Flask, HazardBlack, .92f);
+            draw.AddText(at + (size - text) / 2 + new Vector2(11 * Scale, 0), ImGui.GetColorU32(HazardBlack), label);
             return pressed;
         }
 
@@ -2039,12 +2035,14 @@ public sealed partial class Plugin {
                 // (between the two: everyone in a DPS around you started over together - as /slappy sync)
                 {
                     var syncLabel = "Sync Animations";
-                    var syncSize = new Vector2(ImGui.CalcTextSize(syncLabel).X + 22 * Scale, barHeight);
+                    var syncSize = new Vector2(ImGui.CalcTextSize(syncLabel).X + 36 * Scale, barHeight);
                     var from = barAt.X + barWidth + 8 * Scale;
                     var to = left + width - 36 * Scale - ImGui.CalcTextSize("Auto open").X - 16 * Scale;
-                    if(to - from >= syncSize.X) {
+                    if(to - from >= barHeight) {
+                        var compact = to - from < syncSize.X;
+                        if(compact) syncSize.X = barHeight;
                         ImGui.SetCursorScreenPos(new Vector2(from + (to - from - syncSize.X) / 2, barAt.Y));
-                        if(DpsPill("dpssyncanims", syncLabel, syncSize, new Vector4(0.30f, 0.30f, 0.35f, 1f), true)) plugin.AnimSyncCommand();
+                        if(ActionButton("##dpssyncanims", FontAwesomeIcon.Sync, compact ? null : syncLabel, syncSize, false, Sky, TileBg)) plugin.AnimSyncCommand();
                         Tip("Start everyone's DPS animations around you over together - on your screen");
                     }
                 }
@@ -2057,23 +2055,23 @@ public sealed partial class Plugin {
                 {
                     var pillHeight = ImGui.GetFrameHeight();
                     var setupLabel = "Configure Holes";
-                    var setupSize = new Vector2(ImGui.CalcTextSize(setupLabel).X + 22 * Scale, pillHeight);
+                    var setupSize = new Vector2(ImGui.CalcTextSize(setupLabel).X + 36 * Scale, pillHeight);
                     var toyLabel = "Test Toy";
-                    var toySize = new Vector2(ImGui.CalcTextSize(toyLabel).X + 22 * Scale, pillHeight);
+                    var toySize = new Vector2(ImGui.CalcTextSize(toyLabel).X + 36 * Scale, pillHeight);
                     var rowAt = ImGui.GetCursorScreenPos();
                     var rightWidth = setupSize.X + gap + toySize.X;
                     DpsComboStyle(true);
                     var saveWidth = OptionsWindow.PresetSaveWidth;
-                    var presetWidth = MathF.Max(90 * Scale, width - rightWidth - gap * 2 - saveWidth - ImGui.GetStyle().ItemSpacing.X);
+                    var presetWidth = MathF.Max(40 * Scale, width - rightWidth - gap * 2 - saveWidth - ImGui.GetStyle().ItemSpacing.X);
                     changed |= plugin.DpsPresetsBar(Scale, presetWidth / Scale, false);
                     DpsComboStyle(false);
                     var presetEnd = ImGui.GetCursorScreenPos();
                     ImGui.SetCursorScreenPos(new Vector2(left + width - setupSize.X, rowAt.Y));
-                    if(DpsPill("dpssetup", setupLabel, setupSize, TileBg, true)) plugin.dpsConfigWindow.Toggle();
+                    if(ActionButton("##dpssetup", FontAwesomeIcon.SlidersH, setupLabel, setupSize, false, Amber, TileBg)) plugin.dpsConfigWindow.Toggle();
                     Tip("Where your spots are and how they're entered");
                     ImGui.SetCursorScreenPos(new Vector2(left + width - rightWidth, rowAt.Y));
                     var toyOn = plugin.dpsPropOn;
-                    if(toyOn ? DpsHazardPill("dpstoy", toyLabel, toySize) : DpsPill("dpstoy", toyLabel, toySize, DpsPinkLit, true)) plugin.dpsPropOn = !toyOn;
+                    if(ToyButton("dpstoy", toyLabel, toySize, toyOn)) plugin.dpsPropOn = !toyOn;
                     Tip(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
                     ImGui.SetCursorScreenPos(new Vector2(left, MathF.Max(presetEnd.Y, rowAt.Y + pillHeight + 4 * Scale)));
                 }

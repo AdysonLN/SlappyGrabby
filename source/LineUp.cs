@@ -261,7 +261,7 @@ public sealed partial class Plugin {
             var control = (hkaDefaultAnimationControl*)pointer;
             if(!lineUpFrozen.ContainsKey(pointer)) {
                 if(!float.IsFinite(control->PlaybackSpeed)) continue;
-                lineUpFrozen[pointer] = control->PlaybackSpeed;
+                lineUpFrozen[pointer] = DpsOwnSpeed(pointer, control->PlaybackSpeed);
             }
             control->hkaAnimationControl.LocalTime = 0f;
             control->PlaybackSpeed = 0f;
@@ -271,7 +271,7 @@ public sealed partial class Plugin {
     /// <summary>Let go: playing on from the start, together (only what's still the same animation, still held by us).</summary>
     private unsafe void LineUpRelease() {
         var live = new HashSet<nint>();
-        foreach(var actor in lineUpFrozenActors) if(ObjectAlive(actor)) live.UnionWith(AnimationControls(actor));
+        foreach(var actor in lineUpFrozenActors) if(ObjectAlive(actor)) live.UnionWith(AnimationControls(actor, includeEasedOut: true));
         lineUpFrozenActors.Clear();
         foreach(var (pointer, speed) in lineUpFrozen) {
             if(!live.Contains(pointer)) continue;
@@ -281,7 +281,7 @@ public sealed partial class Plugin {
         lineUpFrozen.Clear();
     }
 
-    private static unsafe List<nint> AnimationControls(nint actor) {
+    private static unsafe List<nint> AnimationControls(nint actor, bool includeEasedOut = false) {
         var result = new List<nint>();
         if(actor == 0) return result;
         var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
@@ -295,7 +295,7 @@ public sealed partial class Plugin {
                 for(var i = 0; i < animated->AnimationControls.Length; i++) {
                     var c = animated->AnimationControls[i].Value;
                     if(c == null || c->hkaAnimationControl.Binding.ptr == null || c->hkaAnimationControl.Binding.ptr->Animation.ptr == null) continue;
-                    if(c->EaseStatus == hkaDefaultAnimationControl.EaseStatusEnum.EasedOut) continue;
+                    if(!includeEasedOut && c->EaseStatus == hkaDefaultAnimationControl.EaseStatusEnum.EasedOut) continue;
                     if(!result.Contains((nint)c)) result.Add((nint)c);
                 }
             }
