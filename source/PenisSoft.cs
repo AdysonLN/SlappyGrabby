@@ -143,6 +143,10 @@ public sealed partial class Plugin {
         // (GPose with someone targeted: "you" is whoever's targeted - yours not handed on to each of them in turn)
         if(me != 0 && mySoft != null && !GposePuppetOn && (!softStates.TryGetValue(me, out var mine) || mine != mySoft)) {
             mySoft.ChainOn = false; mySoft.HipsOn = false;
+            // (into GPose: you outside it are still there, hidden, and went by this one too - your two bodies took turns
+            // on one swing every frame, the way from one's hips to the other's taken for them moving: it wobbled in a
+            // paused pose. Only who's you now has it)
+            foreach(var had in softStates.Where(p => p.Value == mySoft).Select(p => p.Key).ToList()) softStates.Remove(had);
             softStates[me] = mySoft;
         }
         while(softCame.TryDequeue(out var who)) {
