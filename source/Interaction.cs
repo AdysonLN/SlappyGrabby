@@ -122,6 +122,7 @@ public sealed partial class Plugin {
         UpdateHandLock();
         UpdateUpDownMirror();
         UpdateHandButtons();
+        DropUnusedNativeGhost();
         var group = CapturingKey == 0 && ComboDown(config.GroupKey);
         var grabOn = ComboDown(config.Key);
         var kissKey = CapturingKey == 0 && config.KissKey != 0 && ComboDown(config.KissKey);
@@ -144,10 +145,32 @@ public sealed partial class Plugin {
             }
             targets.Clear();
             StopPet();
+            StopHandPreview();
             DrawRings(ImGui.GetForegroundDrawList(), now);
             return;
         }
-        FindTargets();
+        var previewHover = !slideDown && !handDown[0] && !handDown[1] && press == null && config.UseHands &&
+            config.ShowHandPreview;
+        var searchAt = Environment.TickCount64;
+        var searchActor = previewHover ? SelfActor()?.Address ?? 0 : 0;
+        if(previewHover && searchActor != 0 && searchActor == previewSearchActor &&
+           Client.IsGPosing == previewSearchGpose && searchAt - previewSearchAt < 45) {
+            targets.Clear();
+            targets.AddRange(previewSearchTargets);
+            pickActors.Clear();
+            pickActors.AddRange(previewSearchActors);
+        } else {
+            using(Time("preview: target search")) FindTargets();
+            previewSearchActor = searchActor;
+            if(previewHover) {
+                previewSearchAt = searchAt;
+                previewSearchGpose = Client.IsGPosing;
+                previewSearchTargets.Clear();
+                previewSearchTargets.AddRange(targets);
+                previewSearchActors.Clear();
+                previewSearchActors.AddRange(pickActors);
+            }
+        }
         // a see-through window over the whole screen, so clicks go to us and not to the game
         var viewport = ImGuiHelpers.MainViewport;
         ImGui.SetNextWindowPos(viewport.Pos);
@@ -157,7 +180,7 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
             ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav);
         ImGui.PopStyleVar();
-        if(!open) { ImGui.End(); return; }
+        if(!open) { StopHandPreview(); ImGui.End(); return; }
         // (the mouse on it, not on a window over it: the wheel and leash clicks are the world's only then)
         grabOverlayUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         var mouse = ImGui.GetMousePos();
@@ -199,19 +222,20 @@ public sealed partial class Plugin {
             int pickedVertex, pickedSide;
             nint pickedActor;
             ZoneKind pickedKind;
-            // (the mouse resting: what's under it a moment ago still is - looked for again only ~20 times a second, or
-            // as soon as the mouse moves)
+            // hover samples can wait for the next preview update; a click always checks the current skin point
             var pickNow = DateTime.UtcNow;
-            // (...or a hand's button goes down or up: its own busy arm is there to the mouse or not by that - SkinPoints.cs)
-            var pickHand = PickHandNow;
-            var sameHand = pickHand == lastPickHand;
+            var pickHand = previewHover && !group ? lastPreviewHand : PickHandNow;
+            var sincePick = (pickNow - lastPickAt).TotalMilliseconds;
+            var reuse = pickHand == lastPickHand && previewHover == lastPickWasPreview && !handClicked[0] && !handClicked[1] &&
+                (previewHover ? sincePick < 45 : sincePick < 50 && Vector2.DistanceSquared(mouse, lastPickMouse) < 1f);
             lastPickHand = pickHand;
-            if(sameHand && Vector2.Distance(mouse, lastPickMouse) < 1f && (pickNow - lastPickAt).TotalSeconds < 0.05 && lastPick is { } again &&
-                actors.Contains(again.Actor)) {
-                picked = true;
-                (pickedActor, pickedKind, pickedSide, pickedVertex) = again;
+            lastPickWasPreview = previewHover;
+            if(reuse && (lastPick == null || actors.Contains(lastPick.Value.Actor))) {
+                picked = lastPick.HasValue;
+                (pickedActor, pickedKind, pickedSide, pickedVertex) = lastPick.GetValueOrDefault();
             } else {
-                using(Time("interaction: mesh pick")) picked = MeshPick(mouse, pickCamera, actors, out pickedActor, out pickedKind, out pickedSide, out pickedVertex);
+                using(Time("interaction: mesh pick"))
+                    picked = MeshPick(mouse, pickCamera, actors, out pickedActor, out pickedKind, out pickedSide, out pickedVertex, pickHand);
                 lastPick = picked ? (pickedActor, pickedKind, pickedSide, pickedVertex) : null;
                 lastPickMouse = mouse;
                 lastPickAt = pickNow;
@@ -275,7 +299,12 @@ public sealed partial class Plugin {
             var other = PartnerZone(targets[hovered].Zone);
             pair = targets.FindIndex(t => t.Actor == targets[hovered].Actor && t.Zone == other);
         }
-        if((handClicked[0] || handClicked[1]) && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered >= 0 && press == null) {
+        var canAim = hovered >= 0 && press == null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+        if(config.UseHands && config.ShowHandPreview && press == null &&
+           !handDown[0] && !handDown[1] && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem))
+            UpdateHandPreview(draw, canAim ? targets[hovered] : null, pair >= 0 ? targets[pair] : null, meshVertex);
+        else StopHandPreview();
+        if(canAim && (handClicked[0] || handClicked[1])) {
             press = new Press {
                 Target = targets[hovered], StartMouse = mouse, StartTime = now, Pair = pair >= 0 ? targets[pair] : null,
                 Button = handClicked[1] || (handDown[1] && !handDown[0])   // (which hand - kept as the mouse button it's by default)
@@ -432,6 +461,12 @@ public sealed partial class Plugin {
 
     /// <summary>The circles of every part in reach: on screen, not too far from the camera, sized to the character.</summary>
     private readonly List<nint> pickActors = new();   // (everyone whose skin the mouse can land on - circles or not)
+    private readonly List<Target> previewSearchTargets = new();
+    private readonly List<nint> previewSearchActors = new();
+    private long previewSearchAt;
+    private nint previewSearchActor;
+    private bool previewSearchGpose;
+
 
     private void FindTargets() {
         targets.Clear();
@@ -693,6 +728,7 @@ public sealed partial class Plugin {
             SurfaceWorld = hit, OutwardWorld = normal, UpWorld = up, Weight = hands[side]?.Weight ?? 0,
         };
         worldGrabSide = side;
+        lastPreviewHand = side;
         Log.Warning(FormattableString.Invariant($"[hands] {SideName[side]} hand on the world at {hit.X:0.00}/{hit.Y:0.00}/{hit.Z:0.00}, facing {normal.X:0.00}/{normal.Y:0.00}/{normal.Z:0.00}"));
     }
 
@@ -888,6 +924,7 @@ public sealed partial class Plugin {
     private Vector2 lastPickMouse = new(-1e6f);
     private int lastPickHand = -1;   // (whose button was down at the last pick)
     private DateTime lastPickAt;
+    private bool lastPickWasPreview;
 
     /// <summary>Dragging a hand over the skin: it lands again at most ~12 times a second (landing works the skin out
     /// afresh - every frame was a big slowdown); the last spot is caught up with as soon as the mouse rests.</summary>

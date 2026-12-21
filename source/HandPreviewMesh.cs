@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using FFXIVClientStructs.Havok.Animation.Rig;
+
+namespace GrabbySlappy;
+
+public sealed partial class Plugin {
+    private sealed record GhostHandMesh(HandPoint[] Vertices, float[] WristDistances, int[] Indices, float FadeLength, string[] Bones);
+    private sealed record GhostSkin(GhostHandMesh[] Meshes, Dictionary<string, Matrix4x4> Bones,
+        Vector3 RootAt, Quaternion RootTurn, Vector3 RootScale, Matrix4x4 Delta, bool Cancelling);
+
+    private static GhostHandMesh? CollectGhostHand(SkinCloud cloud, MdlReader.MeshData mesh,
+        Dictionary<string, int> handBones, int side, Func<string, RaceDeformer.Affine>? reshape) {
+        if(mesh.Triangles is not { } indices || !Array.Exists(mesh.Bones, bone => handBones.GetValueOrDefault(bone, -1) == side) ||
+           !cloud.Rest.TryGetValue($"j_te_{SideName[side]}", out var wrist) ||
+           !cloud.Rest.TryGetValue($"j_naka_a_{SideName[side]}", out var knuckle)) return null;
+
+        var palm = knuckle.At - wrist.At;
+        if(palm.LengthSquared() < 0.00001f) return null;
+        var along = Vector3.Normalize(palm);
+        var cut = wrist.At - palm * 0.1f;
+        var weights = new float[mesh.Vertices.Count];
+        var points = new HandPoint?[mesh.Vertices.Count];
+        var remap = new Dictionary<int, int>();
+        var vertices = new List<HandPoint>();
+        var distances = new List<float>();
+        var kept = new List<int>();
+        var winding = 0f;
+        for(var i = 0; i < weights.Length; i++) {
+            var vertex = mesh.Vertices[i];
+            var total = 0f;
+            for(var k = 0; k < Math.Min(vertex.Indices.Length, vertex.Weights.Length); k++) {
+                if(vertex.Indices[k] >= mesh.Bones.Length) continue;
+                total += vertex.Weights[k];
+                if(handBones.GetValueOrDefault(mesh.Bones[vertex.Indices[k]], -1) == side) weights[i] += vertex.Weights[k];
+            }
+            if(total > 0) weights[i] /= total;
+        }
+
+        for(var j = 0; j + 2 < indices.Count; j += 3) {
+            var a = indices[j]; var b = indices[j + 1]; var c = indices[j + 2];
+            if((uint)a >= (uint)weights.Length || (uint)b >= (uint)weights.Length || (uint)c >= (uint)weights.Length ||
+               a == b || b == c || a == c || weights[a] + weights[b] + weights[c] < 1f) continue;
+            var pa = Point(a); var pb = Point(b); var pc = Point(c);
+            if(pa == null || pb == null || pc == null) continue;
+            var da = Distance(pa); var db = Distance(pb); var dc = Distance(pc);
+            if(da < 0 && db < 0 && dc < 0) continue;
+            var av = mesh.Vertices[a]; var bv = mesh.Vertices[b]; var cv = mesh.Vertices[c];
+            winding += Vector3.Dot(Vector3.Cross(bv.Position - av.Position, cv.Position - av.Position), av.Normal + bv.Normal + cv.Normal);
+            kept.Add(Add(a, pa, da)); kept.Add(Add(b, pb, db)); kept.Add(Add(c, pc, dc));
+        }
+        if(kept.Count == 0) return null;
+        if(winding < 0)
+            for(var i = 0; i < kept.Count; i += 3) (kept[i + 1], kept[i + 2]) = (kept[i + 2], kept[i + 1]);
+        var bones = new HashSet<string>();
+        foreach(var vertex in vertices) bones.UnionWith(vertex.Bones);
+        return new GhostHandMesh(vertices.ToArray(), distances.ToArray(), kept.ToArray(), palm.Length() * 0.65f, [.. bones]);
+
+        float Distance(HandPoint point) => Vector3.Dot(point.Rest - cut, along);
+
+        HandPoint? Point(int index) {
+            if(points[index] is { } point) return point;
+            var v = mesh.Vertices[index];
+            var n = Math.Min(v.Indices.Length, v.Weights.Length);
+            var top = string.Empty;
+            var strongest = 0f;
+            for(var k = 0; k < n; k++) {
+                if(v.Weights[k] <= strongest || v.Indices[k] >= mesh.Bones.Length) continue;
+                strongest = v.Weights[k];
+                top = mesh.Bones[v.Indices[k]];
+            }
+            return points[index] = HandPointOf(cloud, mesh.Bones, v.Indices, v.Weights, n, top, v.Position, reshape);
+        }
+
+        int Add(int index, HandPoint point, float distance) {
+            if(remap.TryGetValue(index, out var mapped)) return mapped;
+            mapped = vertices.Count;
+            remap.Add(index, mapped);
+            vertices.Add(point);
+            distances.Add(distance);
+            return mapped;
+        }
+    }
+
+    private static float GhostWristOpacity(float distance, float fadeLength) =>
+        SmoothStep(Math.Clamp(distance / MathF.Max(0.001f, fadeLength), 0f, 1f));
+
+    private static unsafe bool CaptureGhostSkin(GhostMesh output, GhostHandMesh[] meshes, SkinCloud cloud, Body body, hkaPose* pose,
+        Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling) {
+        if(meshes.Length == 0) return false;
+        // copy just the transforms while the scratch pose is valid
+        var bones = new Dictionary<string, Matrix4x4>();
+        foreach(var mesh in meshes) {
+            foreach(var name in mesh.Bones) {
+                if(bones.ContainsKey(name) || !cloud.Rest.TryGetValue(name, out var rest) ||
+                   !PeekModel(pose, BoneIndex(body, pose, name), out var bone)) continue;
+                var scale = ToVector(bone.Scale) / Vector3.Max(rest.Scale, new Vector3(0.0001f));
+                var turn = Quaternion.Normalize(new Quaternion(bone.Rotation.X, bone.Rotation.Y, bone.Rotation.Z, bone.Rotation.W));
+                var at = ToVector(bone.Translation);
+                bones[name] = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at);
+            }
+        }
+        if(bones.Count == 0) return false;
+        output.Skins.Add(new GhostSkin(meshes, bones, rootAt, rootTurn, rootScale, delta, cancelling));
+        return true;
+    }
+
+    private static void SkinGhostHand(GhostMesh output, GhostSkin skin) {
+        Span<int> corners = stackalloc int[4];
+        foreach(var mesh in skin.Meshes) {
+            var posed = new Vector3?[mesh.Vertices.Length];
+            var mapped = new int[mesh.Vertices.Length];
+            var cuts = new Dictionary<(int, int), int>();
+            for(var i = 0; i < mesh.Vertices.Length; i++) {
+                var point = mesh.Vertices[i];
+                var model = Vector3.Zero;
+                var weight = 0f;
+                for(var k = 0; k < point.Bones.Length; k++) {
+                    if(!skin.Bones.TryGetValue(point.Bones[k], out var transform)) continue;
+                    model += Vector3.Transform(point.Locals[k], transform) * point.Weights[k];
+                    weight += point.Weights[k];
+                }
+                if(weight <= 0) continue;
+                model /= weight;
+                if(!skin.Cancelling) model = Vector3.Transform(model, skin.Delta);
+                var world = skin.RootAt + Vector3.Transform(model * skin.RootScale, skin.RootTurn);
+                if(float.IsFinite(world.X) && float.IsFinite(world.Y) && float.IsFinite(world.Z)) posed[i] = world;
+            }
+
+            // clip at the wrist so the cuff stops at a plane even when a triangle crosses it
+            var indices = mesh.Indices;
+            for(var i = 0; i < indices.Length; i += 3) {
+                if(posed[indices[i]] == null || posed[indices[i + 1]] == null || posed[indices[i + 2]] == null) continue;
+                var count = 0;
+                for(var edge = 0; edge < 3; edge++) {
+                    var from = indices[i + edge];
+                    var to = indices[i + (edge + 1) % 3];
+                    var a = mesh.WristDistances[from]; var b = mesh.WristDistances[to];
+                    if(a >= 0) {
+                        if(mapped[from] == 0)
+                            mapped[from] = output.Add(new GhostVertex(posed[from]!.Value, GhostWristOpacity(a, mesh.FadeLength))) + 1;
+                        corners[count++] = mapped[from] - 1;
+                    }
+                    if((a < 0 && b > 0) || (a > 0 && b < 0)) {
+                        var key = from < to ? (from, to) : (to, from);
+                        if(!cuts.TryGetValue(key, out var cut)) {
+                            cut = output.Add(new GhostVertex(Vector3.Lerp(posed[from]!.Value, posed[to]!.Value, a / (a - b)), 0f));
+                            cuts.Add(key, cut);
+                        }
+                        corners[count++] = cut;
+                    }
+                }
+                if(count >= 3) output.Triangle(corners[0], corners[1], corners[2]);
+                if(count == 4) output.Triangle(corners[0], corners[2], corners[3]);
+            }
+        }
+    }
+}

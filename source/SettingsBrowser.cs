@@ -300,6 +300,7 @@ public sealed partial class Plugin {
 
         private bool IsModified(Option o, Settings c) {
             if(o.Read != null) return o.Read(c) != o.Read(SettingsDefaults);
+            if(o.Colour != null) return o.Colour(c) != o.Colour(SettingsDefaults);
             if(o.Id == "Layers") return c.UnderwearOn;
             if(o.Kind == Control.Jobs) return c.KeybindJobs.Count != 0;
             if(o.Id == "Devices") {
@@ -317,7 +318,8 @@ public sealed partial class Plugin {
             if(o.Read != null) {
                 Apply(o,c,o.Read(SettingsDefaults));
                 transitions.Remove(o.Id);
-            } else if(o.Id == "Layers") c.UnderwearOn = SettingsDefaults.UnderwearOn;
+            } else if(o.Colour != null) o.Colour(c) = o.Colour(SettingsDefaults);
+            else if(o.Id == "Layers") c.UnderwearOn = SettingsDefaults.UnderwearOn;
             else if(o.Kind == Control.Jobs) c.KeybindJobs.Clear();
             else if(o.Id == "Devices") {
                 if(c.ToysOn) plugin.StopToys();
@@ -339,7 +341,7 @@ public sealed partial class Plugin {
             var frame = ImGui.GetFrameHeight();
             var pad = Em * 0.48f;
             var controlWidth = o.Kind switch {
-                Control.Toggle => ToggleWidth,
+                Control.Toggle or Control.Colour => ToggleWidth,
                 Control.Editor => frame,
                 _ => MathF.Min(12.5f * Em, width - 2*pad)
             };

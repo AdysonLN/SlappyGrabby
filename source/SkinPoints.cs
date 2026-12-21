@@ -86,6 +86,8 @@ public sealed partial class Plugin {
         public string RaceFrom = string.Empty;
         // the character's own hands: each hand / finger skin point in its bone's own space (rest pose), by side
         public readonly List<HandPoint>[] Hand = { new(), new() };
+        public readonly GhostHandMesh[][] GhostHand = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };
+        public bool IncludeGhostHand;
         public string Note = string.Empty;
         public volatile bool Done;
         public bool HasTail;                      // (some of it follows the tail's bones - a tail drawn: set as it's read)
@@ -215,18 +217,23 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Starts reading a character's skin (once): the skeleton's rest pose here, the models in the background.</summary>
-    private unsafe void RequestSkin(nint actor) {
+    private unsafe void RequestSkin(nint actor, bool ghostHand = false) {
+        string? signature = null;
+        var now = Environment.TickCount64;
         if(skins.TryGetValue(actor, out var old)) {
-            // outfit / race / mods changed since it was read: read it again (checked twice a second)
-            var now = Environment.TickCount64;
-            if(!old.Done || now - old.CheckedAt < 500) return;
+            if(!old.Done) return;
+            var upgrade = ghostHand && !old.IncludeGhostHand;
+            // check for outfit changes twice a second; load hand faces on the first preview
+            if(!upgrade && now - old.CheckedAt < 500) return;
             old.CheckedAt = now;
-            var signature = Signature(actor);
-            if(signature == old.Signature) return;
-            if(LoggingOn && actor == (SelfActor()?.Address ?? 0)) Log.Warning($"[skin] yours read again - what's worn changed:\n  was {old.Signature}\n  now {signature}");
-            skins.TryRemove(actor, out _);
+            signature = Signature(actor);
+            if(!upgrade && signature == old.Signature) return;
+            if(signature != old.Signature && LoggingOn && actor == (SelfActor()?.Address ?? 0))
+                Log.Warning($"[skin] yours read again - what's worn changed:\n  was {old.Signature}\n  now {signature}");
+            ghostHand |= old.IncludeGhostHand;
+            if(!skins.TryRemove(new KeyValuePair<nint, SkinCloud>(actor, old))) return;
         }
-        var cloud = new SkinCloud { Signature = Signature(actor), CheckedAt = Environment.TickCount64 };
+        var cloud = new SkinCloud { Signature = signature ?? Signature(actor), CheckedAt = now, IncludeGhostHand = ghostHand };
         if(!skins.TryAdd(actor, cloud)) return;
         try {
             var pose = Pose(actor, out _);
@@ -254,7 +261,8 @@ public sealed partial class Plugin {
             var gamePaths = new Dictionary<string, string>();
             var objectIndex = ((GameCharacter*)actor)->GameObject.ObjectIndex;
             foreach(var file in files) if(Path.IsPathRooted(file)) gamePaths[file] = GamePathOf(file, objectIndex);
-            Task.Run(() => LoadSkin(cloud, files, gamePaths));
+            var baseHands = ghostHand ? BaseHandFiles(cloud.Race, objectIndex) : Array.Empty<BaseHandFile>();
+            Task.Run(() => LoadSkin(cloud, files, gamePaths, baseHands));
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start reading the skin.");
             cloud.Note = "Couldn't start reading the skin.";
@@ -278,7 +286,7 @@ public sealed partial class Plugin {
         return string.Empty;
     }
 
-    private void LoadSkin(SkinCloud cloud, List<string> files, Dictionary<string, string> gamePaths) {
+    private void LoadSkin(SkinCloud cloud, List<string> files, Dictionary<string, string> gamePaths, BaseHandFile[] baseHands) {
         // a file's name for its race / slot: the game path it stands in for, if known
         string Known(string file) => gamePaths.TryGetValue(file, out var game) && !string.IsNullOrEmpty(game) ? game : file;
         var parts = SkinBones();
@@ -287,6 +295,7 @@ public sealed partial class Plugin {
         var found = new Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>>();   // by part: each mesh's points
         var groupNames = new Dictionary<string, string>();
         var handFound = new[] { new Dictionary<string, List<HandPoint>>(), new Dictionary<string, List<HandPoint>>() };
+        var ghostFound = new[] { new Dictionary<string, List<GhostHandMesh>>(), new Dictionary<string, List<GhostHandMesh>>() };
         var handBones = new Dictionary<string, int>();
         for(var side = 0; side < 2; side++) {
             var sn = side == 0 ? "l" : "r";
@@ -302,13 +311,7 @@ public sealed partial class Plugin {
             return cloud.BoneNames.Count - 1;
         }
         try {
-            // the race reshaping (once)
-            if(raceDeformer == null) {
-                try {
-                    var pbd = Data.GetFile("chara/xls/boneDeformer/human.pbd")?.Data;
-                    if(pbd != null) raceDeformer = new RaceDeformer(pbd);
-                } catch(Exception ex) { Log.Warning(ex, "[skin] couldn't read the race deformer"); }
-            }
+            EnsureRaceDeformer();
             // a renamed mod file doesn't say its race: assume the one most of the other models are made for
             // (other than the character's own - e.g. Midlander-woman bodies worn by every race)
             var votes = new Dictionary<ushort, int>();
@@ -324,25 +327,17 @@ public sealed partial class Plugin {
                 if(Known(file) != file) shortName += $" (as {Path.GetFileName(Known(file))})";
                 var named = RaceDeformer.RaceOf(Known(file));
                 var modelRace = named != 0 ? named : guessRace;
-                var reshape = raceDeformer?.For(cloud.Race, modelRace);
-                var reshapeCache = new Dictionary<string, RaceDeformer.Affine>();
-                RaceDeformer.Affine ReshapeFor(string bone) {
-                    if(reshapeCache.TryGetValue(bone, out var m)) return m;
-                    // a bone the reshaping doesn't list uses its nearest parent's
-                    string? at = bone;
-                    var guard = 0;
-                    m = RaceDeformer.Affine.Identity;
-                    while(at != null && guard++ < 64) {
-                        if(reshape!.TryGetValue(at, out var found)) { m = found; break; }
-                        at = cloud.Parents.TryGetValue(at, out var up) ? up : null;
-                    }
-                    return reshapeCache[bone] = m;
-                }
+                var reshape = ModelReshape(cloud, modelRace);
+                var slot = SlotOf(Path.GetFileName(Known(file)));
+                var handModel = slot is "glv" or "top" or "body";
+                var ghostModel = cloud.IncludeGhostHand && handModel;
                 MdlReader mdl;
                 try {
                     var bytes = ReadModelBytes(file);
                     if(bytes == null) { report.Add($"{shortName}: not found ({file})"); continue; }
-                    mdl = cloud.Masks.TryGetValue(file, out var mask) ? MdlReader.Read(bytes, shown: mask, keepTriangles: IsDroolBone) : MdlReader.Read(bytes);
+                    mdl = cloud.Masks.TryGetValue(file, out var mask)
+                        ? MdlReader.Read(bytes, shown: mask, keepTriangles: bone => IsDroolBone(bone) || (ghostModel && handBones.ContainsKey(bone)))
+                        : MdlReader.Read(bytes, keepTriangles: ghostModel ? handBones.ContainsKey : null);
                 } catch(Exception ex) {
                     report.Add($"{shortName}: unreadable ({ex.GetType().Name}: {file})");
                     Log.Warning($"[skin] couldn't read {file}: {ex}");
@@ -351,12 +346,10 @@ public sealed partial class Plugin {
                 // Include mouth materials here only. Other pickers still exclude them.
                 foreach(var mesh in mdl.Meshes)
                     if(!mesh.Hidden && Array.Exists(mesh.Bones, IsDroolBone))
-                        CollectDroolMesh(cloud, mesh, reshape != null ? ReshapeFor : null);
+                        CollectDroolMesh(cloud, mesh, reshape);
                 int vertices = 0, handCount = 0;
                 // which slot it is: rings, bracelets, earrings... are worn on the body, they aren't its skin;
                 // the hands' skin is in the gloves / hands model (or a body model)
-                var slot = SlotOf(Path.GetFileName(Known(file)));
-                var handModel = slot is "glv" or "top" or "body";
                 // (the low-poly body every character has loaded and never drawn - b0003: its tail isn't one you see)
                 var hiddenBody = System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(Known(file)), @"c\d{4}b0003",
                     System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -365,6 +358,12 @@ public sealed partial class Plugin {
                 var skinMeshes = mdl.Meshes.FindAll(m => !IsEyesOrMouth(m.Material));
                 for(var meshNo = 0; meshNo < skinMeshes.Count; meshNo++) {
                     var mesh = skinMeshes[meshNo];
+                    if(ghostModel && !hiddenBody && !mesh.Hidden && mesh.Triangles is { Count: > 0 })
+                        for(var side = 0; side < 2; side++)
+                            if(CollectGhostHand(cloud, mesh, handBones, side, reshape) is { } ghost) {
+                                if(!ghostFound[side].TryGetValue(file, out var models)) ghostFound[side][file] = models = new();
+                                models.Add(ghost);
+                            }
                     if(mesh.Hidden) continue;   // (none of it drawn - every piece hidden by an attribute, as partial undress does: not on the body now)
                     // each mesh on its own (a model can hold the body and an accessory - a chain, a piercing - side by side)
                     var group = $"{file}#{meshNo}";
@@ -383,7 +382,7 @@ public sealed partial class Plugin {
                             cloud.Rest.ContainsKey(mesh.Bones[slots[top]])) {
                             // (nails aren't the finger: a long nail would stop the finger short of the skin)
                             if(nails) continue;
-                            var hp = HandPointOf(cloud, mesh.Bones, slots, weights, n, mesh.Bones[slots[top]], p, reshape != null ? ReshapeFor : null);
+                            var hp = HandPointOf(cloud, mesh.Bones, slots, weights, n, mesh.Bones[slots[top]], p, reshape);
                             if(hp == null || PastFingertip(cloud, hp)) continue;
                             if(!handFound[handSide].TryGetValue(file, out var handList)) handFound[handSide][file] = handList = new();
                             handList.Add(hp);
@@ -450,7 +449,7 @@ public sealed partial class Plugin {
                             pos = Vector3.Zero;
                             facing = Vector3.Zero;
                             for(var k = 0; k < used.Count; k++) {
-                                var m = ReshapeFor(cloud.BoneNames[used[k]]);
+                                var m = reshape(cloud.BoneNames[used[k]]);
                                 pos += m.Apply(p) * ws[k];
                                 facing += (m.Apply(normal) - m.Apply(Vector3.Zero)) * ws[k];
                             }
@@ -473,6 +472,14 @@ public sealed partial class Plugin {
             }
             var kept = new List<string>();
             for(var side = 0; side < 2; side++) {
+                var visibleHand = ghostFound[side]
+                    .Where(entry => handFound[side].TryGetValue(entry.Key, out var points) &&
+                        CompleteHand(points, side) && entry.Value.Sum(mesh => mesh.Indices.Length) <= 27_000)
+                    .OrderByDescending(entry => SlotOf(Path.GetFileName(Known(entry.Key))) == "glv")
+                    .ThenByDescending(entry => handFound[side][entry.Key].Count)
+                    .FirstOrDefault();
+                if(visibleHand.Value != null) cloud.GhostHand[side] = visibleHand.Value.ToArray();
+
                 string? bestFile = null;
                 foreach(var (file, list) in handFound[side]) if(bestFile == null || list.Count > handFound[side][bestFile].Count) bestFile = file;
                 if(bestFile == null) continue;
@@ -496,6 +503,7 @@ public sealed partial class Plugin {
                 for(var f = 0f; f < chosen.Count; f += step) cloud.Hand[side].Add(chosen[(int)f]);
                 kept.Add($"{sideName} hand from {Path.GetFileName(bestFile)}");
             }
+            if(baseHands.Length > 0) LoadBaseGhostHands(cloud, baseHands, handBones, kept);
             // the thighs come from one model (the one covering them most - stockings, say); what the others have of them
             // is still skin to rest a hand on
             if(found.TryGetValue(ZoneKind.Thighs, out var thighFiles) && thighFiles.Count > 1) {
@@ -1256,8 +1264,11 @@ public sealed partial class Plugin {
     /// <summary>The hand whose button is pressed now (0 left, 1 right - as a press takes it, Interaction.cs); none: -1.</summary>
     private int PickHandNow => handClicked[1] || (handDown[1] && !handDown[0]) ? 1 : handClicked[0] || handDown[0] ? 0 : -1;
 
-    private bool MeshPick(Vector2 mouse, Vector3 camera, IEnumerable<nint> actors, out nint actor, out ZoneKind kind, out int side, out int vertex) {
+    private bool MeshPick(Vector2 mouse, Vector3 camera, IEnumerable<nint> actors, out nint actor, out ZoneKind kind, out int side, out int vertex,
+        int? hand = null) {
         actor = 0; kind = default; side = -1; vertex = -1;
+        if(!ScreenProjection.TryGet(out var projection)) return false;
+        var pickHand = hand ?? PickHandNow;
         pickCalls++;
         // every skin point near the mouse; the front layer is the ones within a few cm of the nearest to the camera
         // (the far side of an arm / thigh / the body is further back than that); of those, the one nearest the mouse
@@ -1336,7 +1347,6 @@ public sealed partial class Plugin {
             var wallOn = false;
             Vector3 wallAt = default, wallWay = default;
             if(handDemoPick >= 2) wallOn = HandDemoWall(who, at, turn, scale, camera, out wallAt, out wallWay, out _, out _);
-            var pickHand = PickHandNow;
             var busyLeft = ownBody && pickHand == 0 && hands[0] is { Releasing: false };
             var busyRight = ownBody && pickHand == 1 && hands[1] is { Releasing: false };
             for(var i = 0; i < pickScratch.Count; i++) {
@@ -1344,7 +1354,7 @@ public sealed partial class Plugin {
                 if((busyLeft || busyRight) && pickWhich[i] is { } own && ArmOrHandSide(own.PartBone) is var limb and >= 0 && (limb == 0 ? busyLeft : busyRight)) continue;
                 // (put on the screen once: near the mouse or not at all)
                 var world = at + Vector3.Transform(model * scale, turn);
-                if(!GameGui.WorldToScreen(world, out var screen)) continue;
+                if(!projection.TryProject(world, out var screen)) continue;
                 var distance = Vector2.Distance(mouse, screen);
                 if(distance >= wide + cell * 2) continue;
                 var depth = Vector3.Distance(camera, world);

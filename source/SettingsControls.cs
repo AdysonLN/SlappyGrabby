@@ -152,6 +152,15 @@ public sealed partial class Plugin {
 
         private bool ControlFor(Option option, Settings c, float width) {
             if(option.Kind == Control.Jobs) return plugin.JobPicker(width);
+            if(option.Kind == Control.Colour) {
+                // (a swatch, in the middle of the switches' column)
+                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0, (width - ImGui.GetFrameHeight()) / 2));
+                var picked = ImGui.ColorEdit3("##value", ref option.Colour!(c), ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoOptions);
+                if(ImGui.IsItemHovered()) PluginTip.Text("Right-click: back to the default.");
+                if(!ImGui.IsItemClicked(ImGuiMouseButton.Right)) return picked;
+                option.Colour(c) = option.Colour(SettingsDefaults);
+                return true;
+            }
             var value = option.Read!(c);
             bool changed;
             switch(option.Kind) {

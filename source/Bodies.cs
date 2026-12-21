@@ -73,6 +73,7 @@ public sealed partial class Plugin {
     private static unsafe hkQsTransformf* BoneAt(hkaPose* pose, int index, hkaPose.PropagateOrNot propagate) {
         if(pose == null || index < 0 || pose->Skeleton == null) return null;
         if(index >= pose->ModelPose.Length || index >= pose->LocalPose.Length || index >= pose->Skeleton->Bones.Length) return null;
+        if(pose == handPreviewPose) return pose->ModelPose.Data + index;
         return pose->AccessBoneModelSpace(index, propagate);
     }
 
@@ -557,6 +558,8 @@ public sealed partial class Plugin {
         var transform = skeleton->Transform;
         position = (Vector3)transform.Position;
         rotation = transform.Rotation;
+        // (the hover preview of a grab out of reach: you, as if stood in front of it - HandPreview.cs; its thread only)
+        if(previewStance is { } stance && stance.Actor == actor) (position, rotation) = (stance.At, stance.Turn);
         scale = (Vector3)transform.Scale;
         return float.IsFinite(position.X) && float.IsFinite(rotation.W) && scale.Y > 0.01f;
     }

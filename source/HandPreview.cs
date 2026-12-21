@@ -1,0 +1,354 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Numerics;
+using System.Threading;
+using Dalamud.Bindings.ImGui;
+using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+
+namespace GrabbySlappy;
+
+public sealed partial class Plugin {
+    private readonly record struct GhostVertex(Vector3 At, float Opacity);
+    private sealed class GhostMesh {
+        public readonly List<GhostVertex> Vertices = new();
+        public readonly List<int> Indices = new();
+        public readonly List<GhostSkin> Skins = new();
+        public int Count => Indices.Count + Skins.Count;
+
+        public int Add(GhostVertex vertex) {
+            var index = Vertices.Count;
+            Vertices.Add(vertex);
+            return index;
+        }
+
+        public void Triangle(int a, int b, int c) {
+            Indices.Add(a);
+            Indices.Add(b);
+            Indices.Add(c);
+        }
+    }
+
+    private sealed record HandPreviewRequest(nint Actor, Target Target, Target? Partner, int Vertex, int PreferredSide, Vector3 Contact, Vector2 Mouse, long At) {
+        public bool SameSubject(HandPreviewRequest other) => Actor == other.Actor && Target.Actor == other.Target.Actor &&
+            (Partner != null) == (other.Partner != null);
+
+        public bool Near(HandPreviewRequest other) => SameSubject(other) && Target.Zone == other.Target.Zone &&
+            Target.Lock == other.Target.Lock && PreferredSide == other.PreferredSide && Partner?.Zone == other.Partner?.Zone &&
+            Vector2.DistanceSquared(Mouse, other.Mouse) <= 16f && Vector3.DistanceSquared(Contact, other.Contact) <= 0.000064f &&
+            Vector3.Dot(Target.Outward, other.Target.Outward) > 0.99f;
+    }
+
+    private sealed record HandPreviewResult(HandPreviewRequest Request, GhostMesh Mesh, int Sides, int SkinRead, Vector3 Anchor,
+        bool OutOfReach);
+    private HandPreviewRequest? handPreviewRequest;
+    private volatile HandPreviewResult? handPreviewResult;
+    private HandPreviewResult? handPreviewDisplay;
+    private float handPreviewOpacity;
+    private Vector3 handPreviewAnchor, handPreviewVelocity;
+    private long handPreviewLastSeen;
+    private int lastPreviewHand = -1;
+    private long handPreviewSolvedAt, handPreviewErrorAt;
+    private double handPreviewSolveMs;
+    private readonly HandHold?[] previewHolds = new HandHold?[2];
+    [ThreadStatic] private static unsafe hkaPose* handPreviewPose;
+    [ThreadStatic] private static (nint Actor, Vector3 At, Quaternion Turn)? previewStance;
+
+    /// <summary>Where you'd stand to take it: facing the spot, on the side it faces, the grabbing shoulder an arm's
+    /// easy reach from it (on their floor).</summary>
+    private (nint Actor, Vector3 At, Quaternion Turn)? StanceBefore(HandPreviewRequest request, int? keptSide) {
+        var target = request.Target;
+        var spot = target.Centre;
+        var outward = Vector3.Transform(target.Outward, target.RootRotation);
+        if(request.Partner is { } partner) {
+            spot = (spot + partner.Centre) / 2;
+            outward += Vector3.Transform(partner.Outward, partner.RootRotation);
+        }
+        var s = SideName[keptSide ?? 1];
+        var body = HandBody(request.Actor);
+        if(!Root(request.Actor, out var mine, out _, out var scale) || !Root(target.Actor, out var theirs, out _, out _) ||
+           !ModelPoint(request.Actor, body, $"j_ude_a_{s}", out var shoulder) || !ModelPoint(request.Actor, body, $"j_ude_b_{s}", out var elbow) ||
+           !ModelPoint(request.Actor, body, $"j_te_{s}", out var wrist)) return null;
+        // (the top of something - a head, a shoulder: from the side you're on)
+        var way = outward with { Y = 0 };
+        if(way.LengthSquared() < 0.04f) way = (mine - spot) with { Y = 0 };
+        way = SafeNormal(way, Vector3.UnitZ);
+        var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-way.X, -way.Z));
+        var arm = (Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist)) * scale.Y;
+        var rise = spot.Y - (theirs.Y + shoulder.Y * scale.Y);
+        var off = MathF.Sqrt(MathF.Max(0.64f * arm * arm - rise * rise, 0.16f * arm * arm));
+        if(request.Partner != null) shoulder.X = 0;   // (both hands: stood square to it)
+        var at = spot + way * off - Vector3.Transform(shoulder * scale, turn);
+        at.Y = theirs.Y;
+        return (request.Actor, at, turn);
+    }
+
+    private void StopHandPreview() {
+        Volatile.Write(ref handPreviewRequest, null);
+        HideNativeGhost();
+        if(handPreviewDisplay != null) DiscardGhostImage();
+        handPreviewDisplay = null;
+        handPreviewOpacity = 0f;
+        handPreviewLastSeen = 0;
+        handPreviewVelocity = Vector3.Zero;
+    }
+
+    private void UpdateHandPreview(ImDrawListPtr draw, Target? target, Target? partner, int vertex) {
+        using var time = Time("preview: all UI");
+        var now = Environment.TickCount64;
+        HandPreviewRequest? request = null;
+        if(target is { } hovered && SelfActor() is { } self) {
+            RequestSkin(self.Address, ghostHand: true);
+            var contact = hovered.Centre;
+            if(config.SnapToSkin) {
+                if(hovered.Actor != self.Address) RequestSkin(hovered.Actor);
+                if(hovered.Zone != ZoneDef.SkinZone && vertex >= 0 && SkinTarget(hovered.Actor, vertex, out var skin))
+                    contact = skin.Centre;
+            }
+            request = new HandPreviewRequest(self.Address, hovered, partner, vertex, lastPreviewHand, contact, ImGui.GetMousePos(), now);
+        }
+        Volatile.Write(ref handPreviewRequest, request);
+
+        var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.05f);
+        var blend = 1f - MathF.Exp(-20f * dt);
+        var next = handPreviewResult;
+        var valid = request != null && next != null && request.SameSubject(next.Request) &&
+            now - next.Request.At <= 300 && next.Mesh.Count != 0;
+        var show = request == null && handPreviewDisplay != null && now - handPreviewLastSeen < 65;
+        if(valid && next is { } result && request is { } aim) {
+            var newHand = handPreviewDisplay == null || !result.Request.SameSubject(handPreviewDisplay.Request) ||
+                handPreviewDisplay.Sides != result.Sides;
+            // let the old ghost fade first if the cursor crosses to another actor or hand
+            if(!newHand || handPreviewOpacity <= 0.12f) {
+                var goal = result.Anchor;
+                // follow small changes in the picked contact while the next IK pose is being worked out
+                if(aim.Partner == null && aim.Target.Zone == result.Request.Target.Zone && aim.Target.Lock == result.Request.Target.Lock) {
+                    var lead = aim.Contact - result.Request.Contact;
+                    var leadLength = lead.Length();
+                    if(leadLength > 0.04f) lead *= 0.04f / leadLength;
+                    goal += lead;
+                }
+                if(newHand) {
+                    handPreviewAnchor = goal;
+                    handPreviewVelocity = Vector3.Zero;
+                    handPreviewOpacity = 0f;
+                    DiscardGhostImage();
+                } else {
+                    GlidePreviewAnchor(goal, dt);
+                }
+                handPreviewDisplay = result;
+                handPreviewLastSeen = now;
+                show = true;
+            }
+        }
+        handPreviewOpacity += ((show ? 1f : 0f) - handPreviewOpacity) * blend;
+        if(handPreviewDisplay == null || handPreviewOpacity <= 0.02f) { HideNativeGhost(); return; }
+        if(!TryDrawNativeGhost(handPreviewDisplay, now)) DrawGhostImage(draw, handPreviewDisplay, now);
+    }
+
+    // out of reach pulses, so it reads even with two colours alike
+    private Vector4 PreviewTint(bool far, long now) {
+        var pulse = far ? 0.45f + 0.55f * (0.5f + 0.5f * MathF.Sin(now % 800 / 800f * MathF.Tau)) : 1f;
+        return new Vector4(far ? config.HandPreviewFarColor : config.HandPreviewColor, 0.66f * handPreviewOpacity * pulse);
+    }
+
+    private void GlidePreviewAnchor(Vector3 goal, float dt) {
+        const float response = 22f;
+        Glide(ref handPreviewAnchor, ref handPreviewVelocity, goal, dt, response, MathF.Exp(-response * dt));
+    }
+
+    private static void Glide(ref Vector3 at, ref Vector3 velocity, Vector3 goal, float dt, float response, float decay) {
+        var error = at - goal;
+        var rate = velocity + error * response;
+        at = goal + (error + rate * dt) * decay;
+        velocity = (velocity - rate * (response * dt)) * decay;
+    }
+
+    private void DrawHandPreviewRender() {
+        if(Volatile.Read(ref handPreviewRequest) == null) return;
+        try {
+            SolveHandPreview();
+        } catch(Exception ex) {
+            handPreviewResult = null;
+            var now = Environment.TickCount64;
+            if(now - handPreviewErrorAt > 5000) {
+                handPreviewErrorAt = now;
+                Log.Error(ex, "Slappy & Grabby: hand preview failed.");
+            }
+        }
+    }
+
+    private unsafe void SolveHandPreview() {
+        var now = Environment.TickCount64;
+        if(Volatile.Read(ref handPreviewRequest) is not { } request) return;
+        if(!config.ShowHandPreview || now - request.At > 150) {
+            if(ReferenceEquals(Interlocked.CompareExchange(ref handPreviewRequest, null, request), request))
+                handPreviewResult = null;
+            return;
+        }
+        var previous = handPreviewResult;
+        // expensive grips leave more time between solves; the display keeps gliding between them
+        var interval = Math.Clamp(handPreviewSolveMs * 12.0, 90.0, 230.0);
+        if(now - handPreviewSolvedAt < interval ||
+           (previous != null && now - handPreviewSolvedAt < 200 && request.Near(previous.Request)) ||
+           !ObjectAlive(request.Actor) || !ObjectAlive(request.Target.Actor)) return;
+        var step = Math.Clamp((now - handPreviewSolvedAt) * 0.001f, 0.016f, 0.1f);
+        handPreviewSolvedAt = now;
+        using var time = Time("preview: IK");
+        var started = Stopwatch.GetTimestamp();
+        var source = Pose(request.Actor, out _);
+        if(source == null || source->ModelInSync == 0) return;
+        var count = source->ModelPose.Length;
+        if(count <= 0 || count > 4096) return;
+
+        var mesh = new GhostMesh();
+        var self = SelfActor();
+        if(self?.Address != request.Actor) {
+            if(actorHandsObject is not { } actor || actor.Address != request.Actor) return;
+            self = actor;
+        }
+        var copy = new hkQsTransformf[count];
+        var followed = new List<nint>();
+        var sideMask = 0;
+        var far = false;
+        if(previous == null || !request.SameSubject(previous.Request) || now - previous.Request.At > 350)
+            Array.Clear(previewHolds);
+        fixed(hkQsTransformf* storage = copy) {
+            var scratch = *source;
+            scratch.ModelPose.Data = storage;
+            bool Solve(hkaPose* scratchPose, int? side) {
+                if(!TryPlanHands(self, request.Target, request.Partner, side, request.Vertex, 1f, preview: true, out var plan, anyReach: far)) return false;
+                new ReadOnlySpan<hkQsTransformf>(source->ModelPose.Data, count).CopyTo(copy);
+                var holds = new HandHold?[2];
+                for(var i = 0; i < plan.Targets.Count; i++) {
+                    var target = plan.Targets[i];
+                    var hand = plan.Sides[i];
+                    var continuing = previewHolds[hand];
+                    if(continuing != null && (continuing.Actor != target.Actor || continuing.Zone != target.Zone ||
+                        (target.Lock != null && continuing.HairLock != target.Lock))) continuing = null;
+                    var moved = continuing == null || Vector3.DistanceSquared(continuing.SurfaceWorld, target.Centre) > 0.000036f;
+                    var oldVertex = continuing?.ClickedVertex ?? -1;
+                    var hold = NewPlannedHold(target, hand, plan.LooseAt[i], request.Vertex, i != 0, 1f, preview: true, continuing);
+                    hold.PreviewStep = step;
+                    hold.PreviewWrapNow = moved || oldVertex != hold.ClickedVertex || now - hold.PreviewWrappedAt >= 220;
+                    if(hold.PreviewWrapNow) hold.PreviewWrappedAt = now;
+                    holds[hand] = hold;
+                }
+
+                var start = mesh.Count;
+                // use private model transforms; native bone access can dirty the live pose's other arrays
+                handPreviewPose = scratchPose;
+                try {
+                    ApplyHandSet(request.Actor, holds, false, followed, false, false, scratchPose, mesh, step);
+                } finally {
+                    handPreviewPose = null;
+                    wrapHold = null;
+                    tubeOn = contactOn = false;
+                }
+                if(mesh.Count == start) return false;
+                for(var i = 0; i < plan.Sides.Length; i++) {
+                    var hand = plan.Sides[i];
+                    sideMask |= 1 << hand;
+                    previewHolds[hand] = holds[hand];
+                }
+                return true;
+            }
+
+            int? keptSide = null;
+            if(request.Partner == null) {
+                if(request.PreferredSide >= 0) keptSide = request.PreferredSide;
+                else if(previous is { Sides: 1 or 2 } && request.SameSubject(previous.Request)) keptSide = previous.Sides - 1;
+            }
+            // nothing within reach: once more for someone else, stood in front of it, shown in the out of reach colour
+            for(var pass = 0; pass < 2 && sideMask == 0; pass++) {
+                if(pass == 1 && request.Target.Actor == request.Actor) break;
+                far = pass == 1;
+                if(far) previewStance = StanceBefore(request, keptSide);
+                try {
+                    if(keptSide is { } side) {
+                        if(!Solve(&scratch, side)) Solve(&scratch, 1 - side);
+                    } else if(!Solve(&scratch, null) && request.Partner == null && !Solve(&scratch, 0)) {
+                        Solve(&scratch, 1);
+                    }
+                } finally {
+                    previewStance = null;
+                }
+            }
+        }
+        for(var hand = 0; hand < previewHolds.Length; hand++)
+            if((sideMask & (1 << hand)) == 0) previewHolds[hand] = null;
+        var skinRead = skins.TryGetValue(request.Actor, out var cloud) && cloud.Done ? cloud.Read : 0;
+        var anchor = Vector3.Zero;
+        var anchors = 0;
+        foreach(var hold in previewHolds) {
+            if(hold is not { } placed || placed.IntendedPalm == Vector3.Zero) continue;
+            anchor += placed.IntendedPalm;
+            anchors++;
+        }
+        handPreviewResult = new HandPreviewResult(request, mesh, sideMask, skinRead, anchors > 0 ? anchor / anchors : request.Target.Centre, far);
+        var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        handPreviewSolveMs += (elapsed - handPreviewSolveMs) * 0.35;
+    }
+
+    private unsafe void CaptureGhostHand(GhostMesh mesh, Body body, hkaPose* pose, int side,
+        Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling) {
+        if(skins.TryGetValue(body.Actor, out var cloud) && cloud.Done &&
+           CaptureGhostSkin(mesh, cloud.GhostHand[side], cloud, body, pose, rootAt, rootTurn, rootScale, delta, cancelling)) return;
+        var s = SideName[side];
+        if(!Find("j_te_" + s, out var wrist) || !Find("j_hito_a_" + s, out var index) ||
+           !Find("j_ko_a_" + s, out var little) || !PalmNormal(body, pose, side, out var palmNormal, out _, out _)) return;
+        var width = Vector3.Distance(index, little);
+        if(!float.IsFinite(width) || width < 0.005f) return;
+        var across = SafeNormal(little - index, Vector3.UnitX);
+        var palmEnd = (index + little) / 2;
+        var palmWay = SafeNormal(palmEnd - wrist, Vector3.UnitY);
+        var wristToPalm = Vector3.Dot(palmEnd - wrist, palmWay);
+        AddLimb(wrist + palmWay * (wristToPalm * 0.12f), palmEnd - palmWay * (width * 0.03f),
+            across, width * 0.40f, width * 0.60f, width * 0.21f);
+        foreach(var finger in Fingers) {
+            if(!Find($"j_{finger}_a_{s}", out var a) || !Find($"j_{finger}_b_{s}", out var b) ||
+               !Find($"iv_{finger}_c_{s}", out var c)) continue;
+            var tip = c + (c - b) * 0.58f;
+            AddDigit(a, b, c, tip, width * (finger == "ko" ? 0.11f : 0.14f));
+        }
+
+        if(Find("j_oya_a_" + s, out var thumb) && Find("j_oya_b_" + s, out var thumbNext)) {
+            var end = Find("iv_oya_c_" + s, out var thumbEnd) ? thumbEnd : thumbNext + (thumbNext - thumb) * 0.64f;
+            AddDigit(thumb, thumbNext, end, end + (end - thumbNext) * 0.48f, width * 0.19f);
+        }
+
+        bool Find(string name, out Vector3 point) => Read(pose, BoneIndex(body, pose, name), out point, out _);
+        GhostVertex World(Vector3 point) {
+            var distance = Vector3.Dot(point - wrist, palmWay);
+            return new GhostVertex(rootAt + Vector3.Transform((cancelling ? point : Vector3.Transform(point, delta)) * rootScale, rootTurn),
+                GhostWristOpacity(distance, wristToPalm * 0.65f));
+        }
+        void AddDigit(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float radius) {
+            AddLimb(a, b, palmNormal, radius, radius * 0.87f, radius);
+            AddLimb(b, c, palmNormal, radius * 0.87f, radius * 0.73f, radius * 0.87f);
+            AddLimb(c, d, palmNormal, radius * 0.73f, 0, radius * 0.73f);
+        }
+
+        void AddLimb(Vector3 a, Vector3 b, Vector3 axis, float radiusA, float radiusB, float depth) {
+            var direction = SafeNormal(b - a, Vector3.UnitZ);
+            var x = SafeNormal(axis - direction * Vector3.Dot(axis, direction),
+                SafeNormal(Vector3.Cross(direction, Vector3.UnitZ), Vector3.UnitX));
+            var y = Vector3.Cross(direction, x);
+            const int faces = 6;
+            for(var i = 0; i < faces; i++) {
+                var t0 = i * MathF.Tau / faces;
+                var t1 = (i + 1) * MathF.Tau / faces;
+                var a0 = World(a + x * (radiusA * MathF.Cos(t0)) + y * (depth * MathF.Sin(t0)));
+                var a1 = World(a + x * (radiusA * MathF.Cos(t1)) + y * (depth * MathF.Sin(t1)));
+                var b0 = World(b + x * (radiusB * MathF.Cos(t0)) + y * (depth * MathF.Sin(t0) * (radiusB == 0 ? 0 : 1)));
+                var b1 = World(b + x * (radiusB * MathF.Cos(t1)) + y * (depth * MathF.Sin(t1) * (radiusB == 0 ? 0 : 1)));
+                var ia = mesh.Add(a0);
+                var ib = mesh.Add(a1);
+                var ic = mesh.Add(b0);
+                mesh.Triangle(ia, ib, ic);
+                if(radiusB != 0) mesh.Triangle(ib, mesh.Add(b1), ic);
+            }
+        }
+    }
+}

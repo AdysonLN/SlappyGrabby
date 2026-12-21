@@ -35,6 +35,10 @@
 		<PackageReference Include="NAudio.Wasapi" Version="2.2.1"/>
 		<PackageReference Include="NVorbis" Version="0.10.5"/>
 		<PackageReference Include="Buttplug" Version="5.0.1"/>
+		<Reference Include="TerraFX.Interop.Windows">
+			<HintPath>$(DalamudLibPath)TerraFX.Interop.Windows.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
 		<Reference Include="Dalamud">
 			<HintPath>$(DalamudLibPath)Dalamud.dll</HintPath>
 			<Private>false</Private>
