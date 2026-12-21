@@ -1283,8 +1283,8 @@ public sealed partial class Plugin {
             }
             deltaActors = all.ToArray();
         }
-        ApplySigns();
         ApplyPhones(posed);
+        ApplySigns();  // Face contacts need the final head turn toward the lens.
         // the plugin's own leashes no longer held this frame: hidden at once (not dropped to lie as modelled for the
         // moment till they're taken away)
         // (and put far under the ground, tiny: hidden alone, a phone put away still showed for a moment - as modelled,

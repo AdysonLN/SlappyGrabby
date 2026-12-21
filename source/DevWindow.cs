@@ -218,8 +218,8 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text("Debug: the biggest 16:9 frame that fits, centred (with thirds) - what a 16:9 crop keeps.");
             ImGui.SetNextItemWidth(Width);
             changed |= ImGui.SliderFloat("Phone size (every mode)##ph", ref config.PhoneSize, 0.4f, 3f, "x%.2f");
-            changed |= UiToggle("Hide the phone hand in Selfie / Back (your screen only)##phh", ref config.PhoneHideHand);
-            if(ImGui.IsItemHovered()) PluginTip.Text("The hand holding the phone is shrunk away on your own screen in Selfie / Back - it's right at the camera. Pairs still see it.");
+            changed |= UiToggle("Keep phone hand out of shot (your screen only)##phh", ref config.PhoneHideHand);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Move the wrist clear of the lens in Selfie and Back. Other people see the normal grip.");
             ImGui.Spacing();
 
             // ---- which mode's settings: the one you're in (switching mode switches these), or pick one
@@ -234,9 +234,9 @@ public sealed partial class Plugin {
             var dp = phoneEditMode switch { 0 => PhonePose.SelfieDefault(), 1 => PhonePose.BackDefault(), 3 => PhonePose.SeenDefault(), 4 => PhonePose.RemoteDefault(), _ => PhonePose.MeDefault() };
             var name = editNames[phoneEditMode];
             ImGui.TextDisabled(phoneEditMode switch {
-                2 => "\"Me\" before any selfie: how you hold it, and how pairs see you (Back too).",
+                2 => "How you and your pairs see the phone in Me before a selfie.",
                 3 => "How pairs see you hold it while you take a selfie - and in \"Me\" after one (you see it so too). Your own selfie screen stays as Selfie.",
-                1 => "Back: only where the camera is.",
+                1 => "Back uses its own grip and looks out through the rear lens.",
                 4 => "While the phone's out for the toy remote (/slappy remote): held as you'd use it - pairs see it so too.",
                 _ => "Only on your screen, while you're in Selfie - pairs see you as \"Others see\".",
             });
@@ -306,8 +306,8 @@ public sealed partial class Plugin {
                 }
             } else if(phoneEditMode == 1) {
                 if(Section("BACK - where the camera is###phback", modeColour)) {
-                    ImGui.TextWrapped("You're held as in \"Me\" (you don't see yourself - pairs see \"Me\" too). The camera's out in front of your face, tipped the way you look, looking away from you:");
-                    Slider("Out in front of your face##phb", ref p.BackOut, dp.BackOut, 0.05f, 1.5f, "%.2f m", "How far out in front of your face the back camera is.");
+                    ImGui.TextWrapped("The rear lens follows the held phone. Use Frame on the phone bar to aim and zoom.");
+                    Slider("Out in front of your face##phb", ref p.BackOut, dp.BackOut, .16f, .66f, "%.2f m", "How far forward the hand reaches.");
                     Slider("Up / down##phb", ref p.HoldUp, dp.HoldUp, -0.5f, 0.5f, "%.3f m", "The back camera moved up (+) or down (-) from your face.");
                 }
             } else if(phoneEditMode == 3) {
@@ -330,8 +330,7 @@ public sealed partial class Plugin {
             }
             ImGui.Spacing();
 
-            // ---- the rest of this mode's: how it's held (not Back's - you're held as in "Me" there)
-            if(phoneEditMode != 1 && Section($"{name}: the phone in the hand###phhand", otherColour)) {
+            if(Section($"{name}: the phone in the hand###phhand", otherColour)) {
                 Slider("Out from the palm##ph", ref p.PalmOut, dp.PalmOut, -0.1f, 0.2f, "%.3f m", "The phone's back off the palm's skin.");
                 Slider("Up the fingers##ph", ref p.Along, dp.Along, -0.2f, 0.2f, "%.3f m", "The phone slid up / down the fingers.");
                 Slider("Across (toward the thumb)##ph", ref p.Across, dp.Across, -0.2f, 0.2f, "%.3f m", "The phone slid across the palm.");
@@ -339,10 +338,10 @@ public sealed partial class Plugin {
                 Slider("Turned on its long way##ph", ref p.Yaw, dp.Yaw, -180f, 180f, "%.0f deg", "The phone's own turn in the hand.");
                 Slider("Spun on the screen##ph", ref p.Roll, dp.Roll, -180f, 180f, "%.0f deg", "The phone spun flat in the hand.");
             }
-            if(phoneEditMode != 1 && Section($"{name}: the hand and arm###pharm", otherColour)) {
+            if(Section($"{name}: the hand and arm###pharm", otherColour)) {
                 Slider("Hand tipped back / forward##ph", ref p.HandTilt, dp.HandTilt, -180f, 180f, "%.0f deg", "The whole hand (and phone) tipped.");
                 Slider("Hand turned##ph", ref p.HandRoll, dp.HandRoll, -180f, 180f, "%.0f deg", "The whole hand (and phone) turned on the screen's axis.");
-                Slider("Wrist behind the palm##ph", ref p.WristBack, dp.WristBack, -0.1f, 0.3f, "%.3f m", "Where the arm aims the wrist, behind the phone (the hand's then corrected onto the spot).");
+                Slider("Wrist behind the palm##ph", ref p.WristBack, dp.WristBack, -0.1f, 0.3f, "%.3f m", "Zero uses the rig's measured palm and pivots around the case.");
                 Slider("Shoulder goes with it##ph", ref p.ShoulderShare, dp.ShoulderShare, 0f, 1f, "%.2f", "How much the shoulder (collarbone) turns toward where the hand's going - up, forward, across.");
                 Slider("Shoulder turns at most##ph", ref p.ShoulderMost, dp.ShoulderMost, 0f, 60f, "%.0f deg", "How far the shoulder turns at most.");
                 Slider("Elbow out##ph", ref p.ElbowOut, dp.ElbowOut, -5f, 5f, "%.2f", "Which way the elbow bends: out to the side.");
@@ -352,7 +351,7 @@ public sealed partial class Plugin {
                 Slider("Thumb bent##ph", ref p.ThumbBend, dp.ThumbBend, 0f, 6f, "x%.2f", "How much the thumb bends.");
                 Slider("Thumb across##ph", ref p.ThumbAcross, dp.ThumbAcross, -3f, 3f, "%.2f", "The thumb moved across the phone.");
             }
-            if(phoneEditMode != 1 && Section($"{name}: wrist and twists (the arm stays)###phwrist", otherColour)) {
+            if(Section($"{name}: wrist and twists (the arm stays)###phwrist", otherColour)) {
                 ImGui.TextWrapped("Each turns only its own part - the wrist ones and the forearm twist turn the hand (fingers and phone with it), the upper arm twist only that bone; the rest of the arm doesn't move:");
                 Slider("Wrist bent back / forward##ph", ref p.WristBend, dp.WristBend, -180f, 180f, "%.0f deg", "The hand bent at the wrist, back (toward the back of the hand) or forward (toward the palm). The arm stays.");
                 Slider("Wrist to the side##ph", ref p.WristSide, dp.WristSide, -180f, 180f, "%.0f deg", "The hand bent sideways at the wrist (toward the thumb or the little finger). The arm stays.");
@@ -360,7 +359,7 @@ public sealed partial class Plugin {
                 Slider("Upper arm twisted (alone)##ph", ref p.UpperTwist, dp.UpperTwist, -180f, 180f, "%.0f deg", "The upper arm twisted round its own length - only it (its skin): the shoulder, elbow, forearm, hand and phone don't move.");
                 Slider("Wrist twisted##ph", ref p.WristTwist, dp.WristTwist, -180f, 180f, "%.0f deg", "The hand twisted round its own length (palm turned up / down). The arm stays.");
             }
-            if(phoneEditMode != 1 && Section($"{name}: head and eyes###phlook", otherColour, false)) {
+            if(Section($"{name}: head and eyes###phlook", otherColour, false)) {
                 changed |= UiToggle("Head turns to look at the phone##ph", ref p.Look);
                 Slider("Chest's share##ph", ref p.ChestShare, dp.ChestShare, 0f, 1f, "%.2f", "How much the upper body twists toward the phone.");
                 Slider("Neck's share##ph", ref p.NeckShare, dp.NeckShare, 0f, 1f, "%.2f", "How much of the turn the neck takes (the head does the rest).");

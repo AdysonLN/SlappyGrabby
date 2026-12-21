@@ -3,13 +3,11 @@ using System;
 namespace GrabbySlappy;
 
 /// <summary>How the phone's held - one of these for each mode (Selfie, Back, Me), set apart: the arm, the hand, the phone
-/// in it, the head and eyes. "Me" is also what pairs see on you (whatever mode you're in), and how pairs' phones are held
-/// on your screen.</summary>
+/// in it, the head and eyes. Seen is the pose sent to pairs during a selfie.</summary>
 [Serializable]
 public sealed class PhonePose {
     // where it's held: Me - the spot (from the head), brought in / out by Distance; Selfie - out from the face point
-    // (HoldUp / HoldForward), as far as the arm reaches stretched as set. Back uses only BackOut (the camera this far out
-    // in front of your face) and HoldUp (up / down) - you're held as in "Me" there
+    // (HoldUp / HoldForward), as far as the arm reaches stretched as set. Back uses BackOut for the reach.
     public float MeX = 0.133f, MeY = 0.157f, MeZ = 0.301f, Distance = 0.82f;
     public float HoldUp, HoldForward, Reach = 0.29f, ArmStretch = 0.89f, BackOut = 0.35f;
     // "Others see" only: the phone moved this much from where your selfie has it (side: + your left)
@@ -57,7 +55,9 @@ public sealed class PhonePose {
     }
 
     // each mode's defaults (as they were tuned)
-    public static PhonePose MeDefault() => new() {
+    // Keep the original packet baselines. Older clients reconstruct a sparse
+    // packet against these values, even after the local presets change.
+    internal static PhonePose WireMe() => new() {
         MeX = 0.315f, MeY = -0.138f, MeZ = 0.558f, Distance = 0.63f, HoldUp = 0f, HoldForward = -0.072f, Reach = 0.29f,
         ArmStretch = 0.89f, BackOut = 0.03f, PalmOut = 0.033f, Along = 0.037f, Across = 0.017f, Pitch = -20f, Yaw = 1f,
         Roll = 72f, HandTilt = 12f, HandRoll = -80f, WristBack = 0.05f, ElbowOut = 5f, ElbowDown = 0.72f,
@@ -67,7 +67,7 @@ public sealed class PhonePose {
     };
 
     // "Others see" - how pairs see the phone held from a selfie
-    public static PhonePose SeenDefault() => new() {
+    internal static PhonePose WireSeen() => new() {
         MeX = 0.133f, MeY = 0.157f, MeZ = 0.301f, Distance = 0.82f, HoldUp = 0.053f, HoldForward = 0f, Reach = 0.29f,
         ArmStretch = 0.66f, BackOut = 0.03f, PalmOut = 0.032f, Along = 0.026f, Across = 0.015f, Pitch = 6f, Yaw = 18f,
         Roll = 68f, HandTilt = -10f, HandRoll = -35f, WristBack = 0.004f, ElbowOut = 5f, ElbowDown = 2f,
@@ -77,7 +77,7 @@ public sealed class PhonePose {
         EyesForward = -0.05f, EyesMost = 28f,
     };
 
-    public static PhonePose SelfieDefault() => new() {
+    private static PhonePose OldSelfie() => new() {
         MeX = 0.133f, MeY = 0.157f, MeZ = 0.301f, Distance = 0.82f, HoldUp = 0.053f, HoldForward = 0f, Reach = 0.29f,
         ArmStretch = 0.9f, BackOut = 0.03f, PalmOut = 0.037f, Along = 0.026f, Across = 0.015f, Pitch = 6f, Yaw = 18f,
         Roll = 68f, HandTilt = -34f, HandRoll = -180f, WristBack = 0.182f, ElbowOut = 5f, ElbowDown = 2f,
@@ -97,7 +97,7 @@ public sealed class PhonePose {
         EyesUp = -0.05f, EyesForward = -0.05f, EyesMost = 28f,
     };
 
-    public static PhonePose BackDefault() => new() {
+    private static PhonePose OldBack() => new() {
         MeX = 0.133f, MeY = 0.157f, MeZ = 0.301f, Distance = 0.82f, HoldUp = 0f, HoldForward = 0.4f, Reach = 0.29f,
         ArmStretch = 0.9f, BackOut = 0.35f, PalmOut = 0.084f, Along = 0.053f, Across = -0.002f, Pitch = 35f, Yaw = 34f,
         Roll = 68f, HandTilt = -7f, HandRoll = -1f, WristBack = 0.088f, ElbowOut = 0.29f, ElbowDown = 0.17f,
@@ -105,6 +105,67 @@ public sealed class PhonePose {
         ShoulderMost = 31f, Look = false, Eyes = false, ChestShare = 0.12f, NeckShare = 0.5f, LookMost = 93f,
         EyesUp = -0.05f, EyesForward = -0.05f, EyesMost = 28f,
     };
+
+    // Fingers run diagonally across the back. Counter-roll the case to keep
+    // the screen upright, and leave the wrist and forearm free for the IK.
+    private static PhonePose Portrait(bool selfie) => new() {
+        MeX = .18f, MeY = -.11f, MeZ = .37f, Distance = 1,
+        HoldUp = selfie ? .054f : 0, HoldForward = .078f, ArmStretch = .88f, BackOut = .37f,
+        PalmOut = .016f, Along = .034f, Across = .005f, Pitch = 0, Yaw = 0, Roll = 38,
+        HandTilt = 0, HandRoll = -38, WristBack = 0, ElbowOut = .58f, ElbowDown = 1,
+        ElbowBack = .15f, FingerBend = 1, ThumbBend = 1, ThumbAcross = 0,
+        ShoulderShare = selfie ? .34f : .38f, ShoulderMost = selfie ? 22 : 34, Look = selfie, Eyes = selfie,
+        ChestShare = selfie ? .16f : .07f, NeckShare = selfie ? .49f : .32f, LookMost = selfie ? 58 : 48, EyesUp = .055f,
+        EyesForward = .078f, EyesMost = selfie ? 34 : 26
+    };
+    internal static void UpgradeShoulder(PhonePose p) {
+        if(p.ShoulderShare != .59f || p.ShoulderMost != 43) return;   // (set by hand: left as set)
+        var defaults = SelfieDefault();
+        p.ShoulderShare = defaults.ShoulderShare;
+        p.ShoulderMost = defaults.ShoulderMost;
+    }
+    internal static void UpgradeTracking(PhonePose p) {
+        var defaults = SelfieDefault();
+        if(p.ShoulderShare == .38f && p.ShoulderMost == 34) {
+            p.ShoulderShare = defaults.ShoulderShare;
+            p.ShoulderMost = defaults.ShoulderMost;
+        }
+        if(p.ChestShare == .07f && p.NeckShare == .32f && p.LookMost == 48) {
+            p.ChestShare = defaults.ChestShare;
+            p.NeckShare = defaults.NeckShare;
+            p.LookMost = defaults.LookMost;
+        }
+        if(p.EyesMost == 26) p.EyesMost = defaults.EyesMost;
+    }
+    public static PhonePose SelfieDefault() => Portrait(true);
+    public static PhonePose SeenDefault() => Portrait(true);
+    public static PhonePose MeDefault() => Portrait(false);
+    public static PhonePose BackDefault() => Portrait(false);
+
+    internal static void Upgrade(Settings c) {
+        // Keep custom holds intact, including their grip calibration.
+        static PhonePose Replace(PhonePose current, PhonePose old, PhonePose next) {
+            if(!current.ToSync().AsSpan().SequenceEqual(old.ToSync())) return current;
+            if(current.MeX != old.MeX || current.MeY != old.MeY || current.MeZ != old.MeZ || current.Distance != old.Distance) {
+                next.MeX = current.MeX; next.MeY = current.MeY; next.MeZ = current.MeZ; next.Distance = current.Distance;
+            }
+            if(current.BackOut != old.BackOut) next.BackOut = current.BackOut;
+            next.ShiftX = current.ShiftX; next.ShiftY = current.ShiftY; next.ShiftZ = current.ShiftZ;
+            return next;
+        }
+        c.PhoneMe = Replace(c.PhoneMe, WireMe(), MeDefault());
+        c.PhoneSeen = Replace(c.PhoneSeen, WireSeen(), SeenDefault());
+        c.PhoneSelfie = Replace(c.PhoneSelfie, OldSelfie(), SelfieDefault());
+        c.PhoneBack = Replace(c.PhoneBack, OldBack(), BackDefault());
+        if(c.PhoneCamUp == .297f && c.PhoneCamHeight == -.274f) c.PhoneCamUp = c.PhoneCamHeight = 0;
+        if(c.PhoneCamSide == -.138f) c.PhoneCamSide = 0;
+        if(c.PhoneSitDown == .2f) c.PhoneSitDown = 0;
+        if(c.PhoneSelfieUp == 74) c.PhoneSelfieUp = 84;
+        if(c.PhoneSelfieDown == 60) c.PhoneSelfieDown = 82;
+        if(c.PhoneSelfieRight == 15) c.PhoneSelfieRight = 42;
+        if(c.PhoneFovMost == .78f) c.PhoneFovMost = 1.35f;
+        if(c.PhoneFovStart == .78f) c.PhoneFovStart = .92f;
+    }
 
     /// <summary>(Settings from before the modes had their own) the one set there was.</summary>
     public static PhonePose FromOld(Settings c) => new() {

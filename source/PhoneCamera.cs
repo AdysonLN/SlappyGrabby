@@ -157,30 +157,34 @@ public sealed partial class Plugin {
         if(mode == 0) {
             // the camera orbits your face at arm's length: it sits out where you've turned it, the arm holds the phone
             // right there (moved off it as set: up / to the side, toward your face)
-            var toward = SafeNormal(myFaceAt - myPhoneAt, GameCameraLook);
-            var up = SafeNormal(Vector3.UnitY - toward * Vector3.Dot(Vector3.UnitY, toward), Vector3.UnitY);
-            var right = Vector3.Cross(toward, up);
+            var holdWay = SelfieAimed && myBodyYawKnown ? SelfieHoldWorld(GameCameraWay) : GameCameraWay;
+            var (right, up) = PhoneAxes(-holdWay, Vector3.UnitY);
             phonePivotLocal = Local(myFaceAt);
-            phonePivotShift = (up * config.PhoneCamUp + right * (config.PhoneCamSide + raceNudge.X) * MyPhoneMirror) * scale + sitShift;
+            phonePivotShift = (up * (config.PhoneCamUp + phoneFramePan.Y) +
+                right * ((config.PhoneCamSide + raceNudge.X) * MyPhoneMirror + phoneFramePan.X)) * scale + sitShift;
             // (as far out as the phone is on the arm's reach, along the camera's line from your face - aimed: along the way
             // the phone's held, the camera turned off it)
-            var holdWay = SelfieAimed && myBodyYawKnown ? SelfieHoldWorld(GameCameraWay) : GameCameraWay;
-            var along = myArmKnown ? RayToBall(myFaceAt, holdWay, myShoulderAt, myArmReach) : SelfieReach * scale;
-            phoneSelfieZoom = Math.Clamp(along - config.PhoneCamToward * scale, 0.08f, 3f);
+            var along = myArmKnown ? (phoneLockDistance ? myArmReach : RayToBall(myFaceAt, holdWay, myShoulderAt, myArmReach)) : SelfieReach * scale;
+            // A high shot shortens the reach to the shoulder. Keep enough
+            // standoff for the face even when the arm has to bend.
+            phoneSelfieZoom = SelfieLensDistance(along, scale, config.PhoneCamToward, phoneViewDistance)
+                + (SelfieStickOn ? SelfieStickLength * scale : 0);   // (on the stick: that much further out)
             HoldPhoneCamera(phoneSelfieZoom);
         } else {
             // the selfie camera turned round: out in front of your face (tipped the way you look), looking away from you. It
             // orbits a point out in front of it (the detour puts that the way it looks this frame), so turning the camera
             // turns the view round where the lens is
             var look = GameCameraLook;
-            var forward = myBodyYawKnown ? new Vector3(MathF.Sin(myBodyYaw), 0, MathF.Cos(myBodyYaw)) : look;
-            var held = BackHeldWay(forward, look);
-            // (out in front of your face as set, up / down as set - your arm's left as "Me" has it: you don't see it)
-            var back = config.PhoneBack;
-            var lens = myFaceAt + held * Math.Clamp(back.BackOut, 0.05f, 1.5f) * scale + Vector3.UnitY * back.HoldUp * scale;
+            var (right, up) = PhoneAxes(look, Vector3.UnitY);
+            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, myBodyYaw);
+            var target = myFaceAt + Vector3.Transform(BackPhoneOffset(Vector3.Transform(look, Quaternion.Inverse(turn))) -
+                new Vector3(0, config.PhoneBack.HoldUp, config.PhoneBack.HoldForward), turn) * scale;
+            // The rear lens is on the outside of the case. During the hand
+            // transition keep the camera clear of the character's head.
+            var lens = (phoneSettled ? myPhoneAt : target) + (look * .065f + up * .049f) * scale;
             phonePivotLocal = Local(lens);
-            phonePivotShift = sitShift;
-            phoneBackZoom = 0.3f * scale;
+            phonePivotShift = (right * phoneFramePan.X + up * phoneFramePan.Y) * scale + sitShift;
+            phoneBackZoom = Math.Clamp(.22f * scale, .12f, .55f);
             HoldPhoneCamera(phoneBackZoom);
         }
         phonePivotKnown = true;

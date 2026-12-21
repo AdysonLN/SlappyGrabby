@@ -1,0 +1,200 @@
+using System;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+
+namespace GrabbySlappy;
+
+public sealed partial class Plugin {
+    private static bool PhoneButton(string label, Vector2 size, bool selected = false) {
+        if(selected) {
+            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(.43f, .29f, .68f, 1));
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(.54f, .4f, .8f, 1));
+        }
+        var pressed = ImGui.Button(label, size);
+        if(selected) ImGui.PopStyleColor(2);
+        return pressed;
+    }
+
+    private static bool PhoneIcon(FontAwesomeIcon icon, string id, float size, bool active = false) {
+        SharpFonts.PushIcon();
+        var pressed = PhoneButton(icon.ToIconString() + "##phone" + id, new Vector2(size), active);
+        ImGui.PopFont();
+        return pressed;
+    }
+
+    private void DrawPhoneToolbar() {
+        settingsWindow.UpdateKeyCapture(config);   // (the aim key can be set from the bar: taken here too with the settings shut)
+        var viewport = ImGui.GetMainViewport();
+        var scale = UiScale;
+        var pad = 10 * scale;
+        var gap = 5 * scale;
+        var height = MathF.Ceiling(MathF.Max(31 * scale, ImGui.GetFontSize() + 10 * scale));
+        var unit = MathF.Max(65 * scale, ImGui.CalcTextSize("Selfie").X + 18 * scale);
+        unit = MathF.Min(unit, (viewport.Size.X - 2 * pad - 8 * gap - 2 * height) / 7);
+        var size = new Vector2(7 * unit + 2 * height + 8 * gap + 2 * pad, 2 * (height + pad) + gap * 3);
+        var home = viewport.Pos + new Vector2((viewport.Size.X - size.X) / 2, viewport.Size.Y - size.Y - 26 * scale);
+        Vector2 Keep(Vector2 p) => Vector2.Clamp(p, viewport.Pos, viewport.Pos + viewport.Size - size);
+        var at = Keep(phoneBarDrag ?? (config.PhoneBarAt is { } share ? viewport.Pos + share * viewport.Size : home));
+        ImGui.SetNextWindowPos(at, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(size, ImGuiCond.Always);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 15 * scale);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad));
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 7 * scale);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(gap, (height - ImGui.GetFontSize()) / 2));
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(gap));
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(.055f, .055f, .09f, .96f));
+        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(.15f, .15f, .21f, 1));
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(.28f, .25f, .39f, 1));
+        ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(.36f, .24f, .56f, 1));
+        ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(.11f, .11f, .16f, 1));
+        ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(.96f, .95f, 1, 1));
+        var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
+            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
+        // (held anywhere on the bar - its buttons too - and dragged: the bar moves; the stick's own hold is the camera's)
+        var io = ImGui.GetIO();
+        if(phoneBarPress is { } press && ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
+            if(!phoneBarMoving && Vector2.Distance(io.MousePos, press) > io.MouseDragThreshold) phoneBarMoving = true;
+            if(phoneBarMoving) phoneBarDrag = Keep(phoneBarPressAt + io.MousePos - press);
+        } else if(phoneBarPress != null) {
+            if(phoneBarDrag is { } dropped) {
+                config.PhoneBarAt = (Keep(dropped) - viewport.Pos) / viewport.Size;
+                Save();
+            }
+            phoneBarPress = null;
+            phoneBarDrag = null;
+        }
+        if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) phoneBarMoving = false;
+        if(ImGui.Begin("##slappyphone", flags)) {
+            if(ImGui.IsMouseClicked(ImGuiMouseButton.Left) && ImGui.IsWindowHovered()) {
+                phoneBarPress = io.MousePos;
+                phoneBarPressAt = at;
+            }
+            if(phoneBarMoving) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
+            // (moving: the buttons let go of - the one held isn't clicked as the mouse comes up)
+            ImGui.PushStyleVar(ImGuiStyleVar.DisabledAlpha, 1f);
+            ImGui.BeginDisabled(phoneBarMoving);
+            var tab = new Vector2(unit, height);
+            void Mode(string label, int mode, string hint) {
+                if(mode != 0) ImGui.SameLine();
+                if(PhoneButton(label, tab, phoneCam == mode)) phoneCam = mode;
+                if(ImGui.IsItemHovered()) PluginTip.Text(hint);
+            }
+            Mode("Selfie", 0, "Drag to orbit. Scroll to bring the phone closer or further - on the stick, to change its length." + (config.PhoneAimKey == 0 ? "" :
+                $" Hold {ComboLabel(config.PhoneAimKey)} to aim or tap to center."));
+            Mode("Back", 1, "Look through the rear lens.");
+            Mode("Me", 2, "See yourself holding the phone.");
+            ImGui.SameLine();
+            if(PhoneButton(config.PhoneRightHand ? "R" : "L", new Vector2(height))) {
+                config.PhoneRightHand = !config.PhoneRightHand;
+                Save();
+            }
+            if(ImGui.IsItemHovered()) PluginTip.Text("Switch the hand holding the phone.");
+            ImGui.SameLine();
+            if(PhoneButton("Reset", tab)) ResetPhoneFraming();
+            if(ImGui.IsItemHovered()) PluginTip.Text("Reset the camera: its angle, distance, zoom and framing.");
+            ImGui.SameLine();
+            ImGui.BeginDisabled(phoneCam == 2);
+            if(PhoneButton("Frame", tab)) ImGui.OpenPopup("##phoneFrame");
+            DrawPhoneFraming();
+            ImGui.SameLine();
+            if(PhoneButton(config.PhonePortrait ? "9:16" : "16:9", tab, config.PhonePortrait)) {
+                config.PhonePortrait = !config.PhonePortrait;
+                Save();
+            }
+            if(ImGui.IsItemHovered()) PluginTip.Text(config.PhonePortrait ? "Rotate to landscape" : "Rotate to portrait");
+            ImGui.SameLine();
+            if(PhoneButton("Grid", tab, config.PhoneGrid)) { config.PhoneGrid = !config.PhoneGrid; Save(); }
+            ImGui.EndDisabled();
+            ImGui.SameLine();
+            var close = PhoneIcon(FontAwesomeIcon.Times, "close", height);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Put the phone away");
+            var line = ImGui.GetCursorScreenPos() + new Vector2(0, gap * .5f);
+            ImGui.GetWindowDrawList().AddLine(line, line + new Vector2(size.X - pad * 2, 0), 0x33FFFFFF);
+            ImGui.SetCursorPosY(pad + height + 3 * gap);
+            DrawTorchButton(new Vector2(height));
+            ImGui.SameLine();
+            PhoneCaseButton(height);
+            ImGui.SameLine();
+            DrawPhonePoses(height, unit);
+            ImGui.EndDisabled();
+            ImGui.PopStyleVar();
+            if(ImGui.IsWindowHovered() && !ImGui.IsAnyItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) {
+                phoneBarDrag = config.PhoneBarAt = null;
+                phoneBarPress = null;
+                Save();
+            }
+            if(close && !phoneBarMoving) PutPhoneAway();
+        }
+        var bar = ImGui.GetWindowPos();
+        ImGui.End();
+        DrawPhoneStick(bar, size, viewport);
+        var top = phoneCam != 2 ? DrawPhoneZoom(bar, size, viewport, pad, height, at) : bar.Y;
+        ImGui.PopStyleColor(6);
+        ImGui.PopStyleVar(5);
+        if(phoneCam == 0) DrawAimNote(new Vector2(bar.X + size.X / 2, top));
+    }
+
+    private float PhoneZoomFov(float zoom) =>
+        2 * MathF.Atan(MathF.Tan(.5f * Math.Clamp(config.PhoneFovStart, .05f, 2.5f)) / MathF.Max(.01f, zoom));
+    private const float PhoneZoomLeast = .5f, PhoneZoomMost = 10f;
+    private static readonly float[] PhoneZoomMarks = { .5f, 1, 2, 3, 5, 10 };
+
+    /// <summary>The zoom: a strip above the bar (no room there: under it), 0.5x to 10x - 1x the view it comes out with.
+    /// Its top's handed back: the aim key's note goes above it.</summary>
+    private float DrawPhoneZoom(Vector2 bar, Vector2 barSize, ImGuiViewportPtr viewport, float pad, float height, Vector2 barAt) {
+        var scale = UiScale;
+        var gap = 5 * scale;
+        var marks = MathF.Ceiling(ImGui.GetFontSize() * .82f);
+        var slider = MathF.Ceiling(height * .62f);
+        var size = new Vector2(barSize.X, slider + marks + pad * 1.2f + 3 * scale);
+        var at = new Vector2(bar.X, bar.Y - size.Y - gap);
+        var above = at.Y >= viewport.Pos.Y;
+        if(!above) at.Y = bar.Y + barSize.Y + gap;
+        ImGui.SetNextWindowPos(at, ImGuiCond.Always);
+        ImGui.SetNextWindowSize(size, ImGuiCond.Always);
+        var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
+            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
+        ImGui.PushStyleColor(ImGuiCol.SliderGrab, new Vector4(.54f, .4f, .8f, 1));
+        ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, new Vector4(.7f, .55f, 1, 1));
+        ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(.16f, .15f, .23f, 1));
+        ImGui.PushStyleColor(ImGuiCol.FrameBgActive, new Vector4(.2f, .18f, .29f, 1));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad, pad * .6f));
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(gap, MathF.Max(1, (slider - ImGui.GetFontSize()) / 2)));
+        if(ImGui.Begin("##slappyphonezoom", flags)) {
+            var start = Math.Clamp(config.PhoneFovStart, .05f, 2.5f);
+            var zoom = Math.Clamp(MathF.Tan(.5f * start) / MathF.Max(.001f, MathF.Tan(.5f * phoneFovNow)), PhoneZoomLeast, PhoneZoomMost);
+            ImGui.SetNextItemWidth(size.X - 2 * pad);
+            if(ImGui.SliderFloat("##phonezoom", ref zoom, PhoneZoomLeast, PhoneZoomMost, "%.1fx", ImGuiSliderFlags.Logarithmic | ImGuiSliderFlags.NoInput))
+                phoneFovNow = Math.Clamp(PhoneZoomFov(zoom), PhoneFovLow, PhoneFovHigh);
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) phoneFovNow = Math.Clamp(start, PhoneFovLow, PhoneFovHigh);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Zoom. Right-click for 1x.");
+            // (held on the strip's own background and dragged: the bar moves, as by its own)
+            else if(ImGui.IsMouseClicked(ImGuiMouseButton.Left) && ImGui.IsWindowHovered()) {
+                phoneBarPress = ImGui.GetIO().MousePos;
+                phoneBarPressAt = barAt;
+            }
+            if(phoneBarMoving) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
+            // (the marks under it, where the slider has each)
+            var min = ImGui.GetItemRectMin();
+            var max = ImGui.GetItemRectMax();
+            var grab = ImGui.GetStyle().GrabMinSize;
+            var from = min.X + 2 + grab / 2;
+            var room = max.X - min.X - 4 - grab;
+            var draw = ImGui.GetWindowDrawList();
+            var font = ImGui.GetFont();
+            var px = marks;
+            foreach(var mark in PhoneZoomMarks) {
+                var x = from + room * MathF.Log(mark / PhoneZoomLeast) / MathF.Log(PhoneZoomMost / PhoneZoomLeast);
+                var text = mark < 1 ? "0.5x" : $"{mark:0}x";
+                var wide = ImGui.CalcTextSize(text).X * px / ImGui.GetFontSize();
+                draw.AddLine(new Vector2(x, max.Y + 1 * scale), new Vector2(x, max.Y + 4 * scale), 0x88FFFFFF, scale);
+                draw.AddText(font, px, new Vector2(Math.Clamp(x - wide / 2, min.X, max.X - wide), max.Y + 4 * scale), 0xCCFFFFFF, text);
+            }
+        }
+        ImGui.End();
+        ImGui.PopStyleVar(2);
+        ImGui.PopStyleColor(4);
+        return above ? at.Y : bar.Y;
+    }
+}
