@@ -133,9 +133,10 @@ public sealed partial class Plugin {
                 ("dangle", FontAwesomeIcon.Feather, "Dangle", (config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "Which of your limbs hang loose.  (/slappy dangle)"),
                 ("balloon", BalloonIcon, "Balloon", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)"),
             };
-            // (Character: you yourself - your idle face, more to come)
+            // Character
             var character = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
                 ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy face)"),
+                ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.characterSign.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs)"),
             };
             var togetherWide = TileRowWidth(tiles, true);
             var funWide = TileRowWidth(fun, true);
@@ -205,8 +206,9 @@ public sealed partial class Plugin {
                 changed |= TileRow("fun", ref config.FunCollapsed, "FUN", Teal, TealLit, fun, layout, layout >= funWide);
             }
 
-            // ---- character: you yourself (the idle face)
-            changed |= TileRow("character", ref config.CharacterCollapsed, "CHARACTER", Amber, AmberLit, character, layout, layout >= TileRowWidth(character, true));
+            // ---- character: idle faces and hand signs
+            // (not in the window for now - being worked on: /slappy faces and /slappy signs open them)
+            if(CharacterRowShown) changed |= TileRow("character", ref config.CharacterCollapsed, "CHARACTER", Amber, AmberLit, character, layout, layout >= TileRowWidth(character, true));
 
             // ---- DPS: yours into their spot (top) or theirs into yours (bot) - the DPS window's button at the right
             changed |= DpsRow(layout, layout >= DpsRowWidth(true));
@@ -460,7 +462,8 @@ public sealed partial class Plugin {
             return changed;
         }
 
-        private static float ActionLead => MathF.Max(MathF.Max(RowLead("TOGETHER", true), RowLead("CHARACTER", true)), RowLead("DPS (18+)", true)) + 14 * Scale;
+        private static readonly bool CharacterRowShown = false;
+        private static float ActionLead => MathF.Max(MathF.Max(RowLead("TOGETHER", true), CharacterRowShown ? RowLead("CHARACTER", true) : 0f), RowLead("DPS (18+)", true)) + 14 * Scale;
 
         private static float TileRowWidth((string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] tiles, bool names) {
             var widest = 30 * Scale;

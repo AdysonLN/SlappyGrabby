@@ -248,8 +248,9 @@ public sealed class Settings : IPluginConfiguration {
     public bool AutoAlign = true;              // Give / Receive: lined up first (SimpleHeels) and the animations started over together - off: neither
     public bool FacesOn = true;                 // reactive faces in a DPS (Faces.cs)...
     public float FaceStrength = 1f;             // ...this strong (0 to 1.5)
+    public Dictionary<string, float[]> SignEdits = new();   // hand signs' edits: "sign:side" - a move (arm lengths) and a turn, in the body's frame (SignEdit.cs)
     public int IdleFace;                        // an idle face: a face style worn out of a DPS too (IdleFace.cs) - 0: none
-    public float IdleFaceStrength = 0.8f;       // ...this strong (0.05 to 1)
+    public float IdleFaceStrength = 0.8f;       // ...this strong (0.05 to 5)
     public bool IdleFaceTongue, IdleFaceDrool;  // ...the tongue out; drool off the lips (or the tongue)
     public int FaceStyle;                        // Receiver retains the original saved field names.
     public bool FaceTongue;
@@ -956,6 +957,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(dangleWindow);
         idleFaceWindow = new IdleFaceWindow(this);
         windows.AddWindow(idleFaceWindow);
+        signsWindow = new SignsWindow(this);
+        windows.AddWindow(signsWindow);
+        faceCaptureWindow = new FaceCaptureWindow(this);
+        windows.AddWindow(faceCaptureWindow);
+        handDemoWindow = new HandDemoWindow(this);
+        windows.AddWindow(handDemoWindow);
         leashPickWindow = new LeashPickWindow(this);
         windows.AddWindow(leashPickWindow);
         introWindow = new IntroWindow(this);
@@ -1080,13 +1087,18 @@ public sealed partial class Plugin : IDalamudPlugin {
                 }
                 else if(arg.Equals("move", StringComparison.OrdinalIgnoreCase)) notesMoving = !notesMoving;
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.Toggle();
-                else if(arg.Equals("face", StringComparison.OrdinalIgnoreCase)) idleFaceWindow.Toggle();
+                else if(arg.Equals("faces", StringComparison.OrdinalIgnoreCase) || arg.Equals("face", StringComparison.OrdinalIgnoreCase)) idleFaceWindow.Toggle();
+                else if(arg.Equals("signs", StringComparison.OrdinalIgnoreCase)) signsWindow.Toggle();
+                else if(arg.Equals("signs off", StringComparison.OrdinalIgnoreCase)) characterSign = PairedSign(characterSign.Kind) || SuggestiveSign(characterSign.Kind)
+                    ? characterSign with { Kind = Gesture.None, Height = 0, Width = 0, Reach = 0, Tilt = 0 } : characterSign with { Kind = Gesture.None };
                 else if(arg.Equals("emote record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) EmoteRecordCommand(); }
                 else if(arg.Equals("timeline", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) timelineWindow.Toggle(); }
                 else if(arg.Equals("dps dev", StringComparison.OrdinalIgnoreCase)) dpsDevWindow.Toggle();
                 else if(arg.Equals("capture", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) CaptureCommand(); }
                 else if(arg.Equals("skeletons", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SkeletonFinderCommand(); }
                 else if(arg.Equals("face record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) FaceRecordCommand(); }
+                else if(arg.Equals("face capture", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) faceCaptureWindow.Toggle(); }
+                else if(arg.Equals("hand demo", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) handDemoWindow.Toggle(); }
                 else if(arg.Equals("redress", StringComparison.OrdinalIgnoreCase) || arg.Equals("dress", StringComparison.OrdinalIgnoreCase)) RedressCommand();
                 else if(arg.Equals("dress target", StringComparison.OrdinalIgnoreCase) || arg.Equals("redress target", StringComparison.OrdinalIgnoreCase)) RedressTargetCommand();
                 else if(arg.StartsWith("toys ", StringComparison.OrdinalIgnoreCase) && ToysCommand(arg[5..].Trim())) { }
@@ -1151,6 +1163,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         try { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); } catch(Exception) { }
         try { foreach(var who in weaponsHidden) if(ObjectAlive(who)) SetWeaponsShown(who, true); weaponsHidden.Clear(); } catch(Exception) { }
         try { faceRecord?.Dispose(); } catch(Exception) { }
+        try { faceCapture?.Dispose(); } catch(Exception) { }
         faceRecord = null;
         objectsGoing = true;   // (unloading: our objects go at once, not queued for a bone update that won't come)
         // (each step on its own: one that fails doesn't leave a hook or a handler behind in code that's gone)
@@ -1359,7 +1372,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("sounds", UpdateSounds);
         Step("leash actors", UpdateLeashActors);
         Step("phone", UpdatePhone);
-        Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || UpdateDroolPick()) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
+        Step("sign handles", () => { DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); });
+        Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
         Step("zoom lock", UpdateZoomLock);
         Step("hand debug", DrawHandDebug);
         Step("draw skin dots", DrawSkin);
@@ -1468,6 +1482,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("finger follow")) { ApplyFingerFollow(); FollowStrokeGrips(); }
             HeadTrace("finger-follow");
             ExpressionCaptureNow();   // (dev: your face as posed, taken before ours goes on it)
+            FaceCaptureFrame();       // (dev: /slappy face capture - the game's expressions, one after another, named)
             using(Time("faces")) ApplyFaceMoods();
             HeadTrace("faces");
             using(Time("mouth")) { ApplyMouths(); ApplyHoles(); ApplyClits(); }
