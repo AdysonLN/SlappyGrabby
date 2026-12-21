@@ -368,6 +368,9 @@ public sealed partial class Plugin {
             // (your one shaft in one place - but a mouth or a hand on your pussy or anus isn't on it: a rimjob going on
             // while you finger or stroke yourself, a hand on you while you're licked - both)
             if(!bottom && !old.Bottom && old.Target != who && !(TopUsesShaft(which, behind) && TopUsesShaft(old.Hole, old.Anal))) continue;
+            // (a 69: your mouth on theirs while their mouth's on yours - the mouth both ways with the same one: both. Each is
+            // its own mouth and its own shaft or pussy; starting the one ended the other)
+            if(old.Target == who && which == 2 && old.Hole == 2 && old.Bottom != bottom) continue;
             if((!bottom && !old.Bottom) || (bottom && old.Bottom && old.Hole == which) || old.Target == who) DpsStop(old, string.Empty);
         }
         if(myDps.Count >= 6) DpsStop(myDps[0], string.Empty);
