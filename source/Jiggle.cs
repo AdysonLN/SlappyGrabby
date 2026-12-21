@@ -300,6 +300,7 @@ public sealed partial class Plugin {
 
     /// <summary>The bone update (after the shaft's bent): every body in a DPS just now - and for a moment after, to settle.</summary>
     private unsafe void ApplyJiggle() {
+        JiggleFoundLog();
         if(jiggleRuns.Count == 0) return;
         var now = clock.Elapsed.TotalSeconds;
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
@@ -423,7 +424,7 @@ public sealed partial class Plugin {
             result.Rotation.X = turn.X; result.Rotation.Y = turn.Y; result.Rotation.Z = turn.Z; result.Rotation.W = turn.W;
             // (only the bone itself: what hangs on it - a thigh's knee, calf and foot - stays where the animation has it;
             // a breast's: carried along, turned round it)
-            JiggleWrite(pose, index, bone, start, result);
+            JiggleWrite(actor, pose, index, bone, start, result);
             if(spec.Kind == JiggleKind.Breast) {
                 var carry = Quaternion.Normalize(turn * Quaternion.Inverse(DpsQ(start)));
                 foreach(var c in JiggleBelow(pose, index)) {
@@ -436,7 +437,7 @@ public sealed partial class Plugin {
                     if(!float.IsFinite(childAt.X + childAt.Y + childAt.Z + childTurn.W)) continue;
                     childResult.Translation.X = childAt.X; childResult.Translation.Y = childAt.Y; childResult.Translation.Z = childAt.Z;
                     childResult.Rotation.X = childTurn.X; childResult.Rotation.Y = childTurn.Y; childResult.Rotation.Z = childTurn.Z; childResult.Rotation.W = childTurn.W;
-                    JiggleWrite(pose, c, child, childStart, childResult);
+                    JiggleWrite(actor, pose, c, child, childStart, childResult);
                 }
             }
         }
@@ -494,7 +495,7 @@ public sealed partial class Plugin {
         grow[u] = 1f;
         var result = start;
         result.Scale.X *= grow[0]; result.Scale.Y *= grow[1]; result.Scale.Z *= grow[2];
-        JiggleWrite(pose, spine, bone, start, result);
+        JiggleWrite(actor, pose, spine, bone, start, result);
     }
 
     /// <summary>Where to start a part from: the bone as the game has it - or, if it wasn't posed again since we moved it,
@@ -531,8 +532,37 @@ public sealed partial class Plugin {
     private unsafe hkQsTransformf JiggleStart(hkaPose* pose, int index, hkQsTransformf current) =>
         jiggleWritten.TryGetValue(((nint)pose, index), out var last) && last.Valid && Near(current, last.Result) ? last.Base : current;
 
-    private unsafe void JiggleWrite(hkaPose* pose, int index, hkQsTransformf* bone, hkQsTransformf start, hkQsTransformf result) {
+    private unsafe void JiggleWrite(nint actor, hkaPose* pose, int index, hkQsTransformf* bone, hkQsTransformf start, hkQsTransformf result) {
         *bone = result;
-        jiggleWritten[((nint)pose, index)] = new Written { Valid = true, Base = start, Result = result };
+        var written = new Written { Valid = true, Base = start, Result = result };
+        jiggleWritten[((nint)pose, index)] = written;
+        // (noted too where the body's own parts and the hands, carry, kiss and the rest look before they start from a
+        // bone - StartOf - so a bone the game didn't animate again isn't taken by them for a new pose: the main skeleton's)
+        if(pose != Pose(actor, out _)) return;
+        if(bodies.TryGetValue(actor, out var body)) body.Jiggled[index] = written;
+        if(handBodies.TryGetValue(actor, out var hands)) hands.Jiggled[index] = written;
+    }
+
+    private static int jiggleFoundNow, jiggleMissedNow;   // (this frame, StartOf: the jiggle's own change found still on a bone - and of those, how many would've been taken for a new pose)
+    private int jiggleFoundAll, jiggleMissedAll, jiggleFoundFrames, jiggleFrames;
+    private double jiggleFoundSaidAt;
+
+    /// <summary>(Debug) every few seconds: how often the jiggle's own change was found again on a bone it hadn't been
+    /// animated again under - and how often only that told it from a new pose.</summary>
+    private void JiggleFoundLog() {
+        if(LoggingOn) {
+            jiggleFoundAll += jiggleFoundNow;
+            jiggleMissedAll += jiggleMissedNow;
+            jiggleFrames++;
+            if(jiggleFoundNow > 0) jiggleFoundFrames++;
+            var now = clock.Elapsed.TotalSeconds;
+            if(now - jiggleFoundSaidAt > 3) {
+                if(jiggleFoundAll > 0)
+                    Log.Warning($"[jiggle] its own change found again under {jiggleFoundAll} bones in {jiggleFoundFrames} of {jiggleFrames} frames (not animated again) - {jiggleMissedAll} of them would have been taken for a new pose; carrying {carryCarriers.Count}, carried {carryPosed.Count}");
+                jiggleFoundAll = jiggleMissedAll = jiggleFoundFrames = jiggleFrames = 0;
+                jiggleFoundSaidAt = now;
+            }
+        }
+        jiggleFoundNow = jiggleMissedNow = 0;
     }
 }
