@@ -166,7 +166,7 @@ public sealed partial class Plugin {
         var changed = false;
         var scale = UiScale;
         ImGui.Spacing();
-        if(ImGui.Checkbox("Connect to my toys (18+)##toyson", ref config.ToysOn)) { changed = true; if(!config.ToysOn) StopToys(); }
+        if(UiToggle("Connect to my toys (18+)##toyson", ref config.ToysOn)) { changed = true; if(!config.ToysOn) StopToys(); }
         if(ImGui.IsItemHovered()) PluginTip.Text("Your toys buzz with what happens to you - impacts and depth in a DPS, slaps.\nNeeds Intiface Central running on this PC, its server started (intiface.com/central).\nNothing leaves this PC: only what you give or take reaches your toys, and none of it is sent anywhere.");
         // (the address: taken once it's typed, not on every letter)
         if(!toyUrlEditing) toyUrlEdit = config.ToysUrl;
@@ -208,7 +208,7 @@ public sealed partial class Plugin {
             if(devices.Length == 0) ImGui.TextDisabled("No toys found yet - turn yours on and press Scan.");
             foreach(var device in devices) {
                 var on = !config.ToysDevicesOff.Contains(device.Name);
-                if(ImGui.Checkbox($"{device.Shown}##toydevice{device.Name}", ref on)) {
+                if(UiToggle($"{device.Shown}##toydevice{device.Name}", ref on)) {
                     if(on) config.ToysDevicesOff.Remove(device.Name); else config.ToysDevicesOff.Add(device.Name);
                     link.SetDevicesOff(config.ToysDevicesOff);
                     changed = true;
@@ -222,21 +222,21 @@ public sealed partial class Plugin {
                 ImGui.BeginDisabled(!on);
                 // (a stroker a level can't drive: always strokes - no choice to show)
                 if(device.Strokes && device.LevelMotors) {
-                    routeChanged |= ImGui.Checkbox($"Strokes follow depth##toystrokes{device.Name}", ref route.Strokes);
+                    routeChanged |= UiToggle($"Strokes follow depth##toystrokes{device.Name}", ref route.Strokes);
                     if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Its stroker goes with the depth: all the way in - the sleeve down, out - up.\nThe Depth row's Taken / Given say whose - not scaled by its strength or the max intensity.\nThe wrong way round? Turn Reverse on for it in Intiface Central.\nOff: driven by a level, like the others.");
                 }
                 // (a stroker and nothing else: nothing a level would drive)
                 ImGui.BeginDisabled(device.Strokes && (route.Strokes || !device.LevelMotors) && !device.OtherMotors);
-                routeChanged |= ImGui.Checkbox($"Impacts##toyroutep{device.Name}", ref route.Impacts);
+                routeChanged |= UiToggle($"Impacts##toyroutep{device.Name}", ref route.Impacts);
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with the impacts (the Impacts row below).");
                 ImGui.SameLine();
-                routeChanged |= ImGui.Checkbox($"Depth##toyrouted{device.Name}", ref route.Depth);
+                routeChanged |= UiToggle($"Depth##toyrouted{device.Name}", ref route.Depth);
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with the depth (the Depth row below).");
                 ImGui.SameLine();
-                routeChanged |= ImGui.Checkbox($"Slaps##toyroutes{device.Name}", ref route.Slaps);
+                routeChanged |= UiToggle($"Slaps##toyroutes{device.Name}", ref route.Slaps);
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with slaps (the Slaps row below).");
                 ImGui.SameLine();
-                routeChanged |= ImGui.Checkbox($"Remote##toyrouter{device.Name}", ref route.Remote);
+                routeChanged |= UiToggle($"Remote##toyrouter{device.Name}", ref route.Remote);
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("This toy buzzes with a pair's toy remote on yours (the Remote row below).");
                 ImGui.EndDisabled();
                 ImGui.EndDisabled();
@@ -260,10 +260,10 @@ public sealed partial class Plugin {
             ImGui.TextUnformatted(name);
             if(ImGui.IsItemHovered()) PluginTip.Text(tip);
             ImGui.SameLine(80 * scale);
-            rowChanged |= ImGui.Checkbox($"Taken##toys{id}taken", ref taken);
+            rowChanged |= UiToggle($"Taken##toys{id}taken", ref taken);
             if(ImGui.IsItemHovered()) PluginTip.Text("Done to you.");
             ImGui.SameLine(160 * scale);
-            rowChanged |= ImGui.Checkbox($"Given##toys{id}given", ref given);
+            rowChanged |= UiToggle($"Given##toys{id}given", ref given);
             if(ImGui.IsItemHovered()) PluginTip.Text("Done by you to someone.");
             ImGui.SameLine(240 * scale);
             ImGui.SetNextItemWidth(160 * scale);
@@ -281,7 +281,7 @@ public sealed partial class Plugin {
         const string remoteTip = "A pair's toy remote on your toys (/slappy remote): your real toys buzz as theirs on you do.";
         if(ImGui.IsItemHovered()) ImGui.SetTooltip(remoteTip);
         ImGui.SameLine(80 * scale);
-        changed |= ImGui.Checkbox("Taken##toysremotetaken", ref config.ToysRemoteTaken);
+        changed |= UiToggle("Taken##toysremotetaken", ref config.ToysRemoteTaken);
         if(ImGui.IsItemHovered()) ImGui.SetTooltip(remoteTip);
         ImGui.SameLine(240 * scale);
         ImGui.SetNextItemWidth(160 * scale);

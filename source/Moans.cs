@@ -240,7 +240,7 @@ public sealed partial class Plugin {
         var changed = false;
         var scale = UiScale;
         const string tip = "Your own moans while you're in a DPS - giving or taking: now and then, and more with the thrusts.\nFrom your head; pairs hear them.";
-        changed |= ImGui.Checkbox("##moanon", ref config.MoanOn);
+        changed |= UiToggle("##moanon", ref config.MoanOn);
         if(ImGui.IsItemHovered()) PluginTip.Text(tip);
         ImGui.SameLine();
         if(!config.MoanOn) ImGui.BeginDisabled();

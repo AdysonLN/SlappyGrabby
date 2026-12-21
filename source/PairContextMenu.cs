@@ -126,9 +126,9 @@ public sealed partial class Plugin {
         var height = ImGui.GetFrameHeight();
         var gap = ImGui.GetStyle().ItemInnerSpacing;
         ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, new Vector2(height + 2 * gap.X, gap.Y));
-        var changed = ImGui.Checkbox(label, ref value);
+        var changed = UiToggle(label, ref value);
         ImGui.PopStyleVar();
-        var center = at + new Vector2(1.5f * height + gap.X, height / 2);
+        var center = at + new Vector2(ToggleWidth + height / 2 + gap.X, height / 2);
         SettingsWindow.IconText(ImGui.GetWindowDrawList(), center, icon, ImGui.GetStyle().Colors[(int)ImGuiCol.Text], 0.85f);
         return changed;
     }

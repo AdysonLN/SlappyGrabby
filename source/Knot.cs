@@ -53,7 +53,7 @@ public sealed partial class Plugin {
     internal bool DrawKnot() {
         var changed = false;
         var scale = UiScale;
-        changed |= ImGui.Checkbox("Knot##knot", ref config.KnotOn);
+        changed |= UiToggle("Knot##knot", ref config.KnotOn);
         if(ImGui.IsItemHovered()) PluginTip.Text("On your shaft: at the opening it's held a moment - then it pops in.\nPairs see it on yours.");
         changed |= ResetIcon("KnotOn");
         ImGui.SameLine();

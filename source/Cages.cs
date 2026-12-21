@@ -141,7 +141,7 @@ public sealed partial class Plugin {
                 var nth = 0;
                 for(var j = 0; j < cages.Count; j++) if(names[j] == name) { same++; if(j <= i) nth++; }
                 if(same > 1) name += $" ({nth})";
-                if(ImGui.Checkbox($"##cageon{i}", ref cage.On)) changed = true;
+                if(UiToggle($"##cageon{i}", ref cage.On)) changed = true;
                 if(ImGui.IsItemHovered()) PluginTip.Text(cage.On ? "On: counted as a cage when worn." : "Off: kept, but not counted as a cage.");
                 ImGui.SameLine();
                 if(!cage.On) ImGui.PushStyleColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled));

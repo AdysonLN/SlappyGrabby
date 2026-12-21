@@ -714,7 +714,7 @@ public sealed partial class Plugin {
 
     /// <summary>The DPS window's Facial expressions section.</summary>
     internal bool DrawFaces() {
-        var changed = ImGui.Checkbox("Reactive faces##faceson", ref config.FacesOn);
+        var changed = UiToggle("Reactive faces##faceson", ref config.FacesOn);
         ImGui.SameLine(130 * UiScale);
         ImGui.SetNextItemWidth(160 * UiScale);
         if(!config.FacesOn) ImGui.BeginDisabled();
@@ -725,7 +725,7 @@ public sealed partial class Plugin {
         changed |= DrawFaceRole("Giver", ref config.FaceGiverStyle, ref config.FaceGiverTongue, "FaceGiverStyle", "FaceGiverTongue");
         changed |= DrawFaceRole("Receiver", ref config.FaceStyle, ref config.FaceTongue, "FaceStyle", "FaceTongue");
         ImGui.SetCursorPosX(90 * UiScale);
-        changed |= ImGui.Checkbox("Drool##reactive", ref config.FaceDrool);
+        changed |= UiToggle("Drool##reactive", ref config.FaceDrool);
         changed |= ResetIcon("FaceDrool");
         if(config.FaceDrool && config.FacesOn) {
             droolPickShown = renderFrame;
@@ -765,7 +765,7 @@ public sealed partial class Plugin {
         }
         changed |= ResetIcon(styleKey);
         ImGui.SetCursorPosX(90 * UiScale);
-        changed |= ImGui.Checkbox("Tongue##reactive", ref tongue);
+        changed |= UiToggle("Tongue##reactive", ref tongue);
         changed |= ResetIcon(tongueKey);
         ImGui.PopID();
         return changed;

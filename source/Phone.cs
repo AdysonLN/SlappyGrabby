@@ -96,7 +96,7 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - 60 * scale;
             var off = config.PhoneNoticeOff;
-            if(ImGui.Checkbox("Don't show this again", ref off)) { config.PhoneNoticeOff = off; Save(); }
+            if(UiToggle("Don't show this again", ref off)) { config.PhoneNoticeOff = off; Save(); }
             ImGui.SameLine(right);
             if(ImGui.Button("Got it", new Vector2(60 * scale, 0))) open = false;
         }
@@ -1221,7 +1221,7 @@ public sealed partial class Plugin {
             ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Max(0, (swatch - ImGui.GetFrameHeight()) / 2));
             var grid = config.PhoneGrid;
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 3 * scale);
-            if(ImGui.Checkbox("Grid##phonegrid", ref grid)) { config.PhoneGrid = grid; Save(); }
+            if(UiToggle("Grid##phonegrid", ref grid)) { config.PhoneGrid = grid; Save(); }
             ImGui.PopStyleVar();
             if(ImGui.IsItemHovered()) PluginTip.Text("Selfie / Back: the shot's grid (thirds), black outside it.");
         }

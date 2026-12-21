@@ -988,7 +988,7 @@ public sealed partial class Plugin {
                 if(picked != null && !posing) {   // (GPose: the one clicked above is the one controlled - nothing to tick)
                     ImGui.SameLine();
                     var theirHands = picked.HandsOn;
-                    if(ImGui.Checkbox("Actor Controls##actor", ref theirHands)) {
+                    if(UiToggle("Actor Controls##actor", ref theirHands)) {
                         picked.HandsOn = theirHands;
                         if(!theirHands && !handLock) ActorHandsDrop(picked);
                     }
@@ -1084,7 +1084,7 @@ public sealed partial class Plugin {
                     // (added with it on: the giver's put there - turned as the receiver faces, its shaft's bone on the spot's)
                     ImGui.SetCursorPosX(x);
                     var auto = config.AutoAlign;
-                    if(ImGui.Checkbox("Auto align##actorscene", ref auto)) { config.AutoAlign = auto; Save(); }
+                    if(UiToggle("Auto align##actorscene", ref auto)) { config.AutoAlign = auto; Save(); }
                     if(ImGui.IsItemHovered()) PluginTip.Text("A pussy or a butthole added: the giver is moved and turned onto it (it can't be - it's you, out of GPose: the receiver).\nThe align nudge moves it from there, in GPose.");
                     var remove = -1;
                     for(var i = 0; i < dpsPose.Count; i++) {

@@ -513,11 +513,11 @@ public sealed partial class Plugin {
     /// <summary>(Dev window:) how walking with pairs works - toggles, sliders, the server.</summary>
     private bool DrawSyncDevSettings() {
         var changed = false;
-        if(ImGui.Checkbox("Follow a pair who leads me by the hand", ref config.FollowWhenLed)) changed = true;
+        if(UiToggle("Follow a pair who leads me by the hand", ref config.FollowWhenLed)) changed = true;
         if(ImGui.IsItemHovered()) PluginTip.Text("When a pair holding your hand walks off, your game follows them (/follow).");
-        if(ImGui.Checkbox("Walk with a pair who leads me by the hand (instead of /follow)", ref config.WalkWithPair)) changed = true;
+        if(UiToggle("Walk with a pair who leads me by the hand (instead of /follow)", ref config.WalkWithPair)) changed = true;
         if(ImGui.IsItemHovered()) PluginTip.Text("A pair leading you by the hand: your character walks beside them, through the game's own movement input.");
-        if(ImGui.Checkbox("Slow-walk while holding hands", ref config.WalkWhenHolding)) changed = true;
+        if(UiToggle("Slow-walk while holding hands", ref config.WalkWhenHolding)) changed = true;
         if(ImGui.IsItemHovered()) PluginTip.Text("Holding someone's hand: your walk toggle goes on (back as it was once you let go).");
         var width = 200 * UiScale;
         var trail = config.LeadTrail * 100f;
@@ -535,11 +535,11 @@ public sealed partial class Plugin {
         ImGui.SetNextItemWidth(width);
         if(ImGui.SliderFloat("Drag", ref drag, 0f, 100f, "%.0f%%")) { config.LeadDrag = drag / 100f; changed = true; }
         if(ImGui.IsItemHovered()) PluginTip.Text("How sluggishly they take your steps.");
-        if(ImGui.Checkbox("Pairs walking with me: their real character (held and placed - no copy)", ref config.RealPairs)) changed = true;
+        if(UiToggle("Pairs walking with me: their real character (held and placed - no copy)", ref config.RealPairs)) changed = true;
         ImGui.BeginDisabled(config.RealPairs);
-        if(ImGui.Checkbox("Show a pair I lead as a copy (smooth)", ref config.PairCopies)) changed = true;
+        if(UiToggle("Show a pair I lead as a copy (smooth)", ref config.PairCopies)) changed = true;
         ImGui.EndDisabled();
-        if(ImGui.Checkbox("Keep facing while walking (strafe / backpedal)", ref config.MatchFacing)) changed = true;
+        if(UiToggle("Keep facing while walking (strafe / backpedal)", ref config.MatchFacing)) changed = true;
         ImGui.Spacing();
         ImGui.TextDisabled("Server");
         ImGui.SetNextItemWidth(-1);

@@ -1,0 +1,171 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+
+namespace GrabbySlappy;
+
+public sealed partial class Plugin {
+    private sealed partial class OptionsWindow {
+        // Keep all accents tied to the active theme. This is the only accent selection point.
+        private static Vector4 Theme(ImGuiCol colour) => ImGui.GetStyle().Colors[(int)colour];
+        private static Vector4 Accent => Theme(ImGuiCol.HeaderActive);
+        private static Vector4 TextColour => Theme(ImGuiCol.Text);
+        private static Vector4 Secondary => Theme(ImGuiCol.TextDisabled);
+        private static float Em => ImGui.GetFontSize();
+
+        internal static float PresetSaveWidth => ImGui.CalcTextSize("Save").X + 2.6f * Em;
+
+        internal static bool ToolButton(string label, FontAwesomeIcon icon, float width, Vector4 ink,
+            bool iconOnly = false, string? hint = null, bool active = false) {
+            var show = !iconOnly && ImGui.CalcTextSize(label).X + 30 * Scale <= width;
+            var hit = SettingsWindow.ActionButton(label,icon,show ? label : null,
+                new Vector2(width,ImGui.GetFrameHeight()),active,ink,Vector4.Lerp(SettingsWindow.ActionBackground,ink,0.42f));
+            if((!show || hint != null) && ImGui.IsItemHovered()) PluginTip.Action(hint ?? label);
+            return hit;
+        }
+
+        private static bool IconButton(string id, FontAwesomeIcon icon, string hint, bool selected = false) {
+            var ink = icon == FontAwesomeIcon.Star ? SettingsWindow.Amber : SettingsWindow.Sky;
+            var hit = SettingsWindow.ActionButton(id,icon,null,new Vector2(ImGui.GetFrameHeight()),selected,
+                selected || icon == FontAwesomeIcon.Star ? ink : SettingsWindow.Soft,Vector4.Lerp(SettingsWindow.ActionBackground,ink,0.42f));
+            if(ImGui.IsItemHovered()) PluginTip.Action(hint);
+            return hit;
+        }
+
+        private struct Motion {
+            internal float From;
+            internal double Started;
+            internal float At(float target) {
+                var t = (float)((ImGui.GetTime() - Started) / 0.14);
+                if(Started <= 0 || t >= 1) return target;
+                return target + (From - target) * (1 - t) * (1 - t);
+            }
+        }
+        private readonly Dictionary<string, Motion> transitions = new();
+
+        private bool Switch(Option option, ref float value, float width) {
+            var count = option.Kind == Control.Permission ? 3 : 2;
+            var height = ImGui.GetFrameHeight();
+            var at = ImGui.GetCursorScreenPos();
+            var size = new Vector2(width, height);
+            var pressed = ImGui.InvisibleButton("##switch", size);
+            var draw = ImGui.GetWindowDrawList();
+            var hover = ImGui.IsItemHovered();
+            var radius = height * 0.24f;
+            var selected = option.Kind == Control.Touch ? (int)value / 2 : (int)value;
+            var cell = width / count;
+            var index = Math.Clamp((int)((ImGui.GetMousePos().X - at.X) / cell), 0, count - 1);
+            var changed = pressed && selected != index;
+            transitions.TryGetValue(option.Id, out var motion);
+            if(changed) {
+                motion = new Motion { From = motion.At(selected), Started = ImGui.GetTime() };
+                transitions[option.Id] = motion;
+                selected = index;
+                value = option.Kind == Control.Touch ? selected * 2 : selected;
+            }
+            var position = motion.At(selected);
+            var bg = Theme(hover ? ImGuiCol.FrameBgHovered : ImGuiCol.FrameBg);
+            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), radius);
+            var pad = new Vector2(2 * Scale);
+            var left = at + new Vector2(position * cell, 0);
+            draw.AddRectFilled(left + pad, left + new Vector2(cell,height) - pad, ImGui.GetColorU32(Accent), radius);
+            for(var i = 0; i < count; i++) {
+                var label = i == 0 ? "Allow" : i == count - 1 ? "Deny" : "Ask";
+                var centre = at + new Vector2((i + 0.5f) * cell, height / 2);
+                var ink = i == selected || (hover && i == index) ? TextColour : Vector4.Lerp(TextColour, Secondary, 0.45f);
+                draw.AddText(centre - ImGui.CalcTextSize(label) / 2, ImGui.GetColorU32(ink), label);
+            }
+            return changed;
+        }
+
+        private bool ControlFor(Option option, Settings c, float width) {
+            if(option.Kind == Control.Jobs) return plugin.JobPicker(width);
+            var value = option.Read!(c);
+            bool changed;
+            switch(option.Kind) {
+                case Control.Binding:
+                    var clearable = option.Key is not (1 or 2 or 10 or 11 or 12) && value != 0;
+                    var space = ImGui.GetStyle().ItemSpacing.X;
+                    plugin.settingsWindow.BindingButton(option.Key,(int)value,clearable ? width - ImGui.GetFrameHeight() - space : width);
+                    if(!clearable) return false;
+                    ImGui.SameLine();
+                    changed = IconButton("##clearKey",FontAwesomeIcon.Times,"Clear shortcut");
+                    if(changed) {
+                        plugin.CancelCapture();
+                        value = 0;
+                    }
+                    break;
+                case Control.Huds:
+                    return plugin.HudPicker(width);
+                case Control.Toggle:
+                    var check = value != 0;
+                    changed = UiToggle("##value", ref check);
+                    value = check ? 1 : 0;
+                    break;
+                case Control.Slider:
+                    ImGui.SetNextItemWidth(width);
+                    changed = ImGui.SliderFloat("##value", ref value, option.Min, option.Max, option.Format);
+                    value = Math.Clamp(value, option.Min, option.Max);
+                    if(option.Id is "SoundVolume" or "SoundDistance") value = MathF.Round(value);
+                    break;
+                case Control.Display:
+                    var mode = (int)value;
+                    ImGui.SetNextItemWidth(width);
+                    changed = ImGui.Combo("##value", ref mode, ConsentModes, ConsentModes.Length);
+                    value = mode;
+                    break;
+                default:
+                    changed = Switch(option, ref value, width);
+                    break;
+            }
+            if(changed) Apply(option,c,value);
+            return changed;
+        }
+
+        private void Apply(Option option, Settings c, float value) {
+            option.Write!(c,value);
+            if(option.Id == "ChatMuted") ChatQuiet = c.ChatMuted;
+        }
+
+        // Reuse the default policies in the main window's Permissions popup.
+        internal bool Consent(Settings config) {
+            var changed = false;
+            var width = Em * 13f;
+            ImGui.TextUnformatted("Default permissions");
+            ImGui.TextDisabled("Individual permissions take priority.");
+            foreach(var option in Catalog) {
+                if(option.Page != Page.Consent) continue;
+                ImGui.PushID(option.Id);
+                if(option.Kind == Control.Display) {
+                    ImGui.AlignTextToFramePadding();
+                    ImGui.TextUnformatted("Requests");
+                } else {
+                    var top = ImGui.GetCursorScreenPos();
+                    SettingsWindow.IconText(ImGui.GetWindowDrawList(), top + new Vector2(Em / 2, ImGui.GetFrameHeight()/2),
+                        PermissionIcon(option.Title), TextColour, 0.9f);
+                    ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 1.5f * Em);
+                    ImGui.AlignTextToFramePadding();
+                    ImGui.TextUnformatted(option.Title);
+                }
+                ImGui.SameLine(Em * 7.5f);
+                changed |= ControlFor(option, config, width);
+                if(ImGui.IsItemHovered()) PluginTip.Text(option.Tip.Length == 0 ? option.Description : option.Tip);
+                ImGui.PopID();
+                if(option.Kind == Control.Display) {
+                    // (a sound as a request comes in: one of the game's chat sounds)
+                    ImGui.AlignTextToFramePadding();
+                    ImGui.TextUnformatted("Request sound");
+                    ImGui.SameLine(Em * 7.5f);
+                    ImGui.SetNextItemWidth(width);
+                    var sound = Math.Clamp(config.ConsentSound, 0, ConsentSounds.Length - 1);
+                    if(ImGui.Combo("##requestSound", ref sound, ConsentSounds, ConsentSounds.Length)) { config.ConsentSound = sound; changed = true; PlayConsentSound(sound); }
+                    if(ImGui.IsItemHovered()) PluginTip.Text("Plays as a request comes in.\nThe game's chat sounds, <se.1> to <se.16>. Picking one plays it.");
+                    ImGui.Separator();
+                }
+            }
+            return changed;
+        }
+    }
+}
