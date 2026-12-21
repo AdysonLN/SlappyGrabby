@@ -1363,6 +1363,16 @@ public sealed partial class Plugin {
             var changed = false;
             ImGui.Spacing();
             changed |= ImGui.Checkbox("Leash/Chain sounds##snd", ref config.SoundLeash);
+            ImGui.Indent();
+            ImGui.BeginDisabled(!config.SoundLeash);
+            changed |= ImGui.Checkbox("Chain clinking while it moves##snd", ref config.SoundChainMoving);
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("The soft clink of a chain leash while it swings - walking, dancing.\nOff: only its clicks, pops and rattles, and the yank when it goes tight.");
+            ImGui.SetNextItemWidth(220 * Scale);
+            var leashPercent = (int)MathF.Round(config.SoundLeashVolume * 100);
+            if(ImGui.SliderInt("Leash volume##snd", ref leashPercent, 0, 200, "%d%%")) { config.SoundLeashVolume = leashPercent / 100f; changed = true; }
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("How loud the leash's sounds are - on top of the Volume below.");
+            ImGui.EndDisabled();
+            ImGui.Unindent();
             changed |= ImGui.Checkbox("Slap sounds##snd", ref config.SoundSlaps);
             changed |= ImGui.Checkbox("Kiss sounds##snd", ref config.SoundKiss);
             changed |= ImGui.Checkbox("DPS (18+) sounds##snd", ref config.SoundDps);

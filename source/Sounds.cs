@@ -61,6 +61,10 @@ public sealed partial class Plugin {
     /// <paramref name="dps"/>: a DPS sound whatever its name says (the licks: kisses' wet ones).</summary>
     private void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false, bool dps = false, float? far = null, nint source = 0) {
         if(soundBroken || !(dps ? config.SoundDps : SoundKindOn(name))) return;
+        if(!dps && LeashSound(name)) {
+            if(!config.SoundChainMoving && name.StartsWith("chain_soft_", StringComparison.Ordinal)) return;   // (the clink while it swings: its own switch)
+            volume *= Math.Clamp(config.SoundLeashVolume, 0f, 2f);
+        }
         soundQueue.Enqueue((name, at, volume, offset, fx, voice, far, source));
     }
 
@@ -68,11 +72,15 @@ public sealed partial class Plugin {
     /// kisses; everything else is the DPS's (moans, impacts, sucks, gags).</summary>
     private bool SoundKindOn(string name) {
         if(name.StartsWith("slap_", StringComparison.Ordinal)) return config.SoundSlaps;
-        if(name.StartsWith("chain_", StringComparison.Ordinal) || name.StartsWith("clip_", StringComparison.Ordinal) || name.StartsWith("plug_", StringComparison.Ordinal)) return config.SoundLeash;
+        if(LeashSound(name)) return config.SoundLeash;
         if(name.StartsWith("kiss_", StringComparison.Ordinal)) return config.SoundKiss;
         if(name.StartsWith("heart", StringComparison.Ordinal)) return true;   // (the climax heartbeat: its own setting)
         return config.SoundDps;
     }
+
+    /// <summary>The leash's own sounds: its chain's, its clip's, a plug's.</summary>
+    private static bool LeashSound(string name) =>
+        name.StartsWith("chain_", StringComparison.Ordinal) || name.StartsWith("clip_", StringComparison.Ordinal) || name.StartsWith("plug_", StringComparison.Ordinal);
 
     /// <summary>A DPS sound of this one's (their moan, the impact or the sucks on them) heard: other people's turned off
     /// (Settings, Sound) - only those of the scene you're in: you, the ones in a DPS with you, the ones in a DPS with
