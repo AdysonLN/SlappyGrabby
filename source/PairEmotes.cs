@@ -38,14 +38,14 @@ public sealed partial class Plugin
         var key = (token, (DuoStage)stage, remote.Duo != null);
         if (remote.LastDuoTrace == key) return;
         remote.LastDuoTrace = key;
-        Log.Debug($"[duo-trace] #{token} received {(DuoStage)stage} parsed={remote.Duo != null} ageMs={DuoNow - at} local={duoState?.Stage}");
+        Log.Warning($"[duo-trace] #{token} received {(DuoStage)stage} parsed={remote.Duo != null} ageMs={DuoNow - at} local={duoState?.Stage}");
     }
 
     private void TraceDuoSent()
     {
         if (!LoggingOn || duoState is not { Preview: null } s || lastDuoSent == (s.Token, s.Stage)) return;
         lastDuoSent = (s.Token, s.Stage);
-        Log.Debug($"[duo-trace] #{s.Token} queued {s.Stage} {s.Kind}");
+        Log.Warning($"[duo-trace] #{s.Token} queued {s.Stage} {s.Kind}");
     }
 
     private static long DuoNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -203,7 +203,7 @@ public sealed partial class Plugin
                 Say($"[Slappy & Grabby] {DuoNames[(int)s.Kind]}: {note}");
             }
             if (LoggingOn && s.Preview == null && note.Length > 0)
-                Log.Debug($"[duo-trace] #{s.Token} end {s.Stage} {note}");
+                Log.Warning($"[duo-trace] #{s.Token} end {s.Stage} {note}");
             duoNote = note;
             duoState = null;
         }
@@ -240,7 +240,7 @@ public sealed partial class Plugin
                     var start = LocalDuoStart(s.JoinedTick, received, now, hostStart);
                     var correction = (start - received) - (hostStart - now);
                     if (LoggingOn && correction != 0)
-                        Log.Debug($"[duo-trace] #{s.Token} {s.Kind}: start adjusted by {correction} ms, round trip {received - s.JoinedTick} ms");
+                        Log.Warning($"[duo-trace] #{s.Token} {s.Kind}: start adjusted by {correction} ms, round trip {received - s.JoinedTick} ms");
                     duoState = s with { StartTick = start, StartProblem = "Start confirmed, but the pose was interrupted." };
                 }
                 else if (DuoElapsed(other, s) >= Duration(s.Kind) * 1000) End("");
