@@ -87,10 +87,11 @@ public sealed partial class Plugin {
         return FormattableString.Invariant($",\"sg\":[{mySign},{p.Dist:0.###},{p.Side:0.###},{p.Up:0.###},{p.Turn:0.#},{p.Tilt:0.#},{p.Bulge:0.###},{p.UpperTwist:0.#},{p.ForeTwist:0.#}]");
     }
 
-    private static void ReceiveSign(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    private void ReceiveSign(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.RaisedSign = ReadCharacterSign(d);
         remote.PointAim = remote.RaisedSign?.Kind == Gesture.Point ? ReadPoint(d) : null;
-        remote.Duo = ReadDuo(d);
+        remote.Duo = ReceiveDuo(d, remote.Duo, autoReplaying || directReplaying);
+        if (LoggingOn) TraceDuoReceived(remote, d);
         ReceiveSignEdit(remote, d);
         remote.Sign = 0;
         if(!d.TryGetProperty("sg", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() < 1) return;

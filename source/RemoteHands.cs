@@ -187,6 +187,7 @@ public sealed partial class Plugin {
         public Vector3? PointAim;
         public DuoState? Duo;
         public int AnsweredDuoToken;
+        public (int Token, DuoStage Stage, bool Parsed) LastDuoTrace;
         public readonly (Vector3 Move, Quaternion Turn, Vector3 Elbow)?[] SignEdit = new (Vector3, Quaternion, Vector3)?[2];   // (their sign's edit, each hand: SignEdit.cs)
         public ushort Face;                                  // (the face pose they hold - Expressions.cs; 0: none)
         public int FacePlays;                      // (how their hold's drawn - eased to PhoneHeld, not snapped)
@@ -395,16 +396,21 @@ public sealed partial class Plugin {
         var state = HandsState();
         // (a page of the cum on you, if one's due and there's room for it beside the rest: it goes even with nothing else
         // changed - CumKeepSync.cs)
-        var page = state.Length <= MaxStateLength ? KeptSyncState(MaxStateLength - state.Length) : string.Empty;
+        // Timestamp only outgoing snapshots, never the state used for change detection.
+        var stamp = duoState is { Preview: null } && config.Enabled
+            ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty;
+        var room = MaxStateLength - state.Length - stamp.Length;
+        var page = room >= 0 ? KeptSyncState(room) : string.Empty;
         if(state == lastSentState && page.Length == 0) return;
-        if(state.Length > MaxStateLength) {
-            if(!stateTooBigSaid) { stateTooBigSaid = true; Log.Warning($"[sync] what you hold is too much to send ({state.Length} characters) - not sent"); }
+        if(room < 0) {
+            if(!stateTooBigSaid) { stateTooBigSaid = true; Log.Warning($"[sync] what you hold is too much to send ({state.Length + stamp.Length} characters) - not sent"); }
             return;
         }
         stateTooBigSaid = false;
         lastStateAt = DateTime.UtcNow;
         lastSentState = state;
-        sync.Send("{\"t\":\"state\",\"d\":" + (page.Length > 0 ? state[..^1] + page + "}" : state) + "}");
+        sync.Send("{\"t\":\"state\",\"d\":" + (page.Length + stamp.Length > 0 ? state[..^1] + stamp + page + "}" : state) + "}");
+        if (stamp.Length > 0) TraceDuoSent();
     }
 
     // ------------------------------------------------------------------ theirs
