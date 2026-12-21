@@ -182,6 +182,8 @@ public sealed partial class Plugin {
         public Vector3? PhoneFaces;   // (the way its screen faces in a selfie, their body's frame - null: at their face)
         public PhonePose? PhoneHeld;                         // (how they hold it - their "Me"; null: an older plugin, yours used)
         public Vector3 PhoneOffsetShown = new(float.NaN);
+        public bool PhoneLevel;                              // (said from the way they face, their lean left out - a selfie)
+        public float PhoneLevelShown;
         public float[]? PhoneHeldShown;
         public int Sign;                                     // (the hand sign they're making - HandSigns.cs; 0: none)
         public SignPlace? SignHeld;

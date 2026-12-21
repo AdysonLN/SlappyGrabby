@@ -674,6 +674,8 @@ public sealed partial class Plugin {
             text.Append(']');
         } else {
             if(seen) text.Append(",\"phw\":1");
+            // (a selfie's is from the way you face, not your lean; the rest goes with the chest)
+            if(seen && (phoneCam != 0 || config.PhoneFlipCamera)) text.Append(",\"phb\":1");
             if(diff.Length > 0) text.Append(",\"phd\":[").Append(diff).Append(']');
         }
         if(MathF.Abs(config.PhoneSize - 1) > 1e-4f) text.Append(FormattableString.Invariant($",\"phz\":{config.PhoneSize:0.###}"));
@@ -735,6 +737,7 @@ public sealed partial class Plugin {
             float.IsFinite(pf0) && float.IsFinite(pf1) && float.IsFinite(pf2)
             ? Vector3.Clamp(new Vector3(pf0, pf1, pf2), new Vector3(-1), new Vector3(1)) : null;
         remote.PhoneGlide.Say(new(spot, stick, elbow, faces), PhoneClock, d.TryGetProperty("pht", out var pt) && pt.NumDouble(out var stamp) ? stamp : double.NaN);
+        remote.PhoneLevel = seen && Int(d, "phb", 0) != 1;
         remote.PhoneSize = d.TryGetProperty("phz", out var z2) && z2.NumSingle(out var size) && float.IsFinite(size) ? Math.Clamp(size, 0.4f, 3f) : 1f;   // (not said: as it comes)
         remote.PhoneLook = TypePart(look) == PhoneType && HandlePart(look) is { } c ? LookKey(PhoneType, "silver", c) : LookKey(PhoneType, "silver", new Vector3(1f, 0.74545455f, 0.9884299f));
         remote.PhoneUp = true;
@@ -758,6 +761,7 @@ public sealed partial class Plugin {
                 if(remote.PhoneGlide.Now(PhoneClock) is not { } glide) continue;
                 var dtNow = Math.Clamp(lastDt, 0, 0.1f);
                 (remote.PhoneOffsetShown, remote.PhoneStick, remote.PhoneStickSwing, remote.PhoneFaces) = (glide.At, glide.Stick, glide.Swing, glide.Faces);
+                remote.PhoneLevelShown += ((remote.PhoneLevel ? 1 : 0) - remote.PhoneLevelShown) * (1 - MathF.Exp(-dtNow * 8));
                 // (how they hold it: eased too - a mode change, a setting moved: no snap)
                 if(remote.PhoneHeld is { } heldTo) {
                     var to = heldTo.ToSync();
@@ -932,6 +936,11 @@ public sealed partial class Plugin {
         var isSelf = SelfActor() is { } selfNow && selfNow.Address == actor;
         var flipCamera = isSelf && liveSelfie && phoneCam == 0 && config.PhoneFlipCamera;
         var heading = liveSelfie && !flipCamera ? yawHeading : chestFull;
+        // (a pair's selfie: said from the way they face too - their lean left out of it, unless they go right over)
+        if(!isSelf && RemoteFor(actor) is { PhoneLevelShown: > .001f } level) {
+            var lean = MathF.Acos(Math.Clamp(Vector3.Transform(Vector3.UnitY, chestFull).Y, -1, 1)) * 180 / MathF.PI;
+            heading = Quaternion.Slerp(chestFull, yawHeading, Math.Clamp((60 - lean) / 25, 0, 1) * level.PhoneLevelShown);
+        }
         Vector3 Body(Vector3 v) => Vector3.Transform(v, heading);
         if(isSelf) myChestUp = Vector3.Transform(Vector3.Transform(Vector3.UnitY, chestFull), rootTurn);
         if(!liveSelfie) offset = Body(offset);
