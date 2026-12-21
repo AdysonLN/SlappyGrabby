@@ -331,6 +331,7 @@ public sealed class Settings : IPluginConfiguration {
     public float SndStrokeVolume = 0.1f, SndTitsVolume = 0.1f, SndSquelchVolume = 0.3f, SndThrobVolume = 0.8f, SndHeartVolume = 1f;
     public Dictionary<string, float> WindowZooms = new();   // per window: how much bigger it was made (ZoomWindow.cs)
     public float LastWindowZoom = 1f;           // the size last picked for any window: what windows not sized yet open at
+    public float PairListRows;                  // 0 fits the list automatically until the first vertical resize
     public bool DpsDefaults3;                   // (the pussy's and butthole's defaults moved on once)
     public bool DpsStartNudge;                  // (the spots' tilt / turn put back to none once - nudged instead now)                 // (the mouth's defaults moved on to the new ones once)
     public float ThroatDepthFrom = 0.07f;       // DPS throat: starts to swell with this much of the shaft in the mouth (m)...

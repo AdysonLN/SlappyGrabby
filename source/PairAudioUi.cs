@@ -12,7 +12,7 @@ public sealed partial class Plugin {
             muted ? new Vector4(1f, 0.35f, 0.35f, 1f) : null);
 
     private sealed class PairSections {
-        public bool Direct = true, Auto, Configured;
+        public bool Visible = true, Direct, Configured;
     }
 
     private readonly PairSections pairSections = new();
@@ -23,6 +23,23 @@ public sealed partial class Plugin {
     private static void EmptyPairList(string text) {
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + PairLabelInset);
         ImGui.TextDisabled(text);
+    }
+
+    private bool VisibleMuted(PairAudioSettings prefs) {
+        foreach(var row in visiblePairs)
+            if(!prefs.Muted(row.AudioKey,row.Direct != null,row.CustomPermissions)) return false;
+        return visiblePairs.Count > 0;
+    }
+
+    // Apply to the displayed snapshot only. Do not change inheritance for absent or future pairs.
+    private void SetVisibleMuted(PairAudioSettings prefs, bool muted) {
+        foreach(var row in visiblePairs) {
+            var direct = row.Direct != null;
+            if(prefs.Muted(row.AudioKey,direct,row.CustomPermissions) == muted) continue;
+            bool? value = prefs.Inherited(direct,row.CustomPermissions) == muted ? null : muted;
+            prefs.Set(row.AudioKey,value,direct ? null : row.Name);
+            if(muted) StopPairAudio(row.AudioKey);
+        }
     }
 
     private bool PairHeader(string label, FontAwesomeIcon icon, int online, int total, ref bool open, bool? direct, ref bool changed) {
@@ -48,16 +65,20 @@ public sealed partial class Plugin {
         if(ImGui.InvisibleButton("##group", new Vector2(body, height))) open = !open;
         if(direct is bool isDirect) {
             var prefs = AudioPrefs;
-            var muted = isDirect ? prefs.DirectMuted : prefs.AutoMuted;
+            var muted = isDirect ? prefs.DirectMuted : VisibleMuted(prefs);
             ImGui.SetCursorScreenPos(at + new Vector2(body, (height - ImGui.GetFrameHeight()) / 2));
-            if(Speaker(isDirect ? "directSound" : "autoSound", muted)) {
-                if(isDirect) prefs.DirectMuted = !muted;
-                else prefs.AutoMuted = !muted;
-                RefreshPairAudio();
+            ImGui.BeginDisabled(!isDirect && total == 0);
+            if(Speaker(isDirect ? "directSound" : "visibleSound", muted)) {
+                if(isDirect) {
+                    prefs.DirectMuted = !muted;
+                    RefreshPairAudio();
+                } else SetVisibleMuted(prefs,!muted);
                 changed = true;
             }
+            ImGui.EndDisabled();
             if(ImGui.IsItemHovered())
-                PluginTip.Show(isDirect ? "Direct pairs" : "Unconfigured auto-pairs", "Personal sound settings take priority.",
+                PluginTip.Show(isDirect ? "Direct pairs" : "Visible pairs", isDirect ? "Personal sound settings take priority." :
+                    "Changes individual sound settings for the players in this list only. Search filters apply.",
                     (muted ? "Unmute group" : "Mute group", "LMB"));
         }
         ImGui.SetCursorScreenPos(at + new Vector2(width - button, 0));

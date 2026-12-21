@@ -17,7 +17,7 @@ public sealed partial class Plugin {
         public SettingsWindow(Plugin plugin) : base($"Slappy & Grabby {BuildVersion}###GrabbySlappy") {
             this.plugin = plugin;
             // (as wide as it's dragged - what fits shows more: icons, then their names, then Together and Fun side by
-            // side; as tall as what's in it. The text: Dalamud's own size - Ctrl + the wheel makes all of it bigger or smaller)
+            // side; vertical resizing affects the open pair list only. Ctrl + wheel scales everything.)
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
             Size = new Vector2(680, 420);
             SizeCondition = ImGuiCond.FirstUseEver;
@@ -49,7 +49,7 @@ public sealed partial class Plugin {
         internal static readonly Vector4 StopHover = new(0.92f, 0.22f, 0.24f, 1f);
 
         private bool syncOpen;
-        private Vector2 sizeLeast, sizeMost;   // (the window: its least and most width, as tall as what's in it - last frame's)
+        private Vector2 sizeLeast, sizeMost;
         private const float MinZoom = 0.7f, MaxZoom = 2.5f;
         private const string ZoomKey = "GrabbySlappy";   // (its entry in WindowZooms: the window's id, as the other windows' are)
         private float kept = -1f;      // (how big it's drawn - Ctrl + the wheel; -1: not read from the config yet)
@@ -57,7 +57,7 @@ public sealed partial class Plugin {
         private string scalePercent = string.Empty;
         private int keysDrawnFrame;  // (the frame the keybinds tab caught keys in - not caught twice)
 
-        // (dragged wider or narrower: between all of it as icons and all of it side by side; never taller than what's in it)
+        // Use the previous frame's measured bounds when dragging a window edge.
         public override void PreDraw() {
             // (the Dalamud theme's own window and title bar, as the other windows)
             if(sizeMost.X > 0f) ImGui.SetNextWindowSizeConstraints(sizeLeast, sizeMost);
@@ -102,6 +102,7 @@ public sealed partial class Plugin {
             var left = ImGui.GetCursorPosX();
             var padding = style.WindowPadding;
             var size = ImGui.GetWindowSize();
+            changed |= plugin.pairSizing.BeginFrame(size.Y, ImGui.IsMouseDown(ImGuiMouseButton.Left));
             if(kept < 0) kept = Math.Clamp(config.WindowZooms.TryGetValue(ZoomKey, out var savedZoom) ? savedZoom : config.LastWindowZoom, MinZoom, MaxZoom);
             if(ZoomDrag.Wheel(ref kept, MinZoom, MaxZoom)) {
                 config.WindowZooms[ZoomKey] = config.LastWindowZoom = kept;
@@ -237,16 +238,15 @@ public sealed partial class Plugin {
 
             ImGui.EndDisabled();
             if(changed) plugin.Save();
-            // (the window just big enough: as wide as the layout, as tall as what's in it - and while it's dragged, no
-            // narrower than all of it as icons, no wider than all of it side by side. Taller than the screen: as tall as
-            // the screen, the wheel scrolls it - not while Ctrl's held, then the wheel only zooms)
+            // Subtract only the list viewport. Cards above and below Sync keep their measured heights.
             var view = ImGui.GetMainViewport();
             var tall = ImGui.GetCursorPosY() + padding.Y;
             Flags = tall > view.Size.Y && !ImGui.GetIO().KeyCtrl ? Flags & ~ImGuiWindowFlags.NoScrollWithMouse : Flags | ImGuiWindowFlags.NoScrollWithMouse;
             var wanted = new Vector2(MathF.Round(layout + padding.X * 2), MathF.Round(MathF.Min(tall, view.Size.Y)));
-            sizeLeast = new Vector2(MathF.Ceiling(least + padding.X * 2), wanted.Y);
-            sizeMost = new Vector2(MathF.Ceiling(sideWide + padding.X * 2), wanted.Y);
-            if(MathF.Abs(size.X - wanted.X) > 1f || MathF.Abs(size.Y - wanted.Y) > 1f) {
+            var bounds = plugin.pairSizing.Measure(tall,view.Size.Y);
+            sizeLeast = new Vector2(MathF.Ceiling(least + padding.X * 2), bounds.Min);
+            sizeMost = new Vector2(MathF.Ceiling(sideWide + padding.X * 2), bounds.Max);
+            if(MathF.Abs(size.X - wanted.X) > 1f || size.Y != wanted.Y) {
                 // (only a side that's really off - the width as it was dragged, else it creeps a pixel each time)
                 ImGui.SetWindowSize(new Vector2(MathF.Abs(size.X - wanted.X) > 1f ? wanted.X : size.X, wanted.Y));
                 // (made wider - Dalamud's text made bigger, say - on the screen before: moved left just enough to stay on it)
