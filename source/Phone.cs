@@ -31,7 +31,8 @@ public sealed partial class Plugin {
     private DateTime phoneCamChangedAt;
     private volatile bool phoneSettled;
     private Vector3 phoneOffset = new(0.10f, 0.05f, 0.42f);   // where the phone is: from your head (model space), eased
-    private Vector3 phoneOffsetSent;
+    private readonly PhoneSaid phoneSaid = new();
+    private static double PhoneClock => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
     private readonly Dictionary<nint, float> phoneWeight = new();
     private readonly Dictionary<nint, int> phoneBone = new();
     private Vector3? phoneCaseDraft;
@@ -652,19 +653,19 @@ public sealed partial class Plugin {
         var me = selfie ? SeenSpot(myLiveOffset) : phoneCam == 1 ? phoneOffset + Vector3.UnitY * (PhoneLensUp * config.PhoneSize) : phoneCam == 0 ? phoneOffset :
             PhoneForRemote ? SpotOf(config.PhoneRemote) : MeFromSelfie ? SeenSpot(lastSelfieOffset!.Value) : MeSpot;
         var holding = phoneCam == 0 || MeFromSelfie ? config.PhoneSeen : MyPhonePose;
-        var o = new Vector3(MathF.Round(me.X * 100) / 100, MathF.Round(me.Y * 100) / 100, MathF.Round(me.Z * 100) / 100);
-        if(Vector3.DistanceSquared(o, phoneOffsetSent) > .012f * .012f) phoneOffsetSent = o;
-        var s = phoneOffsetSent;
         // (and how "Me" holds it - the arm, hand, fingers, head - and the phone's size: pairs pose you as you set it)
         // (only what differs from that set's defaults - pairs have the defaults themselves: as it comes, nothing's sent)
         var seen = phoneCam == 0 || MeFromSelfie;
+        var (now, stamp) = phoneSaid.Of(new(me, SelfieStickOn ? myStickVec : null, SelfieStickOn ? myStickSwing : StickSwingUsual,
+            seen && !PhoneForRemote && myPhoneFaces is { } f && float.IsFinite(f.X + f.Y + f.Z) ? f : null), PhoneClock);
+        var s = now.At;
         var values = holding.ToSync();
         var defaults = (seen ? PhonePose.WireSeen() : PhonePose.WireMe()).ToSync();
         var diff = new System.Text.StringBuilder();
         for(var i = 0; i < values.Length; i++)
             if(MathF.Abs(values[i] - defaults[i]) > 1e-4f)
                 diff.Append(diff.Length > 0 ? "," : string.Empty).Append(i).Append(',').Append(values[i].ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
-        var text = new System.Text.StringBuilder(FormattableString.Invariant($",\"ph\":[{s.X:0.##},{s.Y:0.##},{s.Z:0.##}],\"phk\":\"{PhoneLook}\""));
+        var text = new System.Text.StringBuilder(FormattableString.Invariant($",\"ph\":[{s.X:0.###},{s.Y:0.###},{s.Z:0.###}],\"pht\":{stamp % 1e6:0.###},\"phk\":\"{PhoneLook}\""));
         if(PhoneForRemote) {
             // (the toy remote's hold: sent whole - a pair's plugin takes a whole set as it comes)
             text.Append(",\"phm\":[");
@@ -677,8 +678,8 @@ public sealed partial class Plugin {
         }
         if(MathF.Abs(config.PhoneSize - 1) > 1e-4f) text.Append(FormattableString.Invariant($",\"phz\":{config.PhoneSize:0.###}"));
         if(config.PhoneRightHand) text.Append(",\"phs\":1");
-        if(SelfieStickOn) text.Append(FormattableString.Invariant($",\"phx\":[{myStickVec.X:0.##},{myStickVec.Y:0.##},{myStickVec.Z:0.##}],\"phy\":{myStickSwing:0.##}"));
-        if(seen && !PhoneForRemote && myPhoneFaces is { } f && float.IsFinite(f.X + f.Y + f.Z)) text.Append(FormattableString.Invariant($",\"phf\":[{f.X:0.##},{f.Y:0.##},{f.Z:0.##}]"));
+        if(now.Stick is { } st) text.Append(FormattableString.Invariant($",\"phx\":[{st.X:0.###},{st.Y:0.###},{st.Z:0.###}],\"phy\":{now.Swing:0.###}"));
+        if(now.Faces is { } faces) text.Append(FormattableString.Invariant($",\"phf\":[{faces.X:0.###},{faces.Y:0.###},{faces.Z:0.###}]"));
         return text.ToString();
     }
 
@@ -691,12 +692,13 @@ public sealed partial class Plugin {
         SelfActor() is { } me && me.Address == holder ? config.PhoneSize : RemoteFor(holder) is { } r && float.IsFinite(r.PhoneSize) ? r.PhoneSize : config.PhoneSize;
 
     private void ReceivePhone(RemotePlayer remote, System.Text.Json.JsonElement d) {
+        var wasUp = remote.PhoneUp;
         remote.PhoneUp = false;
+        if(!wasUp) remote.PhoneGlide.Clear();
         if(!d.TryGetProperty("ph", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() != 3) return;
         if(!a[0].NumSingle(out var x) || !a[1].NumSingle(out var y) || !a[2].NumSingle(out var z)) return;
         if(!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z)) return;
         var spot = Vector3.Clamp(new Vector3(x, y, z), new Vector3(-1.6f), new Vector3(1.6f));   // (a selfie's at arm's length)
-        remote.PhoneOffset = spot;
         var look = d.TryGetProperty("phk", out var k) && k.ValueKind == System.Text.Json.JsonValueKind.String ? k.GetString() ?? string.Empty : string.Empty;
         // how they hold it: the set's defaults ("Me", or "Others see" from a selfie) with what they changed on top. (An
         // older plugin sends the whole set: taken as it is)
@@ -723,15 +725,16 @@ public sealed partial class Plugin {
             remote.PhoneHeld = PhonePose.FromSync(values, baseSet);
         }
         remote.PhoneHand = Int(d, "phs", 0) == 1 ? 1 : 0;
-        remote.PhoneStick = d.TryGetProperty("phx", out var sx) && sx.ValueKind == System.Text.Json.JsonValueKind.Array && sx.GetArrayLength() == 3 &&
+        Vector3? stick = d.TryGetProperty("phx", out var sx) && sx.ValueKind == System.Text.Json.JsonValueKind.Array && sx.GetArrayLength() == 3 &&
             sx[0].NumSingle(out var sx0) && sx[1].NumSingle(out var sx1) && sx[2].NumSingle(out var sx2) &&
             float.IsFinite(sx0) && float.IsFinite(sx1) && float.IsFinite(sx2)
             ? Vector3.Clamp(new Vector3(sx0, sx1, sx2), new Vector3(-1.6f), new Vector3(1.6f)) : null;
-        remote.PhoneStickSwing = d.TryGetProperty("phy", out var sw) && sw.NumSingle(out var swung) && float.IsFinite(swung) ? Math.Clamp(swung, -2f, 2.5f) : StickSwingUsual;
-        remote.PhoneFaces = d.TryGetProperty("phf", out var pf) && pf.ValueKind == System.Text.Json.JsonValueKind.Array && pf.GetArrayLength() == 3 &&
+        var elbow = d.TryGetProperty("phy", out var sw) && sw.NumSingle(out var swung) && float.IsFinite(swung) ? Math.Clamp(swung, -2f, 2.5f) : StickSwingUsual;
+        Vector3? faces = d.TryGetProperty("phf", out var pf) && pf.ValueKind == System.Text.Json.JsonValueKind.Array && pf.GetArrayLength() == 3 &&
             pf[0].NumSingle(out var pf0) && pf[1].NumSingle(out var pf1) && pf[2].NumSingle(out var pf2) &&
             float.IsFinite(pf0) && float.IsFinite(pf1) && float.IsFinite(pf2)
             ? Vector3.Clamp(new Vector3(pf0, pf1, pf2), new Vector3(-1), new Vector3(1)) : null;
+        remote.PhoneGlide.Say(new(spot, stick, elbow, faces), PhoneClock, d.TryGetProperty("pht", out var pt) && pt.NumDouble(out var stamp) ? stamp : double.NaN);
         remote.PhoneSize = d.TryGetProperty("phz", out var z2) && z2.NumSingle(out var size) && float.IsFinite(size) ? Math.Clamp(size, 0.4f, 3f) : 1f;   // (not said: as it comes)
         remote.PhoneLook = TypePart(look) == PhoneType && HandlePart(look) is { } c ? LookKey(PhoneType, "silver", c) : LookKey(PhoneType, "silver", new Vector3(1f, 0.74545455f, 0.9884299f));
         remote.PhoneUp = true;
@@ -751,18 +754,10 @@ public sealed partial class Plugin {
         if(SelfActor() is { } self && phoneUp) wanted.Add((self.Address, phoneOffset, PhoneLook, phoneCam == 2));
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && remote.PhoneUp && ObjectAlive(remote.Owner)) {
-                // (eased to where they say: a pair's selfie phone comes now and then, a few cm at a time - it glides there)
-                // Follow a moving target directly. Restarting a glide at every packet
-                // can leave the phone almost stationary during a continuous orbit.
+                // (played back between the spots they say, all of it together - PhoneGlide.cs)
+                if(remote.PhoneGlide.Now(PhoneClock) is not { } glide) continue;
                 var dtNow = Math.Clamp(lastDt, 0, 0.1f);
-                if(!float.IsFinite(remote.PhoneOffsetShown.X)
-                   || Vector3.Distance(remote.PhoneOffsetShown, remote.PhoneOffset) > 1.5f) {
-                    remote.PhoneOffsetShown = remote.PhoneOffset;
-                } else {
-                    remote.PhoneOffsetShown = Vector3.Lerp(remote.PhoneOffsetShown, remote.PhoneOffset, 1 - MathF.Exp(-dtNow * 16));
-                }
-                remote.PhoneFacesShown = remote.PhoneFaces is not { } facesTo ? null : remote.PhoneFacesShown is not { } facesNow ? facesTo
-                    : Vector3.Lerp(facesNow, facesTo, 1 - MathF.Exp(-dtNow * 16));
+                (remote.PhoneOffsetShown, remote.PhoneStick, remote.PhoneStickSwing, remote.PhoneFaces) = (glide.At, glide.Stick, glide.Swing, glide.Faces);
                 // (how they hold it: eased too - a mode change, a setting moved: no snap)
                 if(remote.PhoneHeld is { } heldTo) {
                     var to = heldTo.ToSync();
@@ -1125,7 +1120,7 @@ public sealed partial class Plugin {
         // with it. Yours from the camera itself, kept for "Me"; a pair's as they say. Never far off facing the face)
         if(isSelf && liveSelfie && phoneCam == 0 && CameraOrbit(out var shotWay, out _))
             myPhoneFaces = Vector3.Transform(Vector3.Transform(-shotWay, Quaternion.Inverse(rootTurn)), Quaternion.Inverse(heading));
-        var faces = isSelf ? phoneCam == 0 && liveSelfie || MeFromSelfie ? myPhoneFaces : null : RemoteFor(actor)?.PhoneFacesShown;
+        var faces = isSelf ? phoneCam == 0 && liveSelfie || MeFromSelfie ? myPhoneFaces : null : RemoteFor(actor)?.PhoneFaces;
         Vector3 ScreenFrom(Vector3 at) {
             var toFace = SafeNormal(face - at, -Vector3.UnitZ);
             if(faces is not { } said || said.LengthSquared() < .01f) return toFace;

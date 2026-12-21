@@ -175,13 +175,13 @@ public sealed partial class Plugin {
         public bool GrabCrouch;                              // (they crouch and kneel to reach what they grab - their own setting)
         public int KissSounds;
         public bool PhoneUp;                                 // (their selfie phone up - Phone.cs)
-        public Vector3 PhoneOffset;
+        public readonly PhoneGlide PhoneGlide = new();        // (where they say it is, played back smoothly - the four below as it's drawn now)
         public string PhoneLook = string.Empty;
         public Vector3? PhoneStick;   // (their selfie stick: from the grip to its far end, their body's frame - null: none)
         public float PhoneStickSwing = StickSwingUsual;   // (how far their elbow's swung out, holding the stick - radians)
-        public Vector3? PhoneFaces, PhoneFacesShown;   // (the way its screen faces in a selfie, their body's frame - null: at their face)
+        public Vector3? PhoneFaces;   // (the way its screen faces in a selfie, their body's frame - null: at their face)
         public PhonePose? PhoneHeld;                         // (how they hold it - their "Me"; null: an older plugin, yours used)
-        public Vector3 PhoneOffsetShown = new(float.NaN);   // (where their phone's drawn - eased to PhoneOffset)
+        public Vector3 PhoneOffsetShown = new(float.NaN);
         public float[]? PhoneHeldShown;
         public int Sign;                                     // (the hand sign they're making - HandSigns.cs; 0: none)
         public SignPlace? SignHeld;
