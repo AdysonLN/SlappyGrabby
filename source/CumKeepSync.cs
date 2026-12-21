@@ -189,8 +189,8 @@ public sealed partial class Plugin {
         (h.WipedLeft, h.WipedRight) = (h.Set.EyeLeft, h.Set.EyeRight);
     }
 
-    /// <summary>Each piece of a set, by where it is and its size - the same one again whatever its colour is by then, or
-    /// what's worn over it.</summary>
+    /// <summary>Each piece of a set, by where it is and its sizes (a strand: every point's - two on the same spots differ in
+    /// those) - the same one again whatever its colour is by then, or what's worn over it.</summary>
     private static List<(Vector3, Vector3, float, int)> KeptSyncPieces(KeptSyncSet set) {
         var blobs = new List<KeptBlob>();
         var strands = new List<KeptStrand>();
@@ -200,11 +200,13 @@ public sealed partial class Plugin {
         return pieces;
     }
 
-    private static (Vector3, Vector3, float, int) KeptSyncPiece(KeptBlob b) => (b.Anchor.Rest, b.Lay, b.Size, 0);
+    private static (Vector3, Vector3, float, int) KeptSyncPiece(KeptBlob b) => (b.Anchor.Rest, b.Lay, b.Size, b.Streak.GetHashCode());
 
     private static (Vector3, Vector3, float, int) KeptSyncPiece(KeptStrand s) {
         static Vector3 Spot(KeptPoint p) => p.State == 2 ? p.Anchor.Rest : p.At;
-        return (Spot(s.P[0]), Spot(s.P[s.Count - 1]), s.Spacing, s.Count);
+        var points = new HashCode();
+        foreach(var p in s.P) { points.Add(p.State); points.Add(Spot(p)); points.Add(p.Width); }
+        return (Spot(s.P[0]), Spot(s.P[s.Count - 1]), s.Spacing, points.ToHashCode());
     }
 
     /// <summary>(s: how long before its first page came a set can have been written)</summary>
