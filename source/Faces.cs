@@ -15,7 +15,9 @@ namespace GrabbySlappy;
 // Everyone in a DPS on your screen, by their own setting (sent); the mouth's lips and jaw left to the DPS when it's in it.
 public sealed partial class Plugin {
     private sealed class FaceMood {
-        public float Arousal, Show, Strength = 1f, KissHide;   // (KissHide: kissing - the pucker's face, ours eased off)
+        public float Arousal, Show, Strength = 1f, KissHide;
+        public float GameFace;   // (0..1: the animation playing has an expression of its own - an idle face set to give way does)
+        public bool GameFaceOn;   // (KissHide: kissing - the pucker's face, ours eased off)
         public float IdleMouthStrength, IdleCheekStrength;
         public ExprStyle? MouthStyle;   // (a combined idle face: the mouth and cheeks from this one)
         public int StyleParts = FaceAll;   // (the parts of the face Style is worn on - an idle face's: not all of it when combined)
@@ -310,7 +312,7 @@ public sealed partial class Plugin {
             m.IdleCheekStrength = idleFace?.Cheeks ?? 0;
             var (enabled, strength, styleId, tongue, drool) = m.Idle && idleFace is { } idle
                 ? (true, idle.Strength, idle.Style, idle.Tongue, idle.Drool) : FaceSettingsOf(actor, m.Giver);
-            m.TongueWanted = tongue && (enabled || actor == exprDemoActor);
+            m.TongueWanted = tongue && (enabled || actor == exprDemoActor) && !m.GameFaceOn;   // (given way to an animation's own expression: the tongue in too)
             m.DroolWanted = drool && (enabled || actor == exprDemoActor);
             m.Strength = enabled ? Math.Clamp(strength, 0f, m.Idle ? MaxIdleStrength : 1.5f) : 0f;
             if(actor == exprDemoActor) {
@@ -446,7 +448,10 @@ public sealed partial class Plugin {
         var parents = pose->Skeleton->ParentIndices;
         var sign = m.Sign;
         var signAmount = sign.Weight * (1f - m.KissHide);
-        var baseShow = m.Show * (1f - m.KissHide) * (1 - sign.Weight);
+        // (an idle face that gives way to an animation's own expression: off while one plays - as seen last frame, below)
+        var givesWay = m.Idle && !IdleFaceThroughEmotes(actor) && !JustIdling(actor);
+        if(!givesWay) { m.GameFace = 0; m.GameFaceOn = false; }
+        var baseShow = m.Show * (1f - m.KissHide) * (1 - sign.Weight) * (1f - m.GameFace);
         var show = baseShow + signAmount;
         var baseAmount = baseShow * MathF.Min(m.Strength, 1f);
         var amount = baseAmount + signAmount;
@@ -481,6 +486,23 @@ public sealed partial class Plugin {
         for(var i = 0; i < count; i++) {
             int p = parents[i];
             local[i] = p >= 0 && p < i ? Relative(game[p], game[i]) : (V(game[i].Translation), Q(game[i].Rotation), V(game[i].Scale));
+        }
+        if(givesWay) {
+            // (the game's own face, off its rest: the brows, cheeks and lips - not the lids (blinks) nor the eyes. Past a
+            // few degrees or a millimetre and a half on any of them: an expression's playing; back under half that: over)
+            var tells = FaceTells(pose);
+            var seen = 0f;
+            for(var i = 0; i < count; i++) {
+                if(!tells[i] || parents[i] < 0 || parents[i] >= i) continue;
+                var rest = pose->Skeleton->ReferencePose[i];
+                var turned = 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(Quaternion.Normalize(local[i].Turn), Quaternion.Normalize(Q(rest.Rotation)))), 0, 1));
+                var moved = Vector3.Distance(local[i].At, V(rest.Translation));
+                seen = MathF.Max(seen, MathF.Max(turned / (3.5f * MathF.PI / 180), moved / 0.0015f));
+            }
+            var was = m.GameFaceOn;
+            if(seen >= 1) m.GameFaceOn = true; else if(seen <= 0.5f) m.GameFaceOn = false;
+            if(LoggingOn && was != m.GameFaceOn) Log.Warning(FormattableString.Invariant($"[face] {actor:X}: the animation's own expression {(m.GameFaceOn ? "on" : "over")} ({seen:0.##})"));
+            m.GameFace += ((m.GameFaceOn ? 1f : 0f) - m.GameFace) * (1f - MathF.Exp(-Math.Clamp(lastDt, 0.001f, 0.05f) / 0.12f));
         }
         var skip = m.Mouth ? (mouthBones ??= MouthBoneSet()) : null;
         // (someone targeted: the eyes on them - the game's own look, the expression leaves the eyes alone. Not with the
@@ -548,7 +570,7 @@ public sealed partial class Plugin {
             }
         }
         // the reaction on top: up quick, held, eased off
-        var faceOn = MathF.Max(m.Show, m.In ? 0f : 1f) * (1f - m.KissHide) * MathF.Min(m.Strength, 1f);
+        var faceOn = MathF.Max(m.Show, m.In ? 0f : 1f) * (1f - m.KissHide) * MathF.Min(m.Strength, 1f) * (1f - m.GameFace);
         // (a style: the reactions lighter, and only on the brows and cheeks - its mouth, tongue and eyes its own)
         var beforeReactions = skip;
         if(styled) { faceOn *= previewing ? 0f : 0.4f; skip = StyleSkip(skip); }
@@ -781,6 +803,41 @@ public sealed partial class Plugin {
     // (left as the animation has them: the eyes' look and the iris, the head and jaw roots)
     private static readonly HashSet<string> FaceKept = new() { "j_kao", "j_ago", "j_f_face", "j_f_eye_l", "j_f_eye_r", "j_f_irisprm_l", "j_f_irisprm_r", "j_f_noanim_ago", "j_f_noanim_eyesize_l", "j_f_noanim_eyesize_r" };
     private readonly Dictionary<(nint Skeleton, int Count), bool[]> faceKeptOf = new();
+    /// <summary>Yours as set; a pair's as they say; anyone else's: over it, as ever.</summary>
+    private bool IdleFaceThroughEmotes(nint actor) =>
+        SelfActor() is { } me && me.Address == actor ? mainConfig.IdleFaceInEmotes : RemoteFor(actor) is not { } remote || remote.IdleFaceInEmotes;
+
+    /// <summary>Just standing or sitting there - its idle (any of them), a sit - with nothing played on top: an idle's
+    /// own look is no expression to give way to.</summary>
+    private unsafe bool JustIdling(nint actor) {
+        try {
+            var character = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
+            var mode = character->Mode;
+            var sitting = mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.InPositionLoop;
+            if(!sitting && mode != FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.Normal) return false;
+            var ids = character->Timeline.TimelineSequencer.TimelineIds;
+            // (an emote on top - the upper body's, an expression's: not just idling)
+            for(var slot = 1; slot < ids.Length; slot++) if(ids[slot] != 0) return false;
+            if(sitting || ids[0] == 0) return true;
+            var key = TimelineKey(ids[0]);
+            return key.Length == 0 || key.Contains("idle", StringComparison.OrdinalIgnoreCase) || key.Contains("pose", StringComparison.OrdinalIgnoreCase);
+        } catch(Exception) { return false; }
+    }
+
+    private readonly Dictionary<(nint Skeleton, int Count), bool[]> faceTellsOf = new();
+
+    /// <summary>The face's bones an expression shows on: brows, cheeks, lips.</summary>
+    private unsafe bool[] FaceTells(hkaPose* pose) {
+        var key = ((nint)pose->Skeleton, pose->Skeleton->Bones.Length);
+        if(faceTellsOf.TryGetValue(key, out var tells)) return tells;
+        if(faceTellsOf.Count > 64) faceTellsOf.Clear();
+        var bones = pose->Skeleton->Bones;
+        tells = new bool[bones.Length];
+        for(var i = 0; i < bones.Length; i++) tells[i] = bones[i].Name.String is { } n && n.StartsWith("j_f_", StringComparison.Ordinal) &&
+            (n.Contains("mayu", StringComparison.Ordinal) || n.Contains("miken", StringComparison.Ordinal) || n.Contains("hoho", StringComparison.Ordinal) || n.Contains("lip", StringComparison.Ordinal));
+        return faceTellsOf[key] = tells;
+    }
+
     private unsafe bool KeepFaceBone(hkaPose* pose, int index) {
         var key = ((nint)pose->Skeleton, pose->Skeleton->Bones.Length);
         if(!faceKeptOf.TryGetValue(key, out var kept)) {

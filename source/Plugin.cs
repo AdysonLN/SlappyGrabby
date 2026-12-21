@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 
 [Serializable]
 public sealed class Settings : IPluginConfiguration {
-    public int Version { get; set; } = 41;
+    public int Version { get; set; } = 42;
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
     public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start)
@@ -257,6 +257,7 @@ public sealed class Settings : IPluginConfiguration {
     public float IdleMouthStrength = 0.8f;
     public float IdleFaceTongueSide;         // (the idle face's tongue swung left (-) or right (+), degrees)
     public float IdleCheekStrength = 0.8f;   // (unlinked: the cheeks' own strength)
+    public bool IdleFaceInEmotes;            // (the idle face worn over an animation's own expression too - off: it gives way while one plays)
     public bool IdleFaceCombine;             // (two expressions: the eyes from one, the mouth and cheeks from another)
     public int IdleFaceMouth;                // (combined: the mouth's expression - 0: none, the mouth left as it is)
     public List<IdleFacePreset>? IdleFaceFavorites = new();   // (saved idle faces, by name - IdleFace.cs)
@@ -966,6 +967,12 @@ public sealed partial class Plugin : IDalamudPlugin {
             // (the hand signs' placements made the defaults: saved edits that are just those, taken out)
             DropDefaultSignEdits(config);
             config.Version = 41;
+            Save();
+        }
+        if(config.Version < 42) {
+            // (the idle face gives way to an animation's own expression unless set not to: off for everyone to begin with)
+            config.IdleFaceInEmotes = false;
+            config.Version = 42;
             Save();
         }
         settingsWindow = new SettingsWindow(this);

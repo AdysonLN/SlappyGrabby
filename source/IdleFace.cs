@@ -82,6 +82,8 @@ public sealed partial class Plugin {
             $",{(s.IdleFaceLinked ? ClampIdleStrength(s.IdleFaceStrength) : MouthStrength(s.IdleMouthStrength)):0.##},{(s.IdleFaceLinked ? ClampIdleStrength(s.IdleFaceStrength) : MouthStrength(s.IdleCheekStrength)):0.##}");
         if(combined >= 0) mouth += FormattableString.Invariant($",{combined}");
         var state = FormattableString.Invariant($",\"idf\":[{eyes},{ClampIdleStrength(s.IdleFaceStrength):0.##},{(s.IdleFaceTongue ? 1 : 0)},{(s.IdleFaceDrool ? 1 : 0)},{Math.Clamp(s.IdleFaceTongueLift, -TongueLiftMost, TongueLiftMost):0.#}{mouth}]");
+        // (gives way to an animation's own expression: its own key - not said, older ones': worn over it, as ever)
+        if(!s.IdleFaceInEmotes) state += ",\"idfe\":0";
         // (the tongue swung left / right: its own key - older ones leave it)
         if(MathF.Abs(s.IdleFaceTongueSide) >= 0.5f) state += FormattableString.Invariant($",\"idts\":{Math.Clamp(s.IdleFaceTongueSide, -TongueLiftMost, TongueLiftMost):0.#}");
         // (the drool's spots: the same ones the DPS face uses - sent here only when that doesn't send them already)
@@ -93,6 +95,7 @@ public sealed partial class Plugin {
     private static void ReceiveIdleFace(RemotePlayer remote, JsonElement d) {
         remote.IdleFace = null;
         remote.IdleTongueLift = 0;
+        remote.IdleFaceInEmotes = !(d.TryGetProperty("idfe", out var through) && through.NumInt32(out var over) && over == 0);
         remote.IdleTongueSide = d.TryGetProperty("idts", out var ts) && ts.ValueKind == JsonValueKind.Number && ts.TryGetSingle(out var swung) && float.IsFinite(swung)
             ? Math.Clamp(swung, -TongueLiftMost, TongueLiftMost) : 0f;
         if(!d.TryGetProperty("idf", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() < 2) return;
@@ -213,6 +216,13 @@ public sealed partial class Plugin {
                 PluginTip.EndPopup();
             }
 
+            // (over an animation's own expression too - or giving way to it while it plays)
+            if(PanelChoice("Play in emotes", width, config.IdleFaceInEmotes, FontAwesomeIcon.Running)) {
+                config.IdleFaceInEmotes = !config.IdleFaceInEmotes;
+                changed = true;
+            }
+            PanelOutline(config.IdleFaceInEmotes);
+            if(ImGui.IsItemHovered()) PluginTip.Text("On: your expression stays on through emotes and animations.\nOff: an animation that has its own expression shows that instead, and yours comes back after.");
             var sign = plugin.characterSign;
             // (only when it matters: a sign whose own face goes over yours)
             if(sign.Kind != Gesture.None && SuggestiveSign(sign.Kind) && sign.Face)
@@ -416,9 +426,11 @@ public sealed partial class Plugin {
             var half = (width-gap)/2;
             if(OptionsWindow.ToolButton("Reset adjustments",FontAwesomeIcon.Redo,half,PanelAccent,
                 hint:"Restore blend, tongue and drool settings. Keep the selected face and shared anchor points.")) Reset(false);
+            PanelOutline(false);
             ImGui.SameLine();
             if(OptionsWindow.ToolButton("Restore defaults",FontAwesomeIcon.Undo,half,SettingsWindow.Coral,
                 hint:"Clear the idle expression and restore its settings. Favorites and shared DPS anchor points are kept.")) Reset(true);
+            PanelOutline(false);
             footerHeight = ImGui.GetCursorPosY() - footerStart;
             minHeight = listTop + 3 * em + footerHeight + ImGui.GetStyle().WindowPadding.Y;
             if(changed) {
