@@ -125,7 +125,10 @@ public sealed partial class Plugin {
             draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), radius);
             var pad = new Vector2(2 * Scale);
             var left = at + new Vector2(position * cell, 0);
-            draw.AddRectFilled(left + pad, left + new Vector2(cell,height) - pad, ImGui.GetColorU32(Accent), radius);
+            var min = left + pad;
+            var max = left + new Vector2(cell, height) - pad;
+            draw.AddRectFilled(min, max, ImGui.GetColorU32(Accent), radius);
+            draw.AddRect(min, max, ImGui.GetColorU32(SettingsWindow.White with { W = 0.65f }), radius);
             for(var i = 0; i < count; i++) {
                 var label = i == 0 ? "Allow" : i == count - 1 ? "Deny" : "Ask";
                 var centre = at + new Vector2((i + 0.5f) * cell, height / 2);
