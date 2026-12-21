@@ -503,7 +503,22 @@ public sealed partial class Plugin {
         lock(leashActorsLock)
             leashActors[key] = new LeashActor { Index = (ushort)index, Address = (nint)made, ObjectIndex = obj->ObjectIndex, Territory = territory, WantedAt = now, Skin = skin, Asked = asked, AskedAgainAt = now };
         Log.Warning($"[leash] leash object made (object {obj->ObjectIndex}, kind {obj->ObjectKind}/{obj->SubKind}, model {leashModelChara}) for {NameOf(holder)}");
-        KeepOutOfBrio(leashActors[key]);
+        if(BrioHere()) KeepOutOfBrio(leashActors[key]);   // (only with Brio loaded: nobody else lists them)
+    }
+
+    private static DateTime brioLookedAt;
+    private static bool brioHere;
+
+    /// <summary>Whether Brio's loaded (looked up every few seconds).</summary>
+    private static bool BrioHere() {
+        var now = DateTime.UtcNow;
+        if((now - brioLookedAt).TotalSeconds < 5) return brioHere;
+        brioLookedAt = now;
+        brioHere = false;
+        try {
+            foreach(var p in Interface.InstalledPlugins) if(p.IsLoaded && p.InternalName == "Brio") { brioHere = true; break; }
+        } catch(Exception) { }
+        return brioHere;
     }
 
     /// <summary>One just made isn't an actor to Brio: it lists every character made, looked at once - at the start of the next

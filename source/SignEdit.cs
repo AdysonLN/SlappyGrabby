@@ -138,8 +138,10 @@ public sealed partial class Plugin {
                     held = ImGui.IsItemActive() && mine;
                     if(hovered || held) {
                         signGizmoBusy = true;
-                        PluginTip.Text(isElbow ? "Drag: swing the elbow  -  Ctrl: the other arm mirrored"
-                            : "Left drag: move  -  right drag: turn (Shift: roll)  -  wheel: nearer / further  -  Ctrl: the other hand mirrored");
+                        if(isElbow) PluginTip.ShowWithHint("Elbow", null, "Drag the hand up or down to raise or lower the shoulder.",
+                            ("Swing elbow", "Drag"), ("Mirror other arm", "Ctrl + drag"));
+                        else PluginTip.Show("Hand", null, ("Move", "LMB + drag"), ("Rotate", "RMB + drag"),
+                            ("Roll", "Shift + RMB"), ("Depth", "Wheel"), ("Mirror other hand", "Ctrl"));
                     }
                     if(held && io.MouseDelta != Vector2.Zero) {
                         if(isElbow) DragSignElbow(arm, world, rootTurn, rootScale, io.MouseDelta, io.KeyCtrl, edit);

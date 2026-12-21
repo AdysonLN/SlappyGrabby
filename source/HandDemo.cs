@@ -94,11 +94,11 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) PluginTip.Text(HandDemoPicks[i].What);
             }
             ImGui.Separator();
-            ImGui.Checkbox("Area finger poses##hdshapes", ref handDemoShapes);
+            UiToggle("Area finger poses##hdshapes", ref handDemoShapes);
             if(ImGui.IsItemHovered()) PluginTip.Text("Off: the open hand everywhere, its fingers only laid on the skin.");
-            ImGui.Checkbox("Steady elbow on your own body##hdsteady", ref handDemoSteadyOwn);
+            UiToggle("Steady elbow on your own body##hdsteady", ref handDemoSteadyOwn);
             if(ImGui.IsItemHovered()) PluginTip.Text("On (default): kept steady even with Steady elbows off in the settings. Off: as that setting says.");
-            ImGui.Checkbox("Thumb laid by the palm##hdthumb", ref handDemoThumb);
+            UiToggle("Thumb laid by the palm##hdthumb", ref handDemoThumb);
             if(ImGui.IsItemHovered()) PluginTip.Text("The open hand's thumb: set level with the palm, then dropped onto the skin, its tip bending over it. Only with no area finger pose.");
             if(handDemoThumb) ImGui.SliderFloat("Thumb spread##hdthumbspread", ref handDemoThumbSpread, 0f, 80f, "%.0f");
             ImGui.SliderFloat("Turn speed##hdturn", ref handDemoTurnEase, 2f, 40f, "%.0f");

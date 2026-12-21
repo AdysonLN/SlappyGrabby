@@ -594,6 +594,9 @@ public sealed partial class Plugin {
             ImGui.EndDisabled();
             ImGui.SameLine();
             ImGui.Checkbox("Animate", ref animate);
+            ImGui.SameLine();
+            if(ImGui.Checkbox("Preserve Sign", ref plugin.mainConfig.PreserveSign)) plugin.Save();
+            if(ImGui.IsItemHovered()) PluginTip.Text("Resume this sign when switching Slappy back on. Logging out or unloading always lowers your hands.");
             ImGui.Spacing();
             plugin.DuoStatus();
             ImGui.Checkbox("Matching Face##sign", ref face);

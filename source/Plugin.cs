@@ -250,8 +250,11 @@ public sealed class Settings : IPluginConfiguration {
     public bool FacesOn = true;                 // reactive faces in a DPS (Faces.cs)...
     public float FaceStrength = 1f;             // ...this strong (0 to 1.5)
     public Dictionary<string, float[]> SignEdits = new();   // hand signs' edits: "sign:side" - a move (arm lengths) and a turn, in the body's frame (SignEdit.cs)
+    public bool PreserveEmotion, PreserveSign;
     public int IdleFace;                        // an idle face: a face style worn out of a DPS too (IdleFace.cs) - 0: none
     public float IdleFaceStrength = 0.8f;       // ...this strong (0.05 to 5)
+    public bool IdleFaceLinked = true;
+    public float IdleMouthStrength = 0.8f;
     public bool IdleFaceTongue, IdleFaceDrool;  // ...the tongue out; drool off the lips (or the tongue)
     public float IdleFaceTongueLift;            // ...the tongue tipped up (+) or down (-), degrees
     public float FaceTongueLift;                // the DPS faces' tongue tipped up (+) or down (-), degrees
@@ -573,6 +576,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     public Plugin() {
         mainConfig = Interface.GetPluginConfig() as Settings ?? new Settings();
+        if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = 0;
         // (the leash skins: no glow - any tuned with some had it put to 0, once)
         if(!config.LeashGlowCleared) {
             if(config.LeashSkinLooks != null) foreach(var look in config.LeashSkinLooks.Values) if(look != null) look.Glow = 0;
@@ -1099,10 +1103,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.Toggle();
                 else if(arg.Equals("faces", StringComparison.OrdinalIgnoreCase) || arg.Equals("face", StringComparison.OrdinalIgnoreCase)) idleFaceWindow.Toggle();
                 else if(arg.Equals("signs", StringComparison.OrdinalIgnoreCase)) signsWindow.Toggle();
-                else if(arg.Equals("signs off", StringComparison.OrdinalIgnoreCase)) {
-                    duoState = null;
-                    characterSign = characterSign with { Kind = Gesture.None, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
-                }
+                else if(arg.Equals("signs off", StringComparison.OrdinalIgnoreCase)) LowerSign();
                 else if(arg.Equals("emote record", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) EmoteRecordCommand(); }
                 else if(arg.Equals("timeline", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) timelineWindow.Toggle(); }
                 else if(arg.Equals("dps dev", StringComparison.OrdinalIgnoreCase)) dpsDevWindow.Toggle();
@@ -1182,6 +1183,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (each step on its own: one that fails doesn't leave a hook or a handler behind in code that's gone)
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
         Step(() => { renderHook?.Disable(); renderHook?.Dispose(); });
+        Step(() => ResetCharacterEffects(true));
+        Step(RestoreDpsSpeed);
         Step(() => CloseConsentToasts(true));
         Step(CloseNoteToasts);
         Step(RemoveNoteBars);
@@ -1268,6 +1271,27 @@ public sealed partial class Plugin : IDalamudPlugin {
     private DateTime offAt;   // (when the plugin was turned off - default while it's on)
 
     /// <summary>The plugin turned off: everything stops as STOP ALL does - hugs, the phone, a fight too.</summary>
+    private void LowerSign() {
+        signEditOn = false;
+        duoState = null;
+        characterSign = characterSign with { Kind = Gesture.None, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
+    }
+
+    private void ResetCharacterEffects(bool sessionEnding) {
+        var oldFace = mainConfig.IdleFace;
+        ClearCharacterSelections(sessionEnding);
+        if(signEditDirty) EndSignDrag();
+        else if(mainConfig.IdleFace != oldFace) Save();
+    }
+
+    private void ClearCharacterSelections(bool sessionEnding) {
+        signEditOn = signGizmoBusy = false;
+        signGizmoDrag = (-1, false);
+        droolPick = null;
+        if(sessionEnding || !mainConfig.PreserveSign) LowerSign();
+        if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = 0;
+    }
+
     private void TurnOffEverything() {
         LetGoOfEverything("plugin turned off");
         try { StopToys(); } catch(Exception) { }
@@ -1309,7 +1333,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
         if(!config.Enabled) {
             duoState = null;
-            if(offAt == default) { offAt = DateTime.UtcNow; Step("turn off", TurnOffEverything); }
+            if(offAt == default) {
+                offAt = DateTime.UtcNow;
+                Step("reset character effects", () => ResetCharacterEffects(false));
+                Step("turn off", TurnOffEverything);
+                Step("restore DPS speed", RestoreDpsSpeed);
+            }
             if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) Step("sync", UpdateSync);   // (the let go sent first)
             else if(sync != null) StopSync();
         } else {
@@ -1416,6 +1445,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         ClearPairAudio();
         void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[logout] {ex.Message}"); } }
         Try(() => CloseConsentToasts(true));
+        Try(() => ResetCharacterEffects(true));
+        Try(RestoreDpsSpeed);
         Try(() => LetGoOfEverything("logged out"));
         Try(StopToys);
         Try(HugRelease);

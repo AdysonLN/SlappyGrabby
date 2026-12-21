@@ -108,6 +108,8 @@ public sealed partial class Plugin {
     }
 
     private sealed partial class OptionsWindow : Window {
+        public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
+        public override void PostDraw() => ImGui.PopStyleColor();
         private readonly Plugin plugin;
         private string itemFind = string.Empty, dyeFind = string.Empty;
         private const int MostShown = 250;
@@ -633,20 +635,18 @@ public sealed partial class Plugin {
                 var same = plugin.DpsSectionIsDefault(index);
                 const string word = "Reset";
                 var h = barMax.Y - barMin.Y - 4 * Scale;
-                var w = ImGui.CalcTextSize(word).X + 20 * Scale;
+                var w = ImGui.CalcTextSize(word).X + 36 * Scale;
                 var right = barMax.X - (isNew ? ImGui.CalcTextSize("NEW!").X + ImGui.GetStyle().FramePadding.X * 3 : ImGui.GetStyle().FramePadding.X);
                 ImGui.SetCursorScreenPos(new Vector2(right - w, barMin.Y + 2 * Scale));
-                ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, h / 2);
-                ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(10 * Scale, 0));
-                ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0f, 0f, 0f, 0.35f));
-                ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.85f, 0.3f, 0.6f, 0.9f));
-                ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.95f, 0.4f, 0.7f, 1f));
                 ImGui.BeginDisabled(same);
-                if(ImGui.Button($"{word}##dpsreset{index}", new Vector2(w, h))) { plugin.DpsSectionReset(index); dpsResetDone = true; }
+                if(SettingsWindow.ActionButton($"##dpsreset{index}", Dalamud.Interface.FontAwesomeIcon.Redo, word,
+                    new Vector2(w, h), false, PanelAccent, PanelSelection)) {
+                    plugin.DpsSectionReset(index);
+                    dpsResetDone = true;
+                }
                 ImGui.EndDisabled();
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(same ? "Everything in here is as it comes" : "Everything in here back to as it comes");
-                ImGui.PopStyleColor(3);
-                ImGui.PopStyleVar(2);
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                    PluginTip.Text(same ? "Already at defaults." : "Restore defaults for this section.");
                 ImGui.SetCursorScreenPos(back);
             }
             return open;
@@ -1045,15 +1045,8 @@ public sealed partial class Plugin {
                 if(rightEdge - side > back.X + 330 * Scale) {
                     ImGui.SetCursorPos(new Vector2(rightEdge - side, back.Y));
                     var up = plugin.heartForced;
-                    ImGui.PushStyleColor(ImGuiCol.Button, up ? new Vector4(0.86f, 0.36f, 0.63f, 1f) : new Vector4(0.86f, 0.36f, 0.63f, 0.35f));
-                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.95f, 0.45f, 0.72f, 1f));
-                    ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, side / 2);   // (round)
-                    ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, Vector2.Zero);
-                    SharpFonts.PushIcon();
-                    var pressed = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Heart)}##dpsposeheart", new Vector2(side));
-                    ImGui.PopFont();
-                    ImGui.PopStyleVar(2);
-                    ImGui.PopStyleColor(2);
+                    var pressed = SettingsWindow.ActionButton("##dpsposeheart", Dalamud.Interface.FontAwesomeIcon.Heart,
+                        null, new Vector2(side), up, SettingsWindow.Coral, PanelSelection);
                     if(pressed) plugin.HeartToggle();
                     if(ImGui.IsItemHovered()) PluginTip.Text(up ? "Put the climax heart away" : "Bring up the climax heart");
                     ImGui.SetCursorPos(back);

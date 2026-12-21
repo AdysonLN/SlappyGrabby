@@ -7,6 +7,55 @@ using Dalamud.Interface;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
+    private readonly ref struct PanelStyle {
+        private readonly bool dark;
+        public PanelStyle() {
+            ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding,5 * UiScale);
+            dark = ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg].Y <= 0.6f;
+            if(!dark) return;
+            ImGui.PushStyleColor(ImGuiCol.Button,SettingsWindow.ActionBackground);
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered,SettingsWindow.ActionHover(false));
+            ImGui.PushStyleColor(ImGuiCol.ButtonActive,SettingsWindow.ActionHover(true));
+        }
+
+        public void Dispose() {
+            if(dark) ImGui.PopStyleColor(3);
+            ImGui.PopStyleVar();
+        }
+    }
+
+    private static Vector4 PanelAccent => ImGui.GetStyle().Colors[(int)ImGuiCol.CheckMark];
+    private static Vector4 PanelSelection => Vector4.Lerp(SettingsWindow.ActionBackground,PanelAccent,0.42f);
+
+    private static bool PanelChoice(string label, float width, bool selected, FontAwesomeIcon? icon = null) =>
+        SettingsWindow.ActionButton(label,icon,label,new Vector2(width,ImGui.GetFrameHeight()*1.14f),
+            selected,PanelAccent,PanelSelection);
+
+    private static void ExpressionNotice(float width, string title, string message) {
+        var em = ImGui.GetFontSize();
+        var at = ImGui.GetCursorScreenPos();
+        var size = new Vector2(width, 4.4f * em);
+        var draw = ImGui.GetWindowDrawList();
+        var accent = SettingsWindow.Amber;
+        draw.AddRectFilled(at, at + size, ImGui.GetColorU32(accent with { W = .13f }), .35f * em);
+        draw.AddRect(at, at + size, ImGui.GetColorU32(accent with { W = .55f }), .35f * em);
+        SettingsWindow.IconText(draw, at + new Vector2(1.1f, 1f) * em, FontAwesomeIcon.ExclamationTriangle, accent, 1f);
+        draw.AddText(at + new Vector2(2.1f, .5f) * em, ImGui.GetColorU32(accent), title);
+        draw.AddText(at + new Vector2(.65f, 1.9f) * em, ImGui.GetColorU32(ImGuiCol.Text), message);
+        ImGui.Dummy(size);
+    }
+
+    private static void PanelHeading(string text, FontAwesomeIcon icon, float width) {
+        var at = ImGui.GetCursorScreenPos();
+        var em = ImGui.GetFontSize();
+        var draw = ImGui.GetWindowDrawList();
+        SettingsWindow.IconText(draw,at+new Vector2(em*0.55f,em*0.8f),icon,PanelAccent,0.94f);
+        draw.AddText(at+new Vector2(1.5f*em,0.3f*em),ImGui.GetColorU32(ImGuiCol.Text),text);
+        var start = ImGui.CalcTextSize(text).X+2.2f*em;
+        if(start < width) draw.AddLine(at+new Vector2(start,0.8f*em),at+new Vector2(width,0.8f*em),ImGui.GetColorU32(ImGuiCol.Separator));
+        ImGui.Dummy(new Vector2(width,em*1.6f));
+    }
+
     private sealed partial class OptionsWindow {
         // Keep all accents tied to the active theme. This is the only accent selection point.
         private static Vector4 Theme(ImGuiCol colour) => ImGui.GetStyle().Colors[(int)colour];

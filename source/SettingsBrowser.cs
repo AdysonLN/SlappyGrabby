@@ -62,13 +62,8 @@ public sealed partial class Plugin {
         }
 
         public override void Draw() {
-            ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 5 * Scale);
-            var light = Theme(ImGuiCol.WindowBg).Y > 0.6f;
-            ImGui.PushStyleColor(ImGuiCol.Button,light ? Theme(ImGuiCol.Button) : SettingsWindow.ActionBackground);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered,light ? Theme(ImGuiCol.ButtonHovered) : SettingsWindow.ActionHover(false));
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive,light ? Theme(ImGuiCol.ButtonActive) : SettingsWindow.ActionHover(true));
-            try { DrawSettings(); }
-            finally { ImGui.PopStyleColor(3); ImGui.PopStyleVar(); }
+            using var style = new PanelStyle();
+            DrawSettings();
         }
 
         private static float OverviewWidth(float ems) => ems < 33 ? 3 : Math.Clamp(ems * 0.22f,10,12);

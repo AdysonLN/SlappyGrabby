@@ -16,6 +16,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private sealed class FaceMood {
         public float Arousal, Show, Strength = 1f, KissHide;   // (KissHide: kissing - the pucker's face, ours eased off)
+        public float IdleMouthStrength;
         public bool Giver, Mouth, In, GiveNow, TakeNow, MouthNow;
         public FaceDelta[]? Flash; public float FlashPeak; public double FlashAt, FlashHold, FlashFade;
         // (the reaction it's replacing: faded out from where it was, not dropped - a new one used to cut the last off dead)
@@ -292,6 +293,7 @@ public sealed partial class Plugin {
                 m.EndedAt = -10;
             }
             m.Sign = m.Idle ? idleFace?.Sign ?? default : default;
+            m.IdleMouthStrength = idleFace?.Mouth ?? 0;
             var (enabled, strength, styleId, tongue, drool) = m.Idle && idleFace is { } idle
                 ? (true, idle.Strength, idle.Style, idle.Tongue, idle.Drool) : FaceSettingsOf(actor, m.Giver);
             m.TongueWanted = tongue && (enabled || actor == exprDemoActor);
@@ -486,7 +488,8 @@ public sealed partial class Plugin {
         }
         // the steady face: calm to strained, by how far gone - or the style, moving
         var styled = m.Style != null;
-        if(m.Style is { } style) Blend(StyleMoving(actor, m, style, now), previewing ? amount : baseAmount);
+        if(m.Style is { } style) Blend(StyleMoving(actor, m, style, now), previewing ? amount : baseAmount,
+            splitMouth: m.Idle && m.IdleMouthStrength != m.Strength);
         else if(m.Giver) {
             Blend(FaceGiverSmile, amount * 0.8f * (1f - m.ArousalShown));
             Blend(FaceGiverFocus, amount * 0.85f * Math.Clamp((m.ArousalShown - 0.2f) / 0.5f, 0f, 1f));
@@ -682,14 +685,20 @@ public sealed partial class Plugin {
         faceDrawnNow.Add((w, (nint)pose, count));
         m.FacePosed = true;
 
-        void Blend(FaceDelta[] deltas, float weight, bool guide = false) {
+        void Blend(FaceDelta[] deltas, float weight, bool guide = false, bool splitMouth = false) {
             weight = Math.Clamp(weight, 0f, 1f);
             if(weight <= 0.001f) return;
-            var push = guide ? 1f : 1f + over;
+            var defaultPush = guide ? 1f : 1f + over;
             foreach(var d in deltas) {
                 if(skip != null && skip.Contains(d.Bone)) continue;
                 if(!names.TryGetValue(d.Bone, out var i) || i >= count) continue;
                 var influence = weight;
+                var push = defaultPush;
+                if(splitMouth && IsIdleMouthBone(d.Bone)) {
+                    influence = baseShow * MathF.Min(m.IdleMouthStrength,1f);
+                    if(influence <= .001f) continue;
+                    push = MathF.Max(1f,m.IdleMouthStrength);
+                }
                 if(eyesFree > 0f && d.Bone is "j_f_eye_l" or "j_f_eye_r") {
                     influence *= 1f - eyesFree;
                     if(influence <= .001f) continue;
@@ -762,6 +771,10 @@ public sealed partial class Plugin {
         faceBoneIndex[key] = found;
         return found;
     }
+
+    private static bool IsIdleMouthBone(string bone) =>
+        bone is "j_ago" or "j_f_ago" or "j_f_dago" or "j_f_hagukiup" or "j_f_hagukidn" ||
+        bone.Contains("lip",StringComparison.Ordinal) || bone.StartsWith("j_f_bero",StringComparison.Ordinal);
 
     private static HashSet<string> MouthBoneSet() {
         var set = new HashSet<string> { "j_ago", "j_f_ago", "j_f_dago", "j_f_bero_01", "j_f_bero_02", "j_f_bero_03", "j_f_hagukiup", "j_f_hagukidn" };
