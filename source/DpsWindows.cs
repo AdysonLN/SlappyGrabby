@@ -32,7 +32,6 @@ public sealed partial class Plugin {
         public override void Draw() {
             var was = UiZoom;
             UiZoom = 1f;
-            using var controls = new PanelStyle();
             var size = ImGui.GetWindowSize();
             try {
                 if(plugin.settingsWindow.DrawDpsWindow(ImGui.GetContentRegionAvail().X)) plugin.Save();
@@ -73,7 +72,6 @@ public sealed partial class Plugin {
         public override void Draw() {
             var was = UiZoom;
             UiZoom = 1f;
-            using var controls = new PanelStyle();
             var size = ImGui.GetWindowSize();
             var global = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
             // (its width's yours - its height follows what's open, up to most of the screen; past that it scrolls)

@@ -30,6 +30,8 @@ public sealed partial class Plugin {
         internal static readonly Vector4 CoralLit = new(0.84f, 0.3f, 0.27f, 1f);
         internal static readonly Vector4 Teal = new(0.28f, 0.84f, 0.74f, 1f);
         internal static readonly Vector4 TealLit = new(0.12f, 0.56f, 0.49f, 1f);
+        internal static readonly Vector4 Violet = new(0.74f, 0.6f, 1f, 1f);
+        internal static readonly Vector4 VioletLit = new(0.47f, 0.33f, 0.8f, 1f);
         internal static readonly Vector4 Amber = new(1f, 0.72f, 0.3f, 1f);
         internal static readonly Vector4 AmberLit = new(0.82f, 0.5f, 0.12f, 1f);
         internal static readonly Vector4 Sky = new(0.45f, 0.72f, 1f, 1f);
@@ -142,8 +144,8 @@ public sealed partial class Plugin {
             };
             // Character
             var character = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-                ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy face)"),
-                ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.characterSign.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs)"),
+                ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy faces - or /slappy face <name>)"),
+                ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.characterSign.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
             };
             var togetherWide = TileRowWidth(tiles, true);
             var funWide = TileRowWidth(fun, true);
@@ -244,7 +246,11 @@ public sealed partial class Plugin {
                             ImGui.SetCursorScreenPos(top + new Vector2(share + BlockGap, 0));
                             DrawActions(order[++i], available - share);
                             ImGui.SetCursorScreenPos(new Vector2(top.X, top.Y + RowHeight + BlockGap));
-                        } else DrawActions(section, layout);
+                            DrawCharacter();
+                        } else {
+                            DrawActions(section, layout);
+                            if(section == MainSection.Fun) DrawCharacter();
+                        }
                         break;
                     case MainSection.Dps:
                         changed |= DpsRow(layout, layout >= DpsRowWidth(true));
@@ -271,6 +277,9 @@ public sealed partial class Plugin {
                     draggingSection = -1;
                 }
             }
+
+            // (your own character's: the face and the signs - a row of its own under Fun, its own colour)
+            void DrawCharacter() => TileRow("character", "CHARACTER", Violet, VioletLit, character, layout, true);
 
             void DrawActions(MainSection section, float width) {
                 if(section == MainSection.Together)
@@ -390,6 +399,13 @@ public sealed partial class Plugin {
         private void StopAll() {
             plugin.LetGoOfEverything("settings button");
             if(plugin.phoneUp) plugin.PutPhoneAway();
+            // (your sign and your face too - unless they're set to be kept)
+            if(!plugin.mainConfig.PreserveSign) plugin.LowerSign();
+            if(!plugin.mainConfig.PreserveEmotion && (plugin.mainConfig.IdleFace != 0 || plugin.mainConfig.IdleFaceMouth != 0)) {
+                plugin.WearIdleFace(0);
+                plugin.mainConfig.IdleFaceMouth = 0;
+                plugin.Save();
+            }
             // (the limbs stop hanging loose - all of them)
             if((plugin.config.DangleParts & LooseAll) != 0 && !plugin.config.PermaDangle) { plugin.config.DangleParts = 0; plugin.Save(); }
             if(plugin.fightOn) plugin.FightCommand("leave");
@@ -410,8 +426,8 @@ public sealed partial class Plugin {
             if(ImGui.InvisibleButton("##compacton", switchSize)) { config.Enabled = !config.Enabled; changed = true; }
             Tip($"The whole plugin on or off.  (version {BuildVersion})");
             var on = config.Enabled;
-            draw.AddRectFilled(switchAt, switchAt + switchSize, ImGui.GetColorU32(on ? ImGuiCol.CheckMark : ImGuiCol.FrameBg), switchSize.Y / 2);
-            var contrast = ImGui.GetColorU32(on ? ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg] with { W = 1 } : ImGui.GetStyle().Colors[(int)ImGuiCol.Text]);
+            draw.AddRectFilled(switchAt, switchAt + switchSize, ImGui.GetColorU32(on ? new Vector4(0.2f, 0.7f, 0.3f, 1f) : TileBg), switchSize.Y / 2);
+            var contrast = ImGui.GetColorU32(White);   // (the switch: green and white, as it's always been - not the theme's)
             var knob = switchSize.Y / 2 - 2 * Scale;
             draw.AddCircleFilled(switchAt + new Vector2(on ? switchSize.X - switchSize.Y / 2 : switchSize.Y / 2, switchSize.Y / 2), knob, contrast, 20);
             var word = on ? "ON" : "OFF";
@@ -636,7 +652,7 @@ public sealed partial class Plugin {
                         "hold" => config.HoldHandsKey, "carry" => config.CarryKey, "tail" => config.TailDragKey, "kiss" => config.LipKissKey,
                         "hug" => config.HugKey, "leash" => config.LeashKey, _ => 0
                     };
-                    var target = t.Id is "phone" or "dangle" or "leash" or "face" ? null : Targets.Target;
+                    var target = t.Id is "phone" or "dangle" or "leash" or "face" or "signs" ? null : Targets.Target;
                     var heading = target == null ? t.Label : $"{t.Label} - Target: {target.Name.TextValue}";
                     var detail = waiting ? "Waiting for a response.\n" + t.Tip : missing ? "Select a target first.\n" + t.Tip : t.Tip;
                     var menu = TileKey(t.Id) == 0 ? "Command" : "Keybind and command";
@@ -649,7 +665,7 @@ public sealed partial class Plugin {
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + height + BlockGap));
         }
 
-        private static readonly bool CharacterRowShown = false;
+        private static readonly bool CharacterRowShown = true;
         private static float ActionLead => MathF.Max(MathF.Max(RowLead("TOGETHER", true), CharacterRowShown ? RowLead("CHARACTER", true) : 0f), RowLead("DPS (18+)", true)) + 14 * Scale;
 
         private static float TileRowWidth((string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] tiles, bool names) {
@@ -840,7 +856,7 @@ public sealed partial class Plugin {
         private static int TileKey(string id) => id switch { "hold" => 5, "carry" => 13, "tail" => 23, "kiss" => 15, "hug" => 16, "leash" => 14, _ => 0 };
         private static string TileCommand(string id) => id switch {
             "hold" => "/slappy hold", "carry" => "/slappy carry", "tail" => "/slappy tail", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
-            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon", "face" => "/slappy face", _ => string.Empty,
+            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon", "face" => "/slappy faces", "signs" => "/slappy signs", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
             $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", DpsTits => "tits", _ => "rhand" })}";
