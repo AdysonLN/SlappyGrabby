@@ -30,7 +30,7 @@ public sealed partial class Plugin {
         "BellyDepthFrom", "BellyDepthTo", "MouthOpens", "MouthJaw", "ThroatOn", "ThroatStrength", "ThroatDepthFrom", "ThroatDepthTo",
         "BjSucks", "BjGags", "BjVolume", "BjGagVolume", "BjSuckSound", "BjGagSound", "ButtholeOpens", "ButtholeStrength", "PussyOpens", "PussyStrength", "PussyGapes", "ButtholeGapes", "BellyFills", "PenisSoftens", "PenisRests", "PenisPhysicsOn", "BallPhysics", "BallDroop", "BallDroopMost", "BallLower", "PenisStaysHard", "PenisSoftAfterCums", "BallsShrink", "PenisSwingUp", "PenisSwingDown", "PenisSwingSides", "PenisSoftOut", "PenisSoftUp",
         "TitsMove", "TitsBob", "TitsDepth", "TitsMirror", "TitsCrouch", "OralBob", "OralBobSpeed", "OralBobFrom", "OralBobTo", "OralLick", "OralLickSpeed", "OralLickLength", "OralLickGap", "OralRimGap", "OralTongue", "OralLickVolume",
-        "FacesOn", "FaceStrength", "FaceStyle", "FaceTongue", "FaceGiverStyle", "FaceGiverTongue", "FaceDrool", "FaceLipRest", "FaceTongueRest",
+        "FacesOn", "FaceStrength", "FaceStyle", "FaceTongue", "FaceTongueLift", "FaceGiverStyle", "FaceGiverTongue", "FaceDrool", "FaceLipRest", "FaceTongueRest",
         "MoanOn", "MoanVoice", "MoanVoiceMale", "MoanGender", "MoanVolume", "MoanRate",
         "KnotOn", "KnotAtCm", "KnotGiveCm", "DangleParts", "DangleNoLeft", "DangleNoRight", "DangleStrength", "DangleStyle", "HandStrokes", "DpsHoles",
         "CumColor", "CumGlow", "CumThickness", "CumRopeThickMin", "CumRopeThickMax", "CumDistanceMin", "CumDistanceMax", "CumEyeClose", "CumDroplets", "CumSplats", "CumAmount", "CumSpread", "DpsSpeed",

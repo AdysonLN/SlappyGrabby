@@ -50,7 +50,8 @@ public sealed partial class Plugin {
     private string IdleFaceState() {
         var s = mainConfig;
         if(IdleLookFor(s.IdleFace) == null) return string.Empty;
-        var state = FormattableString.Invariant($",\"idf\":[{s.IdleFace},{ClampIdleStrength(s.IdleFaceStrength):0.##},{(s.IdleFaceTongue ? 1 : 0)},{(s.IdleFaceDrool ? 1 : 0)}]");
+        // (a fifth: the tongue tipped up / down, degrees - older ones read the first four)
+        var state = FormattableString.Invariant($",\"idf\":[{s.IdleFace},{ClampIdleStrength(s.IdleFaceStrength):0.##},{(s.IdleFaceTongue ? 1 : 0)},{(s.IdleFaceDrool ? 1 : 0)},{Math.Clamp(s.IdleFaceTongueLift, -TongueLiftMost, TongueLiftMost):0.#}]");
         // (the drool's spots: the same ones the DPS face uses - sent here only when that doesn't send them already)
         if(s.IdleFaceDrool && !SelfLalafell && !(s.DpsOn && s.FacesOn && s.FaceDrool))
             state += DroolRestState("fmlp", s.FaceLipRest) + DroolRestState("fmtp", s.FaceTongueRest);
@@ -59,12 +60,14 @@ public sealed partial class Plugin {
 
     private static void ReceiveIdleFace(RemotePlayer remote, JsonElement d) {
         remote.IdleFace = null;
+        remote.IdleTongueLift = 0;
         if(!d.TryGetProperty("idf", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() < 2) return;
         if(!a[0].NumInt32(out var id) || !a[1].NumSingle(out var strength) || !float.IsFinite(strength)) return;
         if(IdleLookFor(id) == null) return;
         var tongue = a.GetArrayLength() > 2 && a[2].NumInt32(out var t) && t == 1;
         var drool = a.GetArrayLength() > 3 && a[3].NumInt32(out var dr) && dr == 1;
         remote.IdleFace = (id, ClampIdleStrength(strength), tongue, drool);
+        if(a.GetArrayLength() > 4 && a[4].NumSingle(out var tipped) && float.IsFinite(tipped)) remote.IdleTongueLift = Math.Clamp(tipped, -TongueLiftMost, TongueLiftMost);
         // (the drool's spots, when only the idle face sent them)
         if(drool && remote.FaceLipRest == default && remote.FaceTongueRest == default) {
             remote.FaceLipRest = ReadDroolRest(d, "fmlp");
@@ -129,6 +132,7 @@ public sealed partial class Plugin {
                 changed = true;
             }
             if(ImGui.IsItemHovered()) PluginTip.Text("Above 100% exaggerates the expression and may cause clipping.");
+            changed |= ImGui.SliderFloat("Tongue up / down##idlefacetonguelift", ref config.IdleFaceTongueLift, -TongueLiftMost, TongueLiftMost, "%+.0f\u00b0");
             changed |= ImGui.Checkbox("Tongue out##idlefacetongue", ref config.IdleFaceTongue);
             if(ImGui.IsItemHovered()) PluginTip.Text("Opens the mouth even on closed-lip expressions.");
             ImGui.SameLine();

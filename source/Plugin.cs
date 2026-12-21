@@ -253,6 +253,8 @@ public sealed class Settings : IPluginConfiguration {
     public int IdleFace;                        // an idle face: a face style worn out of a DPS too (IdleFace.cs) - 0: none
     public float IdleFaceStrength = 0.8f;       // ...this strong (0.05 to 5)
     public bool IdleFaceTongue, IdleFaceDrool;  // ...the tongue out; drool off the lips (or the tongue)
+    public float IdleFaceTongueLift;            // ...the tongue tipped up (+) or down (-), degrees
+    public float FaceTongueLift;                // the DPS faces' tongue tipped up (+) or down (-), degrees
     public int FaceStyle;                        // Receiver retains the original saved field names.
     public bool FaceTongue;
     public int FaceGiverStyle;

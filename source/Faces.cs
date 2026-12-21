@@ -120,12 +120,23 @@ public sealed partial class Plugin {
             giver ? mainConfig.FaceGiverTongue : mainConfig.FaceTongue, mainConfig.FaceDrool);
     }
 
+    private const float TongueLiftMost = 30f;   // (degrees up or down)
+
+    /// <summary>How far this one's tongue is tipped up (+) or down (-), degrees: the idle face's or the DPS faces' own.</summary>
+    private float TongueLiftOf(nint actor, bool idle) {
+        float lift;
+        if(!MineFor(actor) && StyleFor(actor) is { } remote) lift = idle ? remote.IdleTongueLift : remote.FaceTongueLift;
+        else lift = idle ? mainConfig.IdleFaceTongueLift : mainConfig.FaceTongueLift;
+        return float.IsFinite(lift) ? Math.Clamp(lift, -TongueLiftMost, TongueLiftMost) : 0f;
+    }
+
     // Keep fm exactly two values for older clients. Only local GPose profiles pass an actor's settings.
     private string FaceMoodState(Settings? profile = null) {
         var s = profile ?? mainConfig;
         if(!s.DpsOn || SelfLalafell) return string.Empty;
         var state = FormattableString.Invariant($",\"fm\":[{(s.FacesOn ? 1 : 0)},{Math.Clamp(s.FaceStrength, 0f, 1.5f):0.##}]");
         if(s.FacesOn && s.FaceTongue) state += ",\"fmtg\":1";
+        if(s.FacesOn && MathF.Abs(s.FaceTongueLift) >= 0.5f) state += FormattableString.Invariant($",\"fmtl\":{Math.Clamp(s.FaceTongueLift, -TongueLiftMost, TongueLiftMost):0.#}");
         if(s.FacesOn && s.FaceDrool) {
             state += ",\"fmd\":1";
             state += DroolRestState("fmlp", s.FaceLipRest) + DroolRestState("fmtp", s.FaceTongueRest);
@@ -154,6 +165,8 @@ public sealed partial class Plugin {
     private static void ReceiveFaceMood(RemotePlayer remote, JsonElement d) {
         remote.Faces = null;
         remote.FaceLipRest = remote.FaceTongueRest = default;
+        remote.FaceTongueLift = d.TryGetProperty("fmtl", out var tl) && tl.ValueKind == JsonValueKind.Number && tl.TryGetSingle(out var tipped) && float.IsFinite(tipped)
+            ? Math.Clamp(tipped, -TongueLiftMost, TongueLiftMost) : 0f;
         if(!d.TryGetProperty("fm", out var f) || f.ValueKind != JsonValueKind.Array || f.GetArrayLength() != 2) return;
         if(f[0].ValueKind != JsonValueKind.Number || f[1].ValueKind != JsonValueKind.Number ||
             !f[0].TryGetInt32(out var on) || !f[1].TryGetSingle(out var strength) || !float.IsFinite(strength)) return;
@@ -555,6 +568,16 @@ public sealed partial class Plugin {
             }
             RetargetTongue(pose, names, local, shape, amount * tongue.TongueReach, sign.Weight);
         }
+        // (the tongue tipped up or down as set - while it's out: bent along its length, most at its root)
+        var lift = TongueLiftOf(actor, m.Idle);
+        var liftBy = amount * MathF.Max(tongue.TongueMix, m.Style?.CapturedTongue == true ? 1f : 0f);
+        if(lift != 0 && liftBy > 0.001f) {
+            var angle = lift * MathF.PI / 180 * Math.Clamp(liftBy, 0f, 1f);
+            foreach(var (bone, share) in TongueLiftShares) {
+                if(!names.TryGetValue(bone, out var i) || i >= count) continue;
+                local[i].Turn = Quaternion.Normalize(local[i].Turn * Quaternion.CreateFromYawPitchRoll(0, 0, angle * share));
+            }
+        }
         // female Au Ra: their mouth is narrower - the lips spread a little while the tongue's out, so it fits through
         if(tongue.MouthClearance > 0 && DrawnAuRaFemale(actor)) {
             var widen = tongue.MouthClearance * Math.Clamp(amount * 1.65f, 0, 1);
@@ -712,6 +735,8 @@ public sealed partial class Plugin {
         return r;
     }
 
+    private static readonly (string Bone, float Share)[] TongueLiftShares = { ("j_f_bero_01", 0.6f), ("j_f_bero_02", 0.3f), ("j_f_bero_03", 0.1f) };
+
     /// <summary>The DPS window's Facial expressions section.</summary>
     internal bool DrawFaces() {
         var changed = UiToggle("Reactive faces##faceson", ref config.FacesOn);
@@ -724,6 +749,10 @@ public sealed partial class Plugin {
         ImGui.AlignTextToFramePadding();
         changed |= DrawFaceRole("Giver", ref config.FaceGiverStyle, ref config.FaceGiverTongue, "FaceGiverStyle", "FaceGiverTongue");
         changed |= DrawFaceRole("Receiver", ref config.FaceStyle, ref config.FaceTongue, "FaceStyle", "FaceTongue");
+        ImGui.SetCursorPosX(90 * UiScale);
+        ImGui.SetNextItemWidth(160 * UiScale);
+        changed |= ImGui.SliderFloat("Tongue up / down##facetonguelift", ref config.FaceTongueLift, -TongueLiftMost, TongueLiftMost, "%+.0f\u00b0");
+        changed |= ResetIcon("FaceTongueLift");
         ImGui.SetCursorPosX(90 * UiScale);
         changed |= UiToggle("Drool##reactive", ref config.FaceDrool);
         changed |= ResetIcon("FaceDrool");
