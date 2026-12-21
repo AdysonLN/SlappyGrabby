@@ -93,14 +93,26 @@ public sealed partial class Plugin {
 
     // ---- the two hands' buttons: the left and the right mouse button, unless set to something else
     private readonly bool[] handDown = new bool[2], handWas = new bool[2], handClicked = new bool[2];
+    private readonly bool[] handButton = new bool[2], handButtonClicked = new bool[2];   // (the buttons themselves, whichever hand they're for: the kiss's)
+    private readonly int[] handOfButton = { 0, 1 };
 
     private bool slideDown;   // (the slide button: the hand - or the mouth - follows the mouse over the skin; the middle mouse button, unless changed)
 
     private void UpdateHandButtons() {
         slideDown = CapturingKey == 0 && ComboDown(config.SlideKey);
+        for(var button = 0; button < 2; button++) {
+            var was = handButton[button];
+            handButton[button] = CapturingKey == 0 && ComboDown(button == 0 ? config.LeftHandKey : config.RightHandKey);
+            handButtonClicked[button] = handButton[button] && !was;
+            // (the phone out: either button is the free hand's. Settled as the button goes down - the phone put away or
+            // changing hands with it held: still that hand's, till it's let go)
+            if(handButtonClicked[button]) handOfButton[button] = phoneUp ? 1 - PhoneHandSide : button;
+        }
         for(var side = 0; side < 2; side++) {
             handWas[side] = handDown[side];
-            handDown[side] = CapturingKey == 0 && ComboDown(side == 0 ? config.LeftHandKey : config.RightHandKey);
+            // (the hand the phone's in: not that one's to grab with)
+            handDown[side] = !(phoneUp && side == PhoneHandSide) &&
+                ((handButton[0] && handOfButton[0] == side) || (handButton[1] && handOfButton[1] == side));
             handClicked[side] = handDown[side] && !handWas[side];
         }
     }
