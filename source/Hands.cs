@@ -2599,6 +2599,7 @@ public sealed partial class Plugin {
         if(Read(pose, BoneIndex(body, pose, "j_kosi"), out var pelvis, out _) && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chest, out _))
             bodyUp = SafeNormal(chest - pelvis, Vector3.UnitY);
 
+        armRec?.Solve(hands, actor, afterKiss);   // (dev: the arm recorder, ArmRecord.cs - it only reads)
         PhaseEnd(ref phase);
         for(var side = 0; side < 2; side++) {
             Phase(ref phase, "set: 1 hold, grip");
@@ -3221,6 +3222,7 @@ public sealed partial class Plugin {
             hold.SlideTo = -1;
             if(onSkin) tubeOn = grip;
             else palmTarget += fallbackShift;
+            armRec?.Aim(hands, side, onSkin, surface, outward, palmTarget, palmFace, fingerWay, judgePalm, judgeFace, judgeFingers);
             Phase(ref phase, "set: 3 swing, turn");
             // a slap: the palm drawn back off the spot (and up) while it winds up, then swung in - speeding up - a little
             // into it at the hit
@@ -3309,6 +3311,7 @@ public sealed partial class Plugin {
             var palmPosed = palmTarget;
             palmTarget = PalmLater(palmTarget, palmFace);
             var judgedPalm = judgePalm is { } anchorPalm && Seated(anchorPalm, judgeFace, judgeFingers) is var (anchorSeated, anchorFace, _) ? PalmLater(anchorSeated, anchorFace) : palmTarget;
+            armRec?.Seat(hands, side, seated, palmPosed, palmTarget, judgedPalm, palmFace, fingerWay, meantFace, meantFingers, handDelta);
             // (a landing's check waits for an aim that's settled: blended in, the hand's Customize+ undo measured on a frame
             // posed so and holding still - on a hold's first frame it's not measured yet, while it blends in it's off by what
             // the blend leaves of Customize+'s turns. Measured: the arm's judging rose 0.5 from the first frame to the next)
@@ -3354,6 +3357,7 @@ public sealed partial class Plugin {
                     shoulderWanted = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.Normalize(riseAxis), rise) * shoulderWanted);
                 hold.Shoulder = Quaternion.Normalize(Quaternion.Slerp(hold.Shoulder, shoulderWanted, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)));
                 RotateSubtree(body, pose, collar, collarAt, hold.Shoulder, touched);
+                armRec?.Collar(hands, side, collarAt, shoulderWanted, hold.Shoulder);
             }
             // (only the elbow's way round the body reads the torso: with that off - the default - it isn't made, but its
             // skin bones are still read here, as making it did - see ReadTorsoBones)
@@ -3517,6 +3521,7 @@ public sealed partial class Plugin {
                     var (outBefore, swingBefore, poleIn) = (hold.ReachOut, hold.Swing, pole);
                     pole = ElbowSwingFor(hold, actor, body, pose, side, upper, fore, shoulder, dir, d, distance, armNear, armFar, upperLength, foreLength, fingerWay, palmFace,
                         meantWrist, meantFingers, meantFace, pole, lastPole, chestTurn, torsoOn && config.AvoidBody, rootAt, rootTurn, rootScale, dt);
+                    armRec?.Swing(hands, side, swingAsk, poleIn, pole, lastPole, chestTurn, wristTarget, meantWrist, meantFingers, meantFace, armNear, armFar, swingBefore, outBefore);
                     var judgedShort = plainOffset ? MathF.Max(0, armNear - Vector3.Distance(meantWrist, shoulder)) : 0;
                     // (dev, for the game checks: the frame's own judging of the anchor - its short term always, its Past only
                     // while DebugReach is read: one more reach test a frame)
@@ -3643,6 +3648,7 @@ public sealed partial class Plugin {
                 var cos = Math.Clamp((upperLength * upperLength + d * d - foreLength * foreLength) / (2 * upperLength * d), -1, 1);
                 newElbow = shoulder + dir * upperLength * cos + pole * upperLength * MathF.Sqrt(1 - cos * cos);
                 reached = shoulder + dir * d;
+                armRec?.Round(hands, side, round, shoulder, elbow, wrist, palmNow, wristTarget, distance, d, dir, pole, newElbow, reached, upperLength, foreLength);
                 if(natural != null) {
                     if(!PoseNaturalArm(body, pose, side, natural, dir, d, upperLength, foreLength, pole, handGoal, hold, round == 2, dt, touched)) break;
                     continue;
@@ -3891,6 +3897,7 @@ public sealed partial class Plugin {
                 // stretch off - and past 30 cm left as it was, so it flicked between the two)
                 if(hold.Finger && hold.FollowFrame == renderFrame) FingerFollowNote(hold, body, pose, side, rootAt, rootTurn, rootScale);
             }
+            armRec?.Written(hands, side, w, cancelling, natural != null, grip, fingering, touch);
             if(strokeChain >= 0 && !hold.Releasing && !hold.Away && w > .01f && hold.Actor != dpsPropHandActor &&
                Read(pose, hand, out var wristAt, out var wristTurn))
                 strokeLinks.Add(new StrokeLink(hold, actor, side, hold.Actor, strokeChain, strokeT, strokePoint, strokeDir,
