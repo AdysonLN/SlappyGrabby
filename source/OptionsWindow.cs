@@ -20,6 +20,7 @@ public sealed class HandStroke {
     public float PatStrength = 0.5f;  // ...how hard (0.1 - 1)
     public float PatTurn, PatTilt, PatRoll;    // ...the hand turned round them (from their left / right), tilted, rolled (degrees)
     public float PatLeft, PatUp, PatForward;   // ...the hand moved: toward their left / up / out in front (metres)
+    public float ElbowStroke, ElbowFinger, ElbowPat;   // the elbow swung round the arm's line - stroking, fingering, tapping (degrees; HandDpsEdit.cs)
 }
 
 /// <summary>What a piece of clothing turns into when it's taken off (nothing, unless picked) - and its dyes.</summary>
