@@ -41,15 +41,17 @@ public sealed partial class Plugin {
         }
         var draw = ImGui.GetWindowDrawList();
         var over = ImGui.IsItemHovered();
-        // (as the plugin's own on / off switch: green when on, a white knob - no word on it)
+        // (the theme's own: on - its check mark's colour, the knob the window's; off - a frame's, the knob the text's)
         var radius = height * 0.44f;
         var centre = top + new Vector2(0, height / 2);
         var min = centre - new Vector2(0,radius);
         var max = centre + new Vector2(width,radius);
         var off = style.Colors[(int)(over ? ImGuiCol.FrameBgHovered : ImGuiCol.FrameBg)];
-        var on = over ? new Vector4(0.26f, 0.78f, 0.37f, 1f) : new Vector4(0.2f, 0.7f, 0.3f, 1f);
+        var on = style.Colors[(int)ImGuiCol.CheckMark];
         var track = Vector4.Lerp(off, on, progress);
         draw.AddRectFilled(min,max,ImGui.GetColorU32(track),radius);
-        draw.AddCircleFilled(centre + new Vector2(radius + progress * (width - 2*radius),0),MathF.Max(radius - 2f * ImGui.GetIO().FontGlobalScale, radius * 0.78f),0xFFFFFFFFu,20);
+        draw.AddRect(min,max,ImGui.GetColorU32(over ? ImGuiCol.Text : ImGuiCol.Border),radius);
+        var knob = Vector4.Lerp(style.Colors[(int)ImGuiCol.Text],style.Colors[(int)ImGuiCol.WindowBg] with { W = 1 },progress);
+        draw.AddCircleFilled(centre + new Vector2(radius + progress * (width - 2*radius),0),MathF.Max(radius - 2f * ImGui.GetIO().FontGlobalScale, radius * 0.78f),ImGui.GetColorU32(knob),20);
     }
 }
