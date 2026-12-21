@@ -1313,10 +1313,11 @@ public sealed partial class Plugin {
         if(roll > MathF.PI) roll -= 2 * MathF.PI;
         if(roll < -MathF.PI) roll += 2 * MathF.PI;
         // round the back (near a half turn either way): the way it went last frame, not flipping sides each frame
-        if(hold.HasRoll) {
-            if(roll - hold.Roll > MathF.PI) roll -= 2 * MathF.PI;
-            else if(hold.Roll - roll > MathF.PI) roll += 2 * MathF.PI;
-        }
+        // (...only there: kept on last frame's side from anywhere, a forearm once taken round the back stayed wrung the
+        // long way - the wrist turned right round on itself - till the hand came all the way back past where it began)
+        const float roundBack = 150f * MathF.PI / 180;
+        if(hold.HasRoll && MathF.Abs(roll) > roundBack && MathF.Abs(hold.Roll) > roundBack && MathF.Sign(roll) != MathF.Sign(hold.Roll))
+            roll += MathF.Sign(hold.Roll) * 2 * MathF.PI;
         // holding hands: only as far as a forearm turns comfortably (the palm a bit off rather than the forearm wrung)
         var maxRoll = ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand ? MaxHoldingRoll : MaxForearmRoll;
         roll = Math.Clamp(roll, -maxRoll, maxRoll);
