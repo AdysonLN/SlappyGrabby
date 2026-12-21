@@ -56,13 +56,10 @@ public sealed partial class Plugin {
     // the real one out of sight, but still drawn (so the game and Mare treat them as ever - Mare keeps putting their
     // changes on them): shrunk to nothing and drawn right at the copy's head - targeting them, you look at the copy's
     // face, and the target arrow sits over the copy (their name plate is blanked: HideHiddenNamePlates)
-    private const int Invisible = (1 << 1) | (1 << 11);
     private const float Tiny = 0.001f;
 
     private unsafe void HideReal(NpcClone c, Vector3? copyNow = null) {
         var obj = (GameObjectStruct*)c.Original;
-        var flags = (int*)&obj->RenderFlags;
-        if((*flags & Invisible) != 0) *flags &= ~Invisible;   // (an older version's way of hiding them - undone)
         if(!c.Shrunk) { c.RealScale = obj->Scale > 0.01f ? obj->Scale : 1f; c.Shrunk = true; }
         obj->Scale = Tiny;
         if(obj->DrawObject != null) obj->DrawObject->Object.Scale = new Vector3(Tiny);
@@ -141,8 +138,6 @@ public sealed partial class Plugin {
     private unsafe void ShowReal(NpcClone c) {
         SilenceReal(c, false);
         var obj = (GameObjectStruct*)c.Original;
-        var flags = (int*)&obj->RenderFlags;
-        *flags &= ~Invisible;
         obj->SetDrawOffset(0, 0, 0);
         if(c.Shrunk) {
             obj->Scale = c.RealScale;
