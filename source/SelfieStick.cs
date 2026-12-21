@@ -15,6 +15,8 @@ public sealed partial class Plugin {
     private const float SelfieStickLeast = .2f, SelfieStickMost = 1.2f;
 
     private Vector3 myStickVec = new(0, .25f, .45f);   // (from the grip to the stick's far end, the body's frame - as last held)
+    private const float StickSwingUsual = .5f;
+    private float myStickSwing = StickSwingUsual;      // (the elbow swung out from hanging, radians - as last held)
     private bool selfieStickDirty;                     // (its length changed by the wheel: saved as the phone's put away)
     // (each stick as held this frame: its far end, and the phone on it - the world's)
     private readonly Dictionary<nint, (Vector3 End, Vector3 PhoneAt, Quaternion PhoneTurn)> stickEnds = new();
