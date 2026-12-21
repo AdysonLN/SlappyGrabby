@@ -1521,6 +1521,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             FaceRecordFrame();
             LegTrace("start");
             HeadTrace("start");
+            using(Time("hair start")) HairStart();   // (first: the hair as the game left it)
             LayTestClone();
             LayActors();
             HeadTrace("lay");
@@ -1569,6 +1570,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             ExpressionCaptureNow();   // (dev: your face as posed, taken before ours goes on it)
             FaceCaptureFrame();       // (dev: /slappy face capture - the game's expressions, one after another, named)
             using(Time("faces")) ApplyFaceMoods();
+            using(Time("hair")) HairEnd();           // (the heads as posed: their hair hung from them)
             HeadTrace("faces");
             using(Time("mouth")) { ApplyMouths(); ApplyHoles(); ApplyClits(); }
             HeadTrace("mouth");
