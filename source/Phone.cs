@@ -1359,10 +1359,8 @@ public sealed partial class Plugin {
         // the face's, hair's, hat's own skeletons (hung on the head): turned with it - else only what's on the body's
         // skeleton (the ears) turned, and the head stayed put
         MoveHungSkeletons(actor, pose, starts);
-        // the eyes (on the face's skeleton) on the phone too - what the head didn't turn the rest of the way. Only your
-        // own, on your screen (you're the one looking through the phone's camera at them): a pair's head turns to
-        // their phone, and that's enough
-        if(p.Look && p.Eyes && SelfActor() is { } eyesSelf && eyesSelf.Address == actor) {
+        // the eyes (on the face's skeleton) on the phone too - what the head didn't turn the rest of the way
+        if(p.Look && p.Eyes) {
             var aimed = lookAt;
             // (the game aims the eyes before we turn the head - then the head's turn carries them on past the phone. So
             // it's given the phone as it'd be with our head turn undone: once the head's turned, the eyes land on it)
@@ -1372,8 +1370,8 @@ public sealed partial class Plugin {
                 aimed = ToVector(wasHead.Translation) + Vector3.Transform(aimed - headNowAt, Quaternion.Inverse(headTurned));
             }
             var eyeAt = rootAt + Vector3.Transform(aimed * rootScale, rootTurn);
-            if(lookAtHook != null) lock(eyeTargetsLock) eyeTargetsNext[actor] = eyeAt;
-            if((liveSelfie || lookAtHook == null) && Read(pose, headIndex, out _, out var skull))
+            if(isSelf && lookAtHook != null) lock(eyeTargetsLock) eyeTargetsNext[actor] = eyeAt;
+            if((!isSelf || liveSelfie || lookAtHook == null) && Read(pose, headIndex, out _, out var skull))
                 LookEyesAt(actor, lookAt, weight, p, skull, RestTurn(pose, headIndex));
         }
         // (Customize+ & co's turns on the arm undone: it's drawn where it's posed - the phone with it)
