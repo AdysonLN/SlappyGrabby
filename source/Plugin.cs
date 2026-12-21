@@ -44,6 +44,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool AutoDenyHands, AutoDenyLeash, AutoDenyCarry, AutoDenyKiss, AutoDenyUndress, AutoDenyDps;
     public enum ConsentDisplay { DalamudToast, CenteredWindow }
     public ConsentDisplay ConsentNotifications = ConsentDisplay.DalamudToast;
+    public int ConsentSound = 5;              // (the game's chat sound <se.N> as a request comes in - 0: none)
     public float MaxDistance = 8f;            // camera to body, metres (times the character's size)
     public float Strength = 1f;                 // slap and grab size
     public float PullLimit = 1f;                // how far a grab may drag (times each part's limit)

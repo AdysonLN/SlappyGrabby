@@ -6,6 +6,7 @@ using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.ImGuiNotification.EventArgs;
 using Dalamud.IoC;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.UI;
 
 namespace GrabbySlappy;
 
@@ -51,10 +52,12 @@ public sealed partial class Plugin {
     }
 
     private readonly Dictionary<string, ConsentToast> consentToasts = new();
+    private readonly Dictionary<string, (string Asked, double At)> consentHeard = new();
 
     // Apply a button press only when the original request is still eligible on the next update.
     private ConsentChoice ConsentPrompt(string id, RemotePlayer remote, string name, string message) {
         var fight = id == "fight";
+        ConsentSoundFor(id, remote, name, message);
         if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast) {
             if(!consentToasts.TryGetValue(id, out var toast) || !toast.Matches(remote, name, message)) {
                 toast?.Close();
@@ -79,6 +82,22 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             return ConsentButtons(fight, false);
         } finally { ImGui.End(); }
+    }
+
+    /// <summary>A request that's new - not the one shown a moment ago: its sound, once.</summary>
+    private void ConsentSoundFor(string id, RemotePlayer remote, string name, string message) {
+        var now = clock.Elapsed.TotalSeconds;
+        var asked = $"{remote.Uid}|{name}|{message}";
+        var fresh = !consentHeard.TryGetValue(id, out var was) || was.Asked != asked || now - was.At > 1.0;
+        consentHeard[id] = (asked, now);
+        if(fresh) PlayConsentSound(config.ConsentSound);
+    }
+
+    /// <summary>One of the game's chat sounds, <se.1> to <se.16> - 0: none.</summary>
+    private static void PlayConsentSound(int sound) {
+        if(sound is < 1 or > 16) return;
+        try { UIGlobals.PlayChatSoundEffect((uint)sound); }
+        catch(Exception ex) { Log.Warning($"[consent] sound {sound}: {ex.Message}"); }
     }
 
     private void CloseConsentToasts(bool all = false) {

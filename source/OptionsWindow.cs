@@ -259,6 +259,8 @@ public sealed partial class Plugin {
         // ---------------------------------------------------------------- consent
 
         private static readonly string[] ConsentModes = { "Dalamud Toast", "Centered Window" };
+        private static readonly string[] ConsentSounds = { "None", "Sound 1", "Sound 2", "Sound 3", "Sound 4", "Sound 5", "Sound 6", "Sound 7", "Sound 8",
+                                                           "Sound 9", "Sound 10", "Sound 11", "Sound 12", "Sound 13", "Sound 14", "Sound 15", "Sound 16" };
 
         internal static bool Consent(Settings config) {
             var mode = (int)config.ConsentNotifications;
@@ -268,6 +270,11 @@ public sealed partial class Plugin {
             if(changed) config.ConsentNotifications = (Settings.ConsentDisplay)mode;
             if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast)
                 ImGui.TextDisabled("Closing a toast declines the request.");
+            ImGui.TextUnformatted("Request sound");
+            ImGui.SetNextItemWidth(18 * ImGui.GetFontSize());
+            var sound = Math.Clamp(config.ConsentSound, 0, ConsentSounds.Length - 1);
+            if(ImGui.Combo("##requestSound", ref sound, ConsentSounds, ConsentSounds.Length)) { config.ConsentSound = sound; changed = true; PlayConsentSound(sound); }
+            if(ImGui.IsItemHovered()) PluginTip.Text("Plays as a request comes in.\nThe game's chat sounds, <se.1> to <se.16>. Picking one plays it.");
             ImGui.Separator();
             ImGui.TextUnformatted("Allow without asking");
             ImGui.TextDisabled("Defaults for players without overrides.");
