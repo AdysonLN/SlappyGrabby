@@ -1168,16 +1168,18 @@ public sealed partial class Plugin {
             if(noHair && v.Area == TouchArea.Hair) return;   // (a kiss: the hair isn't there - the skin behind it is what's picked; or their hair's off)
             if(lala && (LalaOff(v.Kind) || v.Area == TouchArea.Hips)) return;   // (a Lalafell's - or yours one: not these)
             var sum = Vector3.Zero;
+            var facing = Vector3.Zero;   // (the skin's facing there as posed: the far side of the body told from the near one by it)
             var total = 0f;
             for(var k = 0; k < v.Bones.Length; k++) {
                 var b = v.Bones[k];
                 if(b < 0 || b >= state.Known.Length || !PickBone(who, body, cloud, state, b)) continue;
                 var local = Vector3.Transform(v.Rest - state.RestAt[b], state.RestUndo[b]);
                 sum += (state.At[b] + Vector3.Transform(local * state.Grow[b], state.Turn[b])) * v.Weights[k];
+                facing += Vector3.Transform(Vector3.Transform(v.RestNormal, state.RestUndo[b]), state.Turn[b]) * v.Weights[k];
                 total += v.Weights[k];
             }
             if(total <= 0.01f) return;
-            output.Add((sum / total, Vector3.Zero, v.Kind));
+            output.Add((sum / total, facing, v.Kind));
             which.Add(v);
         }
         for(var p = 0; p < state.Near.Length; p++) if(state.Near[p]) foreach(var n in cloud.PatchPoints[p]) One(n);
@@ -1330,11 +1332,15 @@ public sealed partial class Plugin {
             // it is, so the same hand can be put again where it already lies, and never takes itself. To the other hand's
             // button, and with none pressed, it's there: your other hand can take it. It was gone to both)
             var ownBody = who == pickSelf;
+            // (/slappy hand demo: an upright wall through the hips, turned to the camera - only the skin on the camera's side)
+            var wallOn = false;
+            Vector3 wallAt = default, wallWay = default;
+            if(handDemoPick >= 2) wallOn = HandDemoWall(who, at, turn, scale, camera, out wallAt, out wallWay, out _, out _);
             var pickHand = PickHandNow;
             var busyLeft = ownBody && pickHand == 0 && hands[0] is { Releasing: false };
             var busyRight = ownBody && pickHand == 1 && hands[1] is { Releasing: false };
             for(var i = 0; i < pickScratch.Count; i++) {
-                var (model, _, partKind) = pickScratch[i];
+                var (model, facingModel, partKind) = pickScratch[i];
                 if((busyLeft || busyRight) && pickWhich[i] is { } own && ArmOrHandSide(own.PartBone) is var limb and >= 0 && (limb == 0 ? busyLeft : busyRight)) continue;
                 // (put on the screen once: near the mouse or not at all)
                 var world = at + Vector3.Transform(model * scale, turn);
@@ -1344,6 +1350,12 @@ public sealed partial class Plugin {
                 var depth = Vector3.Distance(camera, world);
                 // (every point near the mouse covers what's behind it - pickable or not)
                 Cover(screen, depth);
+                // (skin facing away from the camera - the body's far side: never under the mouse. Up close the near side's
+                // points are far apart on the screen: none right by the cursor to cover a far one that is, and a hand
+                // slid over the tummy jumped to the back. Not the thin parts - hair, ears, a tail are seen from both sides)
+                if(wallOn && Vector3.Dot(world - wallAt, wallWay) < -0.02f * MathF.Max(scale.Y, 0.3f)) continue;
+                if(handDemoPick is 0 or 3 && facingModel != Vector3.Zero && partKind is not (ZoneKind.Hair or ZoneKind.Ears or ZoneKind.Tail) && pickWhich[i].Area != TouchArea.Hair &&
+                   Vector3.Dot(SafeNormal(Vector3.Transform(facingModel, turn), Vector3.Zero), SafeNormal(camera - world, Vector3.Zero)) < -0.15f) continue;
                 // (a kiss: anywhere on the skin - the face, the belly, all of it; a hand: only the parts and the touch zones)
                 if(!pickNoHair) {
                     var touch = config.UseHands && ZoneDef.Touchable(partKind);

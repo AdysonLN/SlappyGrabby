@@ -275,6 +275,23 @@ public sealed partial class Plugin {
         return true;
     }
 
+    /// <summary>The skin point nearest another (at rest) that can be read right now and a hand can rest on - within 15 cm.</summary>
+    private unsafe bool NearestReadable(Body body, hkaPose* pose, SkinCloud cloud, SkinVertex of, out Vector3 at, out float restOff) {
+        at = default;
+        restOff = 0.15f * 0.15f;
+        var found = false;
+        foreach(var v in cloud.Vertices) {
+            if(v == of || !ZoneDef.Touchable(v.Kind)) continue;
+            var d = Vector3.DistanceSquared(v.Rest, of.Rest);
+            if(d >= restOff || !SkinPointNow(body, pose, cloud, v, out var there, out var facing) || facing == Vector3.Zero) continue;
+            restOff = d;
+            at = there;
+            found = true;
+        }
+        restOff = MathF.Sqrt(restOff);
+        return found;
+    }
+
     // ---------------------------------------------------------------- the penis's cross-section at the hand
 
     /// <summary>The shaft where the hand is, from the skin points that far along it (as drawn now, its character's
@@ -511,8 +528,40 @@ public sealed partial class Plugin {
             boneAt[name] = found;
             return found;
         }
+        // (a hand resting on plain skin: which way is out by the bone inside it - away from the line of the bone the skin
+        // follows most (it to the bone it hangs on: the spine, an arm, a thigh). The middle of the skin round a point says
+        // it wrong in a hollow - the small of the back, by the collarbone, the neck: there the palm landed facing away)
+        var lineOf = new Dictionary<int, (Vector3 A, Vector3 B)?>();
+        (Vector3 A, Vector3 B)? BoneLine(int index) {
+            var v = cloud.Vertices[index];
+            var most = -1;
+            for(var k = 0; k < v.Bones.Length; k++) if(most < 0 || v.Weights[k] > v.Weights[most]) most = k;
+            if(most < 0 || v.Bones[most] < 0 || v.Bones[most] >= cloud.BoneNames.Count) return null;
+            var id = v.Bones[most];
+            if(lineOf.TryGetValue(id, out var known)) return known;
+            (Vector3, Vector3)? line = null;
+            var bone = BoneIndex(body, pose, cloud.BoneNames[id]);
+            if(bone >= 0 && Read(pose, bone, out var a, out _)) {
+                int parent = bone < pose->Skeleton->ParentIndices.Length ? pose->Skeleton->ParentIndices[bone] : -1;
+                line = parent >= 0 && Read(pose, parent, out var b, out _) ? (a, b) : (a, a);
+            }
+            lineOf[id] = line;
+            return line;
+        }
         float SignOf(int index) {
             var (_, at, normal) = points[landingByVertex[index]];
+            if(touch) {
+                if(BoneLine(index) is { } line && normal.LengthSquared() > 1e-8f) {
+                    var along = line.B - line.A;
+                    var t = along.LengthSquared() > 1e-8f ? Math.Clamp(Vector3.Dot(at - line.A, along) / along.LengthSquared(), 0f, 1f) : 0f;
+                    var away = at - (line.A + along * t);
+                    if(away.LengthSquared() > 1e-6f) {
+                        var lean = Vector3.Dot(Vector3.Normalize(normal), Vector3.Normalize(away));
+                        if(MathF.Abs(lean) > 0.2f) return lean < 0 ? -1 : 1;
+                    }
+                }
+                return 1;   // (not clear by the bone: the skin's own facing, as the model has it)
+            }
             if(BoneOf(index) is { } inside) {
                 var away = at - inside;
                 if(away.LengthSquared() > 1e-8f && normal.LengthSquared() > 1e-8f) {
@@ -527,6 +576,7 @@ public sealed partial class Plugin {
         part.Dispose();
         part = Time("landing: facings");
         hold.Anchor = anchor;
+        hold.AnchorFacing = Vector3.Zero;   // (a new landing: its own facing)
         hold.AnchorSign = Array.ConvertAll(anchor, SignOf);
         hold.Near = near.ToArray();
         hold.NearSign = Array.ConvertAll(hold.Near, SignOf);
@@ -553,7 +603,10 @@ public sealed partial class Plugin {
         }
         if(n == 0) return false;
         spot /= n;
-        facing = facing.LengthSquared() > 1e-10f ? Vector3.Normalize(facing) : Vector3.UnitZ;
+        // (the points' facings cancelling - nearly none left between them: the last clear one kept, not the model's +Z -
+        // on a back that's into the body, and the palm turned over for that frame)
+        if(facing.Length() / n > 0.35f) hold.AnchorFacing = facing = Vector3.Normalize(facing);
+        else facing = hold.AnchorFacing != Vector3.Zero ? hold.AnchorFacing : facing.LengthSquared() > 1e-10f ? Vector3.Normalize(facing) : Vector3.UnitZ;
         contactAt.Clear();
         contactNormal.Clear();
         for(var k = 0; k < hold.Near.Length; k++) {
@@ -562,7 +615,7 @@ public sealed partial class Plugin {
             contactNormal.Add(SafeNormal(turnToMine(normal * (hold.NearSign?[k] ?? 1)), Vector3.UnitZ));
         }
         contactVersion++;   // (the grid for finding the nearest of them is made again when next asked)
-        return contactAt.Count >= 8;
+        return true;   // (the spot's found - few points round it for the fingers or not: that sent the hand off the skin)
     }
 
     // ---------------------------------------------------------------- your palm's skin
