@@ -218,25 +218,10 @@ public sealed partial class Plugin {
         if(actors.Count >= ActorsMost) { actorSaid = $"{ActorsMost} actors at most."; return null; }
         var com = ClientObjectManager.Instance();
         if(com == null) { actorSaid = "The game has no room for one right now."; return null; }
-        // (not the first slots: objects 200 and 201 are GPose's own - Penumbra, Glamourer and Customize+ take whatever's
-        // there for you (201) or your GPose actor, so a look put on it lands on you or doesn't take. Those slots held
-        // while another's made, then let go.)
-        var held = new List<ushort>();
-        uint index = 0xFFFFFFFF;
-        GameObjectStruct* clone = null;
-        for(var tries = 0; tries < 4; tries++) {
-            index = com->CreateBattleCharacter();
-            if(index == 0xFFFFFFFF) break;
-            cloneIndices.Add((ushort)index);   // (taken away with every other copy of ours, whatever happens)
-            clone = (GameObjectStruct*)com->GetObjectByIndex((ushort)index);
-            if(clone == null || clone->ObjectIndex > 201) break;
-            if(LoggingOn) Log.Warning($"[actor] slot {index} is object {clone->ObjectIndex} - GPose's: another");
-            held.Add((ushort)index);
-            clone = null;
-            index = 0xFFFFFFFF;
-        }
-        foreach(var spare in held) DeleteCloneIndex(spare);
+        var index = MakeCharacter(com);
         if(index == 0xFFFFFFFF) { actorSaid = "No free slot for an actor."; return null; }
+        cloneIndices.Add((ushort)index);   // (taken away with every other copy of ours, whatever happens)
+        var clone = (GameObjectStruct*)com->GetObjectByIndex((ushort)index);
         if(clone == null) { DeleteCloneIndex((ushort)index); actorSaid = "The game made no character."; return null; }
         var source = (CharacterStruct*)self.Address;
         var made = (CharacterStruct*)clone;

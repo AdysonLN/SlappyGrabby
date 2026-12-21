@@ -61,9 +61,11 @@ public sealed partial class Plugin {
             gposeTakeFor -= Math.Clamp(ImGui.GetIO().DeltaTime, 0, 0.1f);
             if(GposeTakeHands() || gposeTakeFor <= 0) gposeTakeFor = 0;
         }
-        // (your GPose target, if it's someone - else your own GPose copy)
+        // (your GPose target, if it's someone - else your own GPose copy. Never a stand-in of ours, picked in another plugin's
+        // list: as "you" it got liquids of its own and yours were let go of, over and over - the next one made in its slot
+        // was the target again)
         nint want = 0;
-        if(Targets.GPoseTarget is ICharacter target && target.ObjectIndex >= 200) want = target.Address;
+        if(Targets.GPoseTarget is ICharacter target && target.ObjectIndex >= 200 && !IsStandIn(target.Address) && !ObjectGoing(target.Address)) want = target.Address;
         if(want == gposePuppet) return;
         var was = SelfActor()?.Address ?? 0;
         if(was != 0 && (hands[0] != null || hands[1] != null)) gposeHands[was] = new[] { hands[0], hands[1] };

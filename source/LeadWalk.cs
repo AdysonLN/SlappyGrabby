@@ -1236,7 +1236,7 @@ public sealed partial class Plugin {
         if(!cloneTried.Add(original)) return;
         var com = ClientObjectManager.Instance();
         if(com == null) { CloneSay("no client object manager"); return; }
-        var index = com->CreateBattleCharacter();
+        var index = MakeCharacter(com);
         if(index == 0xFFFFFFFF) { CloneSay("no free slot for a copy"); return; }
         cloneIndices.Add((ushort)index);
         var clone = com->GetObjectByIndex((ushort)index);
@@ -1262,6 +1262,19 @@ public sealed partial class Plugin {
         CloneSay($"copy #{index} made (object {copy->ObjectIndex}, model {source->ModelContainer.ModelCharaId}, race {source->DrawData.CustomizeData.Race}{(pair ? $", a pair - lifted {made.Lift:0.00}" : "")})");
     }
 
+    // (GPose's own slots: it makes its characters in the first free ones - a hidden one (object 200), you (201), your mount,
+    // the others there. Never one of ours in them: one let go of as GPose opened left 200 free after the hidden one was made,
+    // and you ended up there - Brio doesn't list 200. And Penumbra, Glamourer and Customize+ take whatever's in 201 for you)
+    private const int GposeSlots = 10;
+    private const int MadeSlots = 240;   // (the ones the game makes characters in)
+
+    /// <summary>A new character of ours, in the first free slot past GPose's: its slot (0xFFFFFFFF: none free).</summary>
+    private static unsafe uint MakeCharacter(ClientObjectManager* com) {
+        for(var slot = GposeSlots; slot < MadeSlots; slot++)
+            if(com->BattleCharas[slot].ObjectKind == ObjectKind.None) return com->CreateBattleCharacter((uint)slot);
+        return 0xFFFFFFFF;
+    }
+
     // (objects of ours taken away: not at once from the UI - queued, and taken away in the bone update once every plugin's
     // done with this frame - see OnRender)
     private readonly System.Collections.Concurrent.ConcurrentQueue<(ushort Index, nint Address, double At)> objectsToDelete = new();
@@ -1278,6 +1291,12 @@ public sealed partial class Plugin {
         if(obj != null) obj->DisableDraw();
         if(objectsGoing || renderHook == null || !renderHook.IsEnabled) { DeleteObjectNow(index); return; }
         objectsToDelete.Enqueue((index, (nint)obj, clock.Elapsed.TotalSeconds));
+    }
+
+    /// <summary>One of ours let go of - hidden, and there a moment still.</summary>
+    private bool ObjectGoing(nint obj) {
+        foreach(var going in objectsToDelete) if(going.Address == obj) return true;
+        return false;
     }
 
     private unsafe void DeleteQueuedObjects() {
@@ -1414,7 +1433,7 @@ public sealed partial class Plugin {
     private unsafe void MakeArriving(Travel trip) {
         var com = ClientObjectManager.Instance();
         if(com == null) return;
-        var index = com->CreateBattleCharacter();
+        var index = MakeCharacter(com);
         if(index == 0xFFFFFFFF) { CloneSay("no free slot for the copy after the teleport"); return; }
         cloneIndices.Add((ushort)index);
         var clone = com->GetObjectByIndex((ushort)index);
