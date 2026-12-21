@@ -27,6 +27,12 @@ public sealed partial class Plugin {
     private static readonly Vector4 PanelAccent = new(0.85f, 0.85f, 0.85f, 1f);
     private static Vector4 PanelSelection => Vector4.Lerp(SettingsWindow.ActionBackground,PanelAccent,0.42f);
 
+    /// <summary>(After a panel button) a faint outline on one that's neither lit nor under the mouse - it had none.</summary>
+    private static void PanelOutline(bool lit) {
+        if(lit || ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) return;
+        ImGui.GetWindowDrawList().AddRect(ImGui.GetItemRectMin(), ImGui.GetItemRectMax(), ImGui.GetColorU32(new Vector4(1, 1, 1, .2f)), 5 * UiScale);
+    }
+
     private static bool PanelChoice(string label, float width, bool selected, FontAwesomeIcon? icon = null) =>
         SettingsWindow.ActionButton(label,icon,label,new Vector2(width,ImGui.GetFrameHeight()*1.14f),
             selected,PanelAccent,PanelSelection);

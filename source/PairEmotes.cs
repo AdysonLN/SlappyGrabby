@@ -237,6 +237,7 @@ public sealed partial class Plugin
             var duoAccent = devOnly ? new Vector4(1, .4f, .4f, 1) : PanelAccent;
             var duoPressed = SettingsWindow.ActionButton("##duo" + i, Dalamud.Interface.FontAwesomeIcon.UserFriends, DuoNames[i], size, false, duoAccent,
                 Vector4.Lerp(SettingsWindow.ActionBackground, duoAccent, 0.42f));
+            PanelOutline(false);
             if (duoPressed)
             {
                 duoNote = "";

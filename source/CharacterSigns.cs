@@ -621,8 +621,11 @@ public sealed partial class Plugin {
             var gap = ImGui.GetStyle().ItemSpacing.X;
             var wide = size.X * 2 + gap;
             var paired = PairedSign(kind);
-            bool Toggle(string id, Dalamud.Interface.FontAwesomeIcon? icon, string text, Vector2 area, bool on) =>
-                SettingsWindow.ActionButton(id, icon, text, area, on, PanelAccent, PanelSelection);
+            bool Toggle(string id, Dalamud.Interface.FontAwesomeIcon? icon, string text, Vector2 area, bool on) {
+                var pressed = SettingsWindow.ActionButton(id, icon, text, area, on, PanelAccent, PanelSelection);
+                PanelOutline(on);
+                return pressed;
+            }
             // (two big ones: each hand on / off - both lit: both hands; never neither. A two-handed sign: both, as it is)
             var big = new Vector2(size.X, ImGui.GetFrameHeight() * 1.6f);
             bool leftOn = paired || (sides & 1) != 0, rightOn = paired || (sides & 2) != 0;
@@ -654,6 +657,7 @@ public sealed partial class Plugin {
                 var accent = devOnly ? new Vector4(1, .4f, .4f, 1) : PanelAccent;
                 if(SettingsWindow.ActionButton("##gesture" + i, SignIcon(sign), GestureNames[i], size, picked, accent,
                     devOnly ? Vector4.Lerp(SettingsWindow.ActionBackground, accent, 0.42f) : PanelSelection)) kind = picked ? Gesture.None : sign;
+                PanelOutline(picked);
                 return true;
             }
             void Classic() {
@@ -724,12 +728,16 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 ImGui.TextColored(SettingsWindow.Muted, plugin.HasSignEdit(kind) ? "edited" : "as it comes");
             }
-            if(ImGui.Button("Reset position", size)) {
+            var resetPosition = SettingsWindow.ActionButton("##signresetposition", Dalamud.Interface.FontAwesomeIcon.Undo, "Reset position", size, false, PanelAccent, PanelSelection);
+            PanelOutline(false);
+            if(resetPosition) {
                 height = width = reach = tilt = 0;
                 plugin.ResetSignEdit(kind);
             }
             ImGui.SameLine();
-            if(ImGui.Button("Lower hands", size)) {
+            var lowerHands = SettingsWindow.ActionButton("##signlower", Dalamud.Interface.FontAwesomeIcon.HandPointDown, "Lower hands", size, false, PanelAccent, PanelSelection);
+            PanelOutline(false);
+            if(lowerHands) {
                 plugin.duoState=null;
                 if(PairedSign(kind) || SuggestiveSign(kind)) height = width = reach = tilt = 0;
                 kind = Gesture.None;
@@ -742,6 +750,7 @@ public sealed partial class Plugin {
                 new Vector2(size.X * 2 + ImGui.GetStyle().ItemSpacing.X, ImGui.GetFrameHeight() * 1.6f), plugin.signEditOn && kind != Gesture.None,
                 editAccent, PanelSelection))
                 plugin.signEditOn = !plugin.signEditOn;
+            PanelOutline(plugin.signEditOn && kind != Gesture.None);
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 PluginTip.Text("A handle on your sign hand: left drag moves it, hold right and drag to turn it (Shift: roll), the wheel brings it nearer or further. Kept for each sign and hand.");
             ImGui.EndDisabled();
