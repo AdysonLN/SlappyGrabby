@@ -1051,7 +1051,7 @@ public sealed partial class Plugin {
             var otherAnchor = -1;
             Vector3 otherAnchorAt = default;
             var otherAnchorTurn = Quaternion.Identity;
-            if(otherHeld && isSelf && hands[1 - phoneSide] is { Releasing: false } otherHold && otherHold.Actor == actor) {
+            if(otherHeld && (isSelf ? hands : RemoteFor(actor)?.Hands)?[1 - phoneSide] is { Releasing: false } otherHold && otherHold.Actor == actor) {
                 if(Read(pose, headIndex, out var anchorHead, out var anchorHeadTurn) && Vector3.Distance(otherWristWas, anchorHead + Vector3.UnitY * .06f) < .26f) {
                     otherAnchor = headIndex; otherAnchorAt = anchorHead; otherAnchorTurn = anchorHeadTurn;
                 } else if(chestIndex >= 0 && Read(pose, chestIndex, out var anchorChest, out var anchorChestTurn) && Vector3.Distance(otherWristWas, anchorChest) < .3f) {
