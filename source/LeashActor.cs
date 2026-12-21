@@ -387,6 +387,8 @@ public sealed partial class Plugin {
             if(a.Stage == 0) {
                 // the leash's own files, for this object only - then it's drawn
                 if(!leashModAll && !config.LeashVanillaTest) {   // (the dev's crash test: left as the plain minion)
+                    // (none given its files while another is still loading its own - see where it's drawn)
+                    if((now - leashLastFirstDraw).TotalSeconds < 0.25) continue;
                     var collection = leashSkinCollections.TryGetValue(a.Skin, out var skinned) ? skinned : leashCollection;
                     var result = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, obj->ObjectIndex, true);
                     Log.Warning($"[leash] object {obj->ObjectIndex}: Penumbra collection assigned ({result})");
@@ -404,6 +406,13 @@ public sealed partial class Plugin {
                 // strands' as long ropes)
                 if((now - leashLastFirstDraw).TotalSeconds < 0.25) continue;
                 leashLastFirstDraw = now;
+                // (its own files asked for again right before it's drawn: to Penumbra they're all the same nameless copy
+                // of you, so whichever was given its files last, all of them were drawn with those - of several made in
+                // one go, every one came out in the last one's colour)
+                if(!leashModAll && !config.LeashVanillaTest) {
+                    var own = leashSkinCollections.TryGetValue(a.Skin, out var ownSkin) ? ownSkin : leashCollection;
+                    try { PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", own, obj->ObjectIndex, true); } catch(Exception) { }
+                }
                 // (the look's set again just before it's drawn - the game puts back the copied one's in between: it was
                 // drawn as the NPC it was copied from)
                 SetLeashLook((CharacterStruct*)a.Address);
