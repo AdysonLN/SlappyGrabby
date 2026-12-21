@@ -228,10 +228,16 @@ public sealed partial class Plugin
         ImGui.TextDisabled(occupied ? "Free your hands first." : problem ?? "Face each other within arm's reach.");
         PlayChoice();
         ImGui.BeginDisabled((partner == null && actor == null) || problem != null || duoState != null || !config.Enabled || occupied || DuoOffer() != null);
+        var duoColumn = 0;
         for (int i = 0; i < DuoNames.Length; i++)
         {
-            if (i % 2 == 1) ImGui.SameLine();
-            if (ImGui.Button(DuoNames[i] + "##duo", size))
+            var devOnly = DevOnlyDuo((DuoKind)i);
+            if (devOnly && !IsDev()) continue;
+            if (duoColumn++ % 2 == 1) ImGui.SameLine();
+            var duoAccent = devOnly ? new Vector4(1, .4f, .4f, 1) : PanelAccent;
+            var duoPressed = SettingsWindow.ActionButton("##duo" + i, Dalamud.Interface.FontAwesomeIcon.UserFriends, DuoNames[i], size, false, duoAccent,
+                Vector4.Lerp(SettingsWindow.ActionBackground, duoAccent, 0.42f));
+            if (duoPressed)
             {
                 duoNote = "";
                 if (actor != null) StartPreview(actor, (DuoKind)i);
@@ -240,7 +246,7 @@ public sealed partial class Plugin
             }
         }
         ImGui.EndDisabled();
-        ImGui.TextDisabled("Mirror copies the inviter's solo signs.");
+        if (IsDev()) ImGui.TextDisabled("Mirror copies the inviter's solo signs.");
         if (duoNote.Length > 0) ImGui.TextUnformatted(duoNote);
     }
 }

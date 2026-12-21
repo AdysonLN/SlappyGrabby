@@ -26,7 +26,7 @@ public sealed partial class Plugin {
     private bool signGizmoBusy;            // (a handle under the mouse or in hand: no grabbing through it)
     private bool signEditDirty;
 
-    private static string SignEditKey(Gesture kind, int side) => $"{(int)kind}:{side}";
+    private static string SignEditKey(Gesture kind, int side, bool phone = false) => (phone ? "phone:" : "") + $"{(int)kind}:{side}";
 
     private static SignEditData? SignEditRead(float[]? e) {
         if(e == null || (e.Length != 7 && e.Length != 10)) return null;
@@ -37,8 +37,22 @@ public sealed partial class Plugin {
     private SignEditData? SignEditOf(nint actor, SignArm arm) {
         if(arm.Choice.Duo != null) return null;
         if(SelfActor() is { } me && me.Address == actor)
-            return config.SignEdits.TryGetValue(SignEditKey(arm.Choice.Kind, arm.Side), out var e) ? SignEditRead(e) : null;
-        return RemoteFor(actor) is { } remote && remote.RaisedSign?.Kind == arm.Choice.Kind && remote.SignEdit[arm.Side] is { } t ? new SignEditData(t.Move, t.Turn, t.Elbow) : null;
+            return SignEditRead(MySignEdit(arm.Choice.Kind, arm.Side, phoneUp));
+        // (a pair's: eased toward what they last sent - it comes a few times a second while they drag a handle, and
+        // taken as it came the hand jumped from one to the next)
+        SignEditData? said = RemoteFor(actor) is { } remote && remote.RaisedSign?.Kind == arm.Choice.Kind && remote.SignEdit[arm.Side] is { } t
+            ? new SignEditData(t.Move, t.Turn, t.Elbow) : null;
+        if(arm.EditFrame == renderFrame) return arm.EditShown;
+        var first = arm.EditFrame < 0;
+        arm.EditFrame = renderFrame;
+        if(first || (said == null && arm.EditShown == null)) return arm.EditShown = said;
+        var from = arm.EditShown ?? SignEditData.None;
+        var to = said ?? SignEditData.None;
+        var k = 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9);
+        var shown = new SignEditData(Vector3.Lerp(from.Move, to.Move, k), Quaternion.Normalize(Quaternion.Slerp(from.Turn, to.Turn, k)), Vector3.Lerp(from.Elbow, to.Elbow, k));
+        // (there, and nothing said any more: none again)
+        if(said == null && shown.Move.LengthSquared() < 1e-8f && shown.Elbow.LengthSquared() < 1e-8f && MathF.Abs(shown.Turn.W) > .99999f) return arm.EditShown = null;
+        return arm.EditShown = shown;
     }
 
     private static SignEditData? SignEditClamp(SignEditData e) {
@@ -57,11 +71,11 @@ public sealed partial class Plugin {
         signEditDirty = true;
 
         void Store(int s, SignEditData d) =>
-            config.SignEdits[SignEditKey(kind, s)] = new[] { d.Move.X, d.Move.Y, d.Move.Z, d.Turn.X, d.Turn.Y, d.Turn.Z, d.Turn.W, d.Elbow.X, d.Elbow.Y, d.Elbow.Z };
+            config.SignEdits[SignEditKey(kind, s, phoneUp)] = new[] { d.Move.X, d.Move.Y, d.Move.Z, d.Turn.X, d.Turn.Y, d.Turn.Z, d.Turn.W, d.Elbow.X, d.Elbow.Y, d.Elbow.Z };
     }
 
-    private void ResetSignEdit(Gesture kind) {
-        var gone = config.SignEdits.Remove(SignEditKey(kind, 0)) | config.SignEdits.Remove(SignEditKey(kind, 1));
+    private void ResetSignEdit(Gesture kind, bool phone = false) {
+        var gone = config.SignEdits.Remove(SignEditKey(kind, 0, phone)) | config.SignEdits.Remove(SignEditKey(kind, 1, phone));
         if(gone) Save();
     }
 
@@ -73,7 +87,7 @@ public sealed partial class Plugin {
         if(sign.Kind == Gesture.None) return string.Empty;
         var sb = new StringBuilder();
         for(var side = 0; side < 2; side++) {
-            if((sign.ActiveSides & (1 << side)) == 0 || !config.SignEdits.TryGetValue(SignEditKey(sign.Kind, side), out var raw) || SignEditRead(raw) is not { } e) continue;
+            if((sign.ActiveSides & (1 << side)) == 0 || SignEditRead(MySignEdit(sign.Kind, side, phoneUp)) is not { } e) continue;
             sb.Append(sb.Length == 0 ? ",\"hsga\":[" : ",").Append('[').Append(side);
             foreach(var v in new[] { e.Move.X, e.Move.Y, e.Move.Z, e.Turn.X, e.Turn.Y, e.Turn.Z, e.Turn.W, e.Elbow.X, e.Elbow.Y, e.Elbow.Z })
                 sb.Append(',').Append(v.ToString("0.####", CultureInfo.InvariantCulture));
@@ -100,7 +114,9 @@ public sealed partial class Plugin {
     /// <summary>(Each frame, before the clicks are looked at) the handles on your raised sign hands - and the drags on them.</summary>
     private void DrawSignGizmos() {
         signGizmoBusy = false;
-        if(!signEditOn || !signsWindow.IsOpen || SelfActor() is not { } me || characterSign.Kind == Gesture.None || duoState != null) {
+        var choice = phoneUp ? PhoneSignChoice() : characterSign;
+        var editing = phoneUp ? !GameGui.GameUiHidden : signEditOn && signsWindow.IsOpen && duoState == null;
+        if(!editing || SelfActor() is not { } me || choice.Kind == Gesture.None) {
             EndSignDrag();
             return;
         }
@@ -109,7 +125,7 @@ public sealed partial class Plugin {
         var scale = UiScale;
         var anyHeld = false;
         for(var side = 0; side < 2; side++) {
-            if(!signArms.TryGetValue((me.Address, side), out var arm) || arm.Choice.Kind != characterSign.Kind || renderFrame - arm.GizmoFrame > 3) continue;
+            if((choice.ActiveSides & (1 << side)) == 0 || !signArms.TryGetValue((me.Address, side), out var arm) || arm.Choice.Kind != choice.Kind || renderFrame - arm.GizmoFrame > 3) continue;
             var frame = Quaternion.Normalize(rootTurn * arm.GizmoHeading);
             var edit = SignEditOf(me.Address, arm) ?? SignEditData.None;
             var hand = rootAt + Vector3.Transform(arm.GizmoAt * rootScale, rootTurn);
@@ -118,7 +134,13 @@ public sealed partial class Plugin {
             anyHeld |= Handle(side, true, elbow, 17f * scale, 0xFFFFB040);
 
             bool Handle(int s, bool isElbow, Vector3 world, float radius, uint lit) {
-                if(!GameGui.WorldToScreen(world, out var screen)) return false;
+                if(!GameGui.WorldToScreen(world, out var screen) && !PhoneHandleProjection(world, out screen, out _, out _)) return false;
+                if(phoneUp && phoneCam == 0) {
+                    // Allow recovery of a wrist or elbow beyond a tight crop.
+                    var viewport = ImGui.GetMainViewport();
+                    var edge = new Vector2(radius + 4 * scale);
+                    screen = Vector2.Clamp(screen, viewport.Pos + edge, viewport.Pos + viewport.Size - edge);
+                }
                 var mine = signGizmoDrag == (s, isElbow);
                 ImGui.SetNextWindowPos(screen - new Vector2(radius), ImGuiCond.Always);
                 ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
@@ -169,6 +191,7 @@ public sealed partial class Plugin {
 
     /// <summary>The screen's two ways at a point in the world: how many pixels a metre along each world axis moves it.</summary>
     private bool ScreenWays(Vector3 world, out Vector3 right, out Vector3 down) {
+        if(PhoneHandleProjection(world, out _, out right, out down)) return true;
         right = down = default;
         if(!GameGui.WorldToScreen(world, out var at)) return false;
         const float step = 0.05f;
@@ -189,6 +212,24 @@ public sealed partial class Plugin {
         if(MathF.Abs(det) < 1e-9f) return false;
         move = (mouse.X * a22 - mouse.Y * a12) / det * right + (mouse.Y * a11 - mouse.X * a12) / det * down;
         return true;
+    }
+
+    // WorldToScreen rejects off-screen samples. Use the lens plane for
+    // dragging so even a circle pinned to the edge responds at close range.
+    private bool PhoneHandleProjection(Vector3 world, out Vector2 screen, out Vector3 right, out Vector3 down) {
+        screen = default;
+        right = down = default;
+        if(!phoneUp || phoneCam != 0 || !phonePivotKnown ||
+            !CameraPosition(out var eye) || !CameraOrbit(out var way, out _)) return false;
+        var view = ImGui.GetMainViewport();
+        var delta = world - eye;
+        var depth = MathF.Max(.08f, -Vector3.Dot(delta, way));
+        var (across, up) = PhoneAxes(-way, config.PhoneFlipCamera ? myPhoneUp : Vector3.UnitY);
+        var pixels = view.Size.Y / (2 * depth * MathF.Tan(.5f * phoneFovNow));
+        right = across * pixels;
+        down = -up * pixels;
+        screen = view.Pos + view.Size * .5f + new Vector2(Vector3.Dot(delta, right), Vector3.Dot(delta, down));
+        return float.IsFinite(screen.X) && float.IsFinite(screen.Y);
     }
 
     private static Vector3 InBody(SignArm arm, Vector3 worldMove, Quaternion rootTurn, Vector3 rootScale) {

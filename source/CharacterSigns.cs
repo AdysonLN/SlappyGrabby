@@ -26,6 +26,36 @@ public sealed partial class Plugin {
         "Crossed Arms", "Cat Paws", "Bunny Ears", "Keep Watching", "Finger Frame", "Shrug", "Tiny", "Money", "Dramatic Gasp", "Cheek Hook"];
     private static bool PairedSign(Gesture kind) => kind is Gesture.Heart or Gesture.Diamond or Gesture.Prayer or Gesture.InAndOut
         or Gesture.CrossedArms or Gesture.CatPaws or Gesture.BunnyEars or Gesture.Frame or Gesture.Shrug;
+    // (not ready yet: the dev's only - red in the lists)
+    private static bool DevOnlySign(Gesture kind) => kind is Gesture.BlowKiss or Gesture.ChefKiss or Gesture.FingerHeart or Gesture.CrossedArms
+        or Gesture.Money or Gesture.HighFive or Gesture.CallMe or Gesture.Thinking;
+    private static bool DevOnlyDuo(DuoKind kind) => kind is DuoKind.HighFive or DuoKind.Double or DuoKind.Secret or DuoKind.Mirror
+        or DuoKind.Clap or DuoKind.Thumb or DuoKind.Kiss or DuoKind.Forehead;
+    internal static readonly Vector4 DevOnlyRed = new(.62f, .14f, .16f, 1);
+    private static Dalamud.Interface.FontAwesomeIcon SignIcon(Gesture kind) => kind switch {
+        Gesture.Wave => Dalamud.Interface.FontAwesomeIcon.HandPaper, Gesture.Peace => Dalamud.Interface.FontAwesomeIcon.HandPeace,
+        Gesture.ThumbsUp => Dalamud.Interface.FontAwesomeIcon.ThumbsUp, Gesture.Horns => Dalamud.Interface.FontAwesomeIcon.Guitar,
+        Gesture.NumberOne => Dalamud.Interface.FontAwesomeIcon.HandPointUp, Gesture.HighFive => Dalamud.Interface.FontAwesomeIcon.Hands,
+        Gesture.Rock => Dalamud.Interface.FontAwesomeIcon.HandRock, Gesture.FistPump => Dalamud.Interface.FontAwesomeIcon.FistRaised,
+        Gesture.MiddleFinger => Dalamud.Interface.FontAwesomeIcon.HandMiddleFinger, Gesture.Heart => Dalamud.Interface.FontAwesomeIcon.Heart,
+        Gesture.Diamond => Dalamud.Interface.FontAwesomeIcon.Gem, Gesture.Prayer => Dalamud.Interface.FontAwesomeIcon.PrayingHands,
+        Gesture.InAndOut => Dalamud.Interface.FontAwesomeIcon.HandPointRight, Gesture.MouthStroke => Dalamud.Interface.FontAwesomeIcon.HandHolding,
+        Gesture.LipTease => Dalamud.Interface.FontAwesomeIcon.Kiss, Gesture.LipV => Dalamud.Interface.FontAwesomeIcon.HandScissors,
+        Gesture.Salute => Dalamud.Interface.FontAwesomeIcon.Medal, Gesture.FingerGuns => Dalamud.Interface.FontAwesomeIcon.Crosshairs,
+        Gesture.Point => Dalamud.Interface.FontAwesomeIcon.HandPointer, Gesture.Okay => Dalamud.Interface.FontAwesomeIcon.CheckCircle,
+        Gesture.CrossedFingers => Dalamud.Interface.FontAwesomeIcon.HandSpock, Gesture.ThumbsDown => Dalamud.Interface.FontAwesomeIcon.ThumbsDown,
+        Gesture.FingerHeart => Dalamud.Interface.FontAwesomeIcon.Heart, Gesture.CallMe => Dalamud.Interface.FontAwesomeIcon.Phone,
+        Gesture.Shush => Dalamud.Interface.FontAwesomeIcon.VolumeMute, Gesture.Thinking => Dalamud.Interface.FontAwesomeIcon.Lightbulb,
+        Gesture.Facepalm => Dalamud.Interface.FontAwesomeIcon.Tired, Gesture.ChefKiss => Dalamud.Interface.FontAwesomeIcon.Utensils,
+        Gesture.Beckon => Dalamud.Interface.FontAwesomeIcon.HandPointLeft, Gesture.BlowKiss => Dalamud.Interface.FontAwesomeIcon.KissWinkHeart,
+        Gesture.PinkyPromise => Dalamud.Interface.FontAwesomeIcon.Handshake, Gesture.CrossedArms => Dalamud.Interface.FontAwesomeIcon.Times,
+        Gesture.CatPaws => Dalamud.Interface.FontAwesomeIcon.Paw, Gesture.BunnyEars => Dalamud.Interface.FontAwesomeIcon.Carrot,
+        Gesture.Watching => Dalamud.Interface.FontAwesomeIcon.Eye, Gesture.Frame => Dalamud.Interface.FontAwesomeIcon.Crop,
+        Gesture.Shrug => Dalamud.Interface.FontAwesomeIcon.QuestionCircle, Gesture.Tiny => Dalamud.Interface.FontAwesomeIcon.CompressArrowsAlt,
+        Gesture.Money => Dalamud.Interface.FontAwesomeIcon.MoneyBillWave, Gesture.Gasp => Dalamud.Interface.FontAwesomeIcon.Surprise,
+        Gesture.CheekHook => Dalamud.Interface.FontAwesomeIcon.GrinTongue, _ => Dalamud.Interface.FontAwesomeIcon.HandPaper
+    };
+    private bool SignShown(Gesture kind) => !DevOnlySign(kind) || IsDev();
     private static bool SuggestiveSign(Gesture kind) => kind is >= Gesture.InAndOut and <= Gesture.LipV;
     private static bool SignAllowed(nint actor, Gesture kind) {
         if(!SuggestiveSign(kind)) return true;
@@ -460,6 +490,9 @@ public sealed partial class Plugin {
         public float Pitch, Weight, Time, Travel;
         public float FaceWeight, TongueWeight;
         public bool Posed;
+        // (a pair's edit as it's drawn: eased toward what they last sent - SignEdit.cs)
+        public SignEditData? EditShown;
+        public long EditFrame = -1;
         // (where the wrist was put last, in the model's space, with the body's way round and the arm's length - for the
         // edit handle: SignEdit.cs)
         public Vector3 GizmoAt, GizmoElbow;
@@ -505,11 +538,13 @@ public sealed partial class Plugin {
     private void ApplyCharacterSigns(List<nint> recorded, float dt) {
         var self = SelfActor()?.Address ?? 0;
         var local = duoState;
+        var selected = phoneUp ? PhoneSignChoice() : characterSign;
+        bool HoldingPhone(nint who, RemotePlayer? remote) => who == self ? phoneUp : remote?.PhoneUp == true;
         bool Busy(nint who, int side, RemotePlayer? remote) =>
-            (who == self ? phoneUp || FightActive || hands[side] != null :
-                remote?.PhoneUp == true || remote?.Fight.In == true || remote?.Hands[side] != null)
+            (who == self ? FightActive || hands[side] != null :
+                remote?.Fight.In == true || remote?.Hands[side] != null)
             || (who != self && remote == null && gposeHands.TryGetValue(who, out var held) && held[side] != null)
-            || phoneWeight.ContainsKey(who) || signWeight.ContainsKey(who)
+            || (HoldingPhone(who, remote) ? side == PhoneSideOf(who) : phoneWeight.ContainsKey(who)) || signWeight.ContainsKey(who)
             || leashFistPosed.ContainsKey((who, side)) || carryWeight.ContainsKey(who)
             || carryPosed.Contains(who) || carryCarriers.Contains(who) || BalloonDangles(who);
         void Want(nint who, SignChoice? choice, RemotePlayer? remote, ActorOne? actor = null) {
@@ -527,8 +562,12 @@ public sealed partial class Plugin {
                     signArms[(who, side)] = new SignArm(side, choice) { PreviewActor = actor };
         }
         BuildDuos(self, local, recorded, Busy);
-        SignChoice? Request(nint who, RemotePlayer? other) => duoSigns.TryGetValue(who, out var active) ? active
-            : who == self ? characterSign : other?.RaisedSign;
+        SignChoice? Request(nint who, RemotePlayer? other) {
+            var sign = who == self ? selected : other?.RaisedSign;
+            if(HoldingPhone(who, other))
+                return sign != null && PhoneGesture(sign.Kind) && sign.ActiveSides == (1 << SignSideOf(who)) ? sign : null;
+            return duoSigns.TryGetValue(who, out var active) ? active : sign;
+        }
         if(config.Enabled) {
             Want(self, Request(self,null), null);
             if(local?.Preview is { Actor: var actor } && duoSigns.TryGetValue(actor.Address, out var pose))
@@ -578,47 +617,53 @@ public sealed partial class Plugin {
             var width = s.Width;
             var reach = s.Reach;
             var tilt = s.Tilt;
-            ImGui.TextColored(SettingsWindow.Soft, "Hand signs");
-            ImGui.SameLine();
-            ImGui.TextColored(SettingsWindow.Teal, GestureNames[(int)kind]);
-            ImGui.TextColored(SettingsWindow.Muted, plugin.phoneUp ? "Paused while the phone is up." :
-                "Free hands only. Nearby pairs can see it.");
-            ImGui.Separator();
+            var size = new Vector2(ImGui.GetFontSize() * 11.25f, ImGui.GetFrameHeight() * 1.5f);
+            var gap = ImGui.GetStyle().ItemSpacing.X;
+            var wide = size.X * 2 + gap;
             var paired = PairedSign(kind);
+            bool Toggle(string id, Dalamud.Interface.FontAwesomeIcon? icon, string text, Vector2 area, bool on) =>
+                SettingsWindow.ActionButton(id, icon, text, area, on, PanelAccent, PanelSelection);
+            // (two big ones: each hand on / off - both lit: both hands; never neither. A two-handed sign: both, as it is)
+            var big = new Vector2(size.X, ImGui.GetFrameHeight() * 1.6f);
+            bool leftOn = paired || (sides & 1) != 0, rightOn = paired || (sides & 2) != 0;
             ImGui.BeginDisabled(paired);
-            if(ImGui.RadioButton("Left", !paired && sides == 1)) sides = 1;
+            if(Toggle("##signleft", Dalamud.Interface.FontAwesomeIcon.HandPointLeft, "Left", big, leftOn)) sides = leftOn ? (rightOn ? 2 : 1) : sides | 1;
             ImGui.SameLine();
-            if(ImGui.RadioButton("Right", !paired && sides == 2)) sides = 2;
-            ImGui.SameLine();
-            if(ImGui.RadioButton("Both", paired || sides == 3)) sides = 3;
+            if(Toggle("##signright", Dalamud.Interface.FontAwesomeIcon.HandPointRight, "Right", big, rightOn)) sides = rightOn ? (leftOn ? 1 : 2) : sides | 2;
             ImGui.EndDisabled();
+            // (three thinner ones under them)
+            var thin = new Vector2((wide - gap * 2) / 3, ImGui.GetFrameHeight() * 1.1f);
+            if(Toggle("##signanimate", null, "Animate", thin, animate)) animate = !animate;
             ImGui.SameLine();
-            ImGui.Checkbox("Animate", ref animate);
+            if(Toggle("##signkeep", null, "Keep Sign", thin, plugin.mainConfig.PreserveSign)) { plugin.mainConfig.PreserveSign = !plugin.mainConfig.PreserveSign; plugin.Save(); }
+            if(ImGui.IsItemHovered()) PluginTip.Text("Resume this sign when switching Slappy back on, and keep it through Stop All. Logging out or unloading always lowers your hands.");
             ImGui.SameLine();
-            if(ImGui.Checkbox("Preserve Sign", ref plugin.mainConfig.PreserveSign)) plugin.Save();
-            if(ImGui.IsItemHovered()) PluginTip.Text("Resume this sign when switching Slappy back on. Logging out or unloading always lowers your hands.");
+            if(Toggle("##signface", null, "Matching Face", thin, face)) face = !face;
+            if(ImGui.IsItemHovered()) PluginTip.Text("Use the gesture's expression until the hands lower. Pair emotes use your choice when you join.");
             ImGui.Spacing();
             plugin.DuoStatus();
-            ImGui.Checkbox("Matching Face##sign", ref face);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Use the gesture's expression until the hands lower. Pair emotes use your choice when you join.");
-            var size = new Vector2(ImGui.GetFontSize() * 11.25f, ImGui.GetFrameHeight() * 1.22f);
-            void Choice(int i) {
-                var picked = kind == (Gesture)i;
-                if(picked) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(.08f, .43f, .39f, 1));
-                if(ImGui.Button(GestureNames[i] + "##gesture", size)) kind = picked ? Gesture.None : (Gesture)i;
-                if(picked) ImGui.PopStyleColor();
+            var column = 0;
+            // (two to a row - the ones not shown leave no gap)
+            bool Choice(int i) {
+                var sign = (Gesture)i;
+                if(!plugin.SignShown(sign)) return false;
+                if(column++ % 2 == 1) ImGui.SameLine();
+                var picked = kind == sign;
+                var devOnly = DevOnlySign(sign);
+                // (as the Faces window's: the icon white - the dev's own ones red)
+                var accent = devOnly ? new Vector4(1, .4f, .4f, 1) : PanelAccent;
+                if(SettingsWindow.ActionButton("##gesture" + i, SignIcon(sign), GestureNames[i], size, picked, accent,
+                    devOnly ? Vector4.Lerp(SettingsWindow.ActionBackground, accent, 0.42f) : PanelSelection)) kind = picked ? Gesture.None : sign;
+                return true;
             }
             void Classic() {
-                for(var i = 1; i < (int)Gesture.Heart; i++) {
-                    if(i % 2 == 0) ImGui.SameLine();
-                    Choice(i);
-                }
+                ImGui.TextColored(SettingsWindow.Soft, "Signs");
+                column = 0;
+                for(var i = 1; i < (int)Gesture.Heart; i++) Choice(i);
                 ImGui.Spacing();
                 ImGui.TextColored(SettingsWindow.Soft, "Two hands");
-                for(var i = (int)Gesture.Heart; i <= (int)Gesture.Prayer; i++) {
-                    if((i - (int)Gesture.Heart) % 2 == 1) ImGui.SameLine();
-                    Choice(i);
-                }
+                column = 0;
+                for(var i = (int)Gesture.Heart; i <= (int)Gesture.Prayer; i++) Choice(i);
                 if(SelfActor() is { } me && SignAllowed(me.Address, Gesture.InAndOut)) {
                     ImGui.Spacing();
                     ImGui.TextColored(SettingsWindow.Soft, "Suggestive");
@@ -626,10 +671,9 @@ public sealed partial class Plugin {
                     ImGui.BeginDisabled(!face);
                     ImGui.Checkbox("Tongue##sign", ref tongue);
                     ImGui.EndDisabled();
+                    column = 0;
                     for(var i = (int)Gesture.InAndOut; i <= (int)Gesture.LipV; i++) {
-                        if((i - (int)Gesture.InAndOut) % 2 == 1) ImGui.SameLine();
-                        Choice(i);
-                        if(ImGui.IsItemHovered()) PluginTip.Text((Gesture)i switch {
+                        if(Choice(i) && ImGui.IsItemHovered()) PluginTip.Text((Gesture)i switch {
                             Gesture.InAndOut => "Both hands. The right index slides through a loop on the left.",
                             Gesture.MouthStroke => "A loose grip moving back and forth in front of the lips.",
                             Gesture.LipTease => "Rest a fingertip on the lower lip.",
@@ -641,30 +685,33 @@ public sealed partial class Plugin {
             void NewSigns() {
                 void Group(string title, Gesture first, Gesture last) {
                     ImGui.TextColored(SettingsWindow.Soft,title);
-                    for(int i=(int)first;i<=(int)last;i++) {
-                        if((i-(int)first)%2==1) ImGui.SameLine();
-                        Choice(i);
-                    }
+                    column = 0;
+                    for(int i=(int)first;i<=(int)last;i++) Choice(i);
                     ImGui.Spacing();
                 }
                 Group("Everyday",Gesture.Salute,Gesture.ThumbsDown);
                 Group("Expressive",Gesture.FingerHeart,Gesture.PinkyPromise);
                 Group("Poses",Gesture.CrossedArms,Gesture.CheekHook);
             }
+            // (two big tabs: the signs - all of them - and the pair emotes)
+            var framePad = ImGui.GetStyle().FramePadding;
+            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(framePad.X * 2.6f, framePad.Y * 2.2f));
             if(ImGui.BeginTabBar("##signcategories")) {
                 void Tab(string title,Action draw) {
                     if(!ImGui.BeginTabItem(title)) return;
+                    ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, framePad);
                     var width = size.X*2 + ImGui.GetStyle().ItemSpacing.X + ImGui.GetStyle().ScrollbarSize;
-                    var height = MathF.Min(ImGui.GetIO().DisplaySize.Y*.48f, (size.Y+ImGui.GetStyle().ItemSpacing.Y)*13);
+                    var height = MathF.Min(ImGui.GetIO().DisplaySize.Y*.48f, (size.Y+ImGui.GetStyle().ItemSpacing.Y)*11);
                     if(ImGui.BeginChild("##signlist"+title, new Vector2(width,height),false)) draw();
                     ImGui.EndChild();
+                    ImGui.PopStyleVar();
                     ImGui.EndTabItem();
                 }
-                Tab("Signs",Classic);
-                Tab("Gestures",NewSigns);
+                Tab("Gestures",()=>{ Classic(); ImGui.Spacing(); NewSigns(); });
                 Tab("Pair Emotes",()=>plugin.DrawDuoMenu(size));
                 ImGui.EndTabBar();
             }
+            ImGui.PopStyleVar();
             if(kind==Gesture.Point) plugin.DrawPointMode();
             else plugin.pickPoint=false;
             if(paired != PairedSign(kind) || SuggestiveSign(s.Kind) != SuggestiveSign(kind))
@@ -672,9 +719,6 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             ImGui.TextColored(SettingsWindow.Soft, "Position");
             ImGui.BeginDisabled(kind == Gesture.None);
-            ImGui.Checkbox("Edit##signedit", ref plugin.signEditOn);
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                PluginTip.Text("A handle on your sign hand: left drag moves it, hold right and drag to turn it (Shift: roll), the wheel brings it nearer or further. Kept for each sign and hand.");
             ImGui.EndDisabled();
             if(plugin.signEditOn && kind != Gesture.None) {
                 ImGui.SameLine();
@@ -690,6 +734,17 @@ public sealed partial class Plugin {
                 if(PairedSign(kind) || SuggestiveSign(kind)) height = width = reach = tilt = 0;
                 kind = Gesture.None;
             }
+            // (the handles on / off: one big button, last of all)
+            ImGui.Spacing();
+            ImGui.BeginDisabled(kind == Gesture.None);
+            var editAccent = PanelAccent;
+            if(SettingsWindow.ActionButton("##signedit", Dalamud.Interface.FontAwesomeIcon.ArrowsAlt, "Edit Pose",
+                new Vector2(size.X * 2 + ImGui.GetStyle().ItemSpacing.X, ImGui.GetFrameHeight() * 1.6f), plugin.signEditOn && kind != Gesture.None,
+                editAccent, PanelSelection))
+                plugin.signEditOn = !plugin.signEditOn;
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                PluginTip.Text("A handle on your sign hand: left drag moves it, hold right and drag to turn it (Shift: roll), the wheel brings it nearer or further. Kept for each sign and hand.");
+            ImGui.EndDisabled();
             if(kind != s.Kind || sides != s.Sides || animate != s.Animate || face != s.Face || tongue != s.Tongue ||
                 height != s.Height || width != s.Width || reach != s.Reach || tilt != s.Tilt)
                 plugin.characterSign = new(kind, sides, animate, height, width, reach, tilt, face, tongue);
