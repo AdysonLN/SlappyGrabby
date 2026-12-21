@@ -1331,7 +1331,9 @@ public sealed partial class Plugin {
         var rollQ = new Quaternion(axis * along, turn.W);
         if(rollQ.LengthSquared() < 1e-8f) rollQ = Quaternion.Identity;
         rollQ = Quaternion.Normalize(rollQ);
-        roll = 2 * MathF.Atan2(along, rollQ.W);                      // signed, round the forearm
+        // signed, round the forearm (both parts from the normalized roll: the raw axial part against the normalized W
+        // read a roll too small whenever the wrist also bent, and left the rest of the roll in the bend)
+        roll = 2 * MathF.Atan2(Vector3.Dot(new Vector3(rollQ.X, rollQ.Y, rollQ.Z), axis), rollQ.W);
         if(roll > MathF.PI) roll -= 2 * MathF.PI;
         if(roll < -MathF.PI) roll += 2 * MathF.PI;
         // round the back (near a half turn either way): the way it went last frame, not flipping sides each frame

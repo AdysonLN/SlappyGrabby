@@ -221,6 +221,10 @@ internal static class ArmReaching {
         var rollQ = new Quaternion(line * along, turn.W);
         if(rollQ.LengthSquared() < 1e-8f) rollQ = Quaternion.Identity;
         rollQ = Quaternion.Normalize(rollQ);
+        // (known wrong, left as it is: the raw axial part against the normalized W reads the roll too small when the
+        // wrist also bends - 110 degrees with a 75 degree bend comes out as 97. This judge's limits were tuned on that
+        // reading and putting it right turns the elbow back on a slide (tests: the hip round to the back); the judge
+        // goes with the arm rebuild, where the roll is read right)
         var roll = Wrap(2 * MathF.Atan2(along, rollQ.W));
         var bendQ = Quaternion.Normalize(turn * Quaternion.Inverse(rollQ));
         return (roll, 2 * MathF.Acos(Math.Clamp(MathF.Abs(bendQ.W), 0, 1)));
