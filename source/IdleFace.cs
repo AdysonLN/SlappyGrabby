@@ -7,36 +7,29 @@ using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
-// Idle face (main window: Character > Face): one of the DPS face styles worn all the time - out of a DPS, gently moving
-// (the style's calm end, breathing, blinking). A DPS's own face takes over while one's going on, and it comes back after.
+// Idle face (main window: Character > Face). A DPS's own face takes over
+// while one's going on. The idle expression returns after the fade.
 // Pairs near you see it on you; theirs show on them. Lalafell too - it's a face, not a DPS (no drool on them: a liquid).
 public sealed partial class Plugin {
-    // (the list's order and icons; the ids are the face styles' own - ExpressionPreviews.cs)
-    private static readonly (int Id, FontAwesomeIcon Icon)[] IdleFaceChoices = {
-        (1, FontAwesomeIcon.SmileBeam),
-        (2, FontAwesomeIcon.GrinStars),
-        (4, FontAwesomeIcon.SmileWink),
-        (9, FontAwesomeIcon.Flushed),
-        (12, FontAwesomeIcon.Moon),
-        (8, FontAwesomeIcon.Tired),
-        (14, FontAwesomeIcon.MehRollingEyes),
-        (18, FontAwesomeIcon.GrinTongueSquint),
-    };
-
     internal Window idleFaceWindow = null!;
+    private const float MinIdleStrength = .05f, MaxIdleStrength = 5f;
+    private static float ClampIdleStrength(float value) =>
+        float.IsFinite(value) ? Math.Clamp(value, MinIdleStrength, MaxIdleStrength) : .8f;
 
     /// <summary>The idle face this actor wears now, if any: yours, or a pair's as they sent it.</summary>
-    private (int Style, float Strength, bool Tongue, bool Drool)? IdleFaceFor(nint actor) {
+    private (int Style, float Strength, bool Tongue, bool Drool, SignExpression Sign)? IdleFaceFor(nint actor) {
         if(!config.Enabled || actor == 0) return null;
         (int Style, float Strength, bool Tongue, bool Drool) face;
         if(SelfActor() is { } me && me.Address == actor) {
+            if(FaceCapturing) return null;   // (the game's own face being written down: FaceCapture.cs)
             face = (mainConfig.IdleFace, mainConfig.IdleFaceStrength, mainConfig.IdleFaceTongue, mainConfig.IdleFaceDrool);
-        } else if(RemoteFor(actor) is { IdleFace: { } theirs }) {
-            face = theirs;
+        } else if(RemoteFor(actor) is { } remote) {
+            face = remote.IdleFace ?? default;
         } else return null;
-        if(ReactiveStyle(face.Style) == null) return null;
-        face.Strength = Math.Clamp(face.Strength, 0.05f, 1f);
-        return face;
+        var sign = SignFaceFor(actor);
+        if(IdleLookFor(face.Style) == null)
+            return sign.Weight > 0 ? (0, 1f, false, false, sign) : null;
+        return (face.Style, ClampIdleStrength(face.Strength), face.Tongue, face.Drool, sign);
     }
 
     /// <summary>(Each frame, before the faces are worn) a face for everyone with an idle face who hasn't one going.</summary>
@@ -56,8 +49,8 @@ public sealed partial class Plugin {
 
     private string IdleFaceState() {
         var s = mainConfig;
-        if(ReactiveStyle(s.IdleFace) == null) return string.Empty;
-        var state = FormattableString.Invariant($",\"idf\":[{s.IdleFace},{Math.Clamp(s.IdleFaceStrength, 0.05f, 1f):0.##},{(s.IdleFaceTongue ? 1 : 0)},{(s.IdleFaceDrool ? 1 : 0)}]");
+        if(IdleLookFor(s.IdleFace) == null) return string.Empty;
+        var state = FormattableString.Invariant($",\"idf\":[{s.IdleFace},{ClampIdleStrength(s.IdleFaceStrength):0.##},{(s.IdleFaceTongue ? 1 : 0)},{(s.IdleFaceDrool ? 1 : 0)}]");
         // (the drool's spots: the same ones the DPS face uses - sent here only when that doesn't send them already)
         if(s.IdleFaceDrool && !SelfLalafell && !(s.DpsOn && s.FacesOn && s.FaceDrool))
             state += DroolRestState("fmlp", s.FaceLipRest) + DroolRestState("fmtp", s.FaceTongueRest);
@@ -68,10 +61,10 @@ public sealed partial class Plugin {
         remote.IdleFace = null;
         if(!d.TryGetProperty("idf", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() < 2) return;
         if(!a[0].NumInt32(out var id) || !a[1].NumSingle(out var strength) || !float.IsFinite(strength)) return;
-        if(ReactiveStyle(id) == null) return;
+        if(IdleLookFor(id) == null) return;
         var tongue = a.GetArrayLength() > 2 && a[2].NumInt32(out var t) && t == 1;
         var drool = a.GetArrayLength() > 3 && a[3].NumInt32(out var dr) && dr == 1;
-        remote.IdleFace = (id, Math.Clamp(strength, 0.05f, 1f), tongue, drool);
+        remote.IdleFace = (id, ClampIdleStrength(strength), tongue, drool);
         // (the drool's spots, when only the idle face sent them)
         if(drool && remote.FaceLipRest == default && remote.FaceTongueRest == default) {
             remote.FaceLipRest = ReadDroolRest(d, "fmlp");
@@ -88,31 +81,56 @@ public sealed partial class Plugin {
         protected override void DrawBody() {
             var config = plugin.mainConfig;
             var changed = false;
+            var selected = IdleLookFor(config.IdleFace);
             ImGui.TextColored(SettingsWindow.Soft, "Idle face");
-            ImGui.TextColored(SettingsWindow.Muted, "Worn while you're not in a DPS. Pairs near you see it too.");
+            ImGui.SameLine();
+            ImGui.TextColored(SettingsWindow.Teal, selected?.Style.Name ?? "None");
+            ImGui.TextColored(SettingsWindow.Muted, "Visible to nearby pairs outside DPS.");
             ImGui.Separator();
             ImGui.Spacing();
             var column = ImGui.GetFontSize() * 10.5f;
-            if(ImGui.BeginTable("##idlefaces", 2, ImGuiTableFlags.SizingFixedFit)) {
+            var height = MathF.Min(21 * ImGui.GetTextLineHeightWithSpacing(), ImGui.GetIO().DisplaySize.Y * .53f);
+            if(ImGui.BeginChild("##idlelist", new Vector2(column * 2 + ImGui.GetStyle().ScrollbarSize + ImGui.GetStyle().ItemSpacing.X * 2, height), false)) {
+                Grid("Everyday", true);
+                ImGui.Spacing();
+                Grid("More expressions", false);
+            }
+            ImGui.EndChild();
+
+            void Grid(string label, bool everyday) {
+                ImGui.TextColored(SettingsWindow.Soft, label);
+                if(!ImGui.BeginTable(label + "##idlefaces", 2, ImGuiTableFlags.SizingFixedFit)) return;
                 ImGui.TableSetupColumn("a", ImGuiTableColumnFlags.WidthFixed, column);
                 ImGui.TableSetupColumn("b", ImGuiTableColumnFlags.WidthFixed, column);
-                ImGui.TableNextColumn();
-                changed |= Choice(0, FontAwesomeIcon.Meh, "None");
-                foreach(var (id, icon) in IdleFaceChoices) {
-                    if(ReactiveStyle(id) is not { } style) continue;
+                foreach(var (id, look) in IdleLooks.Value) {
+                    if(everyday != (id >= 100 || id == 4)) continue;
                     ImGui.TableNextColumn();
-                    changed |= Choice(id, icon, style.Name);
+                    changed |= Choice(id, look.Icon, look.Style.Name);
+                    if(ImGui.IsItemHovered()) {
+                        var lips = look.Lips switch {
+                            IdleLipPose.Teeth => "Shows teeth with the jaw closed.",
+                            IdleLipPose.Parted => "This expression parts the lips.",
+                            _ => "Closed lips unless Tongue out is enabled."
+                        };
+                        PluginTip.Text(everyday ? lips + "\nBased on a female Miqo'te pose." : lips);
+                    }
+                }
+                if(everyday) {
+                    ImGui.TableNextColumn();
+                    changed |= Choice(0, FontAwesomeIcon.Meh, "None");
                 }
                 ImGui.EndTable();
             }
             ImGui.Spacing();
-            ImGui.BeginDisabled(ReactiveStyle(config.IdleFace) == null);
-            var percent = config.IdleFaceStrength * 100f;
-            if(ImGui.SliderFloat("Strength##idlefacestrength", ref percent, 5f, 100f, "%.0f%%")) {
-                config.IdleFaceStrength = Math.Clamp(percent / 100f, 0.05f, 1f);
+            ImGui.BeginDisabled(IdleLookFor(config.IdleFace) == null);
+            var percent = ClampIdleStrength(config.IdleFaceStrength) * 100f;
+            if(ImGui.SliderFloat("Strength##idlefacestrength", ref percent, MinIdleStrength * 100f, MaxIdleStrength * 100f, "%.0f%%")) {
+                config.IdleFaceStrength = ClampIdleStrength(percent / 100f);
                 changed = true;
             }
+            if(ImGui.IsItemHovered()) PluginTip.Text("Above 100% exaggerates the expression and may cause clipping.");
             changed |= ImGui.Checkbox("Tongue out##idlefacetongue", ref config.IdleFaceTongue);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Opens the mouth even on closed-lip expressions.");
             ImGui.SameLine();
             ImGui.BeginDisabled(SelfLalafell);
             changed |= ImGui.Checkbox("Drool##idlefacedrool", ref config.IdleFaceDrool);

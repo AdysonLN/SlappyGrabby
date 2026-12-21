@@ -235,6 +235,11 @@ public sealed partial class Plugin {
             if(styleNow.Count > 32) styleNow.Clear();
             styleNow[actor] = into = new FaceDelta[face.Length];
         }
+        if(m.Idle && style.Preview is { } idle) {
+            var f = m.Motion;
+            BlendRegions(style, idle, into, f.IdleEyes, f.IdleBrows, f.IdleCheeks, f.IdleMouth);
+            return into;
+        }
         if(actor == exprDemoActor && exprCycling && style.Preview is { } preview) {
             AnimatePreview(style, preview, now - m.StyleStart, into);
             return into;

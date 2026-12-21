@@ -9,7 +9,7 @@ public sealed partial class Plugin {
     // are shared read-only with the sound cache, with no decoding on the render thread.
     private readonly ConcurrentQueue<(nint Actor, double Start, float[] Clip)> faceVoices = new();
 
-    private sealed class FaceMotion {
+    private sealed partial class FaceMotion {
         public float[]? Clip;
         public double VoiceStart;
         public double ReceiverAt = -100, GiverAt = -100, BeatAt = -100, RestAt = -100, StrainAt = -100;
@@ -69,6 +69,27 @@ public sealed partial class Plugin {
             t < 0 || t > 2 ? 0f : t < rise ? Ease((float)t / rise) : MathF.Exp(-(float)(t - rise) / fall);
 
         public void Advance(FaceMood m, double now, float dt, float receiverWave, bool demo) {
+            if(m.Idle) {
+                if(m.Style is { } style && IdleLookFor(style.Id) is { } look) AdvanceIdle(m, look, now, dt);
+                else {
+                    idleLook = null;
+                    GazeSide = GazeUp = 0;
+                    AdvanceTongue(m, dt, 0, 0, 0);
+                }
+                var sign = m.Sign;
+                if(sign.Weight > 0) {
+                    if(idleLook == null) { GazeSide = sign.Yaw; GazeUp = sign.Up; }
+                    var keep = 1 - sign.Weight;
+                    MouthClearance = MouthClearance * keep + sign.Clearance * sign.Weight;
+                    TongueReach = TongueReach * keep + sign.Reach * sign.Weight;
+                    TongueMix = TongueMix * keep + sign.Reach * sign.Weight;
+                    TongueCurl = TongueCurl * keep + sign.Curl * sign.Weight;
+                    TongueSide = TongueSide * keep + sign.Side * sign.Weight;
+                }
+                Jaw = sign.Open * sign.Weight;
+                return;
+            }
+            idleLook = null;
             var since = now - m.LastImpact;
             stroke = Follow(stroke, Unit(m.StrokeRate / 240f), dt, .11f, .36f);
             Pace = Follow(Pace, MathF.Max(stroke, now - lastHit < .72 ? rate : 0f), dt, .18f, .52f);
@@ -129,6 +150,10 @@ public sealed partial class Plugin {
             Lids = Follow(Lids, Unit(.24f * Voice + .35f * pressure + .26f * Tension + .55f * Wave + .26f * Rest +
                 (.16f + .25f * drive) * rise + .12f * returnLook), dt, .045f, .21f);
             Brow = Follow(Brow, Unit(.5f * pressure + .3f * Voice + .31f * Tension + .4f * Wave + .1f * Pace), dt, .032f, .19f);
+            AdvanceTongue(m, dt, drive, rise, pressure);
+        }
+
+        private void AdvanceTongue(FaceMood m, float dt, float drive, float rise, float pressure) {
             // The tip trails the jaw. Keep it inside a closed mouth, and give extended
             // tongue styles a longer reach and a visible withdrawal between phrases.
             tonguePhase = (tonguePhase + dt * (1.7f + 3.6f * drive)) % MathF.Tau;
