@@ -408,6 +408,9 @@ public sealed partial class Plugin {
             if(!lowering) arm.Choice = request!;
             arm.Step(dt, lowering);
             var done = lowering && arm.Weight <= 0;
+            // (a pair's, further than the hands are posed at all or off the screen: its arm not posed - it goes on rising /
+            // lowering unseen, and is where it should be when they're back in sight. Never yours, nor anyone right by you)
+            if(!mine && !done && FarFromCamera(who, HandsOffBeyond)) continue;
             PoseSign(who, 0, arm.Place, arm.Shape, SmoothStep(arm.Weight), done, arm);
             if(done) signArms.Remove(key);
             else if(!recorded.Contains(who)) recorded.Add(who);
