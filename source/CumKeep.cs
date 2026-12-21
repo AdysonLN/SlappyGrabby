@@ -86,6 +86,10 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, double> keptSlotSince = new();
     private int keptMade;   // (how many of each kept stand-in are made - kept while any of it's near)
     private readonly (string Look, int Part)?[] keptSlotHolds = new (string, int)?[KeptSlots.Length];   // (each kept stand-in's colour, and which of that colour's stand-ins it is)
+    private readonly double[] keptSlotHeldAt = new double[KeptSlots.Length];   // (when its colour was last wanted on it)
+    private readonly string?[] keptSlotLook = new string?[KeptSlots.Length];   // (the colour last asked of each - one asked for again isn't made again)
+    private const int KeptMineFirst = 3;          // (your own colour: this many of its stand-ins before anyone else's)
+    private const double KeptSlotRest = 0.5;      // (s: a colour gone from its stand-in - kept there, folded away, in case it's back)
 
     internal volatile int KeptCount;   // (for the settings: how many kept - counted by the bone update)
     internal void CleanUpCum() => keptClearAsked = true;
@@ -499,6 +503,7 @@ public sealed partial class Plugin {
             keptMade = 0;
             if(CumStays && now < cumShotUntil && Root(self.Address, out var meAt0, out _, out _)) {
                 keptMade = 1;
+                keptSlotLook[0] = CumShotLook;
                 WarmKept(self.Address, KeptSlots[0], meAt0, now);
             }
             return;
@@ -549,11 +554,11 @@ public sealed partial class Plugin {
         if(strandsNear.Count > KeptSlots.Length * StrandTubes) strandsNear.RemoveRange(KeptSlots.Length * StrandTubes, strandsNear.Count - KeptSlots.Length * StrandTubes);
         blobsNear.Sort((a, b) => a.G.Born != b.G.Born ? a.G.Born.CompareTo(b.G.Born) : a.G.Blobs.IndexOf(a.B).CompareTo(b.G.Blobs.IndexOf(b.B)));
         strandsNear.Sort((a, b) => a.G.Born != b.G.Born ? a.G.Born.CompareTo(b.G.Born) : a.G.Strands.IndexOf(a.S).CompareTo(b.G.Strands.IndexOf(b.S)));
-        // (each look - whose colour - on stand-ins of its own: yours first. The rest shared out by whose body it's on:
-        // a round at a time, every body near (the floor counts as one) one more of its colours, the nearest first - by
-        // the colours' names alone, one body in many colours took every stand-in and what landed on anyone else didn't
-        // show. Then more stand-ins for a colour one can't hold. A colour keeps its stand-ins from frame to frame - one
-        // given another colour is made again)
+        // (each look - whose colour - on stand-ins of its own, shared out fairly: yours first (a few of its stand-ins), then
+        // a round at a time every body near (the floor counts as one) one more stand-in, the nearest first - a colour of
+        // theirs not shown yet, or else the next stand-in of one that needs more. By the colours' names alone, as it was,
+        // one body in many colours took every stand-in, and what landed on anyone else didn't show. A stand-in keeps its
+        // colour from frame to frame where it can - one given another colour is made again)
         var myLook = CumShotLook;
         var lookBlobs = new Dictionary<string, List<(KeptGroup G, KeptBlob B, nint Body, float Far)>>();
         var lookStrands = new Dictionary<string, List<(KeptGroup G, KeptStrand S, nint Body, float Far)>>();
@@ -578,65 +583,123 @@ public sealed partial class Plugin {
             list.Add(x);
             Note(look, x.Body, x.Far);
         }
-        // (a colour on a stand-in already: taken as a little nearer - no swapping back and forth as the camera moves)
-        var held = new HashSet<string>();
-        foreach(var hold in keptSlotHolds) if(hold is { } h) held.Add(h.Look);
-        foreach(var look in held) if(lookNear.TryGetValue(look, out var far0)) lookNear[look] = far0 - 3f;
-        foreach(var (body, on) in bodyLooks) {
-            on.Sort((a, b) => lookNear[a].CompareTo(lookNear[b]));
-            if(on.Exists(held.Contains)) bodyNear[body] -= 3f;
-        }
+        foreach(var on in bodyLooks.Values) on.Sort((a, b) => lookNear[a].CompareTo(lookNear[b]));
+        var held = new HashSet<(string, int)>();
+        foreach(var hold in keptSlotHolds) if(hold is { } h) held.Add(h);
+        int Need(string look) => Math.Max(((lookBlobs.TryGetValue(look, out var lb) ? lb.Count : 0) + ShotPerStandIn - 1) / ShotPerStandIn,
+            ((lookStrands.TryGetValue(look, out var ls) ? ls.Count : 0) + StrandTubes - 1) / StrandTubes);
         var granted = new Dictionary<string, int>();
+        var perBody = new Dictionary<nint, int>();
+        var rank = new List<nint>();
         var free = KeptSlots.Length;
-        if(lookNear.ContainsKey(myLook)) { granted[myLook] = 1; free--; }
-        var bodies = bodyNear.Keys.OrderBy(b => b == self.Address ? float.MinValue : bodyNear[b]).ToList();
-        for(var round = 1; free > 0; round++) {
-            var any = false;
-            foreach(var body in bodies) {
+        if(lookNear.ContainsKey(myLook)) {
+            var mine = Math.Min(Need(myLook), KeptMineFirst);
+            granted[myLook] = mine;
+            free -= mine;
+            perBody[self.Address] = mine;
+            rank.Add(self.Address);
+        }
+        // (what a body would get next - and how near it counts for that: 3 m nearer for a stand-in it has already, so a
+        // camera moving about doesn't swap the last ones back and forth)
+        (string Look, int Part, float Key)? Next(nint body) {
+            string? pick = null;
+            var part = 0;
+            var pickKey = float.MaxValue;
+            foreach(var look in bodyLooks[body])
+                if(!granted.ContainsKey(look)) {
+                    var key = lookNear[look] - (held.Contains((look, 0)) ? 3f : 0f);
+                    if(key < pickKey) { pick = look; pickKey = key; }
+                }
+            if(pick == null)
+                foreach(var look in bodyLooks[body])
+                    if(granted.TryGetValue(look, out var has) && has < Need(look)) {
+                        var key = lookNear[look] - (held.Contains((look, has)) ? 3f : 0f);
+                        if(key < pickKey) { pick = look; part = has; pickKey = key; }
+                    }
+            if(pick == null) return null;
+            return (pick, part, body == self.Address ? float.MinValue : bodyNear[body] - (held.Contains((pick, part)) ? 3f : 0f));
+        }
+        for(var round = 1; free > 0 && round <= KeptSlots.Length + 1; round++) {
+            var waiting = new List<(nint Body, float Key)>();
+            foreach(var body in bodyLooks.Keys)
+                if(perBody.GetValueOrDefault(body) < round && Next(body) is { } w) waiting.Add((body, w.Key));
+            waiting.Sort((a, b) => a.Key.CompareTo(b.Key));
+            foreach(var (body, _) in waiting) {
                 if(free == 0) break;
-                var on = bodyLooks[body];
-                var next = on.Find(l => !granted.ContainsKey(l));
-                if(next == null) continue;
-                any = true;
-                if(on.Count(granted.ContainsKey) >= round) continue;   // (has this round's already)
-                granted[next] = 1;
+                if(Next(body) is not { } w) continue;   // (nothing left for it: given already this round, with someone else's)
+                granted[w.Look] = w.Part + 1;
                 free--;
+                perBody[body] = perBody.GetValueOrDefault(body) + 1;
+                if(!rank.Contains(body)) rank.Add(body);
             }
-            if(!any) break;
         }
-        foreach(var look in granted.Keys.OrderBy(l => l == myLook ? float.MinValue : lookNear[l]).ToList()) {
-            var need = Math.Max(((lookBlobs.TryGetValue(look, out var lb) ? lb.Count : 0) + ShotPerStandIn - 1) / ShotPerStandIn,
-                ((lookStrands.TryGetValue(look, out var ls) ? ls.Count : 0) + StrandTubes - 1) / StrandTubes);
-            while(free > 0 && granted[look] < need) { granted[look]++; free--; }
+        // (a colour on more than one stand-in: its pieces in the order their bodies were given one, then as they came - so
+        // each stand-in holds what's on the body it was given for, not the oldest from anywhere)
+        int RankOf(nint body) { var r = rank.IndexOf(body); return r < 0 ? int.MaxValue : r; }
+        foreach(var look in granted.Keys) {
+            if(lookBlobs.TryGetValue(look, out var lb) && lb.Count > ShotPerStandIn) lookBlobs[look] = lb.OrderBy(x => RankOf(x.Body)).ToList();
+            if(lookStrands.TryGetValue(look, out var ls) && ls.Count > StrandTubes) lookStrands[look] = ls.OrderBy(x => RankOf(x.Body)).ToList();
         }
-        // (each colour's stand-ins: the ones it had kept, the rest the first ones free)
-        for(var i = 0; i < KeptSlots.Length; i++)
-            if(keptSlotHolds[i] is not { } h || !granted.TryGetValue(h.Look, out var has) || h.Part >= has) keptSlotHolds[i] = null;
+        // (the stand-ins: each colour where it was; one just gone rests where it was a moment, folded away, in case it's
+        // back - a body drawn again by a sync plugin; the rest where that colour was last, else the first free)
+        bool Wanted((string Look, int Part) h) => granted.TryGetValue(h.Look, out var has) && h.Part < has;
+        for(var i = 0; i < KeptSlots.Length; i++) {
+            if(keptSlotHolds[i] is not { } h) continue;
+            if(Wanted(h)) keptSlotHeldAt[i] = now;
+            else if(now - keptSlotHeldAt[i] > KeptSlotRest) keptSlotHolds[i] = null;
+        }
+        int FreeSlot(string look) {
+            int any = -1, resting = -1;
+            for(var i = 0; i < KeptSlots.Length; i++) {
+                if(keptSlotHolds[i] is { } h) {
+                    if(!Wanted(h) && resting < 0) resting = i;   // (a resting one: given up only when nothing else is free)
+                    continue;
+                }
+                if(keptSlotLook[i] == look) return i;
+                if(any < 0) any = i;
+            }
+            return any >= 0 ? any : resting;
+        }
         foreach(var (look, has) in granted)
             for(var part = 0; part < has; part++) {
-                if(Array.Exists(keptSlotHolds, h => h is { } x && x.Look == look && x.Part == part)) continue;
-                var i = Array.FindIndex(keptSlotHolds, h => h == null);
+                if(Array.Exists(keptSlotHolds, x => x is { } y && y.Look == look && y.Part == part)) continue;
+                var i = FreeSlot(look);
                 if(i < 0) break;
                 keptSlotHolds[i] = (look, part);
+                keptSlotHeldAt[i] = now;
             }
         var top = 0;
+        var hasRoot = Root(self.Address, out var meAt, out _, out _);
         for(var i = 0; i < KeptSlots.Length; i++) {
             if(keptSlotHolds[i] is not { } h) continue;
             top = i + 1;
-            DrawKept(self.Address, KeptSlots[i], lookBlobs.TryGetValue(h.Look, out var bl) ? bl : new(), h.Part * ShotPerStandIn,
-                lookStrands.TryGetValue(h.Look, out var st) ? st : new(), h.Part * StrandTubes, now, h.Look);
+            keptSlotLook[i] = h.Look;
+            if(Wanted(h))
+                DrawKept(self.Address, KeptSlots[i], lookBlobs.TryGetValue(h.Look, out var bl) ? bl : new(), h.Part * ShotPerStandIn,
+                    lookStrands.TryGetValue(h.Look, out var st) ? st : new(), h.Part * StrandTubes, now, h.Look);
+            else if(hasRoot) WarmKept(self.Address, KeptSlots[i], meAt, now, h.Look);   // (resting: kept, nothing on it)
         }
-        // (while a shot's still going: the next stand-in of each made ahead, nothing on it - so what's kept next shows at
-        // once, not after a gap while one's made)
+        // (while a shot's still going: a stand-in of yours made ahead, nothing on it - so what's kept next shows at once,
+        // not after a gap while one's made)
         var shooting = CumStays && now < cumShotUntil;
-        if(shooting) keptMade = Math.Max(keptMade, top + 1);
-        // (while any of it's near: every stand-in made so far kept, nothing on the spare ones - the shot's own too, between
-        // shots - so none is taken away and made again: one made where another was just taken away can come out with
-        // the other's model)
+        var spare = false;
+        for(var a = 0; a < Math.Max(keptMade, top); a++) if(keptSlotHolds[a] == null) { spare = true; break; }
+        if(shooting && !spare) keptMade = Math.Max(keptMade, top + 1);
+        // (while any of it's near: every stand-in made so far kept - a spare one in the colour it had, so none is made again
+        // for it (one made where another was just taken away can come out with the other's model); the shot's own too,
+        // between shots)
         if(blobsNear.Count + strandsNear.Count > 0 || shooting) {
             keptMade = Math.Min(Math.Max(keptMade, top), KeptSlots.Length);
-            if(Root(self.Address, out var meAt, out _, out _)) {
-                for(var a = 0; a < keptMade; a++) if(keptSlotHolds[a] == null) WarmKept(self.Address, KeptSlots[a], meAt, now);
+            if(hasRoot) {
+                var mineSpare = !shooting;
+                for(var a = 0; a < keptMade; a++) if(keptSlotHolds[a] == null && keptSlotLook[a] == myLook) mineSpare = true;
+                for(var a = 0; a < keptMade; a++) {
+                    if(keptSlotHolds[a] != null) continue;
+                    var look = keptSlotLook[a] ?? myLook;
+                    if(!mineSpare) { look = myLook; mineSpare = true; }
+                    keptSlotLook[a] = look;
+                    WarmKept(self.Address, KeptSlots[a], meAt, now, look);
+                }
                 if(now >= cumShotUntil) WarmKept(self.Address, CumShotSlots[0], meAt, now);
             }
         } else keptMade = 0;
@@ -655,8 +718,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A kept stand-in made ahead of time: wanted, everything on it folded away out of sight.</summary>
-    private unsafe void WarmKept(nint me, nint slot, Vector3 spot, double now) {
-        var pose = KeptStandIn(me, slot, CumShotLook, spot, now, out var standAt, out var toModel, out var standScale);
+    private unsafe void WarmKept(nint me, nint slot, Vector3 spot, double now, string? look = null) {
+        var pose = KeptStandIn(me, slot, look ?? CumShotLook, spot, now, out var standAt, out var toModel, out var standScale);
         keptSlotSince[slot] = now - 10;   // (used straight from a shot: solid at once - no blink as the live piece hands over)
         if(pose == null) return;
         FoldBlobs(pose, 0, standAt, toModel, standScale, spot);
