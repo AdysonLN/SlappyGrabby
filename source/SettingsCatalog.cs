@@ -78,6 +78,11 @@ public sealed partial class Plugin {
             return true;
         }
 
+        private static readonly Option EmoteOption = new(Page.Consent, "Default permissions", "PairEmotes", "Pair Emotes",
+            "Respond to incoming pair emote invitations.", "signs gestures auto join invite allow ask deny block",
+            c => (int)c.PairEmotes, (c,v) => c.PairEmotes = (Settings.EmotePolicy)(int)v, Control.Permission,
+            Tip: "Allow joins automatically when your hands are free. Ask shows a request. Deny declines silently. Individual permissions take priority.");
+
         private static readonly Option[] Catalog = {
             Toggle(Page.General, "Plugin", "Enabled", "Enable plugin", "Turning this off ends interactions and disconnects Sync.", "on off pause", c => ref c.Enabled,
                 "Interactions are always disabled in combat and PvP."),
@@ -147,6 +152,7 @@ public sealed partial class Plugin {
             Permission("Kiss","Kiss","Receive kisses.",c=>ref c.DefKissOk,c=>ref c.AutoDenyKiss),
             Permission("Undress","Undress","Remove clothing through Glamourer.",c=>ref c.DefUndressOk,c=>ref c.AutoDenyUndress),
             Permission("DPS","DPS","Start a DPS interaction.",c=>ref c.DefDpsOk,c=>ref c.AutoDenyDps),
+            EmoteOption,
             Permission("Touch","Touch","Receive grabs and slaps without a prompt.",c=>ref c.DefTouchOk),
             Toggle(Page.Undress,"Clothing","PartialUndress","Partial undressing","Hide just the part under the hand.", "glamourer mod",c=>ref c.PartialUndress,
                 warning:"Requires a matching option in your clothing mod."),

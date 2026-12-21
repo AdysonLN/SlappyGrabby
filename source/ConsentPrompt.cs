@@ -15,7 +15,7 @@ public sealed partial class Plugin {
 
     private enum ConsentChoice { Pending, Once, Always, Deny }
 
-    private sealed class ConsentToast(RemotePlayer player, string name, string message, bool fight) {
+    private sealed class ConsentToast(RemotePlayer player, string name, string message, bool fight, int token, Action? extra) {
         private readonly nint actor = player.BoundActor;
         private readonly IActiveNotification notification = Notifications.AddNotification(new Notification {
             Title = fight ? "Fight invitation" : "Permission request",
@@ -31,13 +31,14 @@ public sealed partial class Plugin {
         public bool Seen;
         private ConsentChoice choice;
 
-        public bool Matches(RemotePlayer current, string currentName, string question) =>
-            current == player && actor == current.BoundActor && name == currentName && message == question;
+        public bool Matches(RemotePlayer current, string currentName, string question, int requestToken) =>
+            token == requestToken && current == player && actor == current.BoundActor && name == currentName && message == question;
 
         public void Show() => notification.DrawActions += Draw;
 
         private void Draw(INotificationDrawArgs _) {
             if(notification.DismissReason != null || choice != ConsentChoice.Pending) return;
+            if(extra != null) { ImGui.Spacing(); extra(); ImGui.Spacing(); }
             choice = ConsentButtons(fight, true);
             if(choice != ConsentChoice.Pending) notification.DismissNow();
         }
@@ -55,13 +56,13 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, (string Asked, double At)> consentHeard = new();
 
     // Apply a button press only when the original request is still eligible on the next update.
-    private ConsentChoice ConsentPrompt(string id, RemotePlayer remote, string name, string message) {
+    private ConsentChoice ConsentPrompt(string id, RemotePlayer remote, string name, string message, int token = 0, Action? extra = null) {
         var fight = id == "fight";
         ConsentSoundFor(id, remote, name, message);
         if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast) {
-            if(!consentToasts.TryGetValue(id, out var toast) || !toast.Matches(remote, name, message)) {
+            if(!consentToasts.TryGetValue(id, out var toast) || !toast.Matches(remote, name, message, token)) {
                 toast?.Close();
-                consentToasts[id] = toast = new ConsentToast(remote, name, message, fight);
+                consentToasts[id] = toast = new ConsentToast(remote, name, message, fight, token, extra);
                 toast.Show();
             }
             var answer = toast.Answer;
@@ -80,7 +81,12 @@ public sealed partial class Plugin {
             ImGui.SameLine(0, 4);
             ImGui.TextUnformatted(message);
             ImGui.Spacing();
-            return ConsentButtons(fight, false);
+            if(extra != null) { extra(); ImGui.Spacing(); }
+            if(token == 0) return ConsentButtons(fight, false);
+            ImGui.PushID(remote.Uid);
+            ImGui.PushID(token);
+            try { return ConsentButtons(fight, false); }
+            finally { ImGui.PopID(); ImGui.PopID(); }
         } finally { ImGui.End(); }
     }
 

@@ -146,33 +146,35 @@ public sealed partial class Plugin
         {
             if (!signArms.TryGetValue((actor, i), out var arm) || !arm.Posed || arm.FaceWeight < .1f) continue;
             if (arm.Choice.Duo is { } duo) return duo.Expression;
-            return arm.Choice.Kind switch
-            {
-                Gesture.Salute => 106,
-                Gesture.FingerGuns => 205,
-                Gesture.Point => 101,
-                Gesture.Okay or Gesture.HighFive => 122,
-                Gesture.CrossedFingers => 210,
-                Gesture.ThumbsDown => 214,
-                Gesture.FingerHeart or Gesture.Heart or Gesture.BlowKiss => 221,
-                Gesture.CallMe => 122,
-                Gesture.Shush or Gesture.ChefKiss => 115,
-                Gesture.Thinking => 200,
-                Gesture.Facepalm => 120,
-                Gesture.Beckon or Gesture.MiddleFinger => 204,
-                Gesture.PinkyPromise => 121,
-                Gesture.CrossedArms => 201,
-                Gesture.CatPaws => 104,
-                Gesture.BunnyEars => 112,
-                Gesture.Watching => 203,
-                Gesture.Frame => 106,
-                Gesture.Shrug => 107,
-                Gesture.Tiny => 200,
-                Gesture.Money => 205,
-                Gesture.Gasp => 133,
-                _ => 0
-            };
+            return GestureLook(arm.Choice.Kind);
         }
         return 0;
     }
+
+    private static int GestureLook(Gesture kind) => kind switch
+    {
+        Gesture.Salute => 106,
+        Gesture.FingerGuns => 205,
+        Gesture.Point => 101,
+        Gesture.Okay or Gesture.HighFive => 122,
+        Gesture.CrossedFingers => 210,
+        Gesture.ThumbsDown => 214,
+        Gesture.FingerHeart or Gesture.Heart or Gesture.BlowKiss => 221,
+        Gesture.CallMe => 122,
+        Gesture.Shush or Gesture.ChefKiss => 115,
+        Gesture.Thinking => 200,
+        Gesture.Facepalm => 120,
+        Gesture.Beckon or Gesture.MiddleFinger => 204,
+        Gesture.PinkyPromise => 121,
+        Gesture.CrossedArms => 201,
+        Gesture.CatPaws => 104,
+        Gesture.BunnyEars => 112,
+        Gesture.Watching => 203,
+        Gesture.Frame => 106,
+        Gesture.Shrug => 107,
+        Gesture.Tiny => 200,
+        Gesture.Money => 205,
+        Gesture.Gasp => 133,
+        _ => 0
+    };
 }

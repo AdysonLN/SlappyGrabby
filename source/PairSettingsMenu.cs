@@ -13,9 +13,23 @@ public sealed partial class Plugin {
         "Kiss" => FontAwesomeIcon.Kiss,
         "Undress" => FontAwesomeIcon.Tshirt,
         "DPS" => FontAwesomeIcon.Fire,
+        "Pair Emotes" => FontAwesomeIcon.UserFriends,
         "Touch" => FontAwesomeIcon.HandPointer,
         _ => FontAwesomeIcon.UserShield,
     };
+
+    private bool PairEmoteOverride(ref Settings.EmotePolicy? policy, float width) {
+        ImGui.TextDisabled(policy.HasValue ? "Pair Emotes" : "Pair Emotes (default)");
+        var value = policy ?? config.PairEmotes;
+        var changed = optionsWindow.EmoteSwitch(ref value, width, true);
+        if(changed) policy = value;
+        var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
+        if(ImGui.IsItemHovered()) PluginTip.Show("Pair Emotes", "Only applies to invitations from this player.",
+            ("Set permission", "LMB"), ("Use default", "RMB"));
+        if(!reset || !policy.HasValue) return changed;
+        policy = null;
+        return true;
+    }
 
     private bool PairSettingsMenu(string key, SyncPair? direct, out bool remove, string autoName = "", bool configured = false) {
         remove = false;
@@ -47,6 +61,8 @@ public sealed partial class Plugin {
         changed |= Toggle("DPS", ref choices.Dps);
         ImGui.Separator();
         changed |= Toggle("Touch", ref choices.Touch);
+        ImGui.Separator();
+        changed |= PairEmoteOverride(ref choices.PairEmotes, width);
         ImGui.Separator();
         var reset = Row("reset", FontAwesomeIcon.Undo, resetLabel);
         if(ImGui.IsItemHovered()) PluginTip.Action("Restore default permissions and sound");

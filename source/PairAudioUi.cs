@@ -183,6 +183,8 @@ public sealed partial class Plugin {
         Add("Kiss", p.Kiss, config.AutoDenyKiss && !config.DefKissOk);
         Add("Undress", p.Undress, config.AutoDenyUndress && !config.DefUndressOk);
         Add("DPS", p.Dps, config.AutoDenyDps && !config.DefDpsOk);
+        var emotes = p.PairEmotes ?? config.PairEmotes;
+        Add("Pair Emotes", emotes == Settings.EmotePolicy.Allow, emotes == Settings.EmotePolicy.Deny);
         Add("Touch", p.Touch, true);
         Section("Allowed", allowed, FontAwesomeIcon.Check, new Vector4(0.58f, 0.88f, 0.62f, 1f));
         Section("Ask first", ask, FontAwesomeIcon.QuestionCircle, new Vector4(1f, 0.88f, 0.46f, 1f));
