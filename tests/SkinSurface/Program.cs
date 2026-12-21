@@ -725,7 +725,6 @@ internal static class Program {
             Vector3.Normalize(new Vector3(-0.390f, -0.144f, 0.909f)),   // 2: the hip
             Vector3.Normalize(new Vector3(-0.448f, -0.859f, -0.247f)),  // 3: the back
         };
-        int AreaOf(Vector3 p) => p.Y < -0.175f ? 0 : p.Z < -0.025f ? 3 : p.X > 0.13f ? 2 : 1;
         Vector3 Outward(Vector3 p) => Vector3.Normalize(new Vector3(p.X, 0, p.Z));
         Vector3 Flat(Vector3 v, Vector3 n) => Vector3.Normalize(v - n * Vector3.Dot(v, n));
         Vector3 WayOf(int area, Vector3 p) => Flat(area == 0 ? p - shoulder : shapes[area], Outward(p));
@@ -772,18 +771,17 @@ internal static class Program {
             return (1.45f + 0.005f * steps / radius, -0.05f, steps < 0 ? 1 : 2);
         }, back: true);
         Slide("up the thigh over the hip to the waist", 66, k => (1.4f, -0.35f + 0.005f * k, k < 35 ? 0 : 2));
-        // (to the hip's edge and back: never past it by enough - no new way, nothing turned)
+        // (the finger joints take the shape in use: along a patchy edge the thumb flicked at every change)
         {
-            var c = new HandWayChoice<(int Area, int Side, bool Gate)>();
+            var c = new HandWayChoice<int>();
+            HandWay.Step(ref c, 1, Vector3.Zero, frame);
             var switches = 0;
-            for(var k = 0; k <= 120; k++) {
-                var y = -0.25f + 0.09f * (1 - MathF.Abs(k - 60) / 60f);   // up to 1 cm past the edge, then back down
-                var p = new Vector3(radius * MathF.Sin(1.4f), y, radius * MathF.Cos(1.4f));
-                var before = c.Now.Area;
-                HandWay.Step(ref c, (AreaOf(p), 0, true), p, frame);
-                if(k > 0 && c.Now.Area != before) switches++;
+            for(var k = 1; k <= 8; k++) {
+                var before = c.Now;
+                for(var i = 0; i < 12; i++) HandWay.Step(ref c, 1 + k % 2, Vector3.UnitY * (0.04f * k), frame);
+                if(c.Now != before) switches++;
             }
-            Check(switches == 0 && c.Now.Area == 0, $"slid 1 cm past the hip's edge and back: the way kept ({switches} new ways)");
+            Check(switches == 0, $"sliding over 8 changes of area: {switches} changes of finger shape");
         }
         // (the hand still, the choice changed - the arm or the body moving: taken after a while, turned over time)
         {
@@ -848,8 +846,8 @@ internal static class Program {
         {
             var c = new HandWayChoice<int>();
             HandWay.Step(ref c, 1, Vector3.Zero, frame);
-            for(var k = 1; k <= 120; k++) HandWay.Step(ref c, 1, Vector3.UnitZ * (Math.Min(k / 6, 10) * 0.02f), frame);
-            Check(c.Sliding, "slid 20 cm within one area, paused a second: still carrying");
+            for(var k = 1; k <= 120; k++) HandWay.Step(ref c, k < 60 ? 1 : 2, Vector3.UnitZ * (Math.Min(k / 6, 10) * 0.02f), frame);
+            Check(c.Sliding && c.Now == 1, "slid 20 cm, paused a second in another area: still carrying the same shape");
             HandWay.Step(ref c, 3, Vector3.Zero, frame);
             Check(!c.Sliding && c.Now == 3 && c.Turned >= 1, "landed 20 cm off in one go: the new way at once");
         }

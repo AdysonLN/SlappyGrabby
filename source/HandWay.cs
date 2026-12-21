@@ -4,12 +4,11 @@ using System.Numerics;
 namespace GrabbySlappy;
 
 /// <summary>The hand shape in use. Its way aims a hand put down on the skin. Once slid, the hand keeps
-/// its own way even between landings (the shape still gives the finger joints).</summary>
+/// its shape and its own way even between landings.</summary>
 internal struct HandWayChoice<T> where T : IEquatable<T> {
     public T Now, From;       // the way in use, and the one it's turning from
     public float Turned;      // 0..1: how far it has turned from From to Now (1: there)
     public int TurnSign;      // the way round it turns, kept from its first frame (0: not chosen yet)
-    public Vector3 KeptAt;    // the last spot (the body's rest space) whose choice was Now
     public Vector3 At;        // the last landing (the body's rest space)
     public bool Sliding;
     public int WristSign;     // which way the wrist is easing out of a bend
@@ -18,8 +17,7 @@ internal struct HandWayChoice<T> where T : IEquatable<T> {
 }
 
 internal static class HandWay {
-    public const float SwitchPast = 0.03f;   // (model units: another way's taken once the hand is this far past the last spot choosing this one...)
-    public const float SwitchAfter = 0.5f;   // (s: ...or it's been the choice this long - the hand still, the arm or the body moving)
+    public const float SwitchAfter = 0.5f;   // (s: another way's been the choice this long - the hand still, the arm or the body moving)
     public const float Jump = 0.15f;         // (model units in one go: a click elsewhere)
     public const float TurnTime = 2f;        // (s: a change of way under a still hand, the arm or the body moving)
     public const float WristLimit = 110 * MathF.PI / 180;   // (past square to the reach, much as the gate on someone else's hand shape)
@@ -32,20 +30,22 @@ internal static class HandWay {
         dt = Math.Clamp(dt, 0, 0.1f);
         // (from the last landing, even within one area: a long stroke isn't a click)
         if(!c.Started || Vector3.Distance(at, c.At) >= Jump) {
-            c = new HandWayChoice<T> { Now = here, From = here, Turned = 1, KeptAt = at, At = at, Started = true };
+            c = new HandWayChoice<T> { Now = here, From = here, Turned = 1, At = at, Started = true };
             return;
         }
         c.Sliding |= at != c.At;
         c.At = at;
-        c.Turned = c.Sliding ? 1 : MathF.Min(1, c.Turned + dt / TurnTime);
+        // (keep the finger joints too: each change of shape along an edge flicked the thumb)
+        if(c.Sliding) return;
+        c.Turned = MathF.Min(1, c.Turned + dt / TurnTime);
         if(here.Equals(c.Now)) {
-            (c.KeptAt, c.OtherFor) = (at, 0);
+            c.OtherFor = 0;
             return;
         }
         c.OtherFor += dt;
         // (not mid-turn: what's turned from is a way it has been at)
-        if(c.Turned < 1 || Vector3.Distance(at, c.KeptAt) < SwitchPast && c.OtherFor < SwitchAfter) return;
-        (c.From, c.Now, c.Turned, c.TurnSign, c.KeptAt, c.OtherFor) = (c.Now, here, c.Sliding ? 1 : 0, 0, at, 0);
+        if(c.Turned < 1 || c.OtherFor < SwitchAfter) return;
+        (c.From, c.Now, c.Turned, c.TurnSign, c.OtherFor) = (c.Now, here, 0, 0, 0);
     }
 
     /// <summary>The fingers taken along by the shortest turn from one palm facing to the next (both unit).
