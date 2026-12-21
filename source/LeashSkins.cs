@@ -60,6 +60,12 @@ public sealed partial class Plugin {
         if(HandlePart(id) is { } handle) look.Leather = new Vector3(MathF.Pow(handle.X, 2.2f), MathF.Pow(handle.Y, 2.2f), MathF.Pow(handle.Z, 2.2f));
         var phone = TypePart(id) == PhoneType || TypePart(id) == DpsPropType;
         if(phone) look.LeatherRough = 0.38f;   // (a phone case: a little shiny)
+        if(TypePart(id) == StickType) {
+            // (the selfie stick: brushed metal, not a mirror - polished, the rod was all stretched streaks; a matt grip)
+            look.MetalRough = MathF.Max(look.MetalRough, 0.45f);
+            look.Shine = MathF.Min(look.Shine, 0.7f);
+            look.LeatherRough = 0.6f;
+        }
         if(CumType(TypePart(id))) {
             look.LeatherRough = 0.08f;   // (the drips: wet - very shiny - and glowing in their colour as set)
             look.LeatherGlow = look.Leather * CumGlow * 2f;
