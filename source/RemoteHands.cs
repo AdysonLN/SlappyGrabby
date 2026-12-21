@@ -178,6 +178,8 @@ public sealed partial class Plugin {
         public Vector3 PhoneOffset;
         public string PhoneLook = string.Empty;
         public Vector3? PhoneStick;   // (their selfie stick: from the grip to its far end, their body's frame - null: none)
+        public float PhoneStickSwing = StickSwingUsual;   // (how far their elbow's swung out, holding the stick - radians)
+        public Vector3? PhoneFaces, PhoneFacesShown;   // (the way its screen faces in a selfie, their body's frame - null: at their face)
         public PhonePose? PhoneHeld;                         // (how they hold it - their "Me"; null: an older plugin, yours used)
         public Vector3 PhoneOffsetShown = new(float.NaN);   // (where their phone's drawn - eased to PhoneOffset)
         public float[]? PhoneHeldShown;
