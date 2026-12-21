@@ -85,11 +85,14 @@ public sealed partial class Plugin {
             Mode("Back", 1, "Look through the rear lens.");
             Mode("Me", 2, "See yourself holding the phone.");
             ImGui.SameLine();
+            var canSwap = PhoneHandCanSwap;
+            ImGui.BeginDisabled(!canSwap);
             if(PhoneButton(config.PhoneRightHand ? "R" : "L", new Vector2(height))) {
                 config.PhoneRightHand = !config.PhoneRightHand;
                 Save();
             }
-            if(ImGui.IsItemHovered()) PluginTip.Text("Switch the hand holding the phone.");
+            ImGui.EndDisabled();
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(canSwap ? "Switch the hand holding the phone." : "Your other hand is holding someone. Let go to switch hands.");
             ImGui.SameLine();
             if(PhoneButton("Reset", tab)) ResetPhoneFraming();
             if(ImGui.IsItemHovered()) PluginTip.Text("Reset the camera: its angle, distance, zoom and framing.");

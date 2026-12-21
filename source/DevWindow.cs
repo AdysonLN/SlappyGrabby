@@ -267,8 +267,8 @@ public sealed partial class Plugin {
             if(phoneEditMode == 0) {
                 if(Section("SELFIE CAMERA - where the camera is (shared)###phcam", cameraColour)) {
                     ImGui.TextWrapped("How far you can swing the phone (dragging the mouse) - the camera stays inside:");
-                    Slider("To your left (the phone hand's side)##phl", ref config.PhoneSelfieLeft, PhoneDefaults.PhoneSelfieLeft, 0f, 89f, "%.0f deg", "How far round to your left (the side the phone's in) the phone (and camera) can go.");
-                    Slider("To your right##phl", ref config.PhoneSelfieRight, PhoneDefaults.PhoneSelfieRight, 0f, 89f, "%.0f deg", "How far round to your right (across your face) the phone (and camera) can go.");
+                    Slider("To your left (the phone hand's side)##phl", ref config.PhoneSelfieLeft, PhoneDefaults.PhoneSelfieLeft, 0f, 150f, "%.0f deg", "How far round to your left (the side the phone's in) the phone (and camera) can go.");
+                    Slider("To your right##phl", ref config.PhoneSelfieRight, PhoneDefaults.PhoneSelfieRight, 0f, 150f, "%.0f deg", "How far round to your right (across your face) the phone (and camera) can go.");
                     Slider("Up (above your face)##phl", ref config.PhoneSelfieUp, PhoneDefaults.PhoneSelfieUp, 0f, 89f, "%.0f deg", "How high above your face the phone (and camera) can go.");
                     Slider("Down (below your face)##phl", ref config.PhoneSelfieDown, PhoneDefaults.PhoneSelfieDown, 0f, 89f, "%.0f deg", "How low below your face the phone (and camera) can go. Big (60-80): down by your belly, looking up.");
                     ImGui.TextWrapped("Camera only - the arm and phone stay put:");

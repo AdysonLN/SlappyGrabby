@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 
 [Serializable]
 public sealed class Settings : IPluginConfiguration {
-    public int Version { get; set; } = 42;
+    public int Version { get; set; } = 44;
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
     public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start)
@@ -452,7 +452,7 @@ public sealed class Settings : IPluginConfiguration {
     public float PhoneFingerBend = 3f, PhoneThumbBend = 1.1f, PhoneThumbAcross = -1f;
     public float PhoneMeX = 0.133f, PhoneMeY = 0.157f, PhoneMeZ = 0.301f, PhoneDistance = 0.82f;
     public bool PhoneLook = true, PhoneEyes = true, PhoneHideUi = true, PhoneGuideSquare, PhoneGuideWide, PhoneHideHand = true;
-    public float PhoneCamToward = -0.072f, PhoneCamUp, PhoneCamSide, PhoneSelfieLeft = 89f, PhoneSelfieRight = 42f, PhoneSelfieUp = 84f, PhoneSelfieDown = 82f, PhoneSelfieLowFar = 1f, PhoneArmDown, PhoneArmForward, PhoneArmSide, PhoneArmStretch = 0.89f, PhoneShoulderShare = 0.3f, PhoneShoulderMost = 31f;
+    public float PhoneCamToward = -0.072f, PhoneCamUp, PhoneCamSide, PhoneSelfieLeft = 150f, PhoneSelfieRight = 110f, PhoneSelfieUp = 84f, PhoneSelfieDown = 82f, PhoneSelfieLowFar = 1f, PhoneArmDown, PhoneArmForward, PhoneArmSide, PhoneArmStretch = 0.89f, PhoneShoulderShare = 0.3f, PhoneShoulderMost = 31f;
     public bool PhoneFlipCamera;   // (experimental: the selfie camera set by hand - rolls / flips with your body)   // (the selfie camera off the phone - the arm stays where it is)
     public float PhoneEyesMost = 28f, PhoneEyesAimUp = -13f, PhoneEyesAimSide = 11f, PhoneHoldUp, PhoneHoldForward;
     public float PhoneChestShare = 0.12f, PhoneNeckShare = 0.5f, PhoneLookMost = 93f, PhoneEyesUp = -0.05f, PhoneEyesForward = -0.05f;
@@ -977,6 +977,20 @@ public sealed partial class Plugin : IDalamudPlugin {
             config.Version = 42;
             Save();
         }
+        if(config.Version < 43) {
+            // (the selfie's reach round each side: further, now the back turns with it - only where still as it came)
+            if(config.PhoneSelfieLeft == 89f) config.PhoneSelfieLeft = 110f;
+            if(config.PhoneSelfieRight == 42f) config.PhoneSelfieRight = 62f;
+            config.Version = 43;
+            Save();
+        }
+        if(config.Version < 44) {
+            // (further still, now the hips turn too - only where still as it came)
+            if(config.PhoneSelfieLeft == 110f) config.PhoneSelfieLeft = 150f;
+            if(config.PhoneSelfieRight == 62f) config.PhoneSelfieRight = 110f;
+            config.Version = 44;
+            Save();
+        }
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
         windows.AddWindow(pairPermissions = new PairPermissionsWindow(this));
@@ -1204,8 +1218,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             });
         try {
             var address = Scanner.ScanText(RenderSignature);
-            renderHook = Interop.HookFromAddress<RenderDelegate>(address, OnRender);
-            renderHook.Enable();
+            HookRender(address);
         } catch(Exception ex) {
             hookProblem = "Couldn't hook into the game's rendering (a game update may have moved it). Grabbing is off.";
             Log.Error(ex, "Render hook failed.");
@@ -1230,7 +1243,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         objectsGoing = true;   // (unloading: our objects go at once, not queued for a bone update that won't come)
         // (each step on its own: one that fails doesn't leave a hook or a handler behind in code that's gone)
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
-        Step(() => { renderHook?.Disable(); renderHook?.Dispose(); });
+        Step(UnhookRender);
         Step(() => ResetCharacterEffects(true));
         Step(RestoreDpsSpeed);
         Step(() => CloseConsentToasts(true));
@@ -1463,6 +1476,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("sound demo", SoundDemoBeat);
         Step("sounds", UpdateSounds);
         Step("leash actors", UpdateLeashActors);
+        Step("render order", KeepRenderOrder);
         Step("phone", UpdatePhone);
         Step("sign handles", () => { DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); });
         Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
@@ -1516,6 +1530,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private nint OnRender(nint a1, nint a2, nint a3, int a4) {
         inBoneUpdate = true;
+        LookAtRenderOrder();
         try { return OnRenderBones(a1, a2, a3, a4); } finally { inBoneUpdate = false; }
     }
 
