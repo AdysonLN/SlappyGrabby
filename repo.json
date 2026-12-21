@@ -24,13 +24,13 @@
     "Punchline": "Grab, slap, hold hands and leash characters - with your own hands, synced with your pairs (18+)",
     "AcceptsFeedback": true,
     "RepoUrl": "https://github.com/CandyAppleUwU/SlappyGrabby",
-    "TestingAssemblyVersion": "0.1.1660",
+    "TestingAssemblyVersion": "0.1.1661",
     "IsTestingExclusive": false,
     "DownloadLinkInstall": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/latest/latest.zip",
     "DownloadLinkTesting": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/testing/testing.zip",
     "DownloadLinkUpdate": "https://github.com/CandyAppleUwU/SlappyGrabby/releases/download/latest/latest.zip",
-    "LastUpdate": 1797823046,
-    "DownloadCount": 100175,
+    "LastUpdate": 1797823206,
+    "DownloadCount": 100386,
     "TestingDalamudApiLevel": 15
   }
 ]
