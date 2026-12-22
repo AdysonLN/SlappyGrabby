@@ -379,19 +379,23 @@ public sealed partial class Plugin {
                 going.Hold.StartT = going.Hold.GripT;
                 going.Hold.GripGoal = float.NaN;
                 // (moved off the shaft - or, fingering, off her pussy: its own, so a shaft's don't carry over)
-                going.Hold.StrokeNudge = going.Hold.Finger ? new Vector2(Math.Clamp(stroke.FingerLeft, -0.05f, 0.05f), Math.Clamp(stroke.FingerForward, -0.05f, 0.05f))
-                    : new Vector2(Math.Clamp(stroke.Left, -0.1f, 0.1f), Math.Clamp(stroke.Up, -0.1f, 0.1f));
-                going.Hold.FingerHigh = going.Hold.Finger ? Math.Clamp(stroke.FingerHigh, -0.05f, 0.05f) : 0f;
+                // (as far as the edit handles take them - HandDpsEdit.cs)
+                const float reach = HandEditReach, turn = HandEditTurn;
+                going.Hold.StrokeNudge = going.Hold.Finger ? new Vector2(Math.Clamp(stroke.FingerLeft, -reach, reach), Math.Clamp(stroke.FingerForward, -reach, reach))
+                    : new Vector2(Math.Clamp(stroke.Left, -reach, reach), Math.Clamp(stroke.Up, -reach, reach));
+                going.Hold.FingerHigh = going.Hold.Finger ? Math.Clamp(stroke.FingerHigh, -reach, reach) : 0f;
                 // (tapping: its own offsets - left / right, up / down, in front / back)
                 if(patting) {
-                    going.Hold.StrokeNudge = new Vector2(Math.Clamp(stroke.PatLeft, -0.1f, 0.1f), Math.Clamp(stroke.PatUp, -0.1f, 0.1f));
-                    going.Hold.FingerHigh = Math.Clamp(stroke.PatForward, -0.05f, 0.05f);
-                    going.Hold.PatTurn = new Vector3(Math.Clamp(stroke.PatTurn, -90f, 90f), Math.Clamp(stroke.PatTilt, -60f, 60f), Math.Clamp(stroke.PatRoll, -90f, 90f));
+                    going.Hold.StrokeNudge = new Vector2(Math.Clamp(stroke.PatLeft, -reach, reach), Math.Clamp(stroke.PatUp, -reach, reach));
+                    going.Hold.FingerHigh = Math.Clamp(stroke.PatForward, -reach, reach);
+                    going.Hold.PatTurn = new Vector3(Math.Clamp(stroke.PatTurn, -turn, turn), Math.Clamp(stroke.PatTilt, -turn, turn), Math.Clamp(stroke.PatRoll, -turn, turn));
                 }
+                // (the elbow's handle: swung round the arm's line, its own for each - as the wheel turns a hold's, sent as it)
+                going.Hold.ElbowTwist = Math.Clamp(patting ? stroke.ElbowPat : going.Hold.Finger ? stroke.ElbowFinger : stroke.ElbowStroke, -HandEditElbow, HandEditElbow);
                 // (stroking only: where it's gripped from, the thumb's end, how thick it's taken - none of it fingering)
                 if(going.Hold.Finger) continue;
                 going.Hold.GripFrom = Math.Clamp(stroke.From, 0, 2);
-                going.Hold.StrokeThick = Math.Clamp(stroke.Thick, -0.02f, 0.04f);
+                going.Hold.StrokeThick = Math.Clamp(stroke.Thick, -0.02f, HandEditThick);
                 going.Hold.ThumbToBase = stroke.Thumb == 1;
             }
         }

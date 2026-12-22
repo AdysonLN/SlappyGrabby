@@ -470,19 +470,20 @@ public sealed partial class Plugin {
             var tilt = Num(h, "gl", float.NaN);
             w.Tilt = float.IsFinite(tilt) ? Math.Clamp(tilt, 0f, 60f) : float.NaN;
             var thickBy = Num(h, "gk", 0f);
-            w.Thick = float.IsFinite(thickBy) ? Math.Clamp(thickBy, -0.02f, 0.04f) : 0f;
+            // (a hand DPS's offsets: as far as its edit handles take them - HandDpsEdit.cs)
+            w.Thick = float.IsFinite(thickBy) ? Math.Clamp(thickBy, -0.02f, HandEditThick) : 0f;
             if(h.TryGetProperty("gn", out var gn) && gn.ValueKind == JsonValueKind.Array && gn.GetArrayLength() == 2 &&
                gn[0].NumSingle(out var nx) && gn[1].NumSingle(out var ny) && float.IsFinite(nx) && float.IsFinite(ny))
-                w.Nudge = new Vector2(Math.Clamp(nx, -0.1f, 0.1f), Math.Clamp(ny, -0.1f, 0.1f));
+                w.Nudge = new Vector2(Math.Clamp(nx, -HandEditReach, HandEditReach), Math.Clamp(ny, -HandEditReach, HandEditReach));
             w.PatMode = Math.Clamp((int)Num(h, "pk", 0f), 0, 2);
             w.PatTurn = Vector3.Zero;
             if(h.TryGetProperty("pt", out var pt) && pt.ValueKind == JsonValueKind.Array && pt.GetArrayLength() == 3 && pt[0].NumSingle(out var ptx) &&
                pt[1].NumSingle(out var pty) && pt[2].NumSingle(out var ptz) && float.IsFinite(ptx + pty + ptz))
-                w.PatTurn = new Vector3(Math.Clamp(ptx, -90f, 90f), Math.Clamp(pty, -60f, 60f), Math.Clamp(ptz, -90f, 90f));
+                w.PatTurn = new Vector3(Math.Clamp(ptx, -HandEditTurn, HandEditTurn), Math.Clamp(pty, -HandEditTurn, HandEditTurn), Math.Clamp(ptz, -HandEditTurn, HandEditTurn));
             var highBy = Num(h, "gh", 0f);
-            w.FingerHigh = float.IsFinite(highBy) ? Math.Clamp(highBy, -0.05f, 0.05f) : 0f;
+            w.FingerHigh = float.IsFinite(highBy) ? Math.Clamp(highBy, -HandEditReach, HandEditReach) : 0f;
             w.Wheel = Math.Clamp(w.Wheel, HandCloser, HandFurther);
-            w.Elbow = Math.Clamp(Num(h, "e", 0), -150f, 150f);
+            w.Elbow = Math.Clamp(Num(h, "e", 0), -HandEditElbow, HandEditElbow);
             w.SlapId = Int(h, "sl", 0);
             w.SlapGroup = Int(h, "sg", 0) == 1;
             w.TailDrag = Int(h, "td", 0) == 1 && ZoneDef.All[zone].Kind == ZoneKind.Tail;

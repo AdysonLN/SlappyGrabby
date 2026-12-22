@@ -218,20 +218,20 @@ public sealed partial class Plugin {
             HandChoice("Motion", "on a penis", HandMotionNames, x => x.Motion, (x, v) => x.Motion = v);
             HandChoice("From", "grip from", HandStrokeFroms, x => x.From, (x, v) => x.From = v);
             HandChoice("Thumb", "thumb toward", HandThumbWays, x => x.Thumb, (x, v) => x.Thumb = v);
-            Hand("Left", "stroking, left / right (m)", -0.1f, 0.1f, 0.001f, x => x.Left, (x, v) => x.Left = v);
-            Hand("Up", "stroking, up / down (m)", -0.1f, 0.1f, 0.001f, x => x.Up, (x, v) => x.Up = v);
-            Hand("Thick", "stroking, thickness (m)", -0.02f, 0.04f, 0.001f, x => x.Thick, (x, v) => x.Thick = v);
-            Hand("FingerLeft", "fingering, left / right (m)", -0.05f, 0.05f, 0.001f, x => x.FingerLeft, (x, v) => x.FingerLeft = v);
-            Hand("FingerHigh", "fingering, up / down (m)", -0.05f, 0.05f, 0.001f, x => x.FingerHigh, (x, v) => x.FingerHigh = v);
-            Hand("FingerForward", "fingering, forward / back (m)", -0.05f, 0.05f, 0.001f, x => x.FingerForward, (x, v) => x.FingerForward = v);
+            Hand("Left", "stroking, left / right (m)", -HandEditReach, HandEditReach, 0.001f, x => x.Left, (x, v) => x.Left = v);
+            Hand("Up", "stroking, up / down (m)", -HandEditReach, HandEditReach, 0.001f, x => x.Up, (x, v) => x.Up = v);
+            Hand("Thick", "stroking, thickness (m)", -0.02f, HandEditThick, 0.001f, x => x.Thick, (x, v) => x.Thick = v);
+            Hand("FingerLeft", "fingering, left / right (m)", -HandEditReach, HandEditReach, 0.001f, x => x.FingerLeft, (x, v) => x.FingerLeft = v);
+            Hand("FingerHigh", "fingering, up / down (m)", -HandEditReach, HandEditReach, 0.001f, x => x.FingerHigh, (x, v) => x.FingerHigh = v);
+            Hand("FingerForward", "fingering, forward / back (m)", -HandEditReach, HandEditReach, 0.001f, x => x.FingerForward, (x, v) => x.FingerForward = v);
             Hand("PatSpeed", "taps a minute", 20f, 200f, 1f, x => x.PatSpeed, (x, v) => x.PatSpeed = v);
             Hand("PatStrength", "tapping, how hard", 0.1f, 1f, 0.01f, x => x.PatStrength, (x, v) => x.PatStrength = v);
-            Hand("PatLeft", "tapping, left / right (m)", -0.1f, 0.1f, 0.001f, x => x.PatLeft, (x, v) => x.PatLeft = v);
-            Hand("PatUp", "tapping, up / down (m)", -0.1f, 0.1f, 0.001f, x => x.PatUp, (x, v) => x.PatUp = v);
-            Hand("PatForward", "tapping, forward / back (m)", -0.05f, 0.05f, 0.001f, x => x.PatForward, (x, v) => x.PatForward = v);
-            Hand("PatTurn", "tapping, turn (degrees)", -90f, 90f, 1f, x => x.PatTurn, (x, v) => x.PatTurn = v);
-            Hand("PatTilt", "tapping, tilt (degrees)", -60f, 60f, 1f, x => x.PatTilt, (x, v) => x.PatTilt = v);
-            Hand("PatRoll", "tapping, roll (degrees)", -90f, 90f, 1f, x => x.PatRoll, (x, v) => x.PatRoll = v);
+            Hand("PatLeft", "tapping, left / right (m)", -HandEditReach, HandEditReach, 0.001f, x => x.PatLeft, (x, v) => x.PatLeft = v);
+            Hand("PatUp", "tapping, up / down (m)", -HandEditReach, HandEditReach, 0.001f, x => x.PatUp, (x, v) => x.PatUp = v);
+            Hand("PatForward", "tapping, forward / back (m)", -HandEditReach, HandEditReach, 0.001f, x => x.PatForward, (x, v) => x.PatForward = v);
+            Hand("PatTurn", "tapping, turn (degrees)", -HandEditTurn, HandEditTurn, 1f, x => x.PatTurn, (x, v) => x.PatTurn = v);
+            Hand("PatTilt", "tapping, tilt (degrees)", -HandEditTurn, HandEditTurn, 1f, x => x.PatTilt, (x, v) => x.PatTilt = v);
+            Hand("PatRoll", "tapping, roll (degrees)", -HandEditTurn, HandEditTurn, 1f, x => x.PatRoll, (x, v) => x.PatRoll = v);
         }
 
         group = "Faces";
