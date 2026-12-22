@@ -216,7 +216,7 @@ public sealed partial class Plugin {
 
     /// <summary>A grasp as it's told, rounded as it's sent. Never changed: another one is another grasp.</summary>
     private sealed class ToldGrasp {
-        public const int Count = 23;   // the five choices, the fingers in, five fingers' two bends, the hand's turn, its point
+        public const int Count = 23;   // the five choices, the fingers in, five fingers' two bends, the hand's turn, its point; round a shaft one more: the share they were told at
         private readonly float[] n;
         public readonly GraspTold Value;
 
@@ -224,14 +224,15 @@ public sealed partial class Plugin {
             n = numbers;
             var grip = new Grip();
             for(var i = 0; i < 5; i++) grip[i] = new(n[6 + i * 2], n[7 + i * 2]);
-            Value = new(new(n[0], n[1], n[2], n[3], n[4]), (int)n[5], grip, Quaternion.Normalize(new(n[16], n[17], n[18], n[19])), new(n[20], n[21], n[22]));
+            Value = new(new(n[0], n[1], n[2], n[3], n[4]), (int)n[5], grip, Quaternion.Normalize(new(n[16], n[17], n[18], n[19])), new(n[20], n[21], n[22]), n.Length > Count ? n[Count] : float.NaN);
         }
 
         /// <summary>The one told last while it's as good as this (null: none could be made of it).</summary>
         public static ToldGrasp? Of(in GraspTold g, ToldGrasp? last) {
             if(last != null && Near(g, last.Value)) return last;
-            var n = new float[Count];
+            var n = new float[float.IsFinite(g.Along) ? Count + 1 : Count];   // (round a shaft, the share too: the fingers made again round it as it is where the stroke has the hand there - LinkIk 79f0000)
             var s = g.Setting;
+            if(n.Length > Count) n[Count] = Fine(Math.Clamp(g.Along, 0f, 1f));
             (n[0], n[1], n[2], n[3], n[4], n[5]) = (Tenth(s.Around), Tenth(s.Knuckle), Tenth(s.Swing), Tenth(s.Raise), Tenth(s.Forward), g.Inserted);
             for(var i = 0; i < 5; i++) (n[6 + i * 2], n[7 + i * 2]) = (Tenth(g.Grip[i].X), Tenth(g.Grip[i].Y));
             (n[16], n[17], n[18], n[19]) = (Fine(g.Turn.X), Fine(g.Turn.Y), Fine(g.Turn.Z), Fine(g.Turn.W));
@@ -262,9 +263,9 @@ public sealed partial class Plugin {
 
         /// <summary>From a pair: null for anything that isn't a grasp - then the old way shows the hand.</summary>
         public static ToldGrasp? Read(JsonElement hold) {
-            if(!hold.TryGetProperty("ng", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() != Count) return null;
-            var n = new float[Count];
-            for(var i = 0; i < Count; i++) {
+            if(!hold.TryGetProperty("ng", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() is not (Count or Count + 1)) return null;   // (an older sender's: no share)
+            var n = new float[a.GetArrayLength()];
+            for(var i = 0; i < n.Length; i++) {
                 if(Finite(a[i]) is not { } v) return null;
                 n[i] = v;
             }
@@ -275,6 +276,7 @@ public sealed partial class Plugin {
             n[1] = Math.Clamp(n[1], 0, 90);
             for(var i = 3; i < 5; i++) n[i] = Math.Clamp(n[i], -15, 15);
             for(var i = 6; i < 16; i++) n[i] = Math.Clamp(n[i], -45, 120);
+            if(n.Length > Count) n[Count] = Math.Clamp(n[Count], 0, 1);
             return new(n);
         }
     }
