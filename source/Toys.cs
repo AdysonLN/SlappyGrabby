@@ -145,12 +145,14 @@ public sealed partial class Plugin {
         toyLink.SetSteady(MathF.Max(depth, level) * config.ToysDepthStrength, stroke);
     }
 
-    /// <summary>The stop key: a panic key - whatever job, HUD layout or weapon the other keys are kept to.</summary>
+    /// <summary>The stop key: a panic key - whatever job, HUD layout or weapon the other keys are kept to, and with the
+    /// phone's aim key on the same modifier.</summary>
     private bool ToyStopKeyDown() {
-        var was = keysOff;
+        var (was, aim) = (keysOff, phoneAimClaim);
         keysOff = false;
+        phoneAimClaim = 0;
         try { return ComboDown(config.ToysStopKey); }
-        finally { keysOff = was; }
+        finally { keysOff = was; phoneAimClaim = aim; }
     }
 
     /// <summary>Every toy stopped now (toys stay on: they go again with what happens next).</summary>

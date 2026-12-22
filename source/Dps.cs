@@ -411,11 +411,15 @@ public sealed partial class Plugin {
 
     internal bool CanSwitchDps(nint from, nint on, int which) => MyDpsOf(from, on, which) != null;
 
+    /// <summary>One with nobody at the other end to agree or send theirs: a copy or an actor of yours - or a pet drawn as a
+    /// person (Humanized.cs).</summary>
+    private bool LocalOrPet(nint actor) => LocalOne(actor) || (ObjectAlive(actor) && IsHumanizedPet(actor));
+
     /// <summary>(The main window's spot dropdown) the same DPS, into another spot - right away: no lining up, the
     /// animations not started over, the SimpleHeels offset left as it is.</summary>
     internal void SwitchDps(nint from, nint on, int which, int hole) {
         if(hole is < 0 or > 5 || hole == which || MyDpsOf(from, on, which) is not { } m) return;
-        if(!m.Bottom && !LocalOne(m.Target) && (RemoteFor(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
+        if(!m.Bottom && !LocalOrPet(m.Target) && (RemoteFor(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
             Say($"[Slappy & Grabby] {NameOf(m.Target)} has no {DpsNames[hole]} set up for DPS.");
             return;
         }
@@ -573,6 +577,9 @@ public sealed partial class Plugin {
             any = true;
         }
         if(any) Say("[Slappy & Grabby] DPS stopped.");
+        // (the toy remotes too: yours on someone, and a pair's on you - else their next level sets your toys going again)
+        if(remoteSession != null) RemoteStop("stopped.");
+        foreach(var (uid, side) in remoteToySides) if(side.To == mine && mine.Length > 0) RemoteToyEndFor(uid);
     }
 
     // ---------------------------------------------------------------- every frame (UI)
@@ -611,7 +618,9 @@ public sealed partial class Plugin {
 
         // yours: gone, too far for a moment, or ended by them - over
         foreach(var m in myDps.ToArray()) {
-            if(LocalOne(m.Target) || m.Target == self.Address) { if(!ObjectAlive(m.Target)) { DpsStop(m, "stopped - they're gone."); continue; } }
+            var pet = !LocalOne(m.Target) && LocalOrPet(m.Target);
+            var local = pet || LocalOne(m.Target);
+            if(local || m.Target == self.Address) { if(!ObjectAlive(m.Target)) { DpsStop(m, "stopped - they're gone."); continue; } }
             else if(!ObjectAlive(m.Target) || RemoteFor(m.Target) == null) {
                 // (gone for a moment: paused - only gone a while is it over)
                 if(m.GoneSince < 0) m.GoneSince = now;
@@ -627,11 +636,11 @@ public sealed partial class Plugin {
             var countWas = active.Count;
             void MarkMine() { if(m.Anal && active.Count > countWas) analNow.Add((active[^1].Item1, active[^1].Item2, m.Hole)); }
             // (into your spot, or yours into theirs - someone else in it, or with yours, first: over)
-            if((m.Target == self.Address || m.Target == testClone) && !DpsHoldOrStop(occupied, m, self.Address)) continue;
+            if((m.Target == self.Address || m.Target == testClone || pet) && !DpsHoldOrStop(occupied, m, self.Address)) continue;
             if(m.Target == self.Address) active.Add((self.Address, self.Address, m.Hole, MyHole(m.Hole)));
-            else if(LocalOne(m.Target)) active.Add(m.Bottom ? (m.Target, self.Address, m.Hole, MyHole(m.Hole)) : (self.Address, m.Target, m.Hole, DpsHoleFor(m.Target, m.Hole)));
+            else if(local) active.Add(m.Bottom ? (m.Target, self.Address, m.Hole, MyHole(m.Hole)) : (self.Address, m.Target, m.Hole, DpsHoleFor(m.Target, m.Hole)));
             MarkMine();
-            if(m.Target == self.Address || LocalOne(m.Target)) continue;
+            if(m.Target == self.Address || local) continue;
             if(RemoteFor(m.Target) is { } theirs) {
                 // (they've turned it away: another's in that spot of theirs - or has theirs)
                 if(theirs.Dps.Taken.Contains((mine, m.Hole, m.Bottom))) {
@@ -1057,6 +1066,7 @@ public sealed partial class Plugin {
         if(list.Length == 0) return;
         foreach(var (from, on, which, hole) in list) {
             if(from == 0 || on == 0 || DpsHand(which)) continue;   // (a hand: held and stroked - HandDps.cs)
+            if(!ObjectAlive(from) || !ObjectAlive(on)) continue;   // (the list's the last frame's: gone since)
             // (a mouth on her pussy: no shaft to bend into it - Oral.cs; its ease starts from nothing if it turns to a bob)
             if(which == 2 && OralOnPussy(from, on)) {
                 // (its ease keyed by the one licked: theirs into someone else at the same time - a shaft in a mouth while

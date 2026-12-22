@@ -305,6 +305,8 @@ public sealed partial class Plugin {
                 if(plugin.leashLines.Count == 0 && plugin.leashCarry) { if(NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null, "leashcarry")) { plugin.HideMyLeashNow(); plugin.leashCarry = false; } anything = true; }
                 if(plugin.fightOn) { if(NowRow(FontAwesomeIcon.FistRaised, "Fight", "you're in one", null, "fightnow")) plugin.FightCommand("leave"); anything = true; }
                 if(plugin.phoneUp) { if(NowRow(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", null, "phonenow")) plugin.PutPhoneAway(); anything = true; }
+                var remoteRow = 0;
+                foreach(var (label, stop) in plugin.RemoteToyRows()) { if(NowRow(FontAwesomeIcon.Bolt, "Toy remote", label, null, $"remotenow{remoteRow++}")) stop(); anything = true; }
                 if((config.DangleParts & LooseAll) != 0) { if(NowRow(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", null, "danglenow")) { config.DangleParts = 0; changed = true; } anything = true; }
                 if(!anything) {
                     var dps = plugin.GrabbingTits;
@@ -864,6 +866,7 @@ public sealed partial class Plugin {
         /// <summary>(The climax heart) its popup, opened by a right-click: the heart's, Cum's or Aimed cum's keybind and command.</summary>
         internal void HeartBindPopup(string popup, int which) {
             if(!PluginTip.BeginPopup(popup)) return;
+            plugin.heartBindDrawnFrame = ImGui.GetFrameCount();
             var config = plugin.config;
             var (name, command) = which switch { 20 => ("Cum", "/slappy cum"), 21 => ("Aimed cum", "/slappy cum aim"), _ => ("Climax", "/slappy dps climax") };
             ImGui.TextColored(Soft, name);

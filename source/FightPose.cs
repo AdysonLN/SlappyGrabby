@@ -83,7 +83,7 @@ public sealed partial class Plugin {
         if(testClone != 0 && (fightDummy.In || fightDummy.Down || now - fightDummy.UpAt < FightUpTime)) PoseFighter(testClone, fightDummy, now);
         foreach(var remote in remotes.Values) {
             var f = remote.Fight;
-            if(remote.Owner != 0 && (f.In || f.Down || now - f.UpAt < FightUpTime)) PoseFighter(remote.Owner, f, now);
+            if(remote.Owner != 0 && (f.In || f.Down || now - f.UpAt < FightUpTime) && ObjectAlive(remote.Owner)) PoseFighter(remote.Owner, f, now);
         }
     }
 

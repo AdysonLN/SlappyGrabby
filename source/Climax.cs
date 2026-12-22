@@ -116,7 +116,7 @@ public sealed partial class Plugin {
         // (and your pairs standing within 4 m of you - never anyone else: they've agreed to nothing)
         if(me != 0 && Root(me, out var mine, out _, out _))
             foreach(var remote in remotes.Values)
-                if(remote.Owner != 0 && !list.Contains(remote.Owner) && Root(remote.Owner, out var theirs, out _, out _) && Vector3.Distance(mine, theirs) <= CumPairsWithin)
+                if(remote.Owner != 0 && !list.Contains(remote.Owner) && ObjectAlive(remote.Owner) && Root(remote.Owner, out var theirs, out _, out _) && Vector3.Distance(mine, theirs) <= CumPairsWithin)
                     list.Add(remote.Owner);
         // (your group - no DPS needed - and whoever a shot's aimed at: you, your copy, a pair)
         foreach(var grouped in cumGroupActors) if(grouped != 0 && !list.Contains(grouped)) list.Add(grouped);
@@ -124,7 +124,8 @@ public sealed partial class Plugin {
             foreach(var aim in cumAims.Values)
                 if(aim.Actor != 0 && !list.Contains(aim.Actor) && ObjectAlive(aim.Actor) && (LocalOne(aim.Actor) || RemoteFor(aim.Actor) != null)) list.Add(aim.Actor);
         // (never on a Lalafell: nothing lands on one, nothing's aimed at one)
-        list.RemoveAll(a => a != 0 && ObjectAlive(a) && DrawnLalafell(a));
+        // (nor on someone who's gone: their body isn't there to read)
+        list.RemoveAll(a => a != 0 && (!ObjectAlive(a) || DrawnLalafell(a)));
         return list.ToArray();
     }
 
@@ -547,16 +548,35 @@ public sealed partial class Plugin {
         foreach(var o in otherClimaxes) if(now - o.At < ClimaxLength && ObjectAlive(o.Actor)) ThrobShaft(o.Actor, now - o.At);
     }
 
+    /// <summary>Whoever came, or has some of it on them, gone from the game: what's theirs dropped - their body isn't
+    /// there to read any more.</summary>
+    private void ForgetGoneFluid() {
+        var here = new HashSet<nint>();
+        foreach(var obj in Objects) here.Add(obj.Address);
+        otherClimaxes.RemoveAll(o => !here.Contains(o.Actor));
+        foreach(var p in shotPieces)
+            if(p.OnActor != 0 && !here.Contains(p.OnActor)) { p.Stage = 0; p.Strand = -1; p.Next = -1; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
+        foreach(var strand in cumStrands)
+            if(strand.On && Array.Exists(strand.P, p => p.State == 2 && p.Actor != 0 && !here.Contains(p.Actor))) strand.On = false;
+    }
+
     /// <summary>Emit and simulate from the finished pose.</summary>
     private unsafe void ApplyClimax() {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(climaxLastAt > 0 ? now - climaxLastAt : 0, 0, 0.05);
         climaxLastAt = now;
+        if(climaxRestart || now <= cumShotUntil) ForgetGoneFluid();
         if(climaxRestart) {
             climaxRestart = false;
-            // (the last shot's strands still settling: kept as they are, staying - not dropped for the new ones)
-            foreach(var strand in cumStrands) { if(strand.On && CumStays) KeepStrand(strand); strand.On = false; }
-            shotsDue.Clear();
+            // (the last shot's strands still settling: kept as they are, staying - not dropped for the new ones. Yours
+            // only: someone else's are still flying)
+            var mine = SelfActor()?.Address ?? 0;
+            foreach(var strand in cumStrands) {
+                if(strand.From != 0 && strand.From != mine) continue;
+                if(strand.On && CumStays) KeepStrand(strand);
+                strand.On = false;
+            }
+            shotsDue.RemoveAll(d => d.From == 0 || d.From == mine);
             strandLast.Clear();
         }
         if(now > cumShotUntil) return;
@@ -933,13 +953,14 @@ public sealed partial class Plugin {
         var limit = ShotPiecesUsed;
         for(var i = 0; i < limit; i++) {
             var p = shotPieces[i];
-            if(p.Stage == 0) return i;
+            if(p.Stage == 0) { p.OnActor = 0; return i; }
             if(p.Stage == 6) { if(kept < 0 || p.Since < shotPieces[kept].Since) kept = i; continue; }   // (kept already: only a stand-in for the one ahead's line)
             if(p.Stage >= 2 && (oldest < 0 || p.Since < shotPieces[oldest].Since)) oldest = i;   // (on the floor or on skin the longest)
         }
         var pick = kept >= 0 ? kept : oldest >= 0 ? oldest : climaxRandom.Next(limit);
         // (taken from a strand: nothing links to it any more)
         foreach(var p in shotPieces) if(p.Next == pick) p.Next = -1;
+        shotPieces[pick].OnActor = 0;   // (nor is it on whoever it was on)
         return pick;
     }
 

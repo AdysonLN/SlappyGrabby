@@ -110,7 +110,7 @@ public sealed partial class Plugin {
     /// <summary>Every game tick, before the game reads its keys: the fight's keys read - and kept from the game (your
     /// hotbars don't fire); knocked down or staggered, the movement keys too.</summary>
     private void FightKeysTick() {
-        if(!FightActive) { fightBlockKey = false; Array.Clear(fightKeyWas); return; }
+        if(!FightActive || !config.Enabled) { fightBlockKey = false; Array.Clear(fightKeyWas); return; }
         if(typingNow || !GameInFront()) { fightBlockKey = false; return; }
         try {
             for(var i = 0; i < FightKeys.Length; i++) {

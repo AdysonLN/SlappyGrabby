@@ -97,7 +97,8 @@ public sealed partial class Plugin {
         if(ICarry(remote)) return true;
         if(CarriesMe(remote)) return false;
         // (a leash: the one holding it leads)
-        if(remote.Owner != 0 && MyLeashOn(remote.Owner)) return true;
+        // (each clipped one on the other at once: only the one that was taken - LeashCrossed; yours in free mode: theirs leads)
+        if(remote.Owner != 0 && MyLeashOn(remote.Owner) && (!LeashedBy(remote.Owner) || LeashCrossed(remote.Uid))) return true;
         if(remote.Owner != 0 && LeashedBy(remote.Owner)) return false;
         // (dragged by the tail: the one dragging leads - the other can't lead back)
         if(TailLead(remote) is var byTail and not 0) return byTail > 0;

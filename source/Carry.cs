@@ -1234,6 +1234,7 @@ public sealed partial class Plugin {
         foreach(var c in pairs) {
             try {
                 if(c.Weight <= 0.001f || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried) continue;
+                if(!ObjectAlive(c.Carrier) || !ObjectAlive(c.Carried)) continue;   // (the list's the last frame's: gone since)
                 if(!Root(c.Carrier, out var kAt, out var kTurn, out var kScale) || !Root(c.Carried, out var cAt, out var cTurn, out var cScale)) continue;
                 if(Vector3.Distance(kAt, cAt) > 15f) continue;   // (never drawn stretched far off their own spot)
                 if(BothUnseen(c.Carrier, c.Carried)) continue;   // (both far off or off the screen: not posed)
@@ -1511,7 +1512,7 @@ public sealed partial class Plugin {
             var first = carryAfterKissSeen.Add(c.Carrier);   // (carrying more than one: the hands are the first one's)
             if(!moved.Contains(c.Carrier) && !moved.Contains(c.Carried)) continue;
             var fit = c.Fit != null && c.Fit.Kind == c.Kind && CarryData.ByGrab[c.Kind] ? c.Fit : null;
-            if(fit == null) continue;
+            if(fit == null || !ObjectAlive(c.Carrier) || !ObjectAlive(c.Carried)) continue;
             if(!Root(c.Carrier, out var kAt, out var kTurn, out var kScale) || !Root(c.Carried, out var cAt, out var cTurn, out var cScale)) continue;
             var kPose = Pose(c.Carrier, out _);
             var dPose = Pose(c.Carried, out _);

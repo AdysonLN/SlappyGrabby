@@ -1112,13 +1112,19 @@ public sealed partial class Plugin {
     }
 
     private void StopLead() {
-        foreach(var (who, st) in idled) { try { EndHeldIdle(who, st); } catch { } }
+        EndLed();
+        foreach(var index in new List<ushort>(cloneIndices)) DeleteCloneIndex(index);
+    }
+
+    /// <summary>Everyone led or held standing put back as they were, all at once - their copies gone. (Actors of your own
+    /// and the test copy aren't: they stay.)</summary>
+    private void EndLed() {
+        foreach(var (who, st) in idled) { try { if(ObjectAlive(who)) EndHeldIdle(who, st); } catch { } }
         idled.Clear();
         foreach(var l in led.Values) l.Releasing = true;
         for(var i = 0; i < 200 && led.Count > 0; i++) StepLed(1f);
         travelling.Clear();
         while(npcClones.Count > 0) ForgetClone(npcClones[^1], true);
-        foreach(var index in new List<ushort>(cloneIndices)) DeleteCloneIndex(index);
     }
 
     // ---------------------------------------------------------------- NPC copies (kept in view out of range)

@@ -26,6 +26,7 @@ public sealed partial class Plugin {
     private string undressTo = string.Empty;  // whose (their character's hash)
     private int undressSlot;
     private string? dressedState;             // what you wore before the first piece came off (Glamourer's own text of it)
+    private ulong dressedFor;                 // (...and on which character)
 
     private readonly HashSet<string> undressOnce = new();
     private readonly Dictionary<string, DateTime> undressDenied = new();
@@ -107,10 +108,20 @@ public sealed partial class Plugin {
 
     private readonly HashSet<int> underwearOn = new();   // (areas last taken off to the underwear layer - when what's worn can't be read)
 
+    /// <summary>On another character than the one undressed: what that one wore isn't this one's to put on.</summary>
+    private void ForgetOthersClothes() {
+        var now = LocalCharacterId();
+        if(dressedFor == now) return;
+        dressedFor = now;
+        dressedState = null;
+        underwearOn.Clear();
+    }
+
     /// <summary>That piece off your own character (what you wore remembered first, for /slappy redress). The underwear
     /// layer on: to it first - and only once what's worn there is that layer's, on to the naked layer.</summary>
     private void TakeOff(int slot, string by) {
         if(!UndressSlotKnown(slot) || Objects.LocalPlayer is not { } self) return;
+        ForgetOthersClothes();
         try {
             var index = (int)self.ObjectIndex;
             if(dressedState == null) {
@@ -212,6 +223,7 @@ public sealed partial class Plugin {
     /// <summary>/slappy redress: what you wore before the first piece came off, back on.</summary>
     private void RedressCommand() {
         if(Objects.LocalPlayer is not { } self) return;
+        ForgetOthersClothes();
         var partsBack = PutPartsBack();   // (partial undressing: our mod options back)
         if(dressedState == null) { Say(partsBack ? "[Slappy & Grabby] dressed again." : "[Slappy & Grabby] nothing was taken off - nothing to put back."); return; }
         try {
@@ -243,6 +255,7 @@ public sealed partial class Plugin {
         var isNew = remote.UndressCount >= 0 && count > remote.UndressCount;
         remote.UndressCount = count;   // (the first heard: only remembered - what was asked before you met isn't asked now)
         if(!isNew || !(UndressSlotKnown(slot) || slot == UndressRedress) || to.Length == 0 || to != MyIdent()) return;
+        ForgetOthersClothes();
         if(slot == UndressRedress && dressedState == null && partialSwitches.Count == 0) return;   // (nothing was taken off)
         if(!config.Enabled || SelfLalafell || InPvPMatch) return;
         if((DateTime.UtcNow - remote.UndressAskedAt).TotalSeconds < 1) return;   // (not a stream of them)

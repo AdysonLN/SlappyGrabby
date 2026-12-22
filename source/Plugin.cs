@@ -1071,6 +1071,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Interface.UiBuilder.Draw += OnDraw;
         Framework.Update += OnFrameworkUpdate;
         ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation, Actors.cs)
+        PenumbraStartListen();
         Client.Logout += OnLogout;
         ContextMenu.OnMenuOpened += OnPairMenuOpened;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
@@ -1271,6 +1272,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (each step on its own: one that fails doesn't leave a hook or a handler behind in code that's gone)
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
         Step(UnhookRender);
+        Step(PovHeadBack);   // (your head, shrunk in first person: as it was)
         Step(ArmRecordUnload);   // (dev: a recording running stopped and written - its hooks went with the bone update)
         Step(() => ResetCharacterEffects(true));
         Step(RestoreDpsSpeed);
@@ -1279,6 +1281,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(RemoveNoteBars);
         Step(StopIpc);
         Step(ActorAnimsUnlisten);   // (Penumbra's file loads: not into code that's gone)
+        Step(PenumbraStartUnlisten);
         Step(() => { if(statsUnsaved) Save(); });
         Step(() => PutPartsBack());   // (partial undressing: our temporary mod settings don't outlive us)
         Step(StopWalkHook);
@@ -1312,6 +1315,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(() => HideTargetArrow(false));
         Step(StopSync);
         Step(ShutdownToys);
+        Step(() => ShowLeader(0, null, default));   // (the one leading you: drawn where they are again)
         Step(StopLead);
         Step(StopSounds);
         Step(ActorsRemoveAll);   // (actors: their collections, Customize+ profiles and Glamourer state with them)
@@ -1388,9 +1392,33 @@ public sealed partial class Plugin : IDalamudPlugin {
         try { StopToys(); } catch(Exception) { }
         try { HugRelease(); } catch(Exception) { }
         try { RemoteStop(null); } catch(Exception) { }
-        if(phoneUp) PutPhoneAway();
-        if(fightOn) FightCommand("leave");
+        void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[off] {ex.Message}"); } }
+        Try(PutPhoneAway);
+        Try(() => { fightMe.Down = false; FightEnd(string.Empty); });   // (knocked out too: nothing gets you up while it's off)
         partialSelf = null; partialLookups.Clear();   // (partial undressing: nothing looked up comes off later)
+        // (what's otherwise given back bit by bit, every frame - with the plugin off none of those steps run: all of it now)
+        Try(LetGoAllHeld);   // (first: while someone's held, where they're put isn't taken)
+        Try(EndLed);
+        Try(() => ShowLeader(0, null, default));
+        Try(EndLeaderCopy);
+        carriedByOwner = 0;
+        carriedLocked = leashedByPair = onPairLeash = false;
+        walkTarget = null;
+        walkFacing = float.NaN;
+        followingPair = softJump = false;
+        followedOwner = 0;
+        gameFollowStopFrames = 0;
+        Try(RestoreWalkToggle);
+        Try(RestoreLegacyMovement);
+        Try(() => LockCameraZoom(false));
+        Try(() => { if(targetCircleWas == true) GameConfig.UiControl.Set("TargetCircleType", 1u); targetCircleWas = null; });
+        Try(() => HideTargetArrow(false));
+        crouchWheelWanted = false;
+        carryNow = Array.Empty<CarryPair>(); carryEase.Clear();
+        Try(HideCarriedWeapons);   // (nobody carried now: their weapons shown again)
+        Try(SequenceStop);
+        Try(ClearDpsWatch);
+        Try(RemoveAllLeashActors);
         Say("[Slappy & Grabby] turned off - everything stopped, sync disconnected.");
     }
 
@@ -1415,7 +1443,10 @@ public sealed partial class Plugin : IDalamudPlugin {
             KeepDevWindowsClosed();
             // (every window with the keybinds in it closed while it waited for a key: not waiting any more - or no key of ours
             // works. The options window (/slappy settings) and the introduction show them too, without the main window up)
-            if(CapturingKey != 0 && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) CancelCapture();
+            // (nor with one set where there's no window: the phone bar's aim key, the climax heart's right-click popup)
+            var setElsewhere = CapturingKey == 18 ? phoneUp && !GameGui.GameUiHidden
+                : CapturingKey is >= 19 and <= 21 && Dalamud.Bindings.ImGui.ImGui.GetFrameCount() - heartBindDrawnFrame <= 1;
+            if(CapturingKey != 0 && !setElsewhere && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) CancelCapture();
             MoreArmExamples = config.MoreArmExamples;
         });
         Step("server info bar", UpdateServerInfoBar);

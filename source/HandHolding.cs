@@ -193,15 +193,27 @@ public sealed partial class Plugin {
         // (the other actors' hands - GPose's, an actor's of yours: the hand they hold comes to meet theirs too)
         foreach(var (owner, set) in gposeHands) Consider(owner, set);
         foreach(var ((who, side), (owner, by)) in wanted) {
-            // (its own hand busy with something else: it stays with that)
-            if(SelfActor() is { } me && who == me.Address && hands[side] != null) continue;
-            if(gposeHands.TryGetValue(who, out var own) && own[side] != null) continue;
+            // (its own hand busy with something else: it stays with that - out of the one holding it, at once: letting go
+            // slowly, it'd still be put in their hand after its own. Out of reach and back down: not busy)
+            var busy = SelfActor() is { } me && who == me.Address ? hands[side] : null;
+            if(busy == null && gposeHands.TryGetValue(who, out var own)) busy = own[side];
+            busy ??= RemoteFor(who)?.Hands[side];
+            // (each holding the other's: the same two hands - one takes over where the other is, no dropping down and up
+            // again: its own from here on once it's as far up, and back to this one as soon as its own lets go)
+            var joined = busy != null && busy.Actor == owner && busy.Zone == ZoneDef.HandZone(by.Side);
+            if(busy != null && !(busy.Away && busy.Weight <= 0) && !(joined && busy.Releasing)) {
+                if(partners.TryGetValue(who, out var was) && was[side] is { } before) {
+                    if(joined && !busy.Away && busy.Weight < before.Weight) busy.Weight = before.Weight;
+                    else was[side] = null;
+                }
+                continue;
+            }
             if(!partners.TryGetValue(who, out var set)) partners[who] = set = new HandHold?[2];
             var held = set[side];
             if(held == null || held.Releasing || held.Actor != owner || held.Zone != ZoneDef.HandZone(by.Side)) {
                 set[side] = new HandHold {
                     Side = side, Actor = owner, Zone = ZoneDef.HandZone(by.Side), Partner = true, HasTarget = true, Size = 1,
-                    Weight = held != null && held.Actor == owner ? held.Weight : 0,
+                    Weight = held != null && held.Actor == owner ? held.Weight : joined ? busy!.Weight : 0,
                     SurfaceWorld = by.IntendedPalm, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
                 };
             }

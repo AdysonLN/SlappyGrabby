@@ -118,6 +118,8 @@ public sealed partial class Plugin {
         if(selfieStickDirty) { selfieStickDirty = false; Save(); }
         phoneSign = new();
         phoneUp = false;
+        selfieMouseBlock = false;
+        PhoneCollision(false);
         RestoreFaceAfterPhone();
         phoneStickHeld = phoneBarMoving = false;
         phoneStick = default;

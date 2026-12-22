@@ -562,7 +562,7 @@ public sealed partial class Plugin {
         var theirYanks = Int(d, "yk", 0);
         var yankTo = Str(d, "ykt");
         var yankMine = Objects.LocalPlayer is { } yankSelf ? IdentOf(yankSelf.Address) : string.Empty;
-        var yankOk = leashes.Any(w => w.To == yankTo && (yankTo == yankMine ? IAcceptLeash(remote.Uid) : w.Ok));
+        var yankOk = leashes.Any(w => w.To == yankTo && (yankTo == yankMine ? IAcceptLeash(remote.Uid, w.Balloon) : w.Ok));
         if(remote.YankCount >= 0 && theirYanks > remote.YankCount && remote.Owner != 0 && yankOk && byIdent.TryGetValue(yankTo, out var yankedHere) &&
            (DateTime.UtcNow - remote.YankedAt).TotalSeconds >= 0.35) {   // (as often as your own clicks can - not a stream of them)
             remote.YankedAt = DateTime.UtcNow;
@@ -572,7 +572,7 @@ public sealed partial class Plugin {
         // (they put you on their leash: your hand on theirs lets go - and your hold hands key with them goes off)
         if(remote.Owner != 0 && Objects.LocalPlayer is { } leashSelf && IdentOf(leashSelf.Address) is { Length: > 0 } mine)
             foreach(var w in leashes)
-                if(w.To == mine && IAcceptLeash(remote.Uid)) {
+                if(w.To == mine && IAcceptLeash(remote.Uid, w.Balloon)) {
                     var real = PairOfCopy(remote.Owner) is var lr and not 0 ? lr : remote.Owner;
                     if(IHoldHandOf(real)) { ReleaseHandsOn(remote.Owner); Log.Warning($"[leash] pair {remote.Uid} put you on their leash - your hand lets go"); }
                     if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
@@ -636,6 +636,8 @@ public sealed partial class Plugin {
         handsJoinedAt.Remove(uid);
         leashOnce.Remove(uid);
         leashOnAt.Remove(uid);
+        balloonOnce.Remove(uid);
+        balloonOnAt.Remove(uid);
         carryOnce.Remove(uid);
         tailDragOnce.Remove(uid);
         kissOnce.Remove(uid);
@@ -696,7 +698,7 @@ public sealed partial class Plugin {
                     else on = byIdent.TryGetValue(w.To, out var found) ? found : 0;
                     if(on == 0 || on == remote.Owner) continue;
                     if(w.To != "mself" && !w.Balloon && (DrawnLalafell(on) || (owner != 0 && DrawnLalafell(owner)))) continue;   // (left out - whatever their side sends; a balloon: Lalafell too)
-                    if(w.To != "mself" && (on == self ? !IAcceptLeash(remote.Uid) : !w.Ok)) continue;
+                    if(w.To != "mself" && (on == self ? !IAcceptLeash(remote.Uid, w.Balloon) : !w.Ok)) continue;
                     lines.Add(new LeashLine { Actor = on, Side = w.Side, Slot = w.Slot, Skin = w.Skin, CuffFront = w.CuffFront, Balloon = w.Balloon, NippleRest = w.Nipple, NippleOut = w.NippleOut, Length = w.Length, SpotRest = w.To == "mself" ? null : w.Spot, SpotOut = w.SpotOut,
                         Crotch = w.Crotch, MinionRest = w.To == "mself" ? w.Minion : null });
                 }

@@ -319,7 +319,14 @@ public sealed partial class Plugin {
 
     private unsafe void JiggleOne(nint actor, JiggleRun run, float dt) {
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
-        if((CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= CarryLooseWithin) || OffScreen(actor)) { foreach(var p in run.Parts) p.On = false; return; }
+        if((CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= CarryLooseWithin) || OffScreen(actor)) {
+            // (the knocks it takes meanwhile dropped - they piled up, and all of them hit at once when it was seen again)
+            foreach(var p in run.Parts) { p.On = false; Array.Clear(p.Push); Array.Clear(p.SpinPush); }
+            Array.Clear(run.PulsePush);
+            run.Pulse = run.PulseSpeed = 0f;
+            run.Upper.Reset(); run.Hips.Reset();
+            return;
+        }
         ReactOne(actor, run, dt);
         var settings = JiggleSettingsOf(actor);
         var size = MathF.Max(rootScale.Y, 0.01f);

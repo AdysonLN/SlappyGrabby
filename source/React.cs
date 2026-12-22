@@ -48,10 +48,14 @@ public sealed partial class Plugin {
             for(var j = 0; j < ReactSpreadFrames; j++) pending |= torsoIn[j] != Vector3.Zero || headIn[j] != Vector3.Zero;
             if(!float.IsFinite(Torso.X + Torso.Y + Torso.Z + TorsoSpeed.X + TorsoSpeed.Y + TorsoSpeed.Z + Head.X + Head.Y + Head.Z + HeadSpeed.X + HeadSpeed.Y + HeadSpeed.Z) ||
                (!pending && Torso.Length() < 1e-4f && TorsoSpeed.Length() < 1e-3f && Head.Length() < 1e-4f && HeadSpeed.Length() < 1e-3f)) {
-                Torso = TorsoSpeed = Head = HeadSpeed = Vector3.Zero;
-                Array.Clear(torsoIn); Array.Clear(headIn);
-                Active = false;
+                Reset();
             }
+        }
+
+        public void Reset() {
+            Torso = TorsoSpeed = Head = HeadSpeed = Vector3.Zero;
+            Array.Clear(torsoIn); Array.Clear(headIn);
+            Active = false;
         }
     }
 
