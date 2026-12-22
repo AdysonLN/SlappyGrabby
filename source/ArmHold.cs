@@ -139,7 +139,7 @@ public sealed partial class Plugin {
     private readonly ArmTrunk armTrunk = new();
     private const float ArmTrunkSpeed = 45f, ArmTrunkEdge = 0.05f;   // degrees a second; how far (m) from where it's dragged to a hand is held back before you lean
     private int handsLegsFrame = -10;          // (the last frame your legs took you to a grab: KissLegs.cs, HandsLegs)
-    private const int ArmWayQueries = 200, ArmWayFrames = 30;   // the way looked for: questions a frame, and frames at most
+    private const int ArmWayQueries = 120, ArmWayLeast = 40, ArmWayFrames = 30;   // the way looked for: questions a frame, those the hold asked counted in, but so many at least; and frames at most
 
     /// <summary>UI thread: keeps your body prepared while the switch is on, and those you hold or rest the mouse on - so
     /// they're there when you click. Not everyone the mouse passes: in a crowd that was a body after the other.</summary>
@@ -373,10 +373,12 @@ public sealed partial class Plugin {
         var bound = (holds || !mine.Way.Found || mine.From != null && !mine.Over.Found) && scene.Frame.Bind(scene.Input, renderFrame);
         if(bound) scene.Surface.Rebind(own);
         mine.Stuck = false;
+        var forWay = ArmWayQueries;
         if(holds) {
             var was = mine.State;
             mine.Ask = new(spot * rootScale, outward, fingers);
             mine.State = bound ? mine.Slide.Update(frame, mine.Ask, scene.Surface, own, dt) : ArmState.None;
+            if(bound) forWay = Math.Max(ArmWayQueries - mine.Slide.Queries, ArmWayLeast);
             if(mine.State == ArmState.Held) {
                 if(mine.Pose != null && mine.Weight > 0 && (mine.Gone || mine.Slide.Switched)) {
                     mine.Over.Release();
@@ -411,7 +413,7 @@ public sealed partial class Plugin {
             if(mine.Over.Found || mine.Looked >= ArmWayFrames) mine.Share += dt / ArmReachTime;
             else {
                 mine.Looked++;
-                if(bound) mine.Over.Find(start, made.Model, metres, arm, scene.Surface, own, ArmWayQueries);
+                if(bound) mine.Over.Find(start, made.Model, metres, arm, scene.Surface, own, forWay);
             }
             shown = mine.Share > 0 ? mine.Over.Write(SmoothStep(MathF.Min(mine.Share, 1)), start, arm, made.Model, metres) : left;
             if(mine.Share >= 1) (mine.From, mine.Looked) = (null, 0);
@@ -423,7 +425,7 @@ public sealed partial class Plugin {
             // (it stays where it is while its way is looked for - a few frames)
             if(!mine.Way.Found && mine.Looked < ArmWayFrames) {
                 mine.Looked++;
-                if(!bound || !mine.Way.Find(frame, made.Model, metres, arm, scene.Surface, own, ArmWayQueries)) hold.Weight = mine.Weight;
+                if(!bound || !mine.Way.Find(frame, made.Model, metres, arm, scene.Surface, own, forWay)) hold.Weight = mine.Weight;
             }
             shown = mine.Way.Write(SmoothStep(hold.Weight), frame, arm, made.Model, metres);
         }
