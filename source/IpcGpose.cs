@@ -56,9 +56,8 @@ public sealed partial class Plugin {
             if(!IpcGposeReady || gposeMineBefore == null || IpcPreset(name) is not (var at and >= 0) || mainConfig.DpsPresets?[at] is not { } preset) return false;
             // (into yours - not whoever's settings the window happens to show)
             var editing = gposeEditing;
-            ipcAdding = true;
             gposeEditing = 0;
-            try { DpsPresetLoad(preset); } finally { ipcAdding = false; gposeEditing = editing; }
+            try { DpsPresetLoad(preset); } finally { gposeEditing = editing; }
             dpsPresetPicked = at;
             dpsPresetName = preset.Name;
             return true;
@@ -81,7 +80,7 @@ public sealed partial class Plugin {
         timing.RegisterAction(on => IpcTry("ExternalTiming", () => {
             if(!Framework.IsInFrameworkUpdateThread) return;
             externalTiming = on;
-            if(on) ReleaseTimedByIpc();
+            ReleaseTimedByIpc();
         }));
         ipcGposeOff.Add(timing.UnregisterAction);
         ipcChanged = Interface.GetIpcProvider<object>(Gate("Changed"));
@@ -172,12 +171,9 @@ public sealed partial class Plugin {
             case 0 or 1 or 6:
                 var pair = act.Type == 0 ? (doer, other, act.Hole) : (other, doer, act.Type == 6 ? 2 : act.Hole == 0 ? DpsLeftHand : DpsRightHand);
                 dpsPoseKinds.Remove(pair);   // (the same two the other way, a rimjob for a mouth: not still that)
-                ipcAdding = true;
-                try {
-                    if(act.Type == 0) DpsPoseAdd(doer, other, act.Hole);
-                    else if(act.Type == 1) DpsPoseAddHand(doer, other, act.Hole, act.Kind);
-                    else DpsPoseAddRim(doer, other);
-                } finally { ipcAdding = false; }
+                if(act.Type == 0) DpsPoseAdd(doer, other, act.Hole);
+                else if(act.Type == 1) DpsPoseAddHand(doer, other, act.Hole, act.Kind);
+                else DpsPoseAddRim(doer, other);
                 full = dpsPose.Count >= 16;
                 break;
             case 2:
@@ -294,11 +290,11 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- whose timing it is
 
-    private bool externalTiming;   // (the other plugin plays the animations: a DPS put there through IPC isn't started over, sped up or lined up here)
-    private bool ipcAdding;        // (being put there through IPC now)
+    private bool externalTiming;   // (the other plugin plays the animations: no DPS posed in GPose is started over, sped up or lined up here - whoever put it there)
+    private bool TimingIsTheirs => externalTiming && Client.IsGPosing;
 
-    /// <summary>In a pair put there through IPC, its timing the other plugin's: how fast and from where it plays isn't ours.</summary>
-    private bool TimedByIpc(nint actor) => externalTiming && (dpsPoseByIpc.Any(k => k.Giver == actor || k.Receiver == actor) || dpsPoseByIpcOwn.Any(k => k.Giver == actor || k.Receiver == actor));
+    /// <summary>In a DPS posed in GPose, the timing the other plugin's: how fast and from where it plays isn't ours.</summary>
+    private bool TimedByIpc(nint actor) => TimingIsTheirs && dpsPose.Any(p => p.Giver == actor || p.Receiver == actor);
 
     // ---------------------------------------------------------------- told when something's changed
 

@@ -141,15 +141,13 @@ public sealed partial class Plugin {
         if(giver == 0 || receiver == 0 || hole is < 0 or > 5 || (giver == receiver && !DpsHand(hole))) return;
         // (put there again: not the other plugin's any more - its IPC add marks it again after this, Ipc.cs)
         dpsPoseByIpc.Remove((giver, receiver));
-        dpsPoseByIpcOwn.Remove((giver, receiver));
         // (a giver's one shaft goes one place - but both of someone's hands may be on it at once)
         // (...and it may be between several pairs of breasts at once)
         dpsPose.RemoveAll(p => p.Giver == giver && !(DpsHand(hole) && DpsHand(p.Hole) && p.Receiver == receiver && p.Hole != hole) &&
                                !(hole == DpsTits && p.Hole == DpsTits && p.Receiver != receiver));
         if(dpsPose.Count < 16) dpsPose.Add((giver, receiver, hole));
-        if(ipcAdding) dpsPoseByIpcOwn.Add((giver, receiver));
         DpsPoseByIpcPrune();
-        if(ipcAdding && externalTiming) { ReleaseTimedByIpc(); return; }   // (the other plugin lines them up)
+        if(TimingIsTheirs) { ReleaseTimedByIpc(); return; }   // (the other plugin lines them up, whoever put them there)
         SceneAlignAsk(giver, receiver, hole);   // (auto align on: the one that can be moved, put there - SceneAlign.cs)
     }
 

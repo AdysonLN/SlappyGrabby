@@ -52,6 +52,7 @@ public sealed partial class Plugin {
     /// <summary>(Every frame, UI) what's been measured: put there - its nudge started over.</summary>
     private unsafe void UpdateSceneAlign() {
         while(sceneAlignDone.TryDequeue(out var done)) {
+            if(TimingIsTheirs) continue;   // (asked for just before another plugin took over: it lines them up)
             if(done.Failed != null) { Say($"[Slappy & Grabby] auto align: {done.Failed}."); continue; }
             if(!SceneMovable(done.Mover)) continue;
             var obj = (GameObjectStruct*)done.Mover;

@@ -80,6 +80,7 @@ public sealed partial class Plugin {
         // (as it was going - every part of it, a mouth and both hands on the one shaft too: put there as it is)
         dpsPose.Clear();
         foreach(var one in there) if(dpsPose.Count < 16) dpsPose.Add(one);
+        ReleaseTimedByIpc();   // (another plugin has the timing already: these too)
         // (a mouth or a hand that was on the butthole: on it still - not round the front)
         foreach(var one in behind) if(dpsPose.Contains(one)) dpsPoseKinds[one] = 2;
         if(LoggingOn) Log.Warning($"[gpose] {there.Count} of {gposeSceneIn.Length} DPS going taken into GPose");

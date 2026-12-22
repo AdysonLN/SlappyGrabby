@@ -126,7 +126,9 @@ public sealed partial class Plugin {
         var who = new HashSet<nint>();
         foreach(var (from, on, _, _) in dpsNow) { who.Add(from); who.Add(on); }
         if(who.Count == 0) { Say("[Slappy & Grabby] nobody around you is in a DPS."); return; }
-        foreach(var actor in who) if(!TimedByIpc(actor)) animSyncs.Enqueue((actor, 0));
+        who.RemoveWhere(TimedByIpc);
+        if(who.Count == 0) { Say("[Slappy & Grabby] not synced: another plugin plays their animations now."); return; }
+        foreach(var actor in who) animSyncs.Enqueue((actor, 0));
         Say($"[Slappy & Grabby] synced: {who.Count} in a DPS started over together.");
     }
 

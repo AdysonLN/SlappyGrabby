@@ -11,8 +11,6 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // (pairs put there through IPC: their animations' timing is the other plugin's - not started over when they begin)
     private readonly HashSet<(nint Giver, nint Receiver)> dpsPoseByIpc = new();
-    // (...put there through version 2's: only while the other plugin says the timing's its own - ExternalTiming)
-    private readonly HashSet<(nint Giver, nint Receiver)> dpsPoseByIpcOwn = new();
 
     private ICallGateProvider<int>? ipcVersion;
     private ICallGateProvider<bool>? ipcIsEnabled;
@@ -79,7 +77,6 @@ public sealed partial class Plugin {
     /// <summary>(Every frame, and as pairs go) the IPC marks of pairs no longer posed: dropped.</summary>
     private void DpsPoseByIpcPrune() {
         if(dpsPoseByIpc.Count > 0) dpsPoseByIpc.RemoveWhere(k => !dpsPose.Any(p => p.Giver == k.Giver && p.Receiver == k.Receiver));
-        if(dpsPoseByIpcOwn.Count > 0) dpsPoseByIpcOwn.RemoveWhere(k => !dpsPose.Any(p => p.Giver == k.Giver && p.Receiver == k.Receiver));
     }
 
     /// <summary>The character at that object table index - 0 if there's none.</summary>
@@ -105,8 +102,7 @@ public sealed partial class Plugin {
         var actors = DpsPoseActors();
         if(!actors.Any(a => a.Address == giver) || !actors.Any(a => a.Address == receiver)) return false;
         var was = dpsPoseByIpc.Contains((giver, receiver));
-        ipcAdding = true;
-        try { DpsPoseAdd(giver, receiver, spot); } finally { ipcAdding = false; }
+        DpsPoseAdd(giver, receiver, spot);
         var added = dpsPose.Contains((giver, receiver, spot));   // (16 already: not added)
         // (marked again - also when it wasn't added but the pair's other hand, put there through IPC too, still is)
         if(added || (was && dpsPose.Any(p => p.Giver == giver && p.Receiver == receiver))) dpsPoseByIpc.Add((giver, receiver));

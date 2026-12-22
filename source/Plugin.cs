@@ -1593,7 +1593,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         Try(ClearDpsWatch);
         Try(dpsPose.Clear);
         Try(dpsPoseByIpc.Clear);
-        Try(dpsPoseByIpcOwn.Clear);
         externalTiming = false;
         Try(DropAllRemotes);
         Try(() => { if(phoneUp) PutPhoneAway(); });
