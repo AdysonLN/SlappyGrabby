@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
+using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Interface.Utility;
@@ -64,7 +65,7 @@ public sealed partial class Plugin {
         private LiveBody? live;   // (null: nobody looked at since the world last went)
 
         // what's picked in the window
-        private bool ofTarget, byRegion;
+        private bool ofTarget, byRegion, showHands = true;
         private float opacity = 0.6f;
         private readonly bool[] hidden = new bool[LayerNames.Length];
         private bool repaint;
@@ -72,6 +73,7 @@ public sealed partial class Plugin {
         // the body taken in, once for each read (Take)
         private CharacterBody? body;
         private LinkIk.SurfaceMesh? surface;
+        private Task<HandShape?[]>? hands;                                        // (measured in the background)
         private Matrix4x4[] unrest = Array.Empty<Matrix4x4>();                    // per bone: rest model space to its own
         private int[] holdStart = Array.Empty<int>();                             // per vertex: its bones in holdBone / holdWeight
         private ushort[] holdBone = Array.Empty<ushort>(), mainBone = Array.Empty<ushort>();
@@ -97,6 +99,7 @@ public sealed partial class Plugin {
         private int[] blockOf = Array.Empty<int>(), placeInBlock = Array.Empty<int>();   // per vertex: the last block it was in, and where
         private readonly int[] blockVerts = new int[BlockVertices];
         private int block, drawn;
+        private Vector2 half, middle;                                             // the screen: half its size, and its middle
         private double drawMs;
 
         /// <summary>The window and the body, this frame. False: the window's been closed.</summary>
@@ -114,6 +117,8 @@ public sealed partial class Plugin {
             Skin(live!.Pose);
             Sort();
             Fill(ImGui.GetBackgroundDrawList());
+            if(showHands && hands is { IsCompletedSuccessfully: true })
+                foreach(var hand in hands.Result) if(hand != null) Hand(ImGui.GetBackgroundDrawList(), hand);
             // (evened out, to be readable)
             drawMs += (Stopwatch.GetElapsedTime(start).TotalMilliseconds - drawMs) * 0.1;
             return open;
@@ -150,6 +155,7 @@ public sealed partial class Plugin {
                 if(ImGui.RadioButton("Layers##bodycolours", !byRegion)) { byRegion = false; repaint = true; }
                 ImGui.SameLine();
                 if(ImGui.RadioButton("Regions##bodycolours", byRegion)) { byRegion = true; repaint = true; }
+                UiToggle("Hands as the arm measures them##body", ref showHands);
                 ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.55f);
                 ImGui.SliderFloat("Opacity##body", ref opacity, 0.05f, 1f, "%.2f");
                 ImGui.Separator();
@@ -165,6 +171,7 @@ public sealed partial class Plugin {
                     return open;
                 }
                 Numbers(race);
+                if(hands is { IsFaulted: true }) ImGui.TextWrapped($"The hands couldn't be measured: {hands.Exception?.InnerException?.Message}");
                 ImGui.Separator();
                 repaint |= Legend();
                 ImGui.Separator();
@@ -234,6 +241,10 @@ public sealed partial class Plugin {
 
         private void Take(CharacterBody newBody, LinkIk.SurfaceMesh newSurface) {
             (body, surface) = (newBody, newSurface);
+            hands = Task.Run(() => {
+                try { return new[] { newBody.Hand(true), newBody.Hand(false) }; }
+                catch(Exception ex) { Log.Error(ex, "Slappy & Grabby body view: the hands couldn't be measured."); throw; }
+            });
             const int Slots = LinkIk.SurfaceMesh.Slots;
             var bones = body.Bones.Length;
             var count = surface.Rest.Length;
@@ -332,8 +343,8 @@ public sealed partial class Plugin {
             // (the matrix and the screen GameGui.WorldToScreen goes by)
             Matrix4x4 view = GameControl.Instance()->ViewProjectionMatrix;
             var device = GameDevice.Instance();
-            var half = new Vector2(device->Width, device->Height) * 0.5f;
-            var middle = ImGuiHelpers.MainViewport.Pos + half;
+            half = new Vector2(device->Width, device->Height) * 0.5f;
+            middle = ImGuiHelpers.MainViewport.Pos + half;
             var forward = new Vector3(view.M14, view.M24, view.M34);
             // (the picture under it shows the last frame's bones, with this frame's camera)
             var first = toWorld.Length == 0;
@@ -425,6 +436,48 @@ public sealed partial class Plugin {
                 from = to;
             }
             list.PopTextureID();
+        }
+
+        /// <summary>A measured hand over the body: each finger's two limbs in outline, a dot on its tip, and the palm's skin
+        /// from its heel to the knuckles.</summary>
+        private void Hand(ImDrawListPtr list, HandShape hand) {
+            uint finger = Packed(0xFFE040, 255, 255), palm = Packed(0x40E0FF, 255, 255);
+            var thick = 1.5f * UiScale;
+            for(var i = 0; i < hand.AtRest.Length; i++) {
+                var limb = hand.AtRest[i];
+                var bone = hand.Bones[i];
+                if(OnScreen(limb.A, limb.RadiusA, bone, out var r) is not { } a || OnScreen(limb.B, limb.RadiusB, bone, out var s) is not { } b) continue;
+                list.AddCircle(a, r, finger, 24, thick);
+                list.AddCircle(b, s, finger, 24, thick);
+                var way = b - a;
+                var length = way.Length();
+                if(length > MathF.Abs(r - s) + 0.01f) {
+                    way /= length;
+                    var cos = (r - s) / length;
+                    var aside = new Vector2(-way.Y, way.X) * MathF.Sqrt(1 - cos * cos);
+                    list.AddLine(a + (way * cos + aside) * r, b + (way * cos + aside) * s, finger, thick);
+                    list.AddLine(a + (way * cos - aside) * r, b + (way * cos - aside) * s, finger, thick);
+                }
+                if((i & 1) != 0 && OnScreen(limb.B + SafeNormal(limb.B - limb.A, Vector3.Zero) * limb.RadiusB, 0, bone, out _) is { } tip)
+                    list.AddCircleFilled(tip, 3 * UiScale, finger);
+            }
+            foreach(var (heel, knuckles) in hand.PalmAtRest) {
+                if(OnScreen(heel, 0, hand.HandBone, out _) is not { } a || OnScreen(knuckles, 0, hand.HandBone, out _) is not { } b) continue;
+                list.AddLine(a, b, palm, thick);
+                list.AddCircleFilled(a, 3 * UiScale, palm);
+                list.AddCircleFilled(b, 3 * UiScale, palm);
+            }
+        }
+
+        /// <summary>Where a ball of the rest pose that goes with a bone is on the screen, and how big. Null: not before the camera.</summary>
+        private Vector2? OnScreen(Vector3 rest, float radius, int bone, out float size) {
+            var clip = toClip[bone];
+            var p = Vector4.Transform(rest, clip);
+            size = 0;
+            if(!(p.W > Near)) return null;
+            // (up the screen, in the rest pose by that bone: a step that way moves only the height)
+            size = radius * new Vector3(clip.M12, clip.M22, clip.M32).Length() / p.W * half.Y;
+            return middle + new Vector2(p.X, -p.Y) / p.W * half;
         }
 
         /// <summary>0xRRGGBB, dimmed (255: not at all), as ImGui has its colours.</summary>
