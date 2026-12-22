@@ -783,15 +783,37 @@ public sealed partial class Plugin {
     // (how far the eyes are left to the game's own look at a target - eased, not snapped)
     private readonly Dictionary<nint, (float Weight, double At)> eyesOnTarget = new();
 
+    /// <summary>Eyes this expression rolls back (Eyes Rolling Back, Ahegao): they stay so - not on a target, nor a camera.</summary>
+    private static bool RollsEyes(FaceMood m) => m.Style?.Id is 14 or AhegaoStyle && (m.StyleParts & FaceUpper) != 0;
+
+    // (how far each one's eyes are rolled back now, as worn - eased, so a face changed for another doesn't snap them)
+    private readonly Dictionary<nint, (float Weight, double At)> eyesRolled = new();
+
+    /// <summary>...how far, 0 to 1: as much of it as the face is showing.</summary>
+    private float EyesRolledBack(nint actor) {
+        var now = clock.Elapsed.TotalSeconds;
+        var want = faceMoods.TryGetValue(actor, out var m) && RollsEyes(m) ? Math.Clamp(m.Show * (1f - m.KissHide) * (1f - m.Sign.Weight) * (1f - m.GameFace), 0f, 1f) : 0f;
+        if(!eyesRolled.TryGetValue(actor, out var was)) {
+            if(want <= 0f) return 0f;
+            if(eyesRolled.Count > 64) eyesRolled.Clear();
+            was = (0f, now);
+        }
+        var step = (float)Math.Clamp(now - was.At, 0, 0.1) * 5f;
+        var weight = was.Weight + Math.Clamp(want - was.Weight, -step, step);
+        if(weight <= 0f && want <= 0f) eyesRolled.Remove(actor); else eyesRolled[actor] = (weight, now);
+        return SmoothStep(weight);
+    }
+
     /// <summary>Someone targeted - the eyes on them (the game's look): how far, 0 to 1, eased. The rolled-back eyes and
     /// the ahegao keep theirs.</summary>
     private unsafe float EyesOnTarget(nint actor, FaceMood m, double now) {
-        if(phoneUp && phoneCam == 0 && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes && SelfActor()?.Address == actor) return 1f;
+        // (a selfie - yours, or a pair's: on the camera)
+        if(SelfActor()?.Address == actor ? phoneUp && phoneCam == 0 && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes
+            : RemoteFor(actor) is { PhoneUp: true } && RemoteHeldShown(actor) is { Look: true, Eyes: true }) return 1f - EyesRolledBack(actor);
         var chara = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
         // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
         var targeting = SelfActor()?.Address == actor ? selfTargeting && !Client.IsGPosing : (ulong)chara->TargetId is not (0 or 0xE0000000UL);
-        var rolled = m.Style?.Id is 14 or AhegaoStyle && (m.StyleParts & FaceUpper) != 0;
-        var on = targeting && !rolled;
+        var on = targeting && !RollsEyes(m);
         var (weight, at) = eyesOnTarget.TryGetValue(actor, out var was) ? was : (0f, now);
         var dt = (float)Math.Clamp(now - at, 0, 0.1);
         weight = Math.Clamp(weight + (on ? 1f : -1f) * dt * 4f, 0f, 1f);

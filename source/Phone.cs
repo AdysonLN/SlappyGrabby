@@ -1468,6 +1468,9 @@ public sealed partial class Plugin {
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return;
         var skeleton = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw)->Skeleton;
         if(skeleton == null || skeleton->PartialSkeletons == null) return;
+        // (an expression with the eyes rolled back: they stay so, as with someone targeted)
+        weight *= 1f - EyesRolledBack(actor);
+        if(weight <= .001f) return;
         var most = Math.Clamp(held.EyesMost, 1, 58) * MathF.PI / 180;
         for(var p = 1; p < skeleton->PartialSkeletonCount; p++) {
             var partial = skeleton->PartialSkeletons[p].GetHavokPose(0);
