@@ -1,0 +1,434 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Interface.Utility;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
+using LinkIk;
+using LinkIk.Game;
+using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
+using GameControl = FFXIVClientStructs.FFXIV.Client.Game.Control.Control;
+using GameDevice = FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Device;
+
+namespace GrabbySlappy;
+
+// /slappy test body: a character's body as LinkIk reads it, drawn over the game in colours (again, or its window closed:
+// off) - to see that the surface sits on the drawn body, and that its layers (skin, cloth, hair...) and regions are
+// labelled right. Yours or your target's. Off, there's nothing of it: the reader and all it read are let go of.
+public sealed partial class Plugin {
+    private BodyView? bodyView;
+
+    internal void BodyViewToggle() {
+        bodyView = bodyView == null ? new BodyView() : null;
+        Chat.Print(bodyView != null ? "[Slappy & Grabby] body view on - /slappy test body again: off" : "[Slappy & Grabby] body view off");
+    }
+
+    /// <summary>(Every frame, UI) the body view's window and the body - one that fails turns itself off.</summary>
+    private void DrawBodyView() {
+        if(bodyView == null) return;
+        try {
+            if(!bodyView.Draw()) bodyView = null;
+        } catch(Exception ex) {
+            bodyView = null;
+            Log.Error(ex, "Slappy & Grabby body view failed.");
+            Chat.Print($"[Slappy & Grabby] body view off - it failed: {ex.Message}");
+        }
+    }
+
+    private sealed unsafe class BodyView {
+        private const float Near = 0.05f;        // (m before the camera: a triangle with a corner nearer, or behind it, isn't drawn)
+        private const int BlockVertices = 60000; // (ImGui's indices are 16 bits: a block of triangles uses at most this many vertices)
+        private const int DepthSteps = 16384;    // (the body's depth cut in this many for the sort: about 0.1 mm each)
+
+        // (0xRRGGBB, in the order of LinkIk's Cover - skin green, to be seen on skin)
+        private static readonly uint[] LayerColours = {
+            0x3D85E0, 0x45B86A, 0xE0409A, 0xB07840, 0x8E5BD0, 0x40D0D0, 0xF0F0F0, 0xD03030, 0xF2D030,
+        };
+        // (and of its BodyArea: neighbours on the body far apart in colour)
+        private static readonly uint[] RegionColours = {
+            0x808080, 0xF2C14E, 0xE0559A, 0x4CB0E0, 0xE07030, 0x8E5BD0, 0x45B86A, 0xE0508A, 0xF0D040, 0x3D85E0, 0xE04848, 0x50C8A8,
+            0x9A7850, 0xA060D8, 0xF09040, 0xD040C0, 0x40B0C8, 0xD8C840, 0x6078E0, 0x58C050, 0xC06848, 0x7090A8, 0x7A5A90,
+        };
+        private static readonly string[] LayerNames = Enum.GetNames<Cover>();
+        private static readonly string[] RegionNames = MakeRegionNames();
+        private static readonly string[] LayerToggles = Array.ConvertAll(LayerNames, n => n + "##bodylayer");
+        private static readonly string[] LayerOnly = Array.ConvertAll(LayerNames, n => "Only##bodylayer" + n);
+        // (by the race's code: 0101, 0201... - a man's, then a woman's)
+        private static readonly string[] Races = {
+            "Midlander", "Highlander", "Elezen", "Miqo'te", "Roegadyn", "Lalafell", "Au Ra", "Hrothgar", "Viera",
+        };
+
+        private readonly CharacterCapture capture = new(Interface, Data, RawLog);
+        private LiveBody? live;   // (null: nobody looked at since the world last went)
+
+        // what's picked in the window
+        private bool ofTarget, byRegion;
+        private float opacity = 0.6f;
+        private readonly bool[] hidden = new bool[LayerNames.Length];
+        private bool repaint;
+
+        // the body taken in, once for each read (Take)
+        private CharacterBody? body;
+        private LinkIk.SurfaceMesh? surface;
+        private Matrix4x4[] unrest = Array.Empty<Matrix4x4>();                    // per bone: rest model space to its own
+        private int[] holdStart = Array.Empty<int>();                             // per vertex: its bones in holdBone / holdWeight
+        private ushort[] holdBone = Array.Empty<ushort>(), mainBone = Array.Empty<ushort>();
+        private float[] holdWeight = Array.Empty<float>();
+        private byte[] region = Array.Empty<byte>();                              // per vertex: BodyArea * 3 + BodySide
+        private byte[] layer = Array.Empty<byte>();                               // per triangle: Cover
+
+        // its colours, once for each choice (Paint)
+        private uint[] colour = Array.Empty<uint>();                              // per vertex, 0xRRGGBB
+        private int[] shown = Array.Empty<int>();
+        private int shownCount;
+        private readonly int[] layerCounts = new int[LayerNames.Length], regionCounts = new int[RegionNames.Length];
+
+        // this frame's (the arrays kept from frame to frame)
+        private Matrix4x4[] toClip = Array.Empty<Matrix4x4>(), toWorld = Array.Empty<Matrix4x4>();   // (per bone, from the rest pose; toWorld: the last frame's)
+        private Vector3[] ahead = Array.Empty<Vector3>();                         // per bone: the camera's direction in the rest pose, by that bone
+        private Vector2[] at = Array.Empty<Vector2>();                            // per vertex: on the screen
+        private float[] depth = Array.Empty<float>();                             // per vertex: m before the camera, 0 not to be drawn
+        private uint[] lit = Array.Empty<uint>();
+        private int[] facing = Array.Empty<int>(), order = Array.Empty<int>();    // the triangles facing the camera: as found, and farthest first
+        private float[] facingDepth = Array.Empty<float>();
+        private readonly int[] steps = new int[DepthSteps + 1];
+        private int[] blockOf = Array.Empty<int>(), placeInBlock = Array.Empty<int>();   // per vertex: the last block it was in, and where
+        private readonly int[] blockVerts = new int[BlockVertices];
+        private int block, drawn;
+        private double drawMs;
+
+        /// <summary>The window and the body, this frame. False: the window's been closed.</summary>
+        public bool Draw() {
+            var who = Who(out var race, out var missing);
+            // (between areas, logged out: all of theirs let go of - an address could be someone else's after it)
+            if(!WorldSteady()) { live = null; body = null; surface = null; }
+            else live ??= new LiveBody(capture);
+            var good = who != 0 && live != null && live.Update(who) && live.Body != null && live.Surface != null && live.Pose.Bones.Length >= live.Body.Bones.Length;
+            if(good && (live!.Surface != surface || live.Body != body)) Take(live.Body!, live.Surface!);
+            var open = Window(good, who != 0 ? live : null, race, missing);
+            if(!good) return open;
+            if(repaint) Paint();
+            var start = Stopwatch.GetTimestamp();
+            Skin(live!.Pose);
+            Sort();
+            Fill(ImGui.GetBackgroundDrawList());
+            // (evened out, to be readable)
+            drawMs += (Stopwatch.GetElapsedTime(start).TotalMilliseconds - drawMs) * 0.1;
+            return open;
+        }
+
+        /// <summary>Whose body: their address, 0 for nobody (and why).</summary>
+        private nint Who(out ushort race, out string missing) {
+            race = 0;
+            missing = "You are not in the world right now.";
+            if(!WorldSteady() || SelfActor() is not { } self) return 0;
+            var one = !ofTarget ? self : Client.IsGPosing ? Targets.GPoseTarget : Targets.SoftTarget ?? Targets.Target;
+            missing = "Target a player or a human NPC first.";
+            if(one is not ICharacter) return 0;
+            var draw = ((GameCharacter*)one.Address)->GameObject.DrawObject;
+            missing = "Not drawn right now.";
+            if(draw == null) return 0;
+            missing = "Not a human body.";
+            if(draw->Object.GetObjectType() != ObjectType.CharacterBase || ((CharacterBase*)draw)->GetModelType() != CharacterBase.ModelType.Human) return 0;
+            race = ((Human*)draw)->RaceSexId;
+            missing = "Waiting for the body.";
+            return one.Address;
+        }
+
+        // ---------------------------------------------------------------- the window
+
+        private bool Window(bool good, LiveBody? theirs, ushort race, string missing) {
+            var open = true;
+            ImGui.SetNextWindowSize(new Vector2(400, 620) * UiScale, ImGuiCond.FirstUseEver);
+            try {
+                if(!ImGui.Begin("Body view###GrabbySlappyBodyView", ref open, ImGuiWindowFlags.NoFocusOnAppearing)) return open;
+                if(ImGui.RadioButton("You##bodywho", !ofTarget)) ofTarget = false;
+                ImGui.SameLine();
+                if(ImGui.RadioButton("Your target##bodywho", ofTarget)) ofTarget = true;
+                if(ImGui.RadioButton("Layers##bodycolours", !byRegion)) { byRegion = false; repaint = true; }
+                ImGui.SameLine();
+                if(ImGui.RadioButton("Regions##bodycolours", byRegion)) { byRegion = true; repaint = true; }
+                ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.55f);
+                ImGui.SliderFloat("Opacity##body", ref opacity, 0.05f, 1f, "%.2f");
+                ImGui.Separator();
+
+                if(theirs?.Failure is { } failure) {
+                    ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.45f, 0.4f, 1f));
+                    ImGui.TextWrapped(failure);
+                    ImGui.PopStyleColor();
+                }
+                if(theirs is { Reading: true }) ImGui.Text("Reading the body");
+                if(!good) {
+                    if(theirs is not { Reading: true } && theirs?.Failure == null) ImGui.TextWrapped(missing);
+                    return open;
+                }
+                Numbers(race);
+                ImGui.Separator();
+                repaint |= Legend();
+                ImGui.Separator();
+                var problems = body!.Problems;
+                ImGui.Text(problems.Length == 0 ? "No problems reading it" : "Problems reading it");
+                foreach(var problem in problems) { ImGui.Bullet(); ImGui.TextWrapped(problem); }
+                return open;
+            } finally { ImGui.End(); }
+        }
+
+        private void Numbers(ushort race) {
+            var code = race / 100;
+            if(code >= 1 && code <= Races.Length * 2) ImGui.Text($"Race {race:0000}: {Races[(code - 1) / 2]}, {((code & 1) != 0 ? "man" : "woman")}");
+            else ImGui.Text($"Race {race:0000}");
+            ImGui.Text($"Body: {body!.Rest.Length} vertices, {body.Corners.Length / 3} triangles, {body.Bones.Length} bones");
+            ImGui.Text($"Surface: {surface!.Rest.Length} vertices, {surface.TriCount} triangles, {drawn} drawn");
+            var times = live!.Times;
+            ImGui.Text($"Each frame: pose {times.Pose:0.00} ms, drawing {drawMs:0.00} ms");
+            ImGui.Text($"Last read: copy {times.Copy:0.0} ms, read {times.Read:0.0} ms, surface {times.Surface:0.0} ms");
+        }
+
+        /// <summary>The layers, each to be shown or not, and the regions if they are what's coloured. True: a choice changed.</summary>
+        private bool Legend() {
+            var changed = false;
+            if(ImGui.SmallButton("Show all layers##body")) { Array.Clear(hidden); changed = true; }
+            for(var i = 0; i < LayerNames.Length; i++) {
+                if(layerCounts[i] == 0) continue;
+                if(!byRegion) { Swatch(LayerColours[i % LayerColours.Length]); ImGui.SameLine(); }
+                var on = !hidden[i];
+                if(UiToggle(LayerToggles[i], ref on)) { hidden[i] = !on; changed = true; }
+                ImGui.SameLine();
+                if(ImGui.SmallButton(LayerOnly[i])) { Array.Fill(hidden, true); hidden[i] = false; changed = true; }
+                ImGui.SameLine();
+                ImGui.TextDisabled($"{layerCounts[i]} triangles");
+            }
+            if(!byRegion) return changed;
+            ImGui.Separator();
+            for(var i = 0; i < RegionNames.Length; i++) {
+                if(regionCounts[i] == 0) continue;
+                Swatch(RegionColour(i));
+                ImGui.SameLine();
+                ImGui.Text(RegionNames[i]);
+                ImGui.SameLine();
+                ImGui.TextDisabled($"{regionCounts[i]} triangles");
+            }
+            return changed;
+        }
+
+        private static void Swatch(uint rgb) {
+            var top = ImGui.GetCursorScreenPos();
+            var size = ImGui.GetFrameHeight();
+            ImGui.Dummy(new Vector2(size, size));
+            ImGui.GetWindowDrawList().AddRectFilled(top + new Vector2(size * 0.15f), top + new Vector2(size * 0.85f), Packed(rgb, 255, 255));
+        }
+
+        private static string[] MakeRegionNames() {
+            var areas = Enum.GetNames<BodyArea>();
+            var names = new string[areas.Length * 3];
+            for(var i = 0; i < names.Length; i++) {
+                var area = areas[i / 3] switch { "None" => "No region", "UpperArm" => "Upper arm", var name => name };
+                names[i] = (BodySide)(i % 3) switch { BodySide.Left => area + ", left", BodySide.Right => area + ", right", _ => area };
+            }
+            return names;
+        }
+
+        // ---------------------------------------------------------------- a body read
+
+        private void Take(CharacterBody newBody, LinkIk.SurfaceMesh newSurface) {
+            (body, surface) = (newBody, newSurface);
+            const int Slots = LinkIk.SurfaceMesh.Slots;
+            var bones = body.Bones.Length;
+            var count = surface.Rest.Length;
+            var tris = surface.TriCount;
+            unrest = new Matrix4x4[bones];
+            for(var b = 0; b < bones; b++) Matrix4x4.Invert(body.Bones[b].Reference, out unrest[b]);
+            toClip = new Matrix4x4[bones];
+            toWorld = Array.Empty<Matrix4x4>();
+            ahead = new Vector3[bones];
+
+            // (only the bones that hold each vertex, one after another)
+            holdStart = new int[count + 1];
+            mainBone = new ushort[count];
+            var holds = new List<ushort>(count * 3);
+            var weights = new List<float>(count * 3);
+            for(var v = 0; v < count; v++) {
+                int sum = 0, most = 0;
+                for(var k = v * Slots; k < (v + 1) * Slots; k++) sum += surface.Weights[k];
+                for(var k = v * Slots; k < (v + 1) * Slots; k++) {
+                    if(surface.Weights[k] == 0) continue;
+                    holds.Add(surface.Bones[k]);
+                    weights.Add(surface.Weights[k] / (float)sum);
+                    if(surface.Weights[k] > most) { most = surface.Weights[k]; mainBone[v] = surface.Bones[k]; }
+                }
+                holdStart[v + 1] = holds.Count;
+            }
+            holdBone = holds.ToArray();
+            holdWeight = weights.ToArray();
+
+            // (the surface doesn't say left or right, except for arms - but each of its vertices is one of the body's, whole,
+            // so the side is the one LinkIk gave that one)
+            var sides = new Dictionary<(int Mesh, byte Area, Vector3 At), BodySide>(count);
+            for(var v = 0; v < count; v++) sides[(surface.Model[v], surface.Area[v], surface.Rest[v])] = BodySide.Middle;
+            for(var m = 0; m < body.Meshes.Length; m++) {
+                var mesh = body.Meshes[m];
+                for(var v = mesh.FirstVertex; v < mesh.FirstVertex + mesh.VertexCount; v++) {
+                    if(body.Sides[v] == BodySide.Middle) continue;
+                    var key = (m, (byte)body.Areas[v], body.Rest[v]);
+                    if(sides.ContainsKey(key)) sides[key] = body.Sides[v];
+                }
+            }
+            region = new byte[count];
+            for(var v = 0; v < count; v++) region[v] = (byte)(surface.Area[v] * 3 + (int)sides[(surface.Model[v], surface.Area[v], surface.Rest[v])]);
+
+            layer = new byte[tris];
+            Array.Clear(layerCounts);
+            for(var t = 0; t < tris; t++) layerCounts[layer[t] = (byte)LayerOf(surface.Tri[t * 3])]++;
+
+            colour = new uint[count];
+            shown = new int[tris];
+            at = new Vector2[count];
+            depth = new float[count];
+            lit = new uint[count];
+            facing = new int[tris];
+            order = new int[tris];
+            facingDepth = new float[tris];
+            blockOf = new int[count];
+            placeInBlock = new int[count];
+            block = 0;
+            Paint();
+        }
+
+        private Cover LayerOf(int vertex) => body!.Meshes[surface!.Model[vertex]].Cover;
+
+        /// <summary>The colours and the triangles to draw, as picked.</summary>
+        private void Paint() {
+            for(var v = 0; v < colour.Length; v++) colour[v] = byRegion ? RegionColour(region[v]) : LayerColours[(int)LayerOf(v) % LayerColours.Length];
+            repaint = false;
+            shownCount = 0;
+            Array.Clear(regionCounts);
+            var tri = surface!.Tri;
+            for(var t = 0; t < layer.Length; t++) {
+                if(hidden[layer[t]]) continue;
+                shown[shownCount++] = t;
+                // (a triangle counts for the region most of its corners are in)
+                byte a = region[tri[t * 3]], b = region[tri[t * 3 + 1]], c = region[tri[t * 3 + 2]];
+                regionCounts[b == c ? b : a]++;
+            }
+        }
+
+        /// <summary>A region's colour: lighter on the left, darker on the right.</summary>
+        private static uint RegionColour(int region) {
+            var rgb = RegionColours[region / 3 % RegionColours.Length];
+            uint Each(Func<uint, uint> change) => change(rgb >> 16 & 255) << 16 | change(rgb >> 8 & 255) << 8 | change(rgb & 255);
+            return (BodySide)(region % 3) switch {
+                BodySide.Left => Each(c => c + (255 - c) * 45 / 100),
+                BodySide.Right => Each(c => c * 55 / 100),
+                _ => rgb,
+            };
+        }
+
+        // ---------------------------------------------------------------- each frame
+
+        /// <summary>Every vertex moved by its bones and put on the screen, lit a little by how it faces the camera.</summary>
+        private void Skin(LivePose pose) {
+            // (the matrix and the screen GameGui.WorldToScreen goes by)
+            Matrix4x4 view = GameControl.Instance()->ViewProjectionMatrix;
+            var device = GameDevice.Instance();
+            var half = new Vector2(device->Width, device->Height) * 0.5f;
+            var middle = ImGuiHelpers.MainViewport.Pos + half;
+            var forward = new Vector3(view.M14, view.M24, view.M34);
+            // (the picture under it shows the last frame's bones, with this frame's camera)
+            var first = toWorld.Length == 0;
+            if(first) toWorld = new Matrix4x4[unrest.Length];
+            for(var b = 0; b < unrest.Length; b++) {
+                var next = unrest[b] * pose.Bones[b] * pose.World;
+                var shownNow = first ? next : toWorld[b];
+                toWorld[b] = next;
+                toClip[b] = shownNow * view;
+                ahead[b] = SafeNormal(Vector3.TransformNormal(forward, Matrix4x4.Transpose(shownNow)), Vector3.Zero);
+            }
+            var rest = surface!.Rest;
+            var normal = surface.Normal;
+            var alpha = (uint)(Math.Clamp(opacity, 0f, 1f) * 255f);
+            for(var v = 0; v < rest.Length; v++) {
+                var p = Vector4.Zero;
+                for(var k = holdStart[v]; k < holdStart[v + 1]; k++) p += Vector4.Transform(rest[v], toClip[holdBone[k]]) * holdWeight[k];
+                if(!(p.W > Near && p.W < 10000f)) { depth[v] = 0; continue; }   // (also not a number)
+                depth[v] = p.W;
+                at[v] = middle + new Vector2(p.X, -p.Y) / p.W * half;
+                var light = 0.7f + 0.3f * MathF.Min(1f, MathF.Abs(Vector3.Dot(normal[v], ahead[mainBone[v]])));
+                lit[v] = Packed(colour[v], (uint)(light * 255f), alpha);
+            }
+        }
+
+        /// <summary>The triangles facing the camera, farthest first.</summary>
+        private void Sort() {
+            var tri = surface!.Tri;
+            float nearest = float.MaxValue, farthest = 0;
+            drawn = 0;
+            for(var i = 0; i < shownCount; i++) {
+                var t = shown[i];
+                int a = tri[t * 3], b = tri[t * 3 + 1], c = tri[t * 3 + 2];
+                if(depth[a] <= 0 || depth[b] <= 0 || depth[c] <= 0) continue;
+                // (the corners go round to the left seen from outside - and the screen's y goes down)
+                Vector2 ab = at[b] - at[a], ac = at[c] - at[a];
+                if(!(ab.X * ac.Y - ab.Y * ac.X < 0)) continue;
+                var far = depth[a] + depth[b] + depth[c];
+                nearest = MathF.Min(nearest, far);
+                farthest = MathF.Max(farthest, far);
+                facing[drawn] = t;
+                facingDepth[drawn++] = far;
+            }
+            // (a counting sort: how many are in each step of depth, so where each step starts)
+            var perStep = (DepthSteps - 1) / MathF.Max(farthest - nearest, 1e-4f);
+            Array.Clear(steps);
+            for(var i = 0; i < drawn; i++) steps[(int)((farthest - facingDepth[i]) * perStep) + 1]++;
+            for(var s = 1; s <= DepthSteps; s++) steps[s] += steps[s - 1];
+            for(var i = 0; i < drawn; i++) order[steps[(int)((farthest - facingDepth[i]) * perStep)]++] = facing[i];
+        }
+
+        /// <summary>The triangles written straight into the draw list, their corners shared (AddTriangleFilled gives each its
+        /// own and a soft edge: six vertices a triangle, and seams between them). ImGui's indices are 16 bits, so they go in
+        /// blocks: reserving one that doesn't fit after what's there starts a new draw command, which counts from 0 again
+        /// (its vertex offset - Dalamud's renderer has it).</summary>
+        private void Fill(ImDrawListPtr list) {
+            var tri = surface!.Tri;
+            var white = ImGui.GetFontTexUvWhitePixel();
+            // (the font's own texture, as Add... functions take it: the list's is another, and its white is half transparent)
+            list.PushTextureID(ImGui.GetFont().ContainerAtlas.Textures[0].TexID);
+            for(var from = 0; from < drawn;) {
+                block++;
+                var verts = 0;
+                var to = from;
+                for(; to < drawn && verts + 3 <= BlockVertices; to++)
+                    for(var k = 0; k < 3; k++) {
+                        var v = tri[order[to] * 3 + k];
+                        if(blockOf[v] == block) continue;
+                        blockOf[v] = block;
+                        placeInBlock[v] = verts;
+                        blockVerts[verts++] = v;
+                    }
+                list.PrimReserve((to - from) * 3, verts);
+                var raw = list.Handle;
+                var first = raw->VtxCurrentIdx;
+                var vertex = raw->VtxWritePtr;
+                for(var i = 0; i < verts; i++) {
+                    var v = blockVerts[i];
+                    vertex[i].Pos = at[v];
+                    vertex[i].Uv = white;
+                    vertex[i].Col = lit[v];
+                }
+                var index = raw->IdxWritePtr;
+                for(var i = from; i < to; i++)
+                    for(var k = 0; k < 3; k++) *index++ = (ushort)(first + placeInBlock[tri[order[i] * 3 + k]]);
+                raw->VtxWritePtr = vertex + verts;
+                raw->IdxWritePtr = index;
+                raw->VtxCurrentIdx = first + (uint)verts;
+                from = to;
+            }
+            list.PopTextureID();
+        }
+
+        /// <summary>0xRRGGBB, dimmed (255: not at all), as ImGui has its colours.</summary>
+        private static uint Packed(uint rgb, uint light, uint alpha) =>
+            alpha << 24 | (rgb & 255) * light / 255 << 16 | (rgb >> 8 & 255) * light / 255 << 8 | (rgb >> 16 & 255) * light / 255;
+    }
+}

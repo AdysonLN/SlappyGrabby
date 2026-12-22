@@ -383,6 +383,7 @@ public sealed partial class Plugin {
         SoftNearbyUpdate();
         UpdateTipFixes();
         DrawFloorDebug();
+        DrawBodyView();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
         // (the marker: only while the DPS window's open on the Penis dropdown)
         if(penisSettingsSeen) DrawClickedTip();

@@ -62,6 +62,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\LinkIk\LinkIk\LinkIk.csproj"/>
+		<ProjectReference Include="..\LinkIk\LinkIk.Game\LinkIk.Game.csproj"/>
 	</ItemGroup>
 	<ItemGroup>
 		<EmbeddedResource Include="Sounds\*.wav" LogicalName="GrabbySlappy.Sounds.%(Filename).wav"/>
