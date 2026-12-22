@@ -6,7 +6,8 @@ using System.Threading.Tasks;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using LinkIk;
-using SolvedArm = LinkIk.ArmPose;   // (Slappy's own ArmPose and ArmAsk are other things)
+using SolvedArm = LinkIk.ArmPose;   // (Slappy's own ArmPose, ArmWay and ArmAsk are other things)
+using ArmPath = LinkIk.ArmWay;
 
 namespace GrabbySlappy;
 
@@ -14,6 +15,7 @@ namespace GrabbySlappy;
 // stays out of your body - or none, and the arm is left as animated. Behind Settings.ArmRebuild, for a plain hold on
 // yourself only; everything else goes the old way (Hands.cs).
 //  - your body as LinkIk wants it is made in the background, once per surface and skeleton (UpdateArmBody);
+//  - it gets there, and back, round your body (LinkIk's ArmWay), not blended joint by joint through it;
 //  - it's worked out on the body as drawn: Customize+'s changes put on first, and taken off again for what's written.
 public sealed partial class Plugin {
     /// <summary>A bone's turn and place, without its size.</summary>
@@ -47,9 +49,12 @@ public sealed partial class Plugin {
     private sealed class ArmHand(ArmBody body, int side) {
         public readonly ArmBody Body = body;
         public readonly ArmSolver Solver = new(body.Rigs[side]);
+        public readonly ArmPath Way = new(body.Rigs[side]);
+        public int Looked;          // frames the way there or back has been looked for
+        public float Weight;        // how far along it the arm was last shown
         public ArmState State;
-        public SolvedArm? Pose;       // the arm to show: the held one, or the last one while it blends out
-        public bool Gone;           // blending out for a new search
+        public SolvedArm? Pose;       // the arm to show: the held one, or the last one on its way back
+        public bool Gone;           // on its way back for a new search
         public int Frame;
         public Placed Elbow, Wrist; // (as worked out, to be drawn just so: for the game checks)
     }
@@ -58,6 +63,8 @@ public sealed partial class Plugin {
     private Task? armBodyMaking;
     private (SurfaceMesh? Mesh, nint Skeleton, int Bones) armBodyAsked;
     private readonly ArmHand?[] armHands = new ArmHand?[2];
+    private const float ArmReachTime = 0.4f;   // seconds to take hold this way: round the body it's further than straight over
+    private const int ArmWayQueries = 200, ArmWayFrames = 30;   // the way looked for: questions a frame, and frames at most
 
     /// <summary>UI thread: keeps your body prepared while the switch is on - so it's there when you click.</summary>
     private unsafe void UpdateArmBody() {
@@ -185,31 +192,43 @@ public sealed partial class Plugin {
         var frame = rig.Read(made.Model, metres);
 
         if(made != armBody) mine.Gone = true;   // (dressed anew: let go, and taken again on the body as it is now)
-        if(!hold.Releasing && !mine.Gone) {
-            // (the other hand's arm: in the way as posed - but not one that's still to be posed this frame)
-            ReadOnlySpan<Part> own = [new(0, 0, side + 1), new(0, 0, 2 - side)];
-            if(!otherToCome) own = own[..1];
-            made.Input[0] = new(0, made.Model, rootScale, Matrix4x4.Identity);
-            mine.State = ArmState.None;
-            if(made.Frame.Bind(made.Input, renderFrame)) {
-                made.Surface.Rebind(own);
-                mine.State = mine.Solver.Update(frame, new LinkIk.ArmAsk(spot * rootScale, outward, fingers), made.Surface, own, dt);
-            }
+        // (the other hand's arm: in the way as posed - but not one that's still to be posed this frame)
+        ReadOnlySpan<Part> own = [new(0, 0, side + 1), new(0, 0, 2 - side)];
+        if(!otherToCome) own = own[..1];
+        var holds = !hold.Releasing && !mine.Gone;
+        made.Input[0] = new(0, made.Model, rootScale, Matrix4x4.Identity);
+        var bound = (holds || !mine.Way.Found) && made.Frame.Bind(made.Input, renderFrame);
+        if(bound) made.Surface.Rebind(own);
+        if(holds) {
+            mine.State = bound ? mine.Solver.Update(frame, new LinkIk.ArmAsk(spot * rootScale, outward, fingers), made.Surface, own, dt) : ArmState.None;
             if(mine.State == ArmState.Held) mine.Pose = mine.Solver.Pose;
             else if(mine.State == ArmState.Lost) mine.Gone = true;
         }
         if(mine.Gone && hold.Weight <= 0) {
             mine.Solver.Release();
-            (mine.Pose, mine.Gone) = (null, false);
+            mine.Way.Release();
+            (mine.Pose, mine.Gone, mine.Looked) = (null, false, 0);
             if(made != armBody) armHands[side] = null;
         }
         // (none: the weight goes down, or stays down - Away, as for a spot out of reach)
         hold.Away = !hold.Releasing && (mine.Gone || mine.Pose == null);
         if(hold.Away) hold.AwayWhy = $"no arm for it ({mine.State})";
         if(mine.Pose == null) hold.Weight = 0;   // (one it took over from the hold before: this arm comes in from nothing)
-        if(mine.Pose is not { } arm || hold.Weight <= 0 || !frame.IsValid) return true;
+        if(mine.Pose is not { } arm || hold.Weight <= 0 || !frame.IsValid) { mine.Weight = hold.Weight; return true; }
 
-        arm.Write(rig, frame, made.Model, metres);
+        if(hold.Weight >= 1 && !hold.Releasing && !mine.Gone) {   // (there: the way back is looked for when it lets go)
+            mine.Way.Release();
+            mine.Looked = 0;
+            arm.Write(rig, frame, made.Model, metres);
+        } else {
+            // (it stays where it is while its way is looked for - a few frames)
+            if(!mine.Way.Found && mine.Looked < ArmWayFrames) {
+                mine.Looked++;
+                if(!bound || !mine.Way.Find(frame, made.Model, metres, arm, made.Surface, own, ArmWayQueries)) hold.Weight = mine.Weight;
+            }
+            mine.Way.Write(SmoothStep(hold.Weight), frame, arm, made.Model, metres);
+        }
+        mine.Weight = hold.Weight;
         var parents = pose->Skeleton->ParentIndices;
         Read(pose, parents[tree[0]], out var topAt, out var topTurn);
         var top = new Placed(topAt, Quaternion.Normalize(topTurn));

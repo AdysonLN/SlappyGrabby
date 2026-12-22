@@ -2669,7 +2669,7 @@ public sealed partial class Plugin {
             if(hold.Slap && !hold.SlapHit) {
                 hold.SlapT += dt;
                 hold.Weight = SmoothStep(Math.Clamp(hold.SlapT / SlapWindTime, 0, 1));
-            } else hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -dt / (hold.Slap ? SlapBackTime : ReleaseTime) : dt / ReachTime), 0, 1);   // (eased: see the blend)
+            } else hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -dt / (hold.Slap ? SlapBackTime : ReleaseTime) : dt / (hold.NewArm == true ? ArmReachTime : ReachTime)), 0, 1);   // (eased: see the blend)
             // (held by the neck: the one held does nothing with that hand - left as the game has it)
             if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
                HoldHandLeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) continue;
@@ -3355,7 +3355,7 @@ public sealed partial class Plugin {
             Vector3 meantFace = palmFace, meantFingers = SafeNormal(fingerWay - palmFace * Vector3.Dot(fingerWay, palmFace), fingerWay);
             var facePosed = palmFace;   // (the posed palm's facing, not eased: what it's seated along - below)
             if(judgePalm != null) (meantFace, meantFingers) = (judgeFace, SafeNormal(judgeFingers - judgeFace * Vector3.Dot(judgeFingers, judgeFace), judgeFingers));
-            // your own skin, the rebuilt way: the whole arm worked out and written there (ArmHold.cs) - only blended here
+            // your own skin, the rebuilt way: the whole arm worked out and written there, the way to it and back too (ArmHold.cs)
             // (a slide's taken as asked: whether an arm holds it there, it says itself)
             if(NewArmFor(hold, actor, pose, local, afterKiss)) {
                 using(Time("hands: rebuilt arm"))
@@ -3367,8 +3367,6 @@ public sealed partial class Plugin {
                         if(PalmNormal(body, pose, side, out _, out _, out var newPalm)) hold.IntendedPalm = ToWorld(newPalm);
                         hold.TargetWorld = ToWorld(surface);
                         hold.TargetFrame = renderFrame;
-                        var newWeight = SmoothStep(hold.Weight);
-                        if(newWeight < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), blendFrom, touched, newWeight);
                         if(hold.Releasing && hold.Weight <= 0) hands[side] = null;
                         continue;
                     }
