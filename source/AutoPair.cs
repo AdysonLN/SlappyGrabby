@@ -63,6 +63,7 @@ public sealed partial class Plugin {
         PhotoKeyTick();       // (the phone out: Space held - PhoneSnap.cs)
         ComboKeysTick();      // (a key combo held: its key kept from the game - KeyCombos.cs)
         CheckBoneUpdatesPerFrame();
+        IpcTry("changed", IpcGposeTick);
         try {
             if(!config.AutoPair || sync == null || (DateTime.UtcNow - autoQueriedAt).TotalSeconds < 2) return;
             autoQueriedAt = DateTime.UtcNow;

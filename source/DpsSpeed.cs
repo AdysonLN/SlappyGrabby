@@ -102,6 +102,7 @@ public sealed partial class Plugin {
             if(MathF.Abs(speed - 1f) <= 0.005f) return;
             if(sequenced != null && chain.Exists(sequenced.Contains)) return;
             foreach(var actor in chain) {
+                if(TimedByIpc(actor)) continue;   // (how fast it plays: the other plugin's)
                 var lead = TimelineBase(actor, out _, out var leadLength);
                 if(lead == null) continue;
                 foreach(var pointer in AnimationControls(actor)) {
@@ -143,6 +144,18 @@ public sealed partial class Plugin {
             !AnimationControls(actor, includeEasedOut: true).Contains(pointer)) return;
         var c = (hkaDefaultAnimationControl*)pointer;
         if((nint)c->hkaAnimationControl.Binding.ptr == binding) c->PlaybackSpeed = own;
+    }
+
+    /// <summary>(Timing just given to the other plugin) what the speed and the sequence have of its pairs' animations: at
+    /// their own speed again now - not at the next frame, over what it's set by then.</summary>
+    private unsafe void ReleaseTimedByIpc() {
+        foreach(var (pointer, whose) in dpsSpeedWhose.ToList()) if(TimedByIpc(whose.Actor)) ReleaseDpsControl(pointer);
+        if(seqSpeeds.Count == 0) return;
+        foreach(var actor in dpsPose.SelectMany(p => new[] { p.Giver, p.Receiver }).Distinct().ToList()) {
+            if(!TimedByIpc(actor) || !ObjectAlive(actor)) continue;
+            foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
+                if(seqSpeeds.Remove(pointer, out var speed)) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = speed;
+        }
     }
 
     private void RestoreDpsSpeed() {

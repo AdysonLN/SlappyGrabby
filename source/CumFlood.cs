@@ -60,6 +60,8 @@ public sealed partial class Plugin {
     private nint floodActor, pendingFloodActor;   // (whose flood it is - 0 yours)
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, int Hole, bool Extreme)> remoteFloods = new();
 
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, int Hole)> gposeFloods = new();   // (actors' push-outs asked for with another's still to begin)
+
     private string FloodSyncState() => floodSentCount == 0 || SelfLalafell ? string.Empty :
         $",\"fd\":[{floodSentCount},{floodSentHole},{(floodSentExtreme ? 1 : 0)}]";
 
@@ -73,6 +75,13 @@ public sealed partial class Plugin {
 
     /// <summary>(UI) A pair's push-out: played here, out of their hole (yours going, or another's: theirs after it's done).</summary>
     private void UpdateRemoteFloods() {
+        // (...and your actors', asked for together: one after the other)
+        while(!FloodOn && floodRestart < 0 && gposeFloods.TryDequeue(out var g)) {
+            if(!ObjectAlive(g.Actor) || !config.Enabled || DpsHoleFor(g.Actor, g.Hole) is not { Set: true }) continue;
+            floodExtremeNext = false;
+            pendingFloodActor = g.Actor;
+            floodRestart = g.Hole;
+        }
         while(!FloodOn && floodRestart < 0 && remoteFloods.TryDequeue(out var f)) {
             var who = f.Remote.Owner;
             if(who == 0 || !ObjectAlive(who) || DrawnLalafell(who) || !config.Enabled) continue;

@@ -141,7 +141,8 @@ public sealed partial class Plugin {
         private int poseAction;
         // (Type: 0 a shaft in a spot (Hole: which); 1 a hand (Hole: 0 left, 1 right - Kind: 0 a stroke, 1 fingering her pussy, 2 the butthole);
         // 2 carried; 3 a hand held; 4 a leash; 5 a balloon; 6 a rimjob - the giver's mouth)
-        private static readonly (string Label, int Type, int Hole, int Kind)[] PoseActions = {
+        // (IPC gives an action by its place here - IpcGpose.cs: a new one goes last)
+        internal static readonly (string Label, int Type, int Hole, int Kind)[] PoseActions = {
             ("Pussy", 0, 0, 0), ("Anus", 0, 1, 0), ("Oral", 0, 2, 0), ("Rimjob", 6, 0, 0), ("Tits", 0, DpsTits, 0),
             ("R Stroke", 1, 1, 0), ("L Stroke", 1, 0, 0), ("R Finger Pussy", 1, 1, 1), ("L Finger Pussy", 1, 0, 1), ("R Finger Anus", 1, 1, 2), ("L Finger Anus", 1, 0, 2),
             ("Carry", 2, 0, 0), ("Hand hold", 3, 0, 0), ("Leash", 4, 0, 0), ("Balloon", 5, 0, 0),
@@ -731,10 +732,10 @@ public sealed partial class Plugin {
             return changed;
         }
 
-        private static readonly string[] CumStyleNames = { "Ropes", "Ropes+Droplets" };
-        private static readonly string[] CumShapeNames = { "Smooth", "Splats" };
+        internal static readonly string[] CumStyleNames = { "Ropes", "Ropes+Droplets" };
+        internal static readonly string[] CumShapeNames = { "Smooth", "Splats" };
 
-        private static readonly string[] CageSquirtStyles = { "Stream", "Splash" };
+        internal static readonly string[] CageSquirtStyles = { "Stream", "Splash" };
 
         /// <summary>The Penis dropdown - and at its bottom, the cages set up.</summary>
         private bool PenisSettings(Settings config) {

@@ -110,7 +110,7 @@ public sealed partial class Plugin {
             var started = 0;
             foreach(var actor in chain) {
                 if(!synced.Add(actor)) continue;
-                if(dpsPoseByIpc.Any(k => k.Giver == actor || k.Receiver == actor)) continue;
+                if(dpsPoseByIpc.Any(k => k.Giver == actor || k.Receiver == actor) || TimedByIpc(actor)) continue;
                 animSyncs.Enqueue((actor, 0));
                 started++;
             }
@@ -126,7 +126,7 @@ public sealed partial class Plugin {
         var who = new HashSet<nint>();
         foreach(var (from, on, _, _) in dpsNow) { who.Add(from); who.Add(on); }
         if(who.Count == 0) { Say("[Slappy & Grabby] nobody around you is in a DPS."); return; }
-        foreach(var actor in who) animSyncs.Enqueue((actor, 0));
+        foreach(var actor in who) if(!TimedByIpc(actor)) animSyncs.Enqueue((actor, 0));
         Say($"[Slappy & Grabby] synced: {who.Count} in a DPS started over together.");
     }
 

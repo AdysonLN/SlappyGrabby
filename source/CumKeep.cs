@@ -103,7 +103,7 @@ public sealed partial class Plugin {
     internal void CleanSelfCum() => keptCleanSelfAsked = true;
     private volatile bool keptOnMe;   // (some of it kept on your own body)
     private volatile bool keptCleanSelfAsked;
-    private volatile nint keptCleanActorAsked;   // (an actor of yours wiped clean - the heart's Clean up while it's controlled)
+    private readonly System.Collections.Concurrent.ConcurrentQueue<nint> keptCleanActorsAsked = new();   // (an actor of yours wiped clean - the heart's Clean up while it's controlled; GPose's over IPC)
 
     private static bool KeptSlot(nint leashed) => leashed >= 20 && leashed <= 37;   // (the kept cum's - and the flood's, CumFlood.cs)
 
@@ -492,8 +492,7 @@ public sealed partial class Plugin {
             foreach(var p in shotPieces) if(p.OnActor == self.Address && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.Next = -1; }
             foreach(var s in cumStrands) if(s.On && Array.Exists(s.P, x => x.State == 2 && x.Actor == self.Address)) s.On = false;
         }
-        if(keptCleanActorAsked is var whom and not 0) {
-            keptCleanActorAsked = 0;
+        while(keptCleanActorsAsked.TryDequeue(out var whom)) {
             if(ObjectAlive(whom)) {
                 var theirs = $"b{KeptOwnerOf(whom)}";
                 ClearCumEyes(whom);

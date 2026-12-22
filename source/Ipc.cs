@@ -6,10 +6,13 @@ using Dalamud.Plugin.Ipc;
 namespace GrabbySlappy;
 
 // IPC: another plugin (a timeline, say) sets who's posed into whom in GPose - as the DPS tab does by hand. Characters
-// by their object table index; spots as DpsNames (0-4). Calls come on the framework / draw thread.
+// by their object table index; spots as DpsNames (0-4). Calls come on the framework / draw thread. (Version 1 - version
+// 2, everything the DPS tab does in GPose: IpcGpose.cs, IpcFields.cs, IpcAlign.cs.)
 public sealed partial class Plugin {
     // (pairs put there through IPC: their animations' timing is the other plugin's - not started over when they begin)
     private readonly HashSet<(nint Giver, nint Receiver)> dpsPoseByIpc = new();
+    // (...put there through version 2's: only while the other plugin says the timing's its own - ExternalTiming)
+    private readonly HashSet<(nint Giver, nint Receiver)> dpsPoseByIpcOwn = new();
 
     private ICallGateProvider<int>? ipcVersion;
     private ICallGateProvider<bool>? ipcIsEnabled;
@@ -27,7 +30,7 @@ public sealed partial class Plugin {
 
     private void RegisterIpc() {
         ipcVersion = Interface.GetIpcProvider<int>("GrabbySlappy.Api.Version");
-        ipcVersion.RegisterFunc(() => IpcTry("version", () => 1, 1));
+        ipcVersion.RegisterFunc(() => IpcTry("version", () => 2, 2));
         ipcDpsIsOn = Interface.GetIpcProvider<bool>("GrabbySlappy.Dps.IsOn");
         ipcIsEnabled = Interface.GetIpcProvider<bool>("GrabbySlappy.IsEnabled");
         ipcIsEnabled.RegisterFunc(() => IpcTry("is enabled", () => config.Enabled, false));
@@ -43,6 +46,7 @@ public sealed partial class Plugin {
         ipcDpsPoseRemove.RegisterFunc((giver, receiver, spot) => IpcTry("remove", () => IpcDpsPoseRemove(giver, receiver, spot), false));
         ipcDpsPoseClear = Interface.GetIpcProvider<object>("GrabbySlappy.Dps.Pose.Clear");
         ipcDpsPoseClear.RegisterAction(() => IpcTry("clear", () => { dpsPose.Clear(); DpsPoseByIpcPrune(); }));
+        RegisterGposeIpc();
     }
 
     private void StopIpc() {
@@ -56,6 +60,10 @@ public sealed partial class Plugin {
         Off(() => ipcDpsPoseAdd?.UnregisterFunc());
         Off(() => ipcDpsPoseRemove?.UnregisterFunc());
         Off(() => ipcDpsPoseClear?.UnregisterAction());
+        foreach(var off in ipcGposeOff) Off(off);
+        ipcGposeOff.Clear();
+        externalTiming = false;
+        if(ipcSaveAt >= 0) { ipcSaveAt = -1; Off(Save); }
     }
 
     /// <summary>An IPC call's body: what goes wrong logged, the safe answer given instead.</summary>
@@ -71,6 +79,7 @@ public sealed partial class Plugin {
     /// <summary>(Every frame, and as pairs go) the IPC marks of pairs no longer posed: dropped.</summary>
     private void DpsPoseByIpcPrune() {
         if(dpsPoseByIpc.Count > 0) dpsPoseByIpc.RemoveWhere(k => !dpsPose.Any(p => p.Giver == k.Giver && p.Receiver == k.Receiver));
+        if(dpsPoseByIpcOwn.Count > 0) dpsPoseByIpcOwn.RemoveWhere(k => !dpsPose.Any(p => p.Giver == k.Giver && p.Receiver == k.Receiver));
     }
 
     /// <summary>The character at that object table index - 0 if there's none.</summary>
@@ -96,7 +105,8 @@ public sealed partial class Plugin {
         var actors = DpsPoseActors();
         if(!actors.Any(a => a.Address == giver) || !actors.Any(a => a.Address == receiver)) return false;
         var was = dpsPoseByIpc.Contains((giver, receiver));
-        DpsPoseAdd(giver, receiver, spot);
+        ipcAdding = true;
+        try { DpsPoseAdd(giver, receiver, spot); } finally { ipcAdding = false; }
         var added = dpsPose.Contains((giver, receiver, spot));   // (16 already: not added)
         // (marked again - also when it wasn't added but the pair's other hand, put there through IPC too, still is)
         if(added || (was && dpsPose.Any(p => p.Giver == giver && p.Receiver == receiver))) dpsPoseByIpc.Add((giver, receiver));

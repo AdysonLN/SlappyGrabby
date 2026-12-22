@@ -1332,6 +1332,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private void OpenSettings() => settingsWindow.IsOpen = true;
     internal void Save() {
+        ipcSettingsTouched = true;   // (IPC: whether they're other than they were, told - IpcGpose.cs)
         // (in GPose: your DPS settings as they were before it saved - what's changed there is GPose's only)
         if(gposeMineBefore != null) {
             var copy = CopyOfMySettings();
@@ -1592,6 +1593,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         Try(ClearDpsWatch);
         Try(dpsPose.Clear);
         Try(dpsPoseByIpc.Clear);
+        Try(dpsPoseByIpcOwn.Clear);
+        externalTiming = false;
         Try(DropAllRemotes);
         Try(() => { if(phoneUp) PutPhoneAway(); });
     }
@@ -1618,7 +1621,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             LayActors();
             HeadTrace("lay");
             using(Time("balloon")) ApplyBalloons();   // (first: everything after poses the body where it's drawn)
-            using(Time("lineup")) { LineUpRender(); SceneAlignRender(); }
+            using(Time("lineup")) { LineUpRender(); SceneAlignRender(); IpcAlignRender(); }
             using(Time("dangle")) ApplyDangle(true);
             using(Time("physics")) StepAndApply();
             LegTrace("physics");

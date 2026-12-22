@@ -239,7 +239,7 @@ public sealed partial class Plugin {
                 }
                 // (Cum, hovered - yours, alone: a second button out beside it - aimed: click it, then where it's to go)
                 // (and Shoot milk beside it, with milk on: its own - squirting or cumming doesn't bring milk)
-                var milkSide = mine ? mainConfig.LactateOnClimax && !SelfLalafell : FluidActor(actor) && SettingsFor(actor).LactateOnClimax;   // (yours - or the actor's targeted, by its settings)
+                var milkSide = mine ? SettingsFor(SelfActor()?.Address ?? 0).LactateOnClimax && !SelfLalafell : FluidActor(actor) && SettingsFor(actor).LactateOnClimax;   // (yours - or the actor's targeted, by its settings)
                 if(b == 0 && (!pussy || milkSide)) {   // (Aimed cum: yours - or the actor's you control; GPose: whoever you pose as. Squirting: none)
                     if(over || heartAimOver || heartMilkOver) heartAimKeep = now + 0.45;
                     heartAimOpen += ((now < heartAimKeep && ease > 0.8f ? 1f : 0f) - heartAimOpen) * (1f - MathF.Exp(-dt * 14f));
@@ -372,7 +372,7 @@ public sealed partial class Plugin {
             case 1: OpenDps(true); break;
             case 2:
                 if(Client.IsGPosing) CleanUpCum();   // (GPose: every bit of it, everywhere)
-                else if(HeartGposeActor() is var cleaned and not 0) keptCleanActorAsked = cleaned;   // (an actor of yours controlled: what's on it)
+                else if(HeartGposeActor() is var cleaned and not 0) keptCleanActorsAsked.Enqueue(cleaned);   // (an actor of yours controlled: what's on it)
                 else { CleanSelfCum(); cleanSyncCount++; }
                 break;
             case 3:

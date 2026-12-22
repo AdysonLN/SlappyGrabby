@@ -387,7 +387,7 @@ public sealed partial class Plugin {
         DrawBodyView();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
             // (not played for you: let go of - not piling up, and all played at once later)
-            climaxAsked.Clear(); remoteClimaxes.Clear(); remoteFloods.Clear();
+            climaxAsked.Clear(); remoteClimaxes.Clear(); remoteFloods.Clear(); gposeFloods.Clear();
             return;
         }
         // (the marker: only while the DPS window's open on the Penis dropdown)

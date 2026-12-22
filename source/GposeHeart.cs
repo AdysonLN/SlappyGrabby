@@ -92,16 +92,17 @@ public sealed partial class Plugin {
         OtherClimaxStart(actor, inside);
     }
 
-    /// <summary>(The heart's Push out, a GPose actor targeted) theirs pushed out - the anus first, if both.</summary>
-    private void GposeActorPushOut(nint actor) {
-        if(!gposeFilled.TryGetValue(actor, out var f)) return;
+    /// <summary>(The heart's Push out, a GPose actor targeted) theirs pushed out - the anus first, if both. False: not.</summary>
+    private bool GposeActorPushOut(nint actor) {
+        if(!gposeFilled.TryGetValue(actor, out var f)) return false;
         var hole = f[1] ? 1 : 0;
-        if(DpsHoleFor(actor, hole) is not { Set: true }) { Say("[Slappy & Grabby] set up that hole first (Configure Holes)"); return; }
-        floodExtremeNext = false;
-        pendingFloodActor = actor;
-        floodRestart = hole;
+        if(DpsHoleFor(actor, hole) is not { Set: true }) { Say("[Slappy & Grabby] set up that hole first (Configure Holes)"); return false; }
+        // (another's asked for just now and not begun, or waiting: this one after it - CumFlood.cs)
+        if(floodRestart >= 0 || !gposeFloods.IsEmpty) gposeFloods.Enqueue((actor, hole));
+        else { floodExtremeNext = false; pendingFloodActor = actor; floodRestart = hole; }
         f[hole] = false;
         FillDripStop(actor, hole);
+        return true;
     }
 
     /// <summary>(The GPose group climax) every posed actor giving comes with it - not you (yours is your own), not your copy.</summary>
