@@ -987,15 +987,16 @@ public sealed partial class Plugin {
                 ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), "Start (the opening)");
                 ImGui.SetNextItemWidth(width);
                 var centimetres = hole.InOut * 100;
-                if(ImGui.SliderFloat($"In / out##dps{i}", ref centimetres, -5f, 5f, "%.1f cm")) { hole.InOut = centimetres / 100; changed = true; }
+                if(ImGui.SliderFloat($"In / out##dps{i}", ref centimetres, -5f, 5f, "%.1f cm")) { hole.At = plugin.HoleAt(plugin.HoleActor, i, hole); hole.InOut = centimetres / 100; changed = true; }
+                // (one left as it comes, on a measured body, moves from its opening: that kept as its place - HoleAt)
                 // (the start moved a little: left / right, up / down, forward / back)
                 var start = hole.StartBy * 100;
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Left / right##dpsstart{i}", ref start.X, -5f, 5f, "%.1f cm")) { hole.StartBy = start / 100; changed = true; }
+                if(ImGui.SliderFloat($"Left / right##dpsstart{i}", ref start.X, -5f, 5f, "%.1f cm")) { hole.At = plugin.HoleAt(plugin.HoleActor, i, hole); hole.StartBy = start / 100; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Up / down##dpsstart{i}", ref start.Y, -5f, 5f, "%.1f cm")) { hole.StartBy = start / 100; changed = true; }
+                if(ImGui.SliderFloat($"Up / down##dpsstart{i}", ref start.Y, -5f, 5f, "%.1f cm")) { hole.At = plugin.HoleAt(plugin.HoleActor, i, hole); hole.StartBy = start / 100; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Forward / back##dpsstart{i}", ref start.Z, -5f, 5f, "%.1f cm")) { hole.StartBy = start / 100; changed = true; }
+                if(ImGui.SliderFloat($"Forward / back##dpsstart{i}", ref start.Z, -5f, 5f, "%.1f cm")) { hole.At = plugin.HoleAt(plugin.HoleActor, i, hole); hole.StartBy = start / 100; changed = true; }
 
                 // the middle: as deep as it goes - past it, it's pushed into itself
                 ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), "Middle (as deep as it goes - past it, it's pushed into itself)");

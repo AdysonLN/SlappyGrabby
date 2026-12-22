@@ -75,7 +75,8 @@ public sealed partial class Plugin {
         private LinkIk.SurfaceMesh? surface;
         private Task<HandShape?[]>? hands;                                        // (measured in the background)
         private Task<(BodyShape Shape, string[] Lines, string[] BallLines)>? shape;   // (and so is this, with its numbers for the window)
-        private bool guarded;                                                     // (LalaGuard: nothing of their breasts and butt)
+        private Task<(BodyParts Parts, string[] Lines, string[] GuardedLines)>? parts;   // (and this)
+        private bool guarded;                                                     // (LalaGuard: nothing of their breasts, butt, openings and shaft)
         private Matrix4x4[] unrest = Array.Empty<Matrix4x4>();                    // per bone: rest model space to its own
         private int[] holdStart = Array.Empty<int>();                             // per vertex: its bones in holdBone / holdWeight
         private ushort[] holdBone = Array.Empty<ushort>(), mainBone = Array.Empty<ushort>();
@@ -114,7 +115,7 @@ public sealed partial class Plugin {
             if(!WorldSteady()) { live = null; body = null; surface = null; }
             else live ??= new LiveBody(capture);
             var good = who != 0 && live != null && live.Update(who) && live.Body != null && live.Surface != null && live.Pose.Bones.Length >= live.Body.Bones.Length;
-            if(good && (live!.Surface != surface || live.Body != body)) Take(live.Body!, live.Surface!);
+            if(good && (live!.Surface != surface || live.Body != body)) Take(live.Body!, live.Surface!, !DrawnLalafell(who));
             var open = Window(good, who != 0 ? live : null, race, missing);
             if(!good) return open;
             if(repaint) Paint();
@@ -125,6 +126,7 @@ public sealed partial class Plugin {
             if(showHands && hands is { IsCompletedSuccessfully: true })
                 foreach(var hand in hands.Result) if(hand != null) Hand(ImGui.GetBackgroundDrawList(), hand);
             if(showShape && shape is { IsCompletedSuccessfully: true }) Measures(ImGui.GetBackgroundDrawList(), shape.Result.Shape);
+            if(showShape && parts is { IsCompletedSuccessfully: true }) Measures(ImGui.GetBackgroundDrawList(), parts.Result.Parts);
             // (evened out, to be readable)
             drawMs += (Stopwatch.GetElapsedTime(start).TotalMilliseconds - drawMs) * 0.1;
             return open;
@@ -188,6 +190,17 @@ public sealed partial class Plugin {
                     if(missed.Length > 0) ImGui.Text("Not measured");
                     foreach(var why in missed) { ImGui.Bullet(); ImGui.TextWrapped(why); }
                 }
+                if(parts is { IsFaulted: true }) ImGui.TextWrapped($"The body's parts couldn't be measured: {parts.Exception?.InnerException?.Message}");
+                if(showShape && parts is { IsCompletedSuccessfully: true }) {
+                    ImGui.Separator();
+                    foreach(var line in parts.Result.Lines) ImGui.Text(line);
+                    if(!guarded) {
+                        foreach(var line in parts.Result.GuardedLines) ImGui.Text(line);
+                        var missed = parts.Result.Parts.Missing;
+                        if(missed.Length > 0) ImGui.Text("Not measured of its parts");
+                        foreach(var why in missed) { ImGui.Bullet(); ImGui.TextWrapped(why); }
+                    }
+                }
                 ImGui.Separator();
                 repaint |= Legend();
                 ImGui.Separator();
@@ -250,6 +263,33 @@ public sealed partial class Plugin {
             return lines.ToArray();
         }
 
+        /// <summary>Its tail, ears and lips at rest, a line each.</summary>
+        private static string[] PartLinesOf(BodyParts parts) {
+            var lines = new List<string>();
+            if(parts.Tail is { } tail) lines.Add($"Tail: {TubeSizes(tail)}");
+            if(parts.Ear(true) is { } left) lines.Add($"Ear, left: {TubeSizes(left)}");
+            if(parts.Ear(false) is { } right) lines.Add($"Ear, right: {TubeSizes(right)}");
+            if(parts.Lips is { } lips) lines.Add($"Lips: {Vector3.Distance(lips.LeftCorner.Rest, lips.RightCorner.Rest) * 100:0.0} cm between the corners, {Vector3.Distance(lips.Upper.Rest, lips.Lower.Rest) * 100:0.0} from upper to lower");
+            return lines.ToArray();
+        }
+
+        /// <summary>And its openings and shaft (only here, never drawn). An opening's width: at rest, straight in from its spot.</summary>
+        private static string[] GuardedLinesOf(CharacterBody body, BodyParts parts) {
+            var lines = new List<string>();
+            var rest = Array.ConvertAll(body.Bones, b => b.Reference);
+            void Opening(string name, BodyOpening? opening) {
+                if(opening == null) return;
+                var half = opening.HalfWidth(rest, opening.Spot.Rest, -opening.Spot.RestFacing);
+                lines.Add($"{name}: {(float.IsFinite(half) ? $"{half * 100:0.0} cm half across" : "no width")}, {opening.Left.Length} spots left, {opening.Right.Length} right");
+            }
+            Opening("Pussy", parts.Front);
+            Opening("Butthole", parts.Rear);
+            if(parts.Shaft is { } shaft) lines.Add($"Shaft{(parts.ShaftSoft ? ", soft" : string.Empty)}: {TubeSizes(shaft)}");
+            return lines.ToArray();
+        }
+
+        private static string TubeSizes(BodyTube tube) => $"{tube.Length * 100:0.0} cm long, radius {tube.Radius * 100:0.0} cm, {On(tube.On)}, {tube.Rings.Length} rings";
+
         private static string On(Ground on) => on switch { Ground.Skin => "on skin", Ground.Cloth => "on cloth", _ => "on nothing" };
 
         /// <summary>The layers, each to be shown or not, and the regions if they are what's coloured. True: a choice changed.</summary>
@@ -298,7 +338,7 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- a body read
 
-        private void Take(CharacterBody newBody, LinkIk.SurfaceMesh newSurface) {
+        private void Take(CharacterBody newBody, LinkIk.SurfaceMesh newSurface, bool withParts) {
             (body, surface) = (newBody, newSurface);
             hands = Task.Run(() => {
                 try { return new[] { newBody.Hand(true), newBody.Hand(false) }; }
@@ -307,6 +347,11 @@ public sealed partial class Plugin {
             shape = Task.Run(() => {
                 try { var made = newBody.Shape(); return (made, SizesOf(made), BallSizesOf(made)); }
                 catch(Exception ex) { Log.Error(ex, "Slappy & Grabby body view: the body couldn't be measured."); throw; }
+            });
+            // (its parts: never a Lalafell's or a child's)
+            parts = !withParts ? null : Task.Run(() => {
+                try { var made = newBody.Parts(); return (made, PartLinesOf(made), GuardedLinesOf(newBody, made)); }
+                catch(Exception ex) { Log.Error(ex, "Slappy & Grabby body view: the body's parts couldn't be measured."); throw; }
             });
             const int Slots = LinkIk.SurfaceMesh.Slots;
             var bones = body.Bones.Length;
@@ -560,6 +605,46 @@ public sealed partial class Plugin {
                 }
                 if(measured.Shoulder(side == 0) is { } shoulder) Dot(list, Shown(shoulder), shoulders);
             }
+        }
+
+        /// <summary>The measured parts over the drawn ones: the tail and the ears as rings on their middle line, the lips' spots
+        /// as dots. The openings and the shaft aren't drawn.</summary>
+        private void Measures(ImDrawListPtr list, BodyParts measured) {
+            uint tubes = Packed(0x70FF70, 255, 255), lips = Packed(0xFF5030, 255, 255);
+            Tube(list, measured.Tail, tubes);
+            Tube(list, measured.Ear(true), tubes);
+            Tube(list, measured.Ear(false), tubes);
+            if(measured.Lips is not { } mouth) return;
+            Dot(list, Shown(mouth.Upper), lips);
+            Dot(list, Shown(mouth.Lower), lips);
+            Dot(list, Shown(mouth.LeftCorner), lips);
+            Dot(list, Shown(mouth.RightCorner), lips);
+            Dot(list, Shown(mouth.Middle), lips);
+        }
+
+        /// <summary>A tube: each ring square to the way from the middle before it to the one after, a line through the middles
+        /// and a dot on its tip.</summary>
+        private void Tube(ImDrawListPtr list, BodyTube? tube, uint colour) {
+            if(tube == null) return;
+            const int Steps = 24;
+            var rings = tube.Rings;
+            var tip = Shown(tube.Tip);
+            for(var i = 0; i < rings.Length; i++) {
+                var (at, radius) = rings[i].At(boneShown);
+                var next = i + 1 < rings.Length ? rings[i + 1].At(boneShown).At : tip;
+                Line(list, at, next, colour);
+                var way = SafeNormal(next - (i > 0 ? rings[i - 1].At(boneShown).At : at), Vector3.UnitY);
+                var aside = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX));
+                var across = Vector3.Cross(way, aside);
+                var last = at + aside * radius;
+                for(var step = 1; step <= Steps; step++) {
+                    var (sin, cos) = MathF.SinCos(step * MathF.Tau / Steps);
+                    var on = at + (aside * cos + across * sin) * radius;
+                    Line(list, last, on, colour);
+                    last = on;
+                }
+            }
+            Dot(list, tip, colour);
         }
 
         /// <summary>A cut's ring through its four spots, with no corner at them: past each it goes the way from the spot before

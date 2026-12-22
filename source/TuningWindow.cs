@@ -262,7 +262,7 @@ public sealed partial class Plugin {
             changed |= UiToggle("Rebuilt arm (being built)", ref config.ArmRebuild);
             if(ImGui.IsItemHovered()) PluginTip.Text("A hand on your own skin: the whole arm worked out anew, inside what a person's joints do and out of your body -\nor the hand doesn't go there. Off: the arm as before. Counts from the next hold on.");
             changed |= UiToggle("Measured spots (being built)", ref config.MeasuredSpots);
-            if(ImGui.IsItemHovered()) PluginTip.Text("The breasts' and butt's circles, where Grab Tits takes hold and the nipple clamps go by the body as measured\nfrom its models. Off, or while a body is still being measured: as before.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("The breasts' and butt's circles, where Grab Tits takes hold, the nipple clamps, the pussy's and butthole's\nspots where they weren't moved, how thick a shaft and a held tail are and where a hand holds an ear go by the body as measured\nfrom its models. Off, or while a body is still being measured: as before.");
             if(plugin.MeasuredNote is { Length: > 0 } measuredNote) ImGui.TextDisabled(measuredNote);
             changed |= UiToggle("Snap hands to the skin", ref config.SnapToSkin);
             if(ImGui.IsItemHovered()) PluginTip.Text("The palm lands on the real skin (read from your models) and lies flat on it;\n" +

@@ -14,8 +14,9 @@ namespace GrabbySlappy;
 
 // A character's body as LinkIk measures it (its breasts, butt, waist, limbs...), with its bones as they are now, for any
 // part of Slappy that asks (MeasuredFor). Behind Settings.MeasuredSpots: the breasts' and butt's circles, the front of a
-// breast and the nipples go by it. Never of a Lalafell's or a child's body. Not there (yet), or the setting off: nothing,
-// and whoever asked does it the old way.
+// breast and the nipples go by it, and so do its parts: a pussy's / butthole's spot left as it comes and how wide it is, the
+// shaft's thickness, a held tail and ear. Never of a Lalafell's or a child's body. Not there (yet), or the setting off:
+// nothing, and whoever asked does it the old way.
 //  - a body is read and measured in the background, once for each thing worn; a few characters at most (you, your target
 //    and who you hold or have on a leash first), let go of when not asked for a while, in another area and with the
 //    setting off;
@@ -33,9 +34,13 @@ public sealed partial class Plugin {
         public long AskedAt;
         public int Waited;
         public bool Good;                           // (its bones are this frame's)
-        public CharacterBody? Body;                 // (the one Shape is of)
-        public Task<BodyShape>? Measuring;
+        public CharacterBody? Body;                 // (the one Shape and Parts are of)
+        public Task<(BodyShape, BodyParts)>? Measuring;
         public BodyShape? Shape;
+        public BodyParts? Parts;                    // (there whenever Shape is)
+        public Vector3?[] Openings = new Vector3?[2];   // (its pussy's and butthole's places: MeasuredOpenings - kept while it's measured again)
+        public uint Entity;                         // (whose it is)
+        public readonly TailFit?[] Fits = new TailFit?[3];   // (made from Parts' tail and ears - TailFit.cs)
         public Matrix4x4[] Bones = Array.Empty<Matrix4x4>();   // (the bone update's: MeasuredBones)
         public int Recorded = -10, RecordedBefore = -10;       // (the last two frames RecordPre took its bones)
     }
@@ -45,14 +50,18 @@ public sealed partial class Plugin {
     private uint measuredArea;
 
     /// <summary>That character's measured body, asked for by this: null while there's none (being read, too many others, not
-    /// allowed, the setting off). Its Shape is there when it is.</summary>
-    private unsafe Measured? MeasuredFor(nint actor) {
+    /// allowed, the setting off). Its Shape and Parts are there when it is. <paramref name="ask"/> false: only if it's there
+    /// already (for what's asked about everyone near: a crowd would take the few places there are).</summary>
+    private unsafe Measured? MeasuredFor(nint actor, bool ask = true) {
         if(!config.MeasuredSpots || actor == 0 || !MeasuredAllowed(actor)) return null;
-        if(measured.TryGetValue(actor, out var m) && !MeasuredSame(actor, m)) { measured.TryRemove(actor, out _); m = null; }
+        Measured? before = null;
+        if(measured.TryGetValue(actor, out var m) && !MeasuredSame(actor, m)) { measured.TryRemove(actor, out before); m = null; }
+        if(!ask) return m is { Good: true, Shape: not null } ? m : null;
         if(m == null) {
             if(measured.Count >= MeasuredMost && !MeasuredMakeRoom(actor)) return null;
             var obj = &((GameCharacter*)actor)->GameObject;
-            m = measured.GetOrAdd(actor, new Measured(new LiveBody(measuredCapture ??= new CharacterCapture(Interface, Data, RawLog)), (nint)obj->DrawObject, obj->ObjectIndex));
+            m = measured.GetOrAdd(actor, new Measured(new LiveBody(measuredCapture ??= new CharacterCapture(Interface, Data, RawLog)), (nint)obj->DrawObject, obj->ObjectIndex) { Entity = obj->EntityId });
+            if(before != null && before.Entity == m.Entity) m.Openings = before.Openings;   // (drawn anew: till it's measured)
         }
         m.AskedAt = Environment.TickCount64;
         return m.Good && m.Shape != null ? m : null;
@@ -129,13 +138,15 @@ public sealed partial class Plugin {
             if(m.Good && m.Live.Body != m.Body) {
                 m.Shape = null;
                 var body = m.Body = m.Live.Body!;
-                m.Measuring = Task.Run(body.Shape);
+                m.Measuring = Task.Run(() => (body.Shape(), body.Parts()));
             }
             if(m.Measuring is not { IsCompleted: true } done) continue;
             m.Measuring = null;
             if(done.IsCompletedSuccessfully) {
-                m.Shape = done.Result;
-                if(LoggingOn) Log.Warning($"[measured] {NameOf(actor)}: {(m.Shape.Missing.Length == 0 ? "all there" : string.Join(" ", m.Shape.Missing))}");
+                (var shape, m.Parts) = done.Result;
+                m.Openings = MeasuredOpenings(m.Body!, m.Parts);
+                m.Shape = shape;   // (after Parts: it's what tells they're there)
+                if(LoggingOn) Log.Warning($"[measured] {NameOf(actor)}: {(m.Shape.Missing.Length + m.Parts.Missing.Length == 0 ? "all there" : string.Join(" ", m.Shape.Missing) + " " + string.Join(" ", m.Parts.Missing))}");
             } else Log.Error(done.Exception!, $"Slappy & Grabby: the body of {NameOf(actor)} couldn't be measured.");
         }
     }
@@ -225,6 +236,55 @@ public sealed partial class Plugin {
             if(off < nearest) { nearest = off; vertex = v.Index; }
         }
         return vertex >= 0;
+    }
+
+    /// <summary>Its pussy's (0) or butthole's (1) opening as measured. Null: not measured, or its skin doesn't tell.</summary>
+    private BodyOpening? MeasuredOpening(nint actor, int which, out Measured? m) {
+        m = which is 0 or 1 ? MeasuredFor(actor) : null;
+        return which == 0 ? m?.Parts!.Front : m?.Parts!.Rear;
+    }
+
+    /// <summary>A pussy's or butthole's spot left as it comes: its place is DpsDefault's (a pair's come rounded to 1 mm). How
+    /// deep, the way in and where it heads for can be tuned and it's still left alone.</summary>
+    private bool HoleLeftAlone(DpsHole hole, int which) =>
+        which is 0 or 1 && Vector3.Distance(hole.At, dpsDefaults[which].At) < 0.001f && Vector3.Distance(hole.Way, dpsDefaults[which].Way) < 0.002f &&
+        Vector3.Distance(hole.StartBy, dpsDefaults[which].StartBy) < 0.001f && MathF.Abs(hole.InOut - dpsDefaults[which].InOut) < 0.001f;
+
+    /// <summary>A spot's place in its bone's own space: as set - but one left as it comes, on a measured body, where its
+    /// opening is. (One that's been picked or moved, a preset, a pair's or an actor's own stays where it's put.)</summary>
+    internal Vector3 HoleAt(nint actor, int which, DpsHole hole) {
+        if(!config.MeasuredSpots || !HoleLeftAlone(hole, which) || !MeasuredAllowed(actor)) return hole.At;
+        MeasuredFor(actor);
+        // (a body being measured again - other clothes on: where it was till then)
+        return measured.TryGetValue(actor, out var m) && MeasuredSame(actor, m) && m.Openings[which] is { } at ? at : hole.At;
+    }
+
+    /// <summary>Where a body's openings are, as a spot's At: in the hip bone's own space, less the StartBy it comes with (it's
+    /// At and StartBy together that sit on the opening). It goes with that bone alone, as the spots do: the opening's own
+    /// bones are moved by what goes in (HolePose), and where that goes would follow them.</summary>
+    private Vector3?[] MeasuredOpenings(CharacterBody body, BodyParts parts) {
+        var found = new Vector3?[2];
+        for(var which = 0; which < 2; which++) {
+            if((which == 0 ? parts.Front : parts.Rear) is not { } opening || body.BoneNamed(DpsBone(which)) is not (>= 0 and var hip) ||
+               !Matrix4x4.Decompose(body.Bones[hip].Reference, out _, out var turn, out var bone)) continue;
+            var at = Vector3.Transform(opening.Spot.Rest - dpsDefaults[which].StartBy - bone, Quaternion.Inverse(turn));
+            if(float.IsFinite(at.X + at.Y + at.Z)) found[which] = at;
+        }
+        return found;
+    }
+
+    /// <summary>Its shaft as measured. Null: not measured, or none found (one that isn't skin, a strap-on's say, isn't).</summary>
+    private BodyTube? MeasuredShaft(nint actor, bool ask) => MeasuredFor(actor, ask)?.Parts!.Shaft;
+
+    /// <summary>The tip of an ear that's all on one bone, as measured, with that bone there (model space). Not asked for by
+    /// this: it's looked for on everyone near.</summary>
+    private bool MeasuredEarTip(nint actor, string? name, Matrix4x4 bone, out Vector3 tip) {
+        tip = default;
+        if(name == null || MeasuredFor(actor, ask: false) is not { } m || m.Parts!.Ear(name.EndsWith("_l", StringComparison.Ordinal)) is not { Bones.Length: > 0 } ear) return false;
+        var first = m.Body!.Bones[ear.Bones[0]];
+        if(first.Name != name || !Matrix4x4.Invert(first.Reference, out var undo)) return false;
+        tip = Vector3.Transform(Vector3.Transform(ear.Tip.Rest, undo), bone);
+        return Vector3.Distance(tip, bone.Translation) is > 0.01f and < 1f;
     }
 
     /// <summary>(The Tuning window) how it's going with yours.</summary>

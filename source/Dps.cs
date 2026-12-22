@@ -991,7 +991,8 @@ public sealed partial class Plugin {
         if(!Read(pose, BoneIndex(HandBody(actor), pose, DpsBone(which)), out var boneAt, out var boneTurn)) return false;
         const float deg = MathF.PI / 180;
         var body = HandBody(actor);
-        var spot = boneAt + Vector3.Transform(hole.At, boneTurn);
+        // (a pussy's / butthole's left as it comes, on a measured body: its own opening - MeasuredBody.cs)
+        var spot = boneAt + Vector3.Transform(HoleAt(actor, which, hole), boneTurn);
         // (the breasts: their cleavage as they are now - its bottom, where the shaft comes in under them; Tits.cs)
         if(which == DpsTits) {
             if(titsCleavage.TryGetValue(actor, out var fromSkin)) spot = boneAt + Vector3.Transform(fromSkin, boneTurn);
