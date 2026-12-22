@@ -503,18 +503,23 @@ public sealed partial class Plugin {
             var chestForward = forward;
             if(ModelPoint(actor, body, "j_mune_l", out var muneL) && ModelPoint(actor, body, "j_mune_r", out var muneR))
                 chestForward = SafeNormal(Vector3.Cross(SafeNormal(muneL - muneR, left), chestUp), forward);
-            void AddCircle(int z, ZoneDef zone, Vector3 centre, Vector3 outward, Vector3 spin, Vector3 slapWay, float alongAt = float.NaN, float lever = 0, string? hairLock = null) {
+            // (near enough for a circle - a part that's looked for: anywhere)
+            bool InReach(Vector3 world) => heldZone.HasValue || Vector3.Distance(camera, world) <= config.MaxDistance * Math.Max(0.6f, size);
+            void AddCircle(int z, ZoneDef zone, Vector3 centre, Vector3 outward, Vector3 spin, Vector3 slapWay, float alongAt = float.NaN, float lever = 0, string? hairLock = null, (Vector3 At, float Radius)? ball = null) {
                 var world = rootAt + Vector3.Transform(centre * rootScale, rootTurn);
-                if(!heldZone.HasValue && Vector3.Distance(camera, world) > config.MaxDistance * Math.Max(0.6f, size)) return;
+                // (measured: the circle is the ball itself, the part's spot its front on the skin - where a hand goes)
+                var round = ball is { } b ? rootAt + Vector3.Transform(b.At * rootScale, rootTurn) : world;
+                var radius = ball is { } r ? r.Radius * rootScale.Y : zone.Radius * size;
+                if(!InReach(world)) return;
                 // the circle's size on screen: its radius, side-on to the camera. Off the screen (behind the camera,
                 // first person): no circle - the mouse's pick skips it, but a part looked for (held, grabbed) is still
                 // found where it is
                 Vector2 screen = default;
                 var pixels = 0f;
-                if(GameGui.WorldToScreen(world, out var projected)) {
-                    var view = SafeNormal(world - camera, Vector3.UnitZ);
+                if(GameGui.WorldToScreen(round, out var projected)) {
+                    var view = SafeNormal(round - camera, Vector3.UnitZ);
                     var side = SafeNormal(Vector3.Cross(view, Vector3.UnitY), Vector3.UnitX);
-                    if(GameGui.WorldToScreen(world + side * zone.Radius * size, out var edge)) {
+                    if(GameGui.WorldToScreen(round + side * radius, out var edge)) {
                         screen = projected;
                         pixels = Math.Clamp(Vector2.Distance(projected, edge), 6f, 400f);
                     }
@@ -613,7 +618,11 @@ public sealed partial class Plugin {
                         spin = SafeNormal(knee - hip, -up);
                         break;
                 }
-                AddCircle(z, zone, centre, outward, spin, slapWay);
+                (Vector3 At, float Radius)? asMeasured = null;
+                // (measured only for those near enough: a crowd further off would take the few places there are)
+                if(zone.Kind is ZoneKind.Butt or ZoneKind.Breasts && InReach(rootAt + Vector3.Transform(centre * rootScale, rootTurn)) &&
+                   MeasuredBall(actor, zone, out var itsBall, out var itsFront)) { asMeasured = itsBall; centre = itsFront; }
+                AddCircle(z, zone, centre, outward, spin, slapWay, ball: asMeasured);
             }
         } finally {
             // nothing touched it: don't keep it - unless it's still in use: Customize+ measured on it (your own, while

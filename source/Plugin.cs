@@ -59,6 +59,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool MeshPick = true;               // pick parts on the body's real skin (circles only where it isn't known)
     public bool SurfaceSkin = true;            // (being built) pick, land and keep out on the mesh's triangles rather than the skin's points
     public bool ArmRebuild;                    // (being built) a hand on your own skin: the arm worked out anew, kept out of your body (ArmHold.cs)
+    public bool MeasuredSpots;                 // (being built) the breasts, butt and nipples where LinkIk measures them on the body (MeasuredBody.cs)
     public float PickDistance = 48f;           // how near the mouse a skin dot has to be to be picked (pixels)
     // grab with hands: your character reaches out with a hand (out of reach: the normal grab)
     public bool UseHands = true;
@@ -1456,6 +1457,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         });
         Step("server info bar", UpdateServerInfoBar);
         Step("toys", UpdateToys, StopToys);   // (on or off: toys off with the plugin)
+        Step("measured bodies", UpdateMeasured, MeasuredDrop);   // (off: let go of; before anything that asks for one)
         Step("status notes", UpdateStatusNotes, () => { CloseNoteToasts(); RemoveNoteBars(); });
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
         if(!config.Enabled) {

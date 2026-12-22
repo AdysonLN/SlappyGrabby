@@ -65,7 +65,7 @@ public sealed partial class Plugin {
         private LiveBody? live;   // (null: nobody looked at since the world last went)
 
         // what's picked in the window
-        private bool ofTarget, byRegion, showHands = true;
+        private bool ofTarget, byRegion, showHands = true, showShape = true;
         private float opacity = 0.6f;
         private readonly bool[] hidden = new bool[LayerNames.Length];
         private bool repaint;
@@ -74,6 +74,8 @@ public sealed partial class Plugin {
         private CharacterBody? body;
         private LinkIk.SurfaceMesh? surface;
         private Task<HandShape?[]>? hands;                                        // (measured in the background)
+        private Task<(BodyShape Shape, string[] Lines, string[] BallLines)>? shape;   // (and so is this, with its numbers for the window)
+        private bool guarded;                                                     // (LalaGuard: nothing of their breasts and butt)
         private Matrix4x4[] unrest = Array.Empty<Matrix4x4>();                    // per bone: rest model space to its own
         private int[] holdStart = Array.Empty<int>();                             // per vertex: its bones in holdBone / holdWeight
         private ushort[] holdBone = Array.Empty<ushort>(), mainBone = Array.Empty<ushort>();
@@ -89,6 +91,8 @@ public sealed partial class Plugin {
 
         // this frame's (the arrays kept from frame to frame)
         private Matrix4x4[] toClip = Array.Empty<Matrix4x4>(), toWorld = Array.Empty<Matrix4x4>();   // (per bone, from the rest pose; toWorld: the last frame's)
+        private Matrix4x4[] boneShown = Array.Empty<Matrix4x4>();                 // per bone: its own space to the world, as the picture shows it
+        private Matrix4x4 view;                                                   // the world to the screen's clip space
         private Vector3[] ahead = Array.Empty<Vector3>();                         // per bone: the camera's direction in the rest pose, by that bone
         private Vector2[] at = Array.Empty<Vector2>();                            // per vertex: on the screen
         private float[] depth = Array.Empty<float>();                             // per vertex: m before the camera, 0 not to be drawn
@@ -105,6 +109,7 @@ public sealed partial class Plugin {
         /// <summary>The window and the body, this frame. False: the window's been closed.</summary>
         public bool Draw() {
             var who = Who(out var race, out var missing);
+            guarded = who != 0 && LalaGuard(who);
             // (between areas, logged out: all of theirs let go of - an address could be someone else's after it)
             if(!WorldSteady()) { live = null; body = null; surface = null; }
             else live ??= new LiveBody(capture);
@@ -119,6 +124,7 @@ public sealed partial class Plugin {
             Fill(ImGui.GetBackgroundDrawList());
             if(showHands && hands is { IsCompletedSuccessfully: true })
                 foreach(var hand in hands.Result) if(hand != null) Hand(ImGui.GetBackgroundDrawList(), hand);
+            if(showShape && shape is { IsCompletedSuccessfully: true }) Measures(ImGui.GetBackgroundDrawList(), shape.Result.Shape);
             // (evened out, to be readable)
             drawMs += (Stopwatch.GetElapsedTime(start).TotalMilliseconds - drawMs) * 0.1;
             return open;
@@ -156,6 +162,7 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 if(ImGui.RadioButton("Regions##bodycolours", byRegion)) { byRegion = true; repaint = true; }
                 UiToggle("Hands as the arm measures them##body", ref showHands);
+                UiToggle("Body as measured##body", ref showShape);
                 ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.55f);
                 ImGui.SliderFloat("Opacity##body", ref opacity, 0.05f, 1f, "%.2f");
                 ImGui.Separator();
@@ -172,6 +179,15 @@ public sealed partial class Plugin {
                 }
                 Numbers(race);
                 if(hands is { IsFaulted: true }) ImGui.TextWrapped($"The hands couldn't be measured: {hands.Exception?.InnerException?.Message}");
+                if(shape is { IsFaulted: true }) ImGui.TextWrapped($"The body couldn't be measured: {shape.Exception?.InnerException?.Message}");
+                if(showShape && shape is { IsCompletedSuccessfully: true }) {
+                    ImGui.Separator();
+                    foreach(var line in shape.Result.Lines) ImGui.Text(line);
+                    if(!guarded) foreach(var line in shape.Result.BallLines) ImGui.Text(line);
+                    var missed = shape.Result.Shape.Missing;
+                    if(missed.Length > 0) ImGui.Text("Not measured");
+                    foreach(var why in missed) { ImGui.Bullet(); ImGui.TextWrapped(why); }
+                }
                 ImGui.Separator();
                 repaint |= Legend();
                 ImGui.Separator();
@@ -192,6 +208,49 @@ public sealed partial class Plugin {
             ImGui.Text($"Each frame: pose {times.Pose:0.00} ms, drawing {drawMs:0.00} ms");
             ImGui.Text($"Last read: copy {times.Copy:0.0} ms, read {times.Read:0.0} ms, surface {times.Surface:0.0} ms");
         }
+
+        /// <summary>The measured body's sizes at rest, a line each (a cut's: its widest and its deepest, wherever on it).</summary>
+        private static string[] SizesOf(BodyShape shape) {
+            var lines = new List<string>();
+            void Cut(string name, BodyCut? cut) {
+                if(cut != null) lines.Add($"{name}: {cut.Width * 100:0.0} cm wide, {cut.Depth * 100:0.0} deep, {On(cut.On)}");
+            }
+            Cut("Waist", shape.Waist);
+            Cut("Hips", shape.Hips);
+            // (the chest: the deepest cut above the waist - no waist found: of the upper half)
+            var torso = shape.Torso;
+            var from = shape.Waist?.Middle.Y ?? (torso.Length > 0 ? (torso[0].Middle.Y + torso[^1].Middle.Y) * 0.5f : 0);
+            BodyCut? chest = null;
+            foreach(var cut in torso) if(cut.Middle.Y > from && (chest == null || cut.Depth > chest.Depth)) chest = cut;
+            Cut("Chest", chest);
+            // (a limb's thickness at a cut: halfway between its width and its depth)
+            foreach(var limb in shape.Limbs) {
+                float thickest = 0, thinnest = float.MaxValue;
+                var on = Ground.None;
+                foreach(var cut in limb.Cuts) {
+                    var thick = (cut.Width + cut.Depth) * 0.5f;
+                    thickest = MathF.Max(thickest, thick);
+                    thinnest = MathF.Min(thinnest, thick);
+                    if(cut.On > on) on = cut.On;   // (some of it on cloth: said so)
+                }
+                if(limb.Cuts.Length > 0) lines.Add($"{RegionNames[(int)limb.Area * 3 + (int)limb.Side]}: {thickest * 100:0.0} cm at its thickest, {thinnest * 100:0.0} at its thinnest, {On(on)}");
+            }
+            return lines.ToArray();
+        }
+
+        /// <summary>And its breasts' and butt's: the ball that fits the skin of each best.</summary>
+        private static string[] BallSizesOf(BodyShape shape) {
+            var lines = new List<string>();
+            void Balls(string name, BodyBall? left, BodyBall? right) {
+                if(left != null) lines.Add($"{name}, left: radius {left.Radius * 100:0.0} cm, {On(left.On)}, {left.Points} points");
+                if(right != null) lines.Add($"{name}, right: radius {right.Radius * 100:0.0} cm, {On(right.On)}, {right.Points} points");
+            }
+            Balls("Breast", shape.Breast(true), shape.Breast(false));
+            Balls("Butt", shape.Butt(true), shape.Butt(false));
+            return lines.ToArray();
+        }
+
+        private static string On(Ground on) => on switch { Ground.Skin => "on skin", Ground.Cloth => "on cloth", _ => "on nothing" };
 
         /// <summary>The layers, each to be shown or not, and the regions if they are what's coloured. True: a choice changed.</summary>
         private bool Legend() {
@@ -245,6 +304,10 @@ public sealed partial class Plugin {
                 try { return new[] { newBody.Hand(true), newBody.Hand(false) }; }
                 catch(Exception ex) { Log.Error(ex, "Slappy & Grabby body view: the hands couldn't be measured."); throw; }
             });
+            shape = Task.Run(() => {
+                try { var made = newBody.Shape(); return (made, SizesOf(made), BallSizesOf(made)); }
+                catch(Exception ex) { Log.Error(ex, "Slappy & Grabby body view: the body couldn't be measured."); throw; }
+            });
             const int Slots = LinkIk.SurfaceMesh.Slots;
             var bones = body.Bones.Length;
             var count = surface.Rest.Length;
@@ -253,6 +316,7 @@ public sealed partial class Plugin {
             for(var b = 0; b < bones; b++) Matrix4x4.Invert(body.Bones[b].Reference, out unrest[b]);
             toClip = new Matrix4x4[bones];
             toWorld = Array.Empty<Matrix4x4>();
+            boneShown = new Matrix4x4[bones];
             ahead = new Vector3[bones];
 
             // (only the bones that hold each vertex, one after another)
@@ -341,7 +405,7 @@ public sealed partial class Plugin {
         /// <summary>Every vertex moved by its bones and put on the screen, lit a little by how it faces the camera.</summary>
         private void Skin(LivePose pose) {
             // (the matrix and the screen GameGui.WorldToScreen goes by)
-            Matrix4x4 view = GameControl.Instance()->ViewProjectionMatrix;
+            view = GameControl.Instance()->ViewProjectionMatrix;
             var device = GameDevice.Instance();
             half = new Vector2(device->Width, device->Height) * 0.5f;
             middle = ImGuiHelpers.MainViewport.Pos + half;
@@ -354,6 +418,7 @@ public sealed partial class Plugin {
                 var shownNow = first ? next : toWorld[b];
                 toWorld[b] = next;
                 toClip[b] = shownNow * view;
+                boneShown[b] = body!.Bones[b].Reference * shownNow;
                 ahead[b] = SafeNormal(Vector3.TransformNormal(forward, Matrix4x4.Transpose(shownNow)), Vector3.Zero);
             }
             var rest = surface!.Rest;
@@ -467,6 +532,81 @@ public sealed partial class Plugin {
                 list.AddCircleFilled(a, 3 * UiScale, palm);
                 list.AddCircleFilled(b, 3 * UiScale, palm);
             }
+        }
+
+        /// <summary>The measured body over the drawn one: the cuts of the torso (its waist and hips in another colour) and the
+        /// limbs as rings, a limb's joined by lines, the breasts and the butt as circles with a dot on their front, a dot on
+        /// top of each shoulder.</summary>
+        private void Measures(ImDrawListPtr list, BodyShape measured) {
+            uint cuts = Packed(0xFFE040, 255, 255), special = Packed(0xFF5030, 255, 255), balls = Packed(0x40E0FF, 255, 255), shoulders = Packed(0xFFFFFF, 255, 255);
+            foreach(var limb in measured.Limbs)
+                for(var i = 0; i < limb.Cuts.Length; i++) {
+                    var cut = limb.Cuts[i];
+                    Ring(list, cut, cuts);
+                    if(i == 0) continue;
+                    var before = limb.Cuts[i - 1];
+                    Line(list, Shown(before.Front), Shown(cut.Front), cuts);
+                    Line(list, Shown(before.Back), Shown(cut.Back), cuts);
+                    Line(list, Shown(before.Left), Shown(cut.Left), cuts);
+                    Line(list, Shown(before.Right), Shown(cut.Right), cuts);
+                }
+            foreach(var cut in measured.Torso) if(cut != measured.Waist && cut != measured.Hips) Ring(list, cut, cuts);
+            if(measured.Waist is { } waist) Ring(list, waist, special);
+            if(measured.Hips is { } hips) Ring(list, hips, special);
+            for(var side = 0; side < 2; side++) {
+                if(!guarded) {
+                    Ball(list, measured.Breast(side == 0), balls);
+                    Ball(list, measured.Butt(side == 0), balls);
+                }
+                if(measured.Shoulder(side == 0) is { } shoulder) Dot(list, Shown(shoulder), shoulders);
+            }
+        }
+
+        /// <summary>A cut's ring through its four spots, with no corner at them: past each it goes the way from the spot before
+        /// it to the one after (on a round cut: a circle). Between the spots it's only a guess at the skin.</summary>
+        private void Ring(ImDrawListPtr list, BodyCut cut, uint colour) {
+            const int Steps = 6;
+            const float Round = 0.8284f;   // (how fast past a spot: this much of the way between its neighbours makes four spots of a circle one)
+            Span<Vector3> spots = stackalloc[] { Shown(cut.Front), Shown(cut.Left), Shown(cut.Back), Shown(cut.Right) };
+            var last = spots[0];
+            for(var quarter = 0; quarter < 4; quarter++) {
+                Vector3 from = spots[quarter], to = spots[(quarter + 1) % 4];
+                Vector3 leaving = (to - spots[(quarter + 3) % 4]) * Round, coming = (spots[(quarter + 2) % 4] - from) * Round;
+                for(var step = 1; step <= Steps; step++) {
+                    var t = (float)step / Steps;
+                    var rest = 1 - t;
+                    var next = from * (rest * rest * (1 + 2 * t)) + leaving * (rest * rest * t) + to * (t * t * (3 - 2 * t)) - coming * (t * t * rest);
+                    Line(list, last, next, colour);
+                    last = next;
+                }
+            }
+        }
+
+        private void Ball(ImDrawListPtr list, BodyBall? ball, uint colour) {
+            if(ball == null) return;
+            var (at, radius) = ball.At(boneShown);
+            if(OnScreen(at, radius, out var size) is { } middleAt) list.AddCircle(middleAt, size, colour, 32, 1.5f * UiScale);
+            Dot(list, Shown(ball.Front), colour);
+        }
+
+        private void Line(ImDrawListPtr list, Vector3 from, Vector3 to, uint colour) {
+            if(OnScreen(from, 0, out _) is { } a && OnScreen(to, 0, out _) is { } b) list.AddLine(a, b, colour, 1.5f * UiScale);
+        }
+
+        private void Dot(ImDrawListPtr list, Vector3 world, uint colour) {
+            if(OnScreen(world, 0, out _) is { } at) list.AddCircleFilled(at, 3 * UiScale, colour);
+        }
+
+        /// <summary>Where a measured spot is in the world, as the picture shows it.</summary>
+        private Vector3 Shown(BodySpot spot) => spot.At(boneShown).At;
+
+        /// <summary>Where a ball in the world is on the screen, and how big. Null: not before the camera.</summary>
+        private Vector2? OnScreen(Vector3 world, float radius, out float size) {
+            var p = Vector4.Transform(world, view);
+            size = 0;
+            if(!(p.W > Near)) return null;
+            size = radius * new Vector3(view.M12, view.M22, view.M32).Length() / p.W * half.Y;
+            return middle + new Vector2(p.X, -p.Y) / p.W * half;
         }
 
         /// <summary>Where a ball of the rest pose that goes with a bone is on the screen, and how big. Null: not before the camera.</summary>

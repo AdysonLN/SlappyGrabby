@@ -35,6 +35,7 @@ public sealed partial class Plugin {
         var body = BodyFor(actor);
         body.PreSkeleton = (nint)pose->Skeleton;
         body.Pre = pre;
+        MeasuredRecorded(actor);
     }
 
     private const float LocalDeltaEase = 0.25f;   // (each frame's measure of Customize+'s turns: this much of the new one)

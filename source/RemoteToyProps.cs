@@ -293,6 +293,7 @@ public sealed partial class Plugin {
     /// <summary>A clamp's place (world: 0 left, 1 right): the breast's tip on its skin - its most forward point at rest (the
     /// nipple), where it is now. (The breast bones' tip sits inside the breast.) No skin read yet: the bones'.</summary>
     private bool ToyNipple(nint actor, int side, out Vector3 point, out Vector3 outWay) {
+        if(MeasuredNipple(actor, side, 0.002f, out point, out outWay)) return true;   // (measured: there)
         RequestSkin(actor);
         if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
             if(!toyNippleRest.TryGetValue(actor, out var known) || known.Cloud != cloud) {

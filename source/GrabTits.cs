@@ -112,6 +112,7 @@ public sealed partial class Plugin {
     private unsafe bool GrabTitsFrontVertex(nint actor, int breast, out SkinCloud? cloud, out int vertex) {
         vertex = -1;
         RequestSkin(actor);
+        if(MeasuredFrontVertex(actor, breast, out cloud, out vertex)) return true;   // (measured: there - not the default spot below)
         if(!skins.TryGetValue(actor, out cloud) || !cloud.Done || !SkinNow(actor, cloud, titsSkin, ZoneKind.Breasts, which: titsSkinVerts) || titsSkin.Count != titsSkinVerts.Count) return false;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return false;

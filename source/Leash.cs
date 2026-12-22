@@ -1276,6 +1276,14 @@ public sealed partial class Plugin {
         if(Client.IsGPosing) foreach(var (_, line) in poseLeashesNow) if(line.SpotRest != null && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
         foreach(var remote in remotes.Values)
             foreach(var line in remote.LeashLines) if((line.SpotRest != null || line.NippleRest != null) && line.Actor != 0 && !withLeash.Contains(line.Actor) && !LeashFar(remote.Owner, line.Actor)) withLeash.Add(line.Actor);
+        // (spots measured: every nipple chain's wearer - its clamps go by the skin on their default spot too,
+        // MeasuredBody.cs. GPose: the copy they're drawn on there)
+        if(config.MeasuredSpots) {
+            void Clamped(nint who, LeashLine line) { if(who != 0 && TypePart(line.Skin) == "nipple" && !withLeash.Contains(who)) withLeash.Add(who); }
+            foreach(var line in leashLines) Clamped(InGPose(line.Actor), line);
+            if(Client.IsGPosing) foreach(var (_, line) in poseLeashesNow) Clamped(line.Actor, line);
+            else foreach(var remote in remotes.Values) foreach(var line in remote.LeashLines) if(!LeashFar(remote.Owner, line.Actor)) Clamped(line.Actor, line);
+        }
         if(withLeash.Count > 0) {
             var all = new List<nint>(deltaActors);
             foreach(var who in withLeash) {
@@ -1870,8 +1878,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A nipple (world: 0 left, 1 right) - the breast's tip bone if there is one, a little out on from it - and
-    /// the way out there.</summary>
+    /// the way out there. (Measured: the skin's front there instead - MeasuredBody.cs.)</summary>
     private unsafe bool NipplePoint(nint actor, int side, out Vector3 point, out Vector3 outWay) {
+        if(MeasuredNipple(actor, side, config.LeashNippleSkinOut, out point, out outWay)) return true;
         point = outWay = default;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;

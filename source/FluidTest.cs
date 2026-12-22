@@ -222,6 +222,10 @@ public sealed partial class Plugin {
         if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) measured.Add(edited);
         // (whoever's legs are posed - crouched, knelt: measured too - where their feet and knees are really drawn, KissLegs.cs)
         foreach(var legs in legMeasure) if(!measured.Contains(legs) && ObjectAlive(legs)) measured.Add(legs);
+        // (spots measured: whoever has a remote's nipple clamps on - MeasuredBody.cs)
+        if(config.MeasuredSpots)
+            foreach(var run in toyRuns)
+                if(run.Gear[RemoteClamps] is { On: true, Own: false } && !measured.Contains(run.Receiver) && ObjectAlive(run.Receiver)) measured.Add(run.Receiver);
         fluidDeltaActors = measured.Count == 0 ? Array.Empty<nint>() : measured.ToArray();
     }
 
@@ -236,7 +240,8 @@ public sealed partial class Plugin {
             if(!ObjectAlive(actor)) continue;
             // (posed legs: always taken here, at the very end - the hands' own record is from the middle of the frame)
             var legs = legMeasure.Contains(actor);
-            if(legs || Array.IndexOf(followed, actor) < 0) RecordPre(actor);
+            // (one of the hands' list from before, with no hand on anyone now: theirs isn't taken any more)
+            if(legs || Array.IndexOf(followed, actor) < 0 || MeasuredUnrecorded(actor)) RecordPre(actor);
             if(legs) BodyFor(actor).LegPreFrame = renderFrame;
         }
     }   // (measured for the liquids' spots - Customize+: the draw step's, with the hands')
