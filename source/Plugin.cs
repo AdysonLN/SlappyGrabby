@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 
 [Serializable]
 public sealed class Settings : IPluginConfiguration {
-    public int Version { get; set; } = 44;
+    public int Version { get; set; } = 48;
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
     public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start)
@@ -424,7 +424,7 @@ public sealed class Settings : IPluginConfiguration {
     public float PhoneStickLength = .55f;      // (...this long past arm's reach, metres - the wheel)
     public System.Numerics.Vector2? PhoneBarAt;                 // (the phone's bars moved: their corner, as a share of the screen; null: bottom middle)
     public Dictionary<string, System.Numerics.Vector2> PhoneCamRace = new() { ["Lalafell F"] = new(-0.011f, 0.167f), ["Lalafell M"] = new(-0.011f, 0.167f) };   // (the selfie camera per race / body: right (X), up (Y) - as drawn, times your size)
-    public float PhoneCamHeight, PhoneSitDown;
+    public float PhoneCamHeight, PhoneSitDown, PhoneShake = 1f;   // (the back camera's shake as you walk: 0 none)
     public bool PhoneLight = true;                              // (the phone's light while its camera's up - only you see it)
     public float PhoneLightBrightness = 0.1f, PhoneLightRange = 3f, PhoneLightOut = 0f;   // (how bright, how far it reaches (x size), out from the lens toward the face (m, x size))
     public System.Numerics.Vector3 PhoneLightColour = new(1f, 0.95f, 0.88f);   // (its colour - a warm white)                           // (the phone camera brought down while sat - /sit, /groundsit)
@@ -437,7 +437,11 @@ public sealed class Settings : IPluginConfiguration {
     public int StatImpactsGiven, StatImpactsTaken;
     public int StatFilled, StatCame, StatClimaxes;   // (filled up by a pair; came yourself (shot); climaxes of any kind)
     public int StatSucksGiven, StatSucksTaken, StatUndressed, StatKills, StatDeaths, StatHugsGiven, StatHugsTaken, StatStrokesGiven, StatStrokesTaken;   // (DPS impacts - saved now and then, not on each one)
-    public bool PhoneGrid = true, PhonePortrait;
+    public bool PhoneGrid = true, PhonePortrait, PhoneSquare;   // (the last two: from before there were more shapes - read once, into the one below)
+    public string PhoneShape = "16:9";          // (the shot's shape - PhoneCaption.cs)
+    public float PhoneTextAt = .62f, PhoneTextTall = 1f;   // (the text on the shot: how far down it, how tall its bar - times the text's own)
+    public bool PhoneCrowd;                    // (everyone around looks at the camera - on your screen only)
+    public float PhoneCrowdWithin = 8f;        // (...everyone this near you, metres)
     public bool PhoneRightHand;                 // the phone in the right hand: every mode's setup mirrored
     public int PhoneAimKey = (int)VirtualKey.SHIFT;   // held in Selfie: the phone stays where it's held, the camera turns its view (down over your body); a tap: back on your face. 0 = not set
     public bool PhoneNoticeOff;                 // the phone's "very unfinished" heads-up: don't show it again
@@ -452,7 +456,7 @@ public sealed class Settings : IPluginConfiguration {
     public float PhoneFingerBend = 3f, PhoneThumbBend = 1.1f, PhoneThumbAcross = -1f;
     public float PhoneMeX = 0.133f, PhoneMeY = 0.157f, PhoneMeZ = 0.301f, PhoneDistance = 0.82f;
     public bool PhoneLook = true, PhoneEyes = true, PhoneHideUi = true, PhoneGuideSquare, PhoneGuideWide, PhoneHideHand = true;
-    public float PhoneCamToward = -0.072f, PhoneCamUp, PhoneCamSide, PhoneSelfieLeft = 150f, PhoneSelfieRight = 110f, PhoneSelfieUp = 84f, PhoneSelfieDown = 82f, PhoneSelfieLowFar = 1f, PhoneArmDown, PhoneArmForward, PhoneArmSide, PhoneArmStretch = 0.89f, PhoneShoulderShare = 0.3f, PhoneShoulderMost = 31f;
+    public float PhoneCamToward = -0.072f, PhoneCamUp, PhoneCamSide, PhoneSelfieLeft = 190f, PhoneSelfieRight = 170f, PhoneSelfieUp = 84f, PhoneSelfieDown = 82f, PhoneSelfieLowFar = 1f, PhoneArmDown, PhoneArmForward, PhoneArmSide, PhoneArmStretch = 0.89f, PhoneShoulderShare = 0.3f, PhoneShoulderMost = 31f;
     public bool PhoneFlipCamera;   // (experimental: the selfie camera set by hand - rolls / flips with your body)   // (the selfie camera off the phone - the arm stays where it is)
     public float PhoneEyesMost = 28f, PhoneEyesAimUp = -13f, PhoneEyesAimSide = 11f, PhoneHoldUp, PhoneHoldForward;
     public float PhoneChestShare = 0.12f, PhoneNeckShare = 0.5f, PhoneLookMost = 93f, PhoneEyesUp = -0.05f, PhoneEyesForward = -0.05f;
@@ -991,6 +995,25 @@ public sealed partial class Plugin : IDalamudPlugin {
             config.Version = 44;
             Save();
         }
+        if(config.Version < 45) {
+            // (the hips and back turn further: the phone goes right round behind you on its own side, nearly on the other)
+            if(config.PhoneSelfieLeft == 150f) config.PhoneSelfieLeft = 190f;
+            if(config.PhoneSelfieRight == 110f) config.PhoneSelfieRight = 170f;
+            config.Version = 45;
+            Save();
+        }
+        if(config.Version < 47) {
+            // (the phone round behind you: the eyes go on to it where the head stops - still as it came: turned up)
+            foreach(var pose in new[] { config.PhoneSelfie, config.PhoneSeen }) if(pose.EyesMost is 34 or 58) pose.EyesMost = 48;
+            config.Version = 47;
+            Save();
+        }
+        if(config.Version < 48) {
+            // (the shot's shape: one of many now)
+            config.PhoneShape = config.PhoneSquare ? "1:1" : config.PhonePortrait ? "9:16" : "16:9";
+            config.Version = 48;
+            Save();
+        }
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
         windows.AddWindow(pairPermissions = new PairPermissionsWindow(this));
@@ -1160,6 +1183,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.Toggle();
                 else if(arg.Equals("faces", StringComparison.OrdinalIgnoreCase) || arg.Equals("face", StringComparison.OrdinalIgnoreCase)) idleFaceWindow.Toggle();
                 else if(arg.Equals("signs", StringComparison.OrdinalIgnoreCase)) signsWindow.Toggle();
+                else if(arg.Equals("photo", StringComparison.OrdinalIgnoreCase)) { if(phoneUp) TakePhonePhoto(); else Say("[Slappy & Grabby] take the phone out first: /slappy phone."); }
                 else if(arg.Equals("signs off", StringComparison.OrdinalIgnoreCase)) LowerSign();
                 else if(arg.StartsWith("face ", StringComparison.OrdinalIgnoreCase) && !arg.Equals("face record", StringComparison.OrdinalIgnoreCase) &&
                         !arg.Equals("face capture", StringComparison.OrdinalIgnoreCase)) FaceByName(arg[5..].Trim());
@@ -1255,8 +1279,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(() => PutPartsBack());   // (partial undressing: our temporary mod settings don't outlive us)
         Step(StopWalkHook);
         Step(StopLookAtHook);
+        Step(() => PhoneCollision(false));
         Step(StopPhoneCameraHook);
         Step(StopFlipCameraHook);
+        Step(StopPhoneSnap);
         Step(StopPhoneMouse);
         Step(StopCrashTrace);
         Step(() => Interface.UiBuilder.Draw -= OnDraw);

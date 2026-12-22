@@ -82,7 +82,7 @@ public sealed partial class Plugin {
             }
             Mode("Selfie", 0, "Drag to orbit. Scroll to bring the phone closer or further - on the stick, to change its length." + (config.PhoneAimKey == 0 ? "" :
                 $" Hold {ComboLabel(config.PhoneAimKey)} to aim or tap to center."));
-            Mode("Back", 1, "Look through the rear lens.");
+            Mode("Back", 1, "Look through the rear lens. Scroll to zoom.");
             Mode("Me", 2, "See yourself holding the phone.");
             ImGui.SameLine();
             var canSwap = PhoneHandCanSwap;
@@ -101,11 +101,7 @@ public sealed partial class Plugin {
             if(PhoneButton("Frame", tab)) ImGui.OpenPopup("##phoneFrame");
             DrawPhoneFraming();
             ImGui.SameLine();
-            if(PhoneButton(config.PhonePortrait ? "9:16" : "16:9", tab, config.PhonePortrait)) {
-                config.PhonePortrait = !config.PhonePortrait;
-                Save();
-            }
-            if(ImGui.IsItemHovered()) PluginTip.Text(config.PhonePortrait ? "Rotate to landscape" : "Rotate to portrait");
+            PhoneShapeButton(tab);
             ImGui.SameLine();
             if(PhoneButton("Grid", tab, config.PhoneGrid)) { config.PhoneGrid = !config.PhoneGrid; Save(); }
             ImGui.EndDisabled();
@@ -118,6 +114,11 @@ public sealed partial class Plugin {
             DrawTorchButton(new Vector2(height));
             ImGui.SameLine();
             PhoneCaseButton(height);
+            ImGui.SameLine();
+            PhoneTextButton(height);
+            ImGui.SameLine();
+            if(PhoneIcon(FontAwesomeIcon.Users, "crowd", height, config.PhoneCrowd)) { config.PhoneCrowd = !config.PhoneCrowd; Save(); }
+            if(ImGui.IsItemHovered()) PluginTip.Text("Everyone around looks at the camera. Only you see it.");
             ImGui.SameLine();
             DrawPhonePoses(height, unit);
             ImGui.EndDisabled();
@@ -133,6 +134,8 @@ public sealed partial class Plugin {
         ImGui.End();
         DrawPhoneStick(bar, size, viewport);
         var top = phoneCam != 2 ? DrawPhoneZoom(bar, size, viewport, pad, height, at) : bar.Y;
+        DrawPhotoButton(bar, size, top, viewport, pad, height, phoneCam != 2 && top >= bar.Y);
+        top = DrawCrowdRange(bar, size, top, viewport, pad, height, at, phoneCam != 2 && top >= bar.Y);
         ImGui.PopStyleColor(6);
         ImGui.PopStyleVar(5);
         if(phoneCam == 0) DrawAimNote(new Vector2(bar.X + size.X / 2, top));
@@ -143,6 +146,8 @@ public sealed partial class Plugin {
     private const float PhoneZoomLeast = .5f, PhoneZoomMost = 10f;
     private static readonly float[] PhoneZoomMarks = { .5f, 1, 2, 3, 5, 10 };
 
+    private static float PhoneZoomTall(float pad, float height) => MathF.Ceiling(height * .62f) + MathF.Ceiling(ImGui.GetFontSize() * .82f) + pad * 1.2f + 3 * UiScale;
+
     /// <summary>The zoom: a strip above the bar (no room there: under it), 0.5x to 10x - 1x the view it comes out with.
     /// Its top's handed back: the aim key's note goes above it.</summary>
     private float DrawPhoneZoom(Vector2 bar, Vector2 barSize, ImGuiViewportPtr viewport, float pad, float height, Vector2 barAt) {
@@ -150,7 +155,7 @@ public sealed partial class Plugin {
         var gap = 5 * scale;
         var marks = MathF.Ceiling(ImGui.GetFontSize() * .82f);
         var slider = MathF.Ceiling(height * .62f);
-        var size = new Vector2(barSize.X, slider + marks + pad * 1.2f + 3 * scale);
+        var size = new Vector2(barSize.X, PhoneZoomTall(pad, height));
         var at = new Vector2(bar.X, bar.Y - size.Y - gap);
         var above = at.Y >= viewport.Pos.Y;
         if(!above) at.Y = bar.Y + barSize.Y + gap;
