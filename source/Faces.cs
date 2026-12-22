@@ -803,9 +803,9 @@ public sealed partial class Plugin {
     // (left as the animation has them: the eyes' look and the iris, the head and jaw roots)
     private static readonly HashSet<string> FaceKept = new() { "j_kao", "j_ago", "j_f_face", "j_f_eye_l", "j_f_eye_r", "j_f_irisprm_l", "j_f_irisprm_r", "j_f_noanim_ago", "j_f_noanim_eyesize_l", "j_f_noanim_eyesize_r" };
     private readonly Dictionary<(nint Skeleton, int Count), bool[]> faceKeptOf = new();
-    /// <summary>Yours as set; a pair's as they say; anyone else's: over it, as ever.</summary>
+    /// <summary>Yours as set (the phone out: always); a pair's as they say; anyone else's: over it, as ever.</summary>
     private bool IdleFaceThroughEmotes(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? mainConfig.IdleFaceInEmotes : RemoteFor(actor) is not { } remote || remote.IdleFaceInEmotes;
+        SelfActor() is { } me && me.Address == actor ? phoneUp || mainConfig.IdleFaceInEmotes : RemoteFor(actor) is not { } remote || remote.IdleFaceInEmotes;
 
     /// <summary>Just standing or sitting there - its idle (any of them), a sit - with nothing played on top: an idle's
     /// own look is no expression to give way to.</summary>

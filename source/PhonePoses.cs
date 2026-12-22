@@ -114,12 +114,17 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The next / last expression, in the Faces window's order (after the last: none, then round again).
-    /// Combined: the eyes' one.</summary>
+    /// Combined: that's off with it - only the eyes would change, and not a word why.</summary>
     private void CyclePhoneFace(int step) {
         var ids = new System.Collections.Generic.List<int> { 0 };
         for(var group = 2; group >= 0; group--)
             foreach(var id in IdleLooks.Value.Keys)
                 if(group == (id >= 200 ? 2 : id >= 100 || id == 4 ? 1 : 0)) ids.Add(id);
+        if(config.IdleFaceCombine) {
+            var tongue = TongueStyleOn(config);
+            config.IdleFaceCombine = false;
+            if(tongue && !TongueStyleOn(config)) config.IdleFaceTongue = false;   // (the mouth's tongue goes with the mouth)
+        }
         var at = ids.IndexOf(config.IdleFace);
         WearIdleFace(ids[((at < 0 ? 0 : at) + step + ids.Count) % ids.Count]);
         // (your own pick: shown - not the sign's own face, nor a vanilla one)
