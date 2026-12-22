@@ -301,7 +301,7 @@ public sealed partial class Plugin {
                 var rest = Vector3.Zero;
                 foreach(var v in cloud.Vertices)
                     if(v.Kind == ZoneKind.Breasts && v.PartBone.EndsWith("_l", StringComparison.Ordinal) && v.Rest.Z > best) { best = v.Rest.Z; rest = v.Rest; }
-                if(toyNippleRest.Count > 16) toyNippleRest.Clear();
+                if(toyNippleRest.Count > 128) toyNippleRest.Clear();
                 toyNippleRest[actor] = known = (cloud, rest);
             }
             if(known.Tip != Vector3.Zero && NippleSpotNow(actor, known.Tip, side, out point, out outWay, 0.002f)) return true;

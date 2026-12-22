@@ -67,7 +67,7 @@ public sealed partial class Plugin {
     private void HoleNote(nint on, int which, float inside, float weight, float girth) {
         if(which is not (0 or 1) || !float.IsFinite(inside)) return;
         if(!holeStates.TryGetValue((on, which), out var h)) {
-            if(holeStates.Count > 32) holeStates.Clear();
+            if(holeStates.Count > 128) holeStates.Clear();
             holeStates[(on, which)] = h = new HoleState();
         }
         // (open as soon as it's in - all the way a little way in)
@@ -122,7 +122,7 @@ public sealed partial class Plugin {
         // (/slappy test gape: yours left open as if it was just used - came in, pulled out)
         while(holeGapeTest.TryDequeue(out var test)) {
             if(!holeStates.TryGetValue(test, out var t)) {
-                if(holeStates.Count > 32) holeStates.Clear();
+                if(holeStates.Count > 128) holeStates.Clear();
                 holeStates[test] = t = new HoleState();
             }
             t.WasIn = false; t.Want = 0f; t.Seen = now - 1;
