@@ -65,6 +65,7 @@
 		</Reference>
 	</ItemGroup>
 	<ItemGroup>
+		<EmbeddedResource Include="PreviewShaders\MeshVS.cso;PreviewShaders\MeshPS.cso;PreviewShaders\CompositeVS.cso;PreviewShaders\CompositePS.cso" LogicalName="GrabbySlappy.Preview.%(Filename).cso"/>
 		<EmbeddedResource Include="Sounds\*.wav" LogicalName="GrabbySlappy.Sounds.%(Filename).wav"/>
 		<EmbeddedResource Include="Sounds\*.ogg" Exclude="Sounds\heart*.ogg" LogicalName="GrabbySlappy.Sounds.%(Filename).ogg"/>
 		<EmbeddedResource Include="Sounds\dps_*.txt" LogicalName="GrabbySlappy.Sounds.%(Filename).txt"/>

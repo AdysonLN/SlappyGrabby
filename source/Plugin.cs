@@ -56,10 +56,9 @@ public sealed class Settings : IPluginConfiguration {
     public bool RueBelly;                      // belly: the iv_fukubu_phys soft bones instead of j_sebo_a
     public bool ThighJiggleBones;              // thighs: the iv_daitai_phys soft bones instead of j_asi_a
     public bool ShowCircles;
-    public bool ShowHandPreview;
+    public bool ShowHandPreview = false;
     public System.Numerics.Vector3 HandPreviewColor = new(0.28f, 0.65f, 0.88f);      // (the preview's colour)
     public System.Numerics.Vector3 HandPreviewFarColor = new(0.95f, 0.24f, 0.2f);    // (...and out of your arm's reach)
-    public bool HandPreviewGpu;               // (the preview drawn by the graphics card, behind what's in front of it)
     public bool MeshPick = true;               // pick parts on the body's real skin (circles only where it isn't known)
     public float PickDistance = 48f;           // how near the mouse a skin dot has to be to be picked (pixels)
     // grab with hands: your character reaches out with a hand (out of reach: the normal grab)
@@ -1273,7 +1272,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
         Step(UnhookRender);
         Step(() => nativeGhostHost?.Dispose());
-        Step(() => ghostTexture?.Dispose());
         Step(() => ResetCharacterEffects(true));
         Step(RestoreDpsSpeed);
         Step(() => CloseConsentToasts(true));

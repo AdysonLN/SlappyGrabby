@@ -45,6 +45,7 @@ public sealed partial class Plugin {
         public float PreviewStep;
         public bool PreviewWrapNow;
         public long PreviewWrappedAt;
+        public Vector3 PreviewWrapContact;
         public int ChainIndex = -1;         // penis: the chain the hand is on
         public bool Away;                   // out of reach for now (let go; takes hold again when back in reach)
         public float FarFor;                // how long it's been out of reach (s)
@@ -304,6 +305,19 @@ public sealed partial class Plugin {
         }
         var best = -1;
         var bestDistance = float.MaxValue;
+        // The 27 neighbouring cells contain every point within RestGridSize.
+        // Keep the original first-index tie break and fall back for asymmetric meshes.
+        if(!upDown && cloud.RestGrid != null) {
+            foreach(var index in RestNear(cloud, mirrored)) {
+                var u = cloud.Vertices[index];
+                if(u.Kind != v.Kind || !u.PartBone.EndsWith(otherSide, StringComparison.Ordinal)) continue;
+                var d = Vector3.DistanceSquared(u.Rest, mirrored);
+                if(d < bestDistance || (d == bestDistance && index < best)) { bestDistance = d; best = index; }
+            }
+            if(bestDistance < RestGridSize * RestGridSize) return best;
+            best = -1;
+            bestDistance = float.MaxValue;
+        }
         foreach(var u in cloud.Vertices) {
             if(u.Kind != v.Kind || !u.PartBone.EndsWith(otherSide, StringComparison.Ordinal)) continue;
             var d = Vector3.DistanceSquared(u.Rest, mirrored);
@@ -369,14 +383,19 @@ public sealed partial class Plugin {
     private bool TryPlanHands(IGameObject self, Target first, Target? second, int? onlySide, int clicked, float reachFactor,
         bool preview, out (List<Target> Targets, int[] Sides, float[] LooseAt) plan, bool anyReach = false) {
         plan = default;
-        var pick = new List<Target> { first };
+        var pick = preview ? previewTargets : new List<Target>(2);
+        if(preview) pick.Clear();
+        pick.Add(first);
         if(second is { } s) pick.Add(s);
         foreach(var t in pick) if(!HandsGrab(ZoneDef.All[t.Zone])) return false;
         // which hand: on yourself the same side (left hand on your left breast); on someone else the other way round
         // (your right hand on their left); the belly / penis: the hand on that side of you
-        var sides = new int[pick.Count];
-        for(var i = 0; i < pick.Count; i++) sides[i] = HandFor(self.Address, pick[i]);
-        if(pick[0].Actor == self.Address) {
+        var sides = preview ? previewSides[pick.Count - 1] : new int[pick.Count];
+        var fixedPreview = preview && pick.Count == 1 && onlySide.HasValue;
+        if(!fixedPreview)
+            for(var i = 0; i < pick.Count; i++) sides[i] = HandFor(self.Address, pick[i]);
+        if(fixedPreview) sides[0] = onlySide.GetValueOrDefault();
+        else if(pick[0].Actor == self.Address) {
             // yourself: a left cheek / breast always the left hand, a right one the right hand; the penis: the button's hand
             for(var i = 0; i < pick.Count; i++) {
                 var bone = ZoneDef.All[pick[i].Zone].Bone;
@@ -416,8 +435,15 @@ public sealed partial class Plugin {
             for(var other = 0; other < 2; other++)
                 if(hands[other] is { Releasing: false } held && held.Actor == pick[0].Actor && ZoneDef.All[held.Zone].Kind == ZoneKind.Hand &&
                    held.Zone != pick[0].Zone) { sides[0] = 1 - other; break; }
+        // Automatic selection and explicit fallback can resolve to the same arm.
+        // Skip duplicate reach checks and IK only after applying all side overrides.
+        if(preview && pick.Count == 1) {
+            var bit = 1 << sides[0];
+            if((previewTriedSides & bit) != 0) return false;
+            previewTriedSides |= bit;
+        }
         // an ear / the tail / a lock of hair: the hand takes the bit of it nearest its shoulder (your own tail: near the base)
-        var looseAt = new float[pick.Count];
+        var looseAt = preview ? previewLooseAt[pick.Count - 1] : new float[pick.Count];
         for(var i = 0; i < pick.Count; i++) {
             looseAt[i] = float.NaN;
             var zoneDef = ZoneDef.All[pick[i].Zone];
@@ -1579,7 +1605,7 @@ public sealed partial class Plugin {
                 return contactOn ? SkinGap(q) - thickness : TubeDistance(q) - tubeRadius - thickness;
             }
             // how far the digit is off the skin (its nearest point; negative: in it) at a curl
-            float Closest(float t) {
+            float Closest(float t, bool stopOnContact = false) {
                 var ra = Quaternion.CreateFromAxisAngle(digitHinge, t * bendA * MathF.PI / 180);
                 var rb = Quaternion.CreateFromAxisAngle(SafeNormal(Vector3.Transform(tipHinge, ra), tipHinge), TipCurl(t) * bendB * MathF.PI / 180);
                 var pivotBNow = pivotA + Vector3.Transform(pivotB - pivotA, ra);
@@ -1588,6 +1614,7 @@ public sealed partial class Plugin {
                     var q = pivotA + Vector3.Transform(points[k] - pivotA, ra);
                     if(onB[k]) q = pivotBNow + Vector3.Transform(q - pivotBNow, rb);
                     closest = MathF.Min(closest, Gap(q));
+                    if(stopOnContact && closest < 0f) break;
                 }
                 return closest;
             }
@@ -1605,7 +1632,7 @@ public sealed partial class Plugin {
             if(zeroGap >= 0f) {
                 for(var k = startAt + 1; k <= Samples; k++) {
                     var next = At(k);
-                    var gap = Closest(next);
+                    var gap = Closest(next, stopOnContact: true);
                     if(!(gap >= 0f)) {
                         target = RefineTouch(previous, next);
                         break;
@@ -1629,7 +1656,7 @@ public sealed partial class Plugin {
             float RefineTouch(float clear, float blocked) {
                 for(var r = 0; r < Refine; r++) {
                     var mid = (clear + blocked) / 2;
-                    if(Closest(mid) >= 0f) clear = mid;
+                    if(Closest(mid, stopOnContact: true) >= 0f) clear = mid;
                     else blocked = mid;
                 }
                 return clear;
@@ -3744,7 +3771,6 @@ public sealed partial class Plugin {
             }
             if(preview) {
                 if(touched.Contains(hand)) {
-                    using var capture = Time("preview: mesh capture");
                     CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, handDelta, cancelling);
                 }
                 wrapHold = null;

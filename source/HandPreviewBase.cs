@@ -1,13 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Threading;
 
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private readonly record struct BaseHandFile(string GamePath, string File, ushort Race);
+    private readonly record struct BaseHandFile(string File, ushort Race);
 
     private RaceDeformer? EnsureRaceDeformer() {
         if(Volatile.Read(ref raceDeformer) is { } cached) return cached;
@@ -49,8 +48,8 @@ public sealed partial class Plugin {
             AddMod(body + "_glv.mdl", code);
             AddMod(equipment + "_top.mdl", code);
             AddMod(body + "_top.mdl", code);
-            files.Add(new BaseHandFile(equipment + "_glv.mdl", equipment + "_glv.mdl", code));
-            files.Add(new BaseHandFile(body + "_glv.mdl", body + "_glv.mdl", code));
+            files.Add(new BaseHandFile(equipment + "_glv.mdl", code));
+            files.Add(new BaseHandFile(body + "_glv.mdl", code));
         }
         return files.ToArray();
 
@@ -59,7 +58,7 @@ public sealed partial class Plugin {
             try {
                 var file = resolve.InvokeFunc(path, objectIndex);
                 if(!string.IsNullOrEmpty(file) && !string.Equals(file, path, StringComparison.OrdinalIgnoreCase))
-                    files.Add(new BaseHandFile(path, file, code));
+                    files.Add(new BaseHandFile(file, code));
             } catch { available = false; }
         }
     }
@@ -84,7 +83,7 @@ public sealed partial class Plugin {
         return palm && digits == (1 << Fingers.Length) - 1;
     }
 
-    private void LoadBaseGhostHands(SkinCloud cloud, BaseHandFile[] files, Dictionary<string, int> handBones, List<string> report) {
+    private void LoadBaseGhostHands(SkinCloud cloud, BaseHandFile[] files, Dictionary<string, int> handBones) {
         foreach(var file in files) {
             if(cloud.GhostHand[0].Length != 0 && cloud.GhostHand[1].Length != 0) break;
             MdlReader model;
@@ -92,8 +91,7 @@ public sealed partial class Plugin {
                 var bytes = ReadModelBytes(file.File);
                 if(bytes == null) continue;
                 model = MdlReader.Read(bytes, keepTriangles: handBones.ContainsKey);
-            } catch(Exception ex) {
-                Log.Debug($"[skin] couldn't read base hand {file.GamePath}: {ex.Message}");
+            } catch(Exception) {
                 continue;
             }
 
@@ -107,8 +105,6 @@ public sealed partial class Plugin {
                 }
                 if(meshes.Sum(mesh => mesh.Indices.Length) > 27_000 || !CompleteHand(meshes.SelectMany(mesh => mesh.Vertices), side)) continue;
                 cloud.GhostHand[side] = meshes.ToArray();
-                var source = file.File == file.GamePath ? "game" : "Penumbra";
-                report.Add($"{(side == 0 ? "left" : "right")} preview hand from the base model ({source}: {Path.GetFileName(file.GamePath)})");
             }
         }
     }

@@ -106,12 +106,30 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static void SkinGhostHand(GhostMesh output, GhostSkin skin) {
+    // The native renderer prepares one mesh at a time.
+    private sealed class GhostScratch {
+        public Vector3?[] Posed = Array.Empty<Vector3?>();
+        public int[] Mapped = Array.Empty<int>();
+        public readonly Dictionary<(int, int), int> Cuts = new();
+    }
+
+    private readonly GhostScratch nativeScratch = new();
+
+    private static void SkinGhostHand(GhostMesh output, GhostSkin skin, GhostScratch scratch) {
         Span<int> corners = stackalloc int[4];
         foreach(var mesh in skin.Meshes) {
-            var posed = new Vector3?[mesh.Vertices.Length];
-            var mapped = new int[mesh.Vertices.Length];
-            var cuts = new Dictionary<(int, int), int>();
+            var countVertices = mesh.Vertices.Length;
+            if(scratch.Posed.Length < countVertices) {
+                scratch.Posed = new Vector3?[countVertices];
+                scratch.Mapped = new int[countVertices];
+            } else {
+                Array.Clear(scratch.Posed, 0, countVertices);
+                Array.Clear(scratch.Mapped, 0, countVertices);
+            }
+            var posed = scratch.Posed;
+            var mapped = scratch.Mapped;
+            var cuts = scratch.Cuts;
+            cuts.Clear();
             for(var i = 0; i < mesh.Vertices.Length; i++) {
                 var point = mesh.Vertices[i];
                 var model = Vector3.Zero;

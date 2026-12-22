@@ -52,6 +52,14 @@ public sealed partial class Plugin {
     private long handPreviewSolvedAt, handPreviewErrorAt;
     private double handPreviewSolveMs;
     private readonly HandHold?[] previewHolds = new HandHold?[2];
+    // Scratch data stays on the bone update thread. Only the completed mesh is published.
+    private hkQsTransformf[] previewTransforms = Array.Empty<hkQsTransformf>();
+    private readonly HandHold?[] previewAttempt = new HandHold?[2];
+    private readonly List<nint> previewFollowed = new();
+    private readonly List<Target> previewTargets = new(2);
+    private readonly int[][] previewSides = [new int[1], new int[2]];
+    private readonly float[][] previewLooseAt = [new float[1], new float[2]];
+    private int previewTriedSides;
     [ThreadStatic] private static unsafe hkaPose* handPreviewPose;
     [ThreadStatic] private static (nint Actor, Vector3 At, Quaternion Turn)? previewStance;
 
@@ -87,15 +95,14 @@ public sealed partial class Plugin {
     private void StopHandPreview() {
         Volatile.Write(ref handPreviewRequest, null);
         HideNativeGhost();
-        if(handPreviewDisplay != null) DiscardGhostImage();
+        if(handPreviewDisplay != null) nativeGhostGeneration++;
         handPreviewDisplay = null;
         handPreviewOpacity = 0f;
         handPreviewLastSeen = 0;
         handPreviewVelocity = Vector3.Zero;
     }
 
-    private void UpdateHandPreview(ImDrawListPtr draw, Target? target, Target? partner, int vertex) {
-        using var time = Time("preview: all UI");
+    private void UpdateHandPreview(Target? target, Target? partner, int vertex) {
         var now = Environment.TickCount64;
         HandPreviewRequest? request = null;
         if(target is { } hovered && SelfActor() is { } self) {
@@ -133,7 +140,7 @@ public sealed partial class Plugin {
                     handPreviewAnchor = goal;
                     handPreviewVelocity = Vector3.Zero;
                     handPreviewOpacity = 0f;
-                    DiscardGhostImage();
+                    nativeGhostGeneration++;
                 } else {
                     GlidePreviewAnchor(goal, dt);
                 }
@@ -144,7 +151,7 @@ public sealed partial class Plugin {
         }
         handPreviewOpacity += ((show ? 1f : 0f) - handPreviewOpacity) * blend;
         if(handPreviewDisplay == null || handPreviewOpacity <= 0.02f) { HideNativeGhost(); return; }
-        if(!TryDrawNativeGhost(handPreviewDisplay, now)) DrawGhostImage(draw, handPreviewDisplay, now);
+        DrawNativeGhost(handPreviewDisplay, now);
     }
 
     // out of reach pulses, so it reads even with two colours alike
@@ -189,13 +196,12 @@ public sealed partial class Plugin {
         }
         var previous = handPreviewResult;
         // expensive grips leave more time between solves; the display keeps gliding between them
-        var interval = Math.Clamp(handPreviewSolveMs * 12.0, 90.0, 230.0);
+        var interval = Math.Clamp(handPreviewSolveMs * (request.Partner == null ? 12.0 : 30.0), 90.0, 230.0);
         if(now - handPreviewSolvedAt < interval ||
            (previous != null && now - handPreviewSolvedAt < 200 && request.Near(previous.Request)) ||
            !ObjectAlive(request.Actor) || !ObjectAlive(request.Target.Actor)) return;
         var step = Math.Clamp((now - handPreviewSolvedAt) * 0.001f, 0.016f, 0.1f);
         handPreviewSolvedAt = now;
-        using var time = Time("preview: IK");
         var started = Stopwatch.GetTimestamp();
         var source = Pose(request.Actor, out _);
         if(source == null || source->ModelInSync == 0) return;
@@ -208,8 +214,9 @@ public sealed partial class Plugin {
             if(actorHandsObject is not { } actor || actor.Address != request.Actor) return;
             self = actor;
         }
-        var copy = new hkQsTransformf[count];
-        var followed = new List<nint>();
+        if(previewTransforms.Length < count) previewTransforms = new hkQsTransformf[count];
+        var copy = previewTransforms;
+        var followed = previewFollowed;
         var sideMask = 0;
         var far = false;
         if(previous == null || !request.SameSubject(previous.Request) || now - previous.Request.At > 350)
@@ -220,28 +227,37 @@ public sealed partial class Plugin {
             bool Solve(hkaPose* scratchPose, int? side) {
                 if(!TryPlanHands(self, request.Target, request.Partner, side, request.Vertex, 1f, preview: true, out var plan, anyReach: far)) return false;
                 new ReadOnlySpan<hkQsTransformf>(source->ModelPose.Data, count).CopyTo(copy);
-                var holds = new HandHold?[2];
+                followed.Clear();
+                var holds = previewAttempt;
+                Array.Clear(holds);
                 for(var i = 0; i < plan.Targets.Count; i++) {
                     var target = plan.Targets[i];
                     var hand = plan.Sides[i];
                     var continuing = previewHolds[hand];
                     if(continuing != null && (continuing.Actor != target.Actor || continuing.Zone != target.Zone ||
                         (target.Lock != null && continuing.HairLock != target.Lock))) continuing = null;
-                    var moved = continuing == null || Vector3.DistanceSquared(continuing.SurfaceWorld, target.Centre) > 0.000036f;
-                    var oldVertex = continuing?.ClickedVertex ?? -1;
                     var hold = NewPlannedHold(target, hand, plan.LooseAt[i], request.Vertex, i != 0, 1f, preview: true, continuing);
                     hold.PreviewStep = step;
-                    hold.PreviewWrapNow = moved || oldVertex != hold.ClickedVertex || now - hold.PreviewWrappedAt >= 220;
-                    if(hold.PreviewWrapNow) hold.PreviewWrappedAt = now;
+                    // Track cumulative movement since the last contact solve. Changing
+                    // vertex IDs on a dense mesh need not refit ten fingers at once.
+                    var distance = request.Partner == null ? 0.006f : 0.015f;
+                    hold.PreviewWrapNow = continuing == null || now - hold.PreviewWrappedAt >= 220 ||
+                        Vector3.DistanceSquared(hold.PreviewWrapContact, request.Contact) >= distance * distance;
+                    if(hold.PreviewWrapNow) {
+                        hold.PreviewWrappedAt = now;
+                        hold.PreviewWrapContact = request.Contact;
+                    }
                     holds[hand] = hold;
                 }
 
                 var start = mesh.Count;
                 // use private model transforms; native bone access can dirty the live pose's other arrays
                 handPreviewPose = scratchPose;
+                previewLandingCloud = null;
                 try {
                     ApplyHandSet(request.Actor, holds, false, followed, false, false, scratchPose, mesh, step);
                 } finally {
+                    previewLandingCloud = null;
                     handPreviewPose = null;
                     wrapHold = null;
                     tubeOn = contactOn = false;
@@ -264,6 +280,7 @@ public sealed partial class Plugin {
             for(var pass = 0; pass < 2 && sideMask == 0; pass++) {
                 if(pass == 1 && request.Target.Actor == request.Actor) break;
                 far = pass == 1;
+                previewTriedSides = 0; // the virtual stance changes reach for both arms
                 if(far) previewStance = StanceBefore(request, keptSide);
                 try {
                     if(keptSide is { } side) {

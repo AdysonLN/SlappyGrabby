@@ -46,7 +46,7 @@ public sealed partial class Plugin {
 
         private static Option PreviewColour(string id, string label, string description, Tint field) =>
             new(Page.Grab, "Preview", id, label, description, "hand preview ghost color hue red blue", Kind: Control.Colour,
-                Requires: c => c.ShowHandPreview ? null : "Enable Show hand preview.", Colour: field);
+                Requires: c => c.ShowHandPreview ? null : "Enable Show 3D hand preview.", Colour: field);
 
         private static Option Note(string id, string label, string description, Settings.NoteWays way) =>
             new(Page.Notifications, "Keybind status", id, label, description, "mirror hands hand lock status notes",
@@ -140,11 +140,9 @@ public sealed partial class Plugin {
             Binding(22,"DPS","MilkKey","Milk","Requires milk to be enabled in Liquids.",c=>ref c.MilkKey),
             Binding(18,"Other","PhoneAimKey","Aim selfie camera","Hold to aim. Tap to face yourself.",c=>ref c.PhoneAimKey),
             Binding(17,"Other","ToysStopKey","Stop all toys","Stops all devices and disables toys.",c=>ref c.ToysStopKey),
-            Toggle(Page.Grab,"Preview","ShowHandPreview","Show hand preview","", "ghost hover slap",c=>ref c.ShowHandPreview,
-                "Show hand outlines while aiming a grab or slap.",requires:c=>c.UseHands ? null : "Enable Grab with hands."),
-            Toggle(Page.Grab,"Preview","HandPreviewGpu","Draw preview on GPU","Draws the hand in the game world instead of as an overlay.", "ghost graphics card renderer",c=>ref c.HandPreviewGpu,
-                warning:"Experimental. It may not show properly until you grab or slap once.",
-                requires:c=>!c.UseHands ? "Enable Grab with hands." : c.ShowHandPreview ? null : "Enable Show hand preview."),
+            Toggle(Page.Grab,"Preview","ShowHandPreview","Show 3D hand preview","Preview hand placement while aiming a grab or slap.", "ghost hover slap GPU hand preview",c=>ref c.ShowHandPreview,
+                warning:"3D hand preview may reduce performance.",
+                requires:c=>c.UseHands ? null : "Enable Grab with hands."),
             PreviewColour("HandPreviewColor","Preview colour","",c=>ref c.HandPreviewColor),
             PreviewColour("HandPreviewFarColor","Out of reach colour","The preview pulses in this colour.",c=>ref c.HandPreviewFarColor),
             Toggle(Page.Grab,"Movement","GrabCrouchOn","Crouch to reach","Crouch or kneel when a grab is out of reach.", "kneel",c=>ref c.GrabCrouchOn,warning:"Experimental. Your character may step closer."),

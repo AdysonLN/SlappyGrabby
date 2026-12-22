@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Hooking;
@@ -20,12 +21,18 @@ public sealed partial class Plugin {
     private int nativeGhostQueuedGeneration;
     private NativeGhostHost? nativeGhostHost;
     private long nativeGhostRetryAt;
+    private long nativeGhostWaitingSince;
+    private int nativeGhostGeneration;
+    private readonly GhostMesh nativePosed = new();
 
-    private void HideNativeGhost() => Volatile.Write(ref nativeGhostFrame, null);
+    private void HideNativeGhost() {
+        nativeGhostWaitingSince = 0;
+        Volatile.Write(ref nativeGhostFrame, null);
+    }
 
     // (turned off in any window: the hooks go too)
     private void DropUnusedNativeGhost() {
-        if(nativeGhostHost == null || (config.HandPreviewGpu && config.ShowHandPreview)) return;
+        if(nativeGhostHost == null || config.ShowHandPreview) return;
         HideNativeGhost();
         nativeGhostHost.Dispose();
         nativeGhostHost = null;
@@ -34,50 +41,63 @@ public sealed partial class Plugin {
         nativeGhostRetryAt = 0;
     }
 
-    private bool TryDrawNativeGhost(HandPreviewResult pose, long now) {
-        if(!config.HandPreviewGpu || now < nativeGhostRetryAt) return false;
+    private void DrawNativeGhost(HandPreviewResult pose, long now) {
+        if(now < nativeGhostRetryAt) return;
         if(nativeGhostHost == null) {
             try {
                 nativeGhostHost = NativeGhostHost.TryCreate(this);
-                if(nativeGhostHost == null) { nativeGhostRetryAt = now + 1000; return false; }
+                if(nativeGhostHost == null) { nativeGhostRetryAt = now + 1000; return; }
             } catch(Exception ex) {
                 Log.Warning(ex, "[hands] couldn't start the native preview renderer");
                 nativeGhostRetryAt = now + 5000;
-                return false;
+                return;
             }
         }
         if(nativeGhostWork is { IsCompleted: true } completed) {
             nativeGhostWork = null;
             try {
-                if(completed.GetAwaiter().GetResult() is { } geometry && geometry.Generation == ghostImageGeneration)
+                if(completed.GetAwaiter().GetResult() is { } geometry && geometry.Generation == nativeGhostGeneration)
                     nativeGhostGeometry = geometry;
             } catch(Exception ex) {
                 Log.Warning(ex, "[hands] couldn't prepare native preview geometry");
                 nativeGhostRetryAt = now + 5000;
                 HideNativeGhost();
-                return false;
+                return;
             }
         }
-        var generation = ghostImageGeneration;
+        var generation = nativeGhostGeneration;
         var current = nativeGhostGeometry;
         if(nativeGhostWork == null && (!ReferenceEquals(nativeGhostQueued, pose) || nativeGhostQueuedGeneration != generation)) {
             nativeGhostQueued = pose;
             nativeGhostQueuedGeneration = generation;
-            nativeGhostWork = Task.Run(() => PrepareNativeGhost(pose, generation));
+            nativeGhostWork = Task.Run(() => PrepareNativeGhost(pose, generation, current));
         }
         if(current == null || current.Generation != generation || now - current.Pose.Request.At > 350) {
             HideNativeGhost();
-            return false;
+            return;
+        }
+        if(NativeGhostTimedOut(now, nativeGhostHost.LastDraw)) {
+            HideNativeGhost();
+            nativeGhostRetryAt = now + 5000;
+            return;
         }
         Volatile.Write(ref nativeGhostFrame, new NativeGhostFrame(current, handPreviewAnchor, PreviewTint(current.Pose.OutOfReach, now), now));
-        return now - nativeGhostHost.LastDraw < 150;
     }
 
-    private static NativeGhostGeometry? PrepareNativeGhost(HandPreviewResult pose, int generation) {
-        var mesh = new GhostMesh();
+    private bool NativeGhostTimedOut(long now, long lastDraw) {
+        // Allow hook warmup, then pause geometry preparation if the game never draws.
+        if(now - lastDraw < 150) nativeGhostWaitingSince = 0;
+        else if(nativeGhostWaitingSince == 0) nativeGhostWaitingSince = now;
+        return nativeGhostWaitingSince != 0 && now - nativeGhostWaitingSince >= 500;
+    }
+
+    private NativeGhostGeometry? PrepareNativeGhost(HandPreviewResult pose, int generation, NativeGhostGeometry? previous) {
+        var mesh = nativePosed;
+        mesh.Vertices.Clear();
+        mesh.Indices.Clear();
         mesh.Vertices.AddRange(pose.Mesh.Vertices);
         mesh.Indices.AddRange(pose.Mesh.Indices);
-        foreach(var skin in pose.Mesh.Skins) SkinGhostHand(mesh, skin);
+        foreach(var skin in pose.Mesh.Skins) SkinGhostHand(mesh, skin, nativeScratch);
         if(mesh.Indices.Count == 0) return null;
         var min = new Vector3(float.PositiveInfinity);
         var max = new Vector3(float.NegativeInfinity);
@@ -88,7 +108,14 @@ public sealed partial class Plugin {
             max = Vector3.Max(max, at);
             mesh.Vertices[i] = vertex with { At = at };
         }
-        return new NativeGhostGeometry(pose, generation, mesh.Vertices.ToArray(), mesh.Indices.ToArray(), min, max);
+        // Published arrays are immutable. Compare here, off the render thread, before copying.
+        var sameIndices = previous != null && previous.Generation == generation &&
+            CollectionsMarshal.AsSpan(mesh.Indices).SequenceEqual(previous.Indices);
+        if(sameIndices && previous!.Pose.SkinRead == pose.SkinRead &&
+           CollectionsMarshal.AsSpan(mesh.Vertices).SequenceEqual(previous.Vertices))
+            return previous with { Pose = pose };
+        return new NativeGhostGeometry(pose, generation, mesh.Vertices.ToArray(),
+            sameIndices ? previous!.Indices : mesh.Indices.ToArray(), min, max);
     }
 
     private sealed unsafe class NativeGhostHost : IDisposable {
@@ -107,11 +134,8 @@ public sealed partial class Plugin {
         private bool disposed, resizing, drew, sawScene, inBackbuffer, recording;
         private long lastDraw, retryAt;
         private nint backbufferAddress;
-        private volatile bool lastDepth;
-        private bool logged;
 
         public long LastDraw => Volatile.Read(ref lastDraw);
-        public bool LastDepth => lastDepth;
 
         private NativeGhostHost(Plugin plugin, nint contextAddress, nint chainAddress) {
             this.plugin = plugin;
@@ -143,15 +167,19 @@ public sealed partial class Plugin {
 
         private void OnTargets(ID3D11DeviceContext* context, uint count, ID3D11RenderTargetView** targets, ID3D11DepthStencilView* depth) {
             var original = targetHook!.Original;
-            if((nint)context == contextAddress && Volatile.Read(ref plugin.nativeGhostFrame) is { } frame) {
+            // Before the scene only depth bindings matter. After it, wait for a single
+            // colour target. Once inside the backbuffer pass we must see its exit.
+            var candidate = count == 1 && depth == null && targets != null;
+            if((nint)context == contextAddress && Volatile.Read(ref plugin.nativeGhostFrame) is { } frame &&
+               !Volatile.Read(ref drew) && (Volatile.Read(ref inBackbuffer) ||
+                   (Volatile.Read(ref sawScene) ? candidate : depth != null))) {
                 lock(gate) {
                     if(!disposed && !resizing && !recording && !drew) {
                         var device = KernelDevice.Instance();
                         if(device != null && device->RequestResolutionChange == 0 && device->SwapChain != null &&
                            (nint)device->SwapChain->DXGISwapChain == chainAddress) {
-                            var backbuffer = GetBackbuffer();
-
-                            bool backbufferPass = count == 1 && depth == null && targets != null && backbuffer != null &&
+                            var backbuffer = (candidate || inBackbuffer) ? GetBackbuffer() : null;
+                            bool backbufferPass = candidate && backbuffer != null &&
                                 IsResource(targets[0], backbuffer);
                             var scene = RenderTargetManager.Instance();
                             var solid = scene == null || scene->DepthStencil == null ? null : (ID3D11Texture2D*)scene->DepthStencil->D3D11Texture2D;
@@ -201,13 +229,7 @@ public sealed partial class Plugin {
                 if(gpu.Draw(context, backbuffer, sceneDepth, scene == null ? 0u : (uint)scene->Resolution_Width,
                     scene == null ? 0u : (uint)scene->Resolution_Height, frame)) {
                     drew = true;
-                    lastDepth = gpu.HasSceneDepth;
                     Volatile.Write(ref lastDraw, now);
-                    if(!logged) {
-                        logged = true;
-                        Log.Information(lastDepth ? "[hands] native preview drawing with scene depth" :
-                            "[hands] native preview drawing with hand depth only");
-                    }
                 }
             } catch(Exception ex) {
                 Log.Warning(ex, "[hands] native preview drawing failed");
@@ -219,7 +241,9 @@ public sealed partial class Plugin {
         }
 
         private int OnPresent(IDXGISwapChain* chain, uint sync, uint flags) {
-            if((nint)chain == chainAddress) lock(gate) {
+            // Idle frames have no pass state to reset. Still finish a frame hidden mid-pass.
+            if((nint)chain == chainAddress && (Volatile.Read(ref plugin.nativeGhostFrame) != null ||
+                Volatile.Read(ref backbufferAddress) != 0 || Volatile.Read(ref sawScene))) lock(gate) {
                 backbufferAddress = 0;
                 sawScene = inBackbuffer = drew = false;
             }
@@ -239,10 +263,7 @@ public sealed partial class Plugin {
             }
             try { return original(chain, count, width, height, format, flags); }
             finally {
-                lock(gate) {
-                    resizing = false;
-                    logged = false;
-                }
+                lock(gate) resizing = false;
             }
         }
 

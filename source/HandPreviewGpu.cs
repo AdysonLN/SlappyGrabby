@@ -1,7 +1,6 @@
 using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
-using System.Text;
 using GameControl = FFXIVClientStructs.FFXIV.Client.Game.Control.Control;
 using TerraFX.Interop.DirectX;
 using TerraFX.Interop.Windows;
@@ -21,6 +20,9 @@ public sealed partial class Plugin {
         private ID3D11InputLayout* layout;
         private ID3D11Buffer* vertices, indices, constants;
         private ID3D11RenderTargetView* colour;
+        // The view holds the backbuffer alive until the resize hook disposes this renderer.
+        private ID3D11RenderTargetView* cachedBackView;
+        private ID3D11Texture2D* cachedBackbuffer;
         private ID3D11ShaderResourceView* colourSrv, sceneSrv;
         private ID3D11DepthStencilView* depth;
         private ID3D11DepthStencilState* forwardDepth, reverseDepth;
@@ -32,7 +34,11 @@ public sealed partial class Plugin {
         private MeshVertex[] morph = Array.Empty<MeshVertex>();
         private long morphStart;
         private Vector3 morphMin, morphMax;
-        public bool HasSceneDepth { get; private set; }
+
+        // Keep a single texture. Supersample small silhouettes without filling the whole tile.
+        private static Vector2 RasterSize(Vector2 size) => new(
+            Math.Clamp(MathF.Ceiling(size.X * 1.5f), 96, TargetSize),
+            Math.Clamp(MathF.Ceiling(size.Y * 1.5f), 96, TargetSize));
 
         [StructLayout(LayoutKind.Sequential)]
         private readonly record struct MeshVertex(Vector3 From, Vector3 To, float Opacity);
@@ -40,7 +46,7 @@ public sealed partial class Plugin {
         [StructLayout(LayoutKind.Sequential)]
         private struct FrameConstants {
             public Matrix4x4 ViewProjection;
-            public Vector4 AnchorBlend, Crop, SceneUv, Style, ContactBias, Tint;
+            public Vector4 AnchorBlend, Crop, SceneUv, Style, DepthAndUv, Tint;
         }
 
         public NativeGhostGpu(ID3D11DeviceContext* immediate) {
@@ -77,7 +83,7 @@ public sealed partial class Plugin {
             var screen = new Vector2(back.Width, back.Height);
             var now = Environment.TickCount64;
             var t = BlendAt(now);
-            var newMesh = !ReferenceEquals(geometry, uploaded);
+            var newMesh = !ReferenceEquals(geometry.Vertices, uploaded?.Vertices);
             var compatible = uploaded != null && geometry.Generation == uploaded.Generation &&
                 geometry.Vertices.Length == uploaded.Vertices.Length && geometry.Pose.SkinRead == uploaded.Pose.SkinRead;
             var min = geometry.Min;
@@ -92,10 +98,16 @@ public sealed partial class Plugin {
             if(near.W <= 0f || far.W <= 0f) return false;
             var reversed = near.Z / near.W > far.Z / far.W;
 
-            ID3D11RenderTargetView* backView = null;
+            if(cachedBackbuffer != backbuffer || cachedBackView == null) {
+                Release(ref cachedBackView);
+                ID3D11RenderTargetView* view = null;
+                Check(device->CreateRenderTargetView((ID3D11Resource*)backbuffer, null, &view), "create backbuffer view");
+                cachedBackView = view;
+                cachedBackbuffer = backbuffer;
+            }
+            var backView = cachedBackView;
             ID3D11CommandList* list = null;
             try {
-                Check(device->CreateRenderTargetView((ID3D11Resource*)backbuffer, null, &backView), "create backbuffer view");
                 if(newMesh) {
                     if(!compatible) morph = new MeshVertex[geometry.Vertices.Length];
                     morphMin = geometry.Min;
@@ -108,23 +120,25 @@ public sealed partial class Plugin {
                         morphMax = Vector3.Max(morphMax, previous);
                     }
                     fixed(MeshVertex* data = morph) Write(vertices, data, morph.Length * sizeof(MeshVertex));
-                    fixed(int* data = geometry.Indices) Write(indices, data, geometry.Indices.Length * sizeof(int));
+                    if(!ReferenceEquals(geometry.Indices, uploaded?.Indices))
+                        fixed(int* data = geometry.Indices) Write(indices, data, geometry.Indices.Length * sizeof(int));
                     morphStart = now;
                     t = 0f;
                 }
                 var scale = screen / size;
                 var centre = (from + size / 2f) / screen;
                 var source = GetSceneDepth(sceneDepth, sceneWidth, sceneHeight, out var sceneScale);
-                HasSceneDepth = source != null;
+                var rasterSize = RasterSize(size);
+                // Project the same 4 mm contact offset once, instead of a matrix multiply per fragment.
+                var bias = Vector4.Transform(new Vector4(SafeNormal(camera - frame.Anchor, Vector3.Zero) * 0.004f, 0f), matrix);
                 var cb = new FrameConstants {
                     ViewProjection = matrix,
                     AnchorBlend = new Vector4(frame.Anchor, t),
                     Crop = new Vector4(scale.X, scale.Y, (1f - 2f * centre.X) * scale.X, (2f * centre.Y - 1f) * scale.Y),
                     SceneUv = new Vector4(from.X / screen.X * sceneScale.X, from.Y / screen.Y * sceneScale.Y,
-                        size.X / screen.X * sceneScale.X / TargetSize, size.Y / screen.Y * sceneScale.Y / TargetSize),
+                        size.X / screen.X * sceneScale.X / rasterSize.X, size.Y / screen.Y * sceneScale.Y / rasterSize.Y),
                     Style = new Vector4(frame.Tint.W, source != null ? 1f : 0f, reversed ? 1f : -1f, 0f),
-                    // give contact a few millimetres of fade in world space, at any camera distance
-                    ContactBias = new Vector4(SafeNormal(camera - frame.Anchor, Vector3.Zero) * 0.004f, 0f),
+                    DepthAndUv = new Vector4(bias.Z, bias.W, rasterSize.X / TargetSize, rasterSize.Y / TargetSize),
                     Tint = frame.Tint,
                 };
                 Write(constants, &cb, sizeof(FrameConstants));
@@ -137,7 +151,7 @@ public sealed partial class Plugin {
                 commands->OMSetDepthStencilState(reversed ? reverseDepth : forwardDepth, 0);
                 commands->OMSetBlendState(null, null, uint.MaxValue);
                 commands->RSSetState(raster);
-                Viewport(Vector2.Zero, new Vector2(TargetSize));
+                Viewport(Vector2.Zero, rasterSize);
                 commands->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY.D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
                 commands->IASetInputLayout(layout);
                 var vertex = vertices;
@@ -172,7 +186,6 @@ public sealed partial class Plugin {
                 return true;
             } finally {
                 Release(ref list);
-                Release(ref backView);
             }
         }
 
@@ -321,12 +334,19 @@ public sealed partial class Plugin {
             return state;
         }
 
+        private static byte[] ShaderBytes(string entry) {
+            using var stream = typeof(NativeGhostGpu).Assembly.GetManifestResourceStream($"GrabbySlappy.Preview.{entry}.cso")
+                ?? throw new InvalidOperationException($"Missing preview shader {entry}");
+            var bytes = new byte[stream.Length];
+            stream.ReadExactly(bytes);
+            return bytes;
+        }
+
         private void InitializeShaders() {
-            ID3DBlob* blob = null;
-            try {
-                blob = Compile("MeshVS", "vs_5_0");
-                ID3D11VertexShader* vs;
-                Check(device->CreateVertexShader(blob->GetBufferPointer(), blob->GetBufferSize(), null, &vs), "create ghost vertex shader");
+            ID3D11VertexShader* vs;
+            var mesh = ShaderBytes("MeshVS");
+            fixed(byte* blob = mesh) {
+                Check(device->CreateVertexShader(blob, (nuint)mesh.Length, null, &vs), "create ghost vertex shader");
                 meshVs = vs;
 
                 fixed(byte* position = "POSITION\0"u8, opacity = "OPACITY\0"u8) {
@@ -336,48 +356,25 @@ public sealed partial class Plugin {
                         new() { SemanticName = (sbyte*)opacity, Format = DXGI_FORMAT_R32_FLOAT, AlignedByteOffset = 24 },
                     };
                     ID3D11InputLayout* input;
-                    Check(device->CreateInputLayout(elements, 3, blob->GetBufferPointer(), blob->GetBufferSize(), &input), "create ghost input layout");
+                    Check(device->CreateInputLayout(elements, 3, blob, (nuint)mesh.Length, &input), "create ghost input layout");
                     layout = input;
                 }
-
-                Release(ref blob);
-                blob = Compile("CompositeVS", "vs_5_0");
-                Check(device->CreateVertexShader(blob->GetBufferPointer(), blob->GetBufferSize(), null, &vs), "create ghost composite vertex shader");
-                compositeVs = vs;
-                meshPs = PixelShader("MeshPS");
-                compositePs = PixelShader("CompositePS");
-            } finally { Release(ref blob); }
+            }
+            var composite = ShaderBytes("CompositeVS");
+            fixed(byte* blob = composite)
+                Check(device->CreateVertexShader(blob, (nuint)composite.Length, null, &vs), "create ghost composite vertex shader");
+            compositeVs = vs;
+            meshPs = PixelShader("MeshPS");
+            compositePs = PixelShader("CompositePS");
         }
 
         private ID3D11PixelShader* PixelShader(string entry) {
-            var code = Compile(entry, "ps_5_0");
-            try {
-                ID3D11PixelShader* ps;
-                Check(device->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), null, &ps), "create ghost pixel shader");
-                return ps;
-            } finally { Release(ref code); }
+            var code = ShaderBytes(entry);
+            ID3D11PixelShader* ps;
+            fixed(byte* blob = code)
+                Check(device->CreatePixelShader(blob, (nuint)code.Length, null, &ps), "create ghost pixel shader");
+            return ps;
         }
-
-        private static ID3DBlob* Compile(string entry, string target) {
-            var text = Encoding.UTF8.GetBytes(Shader);
-            ID3DBlob* code = null;
-            ID3DBlob* error = null;
-            try {
-                fixed(byte* source = text) {
-                    var hr = D3DCompile(source, (nuint)text.Length, null, 0, 0, entry, target, 0, 0, &code, &error);
-                    if(hr < 0 || code == null) {
-                        var message = error == null ? $"0x{hr:X8}" : Marshal.PtrToStringAnsi((nint)error->GetBufferPointer());
-                        Release(ref code);
-                        throw new InvalidOperationException($"Hand preview shader {entry}: {message}");
-                    }
-                }
-                return code;
-            } finally { Release(ref error); }
-        }
-
-        [DllImport("d3dcompiler_47.dll", ExactSpelling = true, CharSet = CharSet.Ansi)]
-        private static extern int D3DCompile(void* source, nuint length, string? name, nint defines, nint include,
-            string entry, string target, uint flags1, uint flags2, ID3DBlob** code, ID3DBlob** errors);
 
         private static void Check(HRESULT hr, string action) {
             if(hr.FAILED) throw new InvalidOperationException($"Couldn't {action} (0x{hr.Value:X8}).");
@@ -391,6 +388,8 @@ public sealed partial class Plugin {
 
         public void Dispose() {
             Release(ref commands);
+            Release(ref cachedBackView);
+            cachedBackbuffer = null;
             Release(ref sampler); Release(ref alpha); Release(ref raster);
             Release(ref reverseDepth); Release(ref forwardDepth);
             Release(ref sceneSrv); Release(ref depth); Release(ref colourSrv); Release(ref colour);
@@ -398,50 +397,5 @@ public sealed partial class Plugin {
             Release(ref layout); Release(ref compositePs); Release(ref compositeVs); Release(ref meshPs); Release(ref meshVs);
             Release(ref device);
         }
-
-        private const string Shader = """
-            cbuffer Frame : register(b0) {
-                row_major float4x4 ViewProjection;
-                float4 AnchorBlend, Crop, SceneUv, Style, ContactBias, Tint;
-            }
-            Texture2D<float4> Image : register(t0);
-            SamplerState Clamped : register(s0);
-            struct MeshOut { float4 Pos : SV_Position; float Opacity : TEXCOORD0; float3 World : TEXCOORD1; };
-            MeshOut MeshVS(float3 from : POSITION0, float3 to : POSITION1, float opacity : OPACITY) {
-                MeshOut o;
-                o.World = lerp(from, to, AnchorBlend.w) + AnchorBlend.xyz;
-                o.Pos = mul(float4(o.World, 1), ViewProjection);
-                o.Pos.xy = o.Pos.xy * Crop.xy + o.Pos.w * Crop.zw;
-                o.Opacity = opacity;
-                return o;
-            }
-            float4 MeshPS(MeshOut i) : SV_Target {
-                float visibility = 1;
-                if (Style.y != 0) {
-                    uint w, h;
-                    Image.GetDimensions(w, h);
-                    int2 pixel = clamp(int2((SceneUv.xy + i.Pos.xy * SceneUv.zw) * float2(w, h)), int2(0,0), int2(w,h) - 1);
-                    float scene = Image.Load(int3(pixel, 0)).r;
-                    float4 nearer = mul(float4(i.World + ContactBias.xyz, 1), ViewProjection);
-                    float tolerance = 0.0000001;
-                    if (nearer.w > 0.00001)
-                        tolerance = max(tolerance, (nearer.z / nearer.w - i.Pos.z) * Style.z);
-                    float separation = (i.Pos.z - scene) * Style.z;
-                    visibility = smoothstep(-tolerance, tolerance * 0.25, separation);
-                    if (visibility <= 0.001) discard;
-                }
-                return float4(Tint.rgb, saturate(i.Opacity) * Style.x * visibility);
-            }
-            struct ScreenOut { float4 Pos : SV_Position; float2 Uv : TEXCOORD0; };
-            ScreenOut CompositeVS(uint id : SV_VertexID) {
-                ScreenOut o;
-                o.Uv = float2((id << 1) & 2, id & 2);
-                o.Pos = float4(o.Uv * float2(2,-2) + float2(-1,1), 0, 1);
-                return o;
-            }
-            float4 CompositePS(ScreenOut i) : SV_Target {
-                return Image.Sample(Clamped, i.Uv);
-            }
-            """;
     }
 }
