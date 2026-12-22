@@ -146,8 +146,6 @@ public sealed partial class Plugin {
         public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
         public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
         public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
-        public float? Turned;              // (the rebuilt arm, on someone else: how far you're turned to them for it - before there's an arm, which may need the turn)
-        public float NoArmFor;             // (...and how long there's been none)
         public bool? NewArm;                // resting on skin: its arm the rebuilt way (ArmHold.cs) - settled on its first frame
         public Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
         public bool HasWantedHand;
@@ -1903,10 +1901,10 @@ public sealed partial class Plugin {
     /// <summary>Someone's back turned toward what their hands hold when it's off to one side or behind them - so
     /// grabbing someone and turning round, the body twists to keep them, not just the arm. Done after the legs (a crouch),
     /// before the arms are posed. True: turned some.</summary>
-    private unsafe bool HandsTwist(nint actor, Body body, hkaPose* pose, HandHold?[] hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local) {
+    private unsafe bool HandsTwist(nint actor, Body body, hkaPose* pose, HandHold?[] hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool may) {
         using var timing = Time("hands: twist");
         var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : RemoteFor(actor)?.GrabTwist ?? true;
-        if(carryPosed.Contains(actor) || carryCarriers.Contains(actor) || kissWeight.ContainsKey(actor)) on = false;
+        if(!may || carryPosed.Contains(actor) || carryCarriers.Contains(actor) || kissWeight.ContainsKey(actor)) on = false;
         var chest = BoneIndex(body, pose, "j_sebo_c");
         if(chest < 0 || !Read(pose, chest, out var chestAt, out _)) return false;
         // how far round it wants: from each hand's spot, by how much that hand's on
@@ -1915,13 +1913,14 @@ public sealed partial class Plugin {
             for(var side = 0; side < 2; side++) {
                 var hold = hands[side];
                 if(hold == null || hold.Leash || hold.Slap || hold.Actor == 0 || hold.Actor == actor || hold.SurfaceWorld == Vector3.Zero) continue;
+                if(hold.NewArm == true || local && NewArmLive(hold, side)) continue;   // (the rebuilt arm says itself how you lean for it: ArmTrunkNow)
                 if(hold.Zone >= 0 && hold.Zone < ZoneDef.All.Length && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) continue;   // (hand in hand: no)
                 var spot = Vector3.Transform(HoldSpotNow(hold) - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
                 var way = new Vector2(spot.X - chestAt.X, spot.Z - chestAt.Z);
                 if(!float.IsFinite(way.X) || !float.IsFinite(way.Y) || way.LengthSquared() < 0.0025f) continue;
                 var yaw = MathF.Atan2(way.X, way.Y);   // (0: straight ahead; + to the left)
                 var past = MathF.Max(MathF.Abs(yaw) - TwistFree, 0f);
-                var w = hold.Turned ?? SmoothStep(hold.Weight);
+                var w = SmoothStep(hold.Weight);
                 want += MathF.Sign(yaw) * MathF.Min(past * 0.75f, TwistMost) * w;
                 weights += w;
                 most = MathF.Max(most, w);
@@ -1933,7 +1932,8 @@ public sealed partial class Plugin {
         if(handsTwist.Count > 64) handsTwist.Clear();
         handsTwist[actor] = eased;
         var now = eased * most;
-        if(MathF.Abs(now) < 0.002f) { if(most <= 0.001f) { handsTwist.Remove(actor); twistWritten.Remove(actor); } return false; }
+        var lean = local && Objects.LocalPlayer?.Address == actor ? ArmTrunkNow(hands, actor, on, dt) : default;
+        if(MathF.Abs(now) < 0.002f && lean == default) { if(most <= 0.001f) { handsTwist.Remove(actor); twistWritten.Remove(actor); } return false; }
         // the spine as it is now: the game's (or the legs', this frame) - or, frozen since our turn last frame, as it was before it
         var root = BoneIndex(body, pose, TwistJoints[0]);
         if(root < 0) return false;
@@ -1951,7 +1951,7 @@ public sealed partial class Plugin {
         for(var j = 0; j < TwistJoints.Length; j++) {
             var joint = BoneIndex(body, pose, TwistJoints[j]);
             if(joint < 0 || !Read(pose, joint, out var pivot, out _)) continue;
-            var turn = Quaternion.CreateFromAxisAngle(up, now * TwistShare[j]);
+            var turn = lean.Turn(j) * Quaternion.CreateFromAxisAngle(up, now * TwistShare[j]);
             if(float.IsFinite(turn.W)) RotateSubtree(body, pose, joint, pivot, turn, twistTouched);
         }
         // (the face's, hair's, ears' skeletons hung on the head moved with it - else the head stayed facing ahead)
@@ -2655,7 +2655,9 @@ public sealed partial class Plugin {
         // (what a hand blends in from / out to: the arm as the body now has it - crouched, bowed. From the arm as it was
         // before the legs moved the body, a hand reaching from a crouch - or let go in one - jumped half a metre: to where
         // the arm would be standing up)
-        var twisted = legs && HandsTwist(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local);
+        // (leant for the rebuilt arm as a hand DPS starts: back up from it, not dropped at once)
+        var leant = local && !afterKiss && armTrunk.Now != default && Objects.LocalPlayer?.Address == actor;
+        var twisted = (legs || leant) && HandsTwist(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, legs);
         // (fingering out of the arm's reach - no legs for a hand DPS: bent forward at the lower back to it)
         var bent = FingerReachBend(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, touched);
         if(headLook > 0f) KeepHeadOnTarget(actor, body, pose, headWas, headLook, touched);
@@ -2698,12 +2700,6 @@ public sealed partial class Plugin {
                 hold.SlapT += dt;
                 hold.Weight = SmoothStep(Math.Clamp(hold.SlapT / SlapWindTime, 0, 1));
             } else hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -dt / (hold.Slap ? SlapBackTime : ReleaseTime) : dt / (hold.NewArm == true ? ArmReachTime : ReachTime)), 0, 1);   // (eased: see the blend)
-            if(hold.Turned != null || (hold.NewArm == true && hold.Actor != actor)) {
-                hold.NoArmFor = hold.Weight > 0 ? 0 : armHands[side]?.State == LinkIk.ArmState.Searching ? hold.NoArmFor : hold.NoArmFor + dt;
-                var turnTo = hold.NewArm != true ? SmoothStep(hold.Weight) : hold.Releasing || hold.NoArmFor > ArmTurnWait ? 0f : 1f;
-                var turned = hold.Turned ?? 0f;
-                hold.Turned = turned + Math.Clamp(turnTo - turned, -dt / ArmReachTime, dt / ArmReachTime);
-            }
             // (held by the neck: the one held does nothing with that hand - left as the game has it. Its weight none too: let
             // go, or held another way, it starts from there - not from a hold it was never drawn in)
             if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
@@ -3405,7 +3401,7 @@ public sealed partial class Plugin {
                         if(PalmNormal(body, pose, side, out _, out _, out var newPalm)) hold.IntendedPalm = ToWorld(newPalm);
                         hold.TargetWorld = ToWorld(NewArmSpot(side, surface, rootScale));
                         hold.TargetFrame = renderFrame;
-                        if(hold.Releasing && hold.Weight <= 0 && !(hold.Turned > 0)) hands[side] = null;   // (your body turned back first)
+                        if(hold.Releasing && hold.Weight <= 0 && !(hold.NewArm == true && armTrunk.Returning)) hands[side] = null;   // (your body back up first)
                         continue;
                     }
             }
