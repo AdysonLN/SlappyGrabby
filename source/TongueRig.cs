@@ -13,7 +13,7 @@ public sealed partial class Plugin {
     private static readonly Quaternion CaptureLipTurn = new(0, 0, -.25881904f, .96592581f);
 
     private static unsafe void RetargetTongue(hkaPose* pose, Dictionary<string, int> names,
-        (Vector3 At, Quaternion Turn, Vector3 Size)[] local, Vector3[] shape, float reach) {
+        (Vector3 At, Quaternion Turn, Vector3 Size)[] local, Vector3[] shape, float reach, float signWeight) {
         var rest = pose->Skeleton->ReferencePose;
         var parents = pose->Skeleton->ParentIndices;
         var count = Math.Min(local.Length, Math.Min(rest.Length, parents.Length));
@@ -58,5 +58,14 @@ public sealed partial class Plugin {
         Align(root, CaptureTongueTurn);
         Align(mid, Quaternion.Conjugate(CaptureTongueTurn));
         Align(end, new Quaternion(0, 0, -.08715576f, .99619472f));
+        if(signWeight > 0) {
+            // The straight interpolation pitches the tip down before it clears
+            // the lip. Lift in jaw space and flatten the chain mid-travel,
+            // following the same arc in reverse when the tongue retracts.
+            var arc = 4f * reach * (1f - reach);
+            local[root].At.Y += scale * signWeight * (.0024f * arc + .0024f * reach);
+            var pitch = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .14f * arc * signWeight);
+            local[root].Turn = Quaternion.Normalize(pitch * local[root].Turn);
+        }
     }
 }

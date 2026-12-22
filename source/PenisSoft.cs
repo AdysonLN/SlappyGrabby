@@ -143,6 +143,10 @@ public sealed partial class Plugin {
         // (GPose with someone targeted: "you" is whoever's targeted - yours not handed on to each of them in turn)
         if(me != 0 && mySoft != null && !GposePuppetOn && (!softStates.TryGetValue(me, out var mine) || mine != mySoft)) {
             mySoft.ChainOn = false; mySoft.HipsOn = false;
+            // (into GPose: you outside it are still there, hidden, and went by this one too - your two bodies took turns
+            // on one swing every frame, the way from one's hips to the other's taken for them moving: it wobbled in a
+            // paused pose. Only who's you now has it)
+            foreach(var had in softStates.Where(p => p.Value == mySoft).Select(p => p.Key).ToList()) softStates.Remove(had);
             softStates[me] = mySoft;
         }
         while(softCame.TryDequeue(out var who)) {
@@ -191,7 +195,7 @@ public sealed partial class Plugin {
         // (each hand on a shaft - yours or anyone's: a stroke's worth of sliding along it, or a slap, makes it harder)
         var touches = new Dictionary<nint, float>();
         void Hand(HandHold? hold) {
-            if(hold == null || hold.Releasing || hold.Finger || hold.Zone < 0 || hold.Zone >= ZoneDef.All.Length || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis) return;
+            if(hold == null || hold.Releasing || hold.Finger || hold.Pat || hold.Zone < 0 || hold.Zone >= ZoneDef.All.Length || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis) return;
             softHands.TryGetValue(hold, out var was);
             var gain = 0.03f * dt * FirmByStrokes;   // (just held: slowly)
             if(hold.Slap) { if(!was.Slapped) gain += 0.12f * FirmBySlaps; }
@@ -303,7 +307,10 @@ public sealed partial class Plugin {
                 }
                 s.RestsWas = rests;
             }
-            var want = s.Held || (MineFor(actor) ? mainConfig.PenisPermaSoft : ActorPermaSoft(actor)) ? 1f : 1f - s.Hard;
+            var permaSoft = MineFor(actor) ? mainConfig.PenisPermaSoft : ActorPermaSoft(actor);
+            var want = s.Held || permaSoft ? 1f : 1f - s.Hard;
+            // (tapped - a hand picked to tap it: with dynamic or perma soft on, it goes all soft for it and stays so)
+            if(PatTapped(actor) && (permaSoft || SettingsFor(actor).PenisRests)) { want = 1f; s.Hard = 0f; }
             // (...and first seen - just made: as it is from the start, not easing over from hard)
             if(ownActor && !s.Seen) s.Soft = want;
             if(actor == me) penisSoftSent = want;

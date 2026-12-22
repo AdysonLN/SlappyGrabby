@@ -389,6 +389,9 @@ public sealed partial class Plugin {
             // (your one shaft in one place - but a mouth or a hand on your pussy or anus isn't on it: a rimjob going on
             // while you finger or stroke yourself, a hand on you while you're licked - both)
             if(!bottom && !old.Bottom && old.Target != who && !(TopUsesShaft(which, behind) && TopUsesShaft(old.Hole, old.Anal))) continue;
+            // (a 69: your mouth on theirs while their mouth's on yours - the mouth both ways with the same one: both. Each is
+            // its own mouth and its own shaft or pussy; starting the one ended the other)
+            if(old.Target == who && which == 2 && old.Hole == 2 && old.Bottom != bottom) continue;
             if((!bottom && !old.Bottom) || (bottom && old.Bottom && old.Hole == which) || old.Target == who) DpsStop(old, string.Empty);
         }
         if(myDps.Count >= 6) DpsStop(myDps[0], string.Empty);
@@ -768,6 +771,17 @@ public sealed partial class Plugin {
         var show = small ? 0 : dpsShowMask | (dpsPicking is >= 0 and <= 2 ? 1 << dpsPicking : 0);
         dpsShowMask = 0;
         if(show != 0) DrawDpsMarkers(SceneMode ? HoleActor : self.Address, show, SceneMode ? EditingSettings : config);
+    }
+
+    /// <summary>A pair allowed to do DPS things to you - milk you by hand, bring you to climax by Grab Tits: their
+    /// DPS allowed (always, or by default), or a DPS between you two going now (said yes to).</summary>
+    private bool DpsOkFrom(RemotePlayer remote) {
+        if(remote.Owner == 0 || SelfActor() is not { } self) return false;
+        if(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) return false;
+        foreach(var (from, on, _, _) in dpsNow)
+            if((from == remote.Owner && on == self.Address) || (from == self.Address && on == remote.Owner)) return true;
+        foreach(var p in config.SyncPairs) if(p.Uid == remote.Uid) return p.DpsOk;
+        return AutoPrefForUid(remote.Uid)?.DpsOk ?? config.DefDpsOk;
     }
 
     private bool DpsAccepted(string uid) {

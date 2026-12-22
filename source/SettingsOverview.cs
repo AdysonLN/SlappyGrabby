@@ -1,0 +1,223 @@
+using System;
+using System.Numerics;
+using System.Text;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+
+namespace GrabbySlappy;
+
+public sealed partial class Plugin {
+    private sealed partial class OptionsWindow {
+        private const string Repository = "https://github.com/CandyAppleUwU/SlappyGrabby";
+        private double refreshOverview, copiedUntil, stateSince;
+        private string? overviewState;
+        private string nearbyLabel = "", directLabel = "", autoLabel = "", integrations = "", audioLabel = "", permissionLabel = "";
+        private float directShare;
+        private string? nearbyNames;
+        private string pairSummary = "";
+        private string pausedCount = "", mutedCount = "";
+        private static readonly string[] Providers = { "Lightless", "PlayerSync", "Snowcloak" };
+        private string connectionHint = "";
+        private static readonly string VersionHint = "Copy version " + SettingsWindow.BuildVersion;
+
+        private void UpdateOverview(Settings c, bool connected) {
+            nearbyNames = null;
+            var direct = 0;
+            var auto = 0;
+            if(connected) {
+                foreach(var remote in plugin.remotes.Values) {
+                    if(remote.Owner == 0) continue;
+                    if(plugin.AutoOnly(remote.Uid)) auto++;
+                    else direct++;
+                }
+            }
+            nearbyLabel = $"{direct + auto} nearby";
+            directLabel = $"Direct  {direct}";
+            autoLabel = $"Auto  {auto}";
+            directShare = direct + auto == 0 ? -1 : (float)direct / (direct + auto);
+            var report = plugin.autoReport;
+            integrations = !c.AutoPair ? "Auto-Pair off" : !connected ? "Offline" :
+                Client.IsGPosing || (DateTime.UtcNow-report.At).TotalSeconds > 5 ? "Not checked" :
+                report.Responded.Count == 0 ? "None detected" : string.Join("  /  ",report.Responded);
+            var main = plugin.mainConfig;
+            main.PairAudio.TryGetValue(main.SyncOwner,out var audio);
+            audioLabel = audio?.AllMuted == true ? "Sounds muted" : "Pair sounds on";
+            var paused = 0;
+            var muted = 0;
+            foreach(var pair in c.SyncPairs) if(pair.Paused) paused++;
+            foreach(var pref in c.AutoPairPrefs) if(pref.Paused) paused++;
+            if(audio != null) foreach(var value in audio.Overrides.Values) if(value) muted++;
+            pairSummary = $"{paused} paused   /   {muted} muted individually";
+            pausedCount = paused.ToString();
+            mutedCount = muted.ToString();
+            permissionLabel = "Default permissions";
+            foreach(var o in Catalog) {
+                if(o.Kind is (Control.Permission or Control.Touch) && IsModified(o,c)) {
+                    permissionLabel = "Custom permissions";
+                    break;
+                }
+            }
+        }
+
+        // Clipboard data is deliberately independent of tooltips, names and the server's status text.
+        private static string Diagnostics(string state, bool autoPair, string detected) {
+            var status = state switch {
+                "Connected" or "Connecting..." or "Signing in..." or "Offline" or "Slappy is off" or
+                "Waiting for your character" or "Invalid sync server" => state,
+                _ => "Disconnected"
+            };
+            return $"Slappy & Grabby {SettingsWindow.BuildVersion}\nSync: {status}\nAuto-Pair: {(autoPair ? "On" : "Off")}\nDetected integrations: {detected}";
+        }
+
+        private static void SummaryLine(string label, string value, Vector4 colour, string hint) {
+            var left = ImGui.GetCursorPosX();
+            var width = ImGui.GetContentRegionAvail().X;
+            var x = width - ImGui.CalcTextSize(value).X;
+            ImGui.BeginGroup();
+            ImGui.TextUnformatted(label);
+            if(x >= ImGui.CalcTextSize(label).X + 0.4f*Em) {
+                ImGui.SameLine();
+                ImGui.SetCursorPosX(left+x);
+            }
+            ImGui.TextColored(colour,value);
+            ImGui.EndGroup();
+            if(ImGui.IsItemHovered()) PluginTip.Text(hint);
+        }
+
+        private void ProviderStatus(Settings c, bool connected) {
+            var report = plugin.autoReport;
+            if(!c.AutoPair || !connected || Client.IsGPosing || (DateTime.UtcNow-report.At).TotalSeconds > 5) {
+                ImGui.TextWrapped(!c.AutoPair ? "Auto-Pair off" : !connected ? "Offline" :
+                    Client.IsGPosing ? "Paused in GPose" : "Waiting for check");
+                return;
+            }
+            foreach(var name in Providers) {
+                var active = report.Active.Contains(name);
+                var ready = report.Responded.Contains(name);
+                SummaryLine(name,active ? "Active" : ready ? "Ready" : "—",
+                    active ? PageColour(Page.Consent) : ready ? PageColour(Page.General) : Secondary,
+                    active ? "Reported characters in the last sync check." : ready ? "Responded, with no characters to sync." :
+                    "No response. The plugin may be absent, starting up or incompatible.");
+            }
+        }
+
+        private void Overview(Settings c) {
+            var now = ImGui.GetTime();
+            var state = !c.Enabled ? "Slappy is off" : !c.SyncEnabled ? "Offline" : plugin.SyncStatus;
+            if(state == "Off") state = "Offline";
+            var connected = state == "Connected";
+            if(overviewState != state) {
+                stateSince = overviewState == null ? now - 1 : now;
+                overviewState = state;
+                refreshOverview = 0;
+            }
+            if(now >= refreshOverview) {
+                UpdateOverview(c,connected);
+                connectionHint = $"{state}\n{nearbyLabel}\n{integrations}\n{pairSummary}";
+                refreshOverview = now + 1;
+            }
+
+            var width = ImGui.GetContentRegionAvail().X;
+            var gap = ImGui.GetStyle().ItemSpacing.X;
+            var rail = width < 7 * Em;
+            var half = rail ? width : (width-gap)/2;
+            var blue = PageColour(Page.General);
+            var mint = PageColour(Page.Walking);
+            var ink = connected ? PageColour(Page.Consent) : state is "Offline" or "Slappy is off" ? Secondary : PageColour(Page.Notifications);
+            if(rail) {
+                if(ToolButton("Connection",FontAwesomeIcon.Wifi,width,ink,true,connectionHint)) Navigate(Page.Stats);
+            } else {
+                ImGui.Dummy(new Vector2(0,0.3f*Em));
+                var draw = ImGui.GetWindowDrawList();
+                var origin = ImGui.GetCursorScreenPos();
+                var dot = origin + new Vector2(0.65f*Em,0.55f*Em);
+                var pulse = (float)((now-stateSince)/0.38);
+                if(pulse < 1) draw.AddCircle(dot,(0.28f+0.35f*pulse)*Em,ImGui.GetColorU32(ink with { W = 1-pulse }),16);
+                draw.AddCircleFilled(dot,0.23f*Em,ImGui.GetColorU32(ink),16);
+                ImGui.Indent(1.5f*Em);
+                ImGui.PushTextWrapPos(0);
+                ImGui.TextColored(ink,state);
+                if(connected) {
+                    var count = plugin.onlineText;
+                    if(count.EndsWith(" online",StringComparison.Ordinal) && (DateTime.UtcNow-plugin.onlineAskedAt).TotalSeconds < 60) {
+                        ImGui.TextDisabled(count);
+                        if(ImGui.IsItemHovered()) PluginTip.Text("Last server count from the main window.");
+                    }
+                }
+                ImGui.Unindent(1.5f*Em);
+                ImGui.PopTextWrapPos();
+                if(connected) {
+                    ImGui.Dummy(new Vector2(0,0.55f*Em));
+                    ImGui.BeginGroup();
+                    ImGui.TextUnformatted(nearbyLabel);
+                    ImGui.Spacing();
+                    var at = ImGui.GetCursorScreenPos();
+                    var size = new Vector2(width,0.29f*Em);
+                    draw.AddRectFilled(at,at+size,ImGui.GetColorU32(directShare < 0 ? Theme(ImGuiCol.FrameBg) : mint),size.Y/2);
+                    if(directShare > 0) draw.AddRectFilled(at,at+new Vector2(width*directShare,size.Y),ImGui.GetColorU32(blue),size.Y/2);
+                    ImGui.Dummy(size);
+                    ImGui.Spacing();
+                    ImGui.TextColored(blue,directLabel);
+                    var autoWidth = ImGui.CalcTextSize(autoLabel).X;
+                    if(ImGui.CalcTextSize(directLabel).X + gap + autoWidth <= width) {
+                        ImGui.SameLine();
+                        ImGui.SetCursorPosX(ImGui.GetCursorPosX()+ImGui.GetContentRegionAvail().X-autoWidth);
+                    }
+                    ImGui.TextColored(mint,autoLabel);
+                    ImGui.EndGroup();
+                    if(ImGui.IsItemHovered() && directShare >= 0) NearbyTip();
+                }
+                ImGui.Spacing();
+                SummaryLine("Paused",pausedCount,Secondary,"Paused direct and configured auto-pairs.");
+                SummaryLine("Muted",mutedCount,Secondary,"Individual mutes only. Group mutes are excluded.");
+                ImGui.Dummy(new Vector2(0,0.65f*Em));
+                GroupHeading("Auto-Pair",Page.General);
+                ImGui.Spacing();
+                ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing,new Vector2(gap,0.5f*Em));
+                ProviderStatus(c,connected);
+                ImGui.PopStyleVar();
+                ImGui.Dummy(new Vector2(0,0.65f*Em));
+            }
+            ImGui.Separator();
+            ImGui.Spacing();
+            var active = search.Length == 0 && !modified;
+            var page = Current;
+            if(ToolButton("Sound",FontAwesomeIcon.VolumeUp,width,mint,rail,audioLabel,active && page == Page.Sound)) Navigate(Page.Sound);
+            if(ToolButton("Consent",FontAwesomeIcon.UserShield,width,PageColour(Page.Consent),rail,permissionLabel,active && page == Page.Consent)) Navigate(Page.Consent);
+            if(ToolButton("Statistics",FontAwesomeIcon.ChartBar,width,blue,rail,null,active && page == Page.Stats)) Navigate(Page.Stats);
+            var footer = (rail ? 6 : 4)*ImGui.GetFrameHeightWithSpacing()+Em;
+            if(ImGui.GetContentRegionAvail().Y > footer) ImGui.SetCursorPosY(ImGui.GetCursorPosY()+ImGui.GetContentRegionAvail().Y-footer);
+            ImGui.Separator();
+            if(ToolButton("Discord",FontAwesomeIcon.Comments,half,PageColour(Page.Interface),true)) Dalamud.Utility.Util.OpenLink(SettingsWindow.DiscordInvite);
+            if(!rail) ImGui.SameLine();
+            if(ToolButton("Ko-fi",FontAwesomeIcon.Coffee,half,PageColour(Page.Notifications),true)) Dalamud.Utility.Util.OpenLink(SettingsWindow.KofiLink);
+            if(ToolButton("GitHub",FontAwesomeIcon.CodeBranch,half,blue,true)) Dalamud.Utility.Util.OpenLink(Repository);
+            if(!rail) ImGui.SameLine();
+            if(ToolButton("Report an issue",FontAwesomeIcon.Bug,half,PageColour(Page.Grab),true)) Dalamud.Utility.Util.OpenLink(Repository+"/issues/new");
+            var copied = now < copiedUntil;
+            if(ToolButton(copied ? "Copied" : "Diagnostics",copied ? FontAwesomeIcon.Check : FontAwesomeIcon.Copy,width,
+                copied ? mint : SettingsWindow.Soft,rail,copied ? "Copied" : "Copy diagnostics: version, sync status, Auto-Pair and detected integrations")) {
+                UpdateOverview(c,connected);
+                ImGui.SetClipboardText(Diagnostics(state,c.AutoPair,integrations));
+                copiedUntil = now + 1.6;
+            }
+            if(ToolButton(SettingsWindow.BuildVersion,FontAwesomeIcon.InfoCircle,width,SettingsWindow.Soft,rail,VersionHint))
+                ImGui.SetClipboardText(SettingsWindow.BuildVersion);
+        }
+
+        private void NearbyTip() {
+            if(nearbyNames != null) {
+                if(nearbyNames.Length > 0) PluginTip.Text(nearbyNames);
+                return;
+            }
+            var names = new StringBuilder();
+            foreach(var remote in plugin.remotes.Values) {
+                if(remote.Owner == 0) continue;
+                if(names.Length > 0) names.AppendLine();
+                names.Append(plugin.identCache.TryGetValue(remote.BoundActor,out var known) ? known.Name : plugin.NameOf(remote.Owner));
+            }
+            nearbyNames = names.ToString();
+            if(nearbyNames.Length > 0) PluginTip.Text(nearbyNames);
+        }
+    }
+}

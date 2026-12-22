@@ -61,9 +61,11 @@ public sealed partial class Plugin {
             gposeTakeFor -= Math.Clamp(ImGui.GetIO().DeltaTime, 0, 0.1f);
             if(GposeTakeHands() || gposeTakeFor <= 0) gposeTakeFor = 0;
         }
-        // (your GPose target, if it's someone - else your own GPose copy)
+        // (your GPose target, if it's someone - else your own GPose copy. Never a stand-in of ours, picked in another plugin's
+        // list: as "you" it got liquids of its own and yours were let go of, over and over - the next one made in its slot
+        // was the target again)
         nint want = 0;
-        if(Targets.GPoseTarget is ICharacter target && target.ObjectIndex >= 200) want = target.Address;
+        if(Targets.GPoseTarget is ICharacter target && target.ObjectIndex >= 200 && !IsStandIn(target.Address) && !ObjectGoing(target.Address)) want = target.Address;
         if(want == gposePuppet) return;
         var was = SelfActor()?.Address ?? 0;
         if(was != 0 && (hands[0] != null || hands[1] != null)) gposeHands[was] = new[] { hands[0], hands[1] };
@@ -406,14 +408,14 @@ public sealed partial class Plugin {
         internal void GrabKiss() {
             var me = SelfActor();
             var locked = plugin.handLock;
-            if(ImGui.Checkbox("Hand lock##gposelock", ref locked)) {
+            if(UiToggle("Hand lock##gposelock", ref locked)) {
                 if(locked) plugin.handLock = true; else plugin.UnlockGrabs();
             }
             if(plugin.config.HandLockKey != 0) { ImGui.SameLine(); ImGui.TextDisabled($"({ComboLabel(plugin.config.HandLockKey)})"); }
             // (GPose only: the legs take them down to a grab or a kiss - off, anyone down gets back up)
-            ImGui.Checkbox("Crouch to reach##gposecrouch", ref plugin.gposeCrouch);
+            UiToggle("Crouch to reach##gposecrouch", ref plugin.gposeCrouch);
             // (off: the DPS window isn't brought up going into GPose - up already, it stays; /slappy dps still brings it up)
-            if(ImGui.Checkbox("Auto Open in GPose##gposeautoopen", ref plugin.config.GposeAutoOpen)) plugin.Save();
+            if(UiToggle("Auto Open in GPose##gposeautoopen", ref plugin.config.GposeAutoOpen)) plugin.Save();
             // letting go: each hand, the kiss, or all of it
             var hands = plugin.hands;
             if(ImGui.Button("Let go: left hand##gposeletl") && hands[0] != null) hands[0]!.Releasing = true;

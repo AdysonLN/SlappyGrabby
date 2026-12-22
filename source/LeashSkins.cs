@@ -39,13 +39,16 @@ public sealed partial class Plugin {
 
     private readonly Dictionary<string, int> skinVersions = new();
 
+    /// <summary>A look's part of its material's file name: "skin_(this)_(n).mtrl".</summary>
+    private static string SkinFileName(string id) => id.Replace('|', '_').Replace('/', '_');
+
     /// <summary>The skin's material written out (a new file name each time - the game keeps what it's loaded by name).</summary>
     private string WriteSkinMaterial(string id) {
         var version = skinVersions.TryGetValue(id, out var v) ? v + 1 : 1;
         skinVersions[id] = version;
         var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
         Directory.CreateDirectory(folder);
-        var name = id.Replace('|', '_').Replace('/', '_');
+        var name = SkinFileName(id);
         // (only this one's: "skin_gold_*" would take "skin_gold_5a1020_1" too - a coloured handle's, maybe on a leash now)
         var mineOnly = new System.Text.RegularExpressions.Regex($"^skin_{System.Text.RegularExpressions.Regex.Escape(name)}_\\d+\\.mtrl$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         foreach(var old in Directory.GetFiles(folder, $"skin_{name}_*.mtrl"))
@@ -60,6 +63,12 @@ public sealed partial class Plugin {
         if(HandlePart(id) is { } handle) look.Leather = new Vector3(MathF.Pow(handle.X, 2.2f), MathF.Pow(handle.Y, 2.2f), MathF.Pow(handle.Z, 2.2f));
         var phone = TypePart(id) == PhoneType || TypePart(id) == DpsPropType;
         if(phone) look.LeatherRough = 0.38f;   // (a phone case: a little shiny)
+        if(TypePart(id) == StickType) {
+            // (the selfie stick: brushed metal, not a mirror - polished, the rod was all stretched streaks; a matt grip)
+            look.MetalRough = MathF.Max(look.MetalRough, 0.45f);
+            look.Shine = MathF.Min(look.Shine, 0.7f);
+            look.LeatherRough = 0.6f;
+        }
         if(CumType(TypePart(id))) {
             look.LeatherRough = 0.08f;   // (the drips: wet - very shiny - and glowing in their colour as set)
             look.LeatherGlow = look.Leather * CumGlow * 2f;

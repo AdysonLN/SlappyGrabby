@@ -138,9 +138,9 @@ public sealed partial class Plugin {
     internal bool DrawSoundFx() {
         var changed = false;
         var scale = UiScale;
-        changed |= ImGui.Checkbox("Room echo (yours - the DPS window's)##sfx", ref config.RoomEcho);
+        changed |= UiToggle("Room echo (yours - the DPS window's)##sfx", ref config.RoomEcho);
         ImGui.SameLine(0, 16 * scale);
-        changed |= ImGui.Checkbox("All sounds, with it on##sfx", ref config.SfxAll);
+        changed |= UiToggle("All sounds, with it on##sfx", ref config.SfxAll);
         void Slide(string label, ref float value, float min, float max, string format) {
             ImGui.SetNextItemWidth(220 * scale);
             changed |= ImGui.SliderFloat(label, ref value, min, max, format);

@@ -94,14 +94,26 @@ public sealed partial class Plugin {
 
     // ---- the two hands' buttons: the left and the right mouse button, unless set to something else
     private readonly bool[] handDown = new bool[2], handWas = new bool[2], handClicked = new bool[2];
+    private readonly bool[] handButton = new bool[2], handButtonClicked = new bool[2];   // (the buttons themselves, whichever hand they're for: the kiss's)
+    private readonly int[] handOfButton = { 0, 1 };
 
     private bool slideDown;   // (the slide button: the hand - or the mouth - follows the mouse over the skin; the middle mouse button, unless changed)
 
     private void UpdateHandButtons() {
         slideDown = CapturingKey == 0 && ComboDown(config.SlideKey);
+        for(var button = 0; button < 2; button++) {
+            var was = handButton[button];
+            handButton[button] = CapturingKey == 0 && ComboDown(button == 0 ? config.LeftHandKey : config.RightHandKey);
+            handButtonClicked[button] = handButton[button] && !was;
+            // (the phone out: either button is the free hand's. Settled as the button goes down - the phone put away or
+            // changing hands with it held: still that hand's, till it's let go)
+            if(handButtonClicked[button]) handOfButton[button] = phoneUp ? 1 - PhoneHandSide : button;
+        }
         for(var side = 0; side < 2; side++) {
             handWas[side] = handDown[side];
-            handDown[side] = CapturingKey == 0 && ComboDown(side == 0 ? config.LeftHandKey : config.RightHandKey);
+            // (the hand the phone's in: not that one's to grab with)
+            handDown[side] = !(phoneUp && side == PhoneHandSide) &&
+                ((handButton[0] && handOfButton[0] == side) || (handButton[1] && handOfButton[1] == side));
             handClicked[side] = handDown[side] && !handWas[side];
         }
     }
@@ -193,7 +205,11 @@ public sealed partial class Plugin {
             // (the mouse resting: what's under it a moment ago still is - looked for again only ~20 times a second, or
             // as soon as the mouse moves)
             var pickNow = DateTime.UtcNow;
-            if(Vector2.Distance(mouse, lastPickMouse) < 1f && (pickNow - lastPickAt).TotalSeconds < 0.05 && lastPick is { } again &&
+            // (...or a hand's button goes down or up: its own busy arm is there to the mouse or not by that - SkinPoints.cs)
+            var pickHand = PickHandNow;
+            var sameHand = pickHand == lastPickHand;
+            lastPickHand = pickHand;
+            if(sameHand && Vector2.Distance(mouse, lastPickMouse) < 1f && (pickNow - lastPickAt).TotalSeconds < 0.05 && lastPick is { } again &&
                 actors.Contains(again.Actor)) {
                 picked = true;
                 (pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit) = again;
@@ -879,6 +895,7 @@ public sealed partial class Plugin {
 
     private (nint Actor, ZoneKind Kind, int Side, int Vertex, SurfaceHit Hit)? lastPick;
     private Vector2 lastPickMouse = new(-1e6f);
+    private int lastPickHand = -1;   // (whose button was down at the last pick)
     private DateTime lastPickAt;
 
     /// <summary>Dragging a hand over the skin: it lands again at most ~12 times a second (landing works the skin out

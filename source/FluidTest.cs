@@ -102,7 +102,8 @@ public sealed partial class Plugin {
 
     /// <summary>Squirting: a few gushes out of the pussy (false: its hole isn't set up, or not now).</summary>
     internal bool SquirtStart() {
-        if(SelfLalafell || !CumOn || (!mainConfig.SquirtSpotSet && MyHole(0) is not { Set: true })) return false;
+        var caged = SelfActor() is { } me && CageSquirtMode(me.Address) != 0;   // (in a cage set to squirt: out of its hole)
+        if(SelfLalafell || !CumOn || (!caged && !mainConfig.SquirtSpotSet && MyHole(0) is not { Set: true })) return false;
         RunStart(squirtRun);
         squirtSent++;   // (sent: your pairs see it too)
         return true;
@@ -146,6 +147,12 @@ public sealed partial class Plugin {
 
     /// <summary>You came: squirting (a pussy - unless turned off), lactating (if ticked) - <paramref name="delay"/> seconds on,
     /// at the climax's peak. Each once, whichever way the climax came.</summary>
+    /// <summary>Coming in a cage set to squirt: it squirts out of the hole (once - not again if it's going).</summary>
+    private void CageSquirtStart(double delay) {
+        var at = clock.Elapsed.TotalSeconds + delay;
+        if(!squirtRun.Flowing(at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
+    }
+
     internal void FluidsOnClimax(double delay) {
         if(SelfLalafell || !CumOn || SelfActor() is not { } me) return;
         var at = clock.Elapsed.TotalSeconds + delay;
@@ -237,6 +244,8 @@ public sealed partial class Plugin {
     /// <summary>Where it comes out (world) and which way, by source: the pussy's opening - or a nipple (0 left, 1 right).</summary>
     private unsafe bool FluidSource(FluidRun run, nint who, FluidLook look, int source, out Vector3 at, out Vector3 dir) {
         at = dir = default;
+        // (in a cage set to squirt: out of its hole, the way it's set to aim)
+        if(run.Type == SquirtType && CageSquirtMode(who) != 0 && CageOf(who) is { } cage) return CageHole(who, cage, false, out at, out dir);
         if(!Root(who, out _, out var turn, out var scale)) return false;
         var forward = Vector3.Transform(Vector3.UnitZ, turn);
         // (squirting: the way the hips face as posed, not the character's - an idle with the hips turned sent it off to a side)
@@ -363,7 +372,8 @@ public sealed partial class Plugin {
         if(!run.Flowing(now)) strength = 0f;
 
         // (squirting with something in the pussy - a shaft, fingers, a toy, a mouth: it bursts out round it in drops)
-        if(run.Type == SquirtType) run.Burst = PussyBusy(who);
+        // (in a cage: a stream, or a splash - as its owner set it)
+        if(run.Type == SquirtType) run.Burst = CageSquirtMode(who) is var caged && caged != 0 ? caged == 2 : PussyBusy(who);
         // (eased: a hose opening and closing, not a switch)
         run.Strength += (strength - run.Strength) * Math.Min(1f, dt * 14f);
         var power = run.Type == SquirtType ? Math.Clamp(look.SquirtPower, 0.3f, 2.5f) : Math.Clamp(look.MilkPower, 0.3f, 2.5f);

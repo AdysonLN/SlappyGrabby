@@ -41,9 +41,12 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } self || SelfLalafell || !config.Enabled || !Root(self.Address, out var mine, out _, out _)) { if(cumGroupActors.Length > 0) cumGroupActors = Array.Empty<nint>(); return; }
         List<nint>? now = null;
         var me = MyIdent();
-        foreach(var (ident, remote) in remotes) {
+        foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || !ObjectAlive(remote.Owner)) continue;
-            if(!cumGroup.Contains(ident) && !(me.Length > 0 && remote.CumGroup is { } theirs && Array.IndexOf(theirs, me) >= 0)) continue;
+            // (yours are kept by who they are - the remotes by their sync id: looked up by theirs, it never matched, and only
+            // the ones who'd added you were in it)
+            var added = cumGroup.Count > 0 && cumGroup.Contains(IdentOf(remote.Owner));
+            if(!added && !(me.Length > 0 && remote.CumGroup is { } theirs && Array.IndexOf(theirs, me) >= 0)) continue;
             if(DrawnLalafell(remote.Owner) || !Root(remote.Owner, out var at, out _, out _) || Vector3.Distance(mine, at) > CumGroupWithin) continue;
             (now ??= new()).Add(remote.Owner);
         }
@@ -54,12 +57,14 @@ public sealed partial class Plugin {
     private string CumGroupState() {
         if(cumGroup.Count == 0 || SelfLalafell) return string.Empty;
         var safe = cumGroup.Where(i => i.Length is > 0 and <= 128 && i.All(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '+' or '/' or '=')).Take(16).ToArray();
-        return safe.Length == 0 ? string.Empty : ",\"cg\":[" + string.Join(",", safe.Select(i => "\"" + i + "\"")) + "]";
+        // ("cgr": "cg" is the cage's too - a group of 8 or 9 read as a cage threw, and the rest of the message was lost)
+        return safe.Length == 0 ? string.Empty : ",\"cgr\":[" + string.Join(",", safe.Select(i => "\"" + i + "\"")) + "]";
     }
 
     private static void ReceiveCumGroup(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.CumGroup = null;
-        if(!d.TryGetProperty("cg", out var cg) || cg.ValueKind != System.Text.Json.JsonValueKind.Array || cg.GetArrayLength() is 0 or > 16) return;
+        // (an older version sends it as "cg" - a cage's numbers there aren't names, and are passed over)
+        if(!(d.TryGetProperty("cgr", out var cg) || d.TryGetProperty("cg", out cg)) || cg.ValueKind != System.Text.Json.JsonValueKind.Array || cg.GetArrayLength() is 0 or > 16) return;
         var list = new List<string>();
         foreach(var one in cg.EnumerateArray()) if(one.ValueKind == System.Text.Json.JsonValueKind.String && one.GetString() is { Length: > 0 and <= 128 } s) list.Add(s);
         if(list.Count > 0) remote.CumGroup = list.ToArray();

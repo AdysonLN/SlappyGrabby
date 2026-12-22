@@ -69,7 +69,7 @@ public sealed partial class Plugin {
         var changed = false;
         var mine = mainConfig;
         void Row(string label, string id, ref bool on, ref float volume, string tip, ref float far, float farOtherwise, bool lit, bool hasFar = true, string? volumeField = null, string? farField = null) {
-            changed |= ImGui.Checkbox($"##{id}on", ref on);
+            changed |= UiToggle($"##{id}on", ref on);
             if(ImGui.IsItemHovered()) PluginTip.Text(tip);
             ImGui.SameLine();
             if(!on) ImGui.BeginDisabled();

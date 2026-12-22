@@ -89,7 +89,7 @@ public sealed partial class Plugin {
     private static void ReceiveReact(RemotePlayer remote, JsonElement d) =>
         remote.React = d.TryGetProperty("jgr", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetSingle(out var f) && float.IsFinite(f) ? Math.Clamp(f, 0f, 3f) : null;
 
-    private string ReactState() => !config.DpsOn || SelfLalafell ? string.Empty : FormattableString.Invariant($",\"jgr\":{ReactSetting(config):0.##}");
+    private string ReactState() => SelfLalafell ? string.Empty : FormattableString.Invariant($",\"jgr\":{ReactSetting(config):0.##}");   // (DPS off too: as the jiggle - Jiggle.cs)
 
     /// <summary>An impact on a body: its hips knocked along <paramref name="push"/> (world), the upper body rocking.</summary>
     private void ReactImpact(nint actor, JiggleRun run, bool taken, Vector3 push, float speed) {

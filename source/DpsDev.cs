@@ -45,7 +45,7 @@ public sealed partial class Plugin {
             ImGui.InputText("##exprname", ref expressionName, 40);
             ImGui.SameLine();
             if(ImGui.Button("Capture my face##expr")) p.ExpressionCapture(expressionName);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Customize+ off; saved to the plugin folder's expressions");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Customize+ off; saved to the plugin folder's expressions");
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Style");
             ImGui.SameLine(110);
@@ -59,10 +59,10 @@ public sealed partial class Plugin {
             if(ImGui.Button("Next##expr")) p.SelectExpression(p.exprStyleIndex + 1);
             ImGui.SetCursorPosX(110);
             if(ImGui.Button(p.exprCycling ? "Replay this##expr" : "Demo##expr")) p.SelectExpression(p.exprStyleIndex);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Preview this style on yourself for 30 seconds.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Preview this style on yourself for 30 seconds.");
             ImGui.SameLine();
             if(ImGui.Button($"Play all {Previews.Value.Length}##expr")) p.exprDemoAsk = 2;
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Play each named expression once for six seconds.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Play each named expression once for six seconds.");
             ImGui.SameLine();
             ImGui.BeginDisabled(!p.ExpressionDemoOn);
             if(ImGui.Button("Stop##exprdemo")) p.exprDemoAsk = -1;
@@ -80,7 +80,7 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("Anus##driptest")) p.DripTestStart(1);
             ImGui.SameLine();
-            ImGui.Checkbox("Keep dripping##driptest", ref p.dripLoop);
+            UiToggle("Keep dripping##driptest", ref p.dripLoop);
             if(p.DripTestBusy) { ImGui.SameLine(); if(ImGui.Button("Stop##driptest")) p.DripTestStop(); }
             // (a flood: pushed out of a hole)
             ImGui.BeginDisabled(p.ClimaxOn);
@@ -105,7 +105,7 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("Anus##stringdrip")) p.StringDripStart(1);
             ImGui.SameLine();
-            ImGui.Checkbox("Keep going##stringdrip", ref p.stringLoop);
+            UiToggle("Keep going##stringdrip", ref p.stringLoop);
             if(p.StringDripOn) { ImGui.SameLine(); if(ImGui.Button("Stop##stringdrip")) p.StringDripStop(); }
             // (the new fluids: squirting out of the pussy, milk out of both nipples)
             ImGui.AlignTextToFramePadding();
@@ -113,7 +113,7 @@ public sealed partial class Plugin {
             ImGui.SameLine(110);
             if(ImGui.Button("Go##squirt") && !p.SquirtStart()) Say("[Slappy & Grabby] set up the pussy's hole first (Configure Holes)");
             ImGui.SameLine();
-            ImGui.Checkbox("Keep going##squirt", ref p.squirtLoop);
+            UiToggle("Keep going##squirt", ref p.squirtLoop);
             ImGui.SameLine();
             if(ImGui.Button(p.fluidPicking == 1 ? "Picking...##squirtpick" : "Pick spot##squirtpick")) p.fluidPicking = p.fluidPicking == 1 ? 0 : 1;
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "Defaults to the vaginal opening in Configure Holes.", ("Select origin on body", "LMB"));
@@ -124,7 +124,7 @@ public sealed partial class Plugin {
             ImGui.SameLine(110);
             if(ImGui.Button("Go##milk")) p.MilkStart();
             ImGui.SameLine();
-            ImGui.Checkbox("Keep going##milk", ref p.milkLoop);
+            UiToggle("Keep going##milk", ref p.milkLoop);
             ImGui.SameLine();
             if(ImGui.Button(p.fluidPicking == 2 ? "Picking...##milkpick" : "Pick spot##milkpick")) p.fluidPicking = p.fluidPicking == 2 ? 0 : 2;
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "The same spot applies to both sides. Defaults to the breast tips.", ("Select a nipple", "LMB"));

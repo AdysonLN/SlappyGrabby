@@ -96,67 +96,50 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>The torch: a round button left of the faces' bar - click: the phone's light on / off; right click: how
-    /// bright, how far it reaches, where, its colour.</summary>
-    private void DrawTorchButton(Vector2 rowAt, float rowWidth, float facesWidth) {
+    private void DrawTorchButton(Vector2 button) {
         var scale = UiScale;
-        var size = 30 * scale;
-        // (just left of the faces' bar - it's centred over the row; the same height)
-        var at = new Vector2(rowAt.X + (rowWidth - facesWidth) / 2 - size - 6 * scale, rowAt.Y - size - 6 * scale);
-        ImGui.SetNextWindowPos(at, ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(size, size), ImGuiCond.Always);
-        ImGui.SetNextWindowBgAlpha(0.35f);
-        var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
-                    ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, size / 2);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(3 * scale, 3 * scale));
-        if(ImGui.Begin("##slappytorch", flags)) {
-            var button = ImGui.GetContentRegionAvail();
-            var corner = ImGui.GetCursorScreenPos();
-            var on = config.PhoneLight && !phoneLightFailed;
-            if(ImGui.InvisibleButton("##torch", button)) { config.PhoneLight = !config.PhoneLight; Save(); }
-            var hovered = ImGui.IsItemHovered();
-            var held = ImGui.IsItemActive();
-            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup("##phonelightset");
-            var draw = ImGui.GetWindowDrawList();
-            var centre = corner + button / 2;
-            var r = MathF.Min(button.X, button.Y) / 2;
-            var case4 = new Vector4(config.PhoneCaseColor ?? new Vector3(1f, 0.74545455f, 0.9884299f), 1);
-            var fill = on ? new Vector4(case4.X * 0.8f, case4.Y * 0.8f, case4.Z * 0.8f, 1)
-                          : ImGui.GetStyle().Colors[(int)(held ? ImGuiCol.ButtonActive : hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button)];
-            draw.AddCircleFilled(centre, r, ImGui.GetColorU32(fill), 32);
-            DrawTorchIcon(draw, centre, r * 0.78f, on);
-            if(hovered) {
-                if(phoneLightFailed) PluginTip.Text("The torch is unavailable on this game version.");
-                else PluginTip.Show("Torch", "Only you see this light in Selfie and Back modes.",
-                    (on ? "Turn off" : "Turn on", "LMB"), ("Brightness, range and colour", "RMB"));
-            }
-            if(PluginTip.BeginPopup("##phonelightset")) {
-                var changed = false;
-                ImGui.SetNextItemWidth(160 * scale);
-                changed |= ImGui.SliderFloat("Brightness##plb", ref config.PhoneLightBrightness, 0f, 1.5f, "%.2f");
-                ImGui.SetNextItemWidth(160 * scale);
-                changed |= ImGui.SliderFloat("Reach##plr", ref config.PhoneLightRange, 0.3f, 5f, "%.2f m");
-                if(ImGui.IsItemHovered()) PluginTip.Text("How far the light reaches (times your character's size).");
-                ImGui.SetNextItemWidth(160 * scale);
-                changed |= ImGui.SliderFloat("Out from the lens##plo", ref config.PhoneLightOut, 0f, 0.5f, "%.2f m");
-                if(ImGui.IsItemHovered()) PluginTip.Text("Moved from the camera toward your face (Back: the way it looks) - more: less on the hand holding it.");
-                var colour = config.PhoneLightColour;
-                if(ImGui.ColorEdit3("Colour##plc", ref colour, ImGuiColorEditFlags.NoInputs)) { config.PhoneLightColour = colour; changed = true; }
-                if(ImGui.Button("Reset##plreset")) {
-                    var d = new Settings();
-                    config.PhoneLightBrightness = d.PhoneLightBrightness;
-                    config.PhoneLightRange = d.PhoneLightRange;
-                    config.PhoneLightOut = d.PhoneLightOut;
-                    config.PhoneLightColour = d.PhoneLightColour;
-                    changed = true;
-                }
-                if(changed) Save();
-                PluginTip.EndPopup();
-            }
+        var corner = ImGui.GetCursorScreenPos();
+        var on = config.PhoneLight && !phoneLightFailed;
+        if(ImGui.InvisibleButton("##torch", button)) { config.PhoneLight = !config.PhoneLight; Save(); }
+        var hovered = ImGui.IsItemHovered();
+        var held = ImGui.IsItemActive();
+        if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup("##phonelightset");
+        var draw = ImGui.GetWindowDrawList();
+        var centre = corner + button / 2;
+        var r = MathF.Min(button.X, button.Y) / 2;
+        var case4 = new Vector4(config.PhoneCaseColor ?? new Vector3(1f, 0.74545455f, 0.9884299f), 1);
+        var fill = on ? new Vector4(case4.X * 0.8f, case4.Y * 0.8f, case4.Z * 0.8f, 1)
+                      : ImGui.GetStyle().Colors[(int)(held ? ImGuiCol.ButtonActive : hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button)];
+        draw.AddCircleFilled(centre, r, ImGui.GetColorU32(fill), 32);
+        DrawTorchIcon(draw, centre, r * 0.78f, on);
+        if(hovered) {
+            if(phoneLightFailed) PluginTip.Text("The torch is unavailable on this game version.");
+            else PluginTip.Show("Torch", "Only you see this light in Selfie and Back modes.",
+                (on ? "Turn off" : "Turn on", "LMB"), ("Brightness, range and colour", "RMB"));
         }
-        ImGui.End();
-        ImGui.PopStyleVar(2);
+        if(PluginTip.BeginPopup("##phonelightset")) {
+            var changed = false;
+            ImGui.SetNextItemWidth(160 * scale);
+            changed |= ImGui.SliderFloat("Brightness##plb", ref config.PhoneLightBrightness, 0f, 1.5f, "%.2f");
+            ImGui.SetNextItemWidth(160 * scale);
+            changed |= ImGui.SliderFloat("Reach##plr", ref config.PhoneLightRange, 0.3f, 5f, "%.2f m");
+            if(ImGui.IsItemHovered()) PluginTip.Text("How far the light reaches (times your character's size).");
+            ImGui.SetNextItemWidth(160 * scale);
+            changed |= ImGui.SliderFloat("Out from the lens##plo", ref config.PhoneLightOut, 0f, 0.5f, "%.2f m");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Moved from the camera toward your face (Back: the way it looks) - more: less on the hand holding it.");
+            var colour = config.PhoneLightColour;
+            if(ImGui.ColorEdit3("Colour##plc", ref colour, ImGuiColorEditFlags.NoInputs)) { config.PhoneLightColour = colour; changed = true; }
+            if(ImGui.Button("Reset##plreset")) {
+                var d = new Settings();
+                config.PhoneLightBrightness = d.PhoneLightBrightness;
+                config.PhoneLightRange = d.PhoneLightRange;
+                config.PhoneLightOut = d.PhoneLightOut;
+                config.PhoneLightColour = d.PhoneLightColour;
+                changed = true;
+            }
+            if(changed) Save();
+            PluginTip.EndPopup();
+        }
     }
 
     /// <summary>A torch drawn tipped over to the upper right: its handle, the wider head, and (on) its beam.</summary>

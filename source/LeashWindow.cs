@@ -346,7 +346,7 @@ public sealed partial class Plugin {
                 }
                 if(ImGui.IsItemHovered()) PluginTip.Text("All their spots nearer to you (100%: as set up).");
             }
-            if(ImGui.Checkbox("Yank on click", ref config.LeashYankOnClick)) plugin.Save();
+            if(UiToggle("Yank on click", ref config.LeashYankOnClick)) plugin.Save();
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "When enabled, clicking the player or their name yanks the leash. When disabled, clicking the player grabs or slaps.", ("Open yank menu on name", "RMB"));
             DrawHands();
         }
@@ -485,7 +485,7 @@ public sealed partial class Plugin {
             if(ImGui.SliderInt("Rope scale", ref size, 50, 200, "%d%%")) config.LeashChainScale = Math.Clamp(size / 100f, 0.5f, 2f);
             if(ImGui.IsItemDeactivatedAfterEdit()) plugin.Save();
             if(ImGui.IsItemHovered()) PluginTip.Text("The string thicker or thinner.");
-            if(ImGui.Checkbox("Yank on click", ref config.LeashYankOnClick)) plugin.Save();
+            if(UiToggle("Yank on click", ref config.LeashYankOnClick)) plugin.Save();
             if(ImGui.IsItemHovered()) PluginTip.Action("Yank via balloon or name");
             DrawHands();
         }

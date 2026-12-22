@@ -96,7 +96,8 @@ public sealed partial class Plugin {
         // (a pair's hands on yours)
         if(me != 0 && !SelfLalafell && MilkOnFor(mainConfig))
             foreach(var remote in remotes.Values) {
-                if(remote.Owner == 0) continue;
+                // (milked by a pair: only with DPS allowed with them)
+                if(remote.Owner == 0 || remote.MilkHands.Length == 0 || !remote.DpsOkNow) continue;
                 foreach(var (to, sides) in remote.MilkHands)
                     if(to != "self" && byIdent.TryGetValue(to, out var found) && found == me) MilkByHand(milkRun, sides);
             }

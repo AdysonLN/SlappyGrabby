@@ -65,11 +65,13 @@ public sealed partial class Plugin {
     }
 
     private record struct PairChoices {
+        public Settings.EmotePolicy? PairEmotes;
         public bool? Muted;
         public bool Paused, Hands, Leash, Carry, Kiss, Undress, Dps, Touch;
     }
 
     private PairChoices ReadChoices(SyncPair? pair, AutoPairPref? pref) => new() {
+        PairEmotes = pair != null ? pair.PairEmotes : pref?.PairEmotes,
         Paused = pair?.Paused ?? pref?.Paused ?? false,
         Hands = pair?.HandsOk ?? pref?.HandsOk ?? config.DefHandsOk,
         Leash = pair?.LeashOk ?? pref?.LeashOk ?? config.DefLeashOk,
@@ -92,6 +94,7 @@ public sealed partial class Plugin {
         pair.LeashOk = value.Leash;
         pair.CarryOk = value.Carry;
         pair.KissOk = value.Kiss;
+        pair.PairEmotes = value.PairEmotes;
         pair.UndressOk = value.Undress;
         pair.DpsOk = value.Dps;
         pair.TouchOk = value.Touch;
@@ -102,6 +105,7 @@ public sealed partial class Plugin {
         pref.LeashOk = value.Leash;
         pref.CarryOk = value.Carry;
         pref.KissOk = value.Kiss;
+        pref.PairEmotes = value.PairEmotes;
         pref.UndressOk = value.Undress;
         pref.DpsOk = value.Dps;
         pref.TouchOk = value.Touch;
@@ -126,9 +130,9 @@ public sealed partial class Plugin {
         var height = ImGui.GetFrameHeight();
         var gap = ImGui.GetStyle().ItemInnerSpacing;
         ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, new Vector2(height + 2 * gap.X, gap.Y));
-        var changed = ImGui.Checkbox(label, ref value);
+        var changed = UiToggle(label, ref value);
         ImGui.PopStyleVar();
-        var center = at + new Vector2(1.5f * height + gap.X, height / 2);
+        var center = at + new Vector2(ToggleWidth + height / 2 + gap.X, height / 2);
         SettingsWindow.IconText(ImGui.GetWindowDrawList(), center, icon, ImGui.GetStyle().Colors[(int)ImGuiCol.Text], 0.85f);
         return changed;
     }
@@ -212,6 +216,8 @@ public sealed partial class Plugin {
             Option("DPS", ref draft.Dps);
             ImGui.Separator();
             Option("Touch", ref draft.Touch);
+            ImGui.Separator();
+            plugin.PairEmoteOverride(ref draft.PairEmotes, footerWidth);
             ImGui.Separator();
             if(conflict) ImGui.TextColored(SettingsWindow.Coral, "Settings changed. Revert to load the latest values.");
             ImGui.BeginDisabled(conflict || draft == saved);

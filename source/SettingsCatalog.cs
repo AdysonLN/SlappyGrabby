@@ -1,0 +1,196 @@
+using System;
+using Dalamud.Interface;
+
+namespace GrabbySlappy;
+
+public sealed partial class Plugin {
+    private sealed partial class OptionsWindow {
+        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats }
+        private static readonly (Page Page, string Chapter, string Label, FontAwesomeIcon Icon)[] Pages = {
+            (Page.Favorites, "", "Favorites", FontAwesomeIcon.Star),
+            (Page.General, "General", "General", FontAwesomeIcon.Cog),
+            (Page.Interface, "General", "Interface", FontAwesomeIcon.Desktop),
+            (Page.Notifications, "General", "Notifications", FontAwesomeIcon.Bell),
+            (Page.Keybinds, "General", "Keybinds", FontAwesomeIcon.Keyboard),
+            (Page.Grab, "Interactions", "Grab", FontAwesomeIcon.HandPointer),
+            (Page.Walking, "Interactions", "Walking", FontAwesomeIcon.Walking),
+            (Page.Consent, "Interactions", "Consent", FontAwesomeIcon.UserShield),
+            (Page.Undress, "Interactions", "Undress", FontAwesomeIcon.Tshirt),
+            (Page.DPS, "Advanced", "DPS (18+)", FontAwesomeIcon.Fire),
+            (Page.Toys, "Advanced", "Toys", FontAwesomeIcon.Plug),
+            (Page.Sound, "System", "Sound", FontAwesomeIcon.VolumeUp),
+            (Page.Stats, "System", "Statistics", FontAwesomeIcon.ChartBar),
+        };
+
+        private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor }
+        private sealed record Option(Page Page, string Group, string Id, string Title, string Description, string Keywords,
+            Func<Settings, float>? Read = null, Action<Settings, float>? Write = null, Control Kind = Control.Toggle,
+            float Min = 0, float Max = 1, string Format = "", string Tip = "", string Warning = "",
+            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0) {
+            internal readonly string Index = $"{Page} {Group} {Title} {Description} {Keywords} {Tip} {Warning}";
+            internal readonly string Heading = $"{Page}  /  {Group}";
+        }
+
+        private delegate ref bool Flag(Settings settings);
+        private delegate ref int Shortcut(Settings settings);
+
+        private static Option Binding(int key, string group, string id, string label, string description, Shortcut field) =>
+            new(Page.Keybinds,group,id,label,description,"keyboard hotkey shortcut mouse",
+                c=>field(c),(c,v)=>field(c)=(int)v,Control.Binding,Key:key);
+
+        private static Option Toggle(Page page, string group, string id, string label, string description, string tags, Flag field,
+            string tip = "", string warning = "", Func<Settings, string?>? requires = null) =>
+            new(page, group, id, label, description, tags, c => field(c) ? 1 : 0, (c,v) => field(c) = v != 0,
+                Control.Toggle, Tip: tip, Warning: warning, Requires: requires);
+
+        private static Option Note(string id, string label, string description, Settings.NoteWays way) =>
+            new(Page.Notifications, "Keybind status", id, label, description, "mirror hands hand lock status notes",
+                c => (c.StatusNoteWays & way) != 0 ? 1 : 0,
+                (c,v) => c.StatusNoteWays = v != 0 ? c.StatusNoteWays | way : c.StatusNoteWays & ~way);
+
+        private static Option Permission(string id, string label, string description, Flag allow, Flag? deny = null) =>
+            new(Page.Consent, "Default permissions", id, label, description, "sync pair auto accept allow ask deny block",
+                c => allow(c) ? 0 : deny == null || deny(c) ? 2 : 1,
+                (c,v) => { allow(c) = v == 0; if(deny != null) deny(c) = v == 2; },
+                deny == null ? Control.Touch : Control.Permission,
+                Tip: deny == null ? "Touch has no request prompt. Hand holding is controlled separately." :
+                "Allow skips the prompt. Ask shows a request. Deny declines requests automatically. Existing pair permissions still apply.");
+
+        private static Option Detail(int id, string name, string tags, string warning = "") =>
+            new(Page.DPS, "Interaction settings", "dps." + id, name, "",
+                DpsSectionResets.TryGetValue(id, out var fields) ? tags + " " + string.Join(" ",fields) : tags,
+                Kind: Control.Editor, Detail: id, Warning: warning);
+
+        private static string? HeadRequired(Settings c) => c.PovHead ? null : "Enable Hide head in first person.";
+        private static string? SoundRequired(Settings c) => c.SoundDps ? null : "Enable DPS sounds.";
+
+        private void FindSettings(string query) {
+            matches.Clear();
+            if(query.Length == 0) return;
+            var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            foreach(var option in Catalog)
+                if(Matches(option.Index, words)) matches.Add(option);
+        }
+
+        private static bool Matches(string index, string[] words) {
+            foreach(var word in words)
+                if(!index.Contains(word, StringComparison.OrdinalIgnoreCase)) return false;
+            return true;
+        }
+
+        private static readonly Option EmoteOption = new(Page.Consent, "Default permissions", "PairEmotes", "Pair Emotes",
+            "Respond to incoming pair emote invitations.", "signs gestures auto join invite allow ask deny block",
+            c => (int)c.PairEmotes, (c,v) => c.PairEmotes = (Settings.EmotePolicy)(int)v, Control.Permission,
+            Tip: "Allow joins automatically when your hands are free. Ask shows a request. Deny declines silently. Individual permissions take priority.");
+
+        private static readonly Option[] Catalog = {
+            Toggle(Page.General, "Plugin", "Enabled", "Enable plugin", "Turning this off ends interactions and disconnects Sync.", "on off pause", c => ref c.Enabled,
+                "Interactions are always disabled in combat and PvP."),
+            Toggle(Page.General, "Plugin", "InGpose", "Allow in GPose", "Grab and slap while using Group Pose.", "camera photo", c => ref c.InGpose),
+            Toggle(Page.General, "Plugin", "InDuty", "Allow in duties", "Grab and slap outside combat.", "dungeon instance", c => ref c.InDuty,
+                "Following by hand or leash is unavailable in duties and PvP."),
+            Toggle(Page.General, "Features", "DpsOn", "Dynamic penetration system (18+)", "Enable DPS interactions and display them for pairs.", "dps", c => ref c.DpsOn),
+            Toggle(Page.Interface, "Game interface", "ServerInfoBar", "Server info bar", "Show nearby pairs in the game’s server bar.", "dtr online count sync", c => ref c.ServerInfoBar,
+                "Click the entry to open or close the main window."),
+            Toggle(Page.Interface, "First person", "PovHead", "Hide head in first person", "Hide your own head, hair and hat locally.", "pov+ camera", c => ref c.PovHead,
+                "Shrinks and lowers the head on your screen only.", "Parts of your head may still be visible with POV+."),
+            new(Page.Interface, "First person", "PovHeadSink", "Head offset", "Move the head down in first person.", "camera pov", c=>c.PovHeadSink,(c,v)=>c.PovHeadSink=v,
+                Control.Slider,-50,100,"%.0f cm", Requires:HeadRequired),
+            new(Page.Interface, "First person", "PovHeadSize", "Head size", "", "camera pov", c=>c.PovHeadSize,(c,v)=>c.PovHeadSize=v,
+                Control.Slider,1,100,"%.0f%%", Requires:HeadRequired),
+            Toggle(Page.Notifications, "Chat", "ChatMuted", "Mute chat messages", "Hide plugin messages except command help.", "quiet silence", c=>ref c.ChatMuted),
+            Note("NotesScreen","On-screen notes","Show Hand Lock and Mirror Hands over the game.",Settings.NoteWays.OnScreen),
+            Toggle(Page.Notifications,"Keybind status","NotesLocked","Lock position","Keep notes in place.", "move drag",c=>ref c.NotesLocked,
+                requires:c=>(c.StatusNoteWays & Settings.NoteWays.OnScreen)!=0 ? null : "Enable on-screen notes."),
+            Note("NotesToast","Dalamud toast","Show active modes in notifications.",Settings.NoteWays.Toast),
+            Note("NotesBar","Server info bar","Click the L or M icon to toggle that mode.",Settings.NoteWays.InfoBar),
+            Toggle(Page.Notifications,"Keybind status","HideLockNote","Hide Hand Lock status","", "keybind note",c=>ref c.HideLockNote),
+            Toggle(Page.Notifications,"Keybind status","HideMirrorNote","Hide Mirror Hands status","", "keybind note",c=>ref c.HideMirrorNote),
+            new(Page.Keybinds,"Availability","Keys","Jobs","Choose which jobs can use shortcuts.", "hotkeys jobs conditions", Kind:Control.Jobs),
+            new(Page.Keybinds,"Availability","KeybindHuds","HUD layouts","No selection allows every layout.", "hotkeys conditions hud", c=>c.KeybindHuds,(c,v)=>c.KeybindHuds=(int)v,Control.Huds),
+            Toggle(Page.Keybinds,"Availability","KeybindNoWeapon","Require a sheathed weapon","Disable shortcuts when your weapon is drawn.","hotkeys",c=>ref c.KeybindNoWeapon),
+            Toggle(Page.Keybinds,"Availability","OverrideGameKeybinds","Override game keybinds","Keep assigned keys from triggering game actions.","modifier conflict shortcuts",c=>ref c.OverrideGameKeybinds,OverrideGameKeybindsTip),
+            Binding(10,"Hands","LeftHandKey","Left hand","Use with the grab key.",c=>ref c.LeftHandKey),
+            Binding(11,"Hands","RightHandKey","Right hand","Use with the grab key.",c=>ref c.RightHandKey),
+            Binding(12,"Hands","SlideKey","Slide","Move your hand or mouth along the skin.",c=>ref c.SlideKey),
+            Binding(1,"Hands","Key","Grab or slap","Hold and click to slap. Keep holding to grab.",c=>ref c.Key),
+            Binding(2,"Hands","GroupKey","Group grab","Grab both sides at once.",c=>ref c.GroupKey),
+            Binding(3,"Hands","HandLockKey","Hand lock","Keep holding after releasing the mouse.",c=>ref c.HandLockKey),
+            Binding(4,"Hands","UpDownMirrorKey","Mirror hands","Move both hands in opposite directions.",c=>ref c.UpDownMirrorKey),
+            Binding(6,"Hands","LetGoKey","Let go of all","Release all holds.",c=>ref c.LetGoKey),
+            Binding(8,"Body","KissKey","Kiss","Use with the left hand button.",c=>ref c.KissKey),
+            Toggle(Page.Keybinds,"Body","KissToggle","Toggle kiss","Press again to stop instead of holding the key.","",c=>ref c.KissToggle),
+            Binding(15,"Body","LipKissKey","Target lip kiss","Kiss your target or the nearest player.",c=>ref c.LipKissKey),
+            Toggle(Page.Keybinds,"Body","LipKissToggle","Toggle lip kiss","Press again to stop instead of holding the key.","",c=>ref c.LipKissToggle),
+            Binding(16,"Body","HugKey","Hug","Hug your target.",c=>ref c.HugKey),
+            Binding(9,"Body","CrouchKey","Crouch","Use with the scroll wheel.",c=>ref c.CrouchKey),
+            Binding(7,"Body","UndressKey","Undress","Use while grabbing clothing.",c=>ref c.UndressKey),
+            Binding(5,"Together","HoldHandsKey","Hold hands","Hold with your target or a nearby allowed pair.",c=>ref c.HoldHandsKey),
+            Binding(13,"Together","CarryKey","Carry","Pick up or put down your target.",c=>ref c.CarryKey),
+            Binding(23,"Together","TailDragKey","Drag by tail","Use with a target.",c=>ref c.TailDragKey),
+            Binding(14,"Together","LeashKey","Leash","Open the leash menu.",c=>ref c.LeashKey),
+            Binding(19,"DPS","ClimaxKey","Climax","",c=>ref c.ClimaxKey),
+            Binding(20,"DPS","CumKey","Cum","",c=>ref c.CumKey),
+            Binding(21,"DPS","CumAimKey","Aimed cum","",c=>ref c.CumAimKey),
+            Binding(22,"DPS","MilkKey","Milk","Requires milk to be enabled in Liquids.",c=>ref c.MilkKey),
+            Binding(18,"Other","PhoneAimKey","Aim selfie camera","Hold to aim. Tap to face yourself.",c=>ref c.PhoneAimKey),
+            Binding(17,"Other","ToysStopKey","Stop all toys","Stops all devices and disables toys.",c=>ref c.ToysStopKey),
+            Toggle(Page.Grab,"Movement","GrabCrouchOn","Crouch to reach","Crouch or kneel when a grab is out of reach.", "kneel",c=>ref c.GrabCrouchOn,warning:"Experimental. Your character may step closer."),
+            Toggle(Page.Grab,"Movement","KissCrouch","Crouch to kiss","Adjust your height to reach a kiss.", "kneel",c=>ref c.KissCrouch),
+            Toggle(Page.Grab,"Movement","GrabApproach","Walk into reach","Move closer to a target you cannot reach.", "approach",c=>ref c.GrabApproach),
+            Toggle(Page.Grab,"Movement","GrabTwist","Turn toward target","Face the point you are grabbing.", "rotation twist",c=>ref c.GrabTwist),
+            Toggle(Page.Grab,"Hair","HairOff","Prevent hair pulling","Redirect grabs to your head.", "ignore hair",c=>ref c.HairOff),
+            Toggle(Page.Walking,"Hand holding","DelayedFollowing","Delay following","Start, turn and stop slightly after your partner.", "random walking",c=>ref c.DelayedFollowing,
+                "The delay varies slightly. Only your character is affected.", "Experimental. Works with hand holding only, not leashes."),
+            new(Page.Walking,"Hand holding","DelayedFollowSeconds","Follow delay","", "late",c=>c.DelayedFollowSeconds,(c,v)=>c.DelayedFollowSeconds=v,
+                Control.Slider,0.05f,1,"%.2f s", Requires:c=>c.DelayedFollowing ? null : "Enable Delay following."),
+            new(Page.Consent,"Requests","ConsentNotifications","Permission requests","Closing a toast declines the request.", "notifications toast centered window popup",
+                c=>(int)c.ConsentNotifications,(c,v)=>c.ConsentNotifications=(Settings.ConsentDisplay)(int)v,Control.Display),
+            Permission("Hands","Hands","Hold hands and walk together.",c=>ref c.DefHandsOk,c=>ref c.AutoDenyHands),
+            Permission("Leash","Leash","Follow another player on a leash.",c=>ref c.DefLeashOk,c=>ref c.AutoDenyLeash),
+            Permission("Carry","Carry","Be carried or dragged by the tail.",c=>ref c.DefCarryOk,c=>ref c.AutoDenyCarry),
+            Permission("Kiss","Kiss","Receive kisses.",c=>ref c.DefKissOk,c=>ref c.AutoDenyKiss),
+            Permission("Undress","Undress","Remove clothing through Glamourer.",c=>ref c.DefUndressOk,c=>ref c.AutoDenyUndress),
+            Permission("DPS","DPS","Start a DPS interaction.",c=>ref c.DefDpsOk,c=>ref c.AutoDenyDps),
+            EmoteOption,
+            Permission("Touch","Touch","Receive grabs and slaps without a prompt.",c=>ref c.DefTouchOk),
+            Toggle(Page.Undress,"Clothing","PartialUndress","Partial undressing","Hide just the part under the hand.", "glamourer mod",c=>ref c.PartialUndress,
+                warning:"Requires a matching option in your clothing mod."),
+            new(Page.Undress,"Layers","Layers","Clothing layers","","underwear naked layer item dye glamourer",Kind:Control.Editor),
+            Toggle(Page.DPS,"Behavior","AutoAlign","Auto align","Align partners when giving or receiving.", "simpleheels",c=>ref c.AutoAlign,
+                "Uses SimpleHeels and restarts the animations together."),
+            Toggle(Page.DPS,"Behavior","DpsAutoOpen","Open DPS automatically","Show the DPS window when an interaction starts.", "window",c=>ref c.DpsAutoOpen),
+            new(Page.DPS,"Setup","Setup","DPS configurations","Adjust positions and test alignment.","presets gpose give receive poses group spots",Kind:Control.Editor),
+            Detail(0,"Hands","stroke finger tapping motion speed offset thumb grip thickness left right"),
+            Detail(3,"Jiggle","physics reactions strength"),
+            Detail(4,"Bulge","belly depth"),
+            Detail(5,"Blowjob","oral jaw mouth throat"),
+            Detail(16,"Titjob","chest breasts"),
+            Detail(15,"Licking","rimjob"),
+            Detail(6,"Anus","opening gape"),
+            Detail(7,"Pussy","opening gape"),
+            Detail(8,"Facial expressions","face reactions"),
+            Detail(10,"Knot","lock","Experimental. Behavior may change."),
+            Detail(14,"Climax","heart sequence"),
+            Detail(18,"Liquids","milk squirt"),
+            Detail(12,"Cum","drip test"),
+            Detail(13,"Penis","shaft cage chastity"),
+            Detail(11,"Dangling limbs","dangle"),
+            Detail(17,"Sounds","audio volume moan echo impact slap gag distance range pitch voice mute"),
+            new(Page.Toys,"Devices","Devices","Device connection and routing","Requires Intiface Central running locally.", "address server connect remote maximum intensity vibration strength depth slaps impact",Kind:Control.Editor),
+            Toggle(Page.Sound,"Effects","SoundLeash","Leash and chain","", "audio mute",c=>ref c.SoundLeash),
+            Toggle(Page.Sound,"Effects","SoundSlaps","Slaps","", "audio mute",c=>ref c.SoundSlaps),
+            Toggle(Page.Sound,"Effects","SoundKiss","Kisses","", "audio mute",c=>ref c.SoundKiss),
+            Toggle(Page.Sound,"Effects","SoundDps","DPS sounds","Play interaction sounds.", "audio mute moan impacts",c=>ref c.SoundDps),
+            Toggle(Page.Sound,"Effects","SoundDpsOthers","Other pairs","Hear nearby DPS interactions outside your own scene.", "audio mute",c=>ref c.SoundDpsOthers,requires:SoundRequired),
+            new(Page.Sound,"Playback","SoundVolume","Volume","Relative to the game’s sound effects volume.", "audio mute",c=>c.SoundVolume*100,(c,v)=>c.SoundVolume=v/100,
+                Control.Slider,0,200,"%.0f%%",Tip:"When the game mutes background audio, the plugin does too."),
+            new(Page.Sound,"Playback","SoundDistance","Hearing distance","Sounds fade with distance from the camera.", "audio range",c=>c.SoundDistance,(c,v)=>c.SoundDistance=v,
+                Control.Slider,5,35,"%.0f m"),
+            new(Page.Sound,"DPS","Effects","DPS sound settings","","audio volume moan impact echo mouth",Kind:Control.Editor,Requires:SoundRequired),
+            Toggle(Page.Stats,"Tracking","StatsOn","Track statistics","Keep counts locally on this computer.", "history counters stats",c=>ref c.StatsOn,
+                "Turning this off stops counting and keeps your existing statistics."),
+            new(Page.Stats,"Activity","Stats","Interaction counts","","history counters reset stats statistics sfw nsfw",Kind:Control.Editor),
+        };
+    }
+}

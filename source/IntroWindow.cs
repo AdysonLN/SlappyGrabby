@@ -134,10 +134,10 @@ public sealed partial class Plugin {
 
             // (ticked: allowed; unticked: asked first - or, auto deny, refused at once)
             bool Row(string label, ref bool on, ref bool deny, string what, bool denies = true) {
-                var result = ImGui.Checkbox($"{label}##introconsent", ref on);
+                var result = UiToggle($"{label}##introconsent", ref on);
                 if(denies && !on) {
                     ImGui.SameLine(115 * s);
-                    result |= ImGui.Checkbox($"Auto deny##introdeny{label}", ref deny);
+                    result |= UiToggle($"Auto deny##introdeny{label}", ref deny);
                 }
                 ImGui.SameLine(225 * s);
                 ImGui.TextColored(T.Muted, what);

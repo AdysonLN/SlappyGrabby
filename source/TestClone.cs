@@ -87,7 +87,7 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } self) { testCloneNote = "no character"; return; }
         var com = ClientObjectManager.Instance();
         if(com == null) { testCloneNote = "no client object manager"; return; }
-        var index = com->CreateBattleCharacter();
+        var index = MakeCharacter(com);
         if(index == 0xFFFFFFFF) { testCloneNote = "no free slot for a copy"; return; }
         cloneIndices.Add((ushort)index);   // (taken away with every other copy of ours, whatever happens)
         var clone = com->GetObjectByIndex((ushort)index);

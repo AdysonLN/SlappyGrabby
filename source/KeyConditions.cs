@@ -59,11 +59,23 @@ public sealed partial class Plugin {
 
     /// <summary>Above the keys: the jobs they work on, and the other conditions.</summary>
     private bool DrawKeyConditions(float scale) {
-        var changed = false;
         ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted("Keybind job/s");
+        ImGui.TextUnformatted("Jobs");
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(230 * scale);
+        var changed = JobPicker(MathF.Min(ImGui.GetContentRegionAvail().X,230 * scale));
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted("HUD layouts");
+        ImGui.SameLine();
+        changed |= HudPicker(MathF.Min(ImGui.GetContentRegionAvail().X,230 * scale));
+        changed |= UiToggle("Require a sheathed weapon", ref config.KeybindNoWeapon);
+        changed |= PermissionCheck("Override game keybinds", FontAwesomeIcon.Keyboard, ref config.OverrideGameKeybinds);
+        if(ImGui.IsItemHovered()) PluginTip.Show("Override game keybinds", OverrideGameKeybindsTip, (config.OverrideGameKeybinds ? "Disable" : "Enable", "LMB"));
+        return changed;
+    }
+
+    private bool JobPicker(float width) {
+        var changed = false;
+        ImGui.SetNextItemWidth(width);
         if(ImGui.BeginCombo("##keyjobs", KeyJobsLabel(), ImGuiComboFlags.HeightLarge)) {
             ImGui.SetNextItemWidth(-1);
             ImGui.InputTextWithHint("##keyjobfind", "Search...", ref keyJobFind, 32);
@@ -77,21 +89,23 @@ public sealed partial class Plugin {
             }
             ImGui.EndCombo();
         }
-        if(ImGui.Button("Extra conditions")) ImGui.OpenPopup("##keyconditions");
-        if(PluginTip.BeginPopup("##keyconditions")) {
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted("Only work in hudlayout:");
-            for(var i = 0; i < 4; i++) {
-                ImGui.SameLine();
-                var on = (config.KeybindHuds & (1 << i)) != 0;
-                if(!ImGui.Checkbox($"{i + 1}##keyhud{i}", ref on)) continue;
-                config.KeybindHuds = on ? config.KeybindHuds | (1 << i) : config.KeybindHuds & ~(1 << i);
+        return changed;
+    }
+
+    private static readonly string[] HudNames = { "1", "2", "3", "4" };
+    private bool HudPicker(float width) {
+        var changed = false;
+        var gap = ImGui.GetStyle().ItemInnerSpacing.X;
+        var size = new System.Numerics.Vector2((width - gap*3)/4, ImGui.GetFrameHeight());
+        for(var i=0; i<4; i++) {
+            if(i > 0) ImGui.SameLine(0,gap);
+            var on = (config.KeybindHuds & (1 << i)) != 0;
+            if(on) ImGui.PushStyleColor(ImGuiCol.Button,ImGui.GetColorU32(ImGuiCol.HeaderActive));
+            if(ImGui.Button(HudNames[i],size)) {
+                config.KeybindHuds ^= 1 << i;
                 changed = true;
             }
-            changed |= ImGui.Checkbox("Never work while weapon is out", ref config.KeybindNoWeapon);
-            changed |= PermissionCheck("Override game keybinds", FontAwesomeIcon.Keyboard, ref config.OverrideGameKeybinds);
-            if(ImGui.IsItemHovered()) PluginTip.Show("Override game keybinds", OverrideGameKeybindsTip, (config.OverrideGameKeybinds ? "Disable" : "Enable", "LMB"));
-            PluginTip.EndPopup();
+            if(on) ImGui.PopStyleColor();
         }
         return changed;
     }

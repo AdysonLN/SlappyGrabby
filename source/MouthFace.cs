@@ -44,6 +44,18 @@ public sealed partial class Plugin {
             var drawn = new hkQsTransformf[count];
             for(var i = 0; i < count; i++) drawn[i] = pose->ModelPose[i];
             w.Drawn = drawn;
+            // (the head as drawn against as we posed it: its bone, or the face's root)
+            if(w.ShiftBone == -2) { var head = FaceBone(pose, "j_kao"); w.ShiftBone = head >= 0 && head < count ? head : 0; }
+            w.DrawnShift = Matrix4x4.Identity;
+            if(w.ShiftBone < count && w.ShiftBone < w.Result.Length) {
+                var posed = w.Result[w.ShiftBone];
+                var shown = drawn[w.ShiftBone];
+                if(posed.Rotation.W != 0 && Matrix4x4.Invert(ToMatrix(V(posed.Translation), Q(posed.Rotation), V(posed.Scale)), out var undo)) {
+                    var shift = undo * ToMatrix(V(shown.Translation), Q(shown.Rotation), V(shown.Scale));
+                    // (only a real move: not a redraw's garbage)
+                    if(float.IsFinite(shift.M11) && shift.Translation.Length() < 0.3f) w.DrawnShift = shift;
+                }
+            }
         }
         faceDrawnNow.Clear();
         foreach(var key in mouthWrittenNow) {

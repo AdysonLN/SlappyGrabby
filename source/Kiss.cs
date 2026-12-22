@@ -42,7 +42,7 @@ public sealed partial class Plugin {
             ImGui.PushItemWidth(ImGui.GetFontSize() * 16f);
             try {
                 KissSoundChoice("w");
-                if(ImGui.Checkbox("Crouch and kneel##kisscrouch", ref config.KissCrouch)) Save();
+                if(UiToggle("Crouch and kneel##kisscrouch", ref config.KissCrouch)) Save();
                 KissLipsButtons("w");
                 ImGui.Separator();
                 ImGui.Button("Kiss their lips (hold)##kisslips");
@@ -233,9 +233,9 @@ public sealed partial class Plugin {
         var mouse = ImGui.GetMousePos();
         var over = ImGui.IsWindowHovered();
         // (the right button, the hand lock on: the kiss is let go of)
-        if(over && handClicked[1] && (KissLockOn || kissLocked)) { kissMine = null; kissLocked = false; kissTilt = default; }
+        if(over && handButtonClicked[1] && (KissLockOn || kissLocked)) { kissMine = null; kissLocked = false; kissTilt = default; }
         // the left button: down on a spot, the lips go there and stay; the middle one: they follow the mouse over the skin
-        var left = handDown[0] && (kissHeldDown || over);
+        var left = handButton[0] && (kissHeldDown || over);
         var slide = slideDown && (kissHeldDown || over);
         var down = left || slide;
         var pressed = down && !kissHeldDown;

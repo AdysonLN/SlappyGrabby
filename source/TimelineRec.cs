@@ -187,14 +187,14 @@ public sealed partial class Plugin {
             foreach(var actor in TimelineGroup(who))
                 foreach(var pointer in AnimationControls(actor)) {
                     var c = (hkaDefaultAnimationControl*)pointer;
-                    if(!timelinePaused.ContainsKey(pointer) && float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed != 0f) timelinePaused[pointer] = c->PlaybackSpeed;
+                    if(!timelinePaused.ContainsKey(pointer) && float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed != 0f) timelinePaused[pointer] = DpsOwnSpeed(pointer, c->PlaybackSpeed);
                     c->PlaybackSpeed = 0f;
                 }
             return;
         }
         // (played on: only what's still playing on them - an animation since changed is left alone)
         var live = new HashSet<nint>();
-        foreach(var actor in TimelineGroup(who)) live.UnionWith(AnimationControls(actor));
+        foreach(var actor in TimelineGroup(who)) live.UnionWith(AnimationControls(actor, includeEasedOut: true));
         foreach(var (pointer, speed) in timelinePaused)
             if(live.Contains(pointer)) { var c = (hkaDefaultAnimationControl*)pointer; if(c->PlaybackSpeed == 0f) c->PlaybackSpeed = speed; }
         timelinePaused.Clear();
@@ -342,10 +342,10 @@ public sealed partial class Plugin {
         public override void OnClose() { plugin.SequenceStop(); if(plugin.TimelinePausedNow) plugin.TimelinePause(false); }
 
         public override unsafe void Draw() {
-            ImGui.Checkbox("Target's", ref plugin.timelineTarget);
+            UiToggle("Target's", ref plugin.timelineTarget);
             if(ImGui.IsItemHovered()) PluginTip.Text("Your target's animation instead of yours.");
             ImGui.SameLine();
-            ImGui.Checkbox("Hold the partner too", ref plugin.timelineWithPartner);
+            UiToggle("Hold the partner too", ref plugin.timelineWithPartner);
             DrawPartner();
             ImGui.Separator();
             var who = plugin.TimelineWho();

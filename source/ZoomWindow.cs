@@ -81,6 +81,7 @@ public sealed partial class Plugin {
 
         // (fields as wide as they were, not 65% of the window)
         public sealed override void Draw() {
+            using var controls = new PanelStyle();
             ImGui.PushItemWidth(ImGui.GetFontSize() * 16f);
             try { DrawBody(); } finally { ImGui.PopItemWidth(); }
         }

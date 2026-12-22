@@ -180,7 +180,7 @@ public sealed partial class Plugin {
         if(to.Length == 0) Say($"[Slappy & Grabby] remote on {(who == self.Address ? "your own toys" : "your test copy's toys")}. /slappy remote stop ends it.");
         else Say($"[Slappy & Grabby] asking {NameOf(who)} for their toys' remote...");
         // (the phone in your hand while it's on - a remote's screen on it)
-        if(config.RemoteToyPhone && !phoneUp && !leashCarry) { phoneUp = true; phoneCam = 2; remotePhoneOut = true; }
+        if(config.RemoteToyPhone && !phoneUp && !leashCarry) { phoneUp = true; phoneCam = 2; remotePhoneOut = true; KeepFaceForPhone(); }
     }
 
     internal void RemoteStop(string? why) {
@@ -648,7 +648,7 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(160 * scale);
             var speed = remoteSpeed * 100f;
             if(ImGui.SliderFloat("Speed##remotespeed", ref speed, 25f, 300f, "%.0f%%")) remoteSpeed = Math.Clamp(speed / 100f, 0.25f, 3f);
-            ImGui.Checkbox("All toys together##remotelinked", ref remoteLinked);
+            UiToggle("All toys together##remotelinked", ref remoteLinked);
             if(remoteLinked) {
                 ImGui.SetNextItemWidth(-1);
                 var all = remoteMaster * 100f;
@@ -667,7 +667,7 @@ public sealed partial class Plugin {
             remoteBurst = connected && ImGui.IsItemActive();
             remoteBurstFrame = ImGui.GetFrameCount();
             ImGui.PopStyleColor(3);
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Every toy at full while it's held.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Every toy at full while it's held.");
             if(ImGui.Button("All off##remotealloff")) { remoteMaster = 0f; Array.Clear(remoteLevels); }
             ImGui.EndDisabled();
             ImGui.SameLine();
@@ -675,8 +675,8 @@ public sealed partial class Plugin {
         }
         ImGui.Spacing();
         ImGui.Separator();
-        changed |= ImGui.Checkbox("The phone in my hand while it's on##remotephone", ref config.RemoteToyPhone);
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your phone comes out with the remote on it (pairs see it in your hand) and goes away after.");
+        changed |= UiToggle("The phone in my hand while it's on##remotephone", ref config.RemoteToyPhone);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Your phone comes out with the remote on it (pairs see it in your hand) and goes away after.");
         return changed;
     }
 
@@ -692,14 +692,14 @@ public sealed partial class Plugin {
         var gear = MyRemoteGear();
         for(var i = 0; i < RemoteToyCount; i++) {
             var g = gear[i];
-            changed |= ImGui.Checkbox($"{RemoteToyNames[i]}##remoteon{i}", ref g.On);
+            changed |= UiToggle($"{RemoteToyNames[i]}##remoteon{i}", ref g.On);
             if(!g.On) continue;
             ImGui.Indent();
             var own = g.Own ? 1 : 0;
             if(ImGui.RadioButton($"Slappy's##remoteslappy{i}", own == 0)) { g.Own = false; changed = true; }
             ImGui.SameLine();
             if(ImGui.RadioButton($"My own item##remoteown{i}", own == 1)) { g.Own = true; changed = true; }
-            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Something you wear (a mod) is this toy: the remote buzzes it and you react to it as to this one.\nIt shakes on its own bones if its model has any - otherwise it moves with your body.");
+            if(ImGui.IsItemHovered()) PluginTip.Text("Something you wear (a mod) is this toy: the remote buzzes it and you react to it as to this one.\nIt shakes on its own bones if its model has any - otherwise it moves with your body.");
             if(g.Own) {
                 ImGui.SetNextItemWidth(160 * scale);
                 var slot = Math.Clamp(g.Slot, 0, RemoteSlotNames.Length - 1);
@@ -731,13 +731,13 @@ public sealed partial class Plugin {
             changed = true;
         }
         ImGui.Spacing();
-        ImGui.Checkbox("Show them on me##remotepreview", ref remoteToyPreview);
-        if(ImGui.IsItemHovered()) ImGui.SetTooltip("Your toys on you as pairs would see them - nothing buzzing. Your screen only.");
+        UiToggle("Show them on me##remotepreview", ref remoteToyPreview);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Your toys on you as pairs would see them - nothing buzzing. Your screen only.");
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.TextDisabled("When they buzz");
-        changed |= ImGui.Checkbox("A hand goes to it when it's strong##remotehands", ref config.RemoteToyHands);
-        changed |= ImGui.Checkbox("My body trembles##remoteshake", ref config.RemoteToyShake);
+        changed |= UiToggle("A hand goes to it when it's strong##remotehands", ref config.RemoteToyHands);
+        changed |= UiToggle("My body trembles##remoteshake", ref config.RemoteToyShake);
         if(config.RemoteToyShake) {
             ImGui.SameLine();
             ImGui.SetNextItemWidth(120 * scale);
