@@ -2723,7 +2723,7 @@ public sealed partial class Plugin {
                 var wrapWay = SafeNormal(Vector3.Cross(z, radial), Vector3.UnitY);
                 if(hold.LooseFingers == 0) {
                     var downness = Vector3.Dot(wrapWay, -bodyUp);
-                    hold.LooseFingers = downness < -0.2f || (MathF.Abs(downness) <= 0.2f && Vector3.Dot(wrapWay, side == 0 ? -Vector3.UnitX : Vector3.UnitX) < 0) ? -1 : 1;
+                    hold.LooseFingers = downness < -0.2f || (MathF.Abs(downness) <= 0.2f && Vector3.Dot(OffBody(wrapWay), side == 0 ? -Vector3.UnitX : Vector3.UnitX) < 0) ? -1 : 1;
                 }
                 wrapWay *= hold.LooseFingers;
                 var looseUnit = 1 / MathF.Max(rootScale.Y, 0.01f);
@@ -3386,10 +3386,11 @@ public sealed partial class Plugin {
                 // the example poses' elbows (ArmPoses.cs): a hand on someone else (hugging them, round their back, their
                 // breasts from behind...) or reaching across yourself to your other side - the elbow out round the body
                 // as posed there, by how near an example the reach is; your own same-side grips keep theirs (above)
-                var crossing = hold.Actor == actor && (side == 0 ? wristTarget.X < -0.02f : wristTarget.X > 0.02f);
+                var acrossAt = InBodyFrame(wristTarget).X;
+                var crossing = hold.Actor == actor && (side == 0 ? acrossAt < -0.02f : acrossAt > 0.02f);
                 var byExamples = !grip && !looseGrip && !fingering && def.Kind != ZoneKind.Hand && (hold.Actor != actor || crossing);
                 if(round == 0 && byExamples) {
-                    var examplePole = ArmExamplePole(wristTarget - shoulder, side, hold.Actor == actor, out var sure);
+                    var examplePole = Vector3.Transform(ArmExamplePole(OffBody(wristTarget - shoulder), side, hold.Actor == actor, out var sure), handsBodyTurn);
                     if(sure > 0 && examplePole != Vector3.Zero)
                         pole = SafeNormal(Vector3.Lerp(pole, SafeNormal(examplePole - dir * Vector3.Dot(examplePole, dir), pole), sure), pole);
                     if(probePoles != null) probePoles[1] = pole;
@@ -3432,7 +3433,7 @@ public sealed partial class Plugin {
                 // the elbow goes where the forearm can lie along the palm instead (out / up), as little moved as will do
                 // (an ear / the tail / a lock of hair: as before - their natural arm swings it on from there)
                 if(round == 0 && (natural != null || !PlainSwingOn) && !grip && !fingering && def.Kind != ZoneKind.Hand) {
-                    pole = PalmFriendlyPole(shoulder, dir, d, upperLength, foreLength, wristTarget, palmFace, pole);
+                    pole = Vector3.Transform(PalmFriendlyPole(InBodyFrame(shoulder), OffBody(dir), d, upperLength, foreLength, InBodyFrame(wristTarget), OffBody(palmFace), OffBody(pole)), handsBodyTurn);
                     if(probePoles != null) probePoles[4] = pole;
                 }
                 // (the kept swing off: as it was before it - out of both bodies, yours and theirs: an arm round someone, not

@@ -13,6 +13,14 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (HandHold?[] Set, bool Local, bool Cheap)> handsWithPhone = new();   // (on their own body, the phone in the other hand: in the phone's own pass)
     private readonly List<(nint Who, HandHold?[] Set, bool Local, bool Cheap)> handsAfterPhones = new();   // (on someone turned: once all the phones are done)
 
+    // (the body turned by a phone, as its hands are posed after it: how far round the chest is, and the middle it's turned
+    // about. An arm's own side, "in toward the chest" and the example poses go by the chest - by the way the character
+    // stands, a chest a quarter turn round had its shoulder past the middle, and the elbow was sent through the chest)
+    private Quaternion handsBodyTurn = Quaternion.Identity;
+    private Vector3 handsBodyMid;
+    private Vector3 OffBody(Vector3 way) => Vector3.Transform(way, Quaternion.Conjugate(handsBodyTurn));   // (a way, off the chest)
+    private Vector3 InBodyFrame(Vector3 at) => OffBody(at - handsBodyMid);                                  // (a place, from its middle)
+
     private bool PhoneTurned(nint actor) => phoneTurnedAt.TryGetValue(actor, out var at) && at >= renderFrame - 2;
 
     /// <summary>...and how they're drawn is measured each frame (a crowd's aren't - what was last measured of them could be old).</summary>
@@ -51,7 +59,12 @@ public sealed partial class Plugin {
             }
         ForgetSkinNow(actor);
         handsCheapNow = waiting.Cheap;
-        try { ApplyHandSet(actor, waiting.Set, waiting.Local, new List<nint>(), false, true); } finally { handsCheapNow = false; }
+        if(phoneTwist.TryGetValue(actor, out var twist) && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chestAt, out _)) {
+            handsBodyTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist);
+            handsBodyMid = chestAt with { Y = 0 };
+        }
+        try { ApplyHandSet(actor, waiting.Set, waiting.Local, new List<nint>(), false, true); }
+        finally { handsCheapNow = false; handsBodyTurn = Quaternion.Identity; handsBodyMid = default; }
         if(upper >= 0) foreach(var index in Subtree(body, pose, ArmTop(body, pose, other, upper))) touched.Add(index);
     }
 
