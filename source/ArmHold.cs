@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 // The rebuilt arm (LinkIk's docs/arm.md): a hand of yours resting on skin, your own or someone else's, held by an arm a
 // person could make and that stays out of both bodies - or none, and the arm is left as animated. Behind
 // Settings.ArmRebuild, for a plain hold only; everything else goes the old way (Hands.cs).
-//  - only your own hands go this way, a pair's and everyone else's never: what it costs doesn't grow with a crowd;
+//  - only your own hands are worked out, a pair's arms are told by them (ArmTold.cs): what it costs doesn't grow with a crowd;
 //  - a body as LinkIk wants it is made in the background, once per surface and skeleton: yours, and those you hold or
 //    rest the mouse on (UpdateArmBody). A hand on your own skin minds you alone, one on somebody else the two of you;
 //  - it gets there, and back, round your body (LinkIk's ArmWay), not blended joint by joint through it;
@@ -39,7 +39,8 @@ public sealed partial class Plugin {
     /// <summary>A body for the arms: its mesh and bones, and this frame's pose of them. Its key never changes; the pose
     /// is the bone update's alone.</summary>
     private sealed class ArmBody {
-        public required SurfaceMesh Mesh;
+        public Placed[]? Put;                              // (the arm as it's put on the bones, WriteArmBones)
+        public SurfaceMesh? Mesh;                          // (none: someone whose arms are told - ArmTold.cs)
         public required nint Skeleton;
         public required int Main;                          // (the main skeleton's bones come first...)
         public required (int Part, int Index)[] Others;    // (...then the ones of the face, hair and tail the skin follows)
@@ -108,6 +109,13 @@ public sealed partial class Plugin {
         public void Go(TrunkLean to, bool look) {
             if(!look && To == to) return;
             (From, To, Share, Look) = (Now, to, 0, look);
+        }
+
+        /// <summary>On toward where it's going.</summary>
+        public TrunkLean Step(float dt) {
+            if(Share >= 1) return Now;
+            Share = MathF.Min(1, Share + Math.Clamp(dt, 0f, 0.1f) * ArmTrunkSpeed / MathF.Max((To - From).Size, 10));
+            return Now = Share >= 1 ? To : From + (To - From) * SmoothStep(Share);
         }
 
         public void GiveUp() {
@@ -194,14 +202,9 @@ public sealed partial class Plugin {
         }
         armBodiesAsked[who] = key;
 
-        var names = new List<string>(main);
-        var parents = new List<int>(main);
+        BonesOf(pose, main, out var names, out var parents);
         var index = new Dictionary<string, int>(StringComparer.Ordinal);
-        for(var i = 0; i < main; i++) {
-            names.Add(pose->Skeleton->Bones[i].Name.String ?? string.Empty);
-            parents.Add(i < pose->Skeleton->ParentIndices.Length ? pose->Skeleton->ParentIndices[i] : -1);
-            index.TryAdd(names[i], i);
-        }
+        for(var i = 0; i < main; i++) index.TryAdd(names[i], i);
         var others = new List<(int Part, int Index)>();
         for(var part = 1; part < skeleton->PartialSkeletonCount; part++) {
             var other = skeleton->PartialSkeletons[part].GetHavokPose(0);
@@ -228,6 +231,14 @@ public sealed partial class Plugin {
             } catch(Exception ex) { Log.Warning(ex, $"[arm] couldn't prepare {(who == me ? "your" : "their")} body"); }
         });
         return true;
+    }
+
+    private static unsafe void BonesOf(hkaPose* pose, int main, out List<string> names, out List<int> parents) {
+        (names, parents) = (new(main), new(main));
+        for(var i = 0; i < main; i++) {
+            names.Add(pose->Skeleton->Bones[i].Name.String ?? string.Empty);
+            parents.Add(i < pose->Skeleton->ParentIndices.Length ? pose->Skeleton->ParentIndices[i] : -1);
+        }
     }
 
     private static ArmBody MakeArmBody(SurfaceMesh mesh, nint skeleton, int main, (int Part, int Index)[] others, List<string> names, List<int> parents, Matrix4x4[] rest, int[] slots) {
@@ -279,6 +290,7 @@ public sealed partial class Plugin {
             !(hold.World || hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
             (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !kissWeight.ContainsKey(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
         hold.NewArm = plain && (hold.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaGuard(hold.Actor)));
+        if(hold.NewArm != true) hold.Told = null;
         return hold.NewArm == true;
         bool Fresh(nint who, ArmBody made) => skins.TryGetValue(who, out var cloud) && cloud.Surface == made.Mesh;
     }
@@ -311,9 +323,10 @@ public sealed partial class Plugin {
                 // (they're being redrawn, and your hand's back already: it waits for them)
                 if(hold.NewArm == true && hold.Actor != actor && hold.Weight <= 0 && !hold.Releasing && ObjectAlive(hold.Actor)) {
                     (hold.Away, hold.AwayWhy) = (true, "no arm for it (they're not drawn)");
+                    hold.Told = ToldArm.None;
                     return true;
                 }
-                hold.NewArm = false;
+                (hold.NewArm, hold.Told) = (false, null);
                 return false;
             }
             armHands[side] = mine = new(ready, side);
@@ -337,7 +350,7 @@ public sealed partial class Plugin {
         // (redrawn, say: their body stays where it was last, for the way back)
         var stale = scene != ready;
         if(scene.Theirs is { } theirs && !ReadThem(scene, theirs, actor)) {
-            if(scene.Input[1].Model == null) { armHands[side] = null; hold.NewArm = false; return false; }
+            if(scene.Input[1].Model == null) { armHands[side] = null; (hold.NewArm, hold.Told) = (false, null); return false; }
             stale = true;
         }
         if(stale) mine.Gone = true;   // (dressed anew: let go, and taken again on the body as it is now)
@@ -385,6 +398,7 @@ public sealed partial class Plugin {
         // (none: the weight goes down, or stays down - Away, as for a spot out of reach)
         hold.Away = !hold.Releasing && (mine.Gone || mine.Pose == null);
         if(hold.Away) hold.AwayWhy = $"no arm for it ({mine.State})";
+        if(!hold.Releasing && (hold.Away || frame.IsValid)) hold.Told = hold.Away ? ToldArm.None : TellArm(hold, actor, rig, mine.Pose!.Value.Tell(frame), mine.Slide.Spot, hold.Told);
         if(mine.Pose == null) hold.Weight = 0;   // (one it took over from the hold before: this arm comes in from nothing)
         if(mine.Pose is not { } arm || hold.Weight <= 0 || !frame.IsValid) { mine.Weight = hold.Weight; return true; }
 
@@ -415,24 +429,30 @@ public sealed partial class Plugin {
         }
         if(shown.Reaches) mine.Shown = shown;
         mine.Weight = hold.Weight;
+        WriteArmBones(made, pose, tree, touched);
+        mine.Elbow = PlacedOf(made.Model[BoneIndex(body, pose, $"j_ude_b_{SideName[side]}")]);
+        mine.Wrist = PlacedOf(made.Model[BoneIndex(body, pose, $"j_te_{SideName[side]}")]);
+        return true;
+    }
+
+    /// <summary>An arm worked out on a body, as drawn, onto the bones.</summary>
+    private static unsafe void WriteArmBones(ArmBody made, hkaPose* pose, int[] tree, HashSet<int> touched) {
         var parents = pose->Skeleton->ParentIndices;
         Read(pose, parents[tree[0]], out var topAt, out var topTurn);
         var top = new Placed(topAt, Quaternion.Normalize(topTurn));
-        var set = new Dictionary<int, Placed>(tree.Length);
+        var put = made.Put ??= new Placed[made.Own.Length];
         foreach(var index in tree) {
+            put[index] = top;
             // (so that with Customize+'s turn on it, it's drawn as worked out against its parent as drawn)
             var against = PlacedOf(made.Model[index]).Against(PlacedOf(made.Model[parents[index]]));
-            var now = new Placed(made.Own[index].At, against.Turn * Quaternion.Conjugate(made.Change[index])).On(set.TryGetValue(parents[index], out var up) ? up : top);
+            var now = new Placed(made.Own[index].At, against.Turn * Quaternion.Conjugate(made.Change[index])).On(index == tree[0] ? top : put[parents[index]]);
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null || !float.IsFinite(now.At.X + now.At.Y + now.At.Z + now.Turn.W)) continue;
-            set[index] = now;
+            put[index] = now;
             touched.Add(index);
             bone->Translation.X = now.At.X; bone->Translation.Y = now.At.Y; bone->Translation.Z = now.At.Z;
             bone->Rotation.X = now.Turn.X; bone->Rotation.Y = now.Turn.Y; bone->Rotation.Z = now.Turn.Z; bone->Rotation.W = now.Turn.W;
         }
-        mine.Elbow = PlacedOf(made.Model[BoneIndex(body, pose, $"j_ude_b_{SideName[side]}")]);
-        mine.Wrist = PlacedOf(made.Model[BoneIndex(body, pose, $"j_te_{SideName[side]}")]);
-        return true;
     }
 
     /// <summary>
@@ -500,8 +520,7 @@ public sealed partial class Plugin {
             }
         }
         if(trunk.Share >= 1) return trunk.Now;
-        trunk.Share = MathF.Min(1, trunk.Share + Math.Clamp(dt, 0f, 0.1f) * ArmTrunkSpeed / MathF.Max((trunk.To - trunk.From).Size, 10));
-        trunk.Now = trunk.Share >= 1 ? trunk.To : trunk.From + (trunk.To - trunk.From) * SmoothStep(trunk.Share);
+        trunk.Step(dt);
         if(trunk.Share >= 1 && trunk.Look) {
             trunk.Look = false;
             foreach(var hand in armHands) if(hand is { State: ArmState.Refused }) { hand.Slide.Release(); hand.State = ArmState.None; }
@@ -533,10 +552,10 @@ public sealed partial class Plugin {
     /// Someone's bones (yours, mostly) as they'll be drawn from the pose as it is now. The trunk: with last frame's change from how we left it
     /// to how it was drawn. The arms aren't where they were last frame, and that change goes by where they are - so bone by
     /// bone: Customize+'s turn on each against its parent, its place there and its size as last drawn.
-    /// Someone else crouched or knelt by a kiss: that's done after the hands in the frame, so as drawn last frame - as the
+    /// Someone else (not one whose arm is <paramref name="posing"/> posed now) crouched or knelt by a kiss: that's done after the hands in the frame, so as drawn last frame - as the
     /// spot on them is (SkinBoneNow). Their arms too while they hold something: posed after yours.
     /// </summary>
-    private unsafe void ReadArmBody(ArmBody made, nint actor, Body body, hkaPose* pose) {
+    private unsafe void ReadArmBody(ArmBody made, nint actor, Body body, hkaPose* pose, bool posing = false) {
         var model = made.Model;
         var record = BodyFor(actor);
         var same = record.PreSkeleton == made.Skeleton;
@@ -544,7 +563,7 @@ public sealed partial class Plugin {
         var turns = same && record.LocalDelta?.Length == made.Main ? record.LocalDelta : null;
         var drawn = same && record.Post?.Length == made.Main ? record.Post : null;
         static Matrix4x4 Of(in hkQsTransformf t) => ToMatrix(ToVector(t.Translation), TurnOf(t), ToVector(t.Scale));
-        var other = actor != Objects.LocalPlayer?.Address;
+        var other = !posing && actor != Objects.LocalPlayer?.Address;
         var last = other && same && record.KissPosedFrame >= renderFrame - 2 && record.Drawn?.Length == made.Main &&
             !(skins.TryGetValue(actor, out var cloud) && cloud.ClimaxPosedFrame == renderFrame) ? record.Drawn : null;
         var holding = other && drawn != null && (RemoteFor(actor)?.Hands is { } theirHands && (theirHands[0] != null || theirHands[1] != null) ||

@@ -147,6 +147,8 @@ public sealed partial class Plugin {
         public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
         public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
         public bool? NewArm;                // resting on skin: its arm the rebuilt way (ArmHold.cs) - settled on its first frame
+        public ToldArm? Told;               // ...that arm, as the pairs are told of it - or as a pair told of theirs (ArmTold.cs)
+        public float ToldWaited;            // ...(a pair's: seconds waited till it can be shown)
         public Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
         public bool HasWantedHand;
         public int PresetApproach = -1;
@@ -924,6 +926,7 @@ public sealed partial class Plugin {
         if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Penis && !isToy) RequestMeasure(hold.Actor);
         if(config.SnapToSkin && !isToy) {
             RequestSkin(hold.Actor);
+            if(hold.Told != null) return;   // (a pair's told arm: the skin's points are all it needs)
             RequestSurface(hold.Actor);
             if(SelfActor() is { } me) { RequestSkin(me.Address); RequestSurface(me.Address); }   // your own hands' skin too
         }
@@ -1913,7 +1916,7 @@ public sealed partial class Plugin {
             for(var side = 0; side < 2; side++) {
                 var hold = hands[side];
                 if(hold == null || hold.Leash || hold.Slap || hold.Actor == 0 || hold.Actor == actor || hold.SurfaceWorld == Vector3.Zero) continue;
-                if(hold.NewArm == true || local && NewArmLive(hold, side)) continue;   // (the rebuilt arm says itself how you lean for it: ArmTrunkNow)
+                if(hold.NewArm == true || (local ? NewArmLive(hold, side) : GoesTold(hold, actor))) continue;   // (the rebuilt arm says itself how you lean for it: ArmTrunkNow)
                 if(hold.Zone >= 0 && hold.Zone < ZoneDef.All.Length && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) continue;   // (hand in hand: no)
                 var spot = Vector3.Transform(HoldSpotNow(hold) - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
                 var way = new Vector2(spot.X - chestAt.X, spot.Z - chestAt.Z);
@@ -1932,7 +1935,7 @@ public sealed partial class Plugin {
         if(handsTwist.Count > 64) handsTwist.Clear();
         handsTwist[actor] = eased;
         var now = eased * most;
-        var lean = local && Objects.LocalPlayer?.Address == actor ? ArmTrunkNow(hands, actor, on, dt) : default;
+        var lean = local && Objects.LocalPlayer?.Address == actor ? ArmTrunkNow(hands, actor, on, dt) : ToldLeanNow(hands, actor, on, dt);
         if(MathF.Abs(now) < 0.002f && lean == default) { if(most <= 0.001f) { handsTwist.Remove(actor); twistWritten.Remove(actor); } return false; }
         // the spine as it is now: the game's (or the legs', this frame) - or, frozen since our turn last frame, as it was before it
         var root = BoneIndex(body, pose, TwistJoints[0]);
@@ -2656,7 +2659,7 @@ public sealed partial class Plugin {
         // before the legs moved the body, a hand reaching from a crouch - or let go in one - jumped half a metre: to where
         // the arm would be standing up)
         // (leant for the rebuilt arm as a hand DPS starts: back up from it, not dropped at once)
-        var leant = local && !afterKiss && armTrunk.Now != default && Objects.LocalPlayer?.Address == actor;
+        var leant = !afterKiss && (local ? armTrunk.Now != default && Objects.LocalPlayer?.Address == actor : ToldLeant(actor));
         var twisted = (legs || leant) && HandsTwist(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, legs);
         // (fingering out of the arm's reach - no legs for a hand DPS: bent forward at the lower back to it)
         var bent = FingerReachBend(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, touched);
@@ -2729,6 +2732,14 @@ public sealed partial class Plugin {
                 if(lw < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), blendFrom, touched, lw);
                 if(hold.Releasing && hold.Weight <= 0) hands[side] = null;
                 continue;
+            }
+            // (a pair's hand whose arm they told: put on as it is, none of the rest)
+            if(ToldArmFor(hold, actor, local, afterKiss)) {
+                using(Time("hands: told arm"))
+                    if(PoseToldArm(hold, side, actor, body, pose, rootAt, rootTurn, rootScale, blendFrom, touched, dt)) {
+                        if(hold.Releasing && hold.Weight <= 0 && !(ToldLeant(actor) && toldPeople[actor].Trunk.Returning)) hands[side] = null;   // (their body back up first)
+                        continue;
+                    }
             }
             // Customize+ & co change your arm / hand after us. Their turns are cancelled bone by bone at the end; their
             // sizes and shifts stay (your profile's bigger hand / longer arm) - so the hand is aimed through what they do
