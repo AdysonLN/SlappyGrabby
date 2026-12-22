@@ -16,8 +16,9 @@ namespace GrabbySlappy;
 // The rebuilt arm (LinkIk's docs/arm.md): a hand of yours resting on skin, your own or someone else's, held by an arm a
 // person could make and that stays out of both bodies - or none, and the arm is left as animated. Behind
 // Settings.ArmRebuild, for a plain hold only; everything else goes the old way (Hands.cs).
+//  - only your own hands go this way, a pair's and everyone else's never: what it costs doesn't grow with a crowd;
 //  - a body as LinkIk wants it is made in the background, once per surface and skeleton: yours, and those you hold or
-//    have the mouse on (UpdateArmBody). A hand on your own skin minds you alone, one on somebody else the two of you;
+//    rest the mouse on (UpdateArmBody). A hand on your own skin minds you alone, one on somebody else the two of you;
 //  - it gets there, and back, round your body (LinkIk's ArmWay), not blended joint by joint through it;
 //  - dragged, it stays on you: along the edge of where an arm can go, or stopped there (LinkIk's ArmSlide). To a place
 //    it can't slide to, and to a new click while it's on its way back, it goes over straight from where it is;
@@ -120,7 +121,11 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (SurfaceMesh? Mesh, nint Skeleton, int Bones)> armBodiesAsked = new();
     private readonly Dictionary<nint, (ArmBody Mine, ArmBody Theirs)> armScenesAsked = new();
     private Task? armMaking;   // (one thing at a time)
-    private const long ArmBodyIdle = 120_000, ArmBodyNear = 1000;   // ms: dropped when not asked for so long; the mouse was on them so lately
+    // A body is about 12 MB, and a second's work on half the cores to make.
+    private const long ArmBodyIdle = 60_000, ArmPointIdle = 1000, ArmPointFor = 250;   // ms: dropped when not asked for so long; the mouse was on them so lately, and for so long
+    private const int ArmBodiesKept = 3;   // others' at once: those your hands are on, and the one the mouse is on
+    private (nint Who, long Since) armPointed;
+    private int armHandsFrame;             // the last frame an arm was worked out in
     private readonly ArmHand?[] armHands = new ArmHand?[2];
     private const float ArmReachTime = 0.4f;   // seconds to take hold this way: round the body it's further than straight over
     private readonly ArmTrunk armTrunk = new();
@@ -128,9 +133,10 @@ public sealed partial class Plugin {
     private int handsLegsFrame = -10;          // (the last frame your legs took you to a grab: KissLegs.cs, HandsLegs)
     private const int ArmWayQueries = 200, ArmWayFrames = 30;   // the way looked for: questions a frame, and frames at most
 
-    /// <summary>UI thread: keeps your body prepared while the switch is on, and those you hold or have the mouse on - so
-    /// they're there when you click.</summary>
+    /// <summary>UI thread: keeps your body prepared while the switch is on, and those you hold or rest the mouse on - so
+    /// they're there when you click. Not everyone the mouse passes: in a crowd that was a body after the other.</summary>
     private void UpdateArmBody() {
+        if(armHandsFrame < renderFrame - 60) DropArmHands();
         if(armMaking is { IsCompleted: false }) return;
         if(!config.ArmRebuild) {
             if(armBodiesAsked.Count == 0) return;
@@ -141,13 +147,26 @@ public sealed partial class Plugin {
         RequestSkin(me);
         RequestSurface(me);
         if(PrepareArm(me, me)) return;
-        foreach(var hold in hands) if(hold is { Releasing: false } && hold.Actor != me && PrepareArm(me, hold.Actor)) return;
+        foreach(var hold in hands) if(hold is { Releasing: false } && hold.NewArm != false && hold.Actor != me && PrepareArm(me, hold.Actor)) return;
         var now = Environment.TickCount64;
-        foreach(var (who, cloud) in skins) if(who != me && cloud.Surface != null && now - cloud.SurfaceUsedAt < ArmBodyNear && PrepareArm(me, who)) return;
+        var pointed = lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalMilliseconds < ArmPointIdle ? pick.Actor : 0;
+        if(pointed != armPointed.Who) armPointed = (pointed, now);
+        if(pointed != 0 && pointed != me && now - armPointed.Since >= ArmPointFor && PrepareArm(me, pointed)) return;
+        nint oldest = 0;
+        var others = 0;
         foreach(var (who, body) in armBodies) {
-            if(now - body.UsedAt < ArmBodyIdle) continue;
-            armBodies.TryRemove(who, out _); armScenes.TryRemove(who, out _); armBodiesAsked.Remove(who); armScenesAsked.Remove(who);
+            if(who == me) continue;
+            others++;
+            if(oldest == 0 || body.UsedAt < armBodies[oldest].UsedAt) oldest = who;
         }
+        if(oldest == 0 || others <= ArmBodiesKept && now - armBodies[oldest].UsedAt < ArmBodyIdle) return;
+        armBodies.TryRemove(oldest, out _); armScenes.TryRemove(oldest, out _); armBodiesAsked.Remove(oldest); armScenesAsked.Remove(oldest);
+    }
+
+    /// <summary>The hands' last arms let go: they'd keep the bodies they were on.</summary>
+    private void DropArmHands() {
+        armHands[0] = armHands[1] = null;
+        armTrunk.For = null;
     }
 
     /// <summary>Starts making what's missing for a hand of yours on this character: their body, then the two of you
@@ -303,7 +322,7 @@ public sealed partial class Plugin {
             mine.Slide.Release();
             (mine.Scene, mine.Gone) = (ready, mine.Pose != null);
         }
-        mine.Frame = renderFrame;
+        mine.Frame = armHandsFrame = renderFrame;
         var scene = mine.Scene;
         var made = scene.Mine;
         var rig = made.Rigs[side];
