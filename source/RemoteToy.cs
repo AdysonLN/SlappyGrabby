@@ -474,11 +474,20 @@ public sealed partial class Plugin {
                 var g = gear[i];
                 if(!g.On) continue;
                 text.Append(first ? "[" : ",[").Append(i).Append(',').Append(g.Own ? 1 : 0).Append(',').Append(Math.Clamp(g.Slot, 0, 9)).Append(',').Append(Math.Clamp(g.Spot, 0, 1)).Append(',')
-                    .Append(F(Math.Clamp(g.Size, 0.3f, 3f))).Append(',').Append(F(g.Color.X)).Append(',').Append(F(g.Color.Y)).Append(',').Append(F(g.Color.Z)).Append(',').Append(F(Math.Clamp(g.Depth, 0f, 1f)))
-                    .Append(',').Append(F(g.Offset.X)).Append(',').Append(F(g.Offset.Y)).Append(',').Append(F(g.Offset.Z)).Append(',').Append(F(g.Spin)).Append(']');
+                    .Append(F(Math.Clamp(g.Size, 0.3f, 3f))).Append(',').Append(F(g.Color.X)).Append(',').Append(F(g.Color.Y)).Append(',').Append(F(g.Color.Z)).Append(',').Append(F(Math.Clamp(g.Depth, 0f, 1f))).Append(']');
                 first = false;
             }
             text.Append(']');
+            // (moved or turned from where it sits: apart from the rest - older versions take only the nine above, and showed
+            // none of your toys with more in there)
+            first = true;
+            for(var i = 0; i < RemoteToyCount; i++) {
+                var g = gear[i];
+                if(!g.On || (g.Offset == Vector3.Zero && g.Spin == 0f)) continue;
+                text.Append(first ? ",\"rtp\":[[" : ",[").Append(i).Append(',').Append(F(g.Offset.X)).Append(',').Append(F(g.Offset.Y)).Append(',').Append(F(g.Offset.Z)).Append(',').Append(F(g.Spin)).Append(']');
+                first = false;
+            }
+            if(!first) text.Append(']');
         }
         // (how hard your body trembles with a toy - sent always: the wand's and a pair's toys shake you on their screens as on yours)
         text.Append(",\"rts\":").Append(F(config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) : 0f));
@@ -524,6 +533,13 @@ public sealed partial class Plugin {
                     Color = Vector3.Clamp(new Vector3(r, g, b), Vector3.Zero, Vector3.One), Depth = Math.Clamp(depth, 0f, 1f),
                     Offset = Vector3.Clamp(new Vector3(N(one, 9) ?? 0f, N(one, 10) ?? 0f, N(one, 11) ?? 0f), new Vector3(-0.05f), new Vector3(0.12f)), Spin = Math.Clamp(N(one, 12) ?? 0f, -180f, 180f) };
             }
+            if(d.TryGetProperty("rtp", out var moved) && moved.ValueKind == JsonValueKind.Array)
+                foreach(var one in moved.EnumerateArray()) {
+                    if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != 5 || N(one, 0) is not { } kind || kind is < 0 or > RemoteToyCount - 1 || side.Gear[(int)kind] is not { On: true } worn ||
+                       N(one, 1) is not { } x || N(one, 2) is not { } y || N(one, 3) is not { } z || N(one, 4) is not { } spin) continue;
+                    worn.Offset = Vector3.Clamp(new Vector3(x, y, z), new Vector3(-0.05f), new Vector3(0.12f));
+                    worn.Spin = Math.Clamp(spin, -180f, 180f);
+                }
         }
         if(d.TryGetProperty("rtr", out var rt) && rt.ValueKind == JsonValueKind.Array && rt.GetArrayLength() == 8 && rt[0].ValueKind == JsonValueKind.String &&
            rt[0].GetString() is { Length: > 0 and <= 96 } to && N(rt, 1) is { } pattern && N(rt, 2) is { } speed) {
