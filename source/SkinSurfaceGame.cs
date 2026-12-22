@@ -956,7 +956,8 @@ public sealed partial class Plugin {
            !SurfaceVertexNow(body, pose, cloud, mesh, corners[tri * 3 + 2], out var c, out var nc)) return false;
         at = a * bary.X + b * bary.Y + c * bary.Z;
         var n = na * bary.X + nb * bary.Y + nc * bary.Z;
-        if(n.LengthSquared() < 1e-8f) n = Vector3.Cross(b - a, c - a);
+        var face = Vector3.Cross(b - a, c - a);
+        if(n.LengthSquared() < 1e-8f || Vector3.Dot(n, face) < 0) n = face;   // (a thin strap's corners can lean over to its other side)
         facing = SafeNormal(n * sign, Vector3.UnitZ);
         return float.IsFinite(at.X + at.Y + at.Z);
     }

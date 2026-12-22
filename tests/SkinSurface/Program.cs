@@ -31,6 +31,7 @@ internal static class Program {
 
     private static int Main() {
         Orientation();
+        TwoSided();
         Hits();
         Nearest();
         Floods();
@@ -326,6 +327,45 @@ internal static class Program {
         var worstFive = WorstNormal(five, _ => true, p => OutOf(p, torsoA, torsoB));
         Check(five.PieceCount == 1 && five.Sign[0] == 1, $"two halves meeting at a seam: one piece after welding ({five.PieceCount}), wound out");
         Check(worstFive > 0.9f, $"two halves: every normal points out, at the seam too ({worstFive:0.000})");
+    }
+
+    /// <summary>Cloth made of two layers at the same spots, one facing out and one in (many modded tops: a sleeve seen from
+    /// inside too). Welded over both layers its normals were what the two left of each other, any way at all, and a hand
+    /// sliding over the sleeve was turned round from spot to spot.</summary>
+    private static void TwoSided() {
+        var sleeve = new List<(float, float)>();
+        for(var k = 0; k <= 60; k++) sleeve.Add((-0.15f + 0.005f * k, 0.045f + 0.002f * MathF.Sin(k)));
+        foreach(var inFirst in new[] { false, true }) {
+            var maker = new Maker();
+            maker.Revolve(sleeve, Vector3.Zero, 60, 0, 0, inward: inFirst);
+            maker.Revolve(sleeve, Vector3.Zero, 60, 0, 0, inward: !inFirst);
+            foreach(var (what, source) in new[] { ("whole", maker.Source), ("decimated", maker.Source.Decimate(0.006f)) }) {
+                var mesh = SurfaceMesh.Build(source, b => b < BoneRest.Length ? BoneRest[b] : null);
+                var name = $"two-sided sleeve, {(inFirst ? "inside" : "outside")} first, {what}";
+                Check(mesh.PieceCount == 1 && mesh.Backs == mesh.TriCount && !mesh.Sheet[0],
+                    $"{name}: one layer left, not a sheet ({mesh.PieceCount} pieces, {mesh.TriCount} triangles, {mesh.Backs} of its back left out)");
+                var worst = WorstNormal(mesh, _ => true, Radial);
+                Check(worst > 0.8f, $"{name}: every normal points out ({worst:0.000})");
+                // a hand slid along it, 5 mm at a time: the facing it's given
+                var all = AllTris(mesh);
+                Vector3 was = default;
+                var turned = 0f;
+                for(var y = -0.13f; y < 0.13f; y += 0.005f) {
+                    mesh.Closest(new Vector3(0, y, 0.05f), all, mesh.Rest, null, out var tri, out var bary, out _);
+                    var facing = mesh.NormalAt(tri, bary);
+                    if(was != default) turned = MathF.Max(turned, MathF.Acos(Math.Clamp(Vector3.Dot(facing, was), -1, 1)) * 180 / MathF.PI);
+                    was = facing;
+                }
+                Check(turned < 40, $"{name}: slid along 5 mm at a time, the facing turns at most {turned:0.0} degrees");
+            }
+        }
+        // the back only over half of it: that goes, the sleeve stays whole
+        var part = new Maker();
+        part.Revolve(sleeve, Vector3.Zero, 60, 0, 0);
+        part.Revolve(sleeve.Take(31).ToList(), Vector3.Zero, 60, 0, 0, inward: true);
+        var half = part.Build();
+        Check(half.PieceCount == 1 && half.TriCount == 60 * 60 * 2 && half.Backs == 30 * 60 * 2 && WorstNormal(half, _ => true, Radial) > 0.8f,
+            $"a sleeve two-sided over half its length: the back left out, the outside whole ({half.TriCount} triangles, {half.Backs} left out)");
     }
 
     private static void Hits() {

@@ -199,8 +199,8 @@ internal sealed class SurfaceMesh {
     public byte[] Kind = Array.Empty<byte>(), Area = Array.Empty<byte>(), ArmSide = Array.Empty<byte>();
     public bool[] OwnSkin = Array.Empty<bool>();
     public int[] Model = Array.Empty<int>(), Point = Array.Empty<int>();
-    public int[] Weld = Array.Empty<int>();                // the first vertex at its rest position (itself, if none came before it)
-    public int[] FirstTri = Array.Empty<int>();            // a triangle using it (or another vertex at its position), -1 none
+    public int[] Weld = Array.Empty<int>();                // the first vertex at its rest position facing its way (itself, if none came before it) - see WeldSides
+    public int[] FirstTri = Array.Empty<int>();            // a triangle using it (or another vertex welded to it), -1 none
     public int[] Piece = Array.Empty<int>();               // its connected piece, -1 none
     // per triangle: its corners, wound so their normal (b - a) x (c - a) points out - a piece with Sign -1 had its
     // triangles turned over at the build (nothing walks from triangle to triangle: the triangles over each edge, and
@@ -218,6 +218,7 @@ internal sealed class SurfaceMesh {
     public (Vector3 Local, float Radius)[] BoneBalls = Array.Empty<(Vector3, float)>();
     public int[] LooseTris = Array.Empty<int>(), LooseVerts = Array.Empty<int>();
     public int Dropped;                                    // the source's triangles left out (corners out of range, at one spot, no area)
+    public int Backs;                                      // ...and those of two-sided cloth's backs (FindBacks)
 
     // each welded vertex's neighbours over the triangles' edges: Links[LinkStart[v] .. LinkStart[v + 1]]
     private int[] linkStart = Array.Empty<int>(), links = Array.Empty<int>();
@@ -254,18 +255,19 @@ internal sealed class SurfaceMesh {
         m.OwnSkin = Copy(source.OwnSkin, n, false);
         m.Model = Copy(source.Model, n, -1);
         m.Point = Copy(source.Point, n, -1);
-        m.Weld = WeldAll(m.Rest);
+        var spot = WeldAll(m.Rest);
         // the triangles: none with a corner out of range or not finite, none with two corners at one spot, none without area
         var kept = new List<int>(source.Tri.Count);
         for(var t = 0; t + 2 < source.Tri.Count; t += 3) {
             int a = source.Tri[t], b = source.Tri[t + 1], c = source.Tri[t + 2];
             if((uint)a >= (uint)n || (uint)b >= (uint)n || (uint)c >= (uint)n) { m.Dropped++; continue; }
-            if(m.Weld[a] == m.Weld[b] || m.Weld[b] == m.Weld[c] || m.Weld[c] == m.Weld[a]) { m.Dropped++; continue; }
+            if(spot[a] == spot[b] || spot[b] == spot[c] || spot[c] == spot[a]) { m.Dropped++; continue; }
             var cross = Vector3.Cross(m.Rest[b] - m.Rest[a], m.Rest[c] - m.Rest[a]);
             if(!(cross.LengthSquared() > 1e-20f)) { m.Dropped++; continue; }   // (also not finite)
             kept.Add(a); kept.Add(b); kept.Add(c);
         }
         m.Tri = kept.ToArray();
+        m.Weld = WeldSides(m.Rest, m.Tri, spot);
         var count = m.TriCount;
         // the edges, by the welded vertices at their ends: the ones in a row after sorting are one edge
         var keys = new long[count * 3];
@@ -314,6 +316,26 @@ internal sealed class SurfaceMesh {
             var (a, b, c) = m.Corners(t);
             var p = triPiece[t];
             volume[p] += Vector3.Dot(Vector3.Cross(b - a, c - a) * 0.5f, (a + b + c) / 3 - middle[p]) / 3.0;
+        }
+        // two-sided cloth's backs left out, the pieces numbered anew
+        if(FindBacks(m.Tri, spot, triPiece, volume) is { } back) {
+            var number = new int[pieces];
+            var some = 0;
+            for(var p = 0; p < pieces; p++) {
+                if(back[p]) continue;
+                (area[some], volume[some]) = (area[p], volume[p]);
+                number[p] = some++;
+            }
+            pieces = some;
+            some = 0;
+            for(var t = 0; t < count; t++) {
+                if(back[triPiece[t]]) continue;
+                for(var k = 0; k < 3; k++) m.Tri[some * 3 + k] = m.Tri[t * 3 + k];
+                triPiece[some++] = number[triPiece[t]];
+            }
+            m.Backs = count - some;
+            count = some;
+            Array.Resize(ref m.Tri, count * 3);
         }
         m.Sign = new sbyte[pieces];
         m.Sheet = new bool[pieces];
@@ -371,6 +393,68 @@ internal sealed class SurfaceMesh {
         }
         m.MakePatches(boneRest);
         return m;
+    }
+
+    /// <summary>The vertices at one spot (<paramref name="spot"/>: WeldAll) welded only as far as they face alike, by the
+    /// triangles as wound. Two-sided cloth is two layers at the same spots, one facing out and one in: welded over both, a
+    /// vertex's normal was what the two left of each other - any way at all - and a hand sliding along such a sleeve was
+    /// turned round from spot to spot (measured on a shirt: 77 degrees each 5 mm).</summary>
+    private static int[] WeldSides(Vector3[] rest, int[] tri, int[] spot) {
+        const float opposite = -0.5f;   // (past 120 degrees: the other side of the cloth, not a sharp edge's copies)
+        var n = rest.Length;
+        var facing = new Vector3[n];
+        for(var t = 0; t < tri.Length; t += 3) {
+            var cross = Vector3.Cross(rest[tri[t + 1]] - rest[tri[t]], rest[tri[t + 2]] - rest[tri[t]]);
+            for(var k = 0; k < 3; k++) facing[tri[t + k]] += cross;
+        }
+        for(var v = 0; v < n; v++) if(facing[v].LengthSquared() > 1e-30f) facing[v] = Vector3.Normalize(facing[v]);
+        var weld = new int[n];
+        var next = new int[n];   // (the first vertices of the sides at one spot, one after the other)
+        for(var v = 0; v < n; v++) {
+            weld[v] = v;
+            next[v] = -1;
+            if(spot[v] == v) continue;
+            var best = spot[v];
+            for(var w = best; w >= 0; w = next[w]) if(Vector3.Dot(facing[v], facing[w]) > Vector3.Dot(facing[v], facing[best])) best = w;
+            if(Vector3.Dot(facing[v], facing[best]) > opposite) weld[v] = best;
+            else (next[v], next[spot[v]]) = (next[spot[v]], v);
+        }
+        return weld;
+    }
+
+    /// <summary>Which pieces are only the back of two-sided cloth: nearly all their triangles lie on another piece's, wound
+    /// the other way. That other piece alone is the cloth. Of two that are each other's back the one wound in goes (the
+    /// smaller <paramref name="volume"/>). Null: none.</summary>
+    private static bool[]? FindBacks(int[] tri, int[] spot, int[] triPiece, double[] volume) {
+        const float nearly = 0.8f;   // (a layer thinned out by itself doesn't meet the other everywhere: 96% on a sleeve)
+        var at = new Dictionary<(int, int, int), List<int>>(triPiece.Length);
+        var ways = new sbyte[triPiece.Length];
+        var keys = new (int, int, int)[triPiece.Length];
+        var size = new int[volume.Length];
+        for(var t = 0; t < triPiece.Length; t++) {
+            int a = spot[tri[t * 3]], b = spot[tri[t * 3 + 1]], c = spot[tri[t * 3 + 2]];
+            var (s, x, y) = b < a && b < c ? (b, c, a) : c < a && c < b ? (c, a, b) : (a, b, c);
+            ways[t] = (sbyte)(x < y ? 1 : -1);
+            keys[t] = (s, Math.Min(x, y), Math.Max(x, y));
+            if(!at.TryGetValue(keys[t], out var list)) at[keys[t]] = list = new List<int>(2);
+            list.Add(t);
+            size[triPiece[t]]++;
+        }
+        var order = new int[volume.Length];
+        for(var p = 0; p < order.Length; p++) order[p] = p;
+        Array.Sort((double[])volume.Clone(), order);
+        var ofPiece = new List<int>[volume.Length];
+        for(var p = 0; p < ofPiece.Length; p++) ofPiece[p] = new List<int>();
+        for(var t = 0; t < triPiece.Length; t++) if(at[keys[t]].Count > 1) ofPiece[triPiece[t]].Add(t);
+        bool[]? back = null;
+        foreach(var p in order) {
+            var covered = 0;
+            foreach(var t in ofPiece[p])
+                foreach(var other in at[keys[t]])
+                    if(ways[other] != ways[t] && triPiece[other] != p && back?[triPiece[other]] != true) { covered++; break; }
+            if(covered >= nearly * size[p]) (back ??= new bool[volume.Length])[p] = true;
+        }
+        return back;
     }
 
     // (a grid of cells as big as the weld distance: a vertex near one before it is in its cell or one next to it)

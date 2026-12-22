@@ -1411,13 +1411,15 @@ public sealed partial class Plugin {
         return Vector3.Normalize(Vector3.Transform(from, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), angle * Math.Clamp(share, 0f, 1f))));
     }
 
-    private bool SurfaceAround(Vector3 spot, float radius, out Vector3 facing, out Vector3 roundWay, out float roundness) {
+    // (only what faces the side `outward` is on: the skin round a spot goes on round a hem or a collar's edge onto the
+    // cloth's other side, which faces the opposite way - averaged in, the facing went over from step to step)
+    private bool SurfaceAround(Vector3 spot, Vector3 outward, float radius, out Vector3 facing, out Vector3 roundWay, out float roundness) {
         facing = roundWay = default; roundness = 0;
         var sum = Vector3.Zero;
         var count = 0;
         for(var i = 0; i < contactAt.Count; i++) {
             var d = Vector3.Distance(contactAt[i], spot);
-            if(d > radius) continue;
+            if(d > radius || Vector3.Dot(contactNormal[i], outward) <= 0) continue;
             sum += contactNormal[i] * (1 - d / radius * 0.5f);
             count++;
         }
@@ -1428,7 +1430,7 @@ public sealed partial class Plugin {
         float xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
         var n = 0;
         for(var i = 0; i < contactAt.Count; i++) {
-            if(Vector3.Distance(contactAt[i], spot) > wide) continue;
+            if(Vector3.Distance(contactAt[i], spot) > wide || Vector3.Dot(contactNormal[i], outward) <= 0) continue;
             var dn = contactNormal[i] - facing;
             xx += dn.X * dn.X; xy += dn.X * dn.Y; xz += dn.X * dn.Z; yy += dn.Y * dn.Y; yz += dn.Y * dn.Z; zz += dn.Z * dn.Z;
             n++;
@@ -3269,7 +3271,7 @@ public sealed partial class Plugin {
                             var legBone = choice.Now.Preset == null && vertex >= 0 && vertex < skinCloud.Vertices.Count && (vertex != hold.ClickedVertex || hold.ClickedCloud == skinCloud)
                                 ? skinCloud.Vertices[vertex].PartBone : string.Empty;
                             var onLeg = legBone.StartsWith("j_asi_a", StringComparison.Ordinal) || legBone.StartsWith("j_asi_b", StringComparison.Ordinal);
-                            if(SurfaceAround(onSkinAt, 0.05f / MathF.Max(rootScale.Y, 0.01f), out var skinFacing, out var roundWay, out var roundness)) {
+                            if(SurfaceAround(onSkinAt, outward, 0.05f / MathF.Max(rootScale.Y, 0.01f), out var skinFacing, out var roundWay, out var roundness)) {
                                 outward = SafeNormal(Vector3.Lerp(outward, skinFacing, 0.7f), outward);
                                 target = onSkinAt + outward * (palmDepth + wheel);
                                 face = -outward;
