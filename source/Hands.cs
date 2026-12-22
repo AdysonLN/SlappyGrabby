@@ -146,7 +146,9 @@ public sealed partial class Plugin {
         public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
         public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
         public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
-        public bool? NewArm;                // resting on your own skin: its arm the rebuilt way (ArmHold.cs) - settled on its first frame
+        public float? Turned;              // (the rebuilt arm, on someone else: how far you're turned to them for it - before there's an arm, which may need the turn)
+        public float NoArmFor;             // (...and how long there's been none)
+        public bool? NewArm;                // resting on skin: its arm the rebuilt way (ArmHold.cs) - settled on its first frame
         public Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
         public bool HasWantedHand;
         public int PresetApproach = -1;
@@ -1919,7 +1921,7 @@ public sealed partial class Plugin {
                 if(!float.IsFinite(way.X) || !float.IsFinite(way.Y) || way.LengthSquared() < 0.0025f) continue;
                 var yaw = MathF.Atan2(way.X, way.Y);   // (0: straight ahead; + to the left)
                 var past = MathF.Max(MathF.Abs(yaw) - TwistFree, 0f);
-                var w = SmoothStep(hold.Weight);
+                var w = hold.Turned ?? SmoothStep(hold.Weight);
                 want += MathF.Sign(yaw) * MathF.Min(past * 0.75f, TwistMost) * w;
                 weights += w;
                 most = MathF.Max(most, w);
@@ -2645,7 +2647,11 @@ public sealed partial class Plugin {
         if(legs && local && LoggingOn && renderFrame % 60 == 0) Log.Warning(FormattableString.Invariant($"[hands] head on the target: {headLook * 100:0}% (targeting {(selfTargeting ? "yes" : "no")})"));
         var headWas = Quaternion.Identity;
         if(headLook > 0f && !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out headWas)) headLook = 0f;
-        if(legs) HandsLegs(actor, body, pose, hands, rootAt, rootTurn, rootScale);
+        if(legs) {
+            var kissedWas = BodyFor(actor).KissPosedFrame;
+            HandsLegs(actor, body, pose, hands, rootAt, rootTurn, rootScale);
+            if(local && kissedWas != renderFrame && BodyFor(actor).KissPosedFrame == renderFrame) handsLegsFrame = renderFrame;
+        }
         // (what a hand blends in from / out to: the arm as the body now has it - crouched, bowed. From the arm as it was
         // before the legs moved the body, a hand reaching from a crouch - or let go in one - jumped half a metre: to where
         // the arm would be standing up)
@@ -2692,6 +2698,12 @@ public sealed partial class Plugin {
                 hold.SlapT += dt;
                 hold.Weight = SmoothStep(Math.Clamp(hold.SlapT / SlapWindTime, 0, 1));
             } else hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -dt / (hold.Slap ? SlapBackTime : ReleaseTime) : dt / (hold.NewArm == true ? ArmReachTime : ReachTime)), 0, 1);   // (eased: see the blend)
+            if(hold.Turned != null || (hold.NewArm == true && hold.Actor != actor)) {
+                hold.NoArmFor = hold.Weight > 0 ? 0 : armHands[side]?.State == LinkIk.ArmState.Searching ? hold.NoArmFor : hold.NoArmFor + dt;
+                var turnTo = hold.NewArm != true ? SmoothStep(hold.Weight) : hold.Releasing || hold.NoArmFor > ArmTurnWait ? 0f : 1f;
+                var turned = hold.Turned ?? 0f;
+                hold.Turned = turned + Math.Clamp(turnTo - turned, -dt / ArmReachTime, dt / ArmReachTime);
+            }
             // (held by the neck: the one held does nothing with that hand - left as the game has it. Its weight none too: let
             // go, or held another way, it starts from there - not from a hold it was never drawn in)
             if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
@@ -3380,7 +3392,7 @@ public sealed partial class Plugin {
             Vector3 meantFace = palmFace, meantFingers = SafeNormal(fingerWay - palmFace * Vector3.Dot(fingerWay, palmFace), fingerWay);
             var facePosed = palmFace;   // (the posed palm's facing, not eased: what it's seated along - below)
             if(judgePalm != null) (meantFace, meantFingers) = (judgeFace, SafeNormal(judgeFingers - judgeFace * Vector3.Dot(judgeFingers, judgeFace), judgeFingers));
-            // your own skin, the rebuilt way: the whole arm worked out and written there, the way to it and back too (ArmHold.cs)
+            // on skin, the rebuilt way: the whole arm worked out and written there, the way to it and back too (ArmHold.cs)
             // (a slide's taken as asked, and without the glide: the hand goes there over the skin by itself, as far as an arm can)
             if(NewArmFor(hold, actor, pose, local, afterKiss)) {
                 surface = landedAt ?? surface;
@@ -3393,7 +3405,7 @@ public sealed partial class Plugin {
                         if(PalmNormal(body, pose, side, out _, out _, out var newPalm)) hold.IntendedPalm = ToWorld(newPalm);
                         hold.TargetWorld = ToWorld(NewArmSpot(side, surface, rootScale));
                         hold.TargetFrame = renderFrame;
-                        if(hold.Releasing && hold.Weight <= 0) hands[side] = null;
+                        if(hold.Releasing && hold.Weight <= 0 && !(hold.Turned > 0)) hands[side] = null;   // (your body turned back first)
                         continue;
                     }
             }
