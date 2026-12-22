@@ -895,7 +895,14 @@ public sealed partial class Plugin {
                         var gap = points[n] - points[tied];
                         var far = gap.Length();
                         if(far <= most) continue;
-                        points[n] = points[tied] + SafeNormal(gap / far + new Vector3(0, -0.6f, 0), -Vector3.UnitY) * most;
+                        // (sagging as far as it's pulled past its length: sagging the whole way at once put it a few
+                        // centimetres off where it lay the moment it was first pulled - a body moving to and fro across that
+                        // length (a DPS) made it jump back and forth. Pulled far, it hangs straight down off what it's tied to,
+                        // not out into the air toward where it lay)
+                        var sag = (far - most) / most * 0.6f;
+                        points[n] = points[tied] + SafeNormal(gap / far + new Vector3(0, -sag, 0), -Vector3.UnitY) * most;
+                        // (never under where it lay: the floor - what it's tied to lower than that: eased past it)
+                        if(s.P[n].State == 3) points[n].Y = MathF.Max(points[n].Y, s.P[n].At.Y - 2f * MathF.Max(0f, s.P[n].At.Y - points[tied].Y));
                         normals[n] = Vector3.UnitY;
                     }
             }
