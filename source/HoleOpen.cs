@@ -174,6 +174,7 @@ public sealed partial class Plugin {
 
     private unsafe void HolePose(nint actor, int which, float amount, float thick) {
         if(amount < 0.002f) return;
+        if(measured.TryGetValue(actor, out var m)) m.OpenedAt = Environment.TickCount64;   // (its measured spot stays as it was closed)
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         var body = HandBody(actor);
