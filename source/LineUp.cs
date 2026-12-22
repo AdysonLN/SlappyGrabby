@@ -360,6 +360,9 @@ public sealed partial class Plugin {
         if(seen.Frame < job.ReadyFrame) return;
         if(!seen.Ok) { Fail(job.Bottom ? $"{NameOf(job.Partner)}'s body has no shaft bones - or yours has no {DpsNames[job.Which]} bone." : $"your body has no shaft bones - or {NameOf(job.Partner)}'s has no {DpsNames[job.Which]} bone."); return; }
         if(!job.Zeroed) { job.Zeroed = true; job.ReadyFrame = seen.Frame + LineUpSettleFrames; return; }
+        // (a measured opening: the hole's side moved as far as that moves the bend's way in - MeasuredBody.cs HoleAt)
+        if(job.Bottom) seen.From += LineUpHoleShift(me.Address, job.Which);
+        else seen.To += LineUpHoleShift(job.Partner, job.Which);
 
         var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, seen.TheirYaw);
         var target = job.Which == DpsTits ? (job.Bottom ? seen.To + Vector3.Transform(TitsData.LineUpOffset, turn) : seen.To - Vector3.Transform(TitsData.LineUpOffset, turn))
@@ -435,6 +438,19 @@ public sealed partial class Plugin {
             if(LoggingOn) Log.Debug($"[lineup] done: offset {j.Auto} rotate {j.AutoRotation:0.00} in {j.Passes} passes");
             DpsBegin(j.Partner, j.Ident, j.Which, j.Bottom);
         }
+    }
+
+    /// <summary>How far (world) the bend's way into a pussy / butthole is from where it'd be on a body not measured: its spot
+    /// left as it comes put on the measured opening (HoleAt). None for the other spots, a spot moved, or not measured.</summary>
+    private unsafe Vector3 LineUpHoleShift(nint actor, int which) {
+        if(!config.MeasuredSpots || which is not (0 or 1)) return Vector3.Zero;
+        var hole = DpsHoleFor(actor, which);
+        var moved = HoleAt(actor, which, hole) - hole.At;
+        if(moved.LengthSquared() < 1e-8f) return Vector3.Zero;
+        var pose = Pose(actor, out _);
+        if(pose == null || !Read(pose, BoneIndex(HandBody(actor), pose, DpsBone(which)), out _, out var boneTurn) || !Root(actor, out _, out var rootTurn, out var rootScale)) return Vector3.Zero;
+        var shift = Vector3.Transform(Vector3.Transform(moved, boneTurn) * rootScale, rootTurn);
+        return float.IsFinite(shift.X + shift.Y + shift.Z) && shift.Length() < 0.1f ? shift : Vector3.Zero;
     }
 
     private static float AngleDelta(float a, float b) {

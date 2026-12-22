@@ -83,6 +83,7 @@ public sealed partial class Plugin {
         public readonly int[] Needs;                            // (the bones all the spots asked for here go with, the hip too)
         public readonly int[][] Balls = new int[4][], Fronts = new int[2][], Holes = new int[2][];   // (breasts, then butt: left, right)
         public readonly int[] Hip = new int[2];                 // (each opening's bone)
+        public readonly int[] Shaft;                            // (its shaft's rings and tip)
         public readonly OpeningPlace?[] Rest = new OpeningPlace?[2];
         public readonly (string? Bone, Vector3 Tip)[] Ears = new (string?, Vector3)[2];   // (one-bone or not: its first bone, the tip in that one's space)
         public readonly TailFit?[] Fits = new TailFit?[3];      // (made from Parts' tail and ears - TailFit.cs)
@@ -97,9 +98,11 @@ public sealed partial class Plugin {
                 Holes[i] = holes[i] is { } h ? Of([h.Spot, .. h.Left, .. h.Right]) : [];
                 Hip[i] = body.BoneNamed(DpsBone(i));
             }
-            Needs = Balls.Concat(Fronts).Concat(Holes).SelectMany(b => b).Concat(Hip).Where(b => b >= 0).Distinct().Order().ToArray();
+            Shaft = body.Parts.Shaft is { } shaft ? Of([.. shaft.Rings.Select(r => r.Middle), shaft.Tip]) : [];
+            Needs = Balls.Concat(Fronts).Concat(Holes).SelectMany(b => b).Concat(Shaft).Concat(Hip).Where(b => b >= 0).Distinct().Order().ToArray();
             foreach(var part in new[] { Balls, Fronts, Holes })
                 for(var i = 0; i < part.Length; i++) part[i] = Array.ConvertAll(part[i], b => Array.IndexOf(Needs, b));
+            Shaft = Array.ConvertAll(Shaft, b => Array.IndexOf(Needs, b));
             for(var i = 0; i < 2; i++) {
                 if(holes[i] is { } h && Hip[i] >= 0 && Matrix4x4.Decompose(body.Bones[Hip[i]].Reference, out _, out var turn, out var bone)) {
                     var undo = Quaternion.Inverse(turn);
@@ -435,6 +438,65 @@ public sealed partial class Plugin {
 
     /// <summary>Its shaft as measured. Null: not measured, or none found (one that isn't skin, a strap-on's say, isn't).</summary>
     private BodyTube? MeasuredShaft(nint actor, bool ask) => MeasuredFor(actor, ask)?.Parts!.Shaft;
+
+    private const float MeasuredShaftHand = 0.03f;   // (m: half a hand's width - the taper's taken over that much either side)
+    private const int MeasuredRingsMost = 64;
+
+    /// <summary>How thick its shaft's skin is at the place on it nearest this point (world), from its rings as posed now:
+    /// between the two rings either side, past the ends as the end one. Radius: half across (world, m). Slope: how much
+    /// thicker it gets toward the tip, m a metre, over a hand's width round there (a ridge a few mm long isn't carried across
+    /// the whole hand). Least / Most: the thinnest and thickest it is anywhere (world, m). False: not measured, or no rings.</summary>
+    private bool MeasuredShaftAt(nint actor, Vector3 world, out float radius, out float slope, out float least, out float most) {
+        radius = slope = least = most = 0f;
+        if(MeasuredFor(actor) is not { Parts.Shaft: { Rings.Length: >= 2 and <= MeasuredRingsMost } shaft } m || MeasuredBones(actor, m, m.Outfit!.Shaft) is not { } bones ||
+           !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        var count = shaft.Rings.Length;
+        Span<Vector3> middle = stackalloc Vector3[count];
+        Span<float> round = stackalloc float[count], run = stackalloc float[count];
+        (least, most) = (float.MaxValue, 0f);
+        for(var i = 0; i < count; i++) {
+            (middle[i], round[i]) = shaft.Rings[i].At(bones);
+            run[i] = i == 0 ? 0f : run[i - 1] + Vector3.Distance(middle[i - 1], middle[i]);
+            (least, most) = (MathF.Min(least, round[i]), MathF.Max(most, round[i]));
+        }
+        // (how far along the middles the point is: at its nearest place on them)
+        var p = Vector3.Transform(world - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
+        var (best, along) = (float.MaxValue, 0f);
+        for(var i = 1; i < count; i++) {
+            var piece = middle[i] - middle[i - 1];
+            var length = run[i] - run[i - 1];
+            if(length < 1e-5f) continue;
+            var on = Math.Clamp(Vector3.Dot(p - middle[i - 1], piece) / (length * length), 0f, 1f);
+            var off = Vector3.DistanceSquared(p, middle[i - 1] + piece * on);
+            if(off < best) (best, along) = (off, run[i - 1] + length * on);
+        }
+        if(best == float.MaxValue || run[count - 1] < 1e-4f) return false;
+        float At(float s, ReadOnlySpan<float> rounds, ReadOnlySpan<float> runs) {
+            if(s <= runs[0]) return rounds[0];
+            for(var i = 1; i < runs.Length; i++)
+                if(s <= runs[i]) return runs[i] - runs[i - 1] < 1e-5f ? rounds[i] : rounds[i - 1] + (rounds[i] - rounds[i - 1]) * (s - runs[i - 1]) / (runs[i] - runs[i - 1]);
+            return rounds[^1];
+        }
+        var hand = MeasuredShaftHand / MathF.Max(rootScale.Y, 0.01f);
+        radius = At(along, round, run) * rootScale.Y;
+        slope = Math.Clamp((At(along + hand, round, run) - At(along - hand, round, run)) / (2 * hand), -1f, 1f);
+        (least, most) = (least * rootScale.Y, most * rootScale.Y);
+        return radius is > 0.002f and < 0.1f && float.IsFinite(slope + least + most);
+    }
+
+    /// <summary>A pussy's (0) or butthole's (1) opening as measured, where a spot's At is put to sit on it (in its hip
+    /// bone's space, as HoleAt has it). False: not measured, or the setting off.</summary>
+    private bool MeasuredOpeningAt(nint actor, int which, out Vector3 at) {
+        at = default;
+        if(!config.MeasuredSpots || which is not (0 or 1) || MeasuredAsk(actor)?.Openings[which] is not { } place) return false;
+        at = place.Now - place.Start;
+        return float.IsFinite(at.X + at.Y + at.Z);
+    }
+
+    /// <summary>How far an opening's sides stand off its way in now (m, half across, its body's size): NaN when not measured.</summary>
+    private float MeasuredOpeningHalf(nint actor, int which) =>
+        MeasuredOpening(actor, which, out var m) is { } opening && MeasuredBones(actor, m!, m!.Outfit!.Holes[which]) is { } bones && HoleLine(actor, which, out var from, out var into, out var big) &&
+        opening.HalfWidth(bones, from, into) is > 0f and var wide ? wide * big : float.NaN;
 
     /// <summary>The tip of an ear that's all on one bone, as measured, with that bone there (model space). Not asked for by
     /// this: it's looked for on everyone near.</summary>

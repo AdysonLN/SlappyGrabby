@@ -113,7 +113,8 @@ public sealed partial class Plugin {
     private readonly List<(HandHold Hold, nint Was)> gposeRetargeted = new();   // (an actor's hand on you: on your actor there - and back)
 
     private void GposeSaveHands() {
-        for(var s = 0; s < 2; s++) { preGposeHands[s] = hands[s]; hands[s] = null; gposeHandTaken[s] = false; }
+        // (a hand resting on someone in a DPS: not taken in - rested again after, as the DPS goes on: DpsRestHands.cs)
+        for(var s = 0; s < 2; s++) { preGposeHands[s] = hands[s] is { DpsRest: true } ? null : hands[s]; hands[s] = null; gposeHandTaken[s] = false; }
         preGposeKiss = kissMine; preGposeKissTilt = kissTilt; preGposeKissLocked = kissLocked; gposeKissTaken = false;
         gposeOthersTaken.Clear();
         gposeRetargeted.Clear();

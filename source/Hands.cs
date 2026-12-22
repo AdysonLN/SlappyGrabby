@@ -147,6 +147,7 @@ public sealed partial class Plugin {
         public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
         public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
         public bool? NewArm;                // resting on skin: its arm the rebuilt way (ArmHold.cs) - settled on its first frame
+        public bool DpsRest;                // resting on the one you're in a DPS with (DpsRestHands.cs): the rebuilt arm or none
         public ToldArm? Told;               // ...that arm, as the pairs are told of it - or as a pair told of theirs (ArmTold.cs)
         public float ToldWaited;            // ...(a pair's: seconds waited till it can be shown)
         public Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
@@ -227,12 +228,18 @@ public sealed partial class Plugin {
     private bool tubeOn;
     private Vector3 tubeAt, tubeDir;
     private float tubeRadius, fingerThickness;
+    private float tubeSlope;   // (a measured shaft: how much thicker it gets toward its tip from tubeAt, m a metre - MeasuredShaftAt -
+    private float tubeBelow, tubeAbove;   // and how much thinner / thicker than tubeRadius it is anywhere: the taper goes no further)
 
     /// <summary>How far a point is from the tube's middle line.</summary>
     private float TubeDistance(Vector3 point) {
         var off = point - tubeAt;
         return (off - tubeDir * Vector3.Dot(off, tubeDir)).Length();
     }
+
+    /// <summary>How thick the tube is level with a point: tubeRadius at tubeAt, tapering as measured either way along it.</summary>
+    private float TubeRadiusAt(Vector3 point) => tubeSlope == 0 ? tubeRadius
+        : MathF.Max(0.002f, Math.Clamp(tubeRadius + tubeSlope * Vector3.Dot(point - tubeAt, tubeDir), tubeRadius - tubeBelow, tubeRadius + tubeAbove));
 
     /// <summary>Wraps a finger joint round the tube: curls it until what hangs off it touches the surface, and opens it
     /// if it would go in. <paramref name="ends"/>: the points further along that finger (next joint, fingertip).</summary>
@@ -241,7 +248,7 @@ public sealed partial class Plugin {
         // a finger only bends one way: round the hand's own hinge line (across the knuckles), never sideways
         var axis = Vector3.Normalize(hinge);
         // how far outside the surface (the real skin, else the tube) a point is, past a finger's thickness
-        float Gap(Vector3 p) => contactOn ? SkinGap(p) - fingerThickness : TubeDistance(p) - tubeRadius - fingerThickness;
+        float Gap(Vector3 p) => contactOn ? SkinGap(p) - fingerThickness : TubeDistance(p) - TubeRadiusAt(p) - fingerThickness;
         // the knuckle itself is in (hand pressed too far in): nothing sensible to do - keep the grip
         if(Gap(at) < -fingerThickness) return;
         bool Clear(float degrees) {
@@ -614,6 +621,8 @@ public sealed partial class Plugin {
                 if(!locked && SelfActor() is { } me && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && hold.Actor != me.Address) continue;
                 // (dragging someone by the tail: the same - /slappy tail, a click with that hand, or let go of everything)
                 if(!locked && hold.TailDrag) continue;
+                // (resting on them in a DPS: not the mouse's - DpsRestHands.cs)
+                if(!locked && hold.DpsRest) continue;
                 hold.Releasing = true;
             }
     }
@@ -1599,7 +1608,7 @@ public sealed partial class Plugin {
             var drawn = fingerDelta;
             float Gap(Vector3 q) {
                 q = Vector3.Transform(q, drawn);   // where that point of the finger is drawn
-                return contactOn ? SkinGap(q) - thickness : TubeDistance(q) - tubeRadius - thickness;
+                return contactOn ? SkinGap(q) - thickness : TubeDistance(q) - TubeRadiusAt(q) - thickness;
             }
             // how far the digit is off the skin (its nearest point; negative: in it) at a curl
             float Closest(float t) {
@@ -2723,6 +2732,7 @@ public sealed partial class Plugin {
             }
             wrapHold = null;   // (see below: no other hand's wrapping carried over)
             tubeOn = contactOn = false;
+            tubeSlope = 0f;
             if(hold.Leash) {
                 // a leash: the arm as animated, the hand closed round the handle (the leash follows the hand)
                 GripFingersPose(body, pose, side, touched, 0.1f);
@@ -2797,7 +2807,15 @@ public sealed partial class Plugin {
                 // measured from the character's model when that's done (times how snug), else the thickness setting
                 var measured = MeasuredRadius(hold.Actor);
                 tubeRadius = (measured > 0 ? measured * config.PenisFit : config.PenisRadius) * hold.ShaftScale / MathF.Max(rootScale.Y, 0.01f);
-                if(PropShaftOf(hold.Actor) is { } toyTube) tubeRadius = toyTube.Radius / MathF.Max(rootScale.Y, 0.01f);   // (the test toy: its own thickness)
+                // (its whole body measured: as thick as its skin is right where the hand holds it, from its rings as posed -
+                // a tapered or flared one too, and the fingers further along it as thick as it is there)
+                if(MeasuredShaftAt(hold.Actor, hold.GripPointWorld, out var ringRadius, out var ringSlope, out var ringLeast, out var ringMost)) {
+                    var fitIn = config.PenisFit / MathF.Max(rootScale.Y, 0.01f);
+                    tubeRadius = ringRadius * fitIn;
+                    tubeSlope = ringSlope * config.PenisFit;
+                    (tubeBelow, tubeAbove) = (MathF.Max(0f, ringRadius - ringLeast) * fitIn, MathF.Max(0f, ringMost - ringRadius) * fitIn);
+                }
+                if(PropShaftOf(hold.Actor) is { } toyTube) { tubeRadius = toyTube.Radius / MathF.Max(rootScale.Y, 0.01f); tubeSlope = 0f; }   // (the test toy: its own thickness)
                 if(hold.Stroking && hold.StrokeThick != 0) tubeRadius = MathF.Max(0.004f, tubeRadius + hold.StrokeThick / MathF.Max(rootScale.Y, 0.01f));
                 fingerThickness = 0.008f * scaleBy * handGrow;
                 // the palm sits on the same side of the shaft as in the animation (that side, off the surface by a palm's
@@ -2865,11 +2883,16 @@ public sealed partial class Plugin {
                 var herCount = Math.Min(Math.Min(herPose->Skeleton->Bones.Length, herPose->ModelPose.Length), Math.Min(herPose->LocalPose.Length, herPose->Skeleton->ReferencePose.Length));
                 var herUnit = KissUnit(HandBody(hold.Actor), herPose, herCount);
                 var raceScale = herUnit > 0 && FingerShapeUnit > 0 ? herUnit / FingerShapeUnit : 1f;
+                // (her body measured: the shapes - posed round the pussy's spot as it comes - moved to where her opening
+                // really is, and the fingers beside each other as far apart as it's wide - MeasuredBody.cs)
+                var openingShift = MeasuredOpeningAt(hold.Actor, 0, out var openingAt) ? openingAt - dpsDefaults[0].At * raceScale : Vector3.Zero;
+                var openingHalf = openingShift != Vector3.Zero ? MeasuredOpeningHalf(hold.Actor, 0) : float.NaN;
+                var spread = float.IsFinite(openingHalf) ? Math.Clamp(openingHalf / (FingerShapeHalf * raceScale), 0.7f, 1.5f) : 1f;
                 // her kosi frame, in your model space (cm, hers): the shapes are a left hand's, the right one mirrored (z)
                 var mirrorZ = side == 0 ? 1f : -1f;
                 Vector3 KosiTurned(Vector3 v) => Vector3.Transform(Vector3.Transform(Vector3.Transform(v, kosiTurn), herTurn), toMine);
                 Vector3 KosiAt(Vector3 cm) {
-                    var hers = kosiAt + Vector3.Transform(new Vector3(cm.X, cm.Y, cm.Z * mirrorZ) * (raceScale / 100f), kosiTurn);
+                    var hers = kosiAt + Vector3.Transform(new Vector3(cm.X, cm.Y, cm.Z * mirrorZ) * (raceScale / 100f) + openingShift, kosiTurn);
                     return Vector3.Transform(herAt + Vector3.Transform(hers * herScale, herTurn) - rootAt, toMine) / rootScale;
                 }
                 // (the butthole: the same hand, turned round her (half a turn about her spine) and moved from her pussy to it -
@@ -2920,7 +2943,7 @@ public sealed partial class Plugin {
                 fingerMiddleAt = knuckleAt + (middleAt - knuckleAt) * fingerScale;
                 fingerLastAt = knuckleAt + (lastAt - knuckleAt) * fingerScale;
                 fingerTipAt = knuckleAt + (tipAt - knuckleAt) * fingerScale;
-                fingerIndexBeside = Vector3.Transform(Vector3.Transform(KosiTurned(new Vector3(FingerIndexBeside.X, FingerIndexBeside.Y, FingerIndexBeside.Z * mirrorZ)) * (raceScale / 100f * herScale.Y * unitF), analTurn), analTilt);
+                fingerIndexBeside = Vector3.Transform(Vector3.Transform(KosiTurned(new Vector3(FingerIndexBeside.X, FingerIndexBeside.Y, FingerIndexBeside.Z * mirrorZ)) * (raceScale * spread / 100f * herScale.Y * unitF), analTurn), analTilt);
                 fingerTipWanted = fingerTipAt;
                 // (the hand's line and the palm's way, the palm squared to it)
                 fingerWay = KosiWay(Vector3.Lerp(rub.Forward, inside.Forward, shapeT));
@@ -3415,6 +3438,15 @@ public sealed partial class Plugin {
                         if(hold.Releasing && hold.Weight <= 0 && !(hold.NewArm == true && armTrunk.Returning)) hands[side] = null;   // (your body back up first)
                         continue;
                     }
+            }
+            // (a hand resting on someone during a DPS: the rebuilt arm or none - never the old one, which can go through them.
+            // The arm left as animated - DpsRestHands.cs)
+            if(hold.DpsRest) {
+                foreach(var index in Subtree(body, pose, ArmRoot(body, pose, side)))
+                    if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
+                if(local) Log.Warning($"[dps rest] the {SideName[side]} hand left off: the rebuilt arm didn't take it");
+                hands[side] = null;
+                continue;
             }
             if(!hold.Slap && !hold.Pat && def.Kind != ZoneKind.Hand && !fingering) {
                 if(hold.SmoothFace == Vector3.Zero || hold.SmoothFingers == Vector3.Zero) { hold.SmoothFace = palmFace; hold.SmoothFingers = fingerWay; }
@@ -4053,7 +4085,7 @@ public sealed partial class Plugin {
                     HandPoints = HandSkin(body, pose, actor, side, null, handPoints) > 0 ? DebugPoints(handPoints, 150, ToWorld) : null,
                     DrawnHand = CaptureHand(handPoints, handDelta, ToWorld),
                     TubeNote = tubeOn ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                        $"tube {tubeRadius * rootScale.Y * 200:0.0} cm thick = {(MeasuredRadius(hold.Actor) > 0 ? $"measured {MeasuredRadius(hold.Actor) * 200:0.0} x fit {config.PenisFit:0.00}" : $"setting {config.PenisRadius * 200:0.0}")} x scale {hold.ShaftScale:0.00}") +
+                        $"tube {tubeRadius * rootScale.Y * 200:0.0} cm thick = {(MeasuredRadius(hold.Actor) > 0 ? $"measured {MeasuredRadius(hold.Actor) * 200:0.0} x fit {config.PenisFit:0.00}" : $"setting {config.PenisRadius * 200:0.0}")} x scale {hold.ShaftScale:0.00}{(tubeSlope != 0 ? $" - by its rings here, tapering {tubeSlope:0.00}" : string.Empty)}") +
                         (MeasuredRadius(hold.Actor) > 0 ? string.Empty : $"\n{(measuring.ContainsKey(hold.Actor) ? "measuring..." : measureNote)}") : string.Empty,
                 };
             }

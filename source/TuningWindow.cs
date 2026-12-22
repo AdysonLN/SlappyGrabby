@@ -264,6 +264,12 @@ public sealed partial class Plugin {
             changed |= UiToggle("Measured spots (being built)", ref config.MeasuredSpots);
             if(ImGui.IsItemHovered()) PluginTip.Text("The breasts' and butt's circles, where Grab Tits takes hold, the nipple clamps, the pussy's and butthole's\nspots where they weren't moved, how thick a shaft and a held tail are and where a hand holds an ear go by the body as measured\nfrom its models. Off, or while a body is still being measured: as before.");
             if(plugin.MeasuredNote is { Length: > 0 } measuredNote) ImGui.TextDisabled(measuredNote);
+            if(config.ArmRebuild && config.MeasuredSpots) {
+                var rest = Math.Clamp(config.DpsRestHands, 0, Plugin.DpsRestNames.Length - 1);
+                ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.45f);
+                if(ImGui.Combo("Hands rest on them in a DPS (being built)", ref rest, Plugin.DpsRestNames, Plugin.DpsRestNames.Length)) { config.DpsRestHands = rest; changed = true; }
+                if(ImGui.IsItemHovered()) PluginTip.Text("In a DPS (not one into a hand), your free hands rest on the other one: on their hips, thighs, butt or breasts\nas measured, each on the side nearer it - through the rebuilt arm, or not at all. One you take off stays off till the DPS is over.");
+            }
             changed |= UiToggle("Snap hands to the skin", ref config.SnapToSkin);
             if(ImGui.IsItemHovered()) PluginTip.Text("The palm lands on the real skin (read from your models) and lies flat on it;\n" +
                 "the fingers curl until they touch it. The wheel then moves the palm closer / further.");

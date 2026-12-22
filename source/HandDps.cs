@@ -120,6 +120,9 @@ public sealed partial class Plugin {
     // (the body the shapes were posed on - the user's own: her KissUnit (n_hara's rest height over
     // CarryData.CarriedHipsHigh), measured in game 2026-12-12; 0 would take every race's as hers)
     private const float FingerShapeUnit = 1.0514f;
+    // (...and how wide her pussy is, half across (m): the middle of what LinkIk measures (4 to 10 mm) - not measured on her
+    // own body yet. A measured one wider or narrower spreads the index off the middle finger as much more or less)
+    private const float FingerShapeHalf = 0.007f;
     // (the index alongside the middle finger: aimed at its spots moved this far - toward her right, for the left hand: kosi z)
     private static readonly Vector3 FingerIndexBeside = new(0f, 0f, -1.2f);
 

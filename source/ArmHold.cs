@@ -157,6 +157,16 @@ public sealed partial class Plugin {
         RequestSurface(me);
         if(PrepareArm(me, me)) return;
         foreach(var hold in hands) if(hold is { Releasing: false } && hold.NewArm != false && hold.Actor != me && PrepareArm(me, hold.Actor)) return;
+        // (who your hands rest on in a DPS - DpsRestHands.cs: ready before it starts, from the line-up on)
+        if(DpsRestWanted) {
+            var resting = DpsRestPartner(me);
+            if(resting == 0 && lineUp?.Partner is { } lining && ObjectAlive(lining)) resting = lining;
+            if(resting != 0 && resting != me) {
+                RequestSkin(resting);
+                RequestSurface(resting);
+                if(PrepareArm(me, resting)) return;
+            }
+        }
         var now = Environment.TickCount64;
         var pointed = lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalMilliseconds < ArmPointIdle ? pick.Actor : 0;
         if(pointed != armPointed.Who) armPointed = (pointed, now);
