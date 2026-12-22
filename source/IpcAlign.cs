@@ -11,12 +11,16 @@ namespace GrabbySlappy;
 // spot on the other it belongs at. Measured where our own line-ups measure: first thing in the bone update, before
 // anything of ours is on the bones - bent into the spot already, the shaft would always look lined up. A crouch is
 // counted in: that's where the body's drawn.
+// A mouth that bobs or licks gets itself down to its spot (the knees, the lean - Oral.cs): how high is left to that, only
+// where they stand is lined up. Its lips aren't measured as drawn: they're on the other wherever the one moved stands, and
+// go with every move - it'd never come out lined up.
 public sealed partial class Plugin {
     private enum AlignPart { Shaft, Pussy, Anus, Mouth, Breasts, LeftHand, RightHand }
 
     /// <summary>One asked for: which part of each (Which: the shaft's bone as the line-up picks it, by the spot), the spots
-    /// they have, and how far off the other's the doer's belongs - in the giver's facing axes, as the line-up has it.</summary>
-    private sealed record AlignJob(AlignPart From, AlignPart To, int Which, DpsHole? FromHole, DpsHole? ToHole, Vector3 Off, int Asked);
+    /// they have, and how far off the other's the doer's belongs - in the giver's facing axes, as the line-up has it. Level:
+    /// the mouth gets down to it by itself - the two points given level.</summary>
+    private sealed record AlignJob(AlignPart From, AlignPart To, int Which, DpsHole? FromHole, DpsHole? ToHole, Vector3 Off, int Asked, bool Level);
 
     private const int AlignAskedFrames = 300;   // (not asked about for this many frames: not measured any more)
     private readonly ConcurrentDictionary<(nint Doer, nint Other, int Action), AlignJob> ipcAlignJobs = new();
@@ -38,13 +42,13 @@ public sealed partial class Plugin {
     /// <summary>Which parts that action brings together (null: none - a carry, a leash: they're put where they go by themselves).</summary>
     private unsafe AlignJob? AlignJobFor(nint doer, nint other, int action) {
         var act = OptionsWindow.PoseActions[action];
-        AlignJob Job(AlignPart from, AlignPart to, int which = 0, Vector3 off = default) => new(from, to, which, Hole(doer, from), Hole(other, to), off, renderFrame);
+        AlignJob Job(AlignPart from, AlignPart to, int which = 0, Vector3 off = default, bool level = false) => new(from, to, which, Hole(doer, from), Hole(other, to), off, renderFrame, level);
         DpsHole? Hole(nint who, AlignPart part) => part switch { AlignPart.Pussy => DpsHoleFor(who, 0), AlignPart.Anus => DpsHoleFor(who, 1), _ => null };
         static AlignPart Hand(int side) => side == 0 ? AlignPart.LeftHand : AlignPart.RightHand;
         switch(act.Type) {
             case 0 when act.Hole == 2:
-                // (no penis: their pussy to the mouth)
-                return OralLickOf(doer) ? Job(AlignPart.Pussy, AlignPart.Mouth) : Job(AlignPart.Shaft, AlignPart.Mouth, 2, LineUpMouthOffset);
+                // (no penis: their pussy to the mouth. The bob or the lick turned off: the mouth stays as it is - the height too, then)
+                return OralLickOf(doer) ? Job(AlignPart.Pussy, AlignPart.Mouth, level: OralSetOf(other).Lick) : Job(AlignPart.Shaft, AlignPart.Mouth, 2, LineUpMouthOffset, OralSetOf(other).Bob);
             case 0 when act.Hole == DpsTits: return Job(AlignPart.Shaft, AlignPart.Breasts, DpsTits, TitsData.LineUpOffset);
             case 0: return Job(AlignPart.Shaft, act.Hole == 0 ? AlignPart.Pussy : AlignPart.Anus, act.Hole);
             case 1:
@@ -55,7 +59,7 @@ public sealed partial class Plugin {
                 var from = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)doer;
                 var side = SideToward(from->Position, from->Rotation, ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)other)->Position);
                 return Job(Hand(side), Hand(1 - side));
-            case 6: return Job(AlignPart.Mouth, AlignPart.Anus);
+            case 6: return Job(AlignPart.Mouth, AlignPart.Anus, level: OralSetOf(doer).Lick);
             default: return null;
         }
     }
@@ -69,6 +73,7 @@ public sealed partial class Plugin {
             if(!AlignPartAt(key.Doer, job.From, job.Which, job.FromHole, out var from) || !AlignPartAt(key.Other, job.To, job.Which, job.ToHole, out var to) || !Root(key.Doer, out _, out var doerTurn, out _)) continue;
             var forward = Vector3.Transform(Vector3.UnitZ, doerTurn);
             to -= Vector3.Transform(job.Off, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(forward.X, forward.Z)));
+            if(job.Level) to.Y = from.Y;
             if(float.IsFinite(from.X + from.Y + from.Z + to.X + to.Y + to.Z)) ipcAlignSeen[key] = (renderFrame, from, to);
         }
     }
