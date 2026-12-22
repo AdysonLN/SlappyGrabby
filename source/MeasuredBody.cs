@@ -38,7 +38,8 @@ public sealed partial class Plugin {
         public Task<(BodyShape, BodyParts)>? Measuring;
         public BodyShape? Shape;
         public BodyParts? Parts;                    // (there whenever Shape is)
-        public Vector3?[] Openings = new Vector3?[2];   // (its pussy's and butthole's places: MeasuredOpenings - kept while it's measured again)
+        public (Vector3 Skin, Vector3 Start)?[] Openings = new (Vector3, Vector3)?[2];   // (its pussy's and butthole's places: MeasuredOpenings - kept while it's measured again)
+        public Vector3 HipSize = Vector3.One;       // (its hip bone against how it rests, as last drawn: Customize+ makes it bigger, and its skin with it)
         public uint Entity;                         // (whose it is)
         public readonly TailFit?[] Fits = new TailFit?[3];   // (made from Parts' tail and ears - TailFit.cs)
         public Matrix4x4[] Bones = Array.Empty<Matrix4x4>();   // (the bone update's: MeasuredBones)
@@ -61,7 +62,7 @@ public sealed partial class Plugin {
             if(measured.Count >= MeasuredMost && !MeasuredMakeRoom(actor)) return null;
             var obj = &((GameCharacter*)actor)->GameObject;
             m = measured.GetOrAdd(actor, new Measured(new LiveBody(measuredCapture ??= new CharacterCapture(Interface, Data, RawLog)), (nint)obj->DrawObject, obj->ObjectIndex) { Entity = obj->EntityId });
-            if(before != null && before.Entity == m.Entity) m.Openings = before.Openings;   // (drawn anew: till it's measured)
+            if(before != null && before.Entity == m.Entity) (m.Openings, m.HipSize) = (before.Openings, before.HipSize);   // (drawn anew: till it's measured)
         }
         m.AskedAt = Environment.TickCount64;
         return m.Good && m.Shape != null ? m : null;
@@ -135,6 +136,7 @@ public sealed partial class Plugin {
             }
             m.Waited = 0;
             m.Good = m.Live.Update(actor) && m.Live.Body != null;
+            if(m.Good) MeasuredHipSize(m);
             if(m.Good && m.Live.Body != m.Body) {
                 m.Shape = null;
                 var body = m.Body = m.Live.Body!;
@@ -251,24 +253,34 @@ public sealed partial class Plugin {
         Vector3.Distance(hole.StartBy, dpsDefaults[which].StartBy) < 0.001f && MathF.Abs(hole.InOut - dpsDefaults[which].InOut) < 0.001f;
 
     /// <summary>A spot's place in its bone's own space: as set - but one left as it comes, on a measured body, where its
-    /// opening is. (One that's been picked or moved, a preset, a pair's or an actor's own stays where it's put.)</summary>
-    internal Vector3 HoleAt(nint actor, int which, DpsHole hole) {
+    /// opening is. (One that's been picked or moved, a preset, a pair's or an actor's own stays where it's put.) <paramref name="atRest"/>: on the skin as it rests, not as drawn.</summary>
+    internal Vector3 HoleAt(nint actor, int which, DpsHole hole, bool atRest = false) {
         if(!config.MeasuredSpots || !HoleLeftAlone(hole, which) || !MeasuredAllowed(actor)) return hole.At;
         MeasuredFor(actor);
         // (a body being measured again - other clothes on: where it was till then)
-        return measured.TryGetValue(actor, out var m) && MeasuredSame(actor, m) && m.Openings[which] is { } at ? at : hole.At;
+        return measured.TryGetValue(actor, out var m) && MeasuredSame(actor, m) && m.Openings[which] is { } at
+            ? at.Skin * (atRest ? Vector3.One : m.HipSize) - at.Start : hole.At;
     }
 
-    /// <summary>Where a body's openings are, as a spot's At: in the hip bone's own space, less the StartBy it comes with (it's
-    /// At and StartBy together that sit on the opening). It goes with that bone alone, as the spots do: the opening's own
+    private static void MeasuredHipSize(Measured m) {
+        var body = m.Live.Body!;
+        if(body.BoneNamed(DpsBone(0)) is not (>= 0 and var hip) || hip >= m.Live.Pose.Bones.Length) return;
+        static Vector3 Size(Matrix4x4 b) => new(new Vector3(b.M11, b.M12, b.M13).Length(), new Vector3(b.M21, b.M22, b.M23).Length(), new Vector3(b.M31, b.M32, b.M33).Length());
+        var size = Size(m.Live.Pose.Bones[hip]) / Size(body.Bones[hip].Reference);
+        if(size.X is > 0.1f and < 10f && size.Y is > 0.1f and < 10f && size.Z is > 0.1f and < 10f) m.HipSize = size;
+    }
+
+    /// <summary>Where a body's openings are: in the hip bone's own space (it grows with that), and there the StartBy a spot comes
+    /// with, which is off its At (it's At and StartBy together that sit on the opening). It goes with that bone alone, as the spots do: the opening's own
     /// bones are moved by what goes in (HolePose), and where that goes would follow them.</summary>
-    private Vector3?[] MeasuredOpenings(CharacterBody body, BodyParts parts) {
-        var found = new Vector3?[2];
+    private (Vector3 Skin, Vector3 Start)?[] MeasuredOpenings(CharacterBody body, BodyParts parts) {
+        var found = new (Vector3, Vector3)?[2];
         for(var which = 0; which < 2; which++) {
             if((which == 0 ? parts.Front : parts.Rear) is not { } opening || body.BoneNamed(DpsBone(which)) is not (>= 0 and var hip) ||
                !Matrix4x4.Decompose(body.Bones[hip].Reference, out _, out var turn, out var bone)) continue;
-            var at = Vector3.Transform(opening.Spot.Rest - dpsDefaults[which].StartBy - bone, Quaternion.Inverse(turn));
-            if(float.IsFinite(at.X + at.Y + at.Z)) found[which] = at;
+            var undo = Quaternion.Inverse(turn);
+            var at = Vector3.Transform(opening.Spot.Rest - bone, undo);
+            if(float.IsFinite(at.X + at.Y + at.Z)) found[which] = (at, Vector3.Transform(dpsDefaults[which].StartBy, undo));
         }
         return found;
     }
