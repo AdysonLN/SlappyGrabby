@@ -16,6 +16,8 @@ namespace GrabbySlappy;
 // yourself only; everything else goes the old way (Hands.cs).
 //  - your body as LinkIk wants it is made in the background, once per surface and skeleton (UpdateArmBody);
 //  - it gets there, and back, round your body (LinkIk's ArmWay), not blended joint by joint through it;
+//  - dragged, it stays on you: along the edge of where an arm can go, or stopped there (LinkIk's ArmSlide). To a place
+//    it can't slide to, and to a new click while it's on its way back, it goes over straight from where it is;
 //  - it's worked out on the body as drawn: Customize+'s changes put on first, and taken off again for what's written.
 public sealed partial class Plugin {
     /// <summary>A bone's turn and place, without its size.</summary>
@@ -48,13 +50,19 @@ public sealed partial class Plugin {
     /// <summary>One hand of yours on this path.</summary>
     private sealed class ArmHand(ArmBody body, int side) {
         public readonly ArmBody Body = body;
-        public readonly ArmSolver Solver = new(body.Rigs[side]);
+        public readonly ArmSlide Slide = new(body.Rigs[side]);
         public readonly ArmPath Way = new(body.Rigs[side]);
+        public HandHold? Hold;      // whose arm it is
+        public readonly ArmPath Over = new(body.Rigs[side]);   // from one arm to another, not by the animation
+        public SolvedArm? From;     // the arm it goes over from, while it does
+        public float Share;         // how far over it is
+        public SolvedArm Shown;     // the arm as last drawn
         public int Looked;          // frames the way there or back has been looked for
         public float Weight;        // how far along it the arm was last shown
         public ArmState State;
         public SolvedArm? Pose;       // the arm to show: the held one, or the last one on its way back
-        public bool Gone;           // on its way back for a new search
+        public bool Gone;           // no arm holds it any more: on its way back, while another is looked for
+        public bool Back;           // it was being let go
         public int Frame;
         public Placed Elbow, Wrist; // (as worked out, to be drawn just so: for the game checks)
     }
@@ -171,7 +179,7 @@ public sealed partial class Plugin {
     /// <summary>
     /// A hand of yours on your own skin: its arm worked out and written - or, with none that can hold it there, left as
     /// animated (the hold's then Away, looked for again as the spot or the body moves). The spot, the way the skin faces
-    /// there and the way the fingers point: your model space, as drawn. Without a way it faces (not known this frame) the
+    /// there and the way the fingers point: your model space, as drawn. The hand needn't be on that spot: see NewArmSpot. Without a way it faces (not known this frame) the
     /// arm stays as it is. False: your skeleton was made anew, the old way takes over.
     /// </summary>
     private unsafe bool PoseNewArm(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, Vector3 spot, Vector3 outward, Vector3 fingers, Vector3 rootScale,
@@ -191,32 +199,64 @@ public sealed partial class Plugin {
         var metres = Matrix4x4.CreateScale(rootScale);
         var frame = rig.Read(made.Model, metres);
 
-        if(made != armBody) mine.Gone = true;   // (dressed anew: let go, and taken again on the body as it is now)
+        var stale = made != armBody;
+        if(stale) mine.Gone = true;   // (dressed anew: let go, and taken again on the body as it is now)
+        // (another click while it's on its way, there or back: looked for from here. Held: it slides or goes over by itself)
+        if(mine.Hold != hold && (mine.Pose == null || mine.Back || mine.Gone || hold.Weight < 1)) {
+            mine.Slide.Release();
+            mine.Gone = mine.Pose != null;
+        }
+        mine.Hold = hold;
+        mine.Back = hold.Releasing;
+        if(mine.Gone && hold.Weight <= 0 && mine.From == null) {
+            mine.Way.Release();
+            (mine.Pose, mine.Gone, mine.Looked) = (null, stale, 0);
+            if(stale) armHands[side] = null;
+        }
         // (the other hand's arm: in the way as posed - but not one that's still to be posed this frame)
         ReadOnlySpan<Part> own = [new(0, 0, side + 1), new(0, 0, 2 - side)];
         if(!otherToCome) own = own[..1];
-        var holds = !hold.Releasing && !mine.Gone;
+        var holds = !hold.Releasing && !stale;
         made.Input[0] = new(0, made.Model, rootScale, Matrix4x4.Identity);
-        var bound = (holds || !mine.Way.Found) && made.Frame.Bind(made.Input, renderFrame);
+        var bound = (holds || !mine.Way.Found || mine.From != null && !mine.Over.Found) && made.Frame.Bind(made.Input, renderFrame);
         if(bound) made.Surface.Rebind(own);
         if(holds) {
-            mine.State = bound ? mine.Solver.Update(frame, new LinkIk.ArmAsk(spot * rootScale, outward, fingers), made.Surface, own, dt) : ArmState.None;
-            if(mine.State == ArmState.Held) mine.Pose = mine.Solver.Pose;
-            else if(mine.State == ArmState.Lost) mine.Gone = true;
+            var was = mine.State;
+            mine.State = bound ? mine.Slide.Update(frame, new LinkIk.ArmAsk(spot * rootScale, outward, fingers), made.Surface, own, dt) : ArmState.None;
+            if(mine.State == ArmState.Held) {
+                if(mine.Pose != null && mine.Weight > 0 && (mine.Gone || mine.Slide.Switched)) {
+                    mine.Over.Release();
+                    (mine.From, mine.Share, mine.Looked) = (mine.Shown, 0, 0);
+                }
+                (mine.Pose, mine.Gone) = (mine.Slide.Solver.Pose, false);
+            } else if(mine.State == ArmState.Lost) {
+                mine.Gone = true;
+                mine.Slide.Release();
+            }
+            if(mine.State != was && mine.State is ArmState.Refused or ArmState.Lost)
+                Log.Information($"[arm] your {SideName[side]} hand on {ZoneDef.All[hold.Zone].Name}: {(mine.State == ArmState.Lost ? "the body moved into its arm" : "no arm holds it within 5 cm of there")}");
         }
-        if(mine.Gone && hold.Weight <= 0) {
-            mine.Solver.Release();
-            mine.Way.Release();
-            (mine.Pose, mine.Gone, mine.Looked) = (null, false, 0);
-            if(made != armBody) armHands[side] = null;
-        }
+        if(mine.From != null) hold.Weight = 1;   // (let go meanwhile: once it's over)
         // (none: the weight goes down, or stays down - Away, as for a spot out of reach)
         hold.Away = !hold.Releasing && (mine.Gone || mine.Pose == null);
         if(hold.Away) hold.AwayWhy = $"no arm for it ({mine.State})";
         if(mine.Pose == null) hold.Weight = 0;   // (one it took over from the hold before: this arm comes in from nothing)
         if(mine.Pose is not { } arm || hold.Weight <= 0 || !frame.IsValid) { mine.Weight = hold.Weight; return true; }
 
-        if(hold.Weight >= 1 && !hold.Releasing && !mine.Gone) {   // (there: the way back is looked for when it lets go)
+        var shown = arm;
+        if(mine.From is { } left) {
+            mine.Way.Release();
+            left.Write(rig, frame, made.Model, metres);
+            var start = rig.Read(made.Model, metres);
+            // (it stays where it is while its way over is looked for)
+            if(mine.Over.Found || mine.Looked >= ArmWayFrames) mine.Share += dt / ArmReachTime;
+            else {
+                mine.Looked++;
+                if(bound) mine.Over.Find(start, made.Model, metres, arm, made.Surface, own, ArmWayQueries);
+            }
+            shown = mine.Share > 0 ? mine.Over.Write(SmoothStep(MathF.Min(mine.Share, 1)), start, arm, made.Model, metres) : left;
+            if(mine.Share >= 1) (mine.From, mine.Looked) = (null, 0);
+        } else if(hold.Weight >= 1 && !hold.Releasing && !mine.Gone) {   // (there: the way back is looked for when it lets go)
             mine.Way.Release();
             mine.Looked = 0;
             arm.Write(rig, frame, made.Model, metres);
@@ -226,8 +266,9 @@ public sealed partial class Plugin {
                 mine.Looked++;
                 if(!bound || !mine.Way.Find(frame, made.Model, metres, arm, made.Surface, own, ArmWayQueries)) hold.Weight = mine.Weight;
             }
-            mine.Way.Write(SmoothStep(hold.Weight), frame, arm, made.Model, metres);
+            shown = mine.Way.Write(SmoothStep(hold.Weight), frame, arm, made.Model, metres);
         }
+        if(shown.Reaches) mine.Shown = shown;
         mine.Weight = hold.Weight;
         var parents = pose->Skeleton->ParentIndices;
         Read(pose, parents[tree[0]], out var topAt, out var topTurn);
@@ -248,6 +289,10 @@ public sealed partial class Plugin {
         mine.Wrist = PlacedOf(made.Model[BoneIndex(body, pose, $"j_te_{SideName[side]}")]);
         return true;
     }
+
+    /// <summary>Where this way holds the hand (your model space), which needn't be where it was asked to: else that.</summary>
+    private Vector3 NewArmSpot(int side, Vector3 asked, Vector3 rootScale) =>
+        armHands[side] is { State: ArmState.Held } mine ? mine.Slide.Spot / rootScale : asked;
 
     private static Placed PlacedOf(in Matrix4x4 m) => new(m.Translation, RigidTurn(m));
 

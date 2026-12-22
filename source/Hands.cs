@@ -2988,6 +2988,7 @@ public sealed partial class Plugin {
             // the fingers then curl until they touch it. Nothing eased or nudged - it's where the mesh is.
             contactOn = false;
             var onSkin = false;
+            Vector3? landedAt = null;   // (the spot on the skin without the glide to it: the rebuilt arm goes over by itself)
             var carried = false;
             // a hand resting on the skin asked to slide to another skin point: where it'd be there (judged with the arm, below)
             var slideJudge = false;
@@ -3339,6 +3340,7 @@ public sealed partial class Plugin {
                         contactOn = true;
                         fingerThickness = FingerThickness * handGrow;
                         surface = spotMine;
+                        landedAt = ToMine(anchorSpot);
                         onSkin = true;
                     }
                 }
@@ -3379,8 +3381,9 @@ public sealed partial class Plugin {
             var facePosed = palmFace;   // (the posed palm's facing, not eased: what it's seated along - below)
             if(judgePalm != null) (meantFace, meantFingers) = (judgeFace, SafeNormal(judgeFingers - judgeFace * Vector3.Dot(judgeFingers, judgeFace), judgeFingers));
             // your own skin, the rebuilt way: the whole arm worked out and written there, the way to it and back too (ArmHold.cs)
-            // (a slide's taken as asked: whether an arm holds it there, it says itself)
+            // (a slide's taken as asked, and without the glide: the hand goes there over the skin by itself, as far as an arm can)
             if(NewArmFor(hold, actor, pose, local, afterKiss)) {
+                surface = landedAt ?? surface;
                 using(Time("hands: rebuilt arm"))
                     if(PoseNewArm(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootScale, blendFrom, touched, dt)) {
                         if(slideJudge) { hold.ClickedVertex = slideVertex; hold.ClickedCloud = slideCloud; hold.ClickedHit = slideHit; hold.AnchorWheel = float.NaN; }
@@ -3388,7 +3391,7 @@ public sealed partial class Plugin {
                         hold.HasWantedHand = false;
                         (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);   // (a slide carries the fingers on from these)
                         if(PalmNormal(body, pose, side, out _, out _, out var newPalm)) hold.IntendedPalm = ToWorld(newPalm);
-                        hold.TargetWorld = ToWorld(surface);
+                        hold.TargetWorld = ToWorld(NewArmSpot(side, surface, rootScale));
                         hold.TargetFrame = renderFrame;
                         if(hold.Releasing && hold.Weight <= 0) hands[side] = null;
                         continue;
