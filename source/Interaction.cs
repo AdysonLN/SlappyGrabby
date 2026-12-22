@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
@@ -122,6 +124,7 @@ public sealed partial class Plugin {
         UpdateHandLock();
         UpdateUpDownMirror();
         UpdateHandButtons();
+        DropUnusedNativeGhost();
         var group = CapturingKey == 0 && ComboDown(config.GroupKey);
         var grabOn = ComboDown(config.Key);
         var kissKey = CapturingKey == 0 && config.KissKey != 0 && ComboDown(config.KissKey);
@@ -138,16 +141,50 @@ public sealed partial class Plugin {
         }
         grabOverlayUp = held;
         if(!held) {
+            ResetSlidePick();
             if(press != null) {
                 Log.Warning($"[hands] let go: the grab key's off / not allowed now (enabled {config.Enabled}, render {renderHook?.IsEnabled}, combat {Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]}, duty {InDuty})");
                 Release(now);
             }
             targets.Clear();
+            previewSearchActor = 0;
             StopPet();
+            StopHandPreview();
             DrawRings(ImGui.GetForegroundDrawList(), now);
             return;
         }
-        FindTargets();
+        // A fixed grab uses the targets captured on press. Keep picking for sliding
+        // touches, walking into range, visible circles and fresh button input.
+        var fixedGrab = press is { Grabbing: true, Approaching: false, Touch: null } activeGrab &&
+            handDown[activeGrab.Button == ImGuiMouseButton.Right ? 1 : 0] &&
+            !slideDown && !handClicked[0] && !handClicked[1] && !config.ShowCircles;
+        var previewHover = !slideDown && !handDown[0] && !handDown[1] && press == null && config.UseHands &&
+            config.ShowHandPreview;
+        var searchAt = Environment.TickCount64;
+        var searchActor = previewHover ? SelfActor()?.Address ?? 0 : 0;
+        if(fixedGrab) {
+            targets.Clear();
+            pickActors.Clear();
+            previewSearchActor = 0;
+            lastPickAt = default;
+        } else if(previewHover && searchActor != 0 && searchActor == previewSearchActor &&
+           Client.IsGPosing == previewSearchGpose && searchAt - previewSearchAt < 45) {
+            targets.Clear();
+            targets.AddRange(previewSearchTargets);
+            pickActors.Clear();
+            pickActors.AddRange(previewSearchActors);
+        } else {
+            using(Time("preview: target search")) FindTargets();
+            previewSearchActor = searchActor;
+            if(previewHover) {
+                previewSearchAt = searchAt;
+                previewSearchGpose = Client.IsGPosing;
+                previewSearchTargets.Clear();
+                previewSearchTargets.AddRange(targets);
+                previewSearchActors.Clear();
+                previewSearchActors.AddRange(pickActors);
+            }
+        }
         // a see-through window over the whole screen, so clicks go to us and not to the game
         var viewport = ImGuiHelpers.MainViewport;
         ImGui.SetNextWindowPos(viewport.Pos);
@@ -157,7 +194,7 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
             ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav);
         ImGui.PopStyleVar();
-        if(!open) { ImGui.End(); return; }
+        if(!open) { ResetSlidePick(); StopHandPreview(); ImGui.End(); return; }
         // (the mouse on it, not on a window over it: the wheel and leash clicks are the world's only then)
         grabOverlayUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         var mouse = ImGui.GetMousePos();
@@ -191,7 +228,8 @@ public sealed partial class Plugin {
         // butt). A lock of hair's circle only where the skin in front under the mouse is the hair itself, or there's none
         var looseHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind is ZoneKind.Ears or ZoneKind.Tail;
         var hairHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hair;
-        if(config.MeshPick && !looseHovered && CameraPosition(out var pickCamera)) {
+        if(!fixedGrab && config.MeshPick && !looseHovered && haveCamera) {
+            var pickCamera = circleCamera;
             // (anyone in reach - not only those with a circle: a Lalafell has few of them, the skin's what's picked)
             // (everyone with a circle is in it already: added before any of their circles are made)
             var actors = pickActors;
@@ -199,20 +237,53 @@ public sealed partial class Plugin {
             int pickedVertex, pickedSide;
             nint pickedActor;
             ZoneKind pickedKind;
-            // (the mouse resting: what's under it a moment ago still is - looked for again only ~20 times a second, or
-            // as soon as the mouse moves)
+            // hover samples can wait for the next preview update; a click always checks the current skin point
             var pickNow = DateTime.UtcNow;
-            // (...or a hand's button goes down or up: its own busy arm is there to the mouse or not by that - SkinPoints.cs)
-            var pickHand = PickHandNow;
-            var sameHand = pickHand == lastPickHand;
+            var pickHand = previewHover && !group ? PreviewHand : PickHandNow;
+            var sincePick = (pickNow - lastPickAt).TotalMilliseconds;
+            Target reprojected = default;
+            var sliding = !previewHover && config.UseHands && !handClicked[0] && !handClicked[1] &&
+                handDown[0] == handWas[0] && handDown[1] == handWas[1] &&
+                (press is { Grabbing: true, Approaching: false, Touch: { Releasing: false } } ||
+                 slideDown && (hands[0] is { Releasing: false } || hands[1] is { Releasing: false }));
+            if(!sliding) ResetSlidePick();
+            var reuse = pickHand == lastPickHand && previewHover == lastPickWasPreview && !handClicked[0] && !handClicked[1] &&
+                (previewHover ? sincePick < 45 : sincePick < 50 && Vector2.DistanceSquared(mouse, lastPickMouse) < 1f);
+            if(sliding) {
+                var stamp = Stopwatch.GetTimestamp();
+                var same = slideDeadline != 0 && pickHand == lastPickHand && slidePress == press &&
+                    slideMode == (slideDown, group, Client.IsGPosing) && slideActors.SequenceEqual(actors) &&
+                    Vector3.DistanceSquared(pickCamera, slideCamera) < 0.01f &&
+                    Vector2.DistanceSquared(mouse, lastPickMouse) <= 64f * 64f;
+                var due = SlidePickDue(ref slideDeadline, stamp, !same);
+                var radius = Math.Clamp(config.PickDistance, 2f, 200f) * UiScale;
+                // Preserve the stationary miss cache, but never drag an empty pick onto a new pixel.
+                if(lastPick is { } hit) {
+                    reuse = same && (!due || reuse) && actors.Contains(hit.Actor) &&
+                        skins.TryGetValue(hit.Actor, out var current) && current.Read == slideSkinRead &&
+                        SkinTarget(hit.Actor, hit.Vertex, out reprojected) &&
+                        Vector2.DistanceSquared(reprojected.Screen, mouse) <= radius * radius;
+                } else reuse &= same;
+                if(reuse) slideReuses++;
+                else {
+                    slideSearches++;
+                    slideCamera = pickCamera;
+                    slidePress = press;
+                    slideMode = (slideDown, group, Client.IsGPosing);
+                    slideActors.Clear();
+                    slideActors.AddRange(actors);
+                }
+            }
             lastPickHand = pickHand;
-            if(sameHand && Vector2.Distance(mouse, lastPickMouse) < 1f && (pickNow - lastPickAt).TotalSeconds < 0.05 && lastPick is { } again &&
-                actors.Contains(again.Actor)) {
-                picked = true;
-                (pickedActor, pickedKind, pickedSide, pickedVertex) = again;
+            lastPickWasPreview = previewHover;
+            if(reuse && (lastPick == null || actors.Contains(lastPick.Value.Actor))) {
+                picked = lastPick.HasValue;
+                (pickedActor, pickedKind, pickedSide, pickedVertex) = lastPick.GetValueOrDefault();
             } else {
-                using(Time("interaction: mesh pick")) picked = MeshPick(mouse, pickCamera, actors, out pickedActor, out pickedKind, out pickedSide, out pickedVertex);
+                using(Time("interaction: mesh pick"))
+                    picked = MeshPick(mouse, pickCamera, actors, out pickedActor, out pickedKind, out pickedSide, out pickedVertex, pickHand);
                 lastPick = picked ? (pickedActor, pickedKind, pickedSide, pickedVertex) : null;
+                if(sliding) slideSkinRead = picked && skins.TryGetValue(pickedActor, out var skin) ? skin.Read : -1;
                 lastPickMouse = mouse;
                 lastPickAt = pickNow;
             }
@@ -243,7 +314,14 @@ public sealed partial class Plugin {
                 else if(config.UseHands && ZoneDef.Touchable(pickedKind)) {
                     // anywhere else on the body (with hands): the hand rests there - and slides along while held
                     hovered = -1;
-                    if(SkinTarget(pickedActor, pickedVertex, out var skinTarget)) { targets.Add(skinTarget); hovered = targets.Count - 1; }
+                    // A wrist remap can replace the original vertex. Only reuse the exact projection.
+                    if(sliding && reuse && lastPick?.Vertex == pickedVertex) {
+                        targets.Add(reprojected);
+                        hovered = targets.Count - 1;
+                    } else if(SkinTarget(pickedActor, pickedVertex, out var skinTarget)) {
+                        targets.Add(skinTarget);
+                        hovered = targets.Count - 1;
+                    }
                     if(press is { Grabbing: true, Touch: { Releasing: false } touching } && touching.Actor == pickedActor &&
                         touching.ClickedVertex != pickedVertex && skins.TryGetValue(pickedActor, out var touchCloud) && SlideDue(touching)) {
                         touching.ClickedVertex = pickedVertex;
@@ -265,7 +343,7 @@ public sealed partial class Plugin {
                     (pickedSide < 0 || SideOf(t.Zone) == pickedSide));
             } else if(hovered >= 0 && (SkinCovers(targets[hovered].Actor, ZoneDef.All[targets[hovered].Zone].Kind) ||
                        SkinLacks(targets[hovered].Actor, ZoneDef.All[targets[hovered].Zone].Kind))) hovered = -1;
-        }
+        } else ResetSlidePick();
         if(hovered >= 0 && TouchRefused(targets[hovered].Actor)) hovered = -1;
         if(hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hand) hovered = -1;   // (hands: the hold hands key's only)
         ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
@@ -275,7 +353,12 @@ public sealed partial class Plugin {
             var other = PartnerZone(targets[hovered].Zone);
             pair = targets.FindIndex(t => t.Actor == targets[hovered].Actor && t.Zone == other);
         }
-        if((handClicked[0] || handClicked[1]) && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered >= 0 && press == null) {
+        var canAim = hovered >= 0 && press == null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+        if(config.UseHands && config.ShowHandPreview && press == null &&
+           !handDown[0] && !handDown[1] && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem))
+            UpdateHandPreview(draw, canAim ? targets[hovered] : null, pair >= 0 ? targets[pair] : null, meshVertex);
+        else StopHandPreview();
+        if(canAim && (handClicked[0] || handClicked[1])) {
             press = new Press {
                 Target = targets[hovered], StartMouse = mouse, StartTime = now, Pair = pair >= 0 ? targets[pair] : null,
                 Button = handClicked[1] || (handDown[1] && !handDown[0])   // (which hand - kept as the mouse button it's by default)
@@ -432,25 +515,33 @@ public sealed partial class Plugin {
 
     /// <summary>The circles of every part in reach: on screen, not too far from the camera, sized to the character.</summary>
     private readonly List<nint> pickActors = new();   // (everyone whose skin the mouse can land on - circles or not)
+    private readonly List<Target> previewSearchTargets = new();
+    private readonly List<nint> previewSearchActors = new();
+    private long previewSearchAt;
+    private nint previewSearchActor;
+    private bool previewSearchGpose;
+
 
     private void FindTargets() {
         targets.Clear();
         pickActors.Clear();
         if(!CameraPosition(out var camera)) return;
         var self = Objects.LocalPlayer;
+        var gpose = Client.IsGPosing;
+        var range = config.MaxDistance * 2.5f + 2;
         foreach(var obj in Objects) {
             if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) continue;   // (Lalafell too: only some parts - LalaGuard)
             // in GPose the world's characters stay behind, hidden, under the GPose copies: only the copies count
-            if(Client.IsGPosing && obj.ObjectIndex < 200) continue;
+            if(gpose && obj.ObjectIndex < 200) continue;
+            if(Vector3.DistanceSquared(camera, obj.Position) > range * range) continue;
             if(HiddenForClone(obj.Address)) continue;   // (an NPC hidden while its copy walks with you)
             // (Actor Hands: "yourself" is the actor whose hands they are)
             var isSelf = selfScoped != null ? obj.Address == selfScoped.Address
-                : self != null && (obj.Address == self.Address || (Client.IsGPosing && obj.ObjectIndex >= 200 && obj.Name.TextValue == self.Name.TextValue));
+                : self != null && (obj.Address == self.Address || (gpose && obj.ObjectIndex >= 200 && obj.Name.TextValue == self.Name.TextValue));
             if(isSelf ? !config.Self : !config.Others) continue;
             // other players: only your pairs (GPose's own copies aside); NPCs: anyone
             if(!isSelf && obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter &&
-               !(Client.IsGPosing && obj.ObjectIndex >= 200) && !IsPair(obj.Address) && !StrangersTest && !LocalOne(obj.Address)) continue;   // (test: anyone; your test copy)
-            if(Vector3.Distance(camera, obj.Position) > config.MaxDistance * 2.5f + 2) continue;
+               !gpose && !IsPair(obj.Address) && !StrangersTest && !LocalOne(obj.Address)) continue;   // (test: anyone; your test copy)
             pickActors.Add(obj.Address);
             AddTargets(obj.Address, camera, targets);
         }
@@ -693,6 +784,7 @@ public sealed partial class Plugin {
             SurfaceWorld = hit, OutwardWorld = normal, UpWorld = up, Weight = hands[side]?.Weight ?? 0,
         };
         worldGrabSide = side;
+        lastPreviewHand = side;
         Log.Warning(FormattableString.Invariant($"[hands] {SideName[side]} hand on the world at {hit.X:0.00}/{hit.Y:0.00}/{hit.Z:0.00}, facing {normal.X:0.00}/{normal.Y:0.00}/{normal.Z:0.00}"));
     }
 
@@ -888,6 +980,30 @@ public sealed partial class Plugin {
     private Vector2 lastPickMouse = new(-1e6f);
     private int lastPickHand = -1;   // (whose button was down at the last pick)
     private DateTime lastPickAt;
+    private bool lastPickWasPreview;
+    private long slideDeadline;
+    private int slideSkinRead;
+    private Vector3 slideCamera;
+    private Press? slidePress;
+    private (bool Slide, bool Group, bool GPose) slideMode;
+    private readonly List<nint> slideActors = new();
+
+    private void ResetSlidePick() {
+        if(slideDeadline == 0) return;
+        slideDeadline = 0;
+        slidePress = null;
+        lastPickAt = default;
+    }
+
+    // Accumulate deadlines, not frame durations. At 80 FPS this admits 3 searches
+    // per 4 draws instead of rounding 16.67 ms up to two full frames each time.
+    private static bool SlidePickDue(ref long deadline, long now, bool restart) {
+        var period = Stopwatch.Frequency / 60;
+        if(restart || deadline == 0) deadline = now;
+        if(now < deadline) return false;
+        deadline += ((now - deadline) / period + 1) * period;
+        return true;
+    }
 
     /// <summary>Dragging a hand over the skin: it lands again at most ~12 times a second (landing works the skin out
     /// afresh - every frame was a big slowdown); the last spot is caught up with as soon as the mouse rests.</summary>

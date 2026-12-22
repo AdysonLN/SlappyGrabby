@@ -22,16 +22,17 @@ public sealed partial class Plugin {
             (Page.Stats, "System", "Statistics", FontAwesomeIcon.ChartBar),
         };
 
-        private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor }
+        private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor, Colour }
         private sealed record Option(Page Page, string Group, string Id, string Title, string Description, string Keywords,
             Func<Settings, float>? Read = null, Action<Settings, float>? Write = null, Control Kind = Control.Toggle,
             float Min = 0, float Max = 1, string Format = "", string Tip = "", string Warning = "",
-            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0) {
+            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null) {
             internal readonly string Index = $"{Page} {Group} {Title} {Description} {Keywords} {Tip} {Warning}";
             internal readonly string Heading = $"{Page}  /  {Group}";
         }
 
         private delegate ref bool Flag(Settings settings);
+        private delegate ref System.Numerics.Vector3 Tint(Settings settings);
         private delegate ref int Shortcut(Settings settings);
 
         private static Option Binding(int key, string group, string id, string label, string description, Shortcut field) =>
@@ -42,6 +43,10 @@ public sealed partial class Plugin {
             string tip = "", string warning = "", Func<Settings, string?>? requires = null) =>
             new(page, group, id, label, description, tags, c => field(c) ? 1 : 0, (c,v) => field(c) = v != 0,
                 Control.Toggle, Tip: tip, Warning: warning, Requires: requires);
+
+        private static Option PreviewColour(string id, string label, string description, Tint field) =>
+            new(Page.Grab, "Preview", id, label, description, "hand preview ghost color hue red blue", Kind: Control.Colour,
+                Requires: c => c.ShowHandPreview ? null : "Enable Show hand preview.", Colour: field);
 
         private static Option Note(string id, string label, string description, Settings.NoteWays way) =>
             new(Page.Notifications, "Keybind status", id, label, description, "mirror hands hand lock status notes",
@@ -136,6 +141,13 @@ public sealed partial class Plugin {
             Binding(24,"DPS","ToyMotionKey","Toy motion","Toys: the toy in your hand goes in and out of the nearest spot.",c=>ref c.ToyMotionKey),
             Binding(18,"Other","PhoneAimKey","Aim selfie camera","Hold to aim. Tap to face yourself.",c=>ref c.PhoneAimKey),
             Binding(17,"Other","ToysStopKey","Stop all toys","Stops all devices and disables toys.",c=>ref c.ToysStopKey),
+            Toggle(Page.Grab,"Preview","ShowHandPreview","Show hand preview","", "ghost hover slap",c=>ref c.ShowHandPreview,
+                "Show hand outlines while aiming a grab or slap.",requires:c=>c.UseHands ? null : "Enable Grab with hands."),
+            Toggle(Page.Grab,"Preview","HandPreviewGpu","Draw preview on GPU","Draws the hand in the game world instead of as an overlay.", "ghost graphics card renderer",c=>ref c.HandPreviewGpu,
+                warning:"Experimental. It may not show properly until you grab or slap once.",
+                requires:c=>!c.UseHands ? "Enable Grab with hands." : c.ShowHandPreview ? null : "Enable Show hand preview."),
+            PreviewColour("HandPreviewColor","Preview colour","",c=>ref c.HandPreviewColor),
+            PreviewColour("HandPreviewFarColor","Out of reach colour","The preview pulses in this colour.",c=>ref c.HandPreviewFarColor),
             Toggle(Page.Grab,"Movement","GrabCrouchOn","Crouch to reach","Crouch or kneel when a grab is out of reach.", "kneel",c=>ref c.GrabCrouchOn,warning:"Experimental. Your character may step closer."),
             Toggle(Page.Grab,"Movement","KissCrouch","Crouch to kiss","Adjust your height to reach a kiss.", "kneel",c=>ref c.KissCrouch),
             Toggle(Page.Grab,"Movement","GrabApproach","Walk into reach","Move closer to a target you cannot reach.", "approach",c=>ref c.GrabApproach),

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -27,12 +28,12 @@ public sealed partial class Plugin {
         if(pose == null) return;
         var model = pose->GetSyncedPoseModelSpace();
         if(model == null) return;
-        var pre = new Matrix4x4[model->Length];
+        var body = BodyFor(actor);
+        var pre = body.PreTurns.Next(model->Length);
         for(var i = 0; i < pre.Length; i++) {
             var t = (*model)[i];
             pre[i] = ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));
         }
-        var body = BodyFor(actor);
         body.PreSkeleton = (nint)pose->Skeleton;
         body.Pre = pre;
     }
@@ -52,12 +53,12 @@ public sealed partial class Plugin {
         var model = &pose->ModelPose;
         if(model == null || model->Length != pre.Length) { body.Delta = null; return; }
         // (the bones exactly as drawn: next frame, a bone still just so wasn't posed again by the game)
-        var drawnRaw = new hkQsTransformf[model->Length];
+        var drawnRaw = body.DrawnTurns.Next(model->Length);
         for(var i = 0; i < drawnRaw.Length; i++) drawnRaw[i] = (*model)[i];
         body.Drawn = drawnRaw;
         if(handBodies.TryGetValue(actor, out var handBody)) handBody.Drawn = drawnRaw;
-        var delta = new Matrix4x4[pre.Length];
-        var posts = new Matrix4x4[pre.Length];
+        var delta = body.DeltaTurns.Next(pre.Length);
+        var posts = body.PostTurns.Next(pre.Length);
         for(var i = 0; i < pre.Length; i++) {
             var t = (*model)[i];
             var post = ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));
@@ -68,7 +69,7 @@ public sealed partial class Plugin {
         // per bone, against its parent: what Customize+ does to the bone itself (a rotation on the upper arm, say) -
         // the same whatever the pose, unlike the change in model space (which carries everything above it)
         var parents = pose->Skeleton->ParentIndices;
-        var local = new Matrix4x4[pre.Length];
+        var local = body.LocalTurns.Next(pre.Length);
         for(var i = 0; i < pre.Length; i++) {
             local[i] = Matrix4x4.Identity;
             int parent = i < parents.Length ? parents[i] : -1;
@@ -265,7 +266,13 @@ public sealed partial class Plugin {
         var facing = Vector3.Zero;
         var total = 0f;
         for(var k = 0; k < v.Bones.Length; k++) {
-            if(!SkinBoneNow(body, pose, cloud, v.Bones[k], out var m)) continue;
+            var slot = v.Bones[k];
+            Matrix4x4 m;
+            // Only the bone hook uses the cached matrix unchanged. UI reads still need CrouchShownBone.
+            if(OnBoneThread && cloud.FrameStamp.Length == cloud.BoneNames.Count && cloud.FrameStamp[slot] == renderFrame) {
+                if(!cloud.FrameOk[slot]) continue;
+                m = cloud.FrameMats[slot];
+            } else if(!SkinBoneNow(body, pose, cloud, slot, out m)) continue;
             sum += Vector3.Transform(v.Rest, m) * v.Weights[k];
             facing += Vector3.TransformNormal(v.RestNormal, m) * v.Weights[k];
             total += v.Weights[k];
@@ -353,6 +360,23 @@ public sealed partial class Plugin {
     // Scratch for sequential hand landings in the bone hook. Only the final
     // anchor and contact arrays escape to HandHold.
     private readonly List<(int Index, Vector3 At, Vector3 Normal)> landingPoints = new();
+    private float[] landingDistances = Array.Empty<float>();
+
+    // Keep the entire order for the 450-point finger sample, including points beyond the anchor.
+    private void SortLandingPoints(Vector3 spot) {
+        var points = CollectionsMarshal.AsSpan(landingPoints);
+        if(landingDistances.Length < points.Length) landingDistances = new float[landingPoints.Capacity];
+        var distances = landingDistances.AsSpan(0, points.Length);
+        for(var i = 0; i < points.Length; i++) distances[i] = Vector3.DistanceSquared(points[i].At, spot);
+        distances.Sort(points);
+    }
+
+    // Both preview hands see the same target pose during one ApplyHandSet.
+    // Preserve the unsorted points: each hand still sorts around its own spot.
+    private readonly List<(int Index, Vector3 At, Vector3 Normal)> previewLandingPoints = new();
+    private SkinCloud? previewLandingCloud;
+    private ZoneKind previewLandingKind;
+    private Vector3 previewLandingSum;
     private readonly List<(int Index, Vector3 At, Vector3 Normal)> landingInner = new(12);
     private readonly List<int> landingNear = new();
     private readonly Dictionary<string, Vector3?> landingBones = new();
@@ -457,21 +481,35 @@ public sealed partial class Plugin {
         points.Clear();
         var part = Time("landing: skin now");
         var middle = Vector3.Zero;
-        for(var i = 0; i < cloud.Vertices.Count; i++) {
-            var v = cloud.Vertices[i];
-            if(touch ? !ZoneDef.Touchable(v.Kind) : v.Kind != kind && v.Kind != also) continue;
-            // (on your own body: not the touching arm's own skin - it's right by the hand, but not what it rests on)
-            if(touch && hold.OwnBody && ArmSide(v.PartBone) == hold.Side) continue;
-            if(!SkinPointNow(body, pose, cloud, v, out var at, out var normal) || normal == Vector3.Zero) continue;
-            if(touch && Vector3.DistanceSquared(at, spot) > 0.35f * 0.35f) continue;
-            points.Add((i, at, normal));
-            middle += at;
+        var pairedPreview = hold.PreviewStep > 0 && handPreviewPose != null && !touch &&
+            previewAttempt[0] != null && previewAttempt[1] != null;
+        if(pairedPreview && previewLandingCloud == cloud && previewLandingKind == kind) {
+            points.AddRange(previewLandingPoints);
+            middle = previewLandingSum;
+        } else {
+            for(var i = 0; i < cloud.Vertices.Count; i++) {
+                var v = cloud.Vertices[i];
+                if(touch ? !ZoneDef.Touchable(v.Kind) : v.Kind != kind && v.Kind != also) continue;
+                // (on your own body: not the touching arm's own skin - it's right by the hand, but not what it rests on)
+                if(touch && hold.OwnBody && ArmSide(v.PartBone) == hold.Side) continue;
+                if(!SkinPointNow(body, pose, cloud, v, out var at, out var normal) || normal == Vector3.Zero) continue;
+                if(touch && Vector3.DistanceSquared(at, spot) > 0.35f * 0.35f) continue;
+                points.Add((i, at, normal));
+                middle += at;
+            }
+            if(pairedPreview) {
+                previewLandingPoints.Clear();
+                previewLandingPoints.AddRange(points);
+                previewLandingSum = middle;
+                previewLandingKind = kind;
+                previewLandingCloud = cloud;
+            }
         }
         part.Dispose();
         if(points.Count < 12) return false;
         middle /= points.Count;
         part = Time("landing: sort");
-        points.Sort((a, b) => Vector3.DistanceSquared(a.At, spot).CompareTo(Vector3.DistanceSquared(b.At, spot)));
+        SortLandingPoints(spot);
         part.Dispose();
         using(Time("landing: index")) BuildLandingMasks();
         part = Time("landing: edges, near");

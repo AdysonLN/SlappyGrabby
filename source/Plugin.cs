@@ -56,6 +56,10 @@ public sealed class Settings : IPluginConfiguration {
     public bool RueBelly;                      // belly: the iv_fukubu_phys soft bones instead of j_sebo_a
     public bool ThighJiggleBones;              // thighs: the iv_daitai_phys soft bones instead of j_asi_a
     public bool ShowCircles;
+    public bool ShowHandPreview;
+    public System.Numerics.Vector3 HandPreviewColor = new(0.28f, 0.65f, 0.88f);      // (the preview's colour)
+    public System.Numerics.Vector3 HandPreviewFarColor = new(0.95f, 0.24f, 0.2f);    // (...and out of your arm's reach)
+    public bool HandPreviewGpu;               // (the preview drawn by the graphics card, behind what's in front of it)
     public bool MeshPick = true;               // pick parts on the body's real skin (circles only where it isn't known)
     public float PickDistance = 48f;           // how near the mouse a skin dot has to be to be picked (pixels)
     // grab with hands: your character reaches out with a hand (out of reach: the normal grab)
@@ -1060,6 +1064,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         toyboxWindow = new ToyboxWindow(this);
         windows.AddWindow(toyboxWindow);
         windows.AddWindow(dpsConfigWindow);
+        perfWindow = new PerfWindowView(this);
+        devWindows.AddWindow(perfWindow);
         statsWindow = new StatsWindow(this);
         windows.AddWindow(statsWindow);
         cageWindow = new CageWindow(this);
@@ -1085,6 +1091,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         SharpFonts.Start(Interface.UiBuilder, Client.ClientLanguage);
         Interface.UiBuilder.Draw += OnDraw;
         Framework.Update += OnFrameworkUpdate;
+        WarmUp();   // (the hands' code compiled ahead - Warm.cs)
         ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation, Actors.cs)
         Client.Logout += OnLogout;
         ContextMenu.OnMenuOpened += OnPairMenuOpened;
@@ -1099,6 +1106,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("freeze", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) ToggleFreezeTest(); }
                 else if(arg.Equals("cumactors", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SayCumActors(); }
                 else if(arg.Equals("sticks", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) { collideShown = !collideShown; Chat.Print($"[Slappy & Grabby] the bodies' sticks {(collideShown ? "shown" : "hidden")}"); } }
+                else if(arg.Equals("perf", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("perf ", StringComparison.OrdinalIgnoreCase)) PerfCommand(arg[4..].Trim());
                 else if(arg.Equals("debug", StringComparison.OrdinalIgnoreCase)) {
                     // (anyone: logging on / off - for a bug we can't see ourselves)
                     config.DebugLog = !config.DebugLog;
@@ -1274,6 +1282,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     public void Dispose() {
+        warmStop = true;
+        perfOn = false;
         try { optionsWindow.FlushChanges(); } catch(Exception ex) { Log.Error(ex, "Saving pending settings failed."); }
         try { HoleSeeThroughOff(); } catch(Exception) { }
         try { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); } catch(Exception) { }
@@ -1285,6 +1295,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (each step on its own: one that fails doesn't leave a hook or a handler behind in code that's gone)
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
         Step(UnhookRender);
+        Step(() => nativeGhostHost?.Dispose());
+        Step(() => ghostTexture?.Dispose());
         Step(() => ResetCharacterEffects(true));
         Step(RestoreDpsSpeed);
         Step(() => CloseConsentToasts(true));
@@ -1533,6 +1545,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var windowsStart = System.Diagnostics.Stopwatch.GetTimestamp();
         if(!GameGui.GameUiHidden) windows.Draw();
         devWindows.Draw();
+        if(perfTestAt >= 0) DrawPerfTest();
         SlowStep("windows", windowsStart);
         Step("consent notifications", () => CloseConsentToasts());
         try { DrawPhoneScreen(); } catch(Exception ex) { Log.Error(ex, "Slappy & Grabby phone screen failed."); PutPhoneAway(); }
@@ -1604,7 +1617,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
             using(Time("soft")) { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }   // (before the hands: a hand on a soft shaft holds it where it hangs)
-            using(Time("hands")) { DropGoneHolds(); ApplyHands(); }
+            using(Time("hands")) { DropGoneHolds(); DrawHandPreviewRender(); ApplyHands(); }
             LegTrace("hands");
             HeadTrace("hands");
             using(Time("leash")) ApplyLeashes();

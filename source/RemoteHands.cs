@@ -269,8 +269,9 @@ public sealed partial class Plugin {
     private static string F(float v) => float.IsFinite(v) ? v.ToString("0.###", CultureInfo.InvariantCulture) : "0";   // (never "NaN": nobody could read the state)
 
     /// <summary>Your hands as the "state" message (empty list: holding nothing).</summary>
-    private string HandsState() {
-        var text = new StringBuilder("{\"v\":1,\"h\":[");
+    private readonly StringBuilder stateText = new(4096);
+    private StringBuilder HandsState() {
+        var text = stateText.Clear().Append("{\"v\":1,\"h\":[");
         var self = Objects.LocalPlayer;
         var first = true;
         if(self != null && !Client.IsGPosing)
@@ -368,7 +369,7 @@ public sealed partial class Plugin {
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
         if(holdPoseAt > 0) text.Append(FormattableString.Invariant($",\"hpa\":{holdPoseAt:0.###}"));
         text.Append(HoldPosesState());   // (which way of holding hands: /slappy cpose)
-        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(RemoteToyState()).Append(ToyboxState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(TipState()).Append(CageState()).Append(MoanState()).Append(FaceMoodState()).Append(IdleFaceState()).Append(DpsSpeedState()).Append(RateState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(LipsState()).Append(CleanSyncState()).Append(KeptSyncSaysState()).Append('}').ToString();
+        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(RemoteToyState()).Append(ToyboxState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(TipState()).Append(CageState()).Append(MoanState()).Append(FaceMoodState()).Append(IdleFaceState()).Append(DpsSpeedState()).Append(RateState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(LipsState()).Append(CleanSyncState()).Append(KeptSyncSaysState()).Append('}');
     }
 
     /// <summary>A hand on a lock of hair: how far along it ("g"), which lock ("hb": its tip bone) and where the held spot
@@ -401,20 +402,22 @@ public sealed partial class Plugin {
         if(sync == null || syncUid.Length == 0) return;
         // at most ~10 a second (the last one always goes: it's built and sent once the wait is over)
         if((DateTime.UtcNow - lastStateAt).TotalSeconds < 0.1) return;
-        var state = HandsState();
+        var built = HandsState();
         // (a page of the cum on you, if one's due and there's room for it beside the rest: it goes even with nothing else
         // changed - CumKeepSync.cs)
         // Timestamp only outgoing snapshots, never the state used for change detection.
         var stamp = duoState is { Preview: null } && config.Enabled
             ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty;
-        var room = MaxStateLength - state.Length - stamp.Length;
+        var room = MaxStateLength - built.Length - stamp.Length;
         var page = room >= 0 ? KeptSyncState(room) : string.Empty;
-        if(state == lastSentState && page.Length == 0) return;
+        // (the same as last sent - as good as every frame: told by looking, not made a string first)
+        if(page.Length == 0 && built.Equals(lastSentState.AsSpan())) return;
         if(room < 0) {
-            if(!stateTooBigSaid) { stateTooBigSaid = true; Log.Warning($"[sync] what you hold is too much to send ({state.Length + stamp.Length} characters) - not sent"); }
+            if(!stateTooBigSaid) { stateTooBigSaid = true; Log.Warning($"[sync] what you hold is too much to send ({built.Length + stamp.Length} characters) - not sent"); }
             return;
         }
         stateTooBigSaid = false;
+        var state = built.ToString();
         lastStateAt = DateTime.UtcNow;
         lastSentState = state;
         sync.Send("{\"t\":\"state\",\"d\":" + (page.Length + stamp.Length > 0 ? state[..^1] + stamp + page + "}" : state) + "}");

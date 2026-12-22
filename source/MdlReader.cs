@@ -201,13 +201,20 @@ internal sealed class MdlReader {
             data0.Total = mesh.VertexCount;
             uint[]? parts = null;
             int[]? remap = null;
-            if(shown != null && keepTriangles != null && Array.Exists(data0.Bones, keepTriangles)) {
+            if(keepTriangles != null && Array.Exists(data0.Bones, keepTriangles)) {
                 data0.Triangles = new();
                 remap = new int[mesh.VertexCount];
                 Array.Fill(remap, -1);
             }
             var used = shown is { } on ? UsedVertices(data, indexOffset[0], mesh.StartIndex, mesh.IndexCount, mesh.VertexCount, mesh.SubmeshIndex, mesh.SubmeshCount,
                 submeshes, shapes, shapeMeshes, shapeValues, on.Attributes, on.Shapes, data0.Triangles, out parts, out data0.Hidden) : null;
+            if(shown == null && data0.Triangles is { } raw) {
+                var start = indexOffset[0] + mesh.StartIndex * 2L;
+                var end = start + mesh.IndexCount * 2L;
+                if(end <= data.LongLength)
+                    for(var at = start; at < end; at += 2) raw.Add(BitConverter.ToUInt16(data, (int)at));
+            }
+
             for(var v = 0; v < mesh.VertexCount; v++) {
                 if(used != null && !used[v]) continue;
                 var p = ReadPosition(data, VertexAt(vertexOffset[0], mesh.BufferOffset, mesh.Stride, position.Value, v), position.Value.Type);

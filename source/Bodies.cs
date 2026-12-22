@@ -31,6 +31,8 @@ public sealed partial class Plugin {
         public Matrix4x4[]? Pre, Delta, Post;      // (Post: the bones as drawn, last frame)            // bones as we left them / what Customize+ & co did to them after us
         public Matrix4x4[]? LocalDelta;            // the same in each bone's own space (against its parent): Customize+'s
                                                    // own per-bone change, whatever the pose - it carries down the chain
+        public readonly Turns<Matrix4x4> PreTurns = new(), DeltaTurns = new(), PostTurns = new(), LocalTurns = new();
+        public readonly Turns<hkQsTransformf> DrawnTurns = new();
         public nint PreSkeleton;
         public int LegPostFrame = -10;             // (...and the LegPreFrame that Post was measured for)
         public int LegPreFrame = -10;              // (the frame Pre was last taken at the very end of the bone update, for the legs - KissLegs.cs)
@@ -73,10 +75,14 @@ public sealed partial class Plugin {
     private static unsafe hkQsTransformf* BoneAt(hkaPose* pose, int index, hkaPose.PropagateOrNot propagate) {
         if(pose == null || index < 0 || pose->Skeleton == null) return null;
         if(index >= pose->ModelPose.Length || index >= pose->LocalPose.Length || index >= pose->Skeleton->Bones.Length) return null;
+        if(pose == handPreviewPose) return pose->ModelPose.Data + index;
         return pose->AccessBoneModelSpace(index, propagate);
     }
 
-    private static unsafe int BoneIndex(Body body, hkaPose* pose, string name) {
+    private static unsafe int BoneIndex(Body body, hkaPose* pose, string name) => BoneNames(body, pose).TryGetValue(name, out var index) ? index : -1;
+
+    /// <summary>The skeleton's bones by name - and what's kept for another skeleton let go of.</summary>
+    private static unsafe Dictionary<string, int> BoneNames(Body body, hkaPose* pose) {
         if(body.Skeleton != (nint)pose->Skeleton || body.BoneCount != pose->Skeleton->Bones.Length) {
             body.Skeleton = (nint)pose->Skeleton;
             body.BoneCount = pose->Skeleton->Bones.Length;
@@ -96,7 +102,7 @@ public sealed partial class Plugin {
                 if(bones[i].Name.String is { } key) built.TryAdd(key, i);
             body.Names = names = built;
         }
-        return names.TryGetValue(name, out var index) ? index : -1;
+        return names;
     }
 
     private Body BodyFor(nint actor) {
@@ -118,6 +124,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Every frame, after the game has posed everyone: move the springs on and put them on the bones.</summary>
+    private readonly HashSet<nint> stepAlive = new();
     private unsafe void StepAndApply() {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(now - lastStep, 0, 0.05);
@@ -125,7 +132,8 @@ public sealed partial class Plugin {
         lastStep = now;
         lastDt = dt;
         if(bodies.Count == 0) return;
-        var alive = new HashSet<nint>();
+        var alive = stepAlive;
+        alive.Clear();
         foreach(var obj in Objects) alive.Add(obj.Address);
         List<nint>? gone = null;
         foreach(var (actor, body) in bodies) {
@@ -557,6 +565,8 @@ public sealed partial class Plugin {
         var transform = skeleton->Transform;
         position = (Vector3)transform.Position;
         rotation = transform.Rotation;
+        // (the hover preview of a grab out of reach: you, as if stood in front of it - HandPreview.cs; its thread only)
+        if(previewStance is { } stance && stance.Actor == actor) (position, rotation) = (stance.At, stance.Turn);
         scale = (Vector3)transform.Scale;
         return float.IsFinite(position.X) && float.IsFinite(rotation.W) && scale.Y > 0.01f;
     }
