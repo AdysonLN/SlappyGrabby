@@ -84,6 +84,37 @@ internal sealed class ToyMixer {
     internal static float Clamp01(float value) => float.IsFinite(value) ? Math.Clamp(value, 0f, 1f) : 0f;
 }
 
+/// <summary>One act's strokes: how far in it is (m), as a share of how far in and out it's been going lately - so a stroker
+/// goes its whole length, however little of the shaft the animation moves.</summary>
+internal sealed class ToyStroke {
+    public const double Window = 5, StartSeconds = 3;   // (how far back "lately" goes; how long a new one takes to get to its whole length)
+    public const float Least = 0.02f, LeastAtStart = 0.1f;   // (m: what a whole length is at least - a tremble isn't a stroke)
+    private const double Slice = 0.05;
+
+    private readonly Queue<(double At, float Low, float High)> before = new();
+    private (double At, float Low, float High) slice;
+
+    public readonly double StartedAt;
+    /// <summary>It's been in at all, lately.</summary>
+    public bool In { get; private set; }
+
+    public ToyStroke(double now) { StartedAt = now; slice = (now, float.MaxValue, float.MinValue); }
+
+    /// <summary>This far in now: 0 (as far out as it goes) to 1 (as deep). Kept still, in: deep.</summary>
+    public float Follow(float metres, double now) {
+        var at = float.IsFinite(metres) ? MathF.Max(metres, 0f) : 0f;
+        if(now - slice.At >= Slice) { before.Enqueue(slice); slice = (now, at, at); }
+        else slice = (slice.At, MathF.Min(slice.Low, at), MathF.Max(slice.High, at));
+        while(before.Count > 0 && now - before.Peek().At > Window) before.Dequeue();
+        var (_, low, high) = slice;
+        foreach(var was in before) { low = MathF.Min(low, was.Low); high = MathF.Max(high, was.High); }
+        In = high > 0f;
+        var least = LeastAtStart + (Least - LeastAtStart) * (float)Math.Clamp((now - StartedAt) / StartSeconds, 0, 1);
+        if(high - low < least) low = MathF.Max(0f, high - least);
+        return ToyMixer.Clamp01((at - low) / MathF.Max(high - low, least));
+    }
+}
+
 /// <summary>Whether a level is worth sending: a change of at least a step (or down to 0), and not sooner than the gap
 /// after the last one - the toy gets the latest, never a backlog. One per toy (a stroker: one more for its position).</summary>
 internal sealed class ToyGate {
