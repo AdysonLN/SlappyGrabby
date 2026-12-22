@@ -2781,7 +2781,7 @@ public sealed partial class Plugin {
                 tubeDir = z;
                 // measured from the character's model when that's done (times how snug), else the thickness setting
                 var measured = MeasuredRadius(hold.Actor);
-                tubeRadius = (measured > 0 ? measured * config.PenisFit : config.PenisRadius) * hold.ShaftScale / MathF.Max(rootScale.Y, 0.01f);
+                tubeRadius = (measured > 0 ? measured * config.PenisFit : config.PenisRadius) * hold.ShaftScale * SoftAcrossNow(hold.Actor) / MathF.Max(rootScale.Y, 0.01f);
                 if(PropShaftOf(hold.Actor) is { } toyTube) tubeRadius = toyTube.Radius / MathF.Max(rootScale.Y, 0.01f);   // (the test toy: its own thickness)
                 if(hold.Stroking && hold.StrokeThick != 0) tubeRadius = MathF.Max(0.004f, tubeRadius + hold.StrokeThick / MathF.Max(rootScale.Y, 0.01f));
                 fingerThickness = 0.008f * scaleBy * handGrow;

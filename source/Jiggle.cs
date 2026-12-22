@@ -460,7 +460,8 @@ public sealed partial class Plugin {
         run.PulseHead = (run.PulseHead + 1) % 4;
         // (deep: swells quickly going in, held while in, goes down more slowly coming out - never below normal)
         var depth = run.Depth >= 0f ? run.Depth : 0f;
-        var rate = depth > run.Swell ? 10f : 4f;
+        var byBone = WornParts(actor).BulgeBone;   // (BellyBone.cs)
+        var rate = depth > run.Swell ? byBone ? BulgeSwells : 10f : byBone ? BulgeSinks : 4f;
         run.Swell += (depth - run.Swell) * (1 - MathF.Exp(-dt * rate));
         run.PulseSpeed += pulse;
         var bellyStyle = JiggleStyleOf(actor, JiggleBelly);
@@ -487,6 +488,7 @@ public sealed partial class Plugin {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         var body = HandBody(actor);
+        if(byBone && BellyByBone(actor, body, pose, amount)) return;
         int spine = BoneIndex(body, pose, "j_sebo_a"), next = BoneIndex(body, pose, "j_sebo_b");
         if(spine < 0 || next < 0) return;
         var bone = BoneAt(pose, spine, hkaPose.PropagateOrNot.DontPropagate);
