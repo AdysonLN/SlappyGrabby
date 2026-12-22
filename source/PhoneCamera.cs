@@ -176,13 +176,7 @@ public sealed partial class Plugin {
             // turns the view round where the lens is
             var look = GameCameraLook;
             var (right, up) = PhoneAxes(look, Vector3.UnitY);
-            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, myBodyYaw);
-            var target = myFaceAt + Vector3.Transform(BackPhoneOffset(Vector3.Transform(look, Quaternion.Inverse(turn))) -
-                new Vector3(0, config.PhoneBack.HoldUp, config.PhoneBack.HoldForward), turn) * scale;
-            // The rear lens is on the outside of the case. During the hand
-            // transition keep the camera clear of the character's head.
-            var lens = (phoneSettled ? myPhoneAt : target) + (look * .065f + up * .049f) * scale;
-            phonePivotLocal = Local(lens);
+            phonePivotLocal = Local(BackPhoneLens((Vector3)obj->Position, scale));
             phonePivotShift = (right * phoneFramePan.X + up * phoneFramePan.Y) * scale + sitShift;
             phoneBackZoom = Math.Clamp(.22f * scale, .12f, .55f);
             HoldPhoneCamera(phoneBackZoom);

@@ -14,9 +14,12 @@ public sealed partial class Plugin {
 
     /// <summary>Standing there with the legs their own: free to turn the hips. Not sat, crouched, kissing, in a DPS, carried
     /// or carrying - those have the hips themselves.</summary>
-    private unsafe bool PhoneHipsFree(nint actor) {
+    private bool PhoneHipsFree(nint actor) => CrouchLevelOf(actor) <= .01f && PhoneFeetFree(actor);
+
+    /// <summary>On their own feet: not sat, asleep, in an emote's loop, kissing, in a DPS, carried or carrying.</summary>
+    private unsafe bool PhoneFeetFree(nint actor) {
         if(((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode != FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.Normal) return false;
-        if(CrouchLevelOf(actor) > .01f || kissWeight.ContainsKey(actor) || kissStances.ContainsKey(actor) || carryPosed.Contains(actor) || carryCarriers.Contains(actor)) return false;
+        if(kissWeight.ContainsKey(actor) || kissStances.ContainsKey(actor) || carryPosed.Contains(actor) || carryCarriers.Contains(actor)) return false;
         foreach(var (from, on, _, _) in dpsNow) if(from == actor || on == actor) return false;
         return true;
     }

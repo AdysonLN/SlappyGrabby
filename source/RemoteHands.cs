@@ -184,6 +184,7 @@ public sealed partial class Plugin {
         public Vector3 PhoneOffsetShown = new(float.NaN);
         public bool PhoneLevel;                              // (said from the way they face, their lean left out - a selfie)
         public float PhoneLevelShown;
+        public bool PhoneFilming;                            // (they film with its back camera - PhoneBack.cs)
         public float[]? PhoneHeldShown;
         public int Sign;                                     // (the hand sign they're making - HandSigns.cs; 0: none)
         public SignPlace? SignHeld;

@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (Vector3 End, Vector3 PhoneAt, Quaternion PhoneTurn)> stickEnds = new();
 
     /// <summary>Your phone's on the stick (Selfie and Me - not the rear lens, nor the toy remote's phone).</summary>
-    private bool SelfieStickOn => config.PhoneStick && phoneCam != 1 && !PhoneForRemote;
+    private bool SelfieStickOn => config.PhoneStick && !PhoneFilming && !PhoneForRemote;
     private float SelfieStickLength => Math.Clamp(config.PhoneStickLength, SelfieStickLeast, SelfieStickMost);
 
     // (the arm's own range - how bent / stretched the wheel takes it)

@@ -53,6 +53,7 @@ public sealed partial class Plugin {
         phoneFrameRequest = null;
         selfieAiming = selfieAimReturning = selfieTurnStarted = false;
         selfieAimYaw = selfieAimPitch = 0;
+        selfieRound = target.X;
         var current = PhoneAngles();
         camera->DirH = WrapAngle(camera->DirH + cameraTurnSign * WrapAngle(target.X - current.X));
         camera->DirV = Math.Clamp(phoneCam == 0 ? -target.Y : target.Y, camera->DirVMin, camera->DirVMax);
@@ -84,7 +85,7 @@ public sealed partial class Plugin {
         ImGui.SameLine();
         if(ImGui.Button(selfie ? "High" : "Up", size)) phoneFrameRequest = new(0, MathF.Min(upper, 55 * degree));
         ImGui.PushItemWidth(size.X * 2.1f);
-        var yaw = angle.X / degree;
+        var yaw = (selfie && !SelfieAimed ? selfieRound : angle.X) / degree;
         var pitch = angle.Y / degree;
         var moved = false;
         if(selfie) {
@@ -106,6 +107,10 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Checkbox("Eyes", ref pose.Eyes)) Save();
             ImGui.SliderFloat("Neck follow", ref pose.NeckShare, 0, 1, "%.2f");
+            if(ImGui.IsItemDeactivatedAfterEdit()) Save();
+        }
+        if(!selfie) {
+            ImGui.SliderFloat("Walking shake", ref config.PhoneShake, 0, 2, "%.1fx");
             if(ImGui.IsItemDeactivatedAfterEdit()) Save();
         }
         ImGui.SliderFloat("Horizontal", ref phoneFramePan.X, -.28f, .28f, "%.2f m");
