@@ -2464,6 +2464,8 @@ public sealed partial class Plugin {
     private unsafe void ApplyHands() {
         strokeLinks.Clear();
         handsAfterKiss.Clear();
+        handsWithPhone.Clear();
+        handsAfterPhones.Clear();
         if(!gposeHandAsks.IsEmpty) GposeHandAsksRun();   // (GPose's Action list: a hand held - GposeActions.cs)
         for(var i = 0; i < 2; i++) handDebug[i].Valid = false;
         handsPosedNow.Clear();
@@ -2472,6 +2474,7 @@ public sealed partial class Plugin {
             var self = SelfActor();
             if(self == null) hands[0] = hands[1] = null;
             else if(HandsAfterKissFor(self.Address, hands)) handsAfterKiss.Add((self.Address, hands, true));
+            else if(HandsWaitForPhone(self.Address, hands, true, false)) { }   // (a body a phone turns: after it - PhoneHands.cs)
             else using(Time("hands: yours")) ApplyHandSet(self.Address, hands, true, followed, true);
         }
         // paired players' hands (sync): the same, on their characters
@@ -2480,6 +2483,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null) && HandsDetail(remote.Owner, remote.Hands) is var detail and < 2) {
                 if(HandsAfterKissFor(remote.Owner, remote.Hands)) { handsAfterKiss.Add((remote.Owner, remote.Hands, false)); continue; }
+                if(HandsWaitForPhone(remote.Owner, remote.Hands, false, detail == 1)) continue;
                 if(detail == 1) perfPairsCheap++; else perfPairsFull++;
                 using(Time("hands: pairs'")) {
                     handsCheapNow = detail == 1;

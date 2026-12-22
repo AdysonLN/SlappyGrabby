@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using FFXIVClientStructs.Havok.Animation.Rig;
+
+namespace GrabbySlappy;
+
+// Hands on a body a phone has turned. The hands are posed before the phones - so a hand on your own hips, chest or head
+// was put where they'd be without the turn, and whoever held you had their hand there too. Those are put off till the
+// body's turned (as the kiss does with hands held), and what's picked with the mouse goes by the body as it's drawn.
+public sealed partial class Plugin {
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, int> phoneTurnedAt = new();   // (who a phone turned, and the frame it last did)
+    private readonly Dictionary<nint, (HandHold?[] Set, bool Local, bool Cheap)> handsWithPhone = new();   // (on their own body, the phone in the other hand: in the phone's own pass)
+    private readonly List<(nint Who, HandHold?[] Set, bool Local, bool Cheap)> handsAfterPhones = new();   // (on someone turned: once all the phones are done)
+
+    private bool PhoneTurned(nint actor) => phoneTurnedAt.TryGetValue(actor, out var at) && at >= renderFrame - 2;
+
+    /// <summary>...and how they're drawn is measured each frame (a crowd's aren't - what was last measured of them could be old).</summary>
+    private bool PhoneDrawn(nint actor) => PhoneTurned(actor) && Array.IndexOf(deltaActors, actor) >= 0;
+
+    /// <summary>These hands are put off till the phones have turned who they're on (true: not posed now).</summary>
+    private bool HandsWaitForPhone(nint actor, HandHold?[] set, bool local, bool cheap) {
+        if(phoneTurnedAt.IsEmpty) return false;
+        if(phoneWeight.TryGetValue(actor, out var up)) {
+            // (all the way up: while it's still coming up or going down, the old way - along with the turn)
+            var side = PhoneSideOf(actor);
+            if(up < .999f || !PhoneTurned(actor) || set[side] != null || set[1 - side] is not { Leash: false } own || own.Actor != actor) return false;
+            handsWithPhone[actor] = (set, local, cheap);
+            return true;
+        }
+        var on = false;
+        foreach(var hold in set) {
+            if(hold == null) continue;
+            if(hold.Leash || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) return false;
+            on |= hold.Actor != actor && PhoneTurned(hold.Actor);
+        }
+        if(on) handsAfterPhones.Add((actor, set, local, cheap));
+        return on;
+    }
+
+    /// <summary>(The phone's pass, the body turned) the other hand, on its own body.</summary>
+    private unsafe void PoseHandWithPhone(nint actor, Body body, hkaPose* pose, Dictionary<int, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf> starts, HashSet<int> touched) {
+        if(!handsWithPhone.Remove(actor, out var waiting)) return;
+        // (what the game had under the arm as the turn's carried it: the hands start from it as it is now, and note that)
+        var other = 1 - PhoneSideOf(actor);
+        var upper = BoneIndex(body, pose, $"j_ude_a_{SideName[other]}");
+        if(upper >= 0)
+            foreach(var index in Subtree(body, pose, ArmTop(body, pose, other, upper))) {
+                var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+                if(bone != null && starts.TryGetValue(index, out var start)) body.Last[index] = new Written { Valid = true, Base = start, Result = *bone };
+            }
+        ForgetSkinNow(actor);
+        handsCheapNow = waiting.Cheap;
+        try { ApplyHandSet(actor, waiting.Set, waiting.Local, new List<nint>(), false, true); } finally { handsCheapNow = false; }
+        if(upper >= 0) foreach(var index in Subtree(body, pose, ArmTop(body, pose, other, upper))) touched.Add(index);
+    }
+
+    /// <summary>(After the phones) the hands on someone turned; and any still waiting for a phone that didn't come.</summary>
+    private void HandsAfterPhones() {
+        foreach(var (actor, at) in phoneTurnedAt) {
+            if(at < renderFrame - 2) phoneTurnedAt.TryRemove(actor, out _);
+            else ForgetSkinNow(actor);   // (read before the turn: read again)
+        }
+        foreach(var (who, waiting) in handsWithPhone) handsAfterPhones.Add((who, waiting.Set, waiting.Local, waiting.Cheap));
+        handsWithPhone.Clear();
+        if(handsAfterPhones.Count == 0) return;
+        var followed = new List<nint>();
+        foreach(var (who, set, local, cheap) in handsAfterPhones) {
+            if(!ObjectAlive(who)) continue;
+            handsCheapNow = cheap;
+            try { ApplyHandSet(who, set, local, followed, true); } finally { handsCheapNow = false; }
+        }
+        handsAfterPhones.Clear();
+        if(followed.Count == 0) return;
+        var all = new List<nint>(deltaActors);
+        foreach(var who in followed) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
+        deltaActors = all.ToArray();
+    }
+
+    private void ForgetSkinNow(nint actor) {
+        if(skins.TryGetValue(actor, out var cloud) && cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
+    }
+
+    /// <summary>(Off the bone update) how far one of their other skeletons - the hair's, the face's, a tail's - is from
+    /// where the body as drawn has the bone it hangs on. Nothing if it's there already.</summary>
+    private unsafe Matrix4x4 PhoneHungShift(nint actor, hkaPose* hung) {
+        if(OnBoneThread || hung == null || hung->Skeleton == null || !PhoneDrawn(actor) || BodyFor(actor).Drawn is not { } drawn) return Matrix4x4.Identity;
+        if(crouchShift.TryGetValue(actor, out var crouched) && renderFrame - crouched.Frame <= 3) return Matrix4x4.Identity;   // (crouched: moved by that)
+        if(phoneHung.TryGetValue((nint)hung, out var known) && known.Frame == renderFrame) return known.Shift;
+        if(phoneHung.Count > 64) phoneHung.Clear();
+        var found = PhoneHungFrom(actor, hung, drawn);
+        phoneHung[(nint)hung] = (renderFrame, found);
+        return found;
+    }
+    private readonly Dictionary<nint, (int Frame, Matrix4x4 Shift)> phoneHung = new();   // (UI only)
+
+    private unsafe Matrix4x4 PhoneHungFrom(nint actor, hkaPose* hung, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[] drawn) {
+        var body = HandBody(actor);
+        var pose = Pose(actor, out _);
+        if(pose == null || pose == hung) return Matrix4x4.Identity;
+        var bones = hung->Skeleton->Bones;
+        for(var i = 0; i < bones.Length; i++) {
+            var name = bones[i].Name.String;
+            if(name is not ("j_kao" or "j_kosi")) continue;
+            var on = BoneIndex(body, pose, name);
+            if(on < 0 || on >= drawn.Length || !PeekModel(hung, i, out var now)) break;
+            var turn = Quaternion.Normalize(Q(drawn[on].Rotation) * Quaternion.Conjugate(Q(now.Rotation)));
+            var shift = Matrix4x4.CreateTranslation(-V(now.Translation)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(V(drawn[on].Translation));
+            return float.IsFinite(shift.M41 + shift.M42 + shift.M43 + shift.M11) ? shift : Matrix4x4.Identity;
+        }
+        return Matrix4x4.Identity;
+    }
+}

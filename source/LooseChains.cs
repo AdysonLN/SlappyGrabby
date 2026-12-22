@@ -129,6 +129,8 @@ public sealed partial class Plugin {
         if(!ChainLine(pose, links, kind, points)) return false;
         var part = kind == ZoneKind.Tail ? CrouchShiftHips : CrouchShiftHead;
         for(var i = 0; i < points.Count; i++) points[i] = CrouchShown(actor, points[i], part);
+        var shift = PhoneHungShift(actor, pose);
+        if(shift != Matrix4x4.Identity) for(var i = 0; i < points.Count; i++) points[i] = Vector3.Transform(points[i], shift);
         return true;
     }
 
