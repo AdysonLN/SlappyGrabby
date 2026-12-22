@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // brows. The chest's own frame: X left, Y up, Z ahead.
 internal static class PhoneHeadSolver {
     private const float Degree = MathF.PI / 180;
-    internal const float HipsMost = 35 * Degree, BackMost = 45 * Degree;
+    internal const float HipsMost = 45 * Degree, BackMost = 55 * Degree;
 
     private static float Ease(float a, float b, float x) { var t = Math.Clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 
@@ -45,8 +45,22 @@ internal static class PhoneHeadSolver {
     /// <summary>The face turned this far round and up, as a turn off the chest's frame.</summary>
     internal static Quaternion Turn(float yaw, float pitch) => Quaternion.CreateFromYawPitchRoll(yaw, -pitch, 0);
 
-    /// <summary>What the head makes of that: nearly all of it, up to what a neck does; the eyes have the rest.</summary>
-    internal static (float Yaw, float Pitch) Head(float yaw, float pitch) => (Soft(yaw, 52 * Degree, 74 * Degree), Soft(pitch, 34 * Degree, 52 * Degree));
+    /// <summary>What the head makes of that: nearly all of it, up to what a neck does; the eyes have the rest. Further back
+    /// than down: eyes turned up go under their lids, so the head does the looking up.</summary>
+    internal static (float Yaw, float Pitch) Head(float yaw, float pitch) => (Soft(yaw, 52 * Degree, 74 * Degree),
+        pitch > 0 ? Soft(pitch, 52 * Degree, 72 * Degree) : Soft(pitch, 34 * Degree, 52 * Degree));
+
+    /// <summary>What the eyes do of the rest - <paramref name="to"/>: the way to look, off where the face is turned (X left,
+    /// Y up, Z ahead). Nearly all of it, up to the most they turn: far round to a side, less down, and
+    /// only a little up - the iris stays out from under the lid.</summary>
+    internal static Quaternion Eyes(Vector3 to, float most) {
+        var flat = MathF.Sqrt(to.X * to.X + to.Z * to.Z);
+        // (straight above or below, which side it's on says nothing)
+        var yaw = MathF.Atan2(to.X, to.Z) * Ease(.12f, .45f, flat / MathF.Max(to.Length(), 1e-4f));
+        var high = MathF.Min(most, to.Y > 0 ? EyesUpMost : EyesDownMost);
+        return Turn(Soft(yaw, most * .85f, most), Soft(MathF.Atan2(to.Y, flat), high * .6f, high));
+    }
+    private const float EyesUpMost = 16 * Degree, EyesDownMost = 32 * Degree;
 
     /// <summary>The neck's part of it - with a little lean to the side it turns to, as a neck does.</summary>
     internal static Quaternion Neck(float yaw, float pitch) =>

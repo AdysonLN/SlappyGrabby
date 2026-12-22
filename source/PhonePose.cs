@@ -116,7 +116,7 @@ public sealed class PhonePose {
         ElbowBack = .15f, FingerBend = 1, ThumbBend = 1, ThumbAcross = 0,
         ShoulderShare = selfie ? .34f : .38f, ShoulderMost = selfie ? 22 : 34, Look = selfie, Eyes = selfie,
         ChestShare = selfie ? .16f : .07f, NeckShare = selfie ? .49f : .32f, LookMost = selfie ? 58 : 48, EyesUp = .055f,
-        EyesForward = .078f, EyesMost = selfie ? 34 : 26
+        EyesForward = .078f, EyesMost = selfie ? 48 : 26
     };
     internal static void UpgradeShoulder(PhonePose p) {
         if(p.ShoulderShare != .59f || p.ShoulderMost != 43) return;   // (set by hand: left as set)

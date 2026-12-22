@@ -267,8 +267,8 @@ public sealed partial class Plugin {
             if(phoneEditMode == 0) {
                 if(Section("SELFIE CAMERA - where the camera is (shared)###phcam", cameraColour)) {
                     ImGui.TextWrapped("How far you can swing the phone (dragging the mouse) - the camera stays inside:");
-                    Slider("To your left (the phone hand's side)##phl", ref config.PhoneSelfieLeft, PhoneDefaults.PhoneSelfieLeft, 0f, 150f, "%.0f deg", "How far round to your left (the side the phone's in) the phone (and camera) can go.");
-                    Slider("To your right##phl", ref config.PhoneSelfieRight, PhoneDefaults.PhoneSelfieRight, 0f, 150f, "%.0f deg", "How far round to your right (across your face) the phone (and camera) can go.");
+                    Slider("To your left (the phone hand's side)##phl", ref config.PhoneSelfieLeft, PhoneDefaults.PhoneSelfieLeft, 0f, 200f, "%.0f deg", "How far round to your left (the side the phone's in) the phone (and camera) can go.");
+                    Slider("To your right##phl", ref config.PhoneSelfieRight, PhoneDefaults.PhoneSelfieRight, 0f, 200f, "%.0f deg", "How far round to your right (across your face) the phone (and camera) can go.");
                     Slider("Up (above your face)##phl", ref config.PhoneSelfieUp, PhoneDefaults.PhoneSelfieUp, 0f, 89f, "%.0f deg", "How high above your face the phone (and camera) can go.");
                     Slider("Down (below your face)##phl", ref config.PhoneSelfieDown, PhoneDefaults.PhoneSelfieDown, 0f, 89f, "%.0f deg", "How low below your face the phone (and camera) can go. Big (60-80): down by your belly, looking up.");
                     ImGui.TextWrapped("Camera only - the arm and phone stay put:");
@@ -367,7 +367,7 @@ public sealed partial class Plugin {
                 Slider("Where your eyes are: up##ph", ref p.EyesUp, dp.EyesUp, -0.3f, 0.3f, "%.3f m", "Where on your head the eyes are (from the head bone) - what's aimed at the phone / camera.");
                 Slider("Where your eyes are: forward##ph", ref p.EyesForward, dp.EyesForward, -0.3f, 0.3f, "%.3f m", "Where on your head the eyes are (from the head bone) - what's aimed at the phone / camera.");
                 changed |= UiToggle("Eyes look at it too##ph", ref p.Eyes);
-                Slider("Eyes turn at most##ph", ref p.EyesMost, dp.EyesMost, 0f, 45f, "%.0f deg", "How far the eyes turn at most.");
+                Slider("Eyes turn at most##ph", ref p.EyesMost, dp.EyesMost, 0f, 58f, "%.0f deg", "How far the eyes turn at most.");
                 ImGui.TextDisabled("In Selfie the eyes look right at the camera (at the phone otherwise).");
             }
             ImGui.Spacing();
