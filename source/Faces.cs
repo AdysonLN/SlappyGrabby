@@ -132,6 +132,7 @@ public sealed partial class Plugin {
     /// <summary>How far this one's tongue is tipped up (+) or down (-), degrees: the idle face's or the DPS faces' own.</summary>
     private float TongueLiftOf(nint actor, bool idle) {
         float lift;
+        if(idle && CrowdFace(CrowdOf(actor)) is { } given) return TongueTurn(given.TongueLift);
         if(!MineFor(actor) && StyleFor(actor) is { } remote) lift = idle ? remote.IdleTongueLift : remote.FaceTongueLift;
         else lift = idle ? mainConfig.IdleFaceTongueLift : mainConfig.FaceTongueLift;
         return float.IsFinite(lift) ? Math.Clamp(lift, -TongueLiftMost, TongueLiftMost) : 0f;
@@ -140,6 +141,7 @@ public sealed partial class Plugin {
     /// <summary>How far this one's tongue is swung left (-) or right (+), degrees: the idle face's or the DPS faces' own.</summary>
     private float TongueSideOf(nint actor, bool idle) {
         float side;
+        if(idle && CrowdFace(CrowdOf(actor)) is { } given) return TongueTurn(given.TongueSide);
         if(!MineFor(actor) && StyleFor(actor) is { } remote) side = idle ? remote.IdleTongueSide : remote.FaceTongueSide;
         else side = idle ? mainConfig.IdleFaceTongueSide : mainConfig.FaceTongueSide;
         return float.IsFinite(side) ? Math.Clamp(side, -TongueLiftMost, TongueLiftMost) : 0f;
@@ -232,6 +234,7 @@ public sealed partial class Plugin {
         if(config.Enabled) foreach(var (_, on) in grabTitsNow) Mood(on, false, false);
         // (the test prop in one of your spots: your face as for a pair's)
         if(config.Enabled && DpsPropWorking() is >= 0 and <= 2 and var propSpot && SelfActor() is { } propOn) Mood(propOn.Address, false, propSpot == 2);
+        if(config.Enabled) foreach(var (toyOn, toySpot) in ToyboxTaken()) Mood(toyOn, false, toySpot == 2);
         if(config.Enabled) NoteFaceClimaxes(now, Mood);
         if(config.Enabled) foreach(var (owner, activity) in faceActivity)
             if(faceMoods.TryGetValue(owner, out var face) && face.In)
@@ -696,7 +699,9 @@ public sealed partial class Plugin {
         var pop = upperLook?.Gesture == IdleGesture.DoubleTake
             ? m.Motion.EyePop * baseAmount * MathF.Min(1.45f, 1 + over * .2f) : 0;
         int popHead = -1, popLeft = -1, popRight = -1;
-        var selfieEyes = eyesFree >= .999f && phoneUp && phoneCam == 0 && SelfActor()?.Address == actor;
+        // (Export Pose: the frame picked on its slider, held - FacePose.cs)
+        var heldFrame = picking ? null : HeldFaceFrame(actor, count);
+        var selfieEyes = heldFrame == null && eyesFree >= .999f && phoneUp && phoneCam == 0 && SelfActor()?.Address == actor;
         if((pop > .001f || selfieEyes) && names.TryGetValue("j_kao", out var popRoot)) {
             popHead = popRoot;
             if(names.TryGetValue("j_f_eye_l", out var lEye)) popLeft = lEye;
@@ -712,7 +717,7 @@ public sealed partial class Plugin {
                 local[i].At += Vector3.Transform(Vector3.UnitZ, inParent) * (.023f * pop);
                 local[i].Size *= 1 + .48f * pop;
             }
-            result[i] = p >= 0 && p < i ? Compose(result[p], local[i]) : game[i];
+            result[i] = p >= 0 && p < i ? Compose(result[p], heldFrame != null ? heldFrame[i] : local[i]) : game[i];
             if(selfieEyes && (i == popLeft || i == popRight))
                 result[i].Rotation = game[i].Rotation;
         }
@@ -720,6 +725,10 @@ public sealed partial class Plugin {
             pose->ModelPose[i] = result[i];
             w.Base[i] = game[i];
             w.Result[i] = result[i];
+        }
+        if(!picking) {
+            KeepFaceFrame(actor, m, local, now);   // (Export Pose - FacePose.cs)
+            TakeFacePose(actor, heldFrame != null, pose, result);
         }
         // Hands solve before faces. Keep the final lower lip in head space so
         // next frame's fingertip follows the jaw without lagging the head.
@@ -810,6 +819,8 @@ public sealed partial class Plugin {
         // (a selfie - yours, or a pair's: on the camera)
         if(SelfActor()?.Address == actor ? phoneUp && phoneCam == 0 && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes
             : RemoteFor(actor) is { PhoneUp: true } && RemoteHeldShown(actor) is { Look: true, Eyes: true }) return 1f - EyesRolledBack(actor);
+        // (looking at your camera, as you told them: on that)
+        if(crowd.TryGetValue(actor, out var look) && look.Weight > 0) return SmoothStep(look.Weight) * (1f - EyesRolledBack(actor));
         var chara = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
         // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
         var targeting = SelfActor()?.Address == actor ? selfTargeting && !Client.IsGPosing : (ulong)chara->TargetId is not (0 or 0xE0000000UL);
@@ -827,7 +838,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<(nint Skeleton, int Count), bool[]> faceKeptOf = new();
     /// <summary>Yours as set (the phone out: always); a pair's as they say; anyone else's: over it, as ever.</summary>
     private bool IdleFaceThroughEmotes(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? phoneUp || mainConfig.IdleFaceInEmotes : RemoteFor(actor) is not { } remote || remote.IdleFaceInEmotes;
+        SelfActor() is { } me && me.Address == actor ? phoneUp || mainConfig.IdleFaceInEmotes : CrowdFace(CrowdOf(actor)) != null || RemoteFor(actor) is not { } remote || remote.IdleFaceInEmotes;
 
     /// <summary>Just standing or sitting there - its idle (any of them), a sit - with nothing played on top: an idle's
     /// own look is no expression to give way to.</summary>

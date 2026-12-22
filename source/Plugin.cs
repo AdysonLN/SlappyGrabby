@@ -264,6 +264,7 @@ public sealed class Settings : IPluginConfiguration {
     public int IdleFaceMouth;                // (combined: the mouth's expression - 0: none, the mouth left as it is)
     public List<IdleFacePreset>? IdleFaceFavorites = new();   // (saved idle faces, by name - IdleFace.cs)
     public bool IdleFaceTongue, IdleFaceDrool;  // ...the tongue out; drool off the lips (or the tongue)
+    public string? FacePoseFolder;             // (where Export Pose saved last)
     public float IdleFaceTongueLift;            // ...the tongue tipped up (+) or down (-), degrees
     public float FaceTongueLift;                // the DPS faces' tongue tipped up (+) or down (-), degrees
     public float FaceTongueSide;                // ...and swung left (-) or right (+), degrees
@@ -415,6 +416,20 @@ public sealed class Settings : IPluginConfiguration {
     public bool DpsDefaults4;                   // (the spots and the test prop's places as they now come: put in once)
     public float[]? DpsPropOffsets;
     public float DpsToySpeed = 80f, DpsToySize = 1f;   // the test toy: strokes a minute, its size
+    public int ToyMotionKey;                   // the Toybox's Motion key (ToyBox.cs)...
+    public bool ToyMotionToggle = true;         // ...pressed once on, once off (false: on while held)
+    public float ToySpeed = 45f, ToyDepth = 0.75f, ToyDepthMin = 0.15f;   // ...strokes a minute, how deep and how shallow (of what the toy can)
+    public System.Numerics.Vector3[]? ToyColors;    // each toy's colour (null: as they come)...
+    public System.Numerics.Vector3[]? ToyAccents;   // ...and its second colour (the base, the head...)
+    public float ToyVibe = 1f;                  // the wand's buzz (0: off)
+    public float ToyFloppy = 1f;                // how much the toys sag and wobble (0: stiff)
+    public float[]? ToySizes;                   // (before: one size for both - read for the two below till they're set)
+    public float[]? ToyLengths;                 // ...and length
+    public float[]? ToyWidths;                  // ...and thickness
+    public float[]? ToyClears;                  // ...and how see-through (0: solid)
+    public int ToyPattern;                      // the strokes' pattern (ToyBox.cs ToyPatternNames)
+    public float ToyArch = 0.7f;                // how much it curves into a spot from the way it's held (0: straight in)
+    public Dictionary<string, float[]>? ToyEdits;   // the hand holding a toy moved: "toy:side" - as SignEdits
     public int DpsToyHole = -1;                 // ...the spot it goes into (-1: each in turn)              // the DPS test prop: each spot's own offset - pussy, butthole, mouth x (right, up, forward m; tilt, turn, roll deg)
     public float[] JiggleStrength = { 1f, 1f, 1f, 3f };      // ...and how strong (1: as it comes)
     public bool DpsShowSpots = true;            // your spots shown on you - while their settings are open in the DPS tab
@@ -440,8 +455,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool PhoneGrid = true, PhonePortrait, PhoneSquare;   // (the last two: from before there were more shapes - read once, into the one below)
     public string PhoneShape = "16:9";          // (the shot's shape - PhoneCaption.cs)
     public float PhoneTextAt = .62f, PhoneTextTall = 1f;   // (the text on the shot: how far down it, how tall its bar - times the text's own)
-    public bool PhoneCrowd;                    // (everyone around looks at the camera - on your screen only)
-    public float PhoneCrowdWithin = 8f;        // (...everyone this near you, metres)
+    public float PhoneCrowdWithin = 8f;        // (the people around, listed on the phone: this near you, metres)
+    public bool PhoneCrowdNpc = true, PhoneCrowdPc = true;   // (...NPCs, players)
     public bool PhoneRightHand;                 // the phone in the right hand: every mode's setup mirrored
     public int PhoneAimKey = (int)VirtualKey.SHIFT;   // held in Selfie: the phone stays where it's held, the camera turns its view (down over your body); a tap: back on your face. 0 = not set
     // the phone camera's field of view - radians, as the game (and Cammy) have it: the game's own is 0.78, zooming in to
@@ -1042,6 +1057,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsDevWindow = new DpsDevWindow(this);
         windows.AddWindow(dpsDevWindow);
         dpsConfigWindow = new DpsConfigWindow(this);
+        toyboxWindow = new ToyboxWindow(this);
+        windows.AddWindow(toyboxWindow);
         windows.AddWindow(dpsConfigWindow);
         statsWindow = new StatsWindow(this);
         windows.AddWindow(statsWindow);
@@ -1504,7 +1521,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("leash actors", UpdateLeashActors);
         Step("render order", KeepRenderOrder);
         Step("phone", UpdatePhone);
-        Step("sign handles", () => { DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); });
+        Step("toybox", UpdateToybox);
+        Step("sign handles", () => { DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); });
+        Step("face pose export", UpdateFacePoseExport);
         Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
         Step("zoom lock", UpdateZoomLock);
         Step("hand debug", DrawHandDebug);
@@ -1603,7 +1622,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("dangle")) ApplyDangle(false);
             using(Time("limits")) ApplyJointLimits();
             HeadTrace("dangle+limits");
-            using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyRemoteToys(); }
+            using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyRemoteToys(); ApplyToybox(); }
             HeadTrace("dps");
             using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); ApplyRemoteClamps(); ApplyPatKicks(); }
             HeadTrace("jiggle");

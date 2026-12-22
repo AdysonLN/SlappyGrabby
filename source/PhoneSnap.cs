@@ -187,7 +187,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The shutter: over the zoom, on its left (no room there: under the bar). It fills as Space is held.</summary>
-    private void DrawPhotoButton(Vector2 bar, Vector2 barSize, float top, ImGuiViewportPtr viewport, float pad, float height, bool zoomUnder) {
+    private float DrawPhotoButton(Vector2 bar, Vector2 barSize, float top, ImGuiViewportPtr viewport, float pad, float height, bool zoomUnder) {
         var scale = UiScale;
         var gap = 5 * scale;
         var px = MathF.Round(ImGui.GetFontSize() * 1.08f);
@@ -198,7 +198,7 @@ public sealed partial class Plugin {
         var iconSize = Measure(iconFont, px, icon);
         var textSize = Measure(font, px, text);
         var size = new Vector2(MathF.Ceiling(iconSize.X + textSize.X + 8 * scale + 2 * 15 * scale), MathF.Ceiling(height * 1.15f));
-        var at = new Vector2(MathF.Round(bar.X + pad), MathF.Round(top - size.Y - gap));
+        var at = new Vector2(MathF.Round(bar.X + (barSize.X - size.X) / 2), MathF.Round(top - size.Y - gap));
         if(at.Y < viewport.Pos.Y) at.Y = bar.Y + barSize.Y + gap + (zoomUnder ? PhoneZoomTall(pad, height) + gap : 0);
         ImGui.SetNextWindowPos(at, ImGuiCond.Always);
         ImGui.SetNextWindowSize(size, ImGuiCond.Always);
@@ -232,6 +232,7 @@ public sealed partial class Plugin {
         }
         ImGui.End();
         ImGui.PopStyleVar(3);
+        return at.Y;
     }
 
     private static void OpenPhotos() {

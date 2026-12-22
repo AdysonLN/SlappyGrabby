@@ -211,7 +211,7 @@ public sealed partial class Plugin {
             if(jiggleThrusts.Count > 32) jiggleThrusts.Clear();
             jiggleThrusts[(from, on)] = t = new JiggleThrust();
         }
-        if(from != dpsPropActor || from == 0) JiggleRunOf(from, now).Taken = false;
+        if(!ToyStandInActor(from)) JiggleRunOf(from, now).Taken = false;
         var taken = JiggleRunOf(on, now);
         taken.Taken = true;
         // (how deep: as much of the shaft as is past the opening, against how far in the way in goes - all of it in from
@@ -236,7 +236,7 @@ public sealed partial class Plugin {
                 t.LastImpact = now;
                 var way = thrust.LengthSquared() > 1e-8f ? Vector3.Normalize(thrust) : Vector3.UnitZ;
                 // (the test prop giving: only the one taken reacts - and it's not counted)
-                var prop = from == dpsPropActor && from != 0;
+                var prop = ToyStandInActor(from);
                 JiggleImpact(on, true, way, t.Fastest);
                 if(!prop) JiggleImpact(from, false, way, t.Fastest);
                 ReactImpact(on, taken, true, way, t.Fastest);
@@ -313,7 +313,7 @@ public sealed partial class Plugin {
             run.Depth = -1f;
         }
         if(gone != null) foreach(var who in gone) jiggleRuns.Remove(who);
-        if(jiggleThrusts.Count > 0 && dpsNow.Length == 0 && dpsPropActor == 0) jiggleThrusts.Clear();   // (the test prop's too: its strokes are told apart by them)
+        if(jiggleThrusts.Count > 0 && dpsNow.Length == 0 && dpsPropActor == 0 && toyboxStandIns.Length == 0) jiggleThrusts.Clear();   // (the test prop's too: its strokes are told apart by them)
         if(jiggleWritten.Count > 512) jiggleWritten.Clear();
     }
 

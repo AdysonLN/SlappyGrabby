@@ -106,8 +106,6 @@ public sealed partial class Plugin {
             if(ImGui.Checkbox("Look at lens", ref pose.Look)) Save();
             ImGui.SameLine();
             if(ImGui.Checkbox("Eyes", ref pose.Eyes)) Save();
-            ImGui.SliderFloat("Neck follow", ref pose.NeckShare, 0, 1, "%.2f");
-            if(ImGui.IsItemDeactivatedAfterEdit()) Save();
         }
         if(!selfie) {
             ImGui.SliderFloat("Walking shake", ref config.PhoneShake, 0, 2, "%.1fx");

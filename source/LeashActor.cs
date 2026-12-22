@@ -152,6 +152,8 @@ public sealed partial class Plugin {
                 using var output = File.Create(file);
                 stream.CopyTo(output);
             }
+            // (a see-through toy: the model's vertex colours' alpha is how solid it's drawn, as the cum's - a copy with it set)
+            if(Array.IndexOf(ToyTypes, type) >= 0 && ToySolidOf(SkinPart(key)) is { } toySolid) file = ToyModelSolid(file, type, toySolid);
             paths[LeashModelPath] = file;
             if(type == DroolType) {
                 foreach(var map in DroolMaps) {
@@ -162,6 +164,7 @@ public sealed partial class Plugin {
                     paths[DroolTexturePath + map] = texture;
                 }
             } else if(CumType(type)) { paths[DripNormalPath] = WriteDripNormal(); paths[CumIdPath] = WriteCumId(); }
+            else if(Array.IndexOf(ToyTypes, type) >= 0 && ToySolidOf(SkinPart(key)) is { } solid) paths[ToyNormalPath(solid)] = WriteDripNormal(solid);   // (a see-through toy)
             // (the cum model - blobs and strands in one: on the cum skeleton, the leash's own with many more bones,
             // j_leash_00..247; only its look's collection gets it, the leash keeps its 16)
             if(CumBigType(type)) paths[LeashSkeletonPath] = WriteCumSkeleton();
@@ -170,6 +173,20 @@ public sealed partial class Plugin {
     }
 
     private readonly HashSet<string> leashTypeWritten = new();
+
+    /// <summary>A toy's model with every vertex's colour alpha set (the toys' models: ToyModels/build_toys.py's layout - the
+    /// vertex count at 648, the second stream after the first, 28 bytes each, its colour at 16..19).</summary>
+    private string ToyModelSolid(string from, string type, byte solid) {
+        var file = Path.Combine(Path.GetDirectoryName(from)!, $"m8146b0001_{type}_a{solid:x2}.mdl");
+        if(File.Exists(file) && File.GetLastWriteTimeUtc(file) >= File.GetLastWriteTimeUtc(from)) return file;
+        var bytes = File.ReadAllBytes(from);
+        const int VertexAt = 1456;
+        int count = BitConverter.ToUInt16(bytes, 648), second = VertexAt + 28 * count;
+        if(second + 28 * count > bytes.Length) return from;
+        for(var j = 0; j < count; j++) bytes[second + 28 * j + 19] = solid;
+        File.WriteAllBytes(file, bytes);
+        return file;
+    }
     private const string LeashSkeletonPath = "chara/monster/m8146/skeleton/base/b0001/skl_m8146b0001.sklb";
     private bool cumSkeletonWritten;
 
@@ -329,7 +346,7 @@ public sealed partial class Plugin {
 
     /// <summary>A stand-in that's a prop of yours, not a leash on someone (the phone, the test toy, the drips): its "leashed" half
     /// a number of its own, not a character.</summary>
-    private static bool PropStandInSlot(nint leashed) => leashed == PhoneSlot || leashed == StickSlot || RemoteToySlot(leashed) || leashed == DpsPropSlot || leashed == DripSlot || leashed == PullRopeSlot || leashed == SquirtSlot || leashed == MilkSlot || leashed == DroolSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);
+    private static bool PropStandInSlot(nint leashed) => leashed == PhoneSlot || leashed == StickSlot || RemoteToySlot(leashed) || ToyHandSlot(leashed) || leashed == DpsPropSlot || leashed == DripSlot || leashed == PullRopeSlot || leashed == SquirtSlot || leashed == MilkSlot || leashed == DroolSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);
 
     /// <summary>Every frame (UI): leashes made for those who need one, and taken away when they don't any more.</summary>
     private unsafe void UpdateLeashActors() {

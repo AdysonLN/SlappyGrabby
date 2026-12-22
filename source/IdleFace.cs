@@ -32,10 +32,14 @@ public sealed partial class Plugin {
                 c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleMouthStrength),
                 c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleCheekStrength),
                 CombinedMouth(c));
+        } else if(CrowdFace(CrowdOf(actor)) is { } given) {
+            var strong = ClampIdleStrength(given.Strength);   // (one you gave them for the shot: PhoneCrowdUi.cs)
+            face = (given.Face, strong, given.Tongue, given.Drool, given.Linked ? strong : MouthStrength(given.MouthStrength),
+                given.Linked ? strong : MouthStrength(given.CheekStrength), CombinedMouth(given.Combine, given.Face, given.Mouth));
         } else if(RemoteFor(actor) is { } remote) {
             if(remote.PhoneUp && remote.Face != 0) return null;
             face = remote.IdleFace ?? default;
-        } else if(IsActor(actor)) {
+        } else if(IsActor(actor) || signArms.ContainsKey((actor, 0)) || signArms.ContainsKey((actor, 1))) {
             face = (0, 0, false, false, 0, 0, -1);
         } else return null;
         if(MatchingLook(actor) is var match && match > 0) return (match, 1f, false, false, 1f, 1f, -1, default);
@@ -47,10 +51,11 @@ public sealed partial class Plugin {
 
     /// <summary>Combined: the mouth's own expression - -1 not combined (the eyes' one all over, or both the same one),
     /// 0 combined with no mouth (left as it is), else the mouth's expression.</summary>
-    private static int CombinedMouth(Settings c) {
-        if(!c.IdleFaceCombine) return -1;
-        var mouth = IdleLookFor(c.IdleFaceMouth) != null ? c.IdleFaceMouth : 0;
-        return mouth > 0 && mouth == c.IdleFace ? -1 : mouth;
+    private static int CombinedMouth(Settings c) => CombinedMouth(c.IdleFaceCombine, c.IdleFace, c.IdleFaceMouth);
+    private static int CombinedMouth(bool combine, int eyes, int other) {
+        if(!combine) return -1;
+        var mouth = IdleLookFor(other) != null ? other : 0;
+        return mouth > 0 && mouth == eyes ? -1 : mouth;
     }
 
     /// <summary>(Each frame, before the faces are worn) a face for everyone with an idle face who hasn't one going.</summary>
@@ -59,6 +64,7 @@ public sealed partial class Plugin {
         if(SelfActor() is { } me) Want(me.Address);
         if(duoState?.Preview is { } preview && PreviewActorReady(preview.Actor)) Want(preview.Actor.Address);
         foreach(var remote in remotes.Values) Want(remote.Owner);
+        foreach(var one in crowdNow) if(one.Worn != null || one.Sign.Kind != Gesture.None) Want(one.Who);
 
         void Want(nint actor) {
             if(actor == 0 || faceMoods.ContainsKey(actor) || faceMoods.Count > 32) return;
@@ -172,7 +178,6 @@ public sealed partial class Plugin {
         private string search = string.Empty;
         private string favoriteName = string.Empty;
         private bool blendOpen, tongueOpen;   // (the two sections below the list: folded to start with)
-        private IdleFacePreset? beforeFavorite;   // (a favorite worn: the settings as they were before it - back on leaving it)
 
         public IdleFaceWindow(Plugin plugin) : base(plugin, "Face###GrabbySlappyIdleFace") { }
 
@@ -228,7 +233,7 @@ public sealed partial class Plugin {
                 if(existing >= 0) ImGui.TextDisabled("Replaces the favorite of that name.");
                 ImGui.BeginDisabled(name.Length == 0);
                 if((ImGui.Button(existing >= 0 ? "Replace" : "Save") || enter) && name.Length > 0) {
-                    var saved = Capture(name);
+                    var saved = plugin.CaptureFace(name);
                     if(existing >= 0) favorites[existing] = saved; else favorites.Add(saved);
                     changed = true;
                     ImGui.CloseCurrentPopup();
@@ -288,11 +293,8 @@ public sealed partial class Plugin {
                     var fav = favorites[i];
                     ImGui.TableNextColumn();
                     ImGui.PushID("fav" + i);
-                    // (its icon: the first expression it was saved with)
-                    var first = IdleLookFor(fav.Face) ?? (fav.Combine ? IdleLookFor(fav.Mouth) : null);
-                    if(PanelChoice(fav.Name, column, IsWorn(fav), first?.Icon ?? FontAwesomeIcon.Star)) {
-                        beforeFavorite ??= Capture(string.Empty);   // (from one favorite to another: still as before the first)
-                        Apply(fav);
+                    if(PanelChoice(fav.Name, column, plugin.FavoriteWorn(fav), FavoriteIcon(fav))) {
+                        plugin.WearFavorite(fav);
                         changed = true;
                     }
                     if(ImGui.IsItemHovered()) PluginTip.Show(fav.Name, Describe(fav), ("Apply", "LMB"), ("Delete", "RMB"));
@@ -453,14 +455,44 @@ public sealed partial class Plugin {
                 Slider("Tongue side",ref config.IdleFaceTongueSide,-TongueLiftMost,TongueLiftMost,0,false);
             }
             ImGui.Spacing();
-            var half = (width-gap)/2;
-            if(OptionsWindow.ToolButton("Reset adjustments",FontAwesomeIcon.Redo,half,PanelAccent,
+            var footer = (width-2*gap)/3;
+            if(OptionsWindow.ToolButton("Reset",FontAwesomeIcon.Redo,footer,PanelAccent,
                 hint:"Restore blend, tongue and drool settings. Keep the selected face and shared anchor points.")) Reset(false);
             PanelOutline(false);
             ImGui.SameLine();
-            if(OptionsWindow.ToolButton("Restore defaults",FontAwesomeIcon.Undo,half,SettingsWindow.Coral,
+            if(OptionsWindow.ToolButton("Restore",FontAwesomeIcon.Undo,footer,SettingsWindow.Coral,
                 hint:"Clear the idle expression and restore its settings. Favorites and shared DPS anchor points are kept.")) Reset(true);
             PanelOutline(false);
+            ImGui.SameLine();
+            var frames = plugin.WatchFaceFrames();
+            if(!anything) plugin.FacePoseOpen = false;
+            ImGui.BeginDisabled(!anything || plugin.FacePoseBusy);
+            if(OptionsWindow.ToolButton("Export Pose",FontAwesomeIcon.FileExport,footer,SettingsWindow.Teal,
+                hint:"Save this face as a .pose file. In Brio or Anamnesis, load it as an expression.",active:plugin.FacePoseOpen)) plugin.FacePoseOpen = !plugin.FacePoseOpen;
+            PanelOutline(plugin.FacePoseOpen);
+            ImGui.EndDisabled();
+            if(plugin.FacePoseOpen) {
+                // (the moment of it: held on the face as the slider goes over it)
+                ImGui.Spacing();
+                var step = ImGui.GetFrameHeight();
+                var at = Math.Clamp(plugin.FacePoseFrame,0,Math.Max(0,frames-1));
+                ImGui.BeginDisabled(frames == 0);
+                if(OptionsWindow.ToolButton("Back##posestep",FontAwesomeIcon.ChevronLeft,step,PanelAccent,true,"Previous frame")) at = Math.Max(0,at-1);
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(width-2*(step+gap));
+                var number = at+1;
+                if(ImGui.SliderInt("##poseframe",ref number,1,Math.Max(1,frames),frames == 0 ? "Bring your face into view" : $"Frame %d / {frames}",ImGuiSliderFlags.AlwaysClamp)) at = number-1;
+                ImGui.SameLine();
+                if(OptionsWindow.ToolButton("Next##posestep",FontAwesomeIcon.ChevronRight,step,PanelAccent,true,"Next frame")) at = Math.Min(Math.Max(0,frames-1),at+1);
+                plugin.FacePoseFrame = at;
+                var pair = (width-gap)/2;
+                if(OptionsWindow.ToolButton("Save .pose",FontAwesomeIcon.Save,pair,SettingsWindow.Teal)) plugin.ExportFacePose(CurrentName());
+                PanelOutline(false);
+                ImGui.EndDisabled();
+                ImGui.SameLine();
+                if(OptionsWindow.ToolButton("Cancel",FontAwesomeIcon.Times,pair,SettingsWindow.Coral)) plugin.FacePoseOpen = false;
+                PanelOutline(false);
+            }
             MeasureFooter(listTop, footerStart);
             if(changed) {
                 if(plugin.phoneUp) plugin.UnlinkPhoneFace();
@@ -540,34 +572,6 @@ public sealed partial class Plugin {
                 return eyes != null ? eyes.Style.Name + " (eyes)" : mouth != null ? mouth.Style.Name + " (mouth)" : "No expression";
             }
 
-            IdleFacePreset Capture(string name) => new() {
-                Name = name, Face = config.IdleFace, Mouth = config.IdleFaceMouth, Combine = config.IdleFaceCombine, Linked = config.IdleFaceLinked,
-                Strength = config.IdleFaceStrength, MouthStrength = config.IdleMouthStrength, CheekStrength = config.IdleCheekStrength,
-                Tongue = config.IdleFaceTongue, TongueLift = config.IdleFaceTongueLift, TongueSide = config.IdleFaceTongueSide, Drool = config.IdleFaceDrool,
-            };
-
-            void Apply(IdleFacePreset fav) {
-                config.IdleFace = IdleLookFor(fav.Face) != null ? fav.Face : 0;
-                config.IdleFaceMouth = IdleLookFor(fav.Mouth) != null ? fav.Mouth : 0;
-                config.IdleFaceCombine = fav.Combine;
-                config.IdleFaceLinked = fav.Linked;
-                config.IdleFaceStrength = ClampIdleStrength(fav.Strength);
-                config.IdleMouthStrength = MouthStrength(fav.MouthStrength);
-                config.IdleCheekStrength = MouthStrength(fav.CheekStrength);
-                config.IdleFaceTongue = fav.Tongue;
-                config.IdleFaceTongueLift = float.IsFinite(fav.TongueLift) ? Math.Clamp(fav.TongueLift, -TongueLiftMost, TongueLiftMost) : 0;
-                config.IdleFaceTongueSide = float.IsFinite(fav.TongueSide) ? Math.Clamp(fav.TongueSide, -TongueLiftMost, TongueLiftMost) : 0;
-                config.IdleFaceDrool = fav.Drool;
-                if(!fav.Drool) plugin.droolPick = null;
-            }
-
-            bool IsWorn(IdleFacePreset fav) =>
-                fav.Face == config.IdleFace && fav.Combine == config.IdleFaceCombine && (!fav.Combine || fav.Mouth == config.IdleFaceMouth) &&
-                fav.Linked == config.IdleFaceLinked && MathF.Abs(fav.Strength - config.IdleFaceStrength) < .005f &&
-                (fav.Linked || (MathF.Abs(fav.MouthStrength - config.IdleMouthStrength) < .005f && MathF.Abs(fav.CheekStrength - config.IdleCheekStrength) < .005f)) &&
-                fav.Tongue == config.IdleFaceTongue && MathF.Abs(fav.TongueLift - config.IdleFaceTongueLift) < .05f &&
-                MathF.Abs(fav.TongueSide - config.IdleFaceTongueSide) < .05f && fav.Drool == config.IdleFaceDrool;
-
             static string Describe(IdleFacePreset fav) {
                 var eyes = IdleLookFor(fav.Face)?.Style.Name;
                 var mouth = fav.Combine ? IdleLookFor(fav.Mouth)?.Style.Name : null;
@@ -580,26 +584,8 @@ public sealed partial class Plugin {
                 return extras.Count > 0 ? what + "\nWith " + string.Join(" and ", extras) + "." : what;
             }
 
-            // (a favorite worn, an expression picked: the blend, tongue and drool back as they were before the favorite -
-            // and its expressions let go of, so the pick starts afresh. True: it was left)
-            bool LeaveFavorite() {
-                if(beforeFavorite is not { } was) return false;
-                beforeFavorite = null;
-                config.IdleFaceLinked = was.Linked;
-                config.IdleFaceStrength = ClampIdleStrength(was.Strength);
-                config.IdleMouthStrength = MouthStrength(was.MouthStrength);
-                config.IdleCheekStrength = MouthStrength(was.CheekStrength);
-                config.IdleFaceTongue = was.Tongue;
-                config.IdleFaceTongueLift = was.TongueLift;
-                config.IdleFaceTongueSide = was.TongueSide;
-                config.IdleFaceDrool = was.Drool;
-                if(!was.Drool) plugin.droolPick = null;
-                config.IdleFace = config.IdleFaceMouth = 0;
-                return true;
-            }
-
             void Reset(bool clear) {
-                beforeFavorite = null;
+                plugin.beforeFavorite = plugin.wornFavorite = null;
                 if(clear) {
                     config.IdleFace = SettingsDefaults.IdleFace;
                     config.IdleFaceMouth = SettingsDefaults.IdleFaceMouth;
@@ -668,12 +654,12 @@ public sealed partial class Plugin {
                 var rightClicked = combine && ImGui.IsItemClicked(ImGuiMouseButton.Right);
                 ImGui.PopID();
                 if(rightClicked) {
-                    var left = LeaveFavorite();
+                    var left = plugin.LeaveFavorite();
                     Picking(() => config.IdleFaceMouth = (mouthOn && !left) || id == 0 ? 0 : id);
                     return true;
                 }
                 if(!clicked) return false;
-                LeaveFavorite();
+                plugin.LeaveFavorite();
                 Picking(() => config.IdleFace = id == 0 || config.IdleFace == id ? 0 : id);
                 return true;
             }
@@ -688,4 +674,5 @@ public sealed class IdleFacePreset {
     public bool Combine, Linked;
     public float Strength = .8f, MouthStrength = .8f, CheekStrength = .8f, TongueLift, TongueSide;
     public bool Tongue, Drool;
+    public IdleFacePreset Copy() => (IdleFacePreset)MemberwiseClone();
 }

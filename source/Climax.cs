@@ -426,7 +426,7 @@ public sealed partial class Plugin {
         var inDps = DpsSpeedGroup().Count > 0;
         // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
         // (fingering yourself: the heart too - its climax is your own, built up to)
-        var going = stroking || FingeringYourself() || GrabbingTits || GrabbedTitsNow(SelfActor()?.Address ?? 0) || SoloSeqOn || inDps || CumGroupCount > 0 || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
+        var going = stroking || FingeringYourself() || ToyOnMe() || GrabbingTits || GrabbedTitsNow(SelfActor()?.Address ?? 0) || SoloSeqOn || inDps || CumGroupCount > 0 || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
         // (GPose with any fluid about: the heart out - its Clean up there for all of it)
         var gposeFluid = GposeFluid || GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
         // (an actor of yours controlled - Actor Controls: the heart out, its own)

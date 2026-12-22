@@ -18,6 +18,8 @@ public sealed partial class Plugin {
         public Vector3 Leather;
         public float LeatherRough = 0.65f;
         public Vector3 LeatherGlow;
+        // (a Toybox toy's own colour-table rows, in place of the skin's - never saved)
+        [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore] public float[]? LeatherRow, MetalRow, PlasticRow, LiningRow;
 
         public LeashSkinLook Copy() => (LeashSkinLook)MemberwiseClone();
     }
@@ -61,8 +63,30 @@ public sealed partial class Plugin {
         // (the handle a colour of its own: the leather that colour - picked as you see it, the table's is linear)
         var look = SkinLook(SkinPart(id)).Copy();
         if(HandlePart(id) is { } handle) look.Leather = new Vector3(MathF.Pow(handle.X, 2.2f), MathF.Pow(handle.Y, 2.2f), MathF.Pow(handle.Z, 2.2f));
-        var phone = TypePart(id) == PhoneType || TypePart(id) == DpsPropType;
+        string? toyClear = null;
+        var silicone = Array.IndexOf(ToyTypes, TypePart(id)) >= 0 || Array.IndexOf(RemoteModelTypes, TypePart(id)) >= 0;
+        var phone = TypePart(id) == PhoneType || TypePart(id) == DpsPropType || silicone;
         if(phone) look.LeatherRough = 0.38f;   // (a phone case: a little shiny)
+        // (a Toybox toy: its colour on the leather's rows, its second colour on the metal's - both plain, a little glossy silicone)
+        if(silicone) {
+            static Vector3 Linear(Vector3 c) => new(MathF.Pow(c.X, 2.2f), MathF.Pow(c.Y, 2.2f), MathF.Pow(c.Z, 2.2f));
+            var main = Linear(HandlePart(id) ?? new Vector3(1f, 0.3f, 0.6f));
+            var second = Linear(ToyAccentOf(SkinPart(id)) ?? HandlePart(id) ?? new Vector3(1f, 0.3f, 0.6f));
+            look = new LeashSkinLook { Leather = main, LeatherRough = 0.34f, Metal = second, MetalRough = 0.34f, Metalness = 0f, Shine = 1f, Glow = 0f };
+            if(ToySolidOf(SkinPart(id)) is { } solid) toyClear = ToyNormalPath(solid);   // (see-through: as the cum is, this solid)
+            if(TypePart(id) == "toy6") {
+                // (the wand: a satin metal handle, a soft matte head, polished trim in the handle's colour, white neck and buttons)
+                look.LeatherRow = SkinRow(main, 0.30f, 0.85f, 1.3f, Vector3.Zero);
+                look.MetalRow = SkinRow(second, 0.55f, 0f, 0.7f, Vector3.Zero);
+                look.PlasticRow = SkinRow(Vector3.Lerp(main, Vector3.One, 0.25f), 0.10f, 1f, 1.8f, Vector3.Zero);
+                look.LiningRow = SkinRow(new Vector3(0.80f, 0.80f, 0.80f), 0.32f, 0f, 1.1f, Vector3.Zero);
+            }
+            if(Array.IndexOf(RemoteModelTypes, TypePart(id)) >= 0) {
+                // (the toy remote's toys: polished metal trim - the clamps' arms, rings - and white buttons)
+                look.PlasticRow = SkinRow(new Vector3(0.75f, 0.75f, 0.78f), 0.14f, 1f, 1.6f, Vector3.Zero);
+                look.LiningRow = SkinRow(new Vector3(0.80f, 0.80f, 0.80f), 0.32f, 0f, 1.1f, Vector3.Zero);
+            }
+        }
         if(TypePart(id) == StickType) {
             // (the selfie stick: brushed metal, not a mirror - polished, the rod was all stretched streaks; a matt grip)
             look.MetalRough = MathF.Max(look.MetalRough, 0.45f);
@@ -73,7 +97,7 @@ public sealed partial class Plugin {
             look.LeatherRough = 0.08f;   // (the drips: wet - very shiny - and glowing in their colour as set)
             look.LeatherGlow = look.Leather * CumGlow * 2f;
         }
-        File.WriteAllBytes(file, BuildSkinMaterial(look, phone, CumType(TypePart(id))));
+        File.WriteAllBytes(file, BuildSkinMaterial(look, phone, CumType(TypePart(id)), clearNormal: toyClear));
         return file;
     }
 
@@ -122,10 +146,10 @@ public sealed partial class Plugin {
     }   // (how much of a drip shows: 0 none, 255 solid)
 
     /// <summary>The drips' normal map: flat, its alpha how see-through they are - a small uncompressed texture, written out.</summary>
-    private string WriteDripNormal() {
+    private string WriteDripNormal(byte alpha = DripAlpha) {
         var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
         Directory.CreateDirectory(folder);
-        var file = Path.Combine(folder, $"drip_n_{DripAlpha}.tex");
+        var file = Path.Combine(folder, $"drip_n_{alpha}.tex");
         if(File.Exists(file)) return file;
         const int size = 8;
         using var stream = new MemoryStream();
@@ -138,7 +162,7 @@ public sealed partial class Plugin {
         w.Write(80u);
         for(var i = 1; i < 13; i++) w.Write(0u);
         // (B, G, R, A: straight out - how solid in both the blue and the alpha, whichever the shader reads it from)
-        for(var i = 0; i < size * size; i++) { w.Write(DripAlpha); w.Write((byte)128); w.Write((byte)128); w.Write(DripAlpha); }
+        for(var i = 0; i < size * size; i++) { w.Write(alpha); w.Write((byte)128); w.Write((byte)128); w.Write(alpha); }
         File.WriteAllBytes(file, stream.ToArray());
         return file;
     }
@@ -180,11 +204,15 @@ public sealed partial class Plugin {
         return r;
     }
 
-    internal static byte[] BuildSkinMaterial(LeashSkinLook look, bool phone = false, bool seeThrough = false, bool drool = false) {
+    internal static string ToyNormalPath(byte solid) => $"chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_toy_n{solid:x2}.tex";
+
+    /// <summary>(clearNormal: see-through as the cum is - by that flat normal map's alpha - but with the leash's own colour areas)</summary>
+    internal static byte[] BuildSkinMaterial(LeashSkinLook look, bool phone = false, bool seeThrough = false, bool drool = false, string? clearNormal = null) {
         const string tex = "chara/monster/m8146/obj/body/b0001/texture/";
         // (see-through - the drips: a normal map of its own, its alpha how much shows; the material's transparency on)
         var textures = drool ? Array.ConvertAll(DroolMaps, map => DroolTexturePath + map) :
-            new[] { seeThrough ? DripNormalPath : tex + "v01_m8146b0001_n.tex", tex + "v01_m8146b0001_m.tex", seeThrough ? CumIdPath : tex + "v01_m8146b0001_id.tex" };
+            new[] { clearNormal ?? (seeThrough ? DripNormalPath : tex + "v01_m8146b0001_n.tex"), tex + "v01_m8146b0001_m.tex", seeThrough ? CumIdPath : tex + "v01_m8146b0001_id.tex" };
+        var anyClear = seeThrough || clearNormal != null;
         // the strings
         var strings = new MemoryStream();
         var textureOffsets = new List<ushort>();
@@ -195,14 +223,14 @@ public sealed partial class Plugin {
         var shaderOffset = (ushort)strings.Length; Add("character.shpk");
         while(strings.Length % 4 != 0) strings.WriteByte(0);
         // the colour table: 32 rows of 32 halves (+ an unused dye table)
-        var leather = SkinRow(look.Leather, Math.Clamp(look.LeatherRough, 0.02f, 1), 0, 1, look.LeatherGlow);
-        var metal = SkinRow(look.Metal, Math.Clamp(look.MetalRough, 0.02f, 1), Math.Clamp(look.Metalness, 0, 1), Math.Max(look.Shine, 0), look.Metal * Math.Max(look.Glow, 0));
+        var leather = look.LeatherRow ?? SkinRow(look.Leather, Math.Clamp(look.LeatherRough, 0.02f, 1), 0, 1, look.LeatherGlow);
+        var metal = look.MetalRow ?? SkinRow(look.Metal, Math.Clamp(look.MetalRough, 0.02f, 1), Math.Clamp(look.Metalness, 0, 1), Math.Max(look.Shine, 0), look.Metal * Math.Max(look.Glow, 0));
         // (pair 2, rows 4-5: the dark plastic - the retractable's case and its tape)
-        var plastic = SkinRow(new Vector3(0.015f, 0.015f, 0.017f), 0.45f, 0, 1, Vector3.Zero);
+        var plastic = look.PlasticRow ?? SkinRow(new Vector3(0.015f, 0.015f, 0.017f), 0.45f, 0, 1, Vector3.Zero);
         // (pair 3, rows 6-7: the hand loop's lining - tan suede)
         // (the phone: these rows its screen - dark glass, glowing softly)
-        var lining = phone ? SkinRow(new Vector3(0.015f, 0.02f, 0.03f), 0.06f, 0, 1.4f, new Vector3(0.10f, 0.14f, 0.22f))
-                           : SkinRow(new Vector3(0.30f, 0.16f, 0.065f), 0.85f, 0, 0.6f, Vector3.Zero);
+        var lining = look.LiningRow ?? (phone ? SkinRow(new Vector3(0.015f, 0.02f, 0.03f), 0.06f, 0, 1.4f, new Vector3(0.10f, 0.14f, 0.22f))
+                           : SkinRow(new Vector3(0.30f, 0.16f, 0.065f), 0.85f, 0, 0.6f, Vector3.Zero));
         var table = new MemoryStream();
         var w = new BinaryWriter(table);
         // (the cum: its second row the thinner patches - darker, glowing less, so the fade shows more through them)
@@ -227,11 +255,11 @@ public sealed partial class Plugin {
         b.Write(additional);
         b.Write(dataSet);
         b.Write((ushort)(SkinConstants.Length * 4)); b.Write((ushort)SkinKeys.Length); b.Write((ushort)SkinConstants.Length);
-        b.Write((ushort)SkinSamplers.Length); b.Write((ushort)(seeThrough ? 13 | 0x10 : 13)); b.Write((ushort)0);
+        b.Write((ushort)SkinSamplers.Length); b.Write((ushort)(anyClear ? 13 | 0x10 : 13)); b.Write((ushort)0);
         foreach(var (key, value) in SkinKeys) { b.Write(key); b.Write(value); }
         for(var i = 0; i < SkinConstants.Length; i++) { b.Write(SkinConstants[i].Id); b.Write((ushort)(i * 4)); b.Write((ushort)4); }
         foreach(var (id, flags, texture) in SkinSamplers) { b.Write(id); b.Write(flags); b.Write(texture); b.Write((byte)0); b.Write((byte)0); b.Write((byte)0); }
-        foreach(var (id, value) in SkinConstants) b.Write(seeThrough && id == 0x29AC0223 ? 0f : value);   // (see-through: no alpha cut-off)
+        foreach(var (id, value) in SkinConstants) b.Write(anyClear && id == 0x29AC0223 ? 0f : value);   // (see-through: no alpha cut-off)
         var bodyBytes = body.ToArray();
         var file = new MemoryStream();
         var h = new BinaryWriter(file);

@@ -133,6 +133,7 @@ public sealed partial class Plugin {
             Binding(20,"DPS","CumKey","Cum","",c=>ref c.CumKey),
             Binding(21,"DPS","CumAimKey","Aimed cum","",c=>ref c.CumAimKey),
             Binding(22,"DPS","MilkKey","Milk","Requires milk to be enabled in Liquids.",c=>ref c.MilkKey),
+            Binding(24,"DPS","ToyMotionKey","Toy motion","Toys: the toy in your hand goes in and out of the nearest spot.",c=>ref c.ToyMotionKey),
             Binding(18,"Other","PhoneAimKey","Aim selfie camera","Hold to aim. Tap to face yourself.",c=>ref c.PhoneAimKey),
             Binding(17,"Other","ToysStopKey","Stop all toys","Stops all devices and disables toys.",c=>ref c.ToysStopKey),
             Toggle(Page.Grab,"Movement","GrabCrouchOn","Crouch to reach","Crouch or kneel when a grab is out of reach.", "kneel",c=>ref c.GrabCrouchOn,warning:"Experimental. Your character may step closer."),

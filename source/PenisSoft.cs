@@ -63,6 +63,7 @@ public sealed partial class Plugin {
     private const float ArouseBreast = 0.03f;   // (...a hand on a breast or a cheek of theirs: each - both held, as a hole in use)
     private const float ArouseSlap = 0.09f, ArouseSlapping = 0.03f;   // (a slap on a breast or a cheek: at once - whose it is, and whose hand)
     private const float ArouseTouching = 0.012f;   // (...and the one whose hand it is, on someone else's breast, cheek or shaft: slower)
+    private const float ArouseToy = 0.1f;        // (...a toy in them or buzzing on them: a second's worth)
     private const float ArouseTaking = 0.06f, ArouseGiving = 0.035f;   // (turned on: a hole / the mouth used, a hand on someone - a second's worth)
     private const float FirmByStrokes = 0.1f, FirmBySlaps = 0.7f;   // (how fast it firms: strokes and holding it, slaps - against as first made)
     private const float SoftLoose = 2f;          // (soft: how loose it hangs and swings)
@@ -219,6 +220,12 @@ public sealed partial class Plugin {
             else Arouse(on, ArouseTaking);                                                     // (a hole or the mouth in use)
         }
         foreach(var (from, on, _, _) in handStrokesNow) if(from != on) Arouse(from, ArouseGiving);   // (stroking, fingering someone)
+        // (a toy: in them, or the wand on them anywhere - turned on; on the shaft or the balls - touched. A remote's toys buzzing on them: turned on)
+        foreach(var (toyOn, toySpot) in ToyboxTaken()) {
+            if(toySpot == ToySpotShaft) touches[toyOn] = (touches.TryGetValue(toyOn, out var hadToy) ? hadToy : 0f) + ArouseToy * dt;
+            else Arouse(toyOn, ArouseToy);
+        }
+        foreach(var run in toyRuns) if(run.Active && run.Most > 0.03f) Arouse(run.Receiver, ArouseToy * Math.Clamp(run.Most * 1.5f, 0.3f, 1f));
         // (a hand on their breasts - a grab, Grab Tits; anyone's hand, their own too: turned on by it, each breast held)
         // (...their butt the same; and whoever's hand it is - on someone else's breasts, butt or shaft: turned on too, slower)
         void Breast(HandHold? hold, nint whose) {
@@ -723,6 +730,8 @@ public sealed partial class Plugin {
         var speed = (world - s.HipsWas) / dt;
         var eased = s.HipsSpeed + (speed - s.HipsSpeed) * (1 - MathF.Exp(-dt * 12f));
         var accel = hitch ? Vector3.Zero : (eased - s.HipsSpeed) / dt;
+        // (trembling with a toy - quick little tilts of the hips: not what swings it about)
+        if(toyTrembleAt.TryGetValue(actor, out var trembled) && clock.Elapsed.TotalSeconds - trembled < 0.4) accel *= 0.15f;
         if(accel.Length() > 12f) accel = Vector3.Normalize(accel) * 12f;
         s.HipsSpeed = eased;
         s.HipsWas = world;

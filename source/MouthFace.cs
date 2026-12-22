@@ -136,7 +136,7 @@ public sealed partial class Plugin {
     private void UpdateMouthSounds() {
         var now = clock.Elapsed.TotalSeconds;
         while(mouthStrokes.TryDequeue(out var s)) {
-            var prop = s.From != 0 && s.From == dpsPropActor;   // (the test prop: no moans from it, not counted)
+            var prop = ToyStandInActor(s.From);   // (the test prop: no moans from it, not counted)
             if(float.IsNaN(s.Inside)) {
                 // (a lick: the one licked moans, the licker's face goes with it - a wet sound now and then, as loud as the
                 // licker set it; nothing counted)

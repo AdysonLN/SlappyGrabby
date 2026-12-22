@@ -137,6 +137,9 @@ public sealed partial class Plugin {
         public Vector2 StrokeNudge;
         public float FingerHigh;             // (a fingering hand: moved up her by its owner - metres; StrokeNudge its left and forward)
         public float StrokeThick;
+        public float StrokeRadius;   // (stroking: how thick the shaft is where the hand is - off the skin, eased)...
+        public Vector3 StrokeOff, StrokeAxis;   // (...its mesh's middle off the shaft's line, and which way it runs - the shaft owner's model space)
+        public bool StrokeMeshKnown;
         public bool ThumbToBase;             // (a stroking hand: the thumb toward the base, not the tip)            // (a stroking hand: the shaft taken as this much thicker for the grip - metres, on its radius)          // (a stroking hand: moved off the shaft by its owner - left / right, up / down of it, metres)         // (the thumb's end GripFrom's way round was worked out for)                // the penis grip, a hand DPS's (as its owner set it): 0 where the arm comes from, 1 over the top (palm down onto it), 2 from underneath (palm up)
         public bool Stroking;
         public Vector3 PatTurn;             // (...the hand turned round them, tilted, rolled - degrees, as its owner set it)
@@ -1028,6 +1031,12 @@ public sealed partial class Plugin {
     // natural arms keep the wrist inside about what the game's own clips bend it (Knowledge Vault, Arm and Leg Joint Ranges)
     private const float GripTopStart = 45f, WristEasyBend = 50f, WristEasySide = 45f;
     private const float ThumbOntoShaftBend = 45f;   // (the thumb's turn onto the shaft at a full curl - degrees)   // (the shaft this much of the hand's length nearer the knuckles than the palm's middle)
+
+    /// <summary>How much nearer the knuckles than the palm's middle a shaft this thick sits (model space) - Grip hand logic.</summary>
+    private unsafe float GripAlongPalm(Body body, hkaPose* pose, int side, float diameter) {
+        var palm = GripHandLength(body, pose, side);
+        return palm * MathF.Max(0f, GripPlaceAt(false, Math.Clamp(diameter / (2.11f * palm), 0.02f, 6f))[0] - 0.6f);
+    }
 
     /// <summary>The hand's length: wrist to the middle finger's knuckle (your model space).</summary>
     private unsafe float GripHandLength(Body body, hkaPose* pose, int side) =>
@@ -2670,6 +2679,7 @@ public sealed partial class Plugin {
             var strokeChain = -1;
             var strokeT = hold.GripT;
             Vector3 strokePoint = default, strokeDir = default;
+            var shaftArmGrip = false;
             if(hold.Finger) DemoFingerNote(hold);
             if(grip) {
                 // (a stroking hand: the shaft as posed this very frame)
@@ -2699,13 +2709,14 @@ public sealed partial class Plugin {
                 var radial = SafeNormal(x * GripOffset.X * mirror + y * GripOffset.Y, -x * mirror);
                 // (made for where your arm comes from - in front, behind, the side, above, your own: see ShaftGripFromArm)
                 var armGrip = ShaftGripFromArm(hold, side, gripPoint, z, x, y, shoulder, out var armRadial, out var armPalm, out var armFingers);
+                shaftArmGrip = armGrip;
                 if(armGrip) {
                     radial = armRadial;
                     fingerWay = armFingers;
                 }
                 palmTarget = gripPoint + radial * (tubeRadius + 0.01f * scaleBy + config.PenisHandDistance / MathF.Max(rootScale.Y, 0.01f));
                 // (the shaft across the fingers' base, not the palm's middle: there the fingers reach right round it)
-                if(armGrip) palmTarget -= fingerWay * GripHandLength(body, pose, side) * GripContact;
+                if(armGrip) palmTarget -= fingerWay * GripAlongPalm(body, pose, side, 2f * tubeRadius);
                 // the palm faces the shaft's middle (flat against it), the fingers carry on round it
                 palmFace = -radial;
                 surface = gripPoint;
@@ -2967,11 +2978,43 @@ public sealed partial class Plugin {
                         }
                         // (the penis has its own hand distance - 0: the palm right on it - not the general one)
                         palmTarget = tubeAt + radial * (tubeRadius + palmDepth + config.PenisHandDistance * unit);
-                        if(armGrip) palmTarget -= fingerWay * GripHandLength(body, pose, side) * GripContact;
+                        if(armGrip) palmTarget -= fingerWay * GripAlongPalm(body, pose, side, 2f * tubeRadius);
                         palmFace = -radial;
                         fingerThickness = FingerThickness * handGrow;
                         surface = tubeAt + radial * tubeRadius;
                         onSkin = true;
+                    }
+                    // (a stroking hand: round the mesh as a held one is - the skin's own middle where the hand is, which way
+                    // it runs there and how thick it is - only how far along it stays the stroke's own smooth line. Eased as
+                    // it slides, kept in the shaft owner's own frame: nothing trails them moving, nothing hops)
+                    else if(hold.Stroking) {
+                        var strokeLine = FromMine(tubeAt);
+                        if(PenisRing(hold, skinCloud, out var meshCentre, out var meshAxis, out var meshRadius)) {
+                            if(Vector3.Dot(TurnToMine(meshAxis), tubeDir) < 0) meshAxis = -meshAxis;
+                            var meshOff = meshCentre - strokeLine;
+                            meshOff -= meshAxis * Vector3.Dot(meshOff, meshAxis);   // (square to it: how far along is the stroke's)
+                            if(meshOff.Length() > 0.05f) meshOff = Vector3.Normalize(meshOff) * 0.05f;
+                            var meshWant = meshRadius * tScale.Y / MathF.Max(rootScale.Y, 0.01f);
+                            if(hold.StrokeThick != 0) meshWant = MathF.Max(0.004f, meshWant + hold.StrokeThick / MathF.Max(rootScale.Y, 0.01f));
+                            var meshEase = hold.StrokeMeshKnown ? MathF.Min(1f, dt * 12f) : 1f;
+                            hold.StrokeOff += (meshOff - hold.StrokeOff) * meshEase;
+                            hold.StrokeAxis = hold.StrokeMeshKnown ? SafeNormal(hold.StrokeAxis + (meshAxis - hold.StrokeAxis) * meshEase, meshAxis) : meshAxis;
+                            hold.StrokeRadius = hold.StrokeMeshKnown ? hold.StrokeRadius + (meshWant - hold.StrokeRadius) * MathF.Min(1f, dt * 8f) : meshWant;
+                            hold.StrokeMeshKnown = true;
+                        }
+                        if(hold.StrokeMeshKnown) {
+                            tubeAt = ToMine(strokeLine + hold.StrokeOff);
+                            tubeDir = SafeNormal(TurnToMine(hold.StrokeAxis), tubeDir);
+                            tubeRadius = hold.StrokeRadius;
+                            var radialNow = -palmFace;
+                            radialNow = SafeNormal(radialNow - tubeDir * Vector3.Dot(radialNow, tubeDir), radialNow);
+                            palmFace = -radialNow;
+                            palmTarget = tubeAt + radialNow * (tubeRadius + palmDepth + config.PenisHandDistance * unit);
+                            if(shaftArmGrip) palmTarget -= fingerWay * GripAlongPalm(body, pose, side, 2f * tubeRadius);
+                            fingerThickness = FingerThickness * handGrow;
+                            surface = tubeAt + radialNow * tubeRadius;
+                            onSkin = true;
+                        }
                     }
                 } else {
                     // breasts / butt: stuck to the skin points it landed on (landing again when the butt's wheel slides it)
@@ -3542,7 +3585,10 @@ public sealed partial class Plugin {
                 hold.TargetWorld = ToWorld(palmTarget);
                 hold.TargetFrame = renderFrame;
                 wrapHold = hold;
-                if(grip || looseGrip) GripFingersPose(body, pose, side, touched, 0);
+                // the shaft: the hand's shape for its thickness (Grip hand logic), then each finger and the thumb onto it
+                if(grip && TableGrip(actor, body, pose, side, touched, 2f * tubeRadius, false, dt)) {
+                    if((tubeOn || contactOn) && config.WrapFingers && !handsCheapNow) using(Time("hands: fingers wrap")) WrapFingers(body, pose, side, touched, hold);
+                } else if(grip || looseGrip) GripFingersPose(body, pose, side, touched, 0);
                 else if(fingering) {
                     FingeringHand(body, pose, side, fingerMiddleAt, fingerLastAt, fingerTipAt, fingerIndexBeside,
                         FingerKnuckleBend * MathF.PI / 180, FingerMiddleBend * MathF.PI / 180, FingerLastBend * MathF.PI / 180, touched);

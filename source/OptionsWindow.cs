@@ -1110,8 +1110,8 @@ public sealed partial class Plugin {
             {
                 var auto = plugin.mainConfig.AutoAlign;
                 var at = ImGui.GetCursorScreenPos();
-                var wide = ImGui.CalcTextSize("Auto align").X + 8 * Scale + 36 * Scale;
-                if(SettingsWindow.DpsSwitch("dpsposeautoalign", "Auto align", ref auto, new Vector2(at.X + 6 * Scale + wide, at.Y + (ImGui.GetFrameHeight() - 18 * Scale) / 2))) { plugin.mainConfig.AutoAlign = auto; plugin.Save(); }
+                var wide = ImGui.CalcTextSize("Align").X + 8 * Scale + 36 * Scale;
+                if(SettingsWindow.DpsSwitch("dpsposeautoalign", "Align", ref auto, new Vector2(at.X + 6 * Scale + wide, at.Y + (ImGui.GetFrameHeight() - 18 * Scale) / 2))) { plugin.mainConfig.AutoAlign = auto; plugin.Save(); }
             }
             if(ImGui.IsItemHovered()) PluginTip.Text("A pussy or a butthole added: the giver is moved and turned onto it.\nThe align nudge moves it from there.");
             // (every DPS posed here at this speed - under Add, over the list)

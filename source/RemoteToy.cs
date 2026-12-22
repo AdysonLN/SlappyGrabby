@@ -24,6 +24,8 @@ public sealed class RemoteToyGear {
     public float Size = 1f;
     public System.Numerics.Vector3 Color = new(1f, 0.22f, 0.62f);
     public float Depth = 0.5f;                          // the vibrator: how far in (0 at the opening, 1 deep)
+    public System.Numerics.Vector3 Offset;              // moved from where it sits (metres: side, up, in / along / out - RemotePositionNames)
+    public float Spin;                                  // turned round itself (degrees)
 
     internal RemoteToyGear Copy() => (RemoteToyGear)MemberwiseClone();
 }
@@ -40,6 +42,10 @@ public sealed partial class Plugin {
     internal static readonly string[] RemotePatternNames = { "Steady", "Pulse", "Wave", "Escalate", "Tease", "Heartbeat" };
     internal static readonly string[] RemoteSlotNames = { "Head", "Body", "Hands", "Legs", "Feet", "Earrings", "Necklace", "Bracelets", "Right ring", "Left ring" };
     internal static readonly string[] RemoteSpotNames = { "Pussy", "Butthole" };
+    internal static readonly string[][] RemotePositionNames = {
+        new[] { "Left / right", "Up / down", "Deeper" }, new[] { "Left / right", "Up / down", "Deeper" },
+        new[] { "Left / right", "Up / down", "Along the shaft" }, new[] { "Wider", "Up / down", "Out" },
+    };
     private const double RemoteAskSeconds = 40, RemoteGraceSeconds = 6, RemoteEndHoldSeconds = 8;
 
     internal static RemoteToyGear[] RemoteToyDefaults() => new[] {
@@ -311,7 +317,7 @@ public sealed partial class Plugin {
         toyRuns = runs.Values.ToArray();
         remoteToyFelt = runs.TryGetValue(me, out var myRun) && config.ToysRemoteTaken ? myRun.Most : 0f;
         UpdateRemoteHands(myRun, now);
-        DrawRemotePhone();
+        // (the remote's screen on the phone: off for now - to be done again)
     }
 
     /// <summary>The one drawn for this one: a pair walking with you is their copy.</summary>
@@ -468,7 +474,8 @@ public sealed partial class Plugin {
                 var g = gear[i];
                 if(!g.On) continue;
                 text.Append(first ? "[" : ",[").Append(i).Append(',').Append(g.Own ? 1 : 0).Append(',').Append(Math.Clamp(g.Slot, 0, 9)).Append(',').Append(Math.Clamp(g.Spot, 0, 1)).Append(',')
-                    .Append(F(Math.Clamp(g.Size, 0.3f, 3f))).Append(',').Append(F(g.Color.X)).Append(',').Append(F(g.Color.Y)).Append(',').Append(F(g.Color.Z)).Append(',').Append(F(Math.Clamp(g.Depth, 0f, 1f))).Append(']');
+                    .Append(F(Math.Clamp(g.Size, 0.3f, 3f))).Append(',').Append(F(g.Color.X)).Append(',').Append(F(g.Color.Y)).Append(',').Append(F(g.Color.Z)).Append(',').Append(F(Math.Clamp(g.Depth, 0f, 1f)))
+                    .Append(',').Append(F(g.Offset.X)).Append(',').Append(F(g.Offset.Y)).Append(',').Append(F(g.Offset.Z)).Append(',').Append(F(g.Spin)).Append(']');
                 first = false;
             }
             text.Append(']');
@@ -509,11 +516,12 @@ public sealed partial class Plugin {
         if(d.TryGetProperty("rtg", out var gear) && gear.ValueKind == JsonValueKind.Array) {
             side.GearSent = true;
             foreach(var one in gear.EnumerateArray()) {
-                if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != 9 || N(one, 0) is not { } kind || kind is < 0 or > RemoteToyCount - 1) continue;
+                if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() is not (9 or 13) || N(one, 0) is not { } kind || kind is < 0 or > RemoteToyCount - 1) continue;
                 if(N(one, 1) is not { } own || N(one, 2) is not { } slot || N(one, 3) is not { } spot || N(one, 4) is not { } size ||
                    N(one, 5) is not { } r || N(one, 6) is not { } g || N(one, 7) is not { } b || N(one, 8) is not { } depth) continue;
                 side.Gear[(int)kind] = new RemoteToyGear { On = true, Own = own != 0, Slot = Math.Clamp((int)slot, 0, 9), Spot = Math.Clamp((int)spot, 0, 1), Size = Math.Clamp(size, 0.3f, 3f),
-                    Color = Vector3.Clamp(new Vector3(r, g, b), Vector3.Zero, Vector3.One), Depth = Math.Clamp(depth, 0f, 1f) };
+                    Color = Vector3.Clamp(new Vector3(r, g, b), Vector3.Zero, Vector3.One), Depth = Math.Clamp(depth, 0f, 1f),
+                    Offset = Vector3.Clamp(new Vector3(N(one, 9) ?? 0f, N(one, 10) ?? 0f, N(one, 11) ?? 0f), new Vector3(-0.05f), new Vector3(0.12f)), Spin = Math.Clamp(N(one, 12) ?? 0f, -180f, 180f) };
             }
         }
         if(d.TryGetProperty("rtr", out var rt) && rt.ValueKind == JsonValueKind.Array && rt.GetArrayLength() == 8 && rt[0].ValueKind == JsonValueKind.String &&
@@ -712,6 +720,22 @@ public sealed partial class Plugin {
                 // (put on once you let go - each colour's a new stand-in made, for you and every pair)
                 var colour = remoteColourDraft is { } d && d.Kind == i ? d.Colour : g.Color;
                 if(ImGui.ColorEdit3($"##remotecolour{i}", ref colour, ImGuiColorEditFlags.NoInputs)) remoteColourDraft = (i, colour);
+                if(ImGui.TreeNode($"Position##remotepos{i}")) {
+                    var names = RemotePositionNames[i];
+                    var o = g.Offset * 100f;
+                    float zLow = i == RemoteRing ? -3f : -4f, zHigh = i == RemoteRing ? 10f : 4f;
+                    ImGui.SetNextItemWidth(160 * scale);
+                    if(ImGui.SliderFloat($"{names[0]}##remoteox{i}", ref o.X, -4f, 4f, "%.1f cm")) { g.Offset.X = o.X / 100f; changed = true; }
+                    ImGui.SetNextItemWidth(160 * scale);
+                    if(ImGui.SliderFloat($"{names[1]}##remoteoy{i}", ref o.Y, -4f, 4f, "%.1f cm")) { g.Offset.Y = o.Y / 100f; changed = true; }
+                    ImGui.SetNextItemWidth(160 * scale);
+                    if(ImGui.SliderFloat($"{names[2]}##remoteoz{i}", ref o.Z, zLow, zHigh, "%.1f cm")) { g.Offset.Z = o.Z / 100f; changed = true; }
+                    var spin = g.Spin;
+                    ImGui.SetNextItemWidth(160 * scale);
+                    if(ImGui.SliderFloat($"Turn##remotespin{i}", ref spin, -180f, 180f, "%.0f deg")) { g.Spin = spin; changed = true; }
+                    if(ImGui.Button($"Reset##remoteposreset{i}")) { g.Offset = Vector3.Zero; g.Spin = 0f; changed = true; }
+                    ImGui.TreePop();
+                }
             }
             if(i == RemoteVibe) {
                 ImGui.SetNextItemWidth(160 * scale);

@@ -85,7 +85,10 @@ public sealed partial class Plugin {
 
     private static readonly Vector4 AimNoteColour = new(.7f, .55f, 1f, 1f);
 
-    private void DrawAimNote(Vector2 barTopMiddle) {
+    private float aimNoteTop;
+
+    /// <summary>...over the bar's left end.</summary>
+    private void DrawAimNote(Vector2 barTopLeft) {
         var s = UiScale;
         var titleFont = SharpFonts.For(TitlePx);
         var hintFont = SharpFonts.For(HintPx);
@@ -102,8 +105,9 @@ public sealed partial class Plugin {
         var rowH = MathF.Max(MathF.Max(iconSize.Y, titleSize.Y), capH);
         var size = new Vector2(MathF.Ceiling(NoteEdge + NotePadX * 2 + iconSize.X + 6 * s + titleSize.X + 12 * s + capW),
                                MathF.Ceiling(rowH + NotePadY * 2));
-        var min = new Vector2(MathF.Round(barTopMiddle.X - size.X / 2),
-            MathF.Round(MathF.Max(ImGui.GetMainViewport().Pos.Y, barTopMiddle.Y - size.Y - 6 * s)));
+        var min = new Vector2(MathF.Round(barTopLeft.X),
+            MathF.Round(MathF.Max(ImGui.GetMainViewport().Pos.Y, barTopLeft.Y - size.Y - 6 * s)));
+        aimNoteTop = min.Y;
         ImGui.SetNextWindowPos(min, ImGuiCond.Always);
         ImGui.SetNextWindowSize(size, ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);

@@ -1510,6 +1510,7 @@ public sealed partial class Plugin {
             else if(which == 21) config.CumAimKey = combo;
             else if(which == 22) config.MilkKey = combo;
             else if(which == 23) config.TailDragKey = combo;
+            else if(which == 24) { config.ToyMotionKey = combo; plugin.NoteCombos(); }
             else config.Key = combo;
             plugin.Save();
         }
@@ -1991,13 +1992,19 @@ public sealed partial class Plugin {
                 var afterSwitch = ImGui.GetCursorScreenPos();
                 ImGui.SetCursorScreenPos(new Vector2(left + width - heartSize, segAt.Y));
                 HeartRound("dpswindow", heartSize);
-                changed |= DpsSwitch("dpsautoalign", "Auto align", ref config.AutoAlign, new Vector2(left + inner, segAt.Y + (segment.Y - 18 * Scale) / 2));
+                changed |= DpsSwitch("dpsautoalign", "Align", ref config.AutoAlign, new Vector2(left + inner, segAt.Y + (segment.Y - 18 * Scale) / 2));
                 Tip("Lined up on your partner before it starts - SimpleHeels moves you; animations synced with them.");
+                // (Toys: right after Give / Receive - lit while one's held)
+                var toysSize = new Vector2(ImGui.CalcTextSize("Toys").X + 36 * Scale, segment.Y);
+                var toysAt = new Vector2(segAt.X + segmentWidth + 8 * Scale, segAt.Y);
+                ImGui.SetCursorScreenPos(toysAt);
+                if(ToyButton("dpstoybox", "Toys", toysSize, plugin.toyboxWindow?.IsOpen == true || plugin.HoldingToys)) plugin.toyboxWindow?.Toggle();
+                Tip("Toys to hold in either hand");
                 if(rows.Count > 0) {
                     // (Stop all: between the switch and Auto align - only while something's going on)
                     var stopSize = new Vector2(ImGui.CalcTextSize("STOP").X + 14 * Scale, ImGui.GetTextLineHeight() + 4 * Scale);
-                    var alignWidth = ImGui.CalcTextSize("Auto align").X + 8 * Scale + 36 * Scale;
-                    var stopX = MathF.Max(segAt.X + segmentWidth + 8 * Scale, left + inner - alignWidth - 22 * Scale - stopSize.X);
+                    var alignWidth = ImGui.CalcTextSize("Align").X + 8 * Scale + 36 * Scale;
+                    var stopX = MathF.Max(toysAt.X + toysSize.X + 6 * Scale, left + inner - alignWidth - 22 * Scale - stopSize.X);
                     ImGui.SetCursorScreenPos(new Vector2(stopX, segAt.Y + (segment.Y - stopSize.Y) / 2));
                     if(DpsPill("dpsstopall", "STOP", stopSize, Stop)) { plugin.DpsStopAll(); plugin.dpsPropOn = false; }
                     Tip("Ends every one going on with you - yours, and anyone's");
@@ -2085,7 +2092,7 @@ public sealed partial class Plugin {
                     ImGui.SetCursorScreenPos(new Vector2(left + width - setupSize.X, rowAt.Y));
                     if(ActionButton("##dpssetup", FontAwesomeIcon.SlidersH, setupLabel, setupSize, false, Amber, TileBg)) plugin.dpsConfigWindow.Toggle();
                     Tip("Where your spots are and how they're entered");
-                    ImGui.SetCursorScreenPos(new Vector2(left + width - rightWidth, rowAt.Y));
+                    ImGui.SetCursorScreenPos(new Vector2(left + width - setupSize.X - gap - toySize.X, rowAt.Y));
                     var toyOn = plugin.dpsPropOn;
                     if(ToyButton("dpstoy", toyLabel, toySize, toyOn)) plugin.dpsPropOn = !toyOn;
                     Tip(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
