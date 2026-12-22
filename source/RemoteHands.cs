@@ -36,6 +36,7 @@ public sealed partial class Plugin {
         public bool Finger;         // (a hand DPS fingering her - no shaft: her pussy's spot)
         public Vector3? Clicked;
         public ToldArm? Arm;        // (the rebuilt arm: as they told it, "na" - ArmTold.cs)
+        public ToldGrasp? Grasp;    // (a hand DPS by its grasp: as they told it, "ng" - HandGrasp.cs)
         public Vector3 PullOffset, PullTurn;
         public float PullBulge;
         public bool Leash;
@@ -321,6 +322,7 @@ public sealed partial class Plugin {
                 }
                 // (a click the rebuilt arm may take: said before it's settled, or the old arm would start on their screens)
                 if((hold.NewArm == null && config.ArmRebuild && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin ? ToldArm.None : hold.Told) is { } arm) { text.Append(",\"na\":"); arm.Write(text); }
+                if(hold is { Grasp: true, GraspTold: { } grasp }) { text.Append(",\"ng\":"); grasp.Write(text); }   // (a hand DPS held by its grasp: HandGrasp.cs)
                 text.Append(",\"w\":").Append(F(HandDistanceLocked ? LockedHandDistance : config.HandDistance));
                 if(hold.ElbowTwist != 0) text.Append(",\"e\":").Append(F(MathF.Round(hold.ElbowTwist)));
                 if(bodies.TryGetValue(hold.Actor, out var body) && body.Springs[hold.Zone] is { } spring && !hold.Away) {
@@ -490,6 +492,7 @@ public sealed partial class Plugin {
             // (every number from a pair: finite and in range, or not taken - nothing they send can put a bone anywhere wild)
             if(h.TryGetProperty("c", out var c) && Vec(c, 0, 3) is { } clicked && clicked.Length() < 5) w.Clicked = clicked;
             w.Arm = ToldArm.Read(h);
+            w.Grasp = ToldGrasp.Read(h);
             if(Str(h, "hb") is { Length: > 0 and <= 64 } hairLock) w.HairLock = hairLock;
             if(h.TryGetProperty("hd", out var hd) && Vec(hd, 0, 3) is { } hairSpot && hairSpot.Length() < 5) w.HairSpot = hairSpot;
             if(h.TryGetProperty("p", out var p) && p.ValueKind == JsonValueKind.Array && p.GetArrayLength() == 7 &&
@@ -811,6 +814,7 @@ public sealed partial class Plugin {
                     hold.Told = w.Arm;
                 }
                 if(hold is { Told: not null, NewArm: false } && config.SnapToSkin) RequestSurface(target);   // (shown the old way after all)
+                if(!ToldGrasp.Same(hold.GraspTold, w.Grasp)) hold.GraspTold = w.Grasp;
                 hold.TailDrag = w.TailDrag;
                 hold.Wheel = w.Wheel;
                 hold.ElbowTwist = w.Elbow;

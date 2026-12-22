@@ -100,6 +100,7 @@ public sealed partial class Plugin {
     private sealed class ToldSide(ArmRig rig) {
         public readonly ArmRig Rig = rig;
         public readonly ArmPath Way = new(rig), Over = new(rig);
+        public readonly GraspTube Tube = new(MeasuredRingsMost + 2);   // (a told grasp's shaft, as measured here: HandGrasp.cs)
         public HandHold? Hold;
         public ToldArm? Goal;          // what it goes by...
         public Vector3 Wrist;          // ...and how far it's got there, in the same terms

@@ -484,6 +484,61 @@ public sealed partial class Plugin {
         return radius is > 0.002f and < 0.1f && float.IsFinite(slope + least + most);
     }
 
+    /// <summary>Its shaft as measured and posed now, for a hand round it (HandGrasp.cs): its rings into <paramref name="tube"/>, root
+    /// to tip, with the round end at the tip as GraspTube.Set has it - in the arm's space (metres round <paramref name="commonAt"/>,
+    /// turned as <paramref name="commonTurn"/>), the radii times <paramref name="fit"/> and <paramref name="more"/> (m) on.
+    /// Share: how far along it the point (world) is, at its nearest place on the middles. False: not measured, or no tube.</summary>
+    private bool MeasuredShaftTube(nint actor, GraspTube tube, Vector3 commonAt, Quaternion commonTurn, float fit, float more, Vector3 world, out float share) {
+        share = 0f;
+        tube.Clear();
+        if(MeasuredFor(actor) is not { Parts.Shaft: { Rings.Length: >= 2 and <= MeasuredRingsMost } shaft } m || MeasuredBones(actor, m, m.Outfit!.Shaft) is not { } bones ||
+           !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        var undo = Quaternion.Inverse(commonTurn);
+        Vector3 Common(Vector3 model) => Vector3.Transform(rootAt + Vector3.Transform(model * rootScale, rootTurn) - commonAt, undo);
+        Span<Vector3> line = stackalloc Vector3[MeasuredRingsMost + 1];
+        var count = 0;
+        foreach(var ring in shaft.Rings) {
+            var (at, radius) = ring.At(bones);
+            var middle = Common(at);
+            tube.Add(middle, MathF.Max(0.002f, radius * rootScale.Y * fit + more));
+            line[count++] = middle;
+        }
+        if(tube.Count < 2) return false;
+        var (last, _, end) = tube.At(1f);
+        var tip = Common(shaft.Tip.At(bones).At);
+        var far = Vector3.Distance(last, tip);
+        if(far > end) {
+            line[count++] = tip - (tip - last) / far * end;
+            tube.Add(line[count - 1], end);
+        }
+        // (how far along: on the middles, the round end counted in as the tube does)
+        var p = Vector3.Transform(world - commonAt, undo);
+        var (best, along, run) = (float.MaxValue, 0f, 0f);
+        for(var i = 1; i < count; i++) {
+            var piece = line[i] - line[i - 1];
+            var length = piece.Length();
+            if(length < 1e-5f) continue;
+            var on = Math.Clamp(Vector3.Dot(p - line[i - 1], piece) / (length * length), 0f, 1f);
+            if(Vector3.DistanceSquared(p, line[i - 1] + piece * on) is var off && off < best) (best, along) = (off, run + length * on);
+            run += length;
+        }
+        share = Math.Clamp(along / MathF.Max(tube.Length, 1e-3f), 0f, 1f);
+        return best < float.MaxValue && float.IsFinite(tube.Length);
+    }
+
+    /// <summary>Its pussy's (0) or butthole's (1) opening as measured and posed now, for fingers into it (HandGrasp.cs), in the
+    /// arm's space as MeasuredShaftTube has it. False: not measured.</summary>
+    private bool MeasuredGraspOpening(nint actor, int which, Vector3 commonAt, Quaternion commonTurn, out GraspOpening opening) {
+        opening = default;
+        if(MeasuredOpening(actor, which, out var m) is not { } hole || MeasuredBones(actor, m!, m!.Outfit!.Holes[which]) is not { } bones ||
+           !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        var undo = Quaternion.Inverse(commonTurn);
+        var toCommon = Matrix4x4.CreateScale(rootScale) * Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(undo * rootTurn)) *
+            Matrix4x4.CreateTranslation(Vector3.Transform(rootAt - commonAt, undo));
+        opening = GraspOpening.From(hole, bones, toCommon);
+        return float.IsFinite(opening.Entry.X + opening.Entry.Y + opening.Entry.Z + opening.In.X + opening.In.Y + opening.In.Z + opening.HalfWidth);
+    }
+
     /// <summary>A pussy's (0) or butthole's (1) opening as measured, where a spot's At is put to sit on it (in its hip
     /// bone's space, as HoleAt has it). False: not measured, or the setting off.</summary>
     private bool MeasuredOpeningAt(nint actor, int which, out Vector3 at) {

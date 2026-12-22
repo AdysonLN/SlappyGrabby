@@ -150,6 +150,7 @@ public sealed partial class Plugin {
         if(!config.ArmRebuild) {
             if(armBodiesAsked.Count == 0) return;
             armBodies.Clear(); armScenes.Clear(); armBodiesAsked.Clear(); armScenesAsked.Clear();
+            graspHands[0] = graspHands[1] = null;
             return;
         }
         if(Client.IsGPosing || Objects.LocalPlayer?.Address is not { } me) return;
@@ -157,6 +158,14 @@ public sealed partial class Plugin {
         RequestSurface(me);
         if(PrepareArm(me, me)) return;
         foreach(var hold in hands) if(hold is { Releasing: false } && hold.NewArm != false && hold.Actor != me && PrepareArm(me, hold.Actor)) return;
+        // (a hand DPS on them that may go by its grasp - HandGrasp.cs: their skin too, it's what the arm keeps out of)
+        if(config.MeasuredSpots)
+            foreach(var hold in hands)
+                if(hold is { Releasing: false, Grasp: not false } && (hold.Stroking || hold.Finger) && hold.Actor != me) {
+                    RequestSkin(hold.Actor);
+                    RequestSurface(hold.Actor);
+                    if(PrepareArm(me, hold.Actor)) return;
+                }
         // (who your hands rest on in a DPS - DpsRestHands.cs: ready before it starts, from the line-up on)
         if(DpsRestWanted) {
             var resting = DpsRestPartner(me);
@@ -185,6 +194,7 @@ public sealed partial class Plugin {
     /// <summary>The hands' last arms let go: they'd keep the bodies they were on.</summary>
     private void DropArmHands() {
         armHands[0] = armHands[1] = null;
+        graspHands[0] = graspHands[1] = null;
         armTrunk.For = null;
     }
 
@@ -281,7 +291,7 @@ public sealed partial class Plugin {
         }
         // (an arm may go through hair and what dangles from an ear; the rest, skin and what's worn, is one body)
         var body = new BodyData(bones, mesh.Rest, weights, Array.ConvertAll(loose, h => new Piece("skin", h ? PieceMode.Ignore : PieceMode.Barrier)),
-            Array.ConvertAll(faces, f => f.ToArray()), BodyData.ArmRegions(bones)).Joined();
+            Array.ConvertAll(faces, f => f.ToArray()), BodyData.ArmRegions(bones, shaft: true)).Joined();   // (the shaft its own: a hand round it leaves it out - HandGrasp.cs)
         int head = names.IndexOf("j_kao"), hips = names.IndexOf("j_kosi");
         var hung = new int[bones.Length];
         for(var b = 0; b < hung.Length; b++) hung[b] = b < main ? -1 : names[b].Contains("sippo", StringComparison.Ordinal) ? hips : head;

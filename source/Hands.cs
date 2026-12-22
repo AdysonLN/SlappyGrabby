@@ -148,6 +148,9 @@ public sealed partial class Plugin {
         public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
         public bool? NewArm;                // resting on skin: its arm the rebuilt way (ArmHold.cs) - settled on its first frame
         public bool DpsRest;                // resting on the one you're in a DPS with (DpsRestHands.cs): the rebuilt arm or none
+        public bool? Grasp;                 // a hand DPS round the measured shaft / into the measured opening (HandGrasp.cs): null not settled yet
+        public float GraspWaited;           // ...(seconds it's been waited for)
+        public ToldGrasp? GraspTold;        // ...that grasp, as the pairs are told of it - or as a pair told of theirs
         public ToldArm? Told;               // ...that arm, as the pairs are told of it - or as a pair told of theirs (ArmTold.cs)
         public float ToldWaited;            // ...(a pair's: seconds waited till it can be shown)
         public Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
@@ -2872,7 +2875,7 @@ public sealed partial class Plugin {
             var fingering = false;
             Vector3 fingerTipWanted = default;   // (as drawn - not undone for Customize+ as the rest is below)
             Vector3 fingerMiddleAt = default, fingerLastAt = default, fingerTipAt = default, fingerIndexBeside = default;
-            float fingerDepth = 0;
+            float fingerDepth = 0, fingerGraspDepth = 0;   // (...the grasp's: m past her entrance, her size - HandGrasp.cs)
             var herPose = hold.Finger ? Pose(hold.Actor, out _) : null;
             if(hold.Finger && !hold.Slap && !grip && hold.FingerHole != null && herPose != null && herPose->Skeleton != null &&
                Root(hold.Actor, out var herAt, out var herTurn, out var herScale) && Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_kosi"), out var kosiAt, out var kosiTurn)) {
@@ -2951,6 +2954,7 @@ public sealed partial class Plugin {
                 palmFace = SafeNormal(palmWay - fingerWay * Vector3.Dot(palmWay, fingerWay), palmWay);
                 // (how deep, once in: half a centimetre rubbing her, one and a half in her)
                 fingerDepth = (0.005f + 0.01f * shapeT) * raceScale;
+                fingerGraspDepth = (GraspRubDepth + (GraspInDepth - GraspRubDepth) * shapeT) * raceScale * herScale.Y;
                 // (and what the body bends forward to reach, if it has to: the further of the two knuckles - the same all
                 // through the stroke, so the arm does the in and out, not the body - FingerReachBend)
                 var reachRub = Anal(KosiAt(rub.Knuckle) + moved);
@@ -3422,6 +3426,28 @@ public sealed partial class Plugin {
             Vector3 meantFace = palmFace, meantFingers = SafeNormal(fingerWay - palmFace * Vector3.Dot(fingerWay, palmFace), fingerWay);
             var facePosed = palmFace;   // (the posed palm's facing, not eased: what it's seated along - below)
             if(judgePalm != null) (meantFace, meantFingers) = (judgeFace, SafeNormal(judgeFingers - judgeFace * Vector3.Dot(judgeFingers, judgeFace), judgeFingers));
+            // a hand DPS round the measured shaft / into the measured opening: the whole arm worked out for it (HandGrasp.cs) -
+            // yours, or a pair's from the grasp they told
+            var grasped = false;
+            if(local ? GraspFor(hold, actor, afterKiss, grip, fingering) : GoesToldGrasp(hold, actor, afterKiss, grip, fingering))
+                using(Time("hands: grasp"))
+                    grasped = local ? PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, fingering, fingerGraspDepth, rootAt, rootTurn, rootScale, blendFrom, touched, dt)
+                        : PoseToldGrasp(hold, side, actor, body, pose, fingering, fingerGraspDepth, rootAt, rootTurn, rootScale, blendFrom, touched, dt);
+            if(local && !grasped) hold.GraspTold = null;   // (shown the old way here: the pairs aren't told otherwise)
+            if(grasped) {
+                hold.ReachMoveDue = false;
+                hold.HasWantedHand = false;
+                (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);   // (the old way taking over: from here)
+                // (the palm as posed: a kiss's lean carries the hand to it - KissReach)
+                if(PalmNormal(body, pose, side, out _, out _, out var graspPalm)) hold.IntendedPalm = hold.TargetWorld = ToWorld(graspPalm);
+                hold.TargetFrame = renderFrame;
+                // (the shaft and the hand on it go together: a climax's lift, the hand carried - StrokeFollow.cs)
+                if(strokeChain >= 0 && !hold.Releasing && !hold.Away && hold.Weight > .01f && hold.Actor != dpsPropHandActor && Read(pose, hand, out var graspWrist, out var graspWristTurn))
+                    strokeLinks.Add(new StrokeLink(hold, actor, side, hold.Actor, strokeChain, strokeT, strokePoint, strokeDir,
+                        ToWorld(graspWrist), Quaternion.Normalize(rootTurn * graspWristTurn), SmoothStep(hold.Weight)));
+                if(hold.Releasing && hold.Weight <= 0) hands[side] = null;
+                continue;
+            }
             // on skin, the rebuilt way: the whole arm worked out and written there, the way to it and back too (ArmHold.cs)
             // (a slide's taken as asked, and without the glide: the hand goes there over the skin by itself, as far as an arm can)
             if(NewArmFor(hold, actor, pose, local, afterKiss)) {
