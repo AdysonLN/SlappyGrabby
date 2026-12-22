@@ -511,6 +511,7 @@ public sealed class Settings : IPluginConfiguration {
     public float ToysPlapsStrength = 1f;        // ...this strong (of the max)
     public bool ToysDepthTaken = true, ToysDepthGiven;   // DPS depth: the deeper, the stronger - in you / yours in someone...
     public float ToysDepthStrength = 0.5f;      // ...this strong (of the max)
+    public bool ToysDepthMouth = true, ToysDepthTits = true, ToysDepthHands = true;   // ...the strokes of a mouth, breasts, a hand too
     public bool ToysSlapsTaken = true, ToysSlapsGiven;   // slaps: a buzz each - on you / by you...
     public float ToysSlapsStrength = 0.8f;      // ...this strong (of the max)
     public HashSet<string> ToysDevicesOff = new();   // toys unticked (by name): left alone
