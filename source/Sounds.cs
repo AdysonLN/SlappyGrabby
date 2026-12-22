@@ -75,6 +75,7 @@ public sealed partial class Plugin {
         if(LeashSound(name)) return config.SoundLeash;
         if(name.StartsWith("kiss_", StringComparison.Ordinal)) return config.SoundKiss;
         if(name.StartsWith("heart", StringComparison.Ordinal)) return true;   // (the climax heartbeat: its own setting)
+        if(name == "shutter") return true;   // (the phone's camera)
         return config.SoundDps;
     }
 
