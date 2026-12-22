@@ -58,6 +58,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ShowCircles;
     public bool MeshPick = true;               // pick parts on the body's real skin (circles only where it isn't known)
     public bool SurfaceSkin = true;            // (being built) pick, land and keep out on the mesh's triangles rather than the skin's points
+    public bool ArmRebuild;                    // (being built) a hand on your own skin: the arm worked out anew, kept out of your body (ArmHold.cs)
     public float PickDistance = 48f;           // how near the mouse a skin dot has to be to be picked (pixels)
     // grab with hands: your character reaches out with a hand (out of reach: the normal grab)
     public bool UseHands = true;
@@ -1496,6 +1497,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             }
         });
         Step("refresh hands", () => { DropGoneHolds(); RefreshHands(); });
+        Step("arm body", UpdateArmBody);
         Step("leash reach", UpdateLeashReach);
         Step("leash window", UpdateLeashWindow);
         Step("rope grounds", UpdateRopeGrounds);

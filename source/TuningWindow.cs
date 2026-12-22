@@ -259,6 +259,8 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text("On: the hand wraps it as a hand would from wherever your arm comes - in front, behind, the side, above,\nyour own - the thumb toward the tip or the base. Off: always the one grip from the animation.");
             if(config.PenisAdaptiveGrip) changed |= Slider("Penis grip slant (deg)", ref config.PenisGripTilt, 0f, 60f, "%.0f", "How slanted the hand is along the shaft (the thumb's way) - a little more the more your arm runs along it (30 at most).");
             if(!string.IsNullOrEmpty(plugin.measureNote)) ImGui.TextDisabled(plugin.measureNote);
+            changed |= UiToggle("Rebuilt arm (being built)", ref config.ArmRebuild);
+            if(ImGui.IsItemHovered()) PluginTip.Text("A hand on your own skin: the whole arm worked out anew, inside what a person's joints do and out of your body -\nor the hand doesn't go there. Off: the arm as before. Counts from the next hold on.");
             changed |= UiToggle("Snap hands to the skin", ref config.SnapToSkin);
             if(ImGui.IsItemHovered()) PluginTip.Text("The palm lands on the real skin (read from your models) and lies flat on it;\n" +
                 "the fingers curl until they touch it. The wheel then moves the palm closer / further.");

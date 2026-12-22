@@ -146,6 +146,7 @@ public sealed partial class Plugin {
         public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
         public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
         public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
+        public bool? NewArm;                // resting on your own skin: its arm the rebuilt way (ArmHold.cs) - settled on its first frame
         public Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
         public bool HasWantedHand;
         public int PresetApproach = -1;
@@ -2564,6 +2565,8 @@ public sealed partial class Plugin {
             }
         // ...and look at you (off for now - to be picked up again: see HeadLook.cs)
         if(HeadLookOn) UpdateHeadLooks();
+        // (the rebuilt arm: Customize+'s changes to you known all the time - there from a hold's first frame)
+        if(config.ArmRebuild && !Client.IsGPosing && Objects.LocalPlayer is { } you && !followed.Contains(you.Address)) followed.Add(you.Address);
         if(followed.Count == 0) return;
         // the bones as we leave them (the hands' owners, and whoever is held): compared with how they're drawn, for Customize+ & co
         using(Time("hands: C+ record")) foreach(var a in followed) RecordPre(a);
@@ -3352,6 +3355,24 @@ public sealed partial class Plugin {
             Vector3 meantFace = palmFace, meantFingers = SafeNormal(fingerWay - palmFace * Vector3.Dot(fingerWay, palmFace), fingerWay);
             var facePosed = palmFace;   // (the posed palm's facing, not eased: what it's seated along - below)
             if(judgePalm != null) (meantFace, meantFingers) = (judgeFace, SafeNormal(judgeFingers - judgeFace * Vector3.Dot(judgeFingers, judgeFace), judgeFingers));
+            // your own skin, the rebuilt way: the whole arm worked out and written there (ArmHold.cs) - only blended here
+            // (a slide's taken as asked: whether an arm holds it there, it says itself)
+            if(NewArmFor(hold, actor, pose, local, afterKiss)) {
+                using(Time("hands: rebuilt arm"))
+                    if(PoseNewArm(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootScale, blendFrom, touched, dt)) {
+                        if(slideJudge) { hold.ClickedVertex = slideVertex; hold.ClickedCloud = slideCloud; hold.ClickedHit = slideHit; hold.AnchorWheel = float.NaN; }
+                        hold.ReachMoveDue = false;
+                        hold.HasWantedHand = false;
+                        (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);   // (a slide carries the fingers on from these)
+                        if(PalmNormal(body, pose, side, out _, out _, out var newPalm)) hold.IntendedPalm = ToWorld(newPalm);
+                        hold.TargetWorld = ToWorld(surface);
+                        hold.TargetFrame = renderFrame;
+                        var newWeight = SmoothStep(hold.Weight);
+                        if(newWeight < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), blendFrom, touched, newWeight);
+                        if(hold.Releasing && hold.Weight <= 0) hands[side] = null;
+                        continue;
+                    }
+            }
             if(!hold.Slap && !hold.Pat && def.Kind != ZoneKind.Hand && !fingering) {
                 if(hold.SmoothFace == Vector3.Zero || hold.SmoothFingers == Vector3.Zero) { hold.SmoothFace = palmFace; hold.SmoothFingers = fingerWay; }
                 else {
