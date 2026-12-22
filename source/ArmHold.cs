@@ -40,6 +40,7 @@ public sealed partial class Plugin {
     /// is the bone update's alone.</summary>
     private sealed class ArmBody {
         public Placed[]? Put;                              // (the arm as it's put on the bones, WriteArmBones)
+        public Placed[]? Now, Drawn;                       // (...an arm's bones and the one it hangs from, as in Model and as last drawn: each is a parent of the next, so worked out once)
         public SurfaceMesh? Mesh;                          // (none: someone whose arms are told - ArmTold.cs)
         public required nint Skeleton;
         public required int Main;                          // (the main skeleton's bones come first...)
@@ -339,7 +340,7 @@ public sealed partial class Plugin {
         var scene = mine.Scene;
         var made = scene.Mine;
         var rig = made.Rigs[side];
-        var tree = Subtree(body, pose, BoneIndex(body, pose, $"j_sako_{SideName[side]}"));
+        var tree = Subtree(body, pose, ArmRoot(body, pose, side));
         foreach(var index in tree)
             if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
         ReadArmBody(made, actor, body, pose);
@@ -437,23 +438,27 @@ public sealed partial class Plugin {
         return true;
     }
 
+    private static unsafe int ArmRoot(Body body, hkaPose* pose, int side) => BoneIndex(body, pose, side == 0 ? "j_sako_l" : "j_sako_r");
+
     /// <summary>An arm worked out on a body, as drawn, onto the bones.</summary>
     private static unsafe void WriteArmBones(ArmBody made, hkaPose* pose, int[] tree, HashSet<int> touched) {
         var parents = pose->Skeleton->ParentIndices;
         Read(pose, parents[tree[0]], out var topAt, out var topTurn);
         var top = new Placed(topAt, Quaternion.Normalize(topTurn));
         var put = made.Put ??= new Placed[made.Own.Length];
+        var now = made.Now ??= new Placed[made.Main];
+        now[parents[tree[0]]] = PlacedOf(made.Model[parents[tree[0]]]);
         foreach(var index in tree) {
             put[index] = top;
             // (so that with Customize+'s turn on it, it's drawn as worked out against its parent as drawn)
-            var against = PlacedOf(made.Model[index]).Against(PlacedOf(made.Model[parents[index]]));
-            var now = new Placed(made.Own[index].At, against.Turn * Quaternion.Conjugate(made.Change[index])).On(index == tree[0] ? top : put[parents[index]]);
+            var against = (now[index] = PlacedOf(made.Model[index])).Against(now[parents[index]]);
+            var to = new Placed(made.Own[index].At, against.Turn * Quaternion.Conjugate(made.Change[index])).On(index == tree[0] ? top : put[parents[index]]);
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null || !float.IsFinite(now.At.X + now.At.Y + now.At.Z + now.Turn.W)) continue;
-            put[index] = now;
+            if(bone == null || !float.IsFinite(to.At.X + to.At.Y + to.At.Z + to.Turn.W)) continue;
+            put[index] = to;
             touched.Add(index);
-            bone->Translation.X = now.At.X; bone->Translation.Y = now.At.Y; bone->Translation.Z = now.At.Z;
-            bone->Rotation.X = now.Turn.X; bone->Rotation.Y = now.Turn.Y; bone->Rotation.Z = now.Turn.Z; bone->Rotation.W = now.Turn.W;
+            bone->Translation.X = to.At.X; bone->Translation.Y = to.At.Y; bone->Translation.Z = to.At.Z;
+            bone->Rotation.X = to.Turn.X; bone->Rotation.Y = to.Turn.Y; bone->Rotation.Z = to.Turn.Z; bone->Rotation.W = to.Turn.W;
         }
     }
 
@@ -554,10 +559,11 @@ public sealed partial class Plugin {
     /// Someone's bones (yours, mostly) as they'll be drawn from the pose as it is now. The trunk: with last frame's change from how we left it
     /// to how it was drawn. The arms aren't where they were last frame, and that change goes by where they are - so bone by
     /// bone: Customize+'s turn on each against its parent, its place there and its size as last drawn.
-    /// Someone else (not one whose arm is <paramref name="posing"/> posed now) crouched or knelt by a kiss: that's done after the hands in the frame, so as drawn last frame - as the
+    /// Someone else (not one whose arm is posed now) crouched or knelt by a kiss: that's done after the hands in the frame, so as drawn last frame - as the
     /// spot on them is (SkinBoneNow). Their arms too while they hold something: posed after yours.
+    /// <paramref name="only"/>: the one arm that's posed now, as told - it and the bone it hangs from, nothing else of them is asked for.
     /// </summary>
-    private unsafe void ReadArmBody(ArmBody made, nint actor, Body body, hkaPose* pose, bool posing = false) {
+    private unsafe void ReadArmBody(ArmBody made, nint actor, Body body, hkaPose* pose, int only = -1) {
         var model = made.Model;
         var record = BodyFor(actor);
         var same = record.PreSkeleton == made.Skeleton;
@@ -565,12 +571,15 @@ public sealed partial class Plugin {
         var turns = same && record.LocalDelta?.Length == made.Main ? record.LocalDelta : null;
         var drawn = same && record.Post?.Length == made.Main ? record.Post : null;
         static Matrix4x4 Of(in hkQsTransformf t) => ToMatrix(ToVector(t.Translation), TurnOf(t), ToVector(t.Scale));
-        var other = !posing && actor != Objects.LocalPlayer?.Address;
+        var other = only < 0 && actor != Objects.LocalPlayer?.Address;
         var last = other && same && record.KissPosedFrame >= renderFrame - 2 && record.Drawn?.Length == made.Main &&
             !(skins.TryGetValue(actor, out var cloud) && cloud.ClimaxPosedFrame == renderFrame) ? record.Drawn : null;
         var holding = other && drawn != null && (RemoteFor(actor)?.Hands is { } theirHands && (theirHands[0] != null || theirHands[1] != null) ||
             partners.TryGetValue(actor, out var held) && (held[0] != null || held[1] != null));
-        for(var i = 0; i < made.Main; i++) {
+        var parents = pose->Skeleton->ParentIndices;
+        int first = 0, end = made.Main;
+        if(only >= 0) end = (first = parents[ArmRoot(body, pose, only)]) + 1;
+        for(var i = first; i < end; i++) {
             if(last != null) { model[i] = Of(last[i]); continue; }
             model[i] = Of(pose->ModelPose[i]);
             if(delta == null) continue;
@@ -592,22 +601,34 @@ public sealed partial class Plugin {
                 (model[made.Main + i].M14, model[made.Main + i].M24, model[made.Main + i].M34, model[made.Main + i].M44) = (0, 0, 0, 1);
             }
         }
-        var parents = pose->Skeleton->ParentIndices;
-        for(var side = 0; side < 2 && last == null; side++)
-            foreach(var index in Subtree(body, pose, BoneIndex(body, pose, $"j_sako_{SideName[side]}"))) {
+        var placed = made.Now ??= new Placed[made.Main];
+        var wasDrawn = made.Drawn ??= new Placed[made.Main];
+        for(var side = 0; side < 2 && last == null; side++) {
+            if(only >= 0 && side != only) continue;
+            var tree = Subtree(body, pose, ArmRoot(body, pose, side));
+            int top = parents[tree[0]];
+            placed[top] = PlacedOf(model[top]);
+            if(drawn != null) wasDrawn[top] = PlacedOf(drawn[top]);
+            foreach(var index in tree) {
                 int parent = parents[index];
                 ref readonly var bone = ref pose->ModelPose.Data[index];
                 ref readonly var up = ref pose->ModelPose.Data[parent];
                 var own = made.Own[index] = new Placed(ToVector(bone.Translation), Quaternion.Normalize(TurnOf(bone)))
                     .Against(new(ToVector(up.Translation), Quaternion.Normalize(TurnOf(up))));
                 var change = made.Change[index] = turns != null ? RigidTurn(turns[index]) : Quaternion.Identity;
-                var at = drawn != null ? PlacedOf(drawn[index]).Against(PlacedOf(drawn[parent])).At : own.At;
+                var asDrawn = drawn != null ? (wasDrawn[index] = PlacedOf(drawn[index])).Against(wasDrawn[parent]) : own;
                 var size = drawn != null ? SizeOf(drawn[index]) : ToVector(bone.Scale);
-                var now = new Placed(at, holding ? PlacedOf(drawn![index]).Against(PlacedOf(drawn[parent])).Turn : own.Turn * change).On(PlacedOf(model[parent]));
+                var now = placed[index] = new Placed(asDrawn.At, holding ? asDrawn.Turn : own.Turn * change).On(placed[parent]);
                 model[index] = ToMatrix(now.At, now.Turn, size);
             }
+        }
         // (a bone of no size - hidden so, by some - or not read: the body would be of no use with it)
-        for(var i = 0; i < model.Length; i++) {
+        if(only < 0) for(var i = 0; i < model.Length; i++) Mend(i);
+        else {
+            Mend(first);
+            foreach(var index in Subtree(body, pose, ArmRoot(body, pose, only))) Mend(index);
+        }
+        void Mend(int i) {
             var size = SizeOf(model[i]);
             if(!float.IsFinite(size.X + size.Y + size.Z + model[i].M41 + model[i].M42 + model[i].M43)) model[i] = made.Rest[i];
             else if(MathF.Min(size.X, MathF.Min(size.Y, size.Z)) < 0.01f) model[i] = ToMatrix(model[i].Translation, RigidTurn(model[i]), Vector3.Max(size, new(0.01f)));

@@ -120,6 +120,8 @@ public sealed partial class Plugin {
     private const float SkinNearEnough = 0.05f;   // m from a skin point its spot is: further, it may be another limb's
     private const float ToldWait = 5f;      // seconds till the old way shows a hold that can't be shown this way
     private const int ToldKeep = 1800;      // frames someone's bones are kept unused
+    private const int ToldWaysMost = 8;     // ways looked for in a frame, everybody's together: a crowd's arms start a few at a time
+    private (int Frame, int Count) toldWays;
 
     // ---- yours, told
 
@@ -298,10 +300,10 @@ public sealed partial class Plugin {
         arm.Hold = hold;
         if(fresh && arm.Arm == null) hold.Weight = 0;   // (taken over from a hold shown the old way: this arm comes in from nothing)
 
-        var tree = Subtree(body, pose, BoneIndex(body, pose, side == 0 ? "j_sako_l" : "j_sako_r"));
+        var tree = Subtree(body, pose, ArmRoot(body, pose, side));
         foreach(var index in tree)
             if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
-        ReadArmBody(made, actor, body, pose, posing: true);
+        ReadArmBody(made, actor, body, pose, only: side);
         var metres = Matrix4x4.CreateScale(rootScale);
         var rig = arm.Rig;
         var frame = rig.Read(made.Model, metres);
@@ -345,6 +347,7 @@ public sealed partial class Plugin {
                 hold.TargetFrame = renderFrame;
             }
         }
+        var weight = arm.Weight;
         if(arm.From != null) hold.Weight = 1;
         hold.Away = !hold.Releasing && !holds;
         if(hold.Away) hold.AwayWhy = arm.Off ? "their arm doesn't reach it here" : "no arm for it on their side";
@@ -357,8 +360,8 @@ public sealed partial class Plugin {
             if(arm.From is { } left) {
                 left.Write(rig, frame, made.Model, metres);
                 var start = rig.Read(made.Model, metres);
-                for(var n = 0; n < 20 && !arm.Over.Find(start, made.Model, metres, goal); n++) { }
-                arm.Share += dt / ArmReachTime;
+                // (it stays where it is till its way has been looked for)
+                if(ToldWay(arm.Over, start, made.Model, metres, goal)) arm.Share += dt / ArmReachTime;
                 arm.Shown = arm.Over.Write(SmoothStep(MathF.Min(arm.Share, 1)), start, goal, made.Model, metres) is { Reaches: true } over ? over : left;
                 if(arm.Share >= 1) arm.From = null;
                 arm.Way.Release();
@@ -367,12 +370,21 @@ public sealed partial class Plugin {
                 goal.Write(rig, frame, made.Model, metres);
                 arm.Shown = goal;
             } else {
-                for(var n = 0; n < 20 && !arm.Way.Find(frame, made.Model, metres, goal); n++) { }
+                if(!ToldWay(arm.Way, frame, made.Model, metres, goal)) arm.Weight = hold.Weight = weight;
                 arm.Shown = arm.Way.Write(SmoothStep(hold.Weight), frame, goal, made.Model, metres);
             }
             WriteArmBones(made, pose, tree, touched);
         }
         if(PalmNormal(body, pose, side, out _, out _, out var palm)) hold.IntendedPalm = rootAt + Vector3.Transform(palm * rootScale, rootTurn);
+        return true;
+    }
+
+    /// <summary>The way of a told arm, looked for in one go. False: enough of them this frame, the next one then.</summary>
+    private bool ToldWay(ArmPath way, in ArmFrame frame, Matrix4x4[] model, in Matrix4x4 metres, in SolvedArm to) {
+        if(way.Found) return true;
+        if(toldWays.Frame != renderFrame) toldWays = (renderFrame, 0);
+        if(toldWays.Count++ >= ToldWaysMost) return false;
+        for(var n = 0; n < 20 && !way.Find(frame, model, metres, to); n++) { }
         return true;
     }
 
