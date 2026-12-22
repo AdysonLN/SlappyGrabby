@@ -616,9 +616,20 @@ public sealed partial class Plugin {
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(320, 200), MaximumSize = new Vector2(4000, 4000) };
         }
 
-        public override void OnClose() { plugin.remoteToyPreview = false; plugin.remoteBurst = false; }
+        public override void OnClose() { plugin.remoteToyPreview = false; plugin.remoteBurst = false; FlushChanges(); }
 
-        public override void Draw() { if(plugin.DrawRemoteToyWindow()) plugin.Save(); }
+        // (a slider being dragged: saved once it's let go of - not on every frame of it)
+        private bool savePending;
+        public override void Draw() {
+            savePending |= plugin.DrawRemoteToyWindow();
+            if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) FlushChanges();
+        }
+
+        internal void FlushChanges() {
+            if(!savePending) return;
+            savePending = false;
+            plugin.Save();
+        }
     }
 
     internal bool DrawRemoteToyWindow() {

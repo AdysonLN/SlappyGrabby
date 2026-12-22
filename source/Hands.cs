@@ -1935,7 +1935,7 @@ public sealed partial class Plugin {
                 var hold = hands[side];
                 if(hold == null || hold.Leash || hold.Slap || hold.Actor == 0 || hold.Actor == actor || hold.SurfaceWorld == Vector3.Zero) continue;
                 if(hold.Zone >= 0 && hold.Zone < ZoneDef.All.Length && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) continue;   // (hand in hand: no)
-                var spot = Vector3.Transform(hold.SurfaceWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
+                var spot = Vector3.Transform(HoldSpotNow(hold) - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
                 var way = new Vector2(spot.X - chestAt.X, spot.Z - chestAt.Z);
                 if(!float.IsFinite(way.X) || !float.IsFinite(way.Y) || way.LengthSquared() < 0.0025f) continue;
                 var yaw = MathF.Atan2(way.X, way.Y);   // (0: straight ahead; + to the left)
@@ -2544,7 +2544,8 @@ public sealed partial class Plugin {
         // (off the screen or far from the camera: not posed at all; some way off: posed, without the fine work - the
         // fingers wrapped, the hand stuck to the skin's own points. Anything with you in it: always in full)
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null) && HandsDetail(remote.Owner, remote.Hands) is var detail and < 2) {
+            if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null) && HandsDetail(remote.Owner, remote.Hands) is var detail) {
+                if(detail == 2) { HandsUnseen(remote.Hands); continue; }
                 if(HandsAfterKissFor(remote.Owner, remote.Hands)) { handsAfterKiss.Add((remote.Owner, remote.Hands, false)); continue; }
                 if(HandsWaitForPhone(remote.Owner, remote.Hands, false, detail == 1)) continue;
                 if(detail == 1) perfPairsCheap++; else perfPairsFull++;
@@ -2558,7 +2559,8 @@ public sealed partial class Plugin {
         // hands being held: their arms come to meet the hand holding them
         using(Time("hands: partners find")) UpdatePartners();
         foreach(var (who, set) in partners)
-            if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail and < 2) {
+            if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail) {
+                if(detail == 2) { HandsUnseen(set); continue; }
                 if(HandsAfterKissFor(who, set)) { handsAfterKiss.Add((who, set, false)); continue; }
                 using(Time("hands: held ones' arms")) {
                     handsCheapNow = detail == 1;
@@ -2571,6 +2573,24 @@ public sealed partial class Plugin {
         // the bones as we leave them (the hands' owners, and whoever is held): compared with how they're drawn, for Customize+ & co
         using(Time("hands: C+ record")) foreach(var a in followed) RecordPre(a);
         deltaActors = followed.ToArray();
+    }
+
+    /// <summary>A pair's hands not posed this frame (off the screen, far off): only their time goes on - a slap that's over
+    /// by then is over, not played once you look; one let go of is gone once it would be.</summary>
+    private void HandsUnseen(HandHold?[] set) {
+        for(var side = 0; side < 2; side++) {
+            if(set[side] is not { } hold) continue;
+            if(hold.Slap && !hold.SlapHit) {
+                hold.SlapT += lastDt;
+                hold.Weight = SmoothStep(Math.Clamp(hold.SlapT / SlapWindTime, 0, 1));
+                if(hold.SlapT < SlapWindTime + SlapSwingTime) continue;
+                hold.SlapHit = hold.Releasing = true;
+                hold.SlapImpact = null;
+            } else hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -lastDt / (hold.Slap ? SlapBackTime : ReleaseTime) : lastDt / ReachTime), 0, 1);
+            if(!hold.Releasing || hold.Weight > 0) continue;
+            set[side] = null;
+            if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
+        }
     }
 
     /// <summary>Poses one character's arms and hands onto what they hold. <paramref name="local"/>: yours (the debug
@@ -2675,9 +2695,10 @@ public sealed partial class Plugin {
                 hold.SlapT += dt;
                 hold.Weight = SmoothStep(Math.Clamp(hold.SlapT / SlapWindTime, 0, 1));
             } else hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -dt / (hold.Slap ? SlapBackTime : ReleaseTime) : dt / ReachTime), 0, 1);   // (eased: see the blend)
-            // (held by the neck: the one held does nothing with that hand - left as the game has it)
+            // (held by the neck: the one held does nothing with that hand - left as the game has it. Its weight none too: let
+            // go, or held another way, it starts from there - not from a hold it was never drawn in)
             if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
-               HoldHandLeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) continue;
+               HoldHandLeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) { hold.Weight = 0; continue; }
             if(hold.Slap && !hold.SlapHit && hold.SlapT >= SlapWindTime + SlapSwingTime) {
                 hold.SlapHit = true;
                 hold.Releasing = true;

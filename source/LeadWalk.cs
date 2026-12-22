@@ -1112,13 +1112,19 @@ public sealed partial class Plugin {
     }
 
     private void StopLead() {
-        foreach(var (who, st) in idled) { try { EndHeldIdle(who, st); } catch { } }
+        EndLed();
+        foreach(var index in new List<ushort>(cloneIndices)) DeleteCloneIndex(index);
+    }
+
+    /// <summary>Everyone led or held standing put back as they were, all at once - their copies gone. (Actors of your own
+    /// and the test copy aren't: they stay.)</summary>
+    private void EndLed() {
+        foreach(var (who, st) in idled) { try { if(ObjectAlive(who)) EndHeldIdle(who, st); } catch { } }
         idled.Clear();
         foreach(var l in led.Values) l.Releasing = true;
         for(var i = 0; i < 200 && led.Count > 0; i++) StepLed(1f);
         travelling.Clear();
         while(npcClones.Count > 0) ForgetClone(npcClones[^1], true);
-        foreach(var index in new List<ushort>(cloneIndices)) DeleteCloneIndex(index);
     }
 
     // ---------------------------------------------------------------- NPC copies (kept in view out of range)
@@ -1280,6 +1286,13 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<(ushort Index, nint Address, double At)> objectsToDelete = new();
     private volatile bool objectsGoing;
     private const double ObjectGoneAfter = 0.3;   // (seconds hidden before it's taken away)
+
+    /// <summary>One of ours found gone by itself (a zone change, the game cleared it): its slot isn't ours any more - what's
+    /// in it later is someone else's. (Unless another of ours is in it by now.)</summary>
+    private void ForgetCloneIndex(ushort index) {
+        if(index == testCloneIndex || npcClones.Exists(c => c.Index == index) || actors.Exists(a => a.Index == index) || leashActors.Values.Any(a => a.Index == index)) return;
+        cloneIndices.Remove(index);
+    }
 
     // (taken away in two steps: hidden at once - the game takes its model down, and what hangs on it: its gear's effects -
     // and only a moment later deleted. Deleted outright, an effect on its gear - a headpiece's glow - could still be in

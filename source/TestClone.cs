@@ -137,7 +137,9 @@ public sealed partial class Plugin {
         if(testClone == 0) return;
         var com = ClientObjectManager.Instance();
         if(com == null || (nint)com->GetObjectByIndex(testCloneIndex) != testClone) {
+            var was = testCloneIndex;
             testClone = 0; testCloneIndex = ushort.MaxValue; testCloneAnim = 0; testCloneNote = "the copy's gone";
+            if(com != null) ForgetCloneIndex(was);
             return;
         }
         if(!testCloneDrawn) { ((GameObjectStruct*)testClone)->EnableDraw(); testCloneDrawn = true; }

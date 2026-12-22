@@ -95,8 +95,13 @@ public sealed partial class Plugin {
         if(character != syncFileFor) {
             // (its own file first: written only by the game this character's logged in on - with the game open twice,
             // the other one saving the shared settings can't take this one's code away)
+            // (there, but not to be read right now - a backup, a virus scanner has it: tried again in a second. Not gone on
+            // without it: an older or a new code would be written over it)
+            if((DateTime.UtcNow - syncFileBusyAt).TotalSeconds < 1) return;
             var before = config.SyncKey;
-            if(ReadSyncFile(character) is { Key.Length: > 0 } own) { config.SyncKey = own.Key; config.SyncPairs = own.Pairs ?? new List<SyncPair>(); }
+            var own = ReadSyncFile(character, out var busy);
+            if(busy) { syncFileBusyAt = DateTime.UtcNow; return; }
+            if(own is { Key.Length: > 0 }) { config.SyncKey = own.Key; config.SyncPairs = own.Pairs ?? new List<SyncPair>(); }
             syncFileFor = character;
             syncFileWritten = string.Empty;
             WriteSyncFile();
@@ -114,7 +119,7 @@ public sealed partial class Plugin {
             identsAt = DateTime.UtcNow;
             RefreshIdents();
         }
-        while(pending-- > 0 && sync.Inbox.TryDequeue(out var message)) HandleSync(message);
+        while(pending-- > 0 && sync.Inbox.TryDequeue(out var message)) TakeSync(message);
         UpdateAutoPairs();
         RetryAutoHeld();
         RetryDirectHeld();
@@ -152,19 +157,36 @@ public sealed partial class Plugin {
     private string SyncFileOf(ulong character) => System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "sync", character.ToString() + ".json");
     private static readonly JsonSerializerOptions SyncFileJson = new() { IncludeFields = true };
 
-    private CharacterSync? ReadSyncFile(ulong character) {
+    private DateTime syncFileBusyAt;
+    private ulong syncFileBusySaid;
+
+    /// <summary>This character's own file (null: none, or damaged). <paramref name="busy"/>: it's there, but couldn't be
+    /// opened now.</summary>
+    private CharacterSync? ReadSyncFile(ulong character, out bool busy) {
+        busy = false;
+        var path = SyncFileOf(character);
         try {
-            var path = SyncFileOf(character);
             if(!System.IO.File.Exists(path)) return null;
             return JsonSerializer.Deserialize<CharacterSync>(System.IO.File.ReadAllText(path), SyncFileJson);
-        } catch(Exception ex) { Log.Warning($"[sync] couldn't read this character's sync file: {ex.Message}"); return null; }
+        } catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException) {
+            busy = true;
+            syncProblem = "This character's sync file can't be read right now - trying again.";
+            if(syncFileBusySaid != character) { syncFileBusySaid = character; Log.Warning($"[sync] this character's sync file can't be read right now - tried again till it can: {ex.Message}"); }
+            return null;
+        } catch(Exception ex) {
+            // (damaged: it won't get better - put aside, the shared settings' code and pairs used)
+            Log.Warning($"[sync] this character's sync file is damaged - kept as .bad: {ex.Message}");
+            try { System.IO.File.Copy(path, path + ".bad", true); } catch(Exception) { }
+            return null;
+        }
     }
 
     /// <summary>(With every save) this character's code and pairs in its own file - only when they changed.</summary>
     private void WriteSyncFile() {
-        if(syncFileFor == 0 || syncFileFor != config.SyncOwner || config.SyncKey.Length == 0) return;
+        // (your own settings: "config" is an actor's own copy while its are being set in GPose)
+        if(syncFileFor == 0 || syncFileFor != mainConfig.SyncOwner || mainConfig.SyncKey.Length == 0) return;
         try {
-            var text = JsonSerializer.Serialize(new CharacterSync { Key = config.SyncKey, Pairs = config.SyncPairs }, SyncFileJson);
+            var text = JsonSerializer.Serialize(new CharacterSync { Key = mainConfig.SyncKey, Pairs = mainConfig.SyncPairs }, SyncFileJson);
             if(text == syncFileWritten) return;
             var path = SyncFileOf(syncFileFor);
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
@@ -225,17 +247,35 @@ public sealed partial class Plugin {
                 return string.Empty;
             }
         }
-        if(pinActive.Count > 3000) pinActive.Clear();
-        pinActive[ident] = (uid, now);
-        if(pin == null || pin.Uid != uid || (now - pin.Seen).TotalDays > 1) {
-            config.CodePins[ident] = new CodePin { Uid = uid, Seen = now };
-            if(config.CodePins.Count > 3000)
-                foreach(var old in config.CodePins.OrderBy(p => p.Value.Seen).Take(500).Select(p => p.Key).ToList()) config.CodePins.Remove(old);
-            Save();
+        // (only one around you, or known as theirs: made-up ones don't fill this)
+        if(byIdent.ContainsKey(ident) || pin?.Uid == uid) {
+            if(pinActive.Count > 3000) pinActive.Clear();
+            pinActive[ident] = (uid, now);
         }
+        PinHere(uid, ident);
         return ident;
     }
 
+    /// <summary>A character written down as this code's: only one really around you - a made-up one never is - and only so
+    /// many new ones a code (else one pair could fill the list, and push the real ones out).</summary>
+    private void PinHere(string uid, string ident) {
+        if(ident.Length == 0 || !byIdent.ContainsKey(ident)) return;
+        var now = DateTime.UtcNow;
+        var known = config.CodePins.TryGetValue(ident, out var pin) && pin.Uid == uid;
+        if(known && (now - pin!.Seen).TotalDays <= 1) return;
+        if(!known) {
+            var made = pinsMade.GetValueOrDefault(uid);
+            if(made >= PinsMost) return;
+            pinsMade[uid] = made + 1;
+        }
+        config.CodePins[ident] = new CodePin { Uid = uid, Seen = now };
+        if(config.CodePins.Count > 3000)
+            foreach(var old in config.CodePins.OrderBy(p => p.Value.Seen).Take(500).Select(p => p.Key).ToList()) config.CodePins.Remove(old);
+        statsDirty = true;   // (saved with the counts: within a minute, and on unloading)
+    }
+
+    private const int PinsMost = 20;   // (new characters one code can be written down for, till the plugin's loaded again)
+    private readonly Dictionary<string, int> pinsMade = new();
     private const double PinDays = 90;   // (a character not seen this long: their code may be claimed afresh)
     private readonly HashSet<string> pinSaid = new();
     private const double PinQuietSeconds = 120;   // (the code a character's pinned to, last heard this long ago: another may take it over)
@@ -316,7 +356,15 @@ public sealed partial class Plugin {
             if(!TryGetAuthorizedOwner(uid, out _)) continue;
             directWaiting.Remove(uid);
             directReplaying = true;
-            try { HandleSync(held.State); } finally { directReplaying = false; }
+            try { TakeSync(held.State); } finally { directReplaying = false; }
+        }
+    }
+
+    /// <summary>A message taken - one that can't be read: only that one left out, not the rest of what sync does.</summary>
+    private void TakeSync(string text) {
+        try { HandleSync(text); }
+        catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
+            if(badStateSaid.Add(string.Empty)) Log.Warning($"[sync] a message couldn't be read - skipped ({ex.Message})");
         }
     }
 
@@ -394,6 +442,11 @@ public sealed partial class Plugin {
                     var uid = Str(root, "from");
                     if(!TryGetAuthorizedOwner(uid, out var owner)) { DropRemote(uid); AutoHold(uid, text, true); DirectHold(uid, text); break; }
                     directWaiting.Remove(uid);   // (this one's newer than any held)
+                    // (they told you who they are before you saw them: gone by only now that you do - written down as theirs,
+                    // or turned away if it's someone else's. Asked again now and then, not with every one of theirs)
+                    if(syncPeers.TryGetValue(uid, out var from) &&
+                       !(pinActive.TryGetValue(from.Ident, out var spoke) && spoke.Uid == uid && (DateTime.UtcNow - spoke.At).TotalSeconds < 30) &&
+                       PinnedIdent(uid, from.Ident).Length == 0) { ForgetPeer(uid); break; }
                     try { ReceiveState(uid, owner, root); }
                     catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
                         if(badStateSaid.Add(uid)) Log.Warning($"[sync] pair {uid} sent something unreadable - skipped ({ex.Message})");

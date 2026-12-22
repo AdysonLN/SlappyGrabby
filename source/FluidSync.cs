@@ -41,7 +41,7 @@ public sealed partial class Plugin {
 
     private void ReceiveFluidSync(RemotePlayer remote, JsonElement d) {
         if(d.TryGetProperty("lq", out var lq) && lq.ValueKind == JsonValueKind.Array && lq.GetArrayLength() >= 20) {
-            float At(int i) => lq[i].TryGetSingle(out var v) && float.IsFinite(v) ? v : 0f;
+            float At(int i) => lq[i].NumSingle(out var v) && float.IsFinite(v) ? v : 0f;
             var squirts = (int)At(0);
             var milks = (int)At(1);
             if(remote.SquirtStarts >= 0 && squirts > remote.SquirtStarts && remote.Owner != 0) remoteFluidStarts.Enqueue((remote.Owner, false));
@@ -150,21 +150,34 @@ public sealed partial class Plugin {
             if(text.Length > 0) text.Append(']');
             puddleState = SelfLalafell ? string.Empty : text.ToString();
         }
-        if(!CumOn) return;
+        if(!CumOn || SelfActor() is not { } self || !Root(self.Address, out var meAt, out _, out _)) return;
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || remote.Puddles.Length == 0) continue;
+            // (gone from the game since the UI's last pass: not read)
+            if(remote.Owner == 0 || remote.Puddles.Length == 0 || !ObjectAlive(remote.Owner) || !Root(remote.Owner, out var theyAt, out _, out _)) continue;
             foreach(var (hole, at, width) in remote.Puddles) {
+                // (far from them - they may have walked on a little since: none of theirs. Far from you: nothing to see)
+                if(Vector3.Distance(theyAt, at) > ForeignGone || Vector3.Distance(meAt, at) > ForeignGone) continue;
                 var key = RemotePoolKey(remote.Owner, hole);
                 var fresh = !dripPools.TryGetValue(key, out var pool) || Vector3.Distance(new Vector3(pool.Centre.X, 0, pool.Centre.Z), new Vector3(at.X, 0, at.Z)) > 0.35f || !KeptStillHas(pool);
                 if(fresh && SweptHere(at)) continue;   // (swept up here: not put back as it was)
                 if(!fresh && pool!.Wants >= width - 0.5f) continue;
-                DripIntoPool(key, at, 0f);
+                DripIntoPool(key, at, 0f, remote.Owner);
                 if(!dripPools.TryGetValue(key, out pool)) continue;
                 pool.Wants = MathF.Max(pool.Wants, width);
                 pool.DripFor = MathF.Max(pool.DripFor, PuddleFullAfter * width / MathF.Max(CumPuddleMost, 1f));
                 // (new here: as big as it is at once - not spreading out from nothing)
-                if(fresh) { pool.Width = pool.Wants; pool.Blob.Centre = pool.Centre = at; }
+                if(fresh) { pool.Width = pool.Wants; pool.Blob.Centre = pool.Centre = at; PuddleLaid(key, pool); }
             }
         }
+    }
+
+    // (theirs laid here, by hole: the last ones stay - one sent somewhere else each time would push out all else that's kept)
+    private const int PuddlesOfTheirs = 24;
+    private readonly Dictionary<int, Queue<DripPool>> puddlesLaid = new();
+    private void PuddleLaid(int key, DripPool pool) {
+        if(puddlesLaid.Count > 64) puddlesLaid.Clear();
+        if(!puddlesLaid.TryGetValue(key, out var laid)) puddlesLaid[key] = laid = new();
+        laid.Enqueue(pool);
+        if(laid.Count > PuddlesOfTheirs) TakePoolAway(laid.Dequeue());
     }
 }

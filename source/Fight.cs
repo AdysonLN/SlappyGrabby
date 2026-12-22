@@ -110,7 +110,7 @@ public sealed partial class Plugin {
     /// <summary>Every game tick, before the game reads its keys: the fight's keys read - and kept from the game (your
     /// hotbars don't fire); knocked down or staggered, the movement keys too.</summary>
     private void FightKeysTick() {
-        if(!FightActive) { fightBlockKey = false; Array.Clear(fightKeyWas); return; }
+        if(!FightActive || !config.Enabled) { fightBlockKey = false; Array.Clear(fightKeyWas); return; }
         if(typingNow || !GameInFront()) { fightBlockKey = false; return; }
         try {
             for(var i = 0; i < FightKeys.Length; i++) {
@@ -560,7 +560,8 @@ public sealed partial class Plugin {
         f.Members.Clear();
         if(g.TryGetProperty("m", out var m) && m.ValueKind == JsonValueKind.Array)
             foreach(var one in m.EnumerateArray())
-                if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && f.Members.Count < 8) f.Members.Add(ident);
+                // (a character's hash as CharacterIdent makes it, nothing else: it's sent on to your pairs)
+                if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: 24 } ident && !ident.AsSpan().ContainsAnyExcept("0123456789ABCDEF") && f.Members.Count < 8) f.Members.Add(ident);
         f.Block = Int(g, "b", 0) == 1;
         f.Stagger = Int(g, "s", 0) == 1;
         var mine = MyIdent();
@@ -594,9 +595,10 @@ public sealed partial class Plugin {
             if(ds == 1 && !f.Down) {
                 f.DownPose = Math.Clamp(dp, 0, FightData.Deaths.Length - 1);
                 f.DownMirror = dm == 1;
+                var again = now - f.DownAt < 4;   // (nobody's up again and down that soon: not said, not counted twice)
                 f.DownAt = f.HitCount < 0 ? now - 10 : now;   // (already down when you met: lying there, not falling again)
                 f.Down = true;
-                if(inMine && f.HitCount >= 0 && remote.Owner != 0) {
+                if(!again && inMine && f.HitCount >= 0 && remote.Owner != 0) {
                     Say($"[Slappy & Grabby] {NameOf(remote.Owner)} is knocked out!");
                     if(IdentOf(remote.Owner) is { Length: > 0 } downIdent && fightStruckAt.TryGetValue(downIdent, out var hitAt) && now - hitAt < 4) Count(ref config.StatKills);
                 }

@@ -757,6 +757,17 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>Where the skin point a hand's on is now, as it's drawn - not known: where it was taken hold of.</summary>
+    private unsafe Vector3 HoldSpotNow(HandHold hold) {
+        if(hold.ClickedVertex >= 0 && hold.ClickedCloud is { Done: true } on && hold.ClickedVertex < on.Vertices.Count) {
+            var theirPose = Pose(hold.Actor, out _);
+            if(theirPose != null && theirPose->ModelInSync != 0 && Root(hold.Actor, out var theirAt, out var theirTurn, out var theirScale) &&
+               SkinPointNow(BodyFor(hold.Actor), theirPose, on, on.Vertices[hold.ClickedVertex], out var skinAt, out _))
+                return theirAt + Vector3.Transform(skinAt * theirScale, theirTurn);
+        }
+        return hold.SurfaceWorld;
+    }
+
     /// <summary>Someone's hands on what they hold: if that's out of the arms' reach as they stand (low down, too far
     /// off), their legs take them to it - and their back bends the rest - before the arms are posed. Down on the knees,
     /// they stay down after, as after a kiss.</summary>
@@ -787,13 +798,7 @@ public sealed partial class Plugin {
             int upper = BoneIndex(body, pose, "j_ude_a_" + s), fore = BoneIndex(body, pose, "j_ude_b_" + s), hand = BoneIndex(body, pose, "j_te_" + s);
             if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) continue;
             // (where the hand's wanted: the skin point it's on - slid over the body, that's where it's been slid to - as it's drawn now)
-            var spotWorld = hold.SurfaceWorld;
-            if(hold.ClickedVertex >= 0 && hold.ClickedCloud is { Done: true } on && hold.ClickedVertex < on.Vertices.Count) {
-                var theirPose = Pose(hold.Actor, out _);
-                if(theirPose != null && theirPose->ModelInSync != 0 && Root(hold.Actor, out var theirAt, out var theirTurn, out var theirScale) &&
-                   SkinPointNow(BodyFor(hold.Actor), theirPose, on, on.Vertices[hold.ClickedVertex], out var skinAt, out _))
-                    spotWorld = theirAt + Vector3.Transform(skinAt * theirScale, theirTurn);
-            }
+            var spotWorld = HoldSpotNow(hold);
             var spot = Vector3.Transform(spotWorld - rootAt, toModel) / rootScale;
             if(!float.IsFinite(spot.X) || !float.IsFinite(spot.Y) || !float.IsFinite(spot.Z)) continue;
             var arm = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist);

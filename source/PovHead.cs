@@ -27,6 +27,7 @@ public sealed partial class Plugin {
     }
 
     private readonly System.Collections.Generic.Dictionary<(nint Pose, int Bone), (hkQsTransformf Base, hkQsTransformf Result)> povWritten = new();
+    private nint povWrittenOn;   // (whose: in GPose "you" is another one, your copy there)
     private readonly System.Collections.Generic.Dictionary<nint, (nint Skeleton, int Count, int[] Tree)> povHeadTrees = new();   // (with the skeleton it was found in: another at that pose's address, found again)
 
     /// <summary>(The bone update, last) the head and all on it shrunk to nothing - round where it sits on the neck - in
@@ -34,6 +35,8 @@ public sealed partial class Plugin {
     /// A skeleton the game doesn't pose again each frame (the face's): shrunk from what it was, not again on top - and
     /// put back as it was once it's not wanted.</summary>
     private unsafe void ApplyPovHead() {
+        var me = SelfActor()?.Address ?? 0;
+        if(povWritten.Count > 0 && me != povWrittenOn) PovHeadBack();
         var inHead = false;
         var how = string.Empty;
         Skeleton* skeleton = null;
@@ -45,6 +48,7 @@ public sealed partial class Plugin {
         }
         SayPovHead(inHead, how);
         if(!inHead || skeleton == null) { PovHeadBack(); return; }
+        povWrittenOn = me;
         var done = new System.Collections.Generic.HashSet<(nint, int)>();
         for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
             var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
@@ -99,7 +103,7 @@ public sealed partial class Plugin {
     /// <summary>Not wanted now: what's still as we left it put back as it was (the face's skeleton keeps it otherwise).</summary>
     private unsafe void PovHeadBack() {
         if(povWritten.Count == 0) return;
-        if(SelfActor() is { } self && Pose(self.Address, out var skeleton) != null && skeleton != null)
+        if(ObjectAlive(povWrittenOn) && Pose(povWrittenOn, out var skeleton) != null && skeleton != null)
             for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
                 var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
                 if(pose == null || pose->Skeleton == null) continue;

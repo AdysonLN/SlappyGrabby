@@ -319,7 +319,14 @@ public sealed partial class Plugin {
 
     private unsafe void JiggleOne(nint actor, JiggleRun run, float dt) {
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
-        if((CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= CarryLooseWithin) || OffScreen(actor)) { foreach(var p in run.Parts) p.On = false; return; }
+        if((CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= CarryLooseWithin) || OffScreen(actor)) {
+            // (the knocks it takes meanwhile dropped - they piled up, and all of them hit at once when it was seen again)
+            foreach(var p in run.Parts) { p.On = false; Array.Clear(p.Push); Array.Clear(p.SpinPush); }
+            Array.Clear(run.PulsePush);
+            run.Pulse = run.PulseSpeed = 0f;
+            run.Upper.Reset(); run.Hips.Reset();
+            return;
+        }
         ReactOne(actor, run, dt);
         var settings = JiggleSettingsOf(actor);
         var size = MathF.Max(rootScale.Y, 0.01f);
@@ -458,8 +465,13 @@ public sealed partial class Plugin {
         run.PulseSpeed += pulse;
         var bellyStyle = JiggleStyleOf(actor, JiggleBelly);
         var w = 2 * MathF.PI * JiggleBellyHz * bellyStyle.Hz;
-        run.PulseSpeed += (-w * w * run.Pulse - 2 * Math.Clamp(JiggleBellyDamp * bellyStyle.Damp, 0.05f, 0.95f) * w * run.PulseSpeed) * dt;
-        run.Pulse += run.PulseSpeed * dt;
+        // (in short steps: a stiff one gone through a slow frame in one step swung further each time instead of settling)
+        var steps = Math.Max(1, (int)MathF.Ceiling(dt * 120f));
+        var stepDt = dt / steps;
+        for(var n = 0; n < steps; n++) {
+            run.PulseSpeed += (-w * w * run.Pulse - 2 * Math.Clamp(JiggleBellyDamp * bellyStyle.Damp, 0.05f, 0.95f) * w * run.PulseSpeed) * stepDt;
+            run.Pulse += run.PulseSpeed * stepDt;
+        }
         if(!float.IsFinite(run.Pulse + run.PulseSpeed + run.Swell)) { run.Pulse = run.PulseSpeed = run.Swell = 0f; }
         // (only the one being entered: nothing's inside the giver to swell them)
         var amount = 0f;

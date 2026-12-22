@@ -234,7 +234,7 @@ public sealed partial class Plugin {
         s.Drop += s.DropSpeed * dt;
         if(s.Drop.Y > s.Floor + 0.001f) return;
         s.Puddle = new Vector3(s.Drop.X, s.Floor + 0.0015f, s.Drop.Z);
-        DripIntoPool(dripActor != 0 ? RemotePoolKey(dripActor, dripSpot) : dripSpot, new Vector3(s.Drop.X, s.Floor + 0.0012f, s.Drop.Z), 0.3f * s.Size);   // (into the puddle under you)
+        DripIntoPool(dripActor != 0 ? RemotePoolKey(dripActor, dripSpot) : dripSpot, new Vector3(s.Drop.X, s.Floor + 0.0012f, s.Drop.Z), 0.3f * s.Size, dripActor);   // (into the puddle under you)
         s.PuddleSize = 0.35f * s.Size;
         s.PuddleSink = 0;
         s.Stage = DripStage.Puddle;

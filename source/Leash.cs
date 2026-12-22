@@ -936,6 +936,7 @@ public sealed partial class Plugin {
         // (other players: your pairs only - the dev test aside; and not one who just said no)
         if(IsPlayer(who) && !IsPair(who) && !StrangersTest) { Say("[Slappy & Grabby] leashes only go on your synced pairs."); return; }
         if(RemoteFor(who) is { LeashDeniesMe: true }) { Say($"[Slappy & Grabby] {NameOf(who)} said no just now - give it a moment."); return; }
+        if(LeashedBy(who) && (!LeashFree || balloon || (leashCarry && leashCarryBalloon))) { Say($"[Slappy & Grabby] {NameOf(who)} is leading you - get off their leash first."); return; }   // (each led by the other: neither would move)
         int left = 0, right = 0;
         foreach(var line in leashLines) if(line.Side == 0) left++; else right++;
         if(side < 0 || (side == 0 ? left : right) >= LeashesPerHand) side = right <= left ? 1 : 0;

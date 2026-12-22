@@ -31,15 +31,17 @@ public sealed partial class Plugin {
     private const float PuddleFullAfter = 3600f;   // (seconds dripped into: at its widest)
     private double dripPoolsLastAt;   // (its widest: the blob model's radius times this - about 18 cm across each way)
 
-    /// <summary>A drop landed here (from hole 0 pussy, 1 anus): into the puddle under it - grown by this much.</summary>
-    private void DripIntoPool(int hole, Vector3 at, float amount) {
+    /// <summary>A drop landed here (from hole 0 pussy, 1 anus): into the puddle under it - grown by this much.
+    /// <paramref name="from"/>: whose (0: yours) - in their look.</summary>
+    private void DripIntoPool(int hole, Vector3 at, float amount, nint from = 0) {
         if(!CumOn) return;
         var now = clock.Elapsed.TotalSeconds;
         if(!dripPools.TryGetValue(hole, out var pool) || Vector3.Distance(new Vector3(pool.Centre.X, 0, pool.Centre.Z), new Vector3(at.X, 0, at.Z)) > 0.35f ||
            MathF.Abs(pool.Centre.Y - at.Y) > 0.2f || !KeptStillHas(pool)) {
             pool = new DripPool { Centre = at, LastAt = now, Key = FloorKey(at) };
             pool.Blob = new KeptBlob { Centre = at, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(dripRandom.NextDouble() * Math.PI * 2)), Stretch = new Vector3(0.0001f) };
-            KeptGroupFor(pool.Key, 0, at).Blobs.Add(pool.Blob);
+            if(from != 0) { pool.Blob.Look = CumLookOf(from); pool.Blob.Shooter = from; pool.Blob.Where = at; }
+            KeptGroupFor(pool.Key, 0, at).Add(pool.Blob);
             KeptAdded(pool.Key, pool.Blob);
             dripPools[hole] = pool;
         }
@@ -87,12 +89,15 @@ public sealed partial class Plugin {
         foreach(var (hole, pool) in new List<KeyValuePair<int, DripPool>>(dripPools)) {
             if(!KeptStillHas(pool)) { dripPools.Remove(hole); continue; }
             if(CumStays || now - pool.LastAt < 12) continue;
-            if(keptGroups.TryGetValue(pool.Key, out var g)) {
-                g.Blobs.Remove(pool.Blob);
-                keptOrder.RemoveAll(e => e.Item == pool.Blob);
-                if(g.Blobs.Count == 0 && g.Strands.Count == 0) keptGroups.Remove(pool.Key);
-            }
+            TakePoolAway(pool);
             dripPools.Remove(hole);
         }
+    }
+
+    private void TakePoolAway(DripPool pool) {
+        if(!keptGroups.TryGetValue(pool.Key, out var g)) return;
+        g.Blobs.Remove(pool.Blob);
+        keptOrder.RemoveAll(e => e.Item == pool.Blob);
+        if(g.Blobs.Count == 0 && g.Strands.Count == 0) keptGroups.Remove(pool.Key);
     }
 }

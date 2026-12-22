@@ -161,7 +161,7 @@ public sealed partial class Plugin {
 
     private void ReceiveSoloSeq(RemotePlayer remote, System.Text.Json.JsonElement d) {
         if(d.TryGetProperty("ssq", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.Array && s.GetArrayLength() == 2 &&
-           s[0].TryGetInt32(out var count) && s[1].TryGetDouble(out var elapsed) && double.IsFinite(elapsed)) {
+           s[0].NumInt32(out var count) && s[1].NumDouble(out var elapsed) && double.IsFinite(elapsed)) {
             // (a new one - or theirs already going as they came into view: from as far in as it is)
             if(count != remote.SoloSeqSeen && remote.Owner != 0) {
                 remote.SoloSeqSeen = count;

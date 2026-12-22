@@ -44,6 +44,7 @@ public sealed partial class Plugin {
         public float Want, Open;     // (how open it wants to be as of the last bend - and as it is, eased)
         public float Inside;         // (how far in, as of the last bend - m)
         public float Girth = 1f;     // (how thick it is, against a usual one)
+        public float Fit = 1f;       // (how much more or less than set it's opened, to fit what's in it - eased back after)
         public double Seen;
         public bool WasIn, Filled;   // (in it as of the last we knew - come in, this time)
         public float Used;           // (s it's been used, this time)
@@ -163,7 +164,9 @@ public sealed partial class Plugin {
             if(!ObjectAlive(key.Actor)) { (gone ??= new()).Add(key); continue; }
             var (on, strength) = HoleSettingsOf(key.Actor, key.Which);
             if(!on || strength <= 0.001f || FarFromCamera(key.Actor)) continue;
-            try { HolePose(key.Actor, key.Which, SmoothStep(Math.Clamp(h.Open, 0f, 1f)) * Math.Clamp(strength, 0f, 2f) * (inUse ? HoleFitOf(key, h.Open) : 1f), Math.Clamp((h.Girth - 1.2f) / 0.8f, 0f, 1f)); }
+            // (nothing in it any more: back to as set as it closes - not at once)
+            h.Fit = inUse ? HoleFitOf(key, h.Open) : h.Fit + (1f - h.Fit) * (1 - MathF.Exp(-dt * 4f));
+            try { HolePose(key.Actor, key.Which, SmoothStep(Math.Clamp(h.Open, 0f, 1f)) * Math.Clamp(strength, 0f, 2f) * h.Fit, Math.Clamp((h.Girth - 1.2f) / 0.8f, 0f, 1f)); }
             catch(Exception ex) { Log.Warning($"[hole] {ex.Message}"); }
         }
         if(gone != null) foreach(var key in gone) holeStates.Remove(key);

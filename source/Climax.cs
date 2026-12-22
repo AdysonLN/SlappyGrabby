@@ -116,7 +116,7 @@ public sealed partial class Plugin {
         // (and your pairs standing within 4 m of you - never anyone else: they've agreed to nothing)
         if(me != 0 && Root(me, out var mine, out _, out _))
             foreach(var remote in remotes.Values)
-                if(remote.Owner != 0 && !list.Contains(remote.Owner) && Root(remote.Owner, out var theirs, out _, out _) && Vector3.Distance(mine, theirs) <= CumPairsWithin)
+                if(remote.Owner != 0 && !list.Contains(remote.Owner) && ObjectAlive(remote.Owner) && Root(remote.Owner, out var theirs, out _, out _) && Vector3.Distance(mine, theirs) <= CumPairsWithin)
                     list.Add(remote.Owner);
         // (your group - no DPS needed - and whoever a shot's aimed at: you, your copy, a pair)
         foreach(var grouped in cumGroupActors) if(grouped != 0 && !list.Contains(grouped)) list.Add(grouped);
@@ -124,7 +124,8 @@ public sealed partial class Plugin {
             foreach(var aim in cumAims.Values)
                 if(aim.Actor != 0 && !list.Contains(aim.Actor) && ObjectAlive(aim.Actor) && (LocalOne(aim.Actor) || RemoteFor(aim.Actor) != null)) list.Add(aim.Actor);
         // (never on a Lalafell: nothing lands on one, nothing's aimed at one)
-        list.RemoveAll(a => a != 0 && ObjectAlive(a) && DrawnLalafell(a));
+        // (nor on someone who's gone: their body isn't there to read)
+        list.RemoveAll(a => a != 0 && (!ObjectAlive(a) || DrawnLalafell(a)));
         return list.ToArray();
     }
 
@@ -295,7 +296,7 @@ public sealed partial class Plugin {
                 if(setUp != null && ClickedTipWorld(actor, setUp, out at)) return true;
                 // (the very end of its skin: as far past the last joint as its model goes - against the shaft as it rests,
                 // so a soft, shorter one's tip is still where its skin ends)
-                var past = dpsTips.TryGetValue(actor, out var tips) ? tips[chain == chains[0] ? 0 : 1] : 0f;
+                var past = dpsTips.TryGetValue(actor, out var tips) ? tips.Past[chain == chains[0] ? 0 : 1] : 0f;
                 if(past <= 0f) past = 0.12f;
                 // (its length hard - as drawn, Customize+ and all: a soft one's shortened, so taken back out of that)
                 var restLength = length;
@@ -314,7 +315,7 @@ public sealed partial class Plugin {
             // in it. From where its skin really ends instead (as measured off its model; its owner's clicked tip if set))
             var opening = end + dir * (length * 0.1f);
             if(chain != chains[0]) {
-                var skinPast = dpsTips.TryGetValue(actor, out var flaccidTips) ? flaccidTips[1] : 0f;
+                var skinPast = dpsTips.TryGetValue(actor, out var flaccidTips) ? flaccidTips.Past[1] : 0f;
                 opening = end + dir * length * (skinPast > 0.05f ? skinPast : FlaccidTipPast);
                 // (its owner's clicked tip: right there - not just as far along)
                 // (read on the bone update: before the game's own physics swings the soft shaft - moved as its end is
@@ -360,12 +361,12 @@ public sealed partial class Plugin {
         ReceiveSoloSeq(remote, d);
         ReceiveReceiver(remote, d);   // (after theirs fingering themselves: that one has its own coming in it)
         var count = d.TryGetProperty("cx", out var cx) && cx.NumInt32(out var n) ? n : 0;
-        if(remote.ClimaxCount >= 0 && count > remote.ClimaxCount) climaxAsked.Enqueue(remote);
+        if(remote.ClimaxCount >= 0 && count > remote.ClimaxCount && climaxAsked.Count < 32) climaxAsked.Enqueue(remote);
         remote.ClimaxCount = count;
         // (they came - their shots shown here too: out of their tip, or, in a hole, its throbs)
         if(d.TryGetProperty("cl", out var cl) && cl.ValueKind == System.Text.Json.JsonValueKind.Array && cl.GetArrayLength() == 2 &&
            cl[0].NumInt32(out var started) && cl[1].NumInt32(out var inside)) {
-            if(remote.ClimaxStarts >= 0 && started > remote.ClimaxStarts) remoteClimaxes.Enqueue((remote, inside != 0));
+            if(remote.ClimaxStarts >= 0 && started > remote.ClimaxStarts && remoteClimaxes.Count < 32) remoteClimaxes.Enqueue((remote, inside != 0));
             remote.ClimaxStarts = started;
         } else if(remote.ClimaxStarts < 0) remote.ClimaxStarts = 0;
     }
@@ -383,7 +384,11 @@ public sealed partial class Plugin {
         SoftNearbyUpdate();
         UpdateTipFixes();
         DrawFloorDebug();
-        if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
+        if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
+            // (not played for you: let go of - not piling up, and all played at once later)
+            climaxAsked.Clear(); remoteClimaxes.Clear(); remoteFloods.Clear();
+            return;
+        }
         // (the marker: only while the DPS window's open on the Penis dropdown)
         if(penisSettingsSeen) DrawClickedTip();
         // (an actor's settings shown: on the actor, as it has it set)
@@ -546,16 +551,35 @@ public sealed partial class Plugin {
         foreach(var o in otherClimaxes) if(now - o.At < ClimaxLength && ObjectAlive(o.Actor)) ThrobShaft(o.Actor, now - o.At);
     }
 
+    /// <summary>Whoever came, or has some of it on them, gone from the game: what's theirs dropped - their body isn't
+    /// there to read any more.</summary>
+    private void ForgetGoneFluid() {
+        var here = new HashSet<nint>();
+        foreach(var obj in Objects) here.Add(obj.Address);
+        otherClimaxes.RemoveAll(o => !here.Contains(o.Actor));
+        foreach(var p in shotPieces)
+            if(p.OnActor != 0 && !here.Contains(p.OnActor)) { p.Stage = 0; p.Strand = -1; p.Next = -1; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
+        foreach(var strand in cumStrands)
+            if(strand.On && Array.Exists(strand.P, p => p.State == 2 && p.Actor != 0 && !here.Contains(p.Actor))) strand.On = false;
+    }
+
     /// <summary>Emit and simulate from the finished pose.</summary>
     private unsafe void ApplyClimax() {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(climaxLastAt > 0 ? now - climaxLastAt : 0, 0, 0.05);
         climaxLastAt = now;
+        if(climaxRestart || now <= cumShotUntil) ForgetGoneFluid();
         if(climaxRestart) {
             climaxRestart = false;
-            // (the last shot's strands still settling: kept as they are, staying - not dropped for the new ones)
-            foreach(var strand in cumStrands) { if(strand.On && CumStays) KeepStrand(strand); strand.On = false; }
-            shotsDue.Clear();
+            // (the last shot's strands still settling: kept as they are, staying - not dropped for the new ones. Yours
+            // only: someone else's are still flying)
+            var mine = SelfActor()?.Address ?? 0;
+            foreach(var strand in cumStrands) {
+                if(strand.From != 0 && strand.From != mine) continue;
+                if(strand.On && CumStays) KeepStrand(strand);
+                strand.On = false;
+            }
+            shotsDue.RemoveAll(d => d.From == 0 || d.From == mine);
             strandLast.Clear();
         }
         if(now > cumShotUntil) return;
@@ -932,13 +956,14 @@ public sealed partial class Plugin {
         var limit = ShotPiecesUsed;
         for(var i = 0; i < limit; i++) {
             var p = shotPieces[i];
-            if(p.Stage == 0) return i;
+            if(p.Stage == 0) { p.OnActor = 0; return i; }
             if(p.Stage == 6) { if(kept < 0 || p.Since < shotPieces[kept].Since) kept = i; continue; }   // (kept already: only a stand-in for the one ahead's line)
             if(p.Stage >= 2 && (oldest < 0 || p.Since < shotPieces[oldest].Since)) oldest = i;   // (on the floor or on skin the longest)
         }
         var pick = kept >= 0 ? kept : oldest >= 0 ? oldest : climaxRandom.Next(limit);
         // (taken from a strand: nothing links to it any more)
         foreach(var p in shotPieces) if(p.Next == pick) p.Next = -1;
+        shotPieces[pick].OnActor = 0;   // (nor is it on whoever it was on)
         return pick;
     }
 

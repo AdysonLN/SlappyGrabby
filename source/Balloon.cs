@@ -134,11 +134,21 @@ public sealed partial class Plugin {
         return false;
     }
 
+    /// <summary>(Turned off, unloading) the NPCs that floated off: shown again.</summary>
+    private unsafe void BringBackFloatedOff() {
+        balloonDespawnAsk.Clear();
+        foreach(var gone in balloonGone.Keys) {
+            if(!ObjectAlive(gone)) continue;
+            var obj = (GameObjectStruct*)gone;
+            if(obj->DrawObject == null) obj->EnableDraw(); else obj->DrawObject->IsVisible = true;
+        }
+        balloonGone.Clear();
+    }
+
     private unsafe void ApplyBalloons() {
         if(!config.Enabled) {
             balloons.Clear(); balloonAway.Clear();
-            foreach(var gone in balloonGone.Keys) if(ObjectAlive(gone) && ((GameObjectStruct*)gone)->DrawObject is var shown && shown != null) shown->IsVisible = true;
-            balloonGone.Clear();
+            BringBackFloatedOff();
             return;
         }
         // (the NPCs that floated off: kept out of sight - till they're gone from here)

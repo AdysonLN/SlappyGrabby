@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using FFXIVClientStructs.Havok.Animation.Playback.Control.Default;
 
@@ -67,11 +68,17 @@ public sealed partial class Plugin {
         return group;
     }
 
+    private double dpsSpeedGroupAt;   // (when anyone was last in one with you)
+
     /// <summary>(Every frame, UI - after the sequence) the DPS played at the speed set; back as it was when it's over.</summary>
     private unsafe void UpdateDpsSpeed() {
         var group = config.Enabled ? DpsSpeedGroup() : new List<nint>();
-        // (a DPS started or over: 100% again)
-        if((group.Count > 0) != dpsSpeedInGroup) {
+        // (a DPS started or over: 100% again. Someone in it out of sight a moment: not over - they go on at the speed set)
+        var now = clock.Elapsed.TotalSeconds;
+        if(group.Count > 0) dpsSpeedGroupAt = now;
+        var paused = config.Enabled && group.Count == 0 && dpsSpeedInGroup && now - dpsSpeedGroupAt < DpsGraceSeconds &&
+            (myDps.Exists(m => m.GoneSince >= 0 || m.LostSince >= 0) || remotes.Values.Any(r => r.Owner == 0 && r.Dps.Said.Count > 0));
+        if((group.Count > 0) != dpsSpeedInGroup && !paused) {
             dpsSpeedInGroup = group.Count > 0;
             if(MathF.Abs(config.DpsSpeed - 1f) > 0.005f) { config.DpsSpeed = 1f; Save(); }
             dpsSpeedSeen = 1f;
@@ -175,8 +182,8 @@ public sealed partial class Plugin {
         FormattableString.Invariant($",\"dsp\":{Math.Clamp(config.DpsSpeed, 0f, 4f):0.##},\"dsq\":{dpsSpeedSeq}");
 
     private static void ReceiveDpsSpeed(RemotePlayer remote, JsonElement d) {
-        remote.DpsSpeed = d.TryGetProperty("dsp", out var s) && s.TryGetSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, 0f, 4f) : 1f;
-        var seq = d.TryGetProperty("dsq", out var q) && q.TryGetInt32(out var n) ? n : -1;
+        remote.DpsSpeed = d.TryGetProperty("dsp", out var s) && s.NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, 0f, 4f) : 1f;
+        var seq = d.TryGetProperty("dsq", out var q) && q.NumInt32(out var n) ? n : -1;
         if(remote.DpsSpeedSeqSeen < 0 && seq >= 0 && remote.DpsSpeedSeq < 0) remote.DpsSpeedSeqSeen = seq;   // (first heard: not a change)
         if(remote.DpsSpeedSeq >= 0 && seq >= 0 && seq != remote.DpsSpeedSeq) remote.DpsSpeedChangedAt = Environment.TickCount64;   // (changed by them: when)
         remote.DpsSpeedSeq = seq;

@@ -351,7 +351,7 @@ public sealed partial class Plugin {
     internal void SpawnActorFromFile(string path) {
         if(string.IsNullOrWhiteSpace(path) || !File.Exists(path)) { actorSaid = "That file isn't there."; return; }
         if(ActorSpawn(true) is not { } actor) return;
-        var folder = Path.Combine(Path.GetTempPath(), "GrabbySlappy", "actor_" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Combine(Path.GetTempPath(), "GrabbySlappy", $"actor_{Environment.ProcessId}_{Guid.NewGuid():N}");
         var keep = actors.Where(a => a.Look != null).Select(a => a.Look!.Folder).Append(folder).ToArray();
         var look = new ActorLook { File = path, Folder = folder, Stage = 1, Since = clock.Elapsed.TotalSeconds };
         look.Reading = Task.Run(() => { McdfReader.SweepOld(Path.GetDirectoryName(folder)!, keep); return McdfReader.Load(path, folder); });
@@ -430,7 +430,7 @@ public sealed partial class Plugin {
         var changed = false;
         for(var i = actors.Count - 1; i >= 0; i--) {
             var a = actors[i];
-            if(com == null || (nint)com->GetObjectByIndex(a.Index) != a.Address) { ActorLookDrop(a); actors.RemoveAt(i); changed = true; continue; }
+            if(com == null || (nint)com->GetObjectByIndex(a.Index) != a.Address) { ActorLookDrop(a); actors.RemoveAt(i); if(com != null) ForgetCloneIndex(a.Index); changed = true; continue; }
             var waits = UpdateActorLook(a);
             if(a.Failed) { actorSaid = a.Note; ActorLookDrop(a); actors.RemoveAt(i); DeleteCloneIndex(a.Index); changed = true; continue; }
             var obj = (GameObjectStruct*)a.Address;
@@ -1223,12 +1223,23 @@ internal static class McdfReader {
         } catch(Exception) { }
     }
 
+    /// <summary>A look's folder ("actor_<its game's process id>_...") another game that's running now has out.</summary>
+    private static bool OtherGames(string folder) {
+        var parts = Path.GetFileName(folder).Split('_');
+        if(parts.Length != 3 || !int.TryParse(parts[1], out var id) || id == Environment.ProcessId) return false;
+        try {
+            using var other = System.Diagnostics.Process.GetProcessById(id);
+            using var mine = System.Diagnostics.Process.GetCurrentProcess();
+            return other.ProcessName == mine.ProcessName;
+        } catch(Exception) { return false; }   // (not running any more)
+    }
+
     /// <summary>What earlier sessions left behind: every look's folder but the ones in use, more than a minute old.</summary>
     public static void SweepOld(string parent, string[] keep) {
         try {
             if(!Directory.Exists(parent)) return;
             foreach(var folder in Directory.GetDirectories(parent, "actor_*"))
-                if(Array.FindIndex(keep, k => string.Equals(k, folder, StringComparison.OrdinalIgnoreCase)) < 0 && (DateTime.UtcNow - Directory.GetCreationTimeUtc(folder)).TotalMinutes > 1) DeleteFolder(folder);
+                if(Array.FindIndex(keep, k => string.Equals(k, folder, StringComparison.OrdinalIgnoreCase)) < 0 && (DateTime.UtcNow - Directory.GetCreationTimeUtc(folder)).TotalMinutes > 1 && !OtherGames(folder)) DeleteFolder(folder);
         } catch(Exception) { }
     }
 

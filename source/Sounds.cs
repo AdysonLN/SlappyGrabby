@@ -139,7 +139,7 @@ public sealed partial class Plugin {
 
     /// <summary>A clip played: <paramref name="far"/> - heard up to this far from the camera (null: as set, Sound).</summary>
     private void StartClip(float[] clip, Vector3? at, float volume, float offset, bool fx, bool voice, float? far, PairChannel? channel) {
-        EnsureSoundOut();
+        if(!EnsureSoundOut()) return;
         var gain = volume * config.SoundVolume * GameSoundVolume(voice);
         var pan = 0f;
         float? heard = null;
@@ -261,8 +261,12 @@ public sealed partial class Plugin {
         });
     }
 
-    private void EnsureSoundOut() {
-        if(soundOut != null && !soundOutStopped) return;
+    private double soundOutFailedAt = -1;   // (no output could be opened, last: when - tried again a few seconds on)
+
+    /// <summary>The output open - false: there's none to open now (headphones off, say).</summary>
+    private bool EnsureSoundOut() {
+        if(soundOut != null && !soundOutStopped) return true;
+        if(soundOutFailedAt >= 0 && clock.Elapsed.TotalSeconds - soundOutFailedAt < 5) return false;
         if(soundOut != null) StopSounds();
         soundOutStopped = false;
         soundMixer = new MixingSampleProvider(WaveFormat.CreateIeeeFloatWaveFormat(SoundRate, 2)) { ReadFully = true };
@@ -289,15 +293,26 @@ public sealed partial class Plugin {
             wasapi.Init(feed);
             wasapi.Play();
             soundOut = wasapi;
-            return;
+            soundOutFailedAt = -1;
+            return true;
         } catch(Exception ex) {
             if(LoggingOn) Log.Warning($"[sound] low-delay output couldn't open ({ex.Message}) - the plain one used");
         }
         soundDeviceId = string.Empty;
         var plain = new WaveOutEvent { DesiredLatency = 90, NumberOfBuffers = 3 };
-        plain.Init(soundMixer);
-        plain.Play();
+        try {
+            plain.Init(soundMixer);
+            plain.Play();
+        } catch(Exception ex) {
+            if(soundOutFailedAt < 0) Log.Warning($"[sound] no output could be opened ({ex.Message}) - tried again every few seconds");
+            soundOutFailedAt = clock.Elapsed.TotalSeconds;
+            try { plain.Dispose(); } catch(Exception) { }
+            StopSounds();
+            return false;
+        }
         soundOut = plain;
+        soundOutFailedAt = -1;
+        return true;
     }
 
     private void StopSounds() {
@@ -321,6 +336,8 @@ public sealed partial class Plugin {
 
     private float[]? SoundClip(string name) {
         if(soundClips.TryGetValue(name, out var known)) return known;
+        // (a take out of a voice's file: that's read in the background first - till then there's nothing to play)
+        if(name.LastIndexOf('_') is > 0 and var cut && MoanCues.ContainsKey(name[..cut]) && !MoanReady(name[..cut])) return null;
         float[]? samples = null;
         using(var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.wav")) {
             if(stream != null) {

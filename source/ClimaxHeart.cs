@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     private bool heartArmed;                // (the heart's been hovered and the mouse hasn't left round it since: the buttons out)
     private float heartGrow;                // (the heart itself, hovered: 0 - 1)
     private double groupClimaxReadyAt;      // (the group climax again from then)
-    private int heartBindAsked, heartBindShown = 19;
+    private int heartBindAsked, heartBindShown = 19, heartBindDrawnFrame = -10;   // (the popup last drawn: the UI's frame number)
     private double heartCameFor = -1;   // (the climax whose coming the wait's been started from)   // (right-clicked: the heart 19, Cum 20, Aimed cum 21)
     private bool sequenceWasOn;             // (the climax sequence playing last frame - its end starts the wait)
     private readonly double[] soloBeats = new double[6];
@@ -427,7 +427,7 @@ public sealed partial class Plugin {
     private string CleanSyncState() => cleanSyncCount == 0 ? string.Empty : $",\"cc\":{cleanSyncCount}";
 
     private void ReceiveCleanSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        var count = d.TryGetProperty("cc", out var c) && c.TryGetInt32(out var n) ? n : 0;
+        var count = d.TryGetProperty("cc", out var c) && c.NumInt32(out var n) ? n : 0;
         if(remote.CleanCount >= 0 && count > remote.CleanCount) cleanAsked.Enqueue(remote);
         remote.CleanCount = count;
     }

@@ -48,7 +48,7 @@ public sealed partial class Plugin {
         // in - it's pulled out while the pair carries on)
         var inNow = new nint[2];
         foreach(var (from, on, which, hole) in dpsNow) {
-            if(on != me || from == me || from == 0 || which is not (0 or 1) || DpsHand(which)) continue;
+            if(on != me || from == me || !ObjectAlive(from) || which is not (0 or 1) || DpsHand(which)) continue;   // (the list's the last frame's: gone since)
             if(!DpsHoleWorld(me, which, hole, out var opening, out var way) || !PenisTipWorld(from, true, out var tip, out _, bare: true)) continue;
             var depth = Vector3.Dot(tip - opening, SafeNormal(way, Vector3.UnitY));
             var off = Vector3.Distance(tip, opening);
@@ -65,12 +65,12 @@ public sealed partial class Plugin {
                 // (back in before the rope snapped: it was a stroke coming out - gone again)
                 if(pullHole == h && !pullBroken) pullHole = -1;
                 // (full: the rope's stand-in made ahead of time, nothing on it - so it shows the moment it's pulled out)
-                if(HoleFull(h) && pullHole < 0) WarmPullRope(me, h);
+                if(CumOn && HoleFull(h) && pullHole < 0) WarmPullRope(me, h);
             } else if(holeWasIn[h]) {
                 // out: full - the rope at once (from where the tip leaves the opening)
                 holeWasIn[h] = false;
                 Log.Warning($"[pullout] hole {h}: out (used {holeUsed[h]:0.0} s - {(HoleFull(h) ? "full: the rope" : "not full yet")})");
-                if(HoleFull(h) && pullHole < 0) StartPullRope(me, h, holeGiver[h], now);
+                if(CumOn && HoleFull(h) && pullHole < 0) StartPullRope(me, h, holeGiver[h], now);
             }
             // (full: dripping - in use, and a while after)
             if(HoleFull(h) && now - holeLastIn[h] < 20 && now >= holeNextDrip[h] && !DripTestBusy && !StringDripOn && pullHole != h) {
@@ -79,6 +79,7 @@ public sealed partial class Plugin {
                 holeNextDrip[h] = now + 4 + pullRandom.NextDouble() * 4;
             }
         }
+        if(!CumOn) pullHole = -1;   // (turned off meanwhile: no rope - pairs are still told of the dripping, above)
         if(pullHole >= 0) StepPullRope(me, now, dt);
     }
 
@@ -94,7 +95,7 @@ public sealed partial class Plugin {
 
     private void ReceiveHoleDrip(RemotePlayer remote, System.Text.Json.JsonElement d) {
         if(d.TryGetProperty("hd", out var hd) && hd.ValueKind == System.Text.Json.JsonValueKind.Array && hd.GetArrayLength() == 3 &&
-           hd[0].TryGetInt32(out var count) && hd[1].TryGetInt32(out var hole) && hd[2].TryGetInt32(out var stringy)) {
+           hd[0].NumInt32(out var count) && hd[1].NumInt32(out var hole) && hd[2].NumInt32(out var stringy)) {
             if(remote.HoleDrips >= 0 && count > remote.HoleDrips && remote.Owner != 0) remoteHoleDrips.Enqueue((remote.Owner, Math.Clamp(hole, 0, 1), stringy != 0));
             remote.HoleDrips = count;
         } else if(remote.HoleDrips < 0) remote.HoleDrips = 0;
@@ -110,7 +111,7 @@ public sealed partial class Plugin {
 
     private void StartPullRope(nint me, int hole, nint giver, double now) {
         if(MyHole(hole) is not { Set: true } h || !DpsHoleWorld(me, hole, h, out var opening, out var way)) return;
-        if(!PenisTipWorld(giver, true, out var tip, out _, bare: true)) tip = opening;
+        if(!ObjectAlive(giver) || !PenisTipWorld(giver, true, out var tip, out _, bare: true)) tip = opening;
         var outward = SafeNormal(-way, -Vector3.UnitY);
         var mouth = opening + outward * 0.003f;
         pullHole = hole;

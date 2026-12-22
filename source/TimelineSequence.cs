@@ -81,7 +81,7 @@ public sealed partial class Plugin {
         moanPaced.Clear();
         // (each played on at its own speed again - only what's still playing)
         var live = new HashSet<nint>();
-        foreach(var actor in TimelineGroup(SequenceLead())) live.UnionWith(AnimationControls(actor, includeEasedOut: true));
+        foreach(var actor in TimelineGroup(SequenceLead())) if(ObjectAlive(actor)) live.UnionWith(AnimationControls(actor, includeEasedOut: true));
         seqLead = 0;
         foreach(var (pointer, speed) in seqSpeeds)
             if(live.Contains(pointer)) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = speed;

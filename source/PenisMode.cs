@@ -61,6 +61,6 @@ public sealed partial class Plugin {
     }
 
     private static void ReceivePenisMode(RemotePlayer remote, JsonElement d) {
-        remote.PenisMode = d.TryGetProperty("pm", out var m) && m.TryGetInt32(out var v) && v is >= -1 and <= 1 ? v : null;
+        remote.PenisMode = d.TryGetProperty("pm", out var m) && m.NumInt32(out var v) && v is >= -1 and <= 1 ? v : null;
     }
 }

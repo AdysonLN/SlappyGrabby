@@ -78,7 +78,7 @@ public sealed partial class Plugin {
         if(d.TryGetProperty("mk", out var mk) && mk.ValueKind == JsonValueKind.Array)
             foreach(var one in mk.EnumerateArray()) {
                 if(list.Count >= 2 || one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != 2) continue;
-                if(one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 80 } to && one[1].TryGetInt32(out var sides) && (sides & 3) != 0) list.Add((to, sides & 3));
+                if(one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 80 } to && one[1].NumInt32(out var sides) && (sides & 3) != 0) list.Add((to, sides & 3));
             }
         remote.MilkHands = list.Count == 0 ? Array.Empty<(string, int)>() : list.ToArray();
     }

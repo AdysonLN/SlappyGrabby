@@ -27,6 +27,7 @@ public sealed partial class Plugin {
     // the game's own "look at" height over your character (taller: higher - and Cammy's Look at Height Offset sets it):
     // nothing while the phone camera's up, put back as it was after
     private float phoneSavedLookAtLift = float.NaN;
+    private nint phoneLiftCamera;                     // (the camera it's from)
     private const int LookAtLiftOffset = 0x234, LookAtLiftEasedOffset = 0x240;   // (the camera's field and its eased copy)
 
     /// <summary>The game's camera now: the way out from what it orbits to it (world).</summary>
@@ -82,19 +83,18 @@ public sealed partial class Plugin {
         }
     }
 
-    private static unsafe float* LookAtLift(int offset) {
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var camera = manager != null ? manager->GetActiveCamera() : null;
-        return camera == null ? null : (float*)((byte*)camera + offset);
-    }
+    private static unsafe float* LookAtLift(nint camera, int offset) => camera == 0 ? null : (float*)((byte*)camera + offset);
 
     /// <summary>The game's look-at height: nothing for now (kept to put back) - so the camera orbits the face we give it,
     /// whatever your height or Cammy's setting.</summary>
     private unsafe void ZeroLookAtLift() {
-        var lift = LookAtLift(LookAtLiftOffset);
-        var eased = LookAtLift(LookAtLiftEasedOffset);
+        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
+        var camera = manager != null ? (nint)manager->GetActiveCamera() : 0;
+        if(camera != phoneLiftCamera) RestoreLookAtLift();   // (another camera now: the last one's put back first)
+        var lift = LookAtLift(camera, LookAtLiftOffset);
+        var eased = LookAtLift(camera, LookAtLiftEasedOffset);
         if(lift == null || eased == null || !float.IsFinite(*lift) || MathF.Abs(*lift) > 20f) return;   // (not what it should be: left alone)
-        if(float.IsNaN(phoneSavedLookAtLift)) phoneSavedLookAtLift = *lift;
+        if(float.IsNaN(phoneSavedLookAtLift)) { phoneSavedLookAtLift = *lift; phoneLiftCamera = camera; }
         *lift = 0;
         if(float.IsFinite(*eased) && MathF.Abs(*eased) <= 20f) *eased = 0;
     }
@@ -102,7 +102,7 @@ public sealed partial class Plugin {
     /// <summary>The phone camera's down: the game's look-at height as it was (it eases back to it).</summary>
     private unsafe void RestoreLookAtLift() {
         if(float.IsNaN(phoneSavedLookAtLift)) return;
-        var lift = LookAtLift(LookAtLiftOffset);
+        var lift = LookAtLift(phoneLiftCamera, LookAtLiftOffset);
         if(lift != null && float.IsFinite(*lift) && MathF.Abs(*lift) <= 20f) *lift = phoneSavedLookAtLift;
         phoneSavedLookAtLift = float.NaN;
     }

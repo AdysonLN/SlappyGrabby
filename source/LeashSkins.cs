@@ -44,18 +44,27 @@ public sealed partial class Plugin {
     /// <summary>A look's part of its material's file name: "skin_(this)_(n).mtrl".</summary>
     private static string SkinFileName(string id) => id.Replace('|', '_').Replace('/', '_');
 
+    private readonly HashSet<string> leashSkinFiles = new();   // (the ones written since the plugin was loaded)
+
+    /// <summary>A look's material files deleted.</summary>
+    private void DeleteSkinMaterials(string id) {
+        var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
+        var name = SkinFileName(id);
+        // (only this one's: "skin_gold_*" would take "skin_gold_5a1020_1" too - a coloured handle's, maybe on a leash now)
+        var mineOnly = new System.Text.RegularExpressions.Regex($"^skin_{System.Text.RegularExpressions.Regex.Escape(name)}_\\d+\\.mtrl$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        foreach(var old in Directory.GetFiles(folder, $"skin_{name}_*.mtrl"))
+            if(mineOnly.IsMatch(Path.GetFileName(old))) try { File.Delete(old); leashSkinFiles.Remove(old); } catch(Exception) { }
+    }
+
     /// <summary>The skin's material written out (a new file name each time - the game keeps what it's loaded by name).</summary>
     private string WriteSkinMaterial(string id) {
         var version = skinVersions.TryGetValue(id, out var v) ? v + 1 : 1;
         skinVersions[id] = version;
         var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
         Directory.CreateDirectory(folder);
-        var name = SkinFileName(id);
-        // (only this one's: "skin_gold_*" would take "skin_gold_5a1020_1" too - a coloured handle's, maybe on a leash now)
-        var mineOnly = new System.Text.RegularExpressions.Regex($"^skin_{System.Text.RegularExpressions.Regex.Escape(name)}_\\d+\\.mtrl$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        foreach(var old in Directory.GetFiles(folder, $"skin_{name}_*.mtrl"))
-            if(mineOnly.IsMatch(Path.GetFileName(old))) try { File.Delete(old); } catch(Exception) { }
-        var file = Path.Combine(folder, $"skin_{name}_{version}.mtrl");
+        DeleteSkinMaterials(id);
+        var file = Path.Combine(folder, $"skin_{SkinFileName(id)}_{version}.mtrl");
+        leashSkinFiles.Add(file);
         if(TypePart(id) == DroolType) {
             File.WriteAllBytes(file, BuildSkinMaterial(new LeashSkinLook(), seeThrough: true, drool: true));
             return file;

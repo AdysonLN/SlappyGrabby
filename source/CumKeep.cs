@@ -38,6 +38,7 @@ public sealed partial class Plugin {
         public Vector3 Lay;
         public float Size, Streak;
         public bool Shown;
+        public int Nth;                          // (its place in its group - KeptGroup.Add)
         public int BehindVertex = -1;            // (a strand's piece: the one behind it on the same skin - a line to it)
         public int[] BehindAround = Array.Empty<int>();
         public KeptAnchor Anchor, BehindAnchor;  // (where those points sat on the body at rest, as first kept - the same in any outfit)
@@ -64,6 +65,7 @@ public sealed partial class Plugin {
         public int Read;                         // (on a body: the skin's reading its points are numbers in)
         public ushort Race;                      // (...and the race it was read as)
         public bool Shown;
+        public int Nth;                          // (its place in its group - KeptGroup.Add)
         public float Spacing = 0.04f;
         public KeptPoint[] P = Array.Empty<KeptPoint>();
     }
@@ -75,6 +77,11 @@ public sealed partial class Plugin {
         public readonly List<KeptStrand> Strands = new();
         public double Born;
         public int SentVersion;                  // (what's on a pair as they sent it: which of theirs - CumKeepSync.cs)
+        // (each numbered as it's added: their order's known from that - looking each up in its list for it, every frame,
+        // took longer and longer as they piled up)
+        private int added;
+        public void Add(KeptBlob b) { b.Nth = ++added; Blobs.Add(b); }
+        public void Add(KeptStrand s) { s.Nth = ++added; Strands.Add(s); }
     }
 
     private readonly Dictionary<string, KeptGroup> keptGroups = new();
@@ -187,7 +194,7 @@ public sealed partial class Plugin {
             b.Centre = p.At;
         }
         var key = FloorKey(b.Centre);
-        KeptGroupFor(key, 0, b.Centre).Blobs.Add(b);
+        KeptGroupFor(key, 0, b.Centre).Add(b);
         KeptAdded(key, b);
     }
 
@@ -208,7 +215,7 @@ public sealed partial class Plugin {
             b.BehindAnchor = behind.OnAnchor.Known ? behind.OnAnchor : KeptAnchorOf(cloud, behind.OnVertex);
         }
         var key = $"b{owner}";
-        KeptGroupFor(key, owner, p.At).Blobs.Add(b);
+        KeptGroupFor(key, owner, p.At).Add(b);
         KeptAdded(key, b);
         KeptSyncLocal(owner, b);   // (on a pair who sends what's on them: theirs to say - CumKeepSync.cs)
         return true;
@@ -253,7 +260,7 @@ public sealed partial class Plugin {
             k.P[i] = kp;
         }
         var key = owner != 0 ? $"b{owner}" : FloorKey(s.P[0].At);
-        KeptGroupFor(key, owner, s.P[0].At).Strands.Add(k);
+        KeptGroupFor(key, owner, s.P[0].At).Add(k);
         KeptAdded(key, k);
         KeptSyncLocal(owner, k);   // (on a pair who sends what's on them - CumKeepSync.cs)
     }
@@ -553,8 +560,8 @@ public sealed partial class Plugin {
         strandsNear.Sort((a, b) => a.Far.CompareTo(b.Far));
         if(blobsNear.Count > KeptSlots.Length * ShotPerStandIn) blobsNear.RemoveRange(KeptSlots.Length * ShotPerStandIn, blobsNear.Count - KeptSlots.Length * ShotPerStandIn);
         if(strandsNear.Count > KeptSlots.Length * StrandTubes) strandsNear.RemoveRange(KeptSlots.Length * StrandTubes, strandsNear.Count - KeptSlots.Length * StrandTubes);
-        blobsNear.Sort((a, b) => a.G.Born != b.G.Born ? a.G.Born.CompareTo(b.G.Born) : a.G.Blobs.IndexOf(a.B).CompareTo(b.G.Blobs.IndexOf(b.B)));
-        strandsNear.Sort((a, b) => a.G.Born != b.G.Born ? a.G.Born.CompareTo(b.G.Born) : a.G.Strands.IndexOf(a.S).CompareTo(b.G.Strands.IndexOf(b.S)));
+        blobsNear.Sort((a, b) => a.G.Born != b.G.Born ? a.G.Born.CompareTo(b.G.Born) : a.B.Nth.CompareTo(b.B.Nth));
+        strandsNear.Sort((a, b) => a.G.Born != b.G.Born ? a.G.Born.CompareTo(b.G.Born) : a.S.Nth.CompareTo(b.S.Nth));
         // (each look - whose colour - on stand-ins of its own, shared out fairly: yours first (a couple of its stand-ins),
         // then a round at a time every body near (the floor counts as one) one more stand-in, the nearest first - a colour
         // of theirs not shown yet, or else the next stand-in of one that needs more. By the colours' names alone, as it

@@ -390,15 +390,22 @@ public sealed partial class Plugin {
 
     internal bool CanSwitchDps(nint from, nint on, int which) => MyDpsOf(from, on, which) != null;
 
+    /// <summary>One with nobody at the other end to agree or send theirs: a copy or an actor of yours - or a pet drawn as a
+    /// person (Humanized.cs).</summary>
+    private bool LocalOrPet(nint actor) => LocalOne(actor) || (ObjectAlive(actor) && IsHumanizedPet(actor));
+
     /// <summary>(The main window's spot dropdown) the same DPS, into another spot - right away: no lining up, the
     /// animations not started over, the SimpleHeels offset left as it is.</summary>
     internal void SwitchDps(nint from, nint on, int which, int hole) {
         if(hole is < 0 or > 5 || hole == which || MyDpsOf(from, on, which) is not { } m) return;
-        if(!m.Bottom && !LocalOne(m.Target) && (RemoteFor(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
+        var me = Objects.LocalPlayer?.Address ?? 0;
+        // (your hand on yourself: into your other hand - nothing else of yours reaches)
+        var own = m.Target == me;
+        if(own && !DpsHand(hole)) { Say("[Slappy & Grabby] on yourself: only your hands."); return; }
+        if(!own && !m.Bottom && !LocalOrPet(m.Target) && (RemoteFor(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
             Say($"[Slappy & Grabby] {NameOf(m.Target)} has no {DpsNames[hole]} set up for DPS.");
             return;
         }
-        var me = Objects.LocalPlayer?.Address ?? 0;
         // (from a hand on a pussy to a spot a shaft goes into: none to go in)
         var giver = m.Bottom ? m.Target : me;
         if(!DpsHand(hole) && hole != 2 && (!DpsChain(giver, out _) || PenisModeOf(giver) == PenisNone)) {
@@ -407,6 +414,7 @@ public sealed partial class Plugin {
         }
         // (one of yours taken by one at a time: whoever was in that one already - out)
         if(m.Bottom) foreach(var old in myDps.ToArray()) if(old != m && old.Bottom && old.Hole == hole) DpsStop(old, string.Empty);
+        if(own) foreach(var old in myDps.ToArray()) if(old != m && old.Target == me && old.Hole == hole) DpsStop(old, string.Empty);   // (both your hands: that one's this one now)
         if(hole == 2 && m.Bottom) Targets.Target = null;   // (in your mouth: no target turning your head)
         if(linedUpFor is { } lined && lined.Partner == m.Target && lined.Which == m.Hole && lined.Bottom == m.Bottom) linedUpFor = (lined.Partner, hole, lined.Bottom);
         m.Hole = hole;
@@ -454,7 +462,8 @@ public sealed partial class Plugin {
     /// <summary>All of it over (/slappy stop, let go of all): yours - and whoever has theirs going with you is told no
     /// for a while (their game ends it).</summary>
     internal void DpsStopAll() {
-        var any = myDps.Count > 0;
+        var any = myDps.Count > 0 || lineUp != null;
+        CancelLineUp(false);   // (being lined up for one: it doesn't start after all)
         if(grabTitsOf != 0) StopGrabTits("stopped.");   // (Grab Tits too)
         DpsStop(string.Empty);
         var mine = MyIdent();
@@ -466,6 +475,9 @@ public sealed partial class Plugin {
             any = true;
         }
         if(any) Say("[Slappy & Grabby] DPS stopped.");
+        // (the toy remotes too: yours on someone, and a pair's on you - else their next level sets your toys going again)
+        if(remoteSession != null) RemoteStop("stopped.");
+        foreach(var (uid, side) in remoteToySides) if(side.To == mine && mine.Length > 0) RemoteToyEndFor(uid);
     }
 
     // ---------------------------------------------------------------- every frame (UI)
@@ -485,7 +497,9 @@ public sealed partial class Plugin {
 
         // yours: gone, too far for a moment, or ended by them - over
         foreach(var m in myDps.ToArray()) {
-            if(LocalOne(m.Target) || m.Target == self.Address) { if(!ObjectAlive(m.Target)) { DpsStop(m, "stopped - they're gone."); continue; } }
+            var pet = !LocalOne(m.Target) && LocalOrPet(m.Target);
+            var local = pet || LocalOne(m.Target);
+            if(local || m.Target == self.Address) { if(!ObjectAlive(m.Target)) { DpsStop(m, "stopped - they're gone."); continue; } }
             else if(!ObjectAlive(m.Target) || RemoteFor(m.Target) == null) {
                 // (gone for a moment: paused - only gone a while is it over)
                 if(m.GoneSince < 0) m.GoneSince = now;
@@ -501,9 +515,9 @@ public sealed partial class Plugin {
             var countWas = active.Count;
             void MarkMine() { if(m.Anal && active.Count > countWas) analNow.Add((active[^1].Item1, active[^1].Item2, m.Hole)); }
             if(m.Target == self.Address) active.Add((self.Address, self.Address, m.Hole, MyHole(m.Hole)));
-            else if(LocalOne(m.Target)) active.Add(m.Bottom ? (m.Target, self.Address, m.Hole, MyHole(m.Hole)) : (self.Address, m.Target, m.Hole, DpsHoleFor(m.Target, m.Hole)));
+            else if(local) active.Add(m.Bottom ? (m.Target, self.Address, m.Hole, MyHole(m.Hole)) : (self.Address, m.Target, m.Hole, DpsHoleFor(m.Target, m.Hole)));
             MarkMine();
-            if(m.Target == self.Address || LocalOne(m.Target)) continue;
+            if(m.Target == self.Address || local) continue;
             if(RemoteFor(m.Target) is { } theirs) {
                 // (not said yes to: told no - or no answer for a while; the ask's over, not asked again and again)
                 if(!m.WasOn && !theirs.Dps.Accepts.Contains(mine)) {
@@ -890,6 +904,7 @@ public sealed partial class Plugin {
         if(list.Length == 0) return;
         foreach(var (from, on, which, hole) in list) {
             if(from == 0 || on == 0 || DpsHand(which)) continue;   // (a hand: held and stroked - HandDps.cs)
+            if(!ObjectAlive(from) || !ObjectAlive(on)) continue;   // (the list's the last frame's: gone since)
             // (a mouth on her pussy: no shaft to bend into it - Oral.cs; its ease starts from nothing if it turns to a bob)
             if(which == 2 && OralOnPussy(from, on)) {
                 // (its ease keyed by the one licked: theirs into someone else at the same time - a shaft in a mouth while
@@ -969,7 +984,7 @@ public sealed partial class Plugin {
         for(var i = 1; i < count; i++) along[i] = along[i - 1] + Vector3.Distance(places[i], places[i - 1]);
         var tip = count > 1 ? along[count - 1] - along[count - 2] : 0.03f;
         // (the skin goes on past the last joint - the glans: as far as this body's own model does, where that's known)
-        if(dpsTips.TryGetValue(from, out var past) && whichChain < past.Length && past[whichChain] > 0) tip = MathF.Max(tip, past[whichChain] * along[count - 1]);
+        if(dpsTips.TryGetValue(from, out var tips) && whichChain < tips.Past.Length && tips.Past[whichChain] > 0) tip = MathF.Max(tip, tips.Past[whichChain] * along[count - 1]);
         var length = along[count - 1] + tip;
         if(length < 0.01f || !float.IsFinite(length)) return;
         // (how long it is, m - for the head bobbing on it: Oral.cs)
@@ -1394,18 +1409,21 @@ public sealed partial class Plugin {
     }
 
     // by character: how far its shaft's skin goes on past the last joint, as a share of the shaft's length - per chain
-    private readonly Dictionary<nint, float[]> dpsTips = new();
+    // (and which reading of its skin that's from)
+    private readonly Dictionary<nint, (SkinCloud Cloud, float[] Past)> dpsTips = new();
 
-    /// <summary>(UI) A character's shaft measured once: where its skin ends past the last joint (from its own model).</summary>
+    /// <summary>(UI) A character's shaft measured, once for each time its skin's read (another outfit or body: again):
+    /// where its skin ends past the last joint (from its own model). While it's being read: as it was.</summary>
     private void DpsLearnTip(nint actor) {
-        if(actor == 0 || dpsTips.ContainsKey(actor)) return;
+        if(actor == 0) return;
         RequestSkin(actor);
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return;
+        // (nothing read at all: caught in the middle of being redrawn - not a body without one)
+        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || cloud.Vertices.Count == 0 || (dpsTips.TryGetValue(actor, out var known) && known.Cloud == cloud)) return;
         var past = new float[2];
         foreach(var v in cloud.Vertices)
             if(v.Kind == ZoneKind.Penis && v.Chain is >= 0 and < 2 && float.IsFinite(v.T) && v.T - 1 > past[v.Chain]) past[v.Chain] = MathF.Min(v.T - 1, 0.6f);
         if(dpsTips.Count > 64) dpsTips.Clear();
-        dpsTips[actor] = past;
+        dpsTips[actor] = (cloud, past);
     }
 
     private const float DpsPastStop = 0.08f;   // (what's past the point keeps this much of its length: bunched up just behind it)

@@ -166,6 +166,27 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>(Turned off, unloading) every face pose held, the pucker and the straight face after it: let go of now.</summary>
+    private unsafe void ReleaseFaces() {
+        var held = new HashSet<nint>(faceHolds.Keys);
+        held.UnionWith(faceResets.Keys);
+        foreach(var who in held) {
+            if(!ObjectAlive(who) || ((GameObjectStruct*)who)->ObjectKind != FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc) continue;
+            var seq = &((GameCharacter*)who)->Timeline.TimelineSequencer;
+            var ids = seq->TimelineIds;
+            var now = ids[FaceSlot];
+            faceHolds.TryGetValue(who, out var hold);
+            var straight = faceResets.ContainsKey(who);
+            var pucker = hold != null && hold.Id != 0 && hold.Id == kissFace;
+            for(var s = 0; s < ids.Length; s++)
+                if(ids[s] != 0 && ((pucker && (ids[s] == hold!.Id || ids[s] == hold.Seen)) || (straight && ids[s] == neutralFace))) seq->SetSlotTimeline((uint)s, 0);
+            // (something else on the face since: left)
+            if(pucker || straight || (hold != null && (now == hold.Seen || now == hold.Id || hold.Seen == ushort.MaxValue))) seq->SetSlotTimeline(FaceSlot, 0);
+        }
+        faceHolds.Clear();
+        faceResets.Clear();
+    }
+
     /// <summary>The expressions' bar: a small one above the signs' - back / the one held (again) / next / off.</summary>
     private void DrawExpressionBar(Vector2 below, float rowWidth) {
         var list = Faces();
