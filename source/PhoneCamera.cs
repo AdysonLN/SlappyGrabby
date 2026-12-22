@@ -168,7 +168,7 @@ public sealed partial class Plugin {
             // A high shot shortens the reach to the shoulder. Keep enough
             // standoff for the face even when the arm has to bend.
             phoneSelfieZoom = SelfieLensDistance(along, scale, config.PhoneCamToward, phoneViewDistance)
-                + (SelfieStickOn ? SelfieStickLength * scale : 0);   // (on the stick: that much further out)
+                + (SelfieStickOn ? SelfieStickOut * scale : 0);   // (on the stick: that much further out)
             HoldPhoneCamera(phoneSelfieZoom);
         } else {
             // the selfie camera turned round: out in front of your face (tipped the way you look), looking away from you. It

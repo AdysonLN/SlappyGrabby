@@ -24,6 +24,9 @@ public sealed partial class Plugin {
     /// <summary>Your phone's on the stick (Selfie and Me - not the rear lens, nor the toy remote's phone).</summary>
     private bool SelfieStickOn => config.PhoneStick && !PhoneFilming && !PhoneForRemote;
     private float SelfieStickLength => Math.Clamp(config.PhoneStickLength, SelfieStickLeast, SelfieStickMost);
+    /// <summary>How much further out than the arm stretched the stick has the camera: nothing at its shortest - the shot's
+    /// the same as it goes on.</summary>
+    private float SelfieStickOut => (SelfieStickLength - SelfieStickLeast) * SelfieStickMost / (SelfieStickMost - SelfieStickLeast);
 
     // (the arm's own range - how bent / stretched the wheel takes it)
     private float SelfieFarLeast => .32f / MathF.Max(.05f, MyPhonePose.ArmStretch);
@@ -38,27 +41,97 @@ public sealed partial class Plugin {
             var stick = value > 1;
             if(stick != config.PhoneStick) { config.PhoneStick = stick; selfieStickDirty = true; }
             if(stick) {
+                selfieFar = SelfieFarMost;
                 config.PhoneStickLength = SelfieStickLeast + (Math.Clamp(value, 1, 2) - 1) * (SelfieStickMost - SelfieStickLeast);
                 selfieStickDirty = true;
             } else selfieFar = SelfieFarLeast * MathF.Pow(SelfieFarMost / SelfieFarLeast, Math.Clamp(value, 0, 1));
         }
     }
 
-    /// <summary>The wheel in a selfie: the arm closer / further - at full stretch, one more notch out: the stick; the
-    /// stick shorter / longer - at its shortest, one more notch in: back in the hand, the arm stretched.</summary>
-    private void SelfieDistanceWheel(float notches) {
-        var closer = notches > 0;
-        if(SelfieStickOn) {
-            if(closer && SelfieStickLength <= SelfieStickLeast + .001f) {
-                config.PhoneStick = false;
-                selfieFar = SelfieFarMost;
-            } else config.PhoneStickLength = Math.Clamp(SelfieStickLength * MathF.Pow(.93f, notches), SelfieStickLeast, SelfieStickMost);
+    // how far out the camera is, in metres at your size 1: the arm's reach, then on past it with the stick
+    private const float SelfieArmLong = .54f;          // (the arm and the hand to the phone's lens)
+    private float SelfieOutArm => SelfieArmLong * MathF.Min(1.05f, MyPhonePose.ArmStretch * SelfieFarMost);   // (stretched)
+    private float SelfieOut {
+        get => SelfieStickOn ? SelfieOutArm + SelfieStickOut
+            : SelfieArmLong * MyPhonePose.ArmStretch * Math.Clamp(selfieFar, SelfieFarLeast, SelfieFarMost);
+        set {
+            var stick = value > SelfieOutArm + .0005f && !PhoneForRemote;
+            if(stick != config.PhoneStick) { config.PhoneStick = stick; selfieStickDirty = true; }
+            if(!stick) { selfieFar = Math.Clamp(value / (SelfieArmLong * MathF.Max(.05f, MyPhonePose.ArmStretch)), SelfieFarLeast, SelfieFarMost); return; }
+            selfieFar = SelfieFarMost;
+            config.PhoneStickLength = Math.Clamp(SelfieStickLeast + (value - SelfieOutArm) * (SelfieStickMost - SelfieStickLeast) / SelfieStickMost, SelfieStickLeast, SelfieStickMost);
             selfieStickDirty = true;
-        } else if(!closer && selfieFar >= SelfieFarMost - .001f && !PhoneForRemote) {
-            config.PhoneStick = true;
-            config.PhoneStickLength = SelfieStickLeast;
-            selfieStickDirty = true;
-        } else selfieFar = Math.Clamp(selfieFar * MathF.Pow(.93f, notches), SelfieFarLeast, SelfieFarMost);
+        }
+    }
+    private float selfieOutGoal = float.NaN, selfieOutGlid;   // (where the wheel's taking it; where it was left last frame)
+
+    /// <summary>Every frame of a selfie: the wheel brings the phone closer / further, gliding there - the arm bent to
+    /// stretched, then straight on with the stick, and back.</summary>
+    private void GlideSelfieDistance(float notches, float dt) {
+        if(SelfieStickOn) selfieFar = SelfieFarMost;   // (the arm's own reach under it: always the same, so the two meet)
+        var here = SelfieOut;
+        // (set by something else since - the slider, Reset: that's where it is)
+        if(MathF.Abs(here - selfieOutGlid) > .0005f) selfieOutGoal = float.NaN;
+        if(notches != 0) {
+            var from = float.IsFinite(selfieOutGoal) ? selfieOutGoal : here;
+            var most = SelfieOutArm + (PhoneForRemote ? 0 : SelfieStickMost);
+            selfieOutGoal = Math.Clamp(from * MathF.Pow(.93f, notches), SelfieArmLong * MyPhonePose.ArmStretch * SelfieFarLeast, most);
+            if(MathF.Abs(selfieOutGoal / SelfieOutArm - 1) < .02f) selfieOutGoal = SelfieOutArm;   // (no stick for a finger's width)
+        }
+        if(float.IsFinite(selfieOutGoal)) {
+            var left = MathF.Log(selfieOutGoal / MathF.Max(here, .01f));
+            if(MathF.Abs(left) < .002f) { SelfieOut = selfieOutGoal; selfieOutGoal = float.NaN; }
+            else SelfieOut = here * MathF.Exp(left * (1 - MathF.Exp(-dt * 11)));
+        }
+        selfieOutGlid = SelfieOut;
+    }
+
+    // ---- from the hand to the stick and back: the arm eased over, not there at once
+
+    private sealed class ArmSwitch {
+        public bool Stick;
+        public double SwitchedAt = double.MinValue, SeenAt = double.MinValue;
+        public Dictionary<int, Quaternion> From = new(), Shown = new();   // (each arm bone's turn, off the one it hangs on)
+    }
+    private readonly Dictionary<nint, ArmSwitch> armSwitches = new();
+    private const float ArmSwitchTime = .32f;
+
+    /// <summary>The arm as posed for the phone or the stick, eased over from the other one just after a switch.
+    /// <paramref name="root"/>: the collar bone (or the upper arm).</summary>
+    private unsafe void EaseArmSwitch(nint actor, Body body, hkaPose* pose, int root, bool stick, HashSet<int> touched) {
+        var now = PhoneClock;
+        if(!armSwitches.TryGetValue(actor, out var arm)) {
+            if(armSwitches.Count > 64) armSwitches.Clear();
+            armSwitches[actor] = arm = new ArmSwitch { Stick = stick };
+        }
+        if(now - arm.SeenAt > .3) { arm.Stick = stick; arm.SwitchedAt = double.MinValue; }   // (just out: straight there)
+        else if(arm.Stick != stick) {
+            arm.Stick = stick;
+            arm.SwitchedAt = now;
+            (arm.From, arm.Shown) = (arm.Shown, arm.From);
+        }
+        arm.SeenAt = now;
+        var bones = new List<int>(Subtree(body, pose, root));
+        bones.Sort();
+        var parents = pose->Skeleton->ParentIndices;
+        var share = SmoothStep((float)Math.Clamp((now - arm.SwitchedAt) / ArmSwitchTime, 0, 1));
+        var local = new List<(int Bone, (Vector3 At, Quaternion Turn, Vector3 Size) Pose)>(bones.Count);
+        foreach(var index in bones) {
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            var on = parents[index] < 0 ? null : BoneAt(pose, parents[index], hkaPose.PropagateOrNot.DontPropagate);
+            if(bone != null && on != null) local.Add((index, Relative(*on, *bone)));
+        }
+        arm.Shown.Clear();
+        foreach(var (index, posed) in local) {
+            var turn = posed.Turn;
+            if(share < 1 && arm.From.TryGetValue(index, out var was)) {
+                turn = Quaternion.Normalize(Quaternion.Slerp(was, turn, share));
+                *BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) =
+                    Compose(*BoneAt(pose, parents[index], hkaPose.PropagateOrNot.DontPropagate), (posed.At, turn, posed.Size));
+                touched.Add(index);
+            }
+            arm.Shown[index] = turn;
+        }
     }
 
     /// <summary>This one's stick, from its grip to its far end (their body's frame) - null: no stick.</summary>

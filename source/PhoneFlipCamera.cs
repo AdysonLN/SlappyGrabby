@@ -85,7 +85,7 @@ public sealed partial class Plugin {
         var scale = myBodyScale;
         var shift = (chestUp * (config.PhoneCamUp + phoneFramePan.Y) + right * (config.PhoneCamSide * MyPhoneMirror + phoneFramePan.X)) * scale;
         var reach = phoneLockDistance && myArmKnown ? myArmReach : Vector3.Distance(myFaceAt, myPhoneAt);
-        var at = myFaceAt - toward * (SelfieLensDistance(reach, scale, config.PhoneCamToward, phoneViewDistance) + (SelfieStickOn ? SelfieStickLength * scale : 0)) + shift;
+        var at = myFaceAt - toward * (SelfieLensDistance(reach, scale, config.PhoneCamToward, phoneViewDistance) + (SelfieStickOn ? SelfieStickOut * scale : 0)) + shift;
         var target = myFaceAt + shift;
         if((target - at).LengthSquared() < 1e-6f) return false;
         matrix = Matrix4x4.CreateLookAt(at, target, chestUp);

@@ -76,7 +76,6 @@ public sealed partial class Plugin {
     internal void PhoneCommand() {
         if(phoneUp) { PutPhoneAway(); return; }
         if(Objects.LocalPlayer == null) return;
-        if(!config.PhoneNoticeOff) phoneNoticeOpen = true;   // (a heads-up: it's very unfinished)
         if(leashCarry) ToggleLeash(null);   // (both hands were on the carried leash)
         // (into the hand that's free: one hand holding someone - the other one; both - either, and that one lets go)
         bool leftBusy = HandBusy(0), rightBusy = HandBusy(1);
@@ -90,30 +89,6 @@ public sealed partial class Plugin {
         if(characterSign is { Kind: not Gesture.None, Duo: null } raised && PhoneGesture(raised.Kind) && SignShown(raised.Kind))
             phoneSign = phoneSign with { Kind = raised.Kind, Animate = raised.Animate, Face = raised.Face, Tongue = raised.Tongue };
         Log.Warning("[phone] out");
-    }
-
-    // ---- the heads-up shown on taking the phone out (until "don't show again")
-    private bool phoneNoticeOpen;
-
-    private void DrawPhoneNotice() {
-        if(!phoneNoticeOpen) return;
-        var scale = UiScale;
-        var view = ImGui.GetMainViewport();
-        ImGui.SetNextWindowPos(view.Pos + view.Size * 0.5f, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-        ImGui.SetNextWindowSize(new Vector2(340 * scale, 0), ImGuiCond.Always);
-        var open = true;
-        if(ImGui.Begin("Phone - heads up###SlappyPhoneNotice", ref open, ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoSavedSettings)) {
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.2f, 1f), "This is VERY unfinished!");
-            ImGui.TextWrapped("The phone is in here early so you can mess around with it. Expect bugs, a weird camera and things changing a lot.");
-            ImGui.Spacing();
-            var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - 60 * scale;
-            var off = config.PhoneNoticeOff;
-            if(UiToggle("Don't show this again", ref off)) { config.PhoneNoticeOff = off; Save(); }
-            ImGui.SameLine(right);
-            if(ImGui.Button("Got it", new Vector2(60 * scale, 0))) open = false;
-        }
-        ImGui.End();
-        if(!open) phoneNoticeOpen = false;
     }
 
     // ---- the phone's hand and the hands that hold: 0 left, 1 right
@@ -224,10 +199,9 @@ public sealed partial class Plugin {
         var fovBefore = CamFov(camera, 0);
         // (Selfie: the wheel's the arm - the phone brought closer to your face / held further out, the arm bent to it;
         // the view's angle: its own slider by the bar. The rear lens: the wheel's still its zoom)
-        if(!io.WantCaptureMouse && notches != 0) {
-            if(phoneCam == 0) SelfieDistanceWheel(notches);
-        }
-        if(phoneCam != 0) GlidePhoneZoom(io.WantCaptureMouse ? 0 : notches, Math.Clamp(io.DeltaTime, 0, .1f));
+        var turned = io.WantCaptureMouse ? 0 : notches;
+        if(phoneCam == 0) GlideSelfieDistance(turned, Math.Clamp(io.DeltaTime, 0, .1f));
+        else GlidePhoneZoom(turned, Math.Clamp(io.DeltaTime, 0, .1f));
         phoneFovNow = Math.Clamp(phoneFovNow, PhoneFovLow, PhoneFovHigh);
         if(notches != 0 || io.MouseWheel != 0)
             Log.Warning(FormattableString.Invariant($"[phone] wheel {notches} (ImGui {io.MouseWheel}, ImGui has the mouse {io.WantCaptureMouse}) - view {fovBefore:0.###} -> {phoneFovNow:0.###}, least {CamFov(camera, 1):0.###} most {CamFov(camera, 2):0.###} added {CamFov(camera, 3):0.###}"));
@@ -1007,7 +981,7 @@ public sealed partial class Plugin {
                     var fromMiddle = new Vector3(shoulderAt.X - head.X, 0, shoulderAt.Z - head.Z);
                     var stickShoulder = shoulderAt - fromMiddle + Vector3.Transform(fromMiddle, twistTurn);
                     var round = (RoundFrom(phoneRound.TryGetValue(actor, out var roundWas) ? roundWas : 0, MathF.Atan2(keptOwn.X, keptOwn.Z)) - turnedBy) * outward;   // (+ on the hand's own side)
-                    var (gripWay, swing) = StickArm(round, MathF.Asin(Math.Clamp(keptOwn.Y, -1, 1)), SelfieStickLength);
+                    var (gripWay, swing) = StickArm(round, MathF.Asin(Math.Clamp(keptOwn.Y, -1, 1)), SelfieStickLeast + SelfieStickOut);
                     if(isSelf) myStickSwing = swing;
                     gripWay.X *= outward;
                     var gripAt = stickShoulder + Body(Vector3.Transform(gripWay, twistTurn)) * armLong;
@@ -1350,6 +1324,8 @@ public sealed partial class Plugin {
             if(bone == null || weight >= 0.999f || !touched.Contains(index)) continue;
             *bone = Blend(start, *bone, weight);
         }
+        // (the stick: from the hand wherever it's got to - its own phone's on its end)
+        if(sticking) EaseArmSwitch(actor, body, pose, collar >= 0 ? collar : upper, true, touched);
         // the phone in the hand as posed: its back on the palm's skin, its middle up the fingers - then moved / turned as set
         (Vector3 At, Quaternion Turn)? result = null;
         if(PalmNormal(body, pose, phoneSide, out palm, out fingers, out var palmCentre)) {
@@ -1464,6 +1440,8 @@ public sealed partial class Plugin {
                     RotateSubtree(body, pose, fore, clearElbow, FromTo(rolledHand - clearElbow, clearHand - clearElbow), touched);
             }
         }
+        // (off the stick: the hand coming to the phone, that's where it'll be held already)
+        if(!sticking) EaseArmSwitch(actor, body, pose, collar >= 0 ? collar : upper, false, touched);
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
