@@ -186,6 +186,7 @@ public sealed partial class Plugin {
                 run.Weight = Math.Clamp(run.Weight + (want ? 1f : -1f) * dt / ease, 0f, 1f);
                 if(run.Weight <= 0f && !going) { titsRuns.TryRemove(on, out _); continue; }
                 if(!found || run.Weight <= 0.001f) continue;
+                if(want && run.Weight > 0.5f) ToyStrokeNote(run.From, on, DpsTits, (1f + run.Stroke) * run.Reach);   // (your toy: the breasts down at the base, all the way in)
                 var w = SmoothStep(run.Weight);
                 // (no lean, no kneeling: the body and head stay as the animation (and your crouch) have them - only a
                 // slight bob of the torso, the head kept looking where it does)

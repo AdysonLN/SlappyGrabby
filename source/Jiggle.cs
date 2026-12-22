@@ -224,6 +224,7 @@ public sealed partial class Plugin {
             taken.Depth = MathF.Max(taken.Depth, deep);
             ToyDepthNote(from, on, deep);   // (your toy: how deep - yours, or in you)
         }
+        if(weight > 0.5f) ToyStrokeNote(from, on, which, Math.Clamp(length - far, 0f, length));   // (...and its stroke - the mouth's too)
         if(float.IsNaN(t.FarWas) || MathF.Abs(far - t.FarWas) > 0.5f) { t.FarWas = far; t.Top = far; t.Fastest = 0f; return; }
         var closing = (t.FarWas - far) / dt;
         if(far < t.FarWas) t.Fastest = MathF.Max(t.Fastest, MathF.Min(closing, 3f));

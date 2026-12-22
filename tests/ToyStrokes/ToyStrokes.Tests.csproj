@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- Offline checks of a stroker's strokes (ToyStroke, source/ToyMixer.cs): dotnet run. No game, no toy. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
+		<AssemblyName>ToyStrokes.Tests</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\..\source\ToyMixer.cs" Link="ToyMixer.cs"/>
+	</ItemGroup>
+</Project>

@@ -474,6 +474,9 @@ public sealed partial class Plugin {
             if(spring != null) spring.Held = false;
             if(hold.Finger) fingering.Add(key);
             if(hold.Finger && FingersInLately(hold)) fingersIn.Add(from);
+            // (your toy: the hand down at the base - or the fingers deep - all the way in)
+            if(!hold.Finger) ToyStrokeNote(from, on, which, MathF.Max(1.08f - grip, 0f) * MathF.Max(hold.ShaftLength, 0.05f));
+            else if(FingersInLately(hold)) ToyStrokeNote(from, on, which, grip * 0.06f);
             if(handStrokeSeen.TryGetValue(key, out var last)) {
                 var movedAt = MathF.Abs(grip - last.Grip) > .0001f ? strokeTime : last.MovedAt;
                 // Ignore a held grip even if its configured speed is high.
