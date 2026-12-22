@@ -20,9 +20,9 @@ public sealed partial class Plugin {
     /// <summary>A tail's skin along its bones (rest pose): every few centimetres, its middle off the bones' line and how far
     /// out its skin is - each in the bone that spot moves with's own space.</summary>
     private sealed class TailFit {
-        public string Chain = string.Empty;               // (the chain it's for: its bones' names)
-        public BodyTube? From;                            // (the measured tail it's made from; null: the skin's points)
-        public bool Ok;                                   // (made: else no tail skin, or no bones to put it on)
+        public string[] Chain = Array.Empty<string>();    // (the chain it's for: its bones' names)
+        public bool For(string[] names, int count) => Chain.AsSpan().SequenceEqual(names.AsSpan(0, count));
+        public bool Ok;                                  // (made: else no tail skin, or no bones to put it on)
         public int[] Link = Array.Empty<int>();           // each spot (evenly along it, base to tip): the link it moves with
         public Vector3[] Local = Array.Empty<Vector3>();  // ...the skin's middle there, off the line (that bone's own space)
         public float[] Radius = Array.Empty<float>();     // ...where the fingers close round it (that bone's size); NaN: no skin near
@@ -38,9 +38,8 @@ public sealed partial class Plugin {
         if(count < 2 || count > names.Length) return null;
         var part = !names[0].Contains("_sippo_", StringComparison.Ordinal) ? names[0].EndsWith("_l", StringComparison.Ordinal) ? 1 : 2 : 0;
         if(MeasuredFor(actor) is { } m && (part == 0 ? m.Parts!.Tail : m.Parts!.Ear(part == 1)) is { } tube) {
-            var key = string.Join(",", names, 0, count);
-            var fit = m.Fits[part];
-            if(fit == null || !ReferenceEquals(fit.From, tube) || fit.Chain != key) m.Fits[part] = fit = MakeTailFit(m.Body!, tube, names, count, key);
+            var fit = m.Outfit!.Fits[part];
+            if(fit == null || !fit.For(names, count)) m.Outfit.Fits[part] = fit = MakeTailFit(m.Body!, tube, names, count);
             if(fit.Ok) return fit;
         }
         return part == 0 && skins.TryGetValue(actor, out var cloud) ? TailFitOf(cloud, names, count) : null;
@@ -49,15 +48,14 @@ public sealed partial class Plugin {
     /// <summary>A skin's tail along a chain (made once, kept with the skin). Null: no tail read in it.</summary>
     private static TailFit? TailFitOf(SkinCloud cloud, string[] names, int count) {
         if(!cloud.Done || !cloud.HasTail || count < 2 || count > names.Length) return null;
-        var key = string.Join(",", names, 0, count);
-        if(cloud.TailFit is { } known && known.Chain == key) return known.Ok ? known : null;
-        var fit = MakeTailFit(cloud, names, count, key);
+        if(cloud.TailFit is { } known && known.For(names, count)) return known.Ok ? known : null;
+        var fit = MakeTailFit(cloud, names, count);
         cloud.TailFit = fit;
         return fit.Ok ? fit : null;
     }
 
-    private static TailFit MakeTailFit(SkinCloud cloud, string[] names, int count, string key) {
-        var fit = new TailFit { Chain = key };
+    private static TailFit MakeTailFit(SkinCloud cloud, string[] names, int count) {
+        var fit = new TailFit { Chain = names[..count] };
         var turn = new Quaternion[count];
         var size = new float[count];
         var joint = new Vector3[count + 1];
@@ -133,8 +131,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The same made from the tail as measured on its body: at each spot what its rings before and after have there.</summary>
-    private static TailFit MakeTailFit(CharacterBody body, BodyTube tail, string[] names, int count, string key) {
-        var fit = new TailFit { Chain = key, From = tail };
+    private static TailFit MakeTailFit(BodyMeasures body, BodyTube tail, string[] names, int count) {
+        var fit = new TailFit { Chain = names[..count] };
         var turn = new Quaternion[count];
         var size = new float[count];
         var joint = new Vector3[count + 1];

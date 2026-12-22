@@ -156,7 +156,7 @@ public sealed partial class Plugin {
     /// else up and out from its bone, as ears go; a lock of hair down, and out from the head (its parent) the way it sits on it.</summary>
     private unsafe Vector3 OneBoneTip(nint actor, hkaPose* pose, int bone, hkQsTransformf now, ZoneKind kind) {
         var at = ToVector(now.Translation);
-        if(kind == ZoneKind.Ears && config.MeasuredSpots && MeasuredEarTip(actor, pose->Skeleton->Bones[bone].Name.String,
+        if(kind == ZoneKind.Ears && config.MeasuredSpots && MeasuredEarTip(actor, pose, bone,
             ToMatrix(at, new Quaternion(now.Rotation.X, now.Rotation.Y, now.Rotation.Z, now.Rotation.W), ToVector(now.Scale)), out var tip)) return tip;
         if(kind != ZoneKind.Hair) return at + SafeNormal(Vector3.UnitY * 0.85f + Vector3.UnitX * MathF.Sign(at.X) * 0.5f, Vector3.UnitY) * 0.07f;
         var away = Vector3.Zero;

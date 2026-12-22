@@ -225,10 +225,6 @@ public sealed partial class Plugin {
         if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) measured.Add(edited);
         // (whoever's legs are posed - crouched, knelt: measured too - where their feet and knees are really drawn, KissLegs.cs)
         foreach(var legs in legMeasure) if(!measured.Contains(legs) && ObjectAlive(legs)) measured.Add(legs);
-        // (spots measured: whoever has a remote's nipple clamps on - MeasuredBody.cs)
-        if(config.MeasuredSpots)
-            foreach(var run in toyRuns)
-                if(run.Gear[RemoteClamps] is { On: true, Own: false } && !measured.Contains(run.Receiver) && ObjectAlive(run.Receiver)) measured.Add(run.Receiver);
         fluidDeltaActors = measured.Count == 0 ? Array.Empty<nint>() : measured.ToArray();
     }
 
@@ -247,6 +243,10 @@ public sealed partial class Plugin {
             if(legs || Array.IndexOf(followed, actor) < 0 || MeasuredUnrecorded(actor)) RecordPre(actor);
             if(legs) BodyFor(actor).LegPreFrame = renderFrame;
         }
+        // (spots measured: whoever has a remote's nipple clamps on - MeasuredBody.cs)
+        if(config.MeasuredSpots)
+            foreach(var run in toyRuns)
+                if(run.Gear[RemoteClamps] is { On: true, Own: false }) MeasuredRecord(run.Receiver, ifNone: true);
     }   // (measured for the liquids' spots - Customize+: the draw step's, with the hands')
 
     /// <summary>Where it comes out (world) and which way, by source: the pussy's opening - or a nipple (0 left, 1 right).</summary>

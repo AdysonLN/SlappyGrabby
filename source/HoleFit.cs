@@ -69,7 +69,7 @@ public sealed partial class Plugin {
     /// found there - MeasuredBody.cs.)</summary>
     private bool HoleEdgeHalf(nint actor, int which, out float half) {
         half = 0f;
-        if(MeasuredOpening(actor, which, out var m) is { } opening && MeasuredBones(actor, m!) is { } bones && HoleLine(actor, which, out var from, out var into, out var big) &&
+        if(MeasuredOpening(actor, which, out var m) is { } opening && MeasuredBones(actor, m!, m!.Outfit!.Holes[which]) is { } bones && HoleLine(actor, which, out var from, out var into, out var big) &&
            opening.HalfWidth(bones, from, into) is > 0f and var wide) {
             half = wide * big;
             return float.IsFinite(half);

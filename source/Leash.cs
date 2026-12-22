@@ -1277,9 +1277,9 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values)
             foreach(var line in remote.LeashLines) if((line.SpotRest != null || line.NippleRest != null) && line.Actor != 0 && !withLeash.Contains(line.Actor) && !LeashFar(remote.Owner, line.Actor)) withLeash.Add(line.Actor);
         // (spots measured: every nipple chain's wearer - its clamps go by the skin on their default spot too,
-        // MeasuredBody.cs. GPose: the copy they're drawn on there)
+        // MeasuredBody.cs: only the bones there, not all of theirs. GPose: the copy they're drawn on there)
         if(config.MeasuredSpots) {
-            void Clamped(nint who, LeashLine line) { if(who != 0 && TypePart(line.Skin) == "nipple" && !withLeash.Contains(who)) withLeash.Add(who); }
+            void Clamped(nint who, LeashLine line) { if(who != 0 && line.Skin.StartsWith("nipple/", StringComparison.Ordinal) && !withLeash.Contains(who)) MeasuredRecord(who); }
             foreach(var line in leashLines) Clamped(InGPose(line.Actor), line);
             if(Client.IsGPosing) foreach(var (_, line) in poseLeashesNow) Clamped(line.Actor, line);
             else foreach(var remote in remotes.Values) foreach(var line in remote.LeashLines) if(!LeashFar(remote.Owner, line.Actor)) Clamped(line.Actor, line);
