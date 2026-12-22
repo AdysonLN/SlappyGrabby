@@ -35,7 +35,15 @@ public sealed partial class Plugin {
         public int LegPostFrame = -10;             // (...and the LegPreFrame that Post was measured for)
         public int LegPreFrame = -10;              // (the frame Pre was last taken at the very end of the bone update, for the legs - KissLegs.cs)
         public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)
+        public BoneMeasure? Measure, MeasureSpare;   // (what those lie in, and what the next frame's go into: UpdateDelta)
         public int KissPosedFrame = -10;           // (the last frame a kiss - or its crouch, a stance held after it - posed them)
+    }
+
+    /// <summary>One frame's measure of someone's bones (UpdateDelta). Two of them take turns: the one the bone update reads is
+    /// never the one being written.</summary>
+    private sealed class BoneMeasure(int count) {
+        public readonly hkQsTransformf[] Drawn = new hkQsTransformf[count];
+        public readonly Matrix4x4[] Delta = new Matrix4x4[count], Post = new Matrix4x4[count], Local = new Matrix4x4[count];
     }
 
     /// <summary>What was written onto a bone last frame, and what was there before: when the game didn't pose the

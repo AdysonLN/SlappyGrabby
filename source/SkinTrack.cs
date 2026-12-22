@@ -40,6 +40,8 @@ public sealed partial class Plugin {
 
     private const float LocalDeltaEase = 0.25f;   // (each frame's measure of Customize+'s turns: this much of the new one)
 
+    private Quaternion[] turnsLeft = [], turnsDrawn = [];   // (UpdateDelta's own: each bone's turn as we left it and as drawn)
+
     /// <summary>UI thread: each bone's change from how we left it to how it's drawn (Customize+ scaling and the like).</summary>
     private unsafe void UpdateDelta(nint actor) {
         var body = BodyFor(actor);
@@ -53,34 +55,37 @@ public sealed partial class Plugin {
         var model = &pose->ModelPose;
         if(model == null || model->Length != pre.Length) { body.Delta = null; return; }
         // (the bones exactly as drawn: next frame, a bone still just so wasn't posed again by the game)
-        var drawnRaw = new hkQsTransformf[model->Length];
+        var into = body.MeasureSpare is { } spare && spare.Delta.Length == pre.Length ? spare : new BoneMeasure(pre.Length);
+        (body.MeasureSpare, body.Measure) = (body.Measure, into);
+        var drawnRaw = into.Drawn;
         for(var i = 0; i < drawnRaw.Length; i++) drawnRaw[i] = (*model)[i];
         body.Drawn = drawnRaw;
         if(handBodies.TryGetValue(actor, out var handBody)) handBody.Drawn = drawnRaw;
-        var delta = new Matrix4x4[pre.Length];
-        var posts = new Matrix4x4[pre.Length];
+        var (delta, posts, local) = (into.Delta, into.Post, into.Local);
+        if(turnsLeft.Length < pre.Length) (turnsLeft, turnsDrawn) = (new Quaternion[pre.Length], new Quaternion[pre.Length]);
         for(var i = 0; i < pre.Length; i++) {
             var t = (*model)[i];
             var post = ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));
             posts[i] = post;
+            (turnsLeft[i], turnsDrawn[i]) = (RigidTurn(pre[i]), RigidTurn(post));
             delta[i] = Matrix4x4.Invert(pre[i], out var undo) ? undo * post : Matrix4x4.Identity;
             if(!float.IsFinite(delta[i].M11) || !float.IsFinite(delta[i].M41)) delta[i] = Matrix4x4.Identity;
         }
         // per bone, against its parent: what Customize+ does to the bone itself (a rotation on the upper arm, say) -
         // the same whatever the pose, unlike the change in model space (which carries everything above it)
         var parents = pose->Skeleton->ParentIndices;
-        var local = new Matrix4x4[pre.Length];
         for(var i = 0; i < pre.Length; i++) {
             local[i] = Matrix4x4.Identity;
             int parent = i < parents.Length ? parents[i] : -1;
             if(parent < 0 || parent >= pre.Length) continue;
             // (turns and shifts only: Customize+'s sizes don't carry to a bone's children - unless propagated, and then
             // they show up as moved children - so with sizes left in, a child against a stretched parent comes out skewed)
-            if(!Matrix4x4.Invert(Rigid(pre[parent]), out var preParentUndo) || !Matrix4x4.Invert(Rigid(posts[parent]), out var postParentUndo)) continue;
-            var localPre = Rigid(pre[i]) * preParentUndo;
-            var localPost = Rigid(posts[i]) * postParentUndo;
-            if(!Matrix4x4.Invert(localPre, out var localPreUndo)) continue;
-            var d = localPost * localPreUndo;
+            // (with turns, not matrices turned round: this goes over every bone of everyone with a hand on someone, each frame)
+            var leftBack = Quaternion.Conjugate(turnsLeft[parent]);
+            var drawnBack = Quaternion.Conjugate(turnsDrawn[parent]);
+            var undo = Quaternion.Conjugate(leftBack * turnsLeft[i]);
+            var d = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(undo * (drawnBack * turnsDrawn[i])));
+            d.Translation = Vector3.Transform(Vector3.Transform(posts[i].Translation - posts[parent].Translation, drawnBack) - Vector3.Transform(pre[i].Translation - pre[parent].Translation, leftBack), undo);
             if(float.IsFinite(d.M11) && float.IsFinite(d.M41)) local[i] = d;
         }
         // (eased too: undoing Customize+ by what was measured, and measuring what that gives, went back and forth every
