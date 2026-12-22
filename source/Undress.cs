@@ -55,6 +55,7 @@ public sealed partial class Plugin {
             Say("[Slappy & Grabby] only yourself and your pairs can be undressed.");
             return;
         }
+        if(LalaGuard(who)) return;
         undressCount++;
         undressTo = ident;
         undressSlot = slot;

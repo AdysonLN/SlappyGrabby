@@ -115,6 +115,7 @@ public sealed partial class Plugin {
     /// <summary>A leash from the giver's right hand to the receiver - or, a balloon: the receiver floating on it.</summary>
     internal void GposeLeashAdd(nint holder, nint leashed, bool balloon) {
         if(!Client.IsGPosing || holder == 0 || leashed == 0 || holder == leashed) return;
+        if(!balloon && (DrawnLalafell(holder) || DrawnLalafell(leashed))) return;
         PoseLeashAdd(holder, leashed, 1, balloon ? BalloonCord(PickedLook()) : PickedLook());
         foreach(var (h, line) in poseLeashes) if(h == holder && line.Actor == leashed) line.Balloon = balloon;
         PoseLeashesChanged();

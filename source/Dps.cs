@@ -105,7 +105,7 @@ public sealed partial class Plugin {
     internal unsafe List<(nint Address, string Name)> DpsPoseActors() {
         var list = new List<(nint, string)>();
         // (out of GPose: an actor of your own - Actors.cs)
-        if(!Client.IsGPosing) { foreach(var a in actors) if(ObjectAlive(a.Address)) list.Add((a.Address, a.Label)); return list; }
+        if(!Client.IsGPosing) { foreach(var a in actors) if(ObjectAlive(a.Address) && !DrawnLalafell(a.Address)) list.Add((a.Address, a.Label)); return list; }
         var seen = new Dictionary<string, int>();
         foreach(var obj in Objects) {
             if(obj.ObjectIndex < 200 || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) continue;
@@ -623,6 +623,8 @@ public sealed partial class Plugin {
 
         // yours: gone, too far for a moment, or ended by them - over
         foreach(var m in myDps.ToArray()) {
+            // (drawn as a Lalafell or a child since - them or you: over)
+            if(ObjectAlive(m.Target) && LalaGuard(m.Target)) { DpsStop(m, "stopped."); continue; }
             var pet = !LocalOne(m.Target) && LocalOrPet(m.Target);
             var local = pet || LocalOne(m.Target);
             if(local || m.Target == self.Address) { if(!ObjectAlive(m.Target)) { DpsStop(m, "stopped - they're gone."); continue; } }

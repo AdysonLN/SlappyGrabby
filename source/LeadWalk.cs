@@ -194,6 +194,8 @@ public sealed partial class Plugin {
                 led.Remove(gone.Actor);
                 hands[i] = null;
             }
+        // (on someone drawn as a Lalafell or a child since: off)
+        if(leashLines.RemoveAll(line => !line.Balloon && present.Contains(line.Actor) && DrawnLalafell(line.Actor)) > 0) RenumberLeashes();
         // (a leash on someone who's gone: unclipped - back in your hands)
         if(leashLines.RemoveAll(line => !present.Contains(line.Actor) && CloneOf(line.Actor) == null) > 0) {
             RenumberLeashes();

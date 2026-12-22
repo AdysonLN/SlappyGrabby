@@ -629,6 +629,7 @@ public sealed partial class Plugin {
     /// <summary>Clipping the carried leash on someone: the clip hand reaches to their throat first, then it's on.</summary>
     private unsafe void StartLeashReach(nint who) {
         if(who == 0 || (leashReachTo != 0 && !leashReachClipped)) return;
+        if(!leashCarryBalloon && DrawnLalafell(who)) return;   // (AttachLeash wouldn't clip it on)
         // (only someone right by you - within arm's reach, near enough)
         if(Objects.LocalPlayer is { } self && LeashApart(self.Position, who) > config.LeashReach) {
             if((DateTime.UtcNow - leashTooFarSaid).TotalSeconds > 3) {
@@ -931,7 +932,7 @@ public sealed partial class Plugin {
     private unsafe void AttachLeash(nint who, int side = -1, string? skin = null, bool balloon = false) {
         if(who == 0 || Objects.LocalPlayer is not { } self || LeashLineOf(who) != null) return;
         // (a balloon: Lalafell too - who doesn't want a balloon Lalafell)
-        if(!balloon && !IsCompanion(who) && DrawnLalafell(who)) return;   // (left out - like grabs)
+        if(!balloon && DrawnLalafell(who)) return;   // (left out - like grabs; a minion drawn as one too)
         if(!balloon && !IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] your leash only goes on a minion."); return; }
         // (other players: your pairs only - the dev test aside; and not one who just said no)
         if(IsPlayer(who) && !IsPair(who) && !StrangersTest) { Say("[Slappy & Grabby] leashes only go on your synced pairs."); return; }
