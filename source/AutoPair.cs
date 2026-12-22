@@ -222,12 +222,13 @@ public sealed partial class Plugin {
         var pref = AutoPrefFor(ident);
         if(pref == null) { config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk }); if(config.AutoPairPrefs.Count > 500) config.AutoPairPrefs.RemoveAt(0); }
         if(name.Length > 0) pref.Name = name;
+        if(CodeOf(ident) is { Length: > 0 } code && pref.Uid != code) { OnlyRefusals(pref); pref.Uid = code; }   // (given to another code: not this one's)
         return pref;
     }
 
     /// <summary>An auto pair's own choices (their character's), if they're one - null otherwise.</summary>
     private AutoPairPref? AutoPrefForUid(string uid) =>
-        AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) ? AutoPrefFor(peer.Ident) : null;
+        AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && AutoPrefFor(peer.Ident) is { } pref ? AutoPrefAs(pref, uid) : null;
 
     /// <summary>(The consent prompt's Accept Always, for an auto pair:) their choices, made if need be.</summary>
     private AutoPairPref? AutoPrefMakeForUid(string uid, string name) =>

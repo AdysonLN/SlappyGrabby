@@ -20,6 +20,7 @@ namespace GrabbySlappy;
 public sealed class AutoPairPref {
     public Settings.EmotePolicy? PairEmotes;
     public string Ident = string.Empty;  // their character's hash
+    public string Uid = string.Empty;    // the sync code these were given to (another code on that character: asked again - CodeTrust.cs)
     public string Name = string.Empty;   // (as last seen - for the list)
     public bool Paused;                  // not auto-paired with them
     public bool HandsOk;                 // whitelisted for walking hand in hand (no asking) - like a pair's
@@ -219,8 +220,8 @@ public sealed partial class Plugin {
         return true;
     }
 
-    /// <summary>A pair says they're this character: taken if it's the code first seen on them (or one you added after
-    /// removing that one) - else not (someone else claiming to be them), said once.</summary>
+    /// <summary>A pair says they're this character: taken if it's the code first seen on them, or one you said is theirs
+    /// now - else not (someone else claiming to be them), said once.</summary>
     private string PinnedIdent(string uid, string ident) {
         if(ident.Length == 0 || uid.Length == 0) return ident;
         // (nobody else is your own character: a pair saying so isn't taken - their hands would be drawn as yours)
@@ -230,22 +231,15 @@ public sealed partial class Plugin {
         }
         var now = DateTime.UtcNow;
         if(config.CodePins.TryGetValue(ident, out var pin) && pin.Uid != uid && (now - pin.Seen).TotalDays < PinDays) {
-            // (a friend's new code: you added the new one and the old one isn't in your list any more)
-            var added = config.SyncPairs.Any(p => p.Uid == uid) && !config.SyncPairs.Any(p => p.Uid == pin.Uid);
-            // (the old code gone quiet on them - reset the plugin, reinstalled, another PC: the new one's theirs now. Only
-            // two codes on the one character at once - one of them pretending - is turned away)
-            var oldStill = pinActive.TryGetValue(ident, out var active) && active.Uid == pin.Uid && (now - active.At).TotalSeconds < PinQuietSeconds;
-            if(!added && !oldStill) {
-                Log.Warning($"[sync] {uid} takes over a character first seen with another code ({pin.Uid}), quiet for a while - taken");
-                added = true;
+            // (never by itself - one of your own pairs could show up as someone else you'd met: two codes on the one
+            // character at once, one of them's pretending; the known one quiet - reinstalled, another PC - you're asked:
+            // CodeTrust.cs)
+            if(!KnownCodeActive(ident, pin.Uid)) AskTrust(uid, ident, pin.Uid);
+            else if(pinSaid.Add(uid + ident)) {
+                Log.Warning($"[sync] {uid} says they're a character first seen with another code ({pin.Uid}) - not taken");
+                Say("[Slappy & Grabby] Someone claimed to be a character that has a different sync code - ignored.");
             }
-            if(!added) {
-                if(pinSaid.Add(uid + ident)) {
-                    Log.Warning($"[sync] {uid} says they're a character first seen with another code ({pin.Uid}) - not taken");
-                    Say("[Slappy & Grabby] Someone claimed to be a character that has a different sync code - ignored.");
-                }
-                return string.Empty;
-            }
+            return string.Empty;
         }
         // (only one around you, or known as theirs: made-up ones don't fill this)
         if(byIdent.ContainsKey(ident) || pin?.Uid == uid) {
@@ -411,6 +405,7 @@ public sealed partial class Plugin {
                        (access == PairAccess.Auto && (!byIdent.TryGetValue(ident, out var actor) || !IsLocalAutoPair(ident, actor))) ||
                        PinnedIdent(uid, ident).Length == 0) {
                         ForgetPeer(uid);
+                        TrustHeard(uid, ident, text);
                         if(ident.Length == 24 && ident.All(char.IsAsciiHexDigitUpper)) AutoHold(uid, text, false);
                         break;
                     }

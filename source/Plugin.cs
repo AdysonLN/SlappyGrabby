@@ -512,6 +512,7 @@ public sealed class Settings : IPluginConfiguration {
     public string SyncServer = string.Empty;    // empty: the default server
     public string DevKey = string.Empty;
     public bool AutoPair = true;
+    public bool AutoPrefsHaveCodes;            // (each auto pair's choices kept with their sync code - CodeTrust.cs)
     public System.Collections.Generic.List<AutoPairPref> AutoPairPrefs = new();   // (per auto pair: paused, no hand holding / leash requests)                       // auto-pair with people another sync plugin syncs you with (AutoPair.cs)        // (the dev's tools: unlocked by the dev key - /slappy devkey)
     // the sync code is per character: these two are the character logged in now's (SyncOwner's) - the others' are kept
     // in CharacterSyncs, and swapped in when you log in with them (Sync.cs)
@@ -1035,6 +1036,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             config.Version = 48;
             Save();
         }
+        GiveAutoPrefsCodes();
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
         windows.AddWindow(pairPermissions = new PairPermissionsWindow(this));
@@ -1501,6 +1503,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("freeze test", UpdateFreezeTest);
         Step("floor probe", UpdateFloorProbe);
         Step("sync", UpdateSync);
+        Step("code trust", UpdateTrust);
         Step("hand consent", UpdateHandConsent);
         Step("pair emotes", UpdateDuo);
         Step("leash consent", UpdateLeashConsent);

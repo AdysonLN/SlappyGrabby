@@ -15,12 +15,12 @@ public sealed partial class Plugin {
 
     private enum ConsentChoice { Pending, Once, Always, Deny }
 
-    private sealed class ConsentToast(RemotePlayer player, string name, string message, bool fight, int token, Action? extra) {
+    private sealed class ConsentToast(RemotePlayer player, string name, string message, string who, bool fight, int token, Action? extra) {
         private readonly nint actor = player.BoundActor;
         private readonly IActiveNotification notification = Notifications.AddNotification(new Notification {
             Title = fight ? "Fight invitation" : "Permission request",
             MinimizedText = $"{name} {message}",
-            Content = $"{name} {message}",
+            Content = $"{name} {message}\n{who}",
             Type = NotificationType.Info,
             InitialDuration = TimeSpan.MaxValue,
             ShowIndeterminateIfNoExpiry = false,
@@ -62,7 +62,7 @@ public sealed partial class Plugin {
         if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast) {
             if(!consentToasts.TryGetValue(id, out var toast) || !toast.Matches(remote, name, message, token)) {
                 toast?.Close();
-                consentToasts[id] = toast = new ConsentToast(remote, name, message, fight, token, extra);
+                consentToasts[id] = toast = new ConsentToast(remote, name, message, ConsentWho(remote), fight, token, extra);
                 toast.Show();
             }
             var answer = toast.Answer;
@@ -80,6 +80,7 @@ public sealed partial class Plugin {
             ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), name);
             ImGui.SameLine(0, 4);
             ImGui.TextUnformatted(message);
+            ImGui.TextDisabled(ConsentWho(remote));
             ImGui.Spacing();
             if(extra != null) { extra(); ImGui.Spacing(); }
             if(token == 0) return ConsentButtons(fight, false);

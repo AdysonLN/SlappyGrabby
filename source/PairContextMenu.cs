@@ -115,7 +115,7 @@ public sealed partial class Plugin {
         if(pair != null) {
             SetPermissions(pair, value);
             SetDirectPaused(pair, value.Paused);
-        } else if(ReadChoices(null, AutoPrefFor(target.Ident)) != (value with { Muted = null })) {
+        } else if(ReadChoices(null, AutoPrefShown(target.Ident)) != (value with { Muted = null })) {
             var pref = AutoPrefMake(target.Ident, target.Name);
             SetPermissions(pref, value);
             SetAutoPaused(pref, value.Paused);

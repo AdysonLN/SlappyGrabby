@@ -37,7 +37,7 @@ public sealed partial class Plugin {
         if(ImGui.IsItemHovered()) PluginTip.Action("Open pair settings");
         if(!PluginTip.BeginPopup("##pairsettings")) return false;
 
-        var pref = direct == null ? AutoPrefFor(key) : null;
+        var pref = direct == null ? AutoPrefShown(key) : null;
         var choices = ReadChoices(direct, pref);
         var height = ImGui.GetFrameHeight();
         var textOffset = height + ImGui.GetStyle().ItemInnerSpacing.X;
@@ -89,7 +89,7 @@ public sealed partial class Plugin {
         }
         if(!changed && !reset) return false;
         if(direct != null) SetPermissions(direct, choices);
-        else if(pref != null || !reset) SetPermissions(pref ?? AutoPrefMake(key, autoName), choices);
+        else if(pref != null || !reset) SetPermissions(AutoPrefMake(key, autoName), choices);
         return true;
 
         bool Toggle(string name, ref bool enabled) {
