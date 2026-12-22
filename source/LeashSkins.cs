@@ -39,13 +39,16 @@ public sealed partial class Plugin {
 
     private readonly Dictionary<string, int> skinVersions = new();
 
+    /// <summary>A look's part of its material's file name: "skin_(this)_(n).mtrl".</summary>
+    private static string SkinFileName(string id) => id.Replace('|', '_').Replace('/', '_');
+
     /// <summary>The skin's material written out (a new file name each time - the game keeps what it's loaded by name).</summary>
     private string WriteSkinMaterial(string id) {
         var version = skinVersions.TryGetValue(id, out var v) ? v + 1 : 1;
         skinVersions[id] = version;
         var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
         Directory.CreateDirectory(folder);
-        var name = id.Replace('|', '_').Replace('/', '_');
+        var name = SkinFileName(id);
         // (only this one's: "skin_gold_*" would take "skin_gold_5a1020_1" too - a coloured handle's, maybe on a leash now)
         var mineOnly = new System.Text.RegularExpressions.Regex($"^skin_{System.Text.RegularExpressions.Regex.Escape(name)}_\\d+\\.mtrl$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         foreach(var old in Directory.GetFiles(folder, $"skin_{name}_*.mtrl"))
