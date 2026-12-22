@@ -1980,9 +1980,12 @@ public sealed partial class Plugin {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             // (what the game had: on a second pose in one frame, the first one's - not that first pose)
-            var basis = (again || (s.Kept != null && index < s.Kept.Length && s.Kept[index])) && body.Last.TryGetValue(index, out var first) && first.Valid ? first.Base : s.Starts[index];
+            // (the arm with the phone, found as it was: posed before - what was under that)
+            var kept = s.Kept != null && index < s.Kept.Length && s.Kept[index];
+            var basis = again && body.Last.TryGetValue(index, out var first) && first.Valid ? first.Base : kept ? StartOf(body, index, s.Was[index]) : s.Starts[index];
             body.Last[index] = new Written { Valid = true, Base = basis, Result = *bone };
         }
+        NoteLowered(actor, s.Touched);   // (the phone goes in the hand after: PhoneCarry.cs)
         // (the face's, the hair's, a hat's skeleton: carried along with the bone each hangs on)
         MoveHungSkeletons(actor, pose, s.Before);
     }

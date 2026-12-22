@@ -181,7 +181,7 @@ public sealed partial class Plugin {
             var held = false;
             foreach(var f in balloonScratch) if(f.Floating == actor && ObjectAlive(f.Holder)) { holder = f.Holder; side = f.Side; length = f.Length; held = true; break; }
             Vector3 hand = default;
-            if(held && !FistPoint(holder, side, out hand, out _)) held = false;
+            if(held && !FistDrawn(holder, side, out hand) && !FistPoint(holder, side, out hand, out _)) held = false;
             // (off the string altogether - up high still: away it floats; still on a leash (brought down): down it comes)
             var away = false;
             if(held) balloonAway.Remove(actor);

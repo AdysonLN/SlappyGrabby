@@ -9,6 +9,7 @@ namespace GrabbySlappy;
 // takes the body down has to have done it first. The crouch key, and legs a kiss or a DPS left kneeling: put there before
 // the hands. A grab's own crouch: done with the hands, already before the phone. A kiss, a mouth's DPS, a bob: they come
 // late in the frame, and move the head themselves - their phone's held after them, the head left where they have it.
+// (Carried or carrying: after that too - PhoneCarry.cs.)
 public sealed partial class Plugin {
     // (which bones a crouch, a kiss's legs or lean moved this frame: started from as they are now, not from what the game
     // had - an arm put back to that came off the lowered shoulder and stretched up to where it'd be standing)
@@ -44,7 +45,7 @@ public sealed partial class Plugin {
 
     private readonly HashSet<nint> phoneHolders = new();
     private readonly List<nint> phonesLate = new();                                 // (their phone's held after the kisses)
-    private readonly Dictionary<nint, float> phoneLookShare = new();                // (how much of the head and back is the phone's: less, something else moving them)
+    private readonly Dictionary<nint, float> phoneLookShare = new(), phoneBackShare = new();   // (how much of the head, of the back is the phone's: less, something else moving them)
 
     /// <summary>A kiss, a mouth's DPS or a bob has their body: it moves them late in the frame.</summary>
     private bool PhoneBodyTaken(nint who) {
@@ -56,7 +57,7 @@ public sealed partial class Plugin {
         return kissStances.ContainsKey(who) && kissLegTargets.TryGetValue(who, out var at) && at >= renderFrame - 1;
     }
 
-    private bool PhoneLate(nint who) => !carryPosed.Contains(who) && !carryCarriers.Contains(who) && PhoneBodyTaken(who);
+    private bool PhoneLate(nint who) => InCarry(who) || PhoneBodyTaken(who);
 
     /// <summary>The hands take the legs to what they hold themselves, before the phone (KissLegs.cs: HandsLegs).</summary>
     private bool HandsHaveLegs(nint who, HandHold?[]? set) {
@@ -77,7 +78,7 @@ public sealed partial class Plugin {
         if(phoneUp && SelfActor() is { } me) phoneHolders.Add(me.Address);
         foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.PhoneUp) phoneHolders.Add(remote.Owner);
         foreach(var who in phoneHolders) {
-            if(!ObjectAlive(who) || carryPosed.Contains(who) || carryCarriers.Contains(who) || PhoneBodyTaken(who)) continue;
+            if(!ObjectAlive(who) || PhoneLate(who)) continue;
             crouch(who);
             if(crouchedEarly.Contains(who)) continue;
             var bowing = handsBowLast.ContainsKey(who);
@@ -108,15 +109,20 @@ public sealed partial class Plugin {
         return true;
     }
 
-    /// <summary>How much of the head and the back the phone turns now, eased: none while a kiss or a DPS has them.</summary>
-    private float PhoneLookShare(nint who) {
-        var to = PhoneLate(who) ? 0f : 1f;
-        if(!phoneLookShare.TryGetValue(who, out var share)) {
-            if(phoneLookShare.Count > 64) phoneLookShare.Clear();
+    /// <summary>How much of the head and the back the phone turns now, eased: neither while a kiss or a DPS has them, the
+    /// head alone while they're carried or carrying.</summary>
+    private (float Head, float Back) PhoneLookShare(nint who) {
+        var taken = PhoneBodyTaken(who);
+        return (PhoneShare(phoneLookShare, who, taken ? 0f : 1f), PhoneShare(phoneBackShare, who, taken || InCarry(who) ? 0f : 1f));
+    }
+
+    private float PhoneShare(Dictionary<nint, float> shares, nint who, float to) {
+        if(!shares.TryGetValue(who, out var share)) {
+            if(shares.Count > 64) shares.Clear();
             share = to;
         }
         share = Math.Clamp(share + Math.Clamp(to - share, -lastDt / .35f, lastDt / .35f), 0f, 1f);
-        phoneLookShare[who] = share;
+        shares[who] = share;
         return SmoothStep(share);
     }
 }

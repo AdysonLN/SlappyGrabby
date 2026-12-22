@@ -1125,7 +1125,8 @@ public sealed partial class Plugin {
 
     // ------------------------------------------------------------------ every frame (bone update)
 
-    /// <summary>Every frame, after the hands: each leash's bones - the clip at the throat, the handle in the fist.</summary>
+    /// <summary>Every frame, after the hands: the arms holding leashes, and which leashes there are - they're tied on once
+    /// every body's where it's going to be (TieLeashes, PhoneCarry.cs).</summary>
     private const float LeashShownWithin = 32f;   // (others' leashes: shown this far from the camera, m)
 
     /// <summary>A pair's leash too far off to show: both ends past 32 m from the camera (never yours, nor anyone near you).
@@ -1137,6 +1138,7 @@ public sealed partial class Plugin {
         var now = DateTime.UtcNow;
         leashCancelled.Clear();
         leashFistPosed.Clear();
+        ropesNow.Clear();
         var posed = new HashSet<nint>();
         void One(nint holder, int side, nint leashed, int slot = 0) {
             if(holder == 0) return;
@@ -1151,7 +1153,7 @@ public sealed partial class Plugin {
                 if(other != 0 && ropes.Remove((holder, other), out var carried)) {
                     ropes[(holder, leashed)] = rope = carried;
                     rope.SeenAt = now;
-                    PoseLeash(rope, holder, side, leashed, minion, slot);
+                    ropesNow.Add((rope, holder, side, leashed, minion, slot));
                     return;
                 }
                 ropes[(holder, leashed)] = rope = new LeashRope();
@@ -1164,7 +1166,7 @@ public sealed partial class Plugin {
                 }
             }
             rope.SeenAt = now;
-            PoseLeash(rope, holder, side, leashed, minion, slot);
+            ropesNow.Add((rope, holder, side, leashed, minion, slot));
         }
         var carrying = new List<nint>();
         var fists = new List<(nint Who, bool Left, bool Right)>();
@@ -1750,6 +1752,7 @@ public sealed partial class Plugin {
             if(weight < 0.999f && touched.Contains(index)) *bone = Blend(start, *bone, weight);
             RememberLowered(body, actor, index, start, *bone, touched.Contains(index));
         }
+        NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
     }
 
     /// <summary>Where the clip hand reaches to put a leash of this type on (world): the throat; the breasts, between the
@@ -1971,6 +1974,7 @@ public sealed partial class Plugin {
             if(weight < 0.999f && touched.Contains(index)) *bone = Blend(start, *bone, weight);
             RememberLowered(body, actor, index, start, *bone, touched.Contains(index));
         }
+        NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
     }
 
     /// <summary>A hand closed tight round a leash's strap: the fist round a handle, the fingers curled on in further
@@ -2009,13 +2013,16 @@ public sealed partial class Plugin {
         // (it turns them back into place after us), and the handle went where the hand isn't drawn)
         var fist = FistPoint(actor, side, out var fistAt, out var strap);
         if(!CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out _, fingers: false)) return;
-        if(fist) leashFistPosed[(actor, side)] = (fistAt, strap);
+        if(fist) {
+            var known = LeashHand(actor, side, out var handAt, out var handTurn);
+            leashFistPosed[(actor, side)] = (fistAt, strap, handAt, handTurn, known);
+        }
         foreach(var index in Subtree(body, pose, upper)) touched.Add(index);
         leashCancelled.Add(actor);
     }
 
     private readonly HashSet<nint> leashCancelled = new();
-    private readonly Dictionary<(nint, int), (Vector3 At, Vector3 Strap)> leashFistPosed = new();   // (this frame: fists as posed, before Customize+ was undone)   // (this frame: whose arms had Customize+ undone - measured again next frame)
+    private readonly Dictionary<(nint, int), (Vector3 At, Vector3 Strap, Vector3 HandAt, Quaternion HandTurn, bool Known)> leashFistPosed = new();   // (this frame: fists as posed, before Customize+ was undone)   // (this frame: whose arms had Customize+ undone - measured again next frame)
 
     private readonly Dictionary<nint, float> frontArmWeight = new();   // (walking them in front: how far the arms are forward, eased)
 
@@ -2078,6 +2085,7 @@ public sealed partial class Plugin {
             if(bone == null) continue;
             RememberLowered(body, actor, index, start, *bone, touched.Contains(index));
         }
+        NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
     }
 
     /// <summary>Two-bone reach: the upper arm and forearm turned so the wrist gets to <paramref name="goal"/> (as near as

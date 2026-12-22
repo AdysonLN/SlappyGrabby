@@ -917,6 +917,12 @@ public sealed partial class Plugin {
         var filming = SelfActor() is { } filmSelf && filmSelf.Address == actor ? PhoneFilming : RemoteFor(actor)?.PhoneFilming == true;
         var hipsFree = p.Look && !filming && hipsIndex >= 0 && PhoneHipsFree(actor);
         var hipsHad = phoneHips.TryGetValue(actor, out var hipsWas) ? hipsWas : 0f;
+        // (picked up: the hips are the carry's at once - no feet to keep on the ground)
+        var inCarry = InCarry(actor);
+        if(inCarry && hipsHad != 0) {
+            if(phoneTwist.TryGetValue(actor, out var twistAll)) phoneTwist[actor] = twistAll - hipsHad;
+            phoneHips[actor] = hipsHad = 0;
+        }
         if(hipsIndex >= 0 && (hipsFree || MathF.Abs(hipsHad) > .002f)) trees.AddRange(Subtree(body, pose, hipsIndex));
         foreach(var index in trees) {
             if(starts.ContainsKey(index)) continue;
@@ -939,9 +945,14 @@ public sealed partial class Plugin {
         // Everything below is set from it, not from the character's own facing)
         var yawHeading = Quaternion.Identity;
         var chestFull = Quaternion.Identity;
+        var tilted = 0f;   // (how far from upright: 1 past 60 degrees over - then it's all held off the chest itself)
         if(chestIndex >= 0 && Read(pose, chestIndex, out _, out var chestTurn)) {
             chestFull = Quaternion.Normalize(chestTurn * Quaternion.Inverse(RestTurn(pose, chestIndex)));
             var chestForward = Vector3.Transform(Vector3.UnitZ, chestFull);
+            // (lying, or carried: the way they'd face sat up - straight up or down says nothing of it)
+            var chestUp = Vector3.Transform(Vector3.UnitY, chestFull);
+            tilted = Math.Clamp((MathF.Acos(Math.Clamp(chestUp.Y, -1, 1)) * 180 / MathF.PI - 35) / 25, 0, 1);
+            chestForward -= new Vector3(chestUp.X, 0, chestUp.Z) * (chestForward.Y * tilted);
             if(chestForward.X * chestForward.X + chestForward.Z * chestForward.Z > 0.05f)
                 yawHeading = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(chestForward.X, chestForward.Z));
         }
@@ -949,12 +960,11 @@ public sealed partial class Plugin {
         // goes where the camera is - so there only the chest's way round, unless the camera follows flips too)
         var isSelf = SelfActor() is { } selfNow && selfNow.Address == actor;
         var flipCamera = isSelf && liveSelfie && phoneCam == 0 && config.PhoneFlipCamera;
-        var heading = liveSelfie && !flipCamera ? yawHeading : chestFull;
+        var heading = liveSelfie && !flipCamera ? tilted > 0 ? Quaternion.Slerp(yawHeading, chestFull, tilted) : yawHeading : chestFull;
         // (a pair's selfie, and filming: from the way they face too - their lean left out of it, unless they're lying down)
         var levelled = isSelf ? filming ? 1 : 0 : RemoteFor(actor)?.PhoneLevelShown ?? 0;
         if(levelled > .001f) {
-            var lean = MathF.Acos(Math.Clamp(Vector3.Transform(Vector3.UnitY, chestFull).Y, -1, 1)) * 180 / MathF.PI;
-            heading = Quaternion.Slerp(chestFull, yawHeading, Math.Clamp((60 - lean) / 25, 0, 1) * levelled);
+            heading = Quaternion.Slerp(chestFull, yawHeading, (1 - tilted) * levelled);
         }
         if(isSelf && filming) {
             myBackTurn = Quaternion.Normalize(rootTurn * heading);
@@ -972,7 +982,7 @@ public sealed partial class Plugin {
             if(phoneCam == 0) {
                 var way = Vector3.Transform(SafeNormal(Vector3.Transform(GameCameraWay, Quaternion.Inverse(rootTurn)), Vector3.UnitZ), Quaternion.Inverse(yawHeading));
                 var keptOwn = SelfieHoldWay(way);
-                var kept = Body(keptOwn);
+                var kept = Vector3.Transform(keptOwn, yawHeading);
                 // (the phone goes round as an arm does - round the shoulder, the arm stretched as set - and the camera on
                 // it looks back at your face: so it's put where the camera's line out from your face meets the arm's reach)
                 var faceAt = head + holdAt;
@@ -1005,12 +1015,15 @@ public sealed partial class Plugin {
                     var twistTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turnedBy);
                     var fromMiddle = new Vector3(shoulderAt.X - head.X, 0, shoulderAt.Z - head.Z);
                     var stickShoulder = shoulderAt - fromMiddle + Vector3.Transform(fromMiddle, twistTurn);
-                    var round = (RoundFrom(phoneRound.TryGetValue(actor, out var roundWas) ? roundWas : 0, MathF.Atan2(keptOwn.X, keptOwn.Z)) - turnedBy) * outward;   // (+ on the hand's own side)
-                    var (gripWay, swing) = StickArm(round, MathF.Asin(Math.Clamp(keptOwn.Y, -1, 1)), SelfieStickLeast + SelfieStickOut);
+                    var stickOwn = tilted > 0 ? Vector3.Transform(kept, Quaternion.Inverse(heading)) : keptOwn;
+                    var stickRound = MathF.Atan2(stickOwn.X, stickOwn.Z);
+                    var round = ((tilted > 0 ? stickRound : RoundFrom(phoneRound.TryGetValue(actor, out var roundWas) ? roundWas : 0, stickRound)) - turnedBy) * outward;   // (+ on the hand's own side)
+                    var (gripWay, swing) = StickArm(round, MathF.Asin(Math.Clamp(stickOwn.Y, -1, 1)), SelfieStickLeast + SelfieStickOut);
                     if(isSelf) myStickSwing = swing;
                     gripWay.X *= outward;
                     var gripAt = stickShoulder + Body(Vector3.Transform(gripWay, twistTurn)) * armLong;
                     offset = StickClear(body, pose, gripAt, armLong / .46f, Body(new Vector3(outward, 0, 0))) - head;
+                    if(inCarry) offset = ClearOfCarry(actor, head + offset, armLong / .46f, rootAt, rootTurn, rootScale, Body(new Vector3(outward, 0, 0))) - head;
                 }
                 myLiveOffset = Vector3.Transform(offset, Quaternion.Inverse(heading));   // (in the body's frame)
                 if(isSelf) lastSelfieOffset = myLiveOffset;
@@ -1053,7 +1066,9 @@ public sealed partial class Plugin {
         var lookShareNow = 1f;
         if(p.Look || filming) {
             phoneTurnedAt[actor] = renderFrame;
-            var lookShare = lookShareNow = PhoneLookShare(actor);   // (none of it while a kiss or a DPS has the head and back)
+            var (lookShare, backShare) = PhoneLookShare(actor);   // (none of it while a kiss or a DPS has the head and back)
+            lookShareNow = lookShare;
+            backShare *= 1 - tilted;
             var inverseRest = Quaternion.Inverse(RestTurn(pose, headIndex));
             Quaternion LookTurn(float share, float limit) {
                 if(!Read(pose, headIndex, out var h, out var headTurn)) return Quaternion.Identity;
@@ -1093,7 +1108,7 @@ public sealed partial class Plugin {
                     if(phoneRound.Count > 64) phoneRound.Clear();
                     var lensRound = phoneRound[actor] = RoundFrom(phoneRound.TryGetValue(actor, out var lensWas) ? lensWas : 0, MathF.Atan2(off.X, off.Z));
                     (wantHips, wantBack) = PhoneHeadSolver.Body(lensRound, hipsFree);
-                    (wantHips, wantBack) = (wantHips * lookShare, wantBack * lookShare);
+                    (wantHips, wantBack) = (wantHips * backShare, wantBack * backShare);
                 }
                 var turnShare = 1 - MathF.Exp(-Math.Clamp(lastDt, 0f, 0.1f) * 5f);
                 var hipsNow = hipsHad + (wantHips - hipsHad) * turnShare;
@@ -1119,7 +1134,7 @@ public sealed partial class Plugin {
             if(chestIndex >= 0 && p.ChestShare > 0 && Read(pose, chestIndex, out var chestAt, out _)) {
                 var chestDelta = liveSelfie ? PhoneLookTurn(lookAt - head, chestFull, p, p.ChestShare, 17)
                     : LookTurn(p.ChestShare, 17);
-                if(lookShare < .999f) chestDelta = Quaternion.Slerp(Quaternion.Identity, chestDelta, lookShare);
+                if(backShare < .999f) chestDelta = Quaternion.Slerp(Quaternion.Identity, chestDelta, backShare);
                 RotateSubtree(body, pose, chestIndex, chestAt, chestDelta, touched);
                 trackingFrame = Quaternion.Normalize(chestDelta * chestFull);
             }
@@ -1153,7 +1168,9 @@ public sealed partial class Plugin {
             myBodyScale = rootScale.Y;
             // (which way the body faces in the world - the character's turn and the animation's: the selfie camera turns with it)
             var facing = Vector3.Transform(Vector3.Transform(Vector3.UnitZ, yawHeading), rootTurn);
-            myBodyYaw = MathF.Atan2(facing.X, facing.Z);
+            // (carried, carrying: the sway of the steps isn't the camera's)
+            var yawNow = MathF.Atan2(facing.X, facing.Z);
+            myBodyYaw = inCarry && myBodyYawKnown ? WrapAngle(myBodyYaw + WrapAngle(yawNow - myBodyYaw) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 5))) : yawNow;
             myBodyYawKnown = true;
         }
         // (a selfie's phone: turned just as the camera is - the shot panned or aimed off your face, the phone's screen goes
@@ -1188,7 +1205,7 @@ public sealed partial class Plugin {
                     var reachWay = SafeNormal(toWrist, stickWay);
                     var far = Math.Clamp(toWrist.Length(), MathF.Abs(upperLong - foreLong) + 1e-3f, MathF.Max(.01f, upperLong + foreLong - 1e-3f));
                     var cos = Math.Clamp((upperLong * upperLong + far * far - foreLong * foreLong) / MathF.Max(1e-5f, 2 * upperLong * far), -1f, 1f);
-                    var bendWay = stickPole = StickElbow(reachWay, elbowSwing, outward);
+                    var bendWay = stickPole = tilted > 0 ? Body(StickElbow(Vector3.Transform(reachWay, Quaternion.Inverse(heading)), elbowSwing, outward)) : StickElbow(reachWay, elbowSwing, outward);
                     var elbowGoes = gripShoulder + reachWay * upperLong * cos + bendWay * upperLong * MathF.Sqrt(1 - cos * cos);
                     var foreWay = SafeNormal(gripShoulder + reachWay * far - elbowGoes, reachWay);
                     var fingersGo = foreWay - Vector3.UnitY * .08f;

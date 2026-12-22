@@ -1614,6 +1614,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 PoseClimaxShafts();
             }
             using(Time("finger follow")) { ApplyFingerFollow(); FollowStrokeGrips(); }
+            using(Time("leash: tied")) TieLeashes();   // (last: the hands and collars as they've ended up)
             HeadTrace("finger-follow");
             ExpressionCaptureNow();   // (dev: your face as posed, taken before ours goes on it)
             FaceCaptureFrame();       // (dev: /slappy face capture - the game's expressions, one after another, named)
