@@ -3770,7 +3770,7 @@ public sealed partial class Plugin {
             // (crouched before us: the game's pose under both - the crouch's record kept where we didn't change it)
             var under = crouchBases != null && crouchBases.TryGetValue(index, out var crouchBase) ? crouchBase : start;
             if(touched.Contains(index)) body.Last[index] = new Written { Valid = true, Base = under, Result = *bone };
-            else if(!afterKiss && crouchedNow?.Contains(index) != true) body.Last.Remove(index);
+            else if(!afterKiss && crouchedNow?.Contains(index) != true && !Lowered(actor, index)) body.Last.Remove(index);
         }
         // (what the hands posed this frame: the leash's bends and the phone, later in the frame, carry on from it - they
         // used to put the whole upper body back as the game had it first, wiping a grab with the other hand)
@@ -3787,7 +3787,7 @@ public sealed partial class Plugin {
     /// <summary>(Later in the frame than the hands) a bone's start: as the hands left it if they posed it this frame,
     /// else put back as the game had it.</summary>
     private hkQsTransformf StartAfterHands(Body body, nint actor, int index, hkQsTransformf current) =>
-        HandsPosed(actor, index) ? current : StartOf(body, index, current);
+        HandsPosed(actor, index) ? current : StartLowered(body, actor, index, current);
 
     /// <summary>(Later in the frame than the hands) what was written on top of what: a bone the hands posed keeps the
     /// game's pose under it as the hands had it.</summary>
@@ -3797,8 +3797,7 @@ public sealed partial class Plugin {
                 body.Last[index] = new Written { Valid = true, Base = handsHad.Base, Result = result };
             return;
         }
-        if(touched) body.Last[index] = new Written { Valid = true, Base = start, Result = result };
-        else body.Last.Remove(index);
+        RememberLowered(body, actor, index, start, result, touched);
     }
 
     /// <summary>Where an arm's posed from: the collarbone (it's turned toward a far reach), else the upper arm.</summary>

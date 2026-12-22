@@ -55,7 +55,7 @@ public sealed partial class Plugin {
         if(upper >= 0)
             foreach(var index in Subtree(body, pose, ArmTop(body, pose, other, upper))) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-                if(bone != null && starts.TryGetValue(index, out var start)) body.Last[index] = new Written { Valid = true, Base = start, Result = *bone };
+                if(bone != null && starts.TryGetValue(index, out var start)) body.Last[index] = new Written { Valid = true, Base = GameUnder(body, actor, index, start), Result = *bone };
             }
         ForgetSkinNow(actor);
         handsCheapNow = waiting.Cheap;

@@ -204,6 +204,7 @@ public sealed partial class Plugin {
         if(Client.IsGPosing)
             foreach(var (actor, level) in gposeCrouchLevels)
                 if(!crouchedEarly.Contains(actor) && ObjectAlive(actor) && gposeHands.TryGetValue(actor, out var held) && Stroking(held)) { NoteCrouchPosed(actor, CrouchOne(actor, level, now, true)); crouchedEarly.Add(actor); }
+        LowerPhoneHolders(LooseEarly);   // (a phone out: held from where the crouch has them - PhoneCrouch.cs)
     }
 
     // (each one put back as the game had them and crouched from there, before the hands this frame - the hands start from

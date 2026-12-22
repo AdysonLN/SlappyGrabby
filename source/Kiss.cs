@@ -525,6 +525,7 @@ public sealed partial class Plugin {
         HeadTrace("tits");
         using(Time("kiss: stances held")) { HandsBowsLeft(); KissStancesHold(); }
         HeadTrace("legs");
+        using(Time("kiss: phones after")) ApplyPhonesLate();
         using(Time("kiss: hands after")) { CarryHandsAfterKiss(kissDone); HandsAfterKiss(); }
         HeadTrace("hands-after");
         using(Time("kiss: record")) KissRecord();
@@ -1271,6 +1272,7 @@ public sealed partial class Plugin {
     private unsafe void KissDone(nint actor, Body body, hkaPose* pose, int count) {
         kissDone.Add(actor);
         BodyFor(actor).KissPosedFrame = renderFrame;
+        NoteLowered(actor, kissTouched);
         foreach(var index in kissTouched) {
             if(index < 0 || index >= count) continue;
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);

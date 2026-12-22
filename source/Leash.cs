@@ -538,7 +538,7 @@ public sealed partial class Plugin {
             starts[index] = start;
         }
         if(done || degrees <= 0.01f) {
-            foreach(var index in starts.Keys) if(!HandsPosed(actor, index)) body.Last.Remove(index);
+            foreach(var index in starts.Keys) if(!HandsPosed(actor, index) && !Lowered(actor, index)) body.Last.Remove(index);
             return;
         }
         if(!Read(pose, waist, out var waistAt, out _) || !Read(pose, neck, out var neckAt, out _)) return;
@@ -1722,13 +1722,13 @@ public sealed partial class Plugin {
             foreach(var index in Subtree(body, pose, uppers[side])) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;
-                var start = StartOf(body, index, *bone);
+                var start = StartLowered(body, actor, index, *bone);
                 *bone = start;
                 starts[index] = start;
             }
         }
         if(done) {
-            foreach(var index in starts.Keys) body.Last.Remove(index);
+            foreach(var index in starts.Keys) if(!Lowered(actor, index)) body.Last.Remove(index);
             return;
         }
         if(!Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _) || !Read(pose, BoneIndex(body, pose, "j_kubi"), out var neck, out _)) return;
@@ -1748,8 +1748,7 @@ public sealed partial class Plugin {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             if(weight < 0.999f && touched.Contains(index)) *bone = Blend(start, *bone, weight);
-            if(touched.Contains(index)) body.Last[index] = new Written { Valid = true, Base = start, Result = *bone };
-            else body.Last.Remove(index);
+            RememberLowered(body, actor, index, start, *bone, touched.Contains(index));
         }
     }
 
@@ -1920,13 +1919,13 @@ public sealed partial class Plugin {
             foreach(var index in Subtree(body, pose, uppers[side])) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;
-                var start = StartOf(body, index, *bone);
+                var start = StartLowered(body, actor, index, *bone);
                 *bone = start;
                 starts[index] = start;
             }
         }
         if(done) {
-            foreach(var index in starts.Keys) body.Last.Remove(index);
+            foreach(var index in starts.Keys) if(!Lowered(actor, index)) body.Last.Remove(index);
             return;
         }
         for(var k = 0; k < sides; k++) {
@@ -1970,8 +1969,7 @@ public sealed partial class Plugin {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             if(weight < 0.999f && touched.Contains(index)) *bone = Blend(start, *bone, weight);
-            if(touched.Contains(index)) body.Last[index] = new Written { Valid = true, Base = start, Result = *bone };
-            else body.Last.Remove(index);
+            RememberLowered(body, actor, index, start, *bone, touched.Contains(index));
         }
     }
 
@@ -2043,14 +2041,14 @@ public sealed partial class Plugin {
                 foreach(var index in Subtree(body, pose, upper)) {
                     var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                     if(bone == null) continue;
-                    var start = StartOf(body, index, *bone);
+                    var start = StartLowered(body, actor, index, *bone);
                     *bone = start;
                     starts[index] = start;
                 }
             }
         if(done) {
             // (back as animated: nothing of ours left on the arms)
-            foreach(var index in starts.Keys) body.Last.Remove(index);
+            foreach(var index in starts.Keys) if(!Lowered(actor, index)) body.Last.Remove(index);
             arms = false;
             forward = 0;
         }
@@ -2078,8 +2076,7 @@ public sealed partial class Plugin {
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            if(touched.Contains(index)) body.Last[index] = new Written { Valid = true, Base = start, Result = *bone };
-            else body.Last.Remove(index);
+            RememberLowered(body, actor, index, start, *bone, touched.Contains(index));
         }
     }
 
