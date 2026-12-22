@@ -307,6 +307,7 @@ public sealed partial class Plugin {
     /// <summary>Something in the pussy: a shaft, fingers, a toy, a mouth on it.</summary>
     private bool PussyBusy(nint me) {
         if(me == (SelfActor()?.Address ?? 0) && dpsPropOn && dpsPropShown == 0) return true;
+        foreach(var (on, spot) in ToyboxTaken()) if(on == me && spot == 0) return true;   // (a toy in it - the wand on it: it bursts out, no stream)
         foreach(var (from, on, which, _) in dpsNow) {
             if(on == me && which == 0) return true;
             if(from == me && DpsHand(which) && HandFingers(from, on, which) && !DpsAnal(from, on, which)) return true;

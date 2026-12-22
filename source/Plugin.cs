@@ -538,6 +538,8 @@ public sealed class Settings : IPluginConfiguration {
     public int ToysStopKey;                     // press: every toy stops, toys turned off. 0 = not set
     public bool ToysRemoteTaken = true;         // a pair's toy remote on your toys (RemoteToy.cs): your real toys buzz with it...
     public float ToysRemoteStrength = 1f;       // ...this strong (of the max)
+    public bool ToysWandTaken = true, ToysWandGiven;   // the wand (the Toys window): your real toys buzz with it - on you / yours on someone...
+    public float ToysWandStrength = 1f;         // ...this strong (of the max)
     // the toy remote (RemoteToy.cs): your toys a pair's remote buzzes - one per kind (vibrator, plug, penis ring, nipple clamps)
     public RemoteToyGear[] RemoteToys = Plugin.RemoteToyDefaults();
     public bool RemoteToyPhone = true;          // your remote: the phone in your hand while it's on
@@ -1418,6 +1420,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private void TurnOffEverything() {
         LetGoOfEverything("plugin turned off");
         try { StopToys(); } catch(Exception) { }
+        try { PutToysAway(); } catch(Exception) { }
         try { HugRelease(); } catch(Exception) { }
         try { RemoteStop(null); } catch(Exception) { }
         void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[off] {ex.Message}"); } }

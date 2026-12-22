@@ -165,6 +165,7 @@ public sealed partial class Plugin {
                     screen = Vector2.Clamp(screen, viewport.Pos + edge, viewport.Pos + viewport.Size - edge);
                 }
                 var mine = signGizmoDragOf == who && signGizmoDrag == (s, isElbow);
+                if(!mine && Vector2.Distance(io.MousePos, screen) > radius + 50 * scale) return false;   // (shown only while the mouse is near)
                 ImGui.SetNextWindowPos(screen - new Vector2(radius), ImGuiCond.Always);
                 ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
                 ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);

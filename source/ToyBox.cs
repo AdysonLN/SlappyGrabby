@@ -103,6 +103,7 @@ public sealed partial class Plugin {
         public int Spot = -1, End = 1;
         public bool Fixed;           // (...or a spot this screen can't name - an NPC's: where it is, as sent)
         public Vector3 FixedAt, FixedWay;
+        public nint[]? WandOn;       // (a pair's wand: who may feel it here - yours goes by the spots yours may go for)
     }
 
     /// <summary>(The bone update) one hand's toy as it goes.</summary>
@@ -212,6 +213,21 @@ public sealed partial class Plugin {
 
     internal void ToggleToyMotion() => toyMotionLatched = !toyMotionLatched;
 
+    /// <summary>(The plugin turned off) your toys put away: not back in your hands, or going, once it's on again.</summary>
+    private void PutToysAway() {
+        toyInHand[0] = toyInHand[1] = -1;
+        toyMotionLatched = false;
+        toyAsking = toyAskSent = string.Empty;
+        toyOnce.Clear();
+        toyboxNow = Array.Empty<(nint, bool, ToyHeld)>();
+        toyTargetsNow = Array.Empty<(nint, int)>();
+        toyTakenNow = Array.Empty<(nint, int)>();
+    }
+
+    /// <summary>A pair's toy going in you (as they say).</summary>
+    private static bool ToyInMe(RemotePlayer remote, string mine) =>
+        mine.Length > 0 && Array.Exists(remote.Toybox, t => t is { Motion: true } && t.TargetIdent == mine);
+
     /// <summary>A toy's look: its type, its second colour as the "skin" (t + hex - LeashSkins.cs), its colour as the handle's.</summary>
     internal static string ToyLook(int kind, Vector3 color, Vector3 accent, float clear) {
         int R(float v) => (int)MathF.Round(Math.Clamp(v, 0, 1) * 255);
@@ -268,6 +284,22 @@ public sealed partial class Plugin {
                 }));
             }
         }
+        // (the NPCs and actors about - near you: yours may go for them; near a pair: their wand's felt by them here too)
+        var npcs = new List<(nint Address, Vector3 At)>();
+        var anyToys = HoldingToys;
+        foreach(var remote in remotes.Values) if(remote.Toybox[0] != null || remote.Toybox[1] != null) anyToys = true;
+        if(config.Enabled && config.DpsOn && me != null && anyToys)
+            foreach(var obj in Objects) {
+                if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == me.Address || RemoteFor(obj.Address) != null) continue;
+                var local = LocalOne(obj.Address);
+                var kind = obj.ObjectKind;
+                // (other players: pairs only - but in GPose everyone there's a posed copy)
+                if(!local && !(kind is ObjectKind.EventNpc or ObjectKind.BattleNpc) && !(kind == ObjectKind.Pc && Client.IsGPosing)) continue;
+                if(Vector3.Distance(obj.Position, me.Position) > 8f || DrawnLalafell(obj.Address) || ToyStandInActor(obj.Address)) continue;
+                var character = (CharacterStruct*)obj.Address;
+                if(character->ModelContainer.ModelCharaId != 0 || character->GameObject.DrawObject == null) continue;   // (a drawn human)
+                npcs.Add((obj.Address, obj.Position));
+            }
         // (pairs': theirs as sent - the spot it's going into only if this screen lets it)
         if(config.Enabled)
             foreach(var remote in remotes.Values) {
@@ -282,6 +314,16 @@ public sealed partial class Plugin {
                     } else if(sent.Motion && sent.Fixed && sent.Spot is >= 0 and <= 2) {
                         toy.Fixed = true; toy.FixedAt = sent.FixedAt; toy.FixedWay = sent.FixedWay;
                     }
+                    // (a pair's wand: felt here by whoever it's allowed on - as on their screen: themselves, you if you've let
+                    // them, the pairs who've let them, the NPCs and actors near them)
+                    if(Toys[sent.Kind].Form == ToyForm.Wand && Root(remote.Owner, out var holderAt, out _, out _)) {
+                        var feelers = new List<nint> { remote.Owner };
+                        if(me != null && !SelfLalafell && ToyOkFrom(remote)) feelers.Add(me.Address);
+                        foreach(var other in remotes.Values)
+                            if(other != remote && other.Owner != 0 && ObjectAlive(other.Owner) && !DrawnLalafell(other.Owner) && ToyTargetAllowed(remote, other.Owner)) feelers.Add(other.Owner);
+                        foreach(var (npc, npcAt) in npcs) if(Vector3.Distance(npcAt, holderAt) <= 4f) feelers.Add(npc);
+                        toy.WandOn = feelers.ToArray();
+                    }
                     list.Add((remote.Owner, false, toy));
                 }
             }
@@ -295,17 +337,7 @@ public sealed partial class Plugin {
                 if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner)) continue;
                 if(remote.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || DpsBetween(me.Address, remote.Owner)) AddToyTargets(targets, remote.Owner);
             }
-            foreach(var obj in Objects) {
-                if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == me.Address || RemoteFor(obj.Address) != null) continue;
-                var local = LocalOne(obj.Address);
-                var kind = obj.ObjectKind;
-                // (other players: pairs only - but in GPose everyone there's a posed copy)
-                if(!local && !(kind is ObjectKind.EventNpc or ObjectKind.BattleNpc) && !(kind == ObjectKind.Pc && Client.IsGPosing)) continue;
-                if(Vector3.Distance(obj.Position, me.Position) > 4f || DrawnLalafell(obj.Address) || ToyStandInActor(obj.Address)) continue;
-                var character = (CharacterStruct*)obj.Address;
-                if(character->ModelContainer.ModelCharaId != 0 || character->GameObject.DrawObject == null) continue;   // (a drawn human)
-                AddToyTargets(targets, obj.Address);
-            }
+            foreach(var (npc, npcAt) in npcs) if(Vector3.Distance(npcAt, me.Position) <= 4f) AddToyTargets(targets, npc);
         }
         toyTargetsNow = targets.ToArray();
         ToyAsks(me, on);
@@ -317,7 +349,6 @@ public sealed partial class Plugin {
     private string toyAskSent = string.Empty;   // (yours: who you're asking - an ident)
     private string toyAsking = string.Empty;    // (who's asking you - a uid)
     private readonly HashSet<string> toyOnce = new();   // (said yes once: while they hold one)
-    private volatile nint[] toyOkOwners = Array.Empty<nint>();   // (the pairs who may put theirs on you - for the bone update)
 
     /// <summary>A pair who may use their toys on you: allowed DPS with you, or said yes to once.</summary>
     private bool ToyOkFrom(RemotePlayer remote) =>
@@ -341,16 +372,14 @@ public sealed partial class Plugin {
         // (theirs: asking you)
         if(toyOnce.Count > 0) toyOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || r.Owner == 0 || (r.Toybox[0] == null && r.Toybox[1] == null));
         var asking = string.Empty;
-        var okOwners = new List<nint>();
         if(config.Enabled && config.DpsOn && !SelfLalafell && me != null) {
             var mine = MyIdent();
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0) continue;
-                if(ToyOkFrom(remote)) { okOwners.Add(remote.Owner); continue; }
+                if(ToyOkFrom(remote)) continue;
                 if(asking.Length == 0 && remote.ToyAskTo == mine && !DrawnLalafell(remote.Owner) && !(dpsDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow)) asking = remote.Uid;
             }
         }
-        toyOkOwners = okOwners.ToArray();
         toyAsking = asking;
         if(asking.Length > 0 && handsAsking.Length == 0 && leashAsking.Length == 0 && undressAsking == null && fightAsking.Length == 0 && dpsAsking.Length == 0 && remoteToyAsking.Length == 0)
             DrawToyAskPrompt();
@@ -417,6 +446,7 @@ public sealed partial class Plugin {
         } else {
             var standIns = new List<nint>();
             var posed = new List<nint>();
+            toyPropHolders.Clear();
             var seen = new HashSet<(nint, int)>();
             try {
                 foreach(var (actor, mine, toy) in list) {
@@ -564,6 +594,7 @@ public sealed partial class Plugin {
         var slot = ToyHandSlots[side];
         WantLeashActor(actor, slot, ToyLook(toy.Kind, toy.Color, toy.Accent, toy.Clear));
         prop = LeashActorOf(actor, slot);
+        if(prop != 0) toyPropHolders[prop] = actor;   // (your real toys: what it does is its holder's - Toys.cs)
 
         // ---- into the spot: the leading end bent along its way in, as a body's shaft is
         Vector3 entry = default, wayIn = default, midAt = default, insideAt = default;
@@ -602,7 +633,7 @@ public sealed partial class Plugin {
             if(buzzOn) {
                 var at = Math.Clamp((int)(def.HeadAt / step), 0, count - 2);
                 var head = Vector3.Lerp(points[0][at], points[0][at + 1], Math.Clamp(def.HeadAt / step - at, 0f, 1f));
-                WandTouches(actor, mine, head, def.HeadRadius * widW, Math.Clamp(buzz, 0f, 2f));
+                WandTouches(actor, mine, head, def.HeadRadius * widW, Math.Clamp(buzz, 0f, 2f), toy.WandOn);
             }
         }
         // ---- the sleeve: each ring on the shaft, snug round it - past the tip, back to its own size
@@ -1137,8 +1168,13 @@ public sealed partial class Plugin {
     // closer it is and the harder it buzzes.
 
     private readonly Dictionary<nint, ToyRun> wandFelt = new();   // (this frame's, by who)
+    // (your real toys - Toys.cs: the wand on you, yours on someone - this frame's, and when; and each toy's stand-in's holder)
+    private volatile float wandToyTaken, wandToyGiven;
+    private float wandGivenNow;
+    private long wandToyTicks;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, nint> toyPropHolders = new();
     private readonly HashSet<nint> wandOn = new();                 // (who a wand was on last frame - their reactions' timers kept)
-    private const float WandPussyArea = 0.05f, WandShaftArea = 0.03f, WandBreastArea = 0.05f, WandBallArea = 0.035f;   // (metres past the head's edge, a body's size)
+    private const float WandPussyArea = 0.12f, WandShaftArea = 0.03f, WandBreastArea = 0.05f, WandBallArea = 0.035f;   // (metres past the head's edge, a body's size)
     private const float WandBall = 0.022f;   // (a ball's size round its bone)
 
     /// <summary>How far a point (world) is off a breast's surface, about: off the line from its bone out to its tip, less
@@ -1169,14 +1205,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update) a buzzing wand's head (world): who it's on, and how much.</summary>
-    private void WandTouches(nint holder, bool mine, Vector3 head, float headRadius, float buzz) {
+    private void WandTouches(nint holder, bool mine, Vector3 head, float headRadius, float buzz, nint[]? allowed) {
         var who = new List<nint>();
         if(mine) { foreach(var (actor, _) in toyTargetsNow) if(!who.Contains(actor)) who.Add(actor); }
-        else {
-            // (a pair's wand: on you if you've let them; on themselves)
-            if(SelfActor() is { } me && Array.IndexOf(toyOkOwners, holder) >= 0 && !SelfLalafell) who.Add(me.Address);
-            if(!DrawnLalafell(holder)) who.Add(holder);
-        }
+        else if(allowed != null) { foreach(var actor in allowed) if(!who.Contains(actor)) who.Add(actor); }
         foreach(var actor in who) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor) || !Root(actor, out _, out _, out var scale)) continue;
             var strength = buzz <= 0.01f ? 0f : Math.Clamp((0.3f + 0.45f * buzz) * ToyClimaxBoost(actor), 0f, 1f);
@@ -1219,6 +1251,7 @@ public sealed partial class Plugin {
             if(most <= 0.01f) continue;
             if(!wandFelt.TryGetValue(actor, out var felt)) wandFelt[actor] = felt = new ToyRun { Receiver = actor, Shake = ToyShakeOf(actor) };
             felt.Most = MathF.Max(felt.Most, SmoothStep(most) * strength);
+            if(mine && actor != holder) wandGivenNow = MathF.Max(wandGivenNow, SmoothStep(most) * strength);
         }
     }
 
@@ -1262,6 +1295,12 @@ public sealed partial class Plugin {
     private void WandReactions(double now) {
         wandOn.Clear();
         foreach(var felt in wandFelt.Values) if(ObjectAlive(felt.Receiver)) { ToyReact(felt, now); wandOn.Add(felt.Receiver); }
+        // (your real toys: the wand on you, yours on someone)
+        var self = config.ToysOn ? ToySelf()?.Address ?? 0 : 0;
+        wandToyTaken = self != 0 && wandFelt.TryGetValue(self, out var onMe) ? onMe.Most : 0f;
+        wandToyGiven = self != 0 ? wandGivenNow : 0f;
+        wandGivenNow = 0f;
+        System.Threading.Volatile.Write(ref wandToyTicks, clock.ElapsedTicks);
         wandFelt.Clear();
     }
 
@@ -1454,7 +1493,6 @@ public sealed partial class Plugin {
         for(var side = 0; side < 2; side++) {
             var kind = toyInHand[side];
             if(kind < 0 || !toyboxRuns.TryGetValue((me.Address, side), out var run) || renderFrame - run.GizmoFrame > 3 || run.GizmoLength < 0.001f) continue;
-            var nearOnly = run.Weight > 0.01f;   // (in motion: only while the mouse is near them)
             var frame = Quaternion.Normalize(rootTurn * run.GizmoHeading);
             var edit = MyToyEdit(kind, side);
             var handAt = rootAt + Vector3.Transform(run.GizmoAt * rootScale, rootTurn);
@@ -1466,7 +1504,7 @@ public sealed partial class Plugin {
                 if(!GameGui.WorldToScreen(world, out var screen)) return false;
                 var id = s * 2 + (isElbow ? 1 : 0);
                 var mine = toyGizmoDrag == id;
-                if(nearOnly && !mine && Vector2.Distance(io.MousePos, screen) > radius + 50 * scale) return false;
+                if(!mine && Vector2.Distance(io.MousePos, screen) > radius + 50 * scale) return false;   // (shown only while the mouse is near)
                 ImGui.SetNextWindowPos(screen - new Vector2(radius), ImGuiCond.Always);
                 ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
                 ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);

@@ -479,8 +479,9 @@ public sealed partial class Plugin {
                 first = false;
             }
             text.Append(']');
-            text.Append(",\"rts\":").Append(F(config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) : 0f));
         }
+        // (how hard your body trembles with a toy - sent always: the wand's and a pair's toys shake you on their screens as on yours)
+        text.Append(",\"rts\":").Append(F(config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) : 0f));
         // (your remote: on whose - yours on yourself too, so pairs see your toys buzz)
         if(remoteSession is { } s) {
             var to = s.To.Length > 0 ? s.To : s.Target == (Objects.LocalPlayer?.Address ?? 0) ? MyIdent() : string.Empty;

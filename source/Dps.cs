@@ -462,13 +462,17 @@ public sealed partial class Plugin {
     /// <summary>All of it over (/slappy stop, let go of all): yours - and whoever has theirs going with you is told no
     /// for a while (their game ends it).</summary>
     internal void DpsStopAll() {
-        var any = myDps.Count > 0 || lineUp != null;
+        var any = myDps.Count > 0 || lineUp != null || ToyMotionOn;
+        toyMotionLatched = false;   // (the Toybox: yours stops going - it stays in your hand)
         CancelLineUp(false);   // (being lined up for one: it doesn't start after all)
         if(grabTitsOf != 0) StopGrabTits("stopped.");   // (Grab Tits too)
         DpsStop(string.Empty);
         var mine = MyIdent();
         foreach(var remote in remotes.Values) {
-            if(!remote.Dps.Links.Any(l => l.To == mine)) continue;
+            // (their DPS with you - or their toy in you)
+            var toy = ToyInMe(remote, mine);
+            if(!toy && !remote.Dps.Links.Any(l => l.To == mine)) continue;
+            if(toy) toyOnce.Remove(remote.Uid);
             dpsDenied[remote.Uid] = DateTime.UtcNow.AddSeconds(DpsEndHoldSeconds);
             dpsEndedSoft.Add(remote.Uid);
             dpsOnce.Remove(remote.Uid);

@@ -295,7 +295,8 @@ public sealed partial class Plugin {
         private static readonly string[] ToyFields = {
             "ToysOn","ToysMax","ToysPlapsTaken","ToysPlapsGiven","ToysPlapsStrength","ToysDepthTaken","ToysDepthGiven","ToysDepthStrength",
             "ToysDepthMouth","ToysDepthTits","ToysDepthHands",
-            "ToysSlapsTaken","ToysSlapsGiven","ToysSlapsStrength","ToysRemoteTaken","ToysRemoteStrength"
+            "ToysSlapsTaken","ToysSlapsGiven","ToysSlapsStrength","ToysRemoteTaken","ToysRemoteStrength",
+            "ToysWandTaken","ToysWandGiven","ToysWandStrength"
         };
 
         private bool IsModified(Option o, Settings c) {

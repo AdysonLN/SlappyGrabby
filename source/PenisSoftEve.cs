@@ -22,6 +22,11 @@ public sealed partial class Plugin {
     // (Eve's, read with the skin: the parts under her shaft, and the shaft round each joint - its bones run along its underside, not its middle)
     private sealed class ShaftFit {
         public int[] Points = Array.Empty<int>();                    // (their skin points: into SkinCloud.Vertices)
+        // (worked out once, as the skin's read: every frame needs only where the few bones they hang off are now)
+        public (string Name, int Ball)[] Bones = Array.Empty<(string, int)>();      // (Ball: which of the ball bones - side * 2 + which; -1: none)
+        public (int From, int To)[] PointHangs = Array.Empty<(int, int)>();         // (each point's stretch of Hangs)
+        public (int Bone, Vector3 Local, float Weight)[] Hangs = Array.Empty<(int, Vector3, float)>();   // (the point in that bone's own space, at rest)
+        public (Vector3 At, Quaternion Turn, Vector3 Scale)[] Now = Array.Empty<(Vector3, Quaternion, Vector3)>();   // (this frame's, by Bones)
         public readonly float[] Radius = new float[ErectBones.Length];   // (m, model, hard: how thick about its own middle)
         public readonly float[] Up = new float[ErectBones.Length];       // (m, model, hard: how far its middle sits off the bones, toward its top side)
     }
@@ -83,13 +88,39 @@ public sealed partial class Plugin {
         }
         if(!found) return null;
         fit.Points = points.ToArray();
+        HangPoints(cloud, fit);
         return fit;
+    }
+
+    /// <summary>Which bones the parts under the shaft hang off, and each of their points in those bones' own space.</summary>
+    private static void HangPoints(SkinCloud cloud, ShaftFit fit) {
+        var bones = new List<(string, int)>();
+        var known = new Dictionary<int, int>();
+        var hangs = new List<(int, Vector3, float)>();
+        fit.PointHangs = new (int, int)[fit.Points.Length];
+        for(var i = 0; i < fit.Points.Length; i++) {
+            var v = cloud.Vertices[fit.Points[i]];
+            var from = hangs.Count;
+            for(var k = 0; k < v.Bones.Length; k++) {
+                var name = cloud.BoneNames[v.Bones[k]];
+                if(!known.TryGetValue(v.Bones[k], out var slot)) {
+                    known[v.Bones[k]] = slot = bones.Count;
+                    var ball = -1;
+                    for(var side = 0; side < 2; side++) if(Array.IndexOf(BallBoneNames[side], name) is >= 0 and var j) ball = side * 2 + j;
+                    bones.Add((name, ball));
+                }
+                if(cloud.Rest.TryGetValue(name, out var rest)) hangs.Add((slot, Vector3.Transform(v.Rest - rest.At, Quaternion.Inverse(rest.Turn)) / rest.Scale, v.Weights[k]));
+            }
+            fit.PointHangs[i] = (from, hangs.Count);
+        }
+        fit.Bones = bones.ToArray();
+        fit.Hangs = hangs.ToArray();
+        fit.Now = new (Vector3, Quaternion, Vector3)[bones.Count];
     }
 
     private readonly List<Vector3> shaftUnder = new();              // (this frame's: those parts where they'll be drawn - in the shaft's own space)
     private readonly float[] shaftUnderNeed = new float[ErectBones.Length];   // (...how far each joint's middle is kept off them, the same space)
     private readonly float[] shaftUnderUp = new float[ErectBones.Length];     // (...and how far that middle is off the bones, toward its top side)
-    private readonly Dictionary<int, (Vector3 At, Quaternion Turn, Vector3 Scale)> shaftUnderBones = new();
 
     /// <summary>Eve's soft shaft: the parts under it, from her model - where they'll be drawn this frame (the balls' own
     /// swing as last frame, as big as Customize+ makes them), put in the shaft's own space (Customize+ makes it longer
@@ -106,35 +137,28 @@ public sealed partial class Plugin {
             shaftUnderNeed[k] = fit.Radius[k] * thick * SoftRoundFits / longer;
             shaftUnderUp[k] = fit.Up[k] * thick / longer;
         }
-        shaftUnderBones.Clear();
-        foreach(var i in fit.Points) {
-            var v = cloud.Vertices[i];
+        for(var b = 0; b < fit.Bones.Length; b++) {
+            var (name, slot) = fit.Bones[b];
+            var index = BoneIndex(body, pose, name);
+            if(index < 0 || index >= pose->ModelPose.Length || !Read(pose, index, out var boneAt, out var boneTurn)) { fit.Now[b] = (Vector3.Zero, Quaternion.Identity, Vector3.Zero); continue; }
+            var scale = ToVector(pose->ModelPose[index].Scale);
+            if(slot >= 0) {
+                s.BallIndex[slot] = index;
+                s.BallLeft[slot] = (MathF.Abs(scale.X) + MathF.Abs(scale.Y) + MathF.Abs(scale.Z)) / 3f;
+                if(s.BallOn) { boneTurn = Quaternion.Normalize(s.BallTurn[slot / 2] * boneTurn); boneAt += s.BallMove[slot / 2]; }
+                if(s.BallAfter[slot] > 0.05f) scale *= s.BallAfter[slot];
+            }
+            fit.Now[b] = (boneAt, boneTurn, scale);
+        }
+        foreach(var (from, to) in fit.PointHangs) {
             var at = Vector3.Zero;
             var total = 0f;
-            for(var k = 0; k < v.Bones.Length; k++) {
-                if(!shaftUnderBones.TryGetValue(v.Bones[k], out var now)) {
-                    var name = cloud.BoneNames[v.Bones[k]];
-                    var index = BoneIndex(body, pose, name);
-                    if(index < 0 || index >= pose->ModelPose.Length || !Read(pose, index, out var boneAt, out var boneTurn)) now = (Vector3.Zero, Quaternion.Identity, Vector3.Zero);
-                    else {
-                        var scale = ToVector(pose->ModelPose[index].Scale);
-                        for(var side = 0; side < 2; side++) {
-                            var j = Array.IndexOf(BallBoneNames[side], name);
-                            if(j < 0) continue;
-                            var slot = side * 2 + j;
-                            s.BallIndex[slot] = index;
-                            s.BallLeft[slot] = (MathF.Abs(scale.X) + MathF.Abs(scale.Y) + MathF.Abs(scale.Z)) / 3f;
-                            if(s.BallOn) { boneTurn = Quaternion.Normalize(s.BallTurn[side] * boneTurn); boneAt += s.BallMove[side]; }
-                            if(s.BallAfter[slot] > 0.05f) scale *= s.BallAfter[slot];
-                        }
-                        now = (boneAt, boneTurn, scale);
-                    }
-                    shaftUnderBones[v.Bones[k]] = now;
-                }
-                if(now.Scale == Vector3.Zero || !cloud.Rest.TryGetValue(cloud.BoneNames[v.Bones[k]], out var rest)) continue;
-                var local = Vector3.Transform(v.Rest - rest.At, Quaternion.Inverse(rest.Turn)) / rest.Scale;
-                at += (now.At + Vector3.Transform(local * now.Scale, now.Turn)) * v.Weights[k];
-                total += v.Weights[k];
+            for(var h = from; h < to; h++) {
+                ref readonly var hang = ref fit.Hangs[h];
+                ref readonly var now = ref fit.Now[hang.Bone];
+                if(now.Scale == Vector3.Zero) continue;
+                at += (now.At + Vector3.Transform(hang.Local * now.Scale, now.Turn)) * hang.Weight;
+                total += hang.Weight;
             }
             if(total < 0.5f) continue;
             at /= total;
