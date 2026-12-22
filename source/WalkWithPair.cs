@@ -1118,6 +1118,7 @@ public sealed partial class Plugin {
                 Turning = Int(e, "t", 0) == 1, Moving = Int(e, "mv", 1) == 1, Led = Int(e, "ld", 1) == 1, Anim = (ushort)Math.Clamp(Int(e, "a", 0), 0, ushort.MaxValue), At = DateTime.UtcNow,
                 Calling = Int(e, "c", 0) == 1, To = to };
             if(!float.IsFinite(lead.Facing) || MathF.Abs(lead.Facing) > 7f) lead.Facing = float.NaN;   // (a facing: within a turn - or not taken)
+            if(!MovementTimeline(lead.Anim)) lead.Anim = 0;   // (how they walk - nothing else played on whoever's led)
             lead.DrawnFacing = Num(e, "dr", float.NaN);
             if(!float.IsFinite(lead.DrawnFacing) || MathF.Abs(lead.DrawnFacing) > 7f) lead.DrawnFacing = float.NaN;
             if(e.TryGetProperty("m", out var m) && m.ValueKind == System.Text.Json.JsonValueKind.Array && m.GetArrayLength() == 3) {

@@ -77,6 +77,8 @@ public sealed partial class Plugin {
         return text.ToString();
     }
 
+    private readonly HashSet<string> handsUntickTaken = new();   // (whose unticking of you was taken already - each of your characters by itself)
+
     private void ReceiveHandConsent(RemotePlayer remote, JsonElement d) {
         static bool Lists(JsonElement d, string name, string uid) {
             if(uid.Length == 0 || !d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return false;
@@ -90,7 +92,10 @@ public sealed partial class Plugin {
         // unticked on yours too
         var always = Lists(d, "ha", syncUid);
         var pair = config.SyncPairs.FirstOrDefault(p => p.Uid == remote.Uid);
-        if(pair != null && syncUid.Length > 0 && Lists(d, "hx", syncUid) && pair.HandsOk) {
+        // (once for each unticking: they go on saying it for a while - a tick you've put back since stays)
+        var unticked = Lists(d, "hx", syncUid);
+        if(!unticked) handsUntickTaken.Remove(syncUid + remote.Uid);
+        else if(handsUntickTaken.Add(syncUid + remote.Uid) && pair is { HandsOk: true }) {
             pair.HandsOk = false; Save(); Log.Warning($"[hands] pair {remote.Uid} took you off their whitelist - off yours too");
         }
         remote.AlwaysMe = always;

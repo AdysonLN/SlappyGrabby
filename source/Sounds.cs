@@ -336,6 +336,8 @@ public sealed partial class Plugin {
 
     private float[]? SoundClip(string name) {
         if(soundClips.TryGetValue(name, out var known)) return known;
+        // (a take out of a voice's file: that's read in the background first - till then there's nothing to play)
+        if(name.LastIndexOf('_') is > 0 and var cut && MoanCues.ContainsKey(name[..cut]) && !MoanReady(name[..cut])) return null;
         float[]? samples = null;
         using(var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.wav")) {
             if(stream != null) {

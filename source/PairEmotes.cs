@@ -150,16 +150,21 @@ public sealed partial class Plugin
     private void ReplyDuo(RemotePlayer r, DuoState invite, bool join)
     {
         r.AnsweredDuoToken = invite.Token;
+        if (!join) duoRefused[r.Uid] = Environment.TickCount64 + DuoRefusedFor;
         duoState = new(r.Uid, invite.Token, invite.Kind, join ? DuoStage.Joined : DuoStage.Declined,
             DuoNow, PickPlay(), characterSign.Face) { JoinedTick = Environment.TickCount64 };
         duoNote = "";
     }
+    // (said no to: not asked again by them for a while - a new invitation each time would bring the prompt straight back)
+    private readonly Dictionary<string, long> duoRefused = new();
+    private const int DuoRefusedFor = 20000;
     private RemotePlayer? DuoOffer()
     {
         if (duoState != null || syncUid.Length == 0 || !config.Enabled || phoneUp || FightActive) return null;
         foreach (var r in remotes.Values)
             if (r.Duo is { Stage: DuoStage.Invite } invite && invite.Peer == syncUid &&
                 invite.Token != r.AnsweredDuoToken && DuoNow - invite.At < 15000 &&
+                !(duoRefused.TryGetValue(r.Uid, out var until) && Environment.TickCount64 < until) &&
                 TryGetAuthorizedOwner(r.Uid, out var owner) && owner == r.BoundActor && NearDuo(r)) return r;
         return null;
     }
@@ -361,7 +366,10 @@ public sealed partial class Plugin
                 duoNote = "";
                 if (actor != null) StartPreview(actor, (DuoKind)i);
                 else if (partner != null)
+                {
+                    duoRefused.Remove(partner.Uid);   // (you're asking them now: theirs, sent at the same moment, may come through)
                     duoState = new(partner.Uid, Random.Shared.Next(1, int.MaxValue), (DuoKind)i, DuoStage.Invite, DuoNow, PickPlay(), characterSign.Face);
+                }
             }
         }
         ImGui.EndDisabled();

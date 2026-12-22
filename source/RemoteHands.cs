@@ -112,9 +112,21 @@ public sealed partial class Plugin {
         public string Follows = string.Empty;                // whom they walk after now (their ident) - a chain: LeadSwap.cs
         public DateTime JoinedAt;                            // hands last joined with theirs (WalkWithPair.cs)
         public bool LeashOut;                                // a free leash carried in their hands (Leash.cs)
+        // (when they picked how you two hold hands, by what it's about: as they said, and as it's taken here)
+        public readonly Dictionary<string, (double Said, double At)> PickTimes = new();
+        /// <summary>When they picked, against your own picks: as they say - never later than when it came (a clock running
+        /// ahead, or a time made up, would win over yours for good).</summary>
+        public double PickedAt(string what, double said) {
+            if(PickTimes.TryGetValue(what, out var known) && known.Said == said) return known.At;
+            if(PickTimes.Count > 32) PickTimes.Clear();
+            var at = Math.Min(said, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
+            PickTimes[what] = (said, at);
+            return at;
+        }
         public List<WantedLeash> WantedLeashes = new();      // their leashes on people, as they said
         public LeashTune? Tune;                              // (how their leashes sit - their tuning; null: not said - the defaults)
         public bool LeashAcceptsMe, LeashDeniesMe;           // your leash on them: they accepted it / just denied it (LeashConsent.cs)
+        public readonly HashSet<string> LeashAccepts = new();   // (everyone whose leash they accept, by code)
         public string CarrySkin = LeashSkinClassic;          // (the free one they carry: its look)
         public List<LeashLine> LeashLines = new();
         public bool LeashFrontMode;
@@ -204,6 +216,7 @@ public sealed partial class Plugin {
         public int UndressCount = -1, UndressWanted;         // (their asks to undress you: a new one - and the piece asked for, waiting for your answer)
         public DateTime UndressAskedAt;
         public bool HuggingMe;                             // (their hug on you: counted once, when it starts)
+        public DateTime HugCountedAt;
         public int YankCount = -1;                           // (their yanks: a new one - played here too)                          // (walking them in front of them: their arms forward)          // ...found here (replaced whole: read by the bone update)
     }
 
@@ -518,7 +531,7 @@ public sealed partial class Plugin {
         remote.LeashMode = Int(d, "lm", 0);
         remote.HoldPoseStep = Math.Clamp(Int(d, "hps", 0), 0, 1000);
         try { ReceiveHoldPoses(remote, d); } catch(Exception) { remote.HoldPoses = null; }
-        remote.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? hpaAt : 0;
+        remote.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? remote.PickedAt("hpa", hpaAt) : 0;
         remote.LeashClearance = d.TryGetProperty("lkb", out var lkb) && lkb.NumSingle(out var lkbValue) && float.IsFinite(lkbValue) ? Math.Clamp(lkbValue, 0f, 0.5f) : float.NaN;
         remote.LeashChainScale = d.TryGetProperty("lsc", out var lsc) && lsc.NumSingle(out var lscValue) && float.IsFinite(lscValue) ? Math.Clamp(lscValue, 0.5f, 2f) : 1f;
         remote.LeashFrontMode = remote.LeashMode == 1;
@@ -562,8 +575,8 @@ public sealed partial class Plugin {
         var theirYanks = Int(d, "yk", 0);
         var yankTo = Str(d, "ykt");
         var yankMine = Objects.LocalPlayer is { } yankSelf ? IdentOf(yankSelf.Address) : string.Empty;
-        var yankOk = leashes.Any(w => w.To == yankTo && (yankTo == yankMine ? IAcceptLeash(remote.Uid, w.Balloon) : w.Ok));
-        if(remote.YankCount >= 0 && theirYanks > remote.YankCount && remote.Owner != 0 && yankOk && byIdent.TryGetValue(yankTo, out var yankedHere) &&
+        if(remote.YankCount >= 0 && theirYanks > remote.YankCount && remote.Owner != 0 && byIdent.TryGetValue(yankTo, out var yankedHere) &&
+           leashes.Any(w => w.To == yankTo && (yankTo == yankMine ? IAcceptLeash(remote.Uid, w.Balloon) : LeashTakenBy(yankedHere, w, remote.Uid))) &&
            (DateTime.UtcNow - remote.YankedAt).TotalSeconds >= 0.35) {   // (as often as your own clicks can - not a stream of them)
             remote.YankedAt = DateTime.UtcNow;
             TriggerYank(remote.Owner, yankedHere);
@@ -698,7 +711,7 @@ public sealed partial class Plugin {
                     else on = byIdent.TryGetValue(w.To, out var found) ? found : 0;
                     if(on == 0 || on == remote.Owner) continue;
                     if(w.To != "mself" && !w.Balloon && (DrawnLalafell(on) || (owner != 0 && DrawnLalafell(owner)))) continue;   // (left out - whatever their side sends; a balloon: Lalafell too)
-                    if(w.To != "mself" && (on == self ? !IAcceptLeash(remote.Uid, w.Balloon) : !w.Ok)) continue;
+                    if(w.To != "mself" && (on == self ? !IAcceptLeash(remote.Uid, w.Balloon) : !LeashTakenBy(on, w, remote.Uid))) continue;
                     lines.Add(new LeashLine { Actor = on, Side = w.Side, Slot = w.Slot, Skin = w.Skin, CuffFront = w.CuffFront, Balloon = w.Balloon, NippleRest = w.Nipple, NippleOut = w.NippleOut, Length = w.Length, SpotRest = w.To == "mself" ? null : w.Spot, SpotOut = w.SpotOut,
                         Crotch = w.Crotch, MinionRest = w.To == "mself" ? w.Minion : null });
                 }

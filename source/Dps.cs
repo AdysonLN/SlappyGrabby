@@ -419,11 +419,14 @@ public sealed partial class Plugin {
     /// animations not started over, the SimpleHeels offset left as it is.</summary>
     internal void SwitchDps(nint from, nint on, int which, int hole) {
         if(hole is < 0 or > 5 || hole == which || MyDpsOf(from, on, which) is not { } m) return;
-        if(!m.Bottom && !LocalOrPet(m.Target) && (RemoteFor(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
+        var me = Objects.LocalPlayer?.Address ?? 0;
+        // (your hand on yourself: into your other hand - nothing else of yours reaches)
+        var own = m.Target == me;
+        if(own && !DpsHand(hole)) { Say("[Slappy & Grabby] on yourself: only your hands."); return; }
+        if(!own && !m.Bottom && !LocalOrPet(m.Target) && (RemoteFor(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
             Say($"[Slappy & Grabby] {NameOf(m.Target)} has no {DpsNames[hole]} set up for DPS.");
             return;
         }
-        var me = Objects.LocalPlayer?.Address ?? 0;
         // (from a hand on a pussy to a spot a shaft goes into: none to go in - the mouth licks one, Oral.cs)
         var giver = m.Bottom ? m.Target : me;
         if(!DpsHand(hole) && hole != 2 && (!DpsChain(giver, out _) || PenisModeOf(giver) == PenisNone)) {
@@ -432,12 +435,13 @@ public sealed partial class Plugin {
         }
         // (someone else's in that one - not one of your own bottoms: left where it is)
         if(DpsSpotTaken(m.Bottom ? me : m.Target, hole, m.Bottom ? m.Target : me, m.Bottom, out var inThere)) {
-            Say(m.Bottom ? $"[Slappy & Grabby] your {DpsNames[hole]} is already occupied by {Occupant(inThere)}." : $"[Slappy & Grabby] {NameOf(m.Target)}'s {DpsNames[hole]} is already occupied.");
+            Say(m.Bottom || own ? $"[Slappy & Grabby] your {DpsNames[hole]} is already occupied by {Occupant(inThere)}." : $"[Slappy & Grabby] {NameOf(m.Target)}'s {DpsNames[hole]} is already occupied.");
             return;
         }
         if(!m.Bottom && DpsShaftTaken(m.Target, hole, out var shaftThere)) { Say($"[Slappy & Grabby] yours is already taken by {Occupant(shaftThere, true)}."); return; }
         // (one of yours taken by one at a time: whoever was in that one already - out)
         if(m.Bottom) foreach(var old in myDps.ToArray()) if(old != m && old.Bottom && old.Hole == hole) DpsStop(old, string.Empty);
+        if(own) foreach(var old in myDps.ToArray()) if(old != m && old.Target == me && old.Hole == hole) DpsStop(old, string.Empty);   // (both your hands: that one's this one now)
         // (your shaft: one place - from both their hands on it to somewhere else, the other hand lets go)
         if(!m.Bottom && !DpsHand(hole)) foreach(var old in myDps.ToArray()) if(old != m && !old.Bottom) DpsStop(old, string.Empty);
         if(hole == 2 && m.Bottom) Targets.Target = null;   // (in your mouth: no target turning your head)
@@ -565,7 +569,8 @@ public sealed partial class Plugin {
     /// <summary>All of it over (/slappy stop, let go of all): yours - and whoever has theirs going with you is told no
     /// for a while (their game ends it).</summary>
     internal void DpsStopAll() {
-        var any = myDps.Count > 0;
+        var any = myDps.Count > 0 || lineUp != null;
+        CancelLineUp(false);   // (being lined up for one: it doesn't start after all)
         if(grabTitsOf != 0) StopGrabTits("stopped.");   // (Grab Tits too)
         DpsStop(string.Empty);
         var mine = MyIdent();
@@ -1146,7 +1151,7 @@ public sealed partial class Plugin {
         for(var i = 1; i < count; i++) along[i] = along[i - 1] + Vector3.Distance(places[i], places[i - 1]);
         var tip = count > 1 ? along[count - 1] - along[count - 2] : 0.03f;
         // (the skin goes on past the last joint - the glans: as far as this body's own model does, where that's known)
-        if(dpsTips.TryGetValue(from, out var past) && whichChain < past.Length && past[whichChain] > 0) tip = MathF.Max(tip, past[whichChain] * along[count - 1]);
+        if(dpsTips.TryGetValue(from, out var tips) && whichChain < tips.Past.Length && tips.Past[whichChain] > 0) tip = MathF.Max(tip, tips.Past[whichChain] * along[count - 1]);
         var length = along[count - 1] + tip;
         if(length < 0.01f || !float.IsFinite(length)) return;
         // (how long it is, m - for the head bobbing on it: Oral.cs)
@@ -1571,18 +1576,21 @@ public sealed partial class Plugin {
     }
 
     // by character: how far its shaft's skin goes on past the last joint, as a share of the shaft's length - per chain
-    private readonly Dictionary<nint, float[]> dpsTips = new();
+    // (and which reading of its skin that's from)
+    private readonly Dictionary<nint, (SkinCloud Cloud, float[] Past)> dpsTips = new();
 
-    /// <summary>(UI) A character's shaft measured once: where its skin ends past the last joint (from its own model).</summary>
+    /// <summary>(UI) A character's shaft measured, once for each time its skin's read (another outfit or body: again):
+    /// where its skin ends past the last joint (from its own model). While it's being read: as it was.</summary>
     private void DpsLearnTip(nint actor) {
-        if(actor == 0 || dpsTips.ContainsKey(actor)) return;
+        if(actor == 0) return;
         RequestSkin(actor);
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return;
+        // (nothing read at all: caught in the middle of being redrawn - not a body without one)
+        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || cloud.Vertices.Count == 0 || (dpsTips.TryGetValue(actor, out var known) && known.Cloud == cloud)) return;
         var past = new float[2];
         foreach(var v in cloud.Vertices)
             if(v.Kind == ZoneKind.Penis && v.Chain is >= 0 and < 2 && float.IsFinite(v.T) && v.T - 1 > past[v.Chain]) past[v.Chain] = MathF.Min(v.T - 1, 0.6f);
         if(dpsTips.Count > 64) dpsTips.Clear();
-        dpsTips[actor] = past;
+        dpsTips[actor] = (cloud, past);
     }
 
     private const float DpsPastStop = 0.08f;   // (what's past the point keeps this much of its length: bunched up just behind it)

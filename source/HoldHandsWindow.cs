@@ -143,7 +143,7 @@ public sealed partial class Plugin {
         var v = new float[6];
         for(var i = 0; i < 6; i++) v[i] = list[i].ValueKind == System.Text.Json.JsonValueKind.Number && list[i].TryGetSingle(out var f) && float.IsFinite(f) ? Math.Clamp(f, -2f, 2f) : 0f;
         remote.HoldNudges = v;
-        remote.HoldNudgeAt = list[6].ValueKind == System.Text.Json.JsonValueKind.Number && list[6].TryGetDouble(out var t) && double.IsFinite(t) ? t : 0;
+        remote.HoldNudgeAt = list[6].ValueKind == System.Text.Json.JsonValueKind.Number && list[6].TryGetDouble(out var t) && double.IsFinite(t) ? remote.PickedAt("hnd", t) : 0;
     }
 
     // ---- the two hands: who each holds (yours on theirs, or theirs on yours)

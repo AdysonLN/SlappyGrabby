@@ -155,8 +155,9 @@ public sealed partial class Plugin {
             var sideWide = MathF.Max(togetherWide + BlockGap + funWide, least);
             var layout = Math.Clamp(size.X - padding.X * 2, least, sideWide);
             plugin.layoutLeft = left;
-            // (a key being set from a button's right-click: caught here, the keybinds tab not open)
-            if(plugin.CapturingKey != 0) UpdateKeyCapture(config);
+            // (a key being set from a button's right-click: caught here, the keybinds tab not open - and a mouse button just
+            // set let go of: till then no key's button takes a click)
+            if(plugin.CapturingKey != 0 || plugin.CaptureMouseGuard > 0) UpdateKeyCapture(config);
 
             if(!MainLayout.Valid(config.SectionOrder)) config.SectionOrder = MainLayout.Default();
             if(draftOrder != null) changed |= EditBar(layout);
@@ -871,7 +872,7 @@ public sealed partial class Plugin {
             var (name, command) = which switch { 20 => ("Cum", "/slappy cum"), 21 => ("Aimed cum", "/slappy cum aim"), _ => ("Climax", "/slappy dps climax") };
             ImGui.TextColored(Soft, name);
             ImGui.Separator();
-            if(plugin.CapturingKey != 0) UpdateKeyCapture(config);
+            if(plugin.CapturingKey != 0 || plugin.CaptureMouseGuard > 0) UpdateKeyCapture(config);
             if(ImGui.BeginTable("##heartbindtable", 4, ImGuiTableFlags.SizingFixedFit)) {
                 ImGui.TableSetupColumn("what", ImGuiTableColumnFlags.WidthFixed, 70 * Scale);
                 ImGui.TableSetupColumn("key", ImGuiTableColumnFlags.WidthFixed, 170 * Scale);

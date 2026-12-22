@@ -424,7 +424,7 @@ public sealed partial class Plugin {
             var gone = (now - a.WantedAt).TotalSeconds > 0.3 || a.Territory != territory || !ObjectAlive(holder) ||
                 (key.Leashed != 0 && !PropStandInSlot(key.Leashed) && !ObjectAlive(key.Leashed));
             var now2 = (nint)com->GetObjectByIndex(a.Index);
-            if(now2 == 0) { lock(leashActorsLock) leashActors.Remove(key); continue; }
+            if(now2 == 0) { lock(leashActorsLock) leashActors.Remove(key); ForgetCloneIndex(a.Index); continue; }
             a.Address = now2;
             if(gone) { RemoveLeashActor(key, a); continue; }
             var obj = (GameObjectStruct*)a.Address;

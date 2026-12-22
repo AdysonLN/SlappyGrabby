@@ -68,8 +68,8 @@ public sealed partial class Plugin {
         var got = new Dictionary<string, (int, double)>();
         foreach(var one in all.EnumerateObject()) {
             if(got.Count >= 8 || one.Name.Length is 0 or > 96 || one.Value.ValueKind != System.Text.Json.JsonValueKind.Array || one.Value.GetArrayLength() != 2) continue;
-            if(!one.Value[0].TryGetInt32(out var step) || !one.Value[1].TryGetDouble(out var at) || !double.IsFinite(at)) continue;
-            got[one.Name] = (Math.Clamp(step, 0, 1000), at);
+            if(!one.Value[0].NumInt32(out var step) || !one.Value[1].NumDouble(out var at) || !double.IsFinite(at)) continue;
+            got[one.Name] = (Math.Clamp(step, 0, 1000), remote.PickedAt(one.Name, at));
         }
         remote.HoldPoses = got;
     }

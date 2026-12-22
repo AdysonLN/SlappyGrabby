@@ -296,7 +296,7 @@ public sealed partial class Plugin {
                 if(setUp != null && ClickedTipWorld(actor, setUp, out at)) return true;
                 // (the very end of its skin: as far past the last joint as its model goes - against the shaft as it rests,
                 // so a soft, shorter one's tip is still where its skin ends)
-                var past = dpsTips.TryGetValue(actor, out var tips) ? tips[chain == chains[0] ? 0 : 1] : 0f;
+                var past = dpsTips.TryGetValue(actor, out var tips) ? tips.Past[chain == chains[0] ? 0 : 1] : 0f;
                 if(past <= 0f) past = 0.12f;
                 // (its length hard - as drawn, Customize+ and all: a soft one's shortened, so taken back out of that)
                 var restLength = length;
@@ -315,7 +315,7 @@ public sealed partial class Plugin {
             // in it. From where its skin really ends instead (as measured off its model; its owner's clicked tip if set))
             var opening = end + dir * (length * 0.1f);
             if(chain != chains[0]) {
-                var skinPast = dpsTips.TryGetValue(actor, out var flaccidTips) ? flaccidTips[1] : 0f;
+                var skinPast = dpsTips.TryGetValue(actor, out var flaccidTips) ? flaccidTips.Past[1] : 0f;
                 opening = end + dir * length * (skinPast > 0.05f ? skinPast : FlaccidTipPast);
                 // (its owner's clicked tip: right there - not just as far along)
                 // (read on the bone update: before the game's own physics swings the soft shaft - moved as its end is
@@ -361,12 +361,12 @@ public sealed partial class Plugin {
         ReceiveSoloSeq(remote, d);
         ReceiveReceiver(remote, d);   // (after theirs fingering themselves: that one has its own coming in it)
         var count = d.TryGetProperty("cx", out var cx) && cx.NumInt32(out var n) ? n : 0;
-        if(remote.ClimaxCount >= 0 && count > remote.ClimaxCount) climaxAsked.Enqueue(remote);
+        if(remote.ClimaxCount >= 0 && count > remote.ClimaxCount && climaxAsked.Count < 32) climaxAsked.Enqueue(remote);
         remote.ClimaxCount = count;
         // (they came - their shots shown here too: out of their tip, or, in a hole, its throbs)
         if(d.TryGetProperty("cl", out var cl) && cl.ValueKind == System.Text.Json.JsonValueKind.Array && cl.GetArrayLength() == 2 &&
            cl[0].NumInt32(out var started) && cl[1].NumInt32(out var inside)) {
-            if(remote.ClimaxStarts >= 0 && started > remote.ClimaxStarts) remoteClimaxes.Enqueue((remote, inside != 0));
+            if(remote.ClimaxStarts >= 0 && started > remote.ClimaxStarts && remoteClimaxes.Count < 32) remoteClimaxes.Enqueue((remote, inside != 0));
             remote.ClimaxStarts = started;
         } else if(remote.ClimaxStarts < 0) remote.ClimaxStarts = 0;
     }
@@ -385,7 +385,11 @@ public sealed partial class Plugin {
         UpdateTipFixes();
         DrawFloorDebug();
         DrawBodyView();
-        if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
+        if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
+            // (not played for you: let go of - not piling up, and all played at once later)
+            climaxAsked.Clear(); remoteClimaxes.Clear(); remoteFloods.Clear();
+            return;
+        }
         // (the marker: only while the DPS window's open on the Penis dropdown)
         if(penisSettingsSeen) DrawClickedTip();
         // (an actor's settings shown: on the actor, as it has it set)

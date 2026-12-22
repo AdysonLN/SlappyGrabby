@@ -1261,7 +1261,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     public void Dispose() {
-        try { optionsWindow.FlushChanges(); } catch(Exception ex) { Log.Error(ex, "Saving pending settings failed."); }
+        try { optionsWindow.FlushChanges(); (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); } catch(Exception ex) { Log.Error(ex, "Saving pending settings failed."); }
         try { HoleSeeThroughOff(); } catch(Exception) { }
         try { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); } catch(Exception) { }
         try { foreach(var who in weaponsHidden) if(ObjectAlive(who)) SetWeaponsShown(who, true); weaponsHidden.Clear(); } catch(Exception) { }
@@ -1300,6 +1300,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(RemoveServerInfoBar);
         Step(() => LockCameraZoom(false));   // (the camera's zoom as it was)
         Step(PutPhoneAway);
+        Step(ReleaseFaces);
         Step(RemovePhoneLight);
         Step(() => { foreach(var name in CommandNames) Commands.RemoveHandler(name); });
         Step(() => Interface.UiBuilder.OpenMainUi -= OpenSettings);
@@ -1317,6 +1318,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(ShutdownToys);
         Step(() => ShowLeader(0, null, default));   // (the one leading you: drawn where they are again)
         Step(StopLead);
+        Step(BringBackFloatedOff);
         Step(StopSounds);
         Step(ActorsRemoveAll);   // (actors: their collections, Customize+ profiles and Glamourer state with them)
         Step(RemoveAllLeashActors);
@@ -1334,6 +1336,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             var copy = CopyOfMySettings();
             GposeMineRestore(copy);
             Interface.SavePluginConfig(copy);
+            WriteSyncFile();   // (pairs and what they may do aren't GPose's: kept now - the game may be closed from here)
             return;
         }
         Interface.SavePluginConfig(mainConfig); WriteSyncFile();
@@ -1394,11 +1397,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         try { RemoteStop(null); } catch(Exception) { }
         void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[off] {ex.Message}"); } }
         Try(PutPhoneAway);
+        Try(ReleaseFaces);
         Try(() => { fightMe.Down = false; FightEnd(string.Empty); });   // (knocked out too: nothing gets you up while it's off)
         partialSelf = null; partialLookups.Clear();   // (partial undressing: nothing looked up comes off later)
         // (what's otherwise given back bit by bit, every frame - with the plugin off none of those steps run: all of it now)
         Try(LetGoAllHeld);   // (first: while someone's held, where they're put isn't taken)
         Try(EndLed);
+        Try(BringBackFloatedOff);
         Try(() => ShowLeader(0, null, default));
         Try(EndLeaderCopy);
         carriedByOwner = 0;

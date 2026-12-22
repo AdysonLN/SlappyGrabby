@@ -223,9 +223,9 @@ public sealed partial class Plugin {
         if(!phoneCamHeld) return;
         phoneCamHeld = false;
         phoneWheelWanted = false;
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var camera = manager != null ? manager->GetActiveCamera() : null;
-        if(camera == null || (nint)camera != phoneCamera) return;
+        // (the camera it was held on - another one in front since, a cutscene's: that one still, as in LockCameraZoom)
+        var camera = (FFXIVClientStructs.FFXIV.Client.Game.Camera*)phoneCamera;
+        if(camera == null) return;
         // (put back only what's still ours - changed by something else since (a camera profile), it's left as that is)
         if(camera->MinDistance == camMinSet) camera->MinDistance = camMinWas;
         if(camera->MaxDistance == camMaxSet) camera->MaxDistance = camMaxWas;
@@ -616,9 +616,8 @@ public sealed partial class Plugin {
         selfieStarted = false;
         selfieAiming = selfieAimReturning = false;
         selfieAimYaw = selfieAimPitch = 0;
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var camera = manager != null ? manager->GetActiveCamera() : null;
-        if(camera == null || (nint)camera != selfieLimitCamera) return;
+        var camera = (FFXIVClientStructs.FFXIV.Client.Game.Camera*)selfieLimitCamera;   // (the one it was held on, in front now or not)
+        if(camera == null) return;
         if(camera->DirVMin == -selfieUpSet) camera->DirVMin = selfieVMinWas;
         if(camera->DirVMax == selfieDownSet) camera->DirVMax = selfieVMaxWas;
         if(camera->DirVMin <= camera->DirVMax) camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);

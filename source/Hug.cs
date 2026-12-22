@@ -22,7 +22,13 @@ public sealed partial class Plugin {
     private void ReceiveHug(RemotePlayer remote, System.Text.Json.JsonElement d) {
         // (an older version sends it as "hg" - a string there, the gapes are an array)
         var onMe = (d.TryGetProperty("hgi", out var hg) || d.TryGetProperty("hg", out hg)) && hg.ValueKind == System.Text.Json.JsonValueKind.String && hg.GetString() == MyIdent();
-        if(onMe && !remote.HuggingMe) Count(ref config.StatHugsTaken);
+        // (only from right by you - and not over and over. Their first state: not found here yet - on already, not a new one)
+        var now = DateTime.UtcNow;
+        if(onMe && !remote.HuggingMe && (now - remote.HugCountedAt).TotalSeconds > 5 && remote.Owner != 0 && ObjectAlive(remote.Owner) && SelfActor() is { } me &&
+           Root(me.Address, out var meAt, out _, out _) && Root(remote.Owner, out var theyAt, out _, out _) && Vector3.Distance(meAt, theyAt) < 3) {
+            remote.HugCountedAt = now;
+            Count(ref config.StatHugsTaken);
+        }
         remote.HuggingMe = onMe;
     }
 

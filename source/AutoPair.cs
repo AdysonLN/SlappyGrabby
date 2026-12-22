@@ -174,9 +174,9 @@ public sealed partial class Plugin {
             if(SenderAccess(uid) != PairAccess.Auto) continue;
             autoReplaying = true;
             try {
-                if(held.Here.Length > 0 && !(syncPeers.TryGetValue(uid, out var p) && p.Online)) HandleSync(held.Here);
+                if(held.Here.Length > 0 && !(syncPeers.TryGetValue(uid, out var p) && p.Online)) TakeSync(held.Here);
                 if(!(syncPeers.TryGetValue(uid, out var peer) && peer.Online && TryGetAuthorizedOwner(uid, out _))) continue;
-                if(held.State.Length > 0) HandleSync(held.State);
+                if(held.State.Length > 0) TakeSync(held.State);
                 autoWaiting.Remove(uid);
             } finally { autoReplaying = false; }
         }

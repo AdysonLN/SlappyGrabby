@@ -393,14 +393,14 @@ public sealed partial class Plugin {
         var g = KeptGroupFor(key, owner, at);
         g.SentVersion = h.Set.Version;
         // (not in keptOrder: a set has its own most, makes no one else's give way, and goes as a whole when their next one comes)
-        foreach(var b in blobs) { b.Where = at; b.Race = h.Set.Race; g.Blobs.Add(b); }
-        foreach(var s in strands) { s.Where = at; s.Race = h.Set.Race; g.Strands.Add(s); }
+        foreach(var b in blobs) { b.Where = at; b.Race = h.Set.Race; g.Add(b); }
+        foreach(var s in strands) { s.Where = at; s.Race = h.Set.Race; g.Add(s); }
         var shortly = now + 2 * KeptSyncPageEvery * pages + 3;
         foreach(var e in carried) {
             var landed = KeptSyncLandedOf(e.Item);
             var until = landed > h.Set.CameAt ? landed + KeptSyncLocalLasts : Math.Min(landed + KeptSyncLocalLasts, shortly);
-            if(e.Item is KeptBlob b) { b.ExpireAt = Math.Min(b.ExpireAt, until); g.Blobs.Add(b); }
-            else if(e.Item is KeptStrand s) { s.ExpireAt = Math.Min(s.ExpireAt, until); g.Strands.Add(s); }
+            if(e.Item is KeptBlob b) { b.ExpireAt = Math.Min(b.ExpireAt, until); g.Add(b); }
+            else if(e.Item is KeptStrand s) { s.ExpireAt = Math.Min(s.ExpireAt, until); g.Add(s); }
             keptOrder.Add(e);
         }
         // (their eyes as they sent them - an eye shut here by what landed since: still shut)

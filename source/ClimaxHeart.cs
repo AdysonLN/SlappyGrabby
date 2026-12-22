@@ -427,7 +427,7 @@ public sealed partial class Plugin {
     private string CleanSyncState() => cleanSyncCount == 0 ? string.Empty : $",\"cc\":{cleanSyncCount}";
 
     private void ReceiveCleanSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        var count = d.TryGetProperty("cc", out var c) && c.TryGetInt32(out var n) ? n : 0;
+        var count = d.TryGetProperty("cc", out var c) && c.NumInt32(out var n) ? n : 0;
         if(remote.CleanCount >= 0 && count > remote.CleanCount) cleanAsked.Enqueue(remote);
         remote.CleanCount = count;
     }

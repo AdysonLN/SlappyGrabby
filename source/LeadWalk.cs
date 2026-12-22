@@ -1287,6 +1287,13 @@ public sealed partial class Plugin {
     private volatile bool objectsGoing;
     private const double ObjectGoneAfter = 0.3;   // (seconds hidden before it's taken away)
 
+    /// <summary>One of ours found gone by itself (a zone change, the game cleared it): its slot isn't ours any more - what's
+    /// in it later is someone else's. (Unless another of ours is in it by now.)</summary>
+    private void ForgetCloneIndex(ushort index) {
+        if(index == testCloneIndex || npcClones.Exists(c => c.Index == index) || actors.Exists(a => a.Index == index) || leashActors.Values.Any(a => a.Index == index)) return;
+        cloneIndices.Remove(index);
+    }
+
     // (taken away in two steps: hidden at once - the game takes its model down, and what hangs on it: its gear's effects -
     // and only a moment later deleted. Deleted outright, an effect on its gear - a headpiece's glow - could still be in
     // the middle of being drawn on the game's own threads: it crashed)

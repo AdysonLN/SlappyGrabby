@@ -65,15 +65,15 @@ public sealed partial class Plugin {
 
     private void ReceiveFloodSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         if(d.TryGetProperty("fd", out var fd) && fd.ValueKind == System.Text.Json.JsonValueKind.Array && fd.GetArrayLength() == 3 &&
-           fd[0].TryGetInt32(out var count) && fd[1].TryGetInt32(out var hole) && fd[2].TryGetInt32(out var extreme)) {
-            if(remote.FloodStarts >= 0 && count > remote.FloodStarts) remoteFloods.Enqueue((remote, Math.Clamp(hole, 0, 1), extreme != 0));
+           fd[0].NumInt32(out var count) && fd[1].NumInt32(out var hole) && fd[2].NumInt32(out var extreme)) {
+            if(remote.FloodStarts >= 0 && count > remote.FloodStarts && remoteFloods.Count < 4) remoteFloods.Enqueue((remote, Math.Clamp(hole, 0, 1), extreme != 0));
             remote.FloodStarts = count;
         } else if(remote.FloodStarts < 0) remote.FloodStarts = 0;
     }
 
-    /// <summary>(UI) A pair's push-out: played here, out of their hole (yours going: theirs after it's done).</summary>
+    /// <summary>(UI) A pair's push-out: played here, out of their hole (yours going, or another's: theirs after it's done).</summary>
     private void UpdateRemoteFloods() {
-        while(remoteFloods.TryDequeue(out var f)) {
+        while(!FloodOn && floodRestart < 0 && remoteFloods.TryDequeue(out var f)) {
             var who = f.Remote.Owner;
             if(who == 0 || !ObjectAlive(who) || DrawnLalafell(who) || !config.Enabled) continue;
             if(DpsHoleFor(who, f.Hole) is not { Set: true }) continue;
@@ -110,6 +110,7 @@ public sealed partial class Plugin {
         var dt = (float)Math.Clamp(floodLastAt > 0 ? now - floodLastAt : 0, 0, 0.05);
         floodLastAt = now;
         if(floodRestart >= 0) {
+            KeepFloodPools();   // (the last one's, still pouring: kept as theirs - before it's another's)
             floodHole = floodRestart;
             floodRestart = -1;
             floodActor = pendingFloodActor;
@@ -118,7 +119,6 @@ public sealed partial class Plugin {
             var amount = Math.Sqrt(Math.Clamp(CumStyleOf(floodActor).Amount, 0.25f, 3f));   // (whose it is: their amount)
             floodLength = floodExtreme ? 3.2 + 1.6 * amount : 1.4 + 0.8 * amount;
             floodPoints.Clear();
-            KeepFloodPools();
             floodPaused = true;
             floodFloor = float.NaN;
             floodDripped = 0;
@@ -218,7 +218,7 @@ public sealed partial class Plugin {
                     Look = CumLookOf(floodActor), Shooter = ShooterOf(floodActor), Where = pool.At, Centre = pool.At, Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, pool.Turn), Stretch = new Vector3(w, MathF.Min(w * 0.05f, 0.9f), w * pool.Streak),
                 };
                 var key = FloorKey(b.Centre);
-                KeptGroupFor(key, 0, b.Centre).Blobs.Add(b);
+                KeptGroupFor(key, 0, b.Centre).Add(b);
                 KeptAdded(key, b);
             }
         floodPools.Clear();

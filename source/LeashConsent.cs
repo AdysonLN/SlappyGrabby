@@ -88,6 +88,10 @@ public sealed partial class Plugin {
         return !IsPlayer(actor) || StrangersTest;
     }
 
+    /// <summary>A pair's leash on someone other than you, shown here: a pair of yours - only if their own plugin says they
+    /// take it. Someone you aren't paired with can't be asked: as the one holding it says.</summary>
+    private bool LeashTakenBy(nint actor, WantedLeash w, string holder) => RemoteFor(actor) is { } remote ? remote.LeashAccepts.Contains(holder) : w.Ok;
+
     private bool IsPlayer(nint actor) {
         var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
         foreach(var obj in Objects) if(obj.Address == real) return obj.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc;
@@ -134,6 +138,10 @@ public sealed partial class Plugin {
             foreach(var e in list.EnumerateArray()) if(e.ValueKind == JsonValueKind.String && e.GetString() == uid) return true;
             return false;
         }
+        remote.LeashAccepts.Clear();
+        if(d.TryGetProperty("lk", out var all) && all.ValueKind == JsonValueKind.Array)
+            foreach(var e in all.EnumerateArray())
+                if(remote.LeashAccepts.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) remote.LeashAccepts.Add(one);
         var accepts = Lists(d, "lk", syncUid);
         if(accepts && !remote.LeashAcceptsMe) {
             Log.Warning($"[leash] pair {remote.Uid} accepted your leash");
