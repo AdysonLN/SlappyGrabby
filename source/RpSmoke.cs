@@ -59,9 +59,9 @@ public sealed partial class Plugin {
             if(p.Rig.Kind == "lighter") RpBurn(from, item, dt);
         }
         if(config.RpSmoke) foreach(var cue in scene.Faces) if(cue.Exhale > .03f && !RpUnseen((nint)cue.Actor) && rpLips.TryGetValue((nint)cue.Actor, out var mouth)) {
-            var vape = false;
-            foreach(var p in scene.Props.Values) vape |= p.Owner == cue.Actor && p.Busy && p.Rig.Kind == "vape";
-            RpBreathe(cue.Actor, mouth.Lips, mouth.Scale, cue.Exhale, vape, dt);
+            bool vape = false, joint = false;
+            foreach(var p in scene.Props.Values) if(p.Owner == cue.Actor && p.Busy) { vape |= p.Rig.Kind == "vape"; joint |= p.Type == "rp_joint"; }
+            RpBreathe(cue.Actor, mouth.Lips, mouth.Scale, cue.Exhale, vape, dt, joint);
         }
         RpSmokePublish();
     }
@@ -131,8 +131,8 @@ public sealed partial class Plugin {
     private readonly Dictionary<long, float> rpBreath = new();
 
     /// <summary>Blown out: a narrow jet from the lips, slowed by the air, billowing out and hanging there.</summary>
-    private void RpBreathe(long who, SlappyProps.Pose lips, float scale, float strength, bool vape, float dt) {
-        var owed = rpBreath.GetValueOrDefault(who) + dt * strength * (vape ? 62 : 39) * RpSmokeShare(lips.At);
+    private void RpBreathe(long who, SlappyProps.Pose lips, float scale, float strength, bool vape, float dt, bool joint = false) {
+        var owed = rpBreath.GetValueOrDefault(who) + dt * strength * (vape ? 59 : joint ? 49 : 39) * RpSmokeShare(lips.At);
         var n = (int)owed;
         rpBreath[who] = owed - n;
         var ahead = lips.Axis(Vector3.UnitZ);

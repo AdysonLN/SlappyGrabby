@@ -235,7 +235,7 @@ public sealed partial class Plugin {
             var item = new RpItem { P = scene.Equip(who, RpHand(side), type, fill, RpSizeFor(who, side) * RpTypeSize(type)), Slot = slot };
             // (yours as you've last held one, or as they come; a pair's: as they say)
             if(SelfActor()?.Address == who && item.P.Rig.Kind == "smoke") scene.SetPose(who, item.P.Id, config.RpPoses != null && config.RpPoses.TryGetValue(type, out var posed) ? posed : RpPoseFirst);
-            if(SelfActor()?.Address == who) scene.SetLips(who, item.P.Id, config.RpLips);
+            if(SelfActor()?.Address == who) scene.SetLips(who, item.P.Id, config.RpLipAt);
             item.P.ByHand = PropArms.All.ContainsKey(type);
             RpLookOf(item);
             rpItems[item.P.Id] = item;

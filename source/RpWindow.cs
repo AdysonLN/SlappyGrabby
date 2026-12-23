@@ -60,9 +60,6 @@ public sealed partial class Plugin {
         _ => (use.ToString(), FontAwesomeIcon.Circle, string.Empty),
     };
 
-    private static readonly (int Lips, string Name, string Tip)[] RpLipChoices = {
-        (1, "Lips left", "In your lips it hangs out of the left corner."), (0, "Lips straight", "In your lips it points straight ahead."), (2, "Lips right", "In your lips it hangs out of the right corner."),
-    };
     private static readonly string[] RpPoseNames = { "Easy", "Raised", "Pinched", "Cupped", "Reversed" };
     private static readonly int[] RpPoseOrder = { 0, 1, 2, 4, 3 };
     private static readonly string[] RpPoseTips = { "Low, between two fingers.", "Up beside your face.", "Between thumb and fingertips.", "Deep between the fingers, the hand over your mouth for a drag.", "Up by your shoulder, pinched with the lit end pointing down." };
@@ -364,13 +361,16 @@ public sealed partial class Plugin {
                                 if(ImGui.IsItemHovered()) PluginTip.Text(RpPoseTips[i]);
                             }
                         }
-                        // (how it sits in the lips)
-                        foreach(var (lips, name, tip) in RpLipChoices) {
-                            if(lips != RpLipChoices[0].Lips) ImGui.SameLine();
-                            if(PanelChoice(name, third, prop.Lips == lips) && scene.SetLips(me.Address, prop.Id, lips)) { p.config.RpLips = lips; p.Save(); }
-                            PanelOutline(prop.Lips == lips);
-                            if(ImGui.IsItemHovered()) PluginTip.Text(tip);
+                        // (where in the lips: its left the left of them)
+                        var aside = -prop.Lips * 100;
+                        var set = false;
+                        var said = MathF.Abs(aside) < .5f ? "0" : FormattableString.Invariant($"{MathF.Abs(aside):0} {(aside < 0 ? "left" : "right")}");
+                        if(PanelSlider("In the lips", ref aside, -100, 100, 0, said, "Where it sits in your lips: 0 is the middle, then as far to your left or right as you like.", width, ref set)) {
+                            if(MathF.Abs(aside) < 3) aside = 0;
+                            scene.SetLips(me.Address, prop.Id, -aside / 100);
+                            p.config.RpLipAt = prop.Lips;
                         }
+                        if(set) p.Save();
                     }
                     if(unlit != null) {
                         Next();

@@ -22,16 +22,15 @@ public sealed partial class PropScene
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Rig.Kind!="smoke"||pose<0||pose>=SmokePoses)return false;
         p.Pose=pose;return true;
     }
-    public const int LipPoses=3;
-    public bool SetLips(long actor,long id,int lips)
+    public bool SetLips(long actor,long id,float lips)
     {
-        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Rig.Kind!="smoke"||lips<0||lips>=LipPoses)return false;
-        p.Lips=lips;return true;
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Rig.Kind!="smoke"||!float.IsFinite(lips))return false;
+        p.Lips=Math.Clamp(lips,-1,1);return true;
     }
     // (put in at the middle, by a hand; let go of, it goes over to where it sits. Back to the middle for the hand that takes it out)
     static void SettleLips(Prop p,float dt)
     {
-        float to=p.Mouth&&p.Side==null?p.Lips==1?1:p.Lips==2?-1:0:0;
+        float to=p.Mouth&&p.Side==null?p.Lips:0;
         // (setting off and stopping softly)
         const float stiff=11;dt=Math.Clamp(dt,0,.25f);
         float gap=p.Aside-to,push=(p.AsideBy+gap*stiff)*dt,left=MathF.Exp(-stiff*dt);
