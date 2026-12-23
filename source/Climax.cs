@@ -85,6 +85,7 @@ public sealed partial class Plugin {
         public int OnRead;             // (the skin's reading that point is a number in - read again since: put back by OnAnchor)
         public KeptAnchor OnAnchor;    // (where it landed on the body at rest - CumKeep.cs)
         public int[] OnAround = Array.Empty<int>();   // (the skin points round it - their facing averaged: the skin's lie there, not one point's)
+        public OwnPoint? OnOwn;        // (measured: right where it landed - gone by while the skin's reading is that one's, instead of OnVertex)
         public Vector3 OnLay;
         public Vector3 At, Speed, Lay;   // (Lay: which way it was going as it landed - a strand's piece lands as a streak)
         public float Size, Stretch, Floor, Streak;
@@ -133,8 +134,8 @@ public sealed partial class Plugin {
 
     /// <summary>A piece's path this frame against someone's skin: the skin point it hits (the nearest to the path, facing
     /// it, near enough) - its world spot and facing. Only the skin's patches near the path are looked through.</summary>
-    private unsafe bool ShotHitSkin(nint actor, Vector3 from, Vector3 to, float reach, bool self, out int vertex, out Vector3 at, out Vector3 normal, out int read) {
-        vertex = -1; at = normal = default; read = 0;
+    private unsafe bool ShotHitSkin(nint actor, Vector3 from, Vector3 to, float reach, bool self, out int vertex, out Vector3 at, out Vector3 normal, out int read, out float along) {
+        vertex = -1; at = normal = default; read = 0; along = 0f;
         if(actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done) return false;
         read = cloud.Read;   // (the reading the point found is a number in)
         if(cloud.Patches == null) MakePatches(cloud);   // (made the first time anything looks - the mouse did, before)
@@ -155,18 +156,19 @@ public sealed partial class Plugin {
         }
         var near = reach / size;
         var best = float.MaxValue;
+        var bestAlong = 0f;   // (how far on its way)
         var found = -1;
         Vector3 bestAt = default, bestNormal = default;
         void Look(int index) {
             var v = cloud.Vertices[index];
             if(!CumSticksTo(cloud, v)) return;
             if(!SkinPointNow(body, pose, cloud, v, out var p, out var n)) return;
-            var d = Apart(p, out _);
+            var d = Apart(p, out var on);
             if(d > near || d >= best) return;
             // (coming at it from inside: no - unless it starts right at the skin: a tip pressed to it, the shot already
             // just under the surface, went straight through and never stuck)
             if(Vector3.Dot(n, ab) > 0.2f * MathF.Sqrt(abLength2) && Vector3.Distance(p, a) > 0.025f / size) return;
-            best = d; found = index; bestAt = p; bestNormal = n;
+            best = d; found = index; bestAt = p; bestNormal = n; bestAlong = on;
         }
         for(var i = 0; i < patches.Length; i++) {
             var (bone, local, radius) = patches[i];
@@ -184,6 +186,7 @@ public sealed partial class Plugin {
         foreach(var index in cloud.LoosePoints) Look(index);
         vertex = found;
         if(vertex < 0) return false;
+        along = bestAlong;
         at = rootAt + Vector3.Transform(bestAt * size, rootTurn);
         normal = SafeNormal(Vector3.Transform(bestNormal, rootTurn), Vector3.UnitY);
         return true;
@@ -196,6 +199,11 @@ public sealed partial class Plugin {
         var pose = Pose(p.OnActor, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(p.OnActor, out var rootAt, out rootTurn, out var rootScale)) return false;
         var body = BodyFor(p.OnActor);
+        if(p.OnOwn is { } own && own.Read == cloud.Read && OwnPointNow(body, pose, cloud, own, out var ownAt, out var ownFacing)) {
+            normal = SafeNormal(Vector3.Transform(ownFacing, rootTurn), Vector3.UnitY);
+            at = rootAt + Vector3.Transform(ownAt * MathF.Max(rootScale.Y, 0.01f), rootTurn);
+            return true;
+        }
         if(!SkinPointNow(body, pose, cloud, cloud.Vertices[p.OnVertex], out var spot, out var facing)) return false;
         // (the skin's facing there: its own and the points round it together - one point's can lean off the surface)
         var smooth = facing;
@@ -590,11 +598,12 @@ public sealed partial class Plugin {
             shotsDue.RemoveAll(d => d.From == 0 || d.From == mine);
             strandLast.Clear();
         }
-        if(now > cumShotUntil) return;
-        if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
+        if(now > cumShotUntil) { ShotsOver(); return; }
+        if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { ShotsOver(); return; }
         var me = self.Address;
         var t = now - climaxAt;
         var shotTargets = ShotTargets();   // (this frame's - worked out once)
+        ShotsAt(shotTargets);
         // (the skin worked out again for this frame - the jiggle and the rest have moved the bodies since the hands looked)
         foreach(var target in shotTargets)
             if(target != 0 && skins.TryGetValue(target, out var targetCloud) && targetCloud.FrameStamp.Length > 0) Array.Fill(targetCloud.FrameStamp, -1);
@@ -660,30 +669,26 @@ public sealed partial class Plugin {
                     var was = p.At;
                     p.At += p.Speed * dt;
                     // (onto someone's skin on the way: it sticks there - yours only once it's clear of the tip)
-                    var stuck = false;
-                    foreach(var target in shotTargets) {
-                        var selfShot = target == (p.From != 0 ? p.From : me);
-                        // (out of a cage's hole: clear of the cage first - its bars and plate are around the hole)
-                        if(selfShot && ShooterTip(target, me, out var ownTip, out _) && Vector3.Distance(p.At, ownTip) < (CageOf(target) != null ? 0.1f : 0.035f)) continue;   // (just out of the tip: not yet - by distance, not time: pressed against you, it lands at once)
-                        if(ShotHitSkin(target, was, p.At, 0.012f + 0.004f * p.Size, selfShot, out var vertex, out var hitAt, out var hitNormal, out var hitRead)) {
-                            p.Stage = 4;
-                            p.Since = now;
-                            p.OnActor = target;
-                            CumEyeHit(target, hitAt);
-                            p.OnVertex = vertex;
-                            p.OnRead = hitRead;
-                            p.OnAnchor = SkinAnchorOf(target, hitRead, vertex);
-                            p.OnAround = SkinAround(target, vertex);
-                            p.At = hitAt;
-                            // (which way it lies: along the way it was going, flat to the skin - kept in their own space)
-                            var slide = p.Speed - hitNormal * Vector3.Dot(p.Speed, hitNormal);
-                            var lay = SafeNormal(slide, Vector3.Cross(hitNormal, Vector3.UnitX));
-                            p.OnLay = Root(target, out _, out var tTurn, out _) ? Vector3.Transform(lay, Quaternion.Inverse(tTurn)) : lay;
-                            stuck = true;
-                            break;
-                        }
+                    var shooter = p.From != 0 ? p.From : me;
+                    // (out of a cage's hole: clear of the cage first - its bars and plate are around the hole)
+                    var justOut = Array.IndexOf(shotTargets, shooter) >= 0 && ShooterTip(shooter, me, out var ownTip, out _) && Vector3.Distance(p.At, ownTip) < (CageOf(shooter) != null ? 0.1f : 0.035f);   // (just out of the tip: not yet - by distance, not time: pressed against you, it lands at once)
+                    if(ShotHit(shotTargets, shooter, justOut ? shooter : 0, was, p.At, 0.012f + 0.004f * p.Size, out var hit)) {
+                        p.Stage = 4;
+                        p.Since = now;
+                        p.OnActor = hit.Actor;
+                        CumEyeHit(hit.Actor, hit.At, hit.Own != null);
+                        p.OnVertex = hit.Vertex;
+                        p.OnRead = hit.Read;
+                        p.OnAnchor = SkinAnchorOf(hit.Actor, hit.Read, hit.Vertex);
+                        p.OnAround = SkinAround(hit.Actor, hit.Vertex);
+                        p.OnOwn = hit.Own;
+                        p.At = hit.At;
+                        // (which way it lies: along the way it was going, flat to the skin - kept in their own space)
+                        var slide = p.Speed - hit.Normal * Vector3.Dot(p.Speed, hit.Normal);
+                        var lay = SafeNormal(slide, Vector3.Cross(hit.Normal, Vector3.UnitX));
+                        p.OnLay = Root(hit.Actor, out _, out var tTurn, out _) ? Vector3.Transform(lay, Quaternion.Inverse(tTurn)) : lay;
+                        break;
                     }
-                    if(stuck) break;
                     if(p.At.Y <= p.Floor + 0.001f || now - p.Since > 4) {
                         p.Lay = SafeNormal(new Vector3(p.Speed.X, 0, p.Speed.Z), Vector3.UnitZ);
                         p.At = new Vector3(p.At.X, p.Floor + 0.0012f, p.At.Z);
@@ -695,7 +700,7 @@ public sealed partial class Plugin {
                 }
                 case 4: {
                     // (the body read again since it landed - a new outfit: put back where it sat, or let go)
-                    if(!SkinPointStill(p.OnActor, ref p.OnRead, ref p.OnVertex, ref p.OnAround, p.OnAnchor)) { p.Stage = 5; p.Since = now - 2; break; }
+                    if(!SkinPointStill(p.OnActor, ref p.OnRead, ref p.OnVertex, ref p.OnAround, p.OnAnchor, ref p.OnOwn)) { p.Stage = 5; p.Since = now - 2; break; }
                     // (on skin: going with it - a while, then fading off; staying: kept, once the one behind it's down too)
                     if(ShotOnSkin(p, out var skinAt, out _, out _)) p.At = skinAt;
                     var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
@@ -707,7 +712,7 @@ public sealed partial class Plugin {
                     break;
                 }
                 case 5:
-                    if(SkinPointStill(p.OnActor, ref p.OnRead, ref p.OnVertex, ref p.OnAround, p.OnAnchor) && ShotOnSkin(p, out var fadingAt, out _, out _)) p.At = fadingAt;
+                    if(SkinPointStill(p.OnActor, ref p.OnRead, ref p.OnVertex, ref p.OnAround, p.OnAnchor, ref p.OnOwn) && ShotOnSkin(p, out var fadingAt, out _, out _)) p.At = fadingAt;
                     if(now - p.Since > 2) { p.Stage = 0; p.Strand = -1; p.Next = -1; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
                     break;
                 case 2: {

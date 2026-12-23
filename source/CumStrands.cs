@@ -33,6 +33,7 @@ public sealed partial class Plugin {
         public int Read;               // (on skin: the skin's reading that point is a number in)
         public KeptAnchor Anchor;      // (...and where it landed on the body at rest - CumKeep.cs)
         public int[] Around = Array.Empty<int>();
+        public OwnPoint? Own;          // (measured: right where it landed - ShotPiece's OnOwn)
     }
 
     private sealed class CumStrand {
@@ -87,13 +88,19 @@ public sealed partial class Plugin {
     /// <summary>A direction at random.</summary>
     private Vector3 RandomUnit() => Vector3.Normalize(new Vector3((float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f) + new Vector3(1e-4f));
 
-    /// <summary>A skin point of someone's: where it is now and its facing (smoothed with the points round it) - world.</summary>
-    private unsafe bool SkinSpotNow(nint actor, int vertex, int[] around, out Vector3 at, out Vector3 normal, out Quaternion rootTurn) {
+    /// <summary>A skin point of someone's: where it is now and its facing (smoothed with the points round it) - world.
+    /// <paramref name="own"/>: the place gone by instead, while it's one of this reading.</summary>
+    private unsafe bool SkinSpotNow(nint actor, int vertex, int[] around, out Vector3 at, out Vector3 normal, out Quaternion rootTurn, OwnPoint? own = null) {
         at = normal = default; rootTurn = Quaternion.Identity;
         if(actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out rootTurn, out var rootScale)) return false;
         var body = BodyFor(actor);
+        if(own != null && own.Read == cloud.Read && OwnPointNow(body, pose, cloud, own, out var ownAt, out var ownFacing)) {
+            normal = SafeNormal(Vector3.Transform(ownFacing, rootTurn), Vector3.UnitY);
+            at = rootAt + Vector3.Transform(ownAt * MathF.Max(rootScale.Y, 0.01f), rootTurn);
+            return true;
+        }
         if(!SkinPointNow(body, pose, cloud, cloud.Vertices[vertex], out var spot, out var facing)) return false;
         var smooth = facing;
         foreach(var other in around)
@@ -118,7 +125,7 @@ public sealed partial class Plugin {
             var lost = false;
             for(var i = 0; i < s.Count && !lost; i++) {
                 var q = s.P[i];
-                if(q.State == 2) lost = !SkinPointStill(q.Actor, ref q.Read, ref q.Vertex, ref q.Around, q.Anchor);
+                if(q.State == 2) lost = !SkinPointStill(q.Actor, ref q.Read, ref q.Vertex, ref q.Around, q.Anchor, ref q.Own);
             }
             if(lost) { s.On = false; continue; }
             // (staying: kept once it's all down - or, still hanging somewhere, after a while)
@@ -154,7 +161,7 @@ public sealed partial class Plugin {
             for(var i = 0; i < s.Count; i++) {
                 var p = s.P[i];
                 if(p.State != 2) continue;
-                if(SkinSpotNow(p.Actor, p.Vertex, p.Around, out var at, out var normal, out _)) {
+                if(SkinSpotNow(p.Actor, p.Vertex, p.Around, out var at, out var normal, out _, p.Own)) {
                     p.Normal = normal;
                     p.At = at + normal * (StrandModelRadius * p.Width * 0.36f + 0.001f);
                 }
@@ -199,26 +206,21 @@ public sealed partial class Plugin {
                 var p = s.P[i];
                 if(p.State != 1) continue;
                 // (onto someone's skin on the way - yours once it's clear of the tip)
-                var stuck = false;
-                foreach(var target in targets) {
-                    var selfShot = target == (s.From != 0 ? s.From : me);
-                    if(selfShot && tipKnown && Vector3.Distance(p.At, tip) < 0.035f) continue;
-                    if(ShotHitSkin(target, before[i], p.At, StrandModelRadius * p.Width + 0.006f, selfShot, out var vertex, out var hitAt, out var hitNormal, out var hitRead)) {
-                        p.State = 2;
-                        p.Actor = target;
-                        CumEyeHit(target, hitAt);
-                        p.Vertex = vertex;
-                        p.Read = hitRead;
-                        p.Anchor = SkinAnchorOf(target, hitRead, vertex);
-                        p.Around = SkinAround(target, vertex);
-                        p.Normal = hitNormal;
-                        p.At = hitAt + hitNormal * (StrandModelRadius * p.Width * 0.36f + 0.001f);
-                        p.Speed = Vector3.Zero;
-                        stuck = true;
-                        break;
-                    }
+                var shooter = s.From != 0 ? s.From : me;
+                if(ShotHit(targets, shooter, tipKnown && Vector3.Distance(p.At, tip) < 0.035f ? shooter : 0, before[i], p.At, StrandModelRadius * p.Width + 0.006f, out var hit)) {
+                    p.State = 2;
+                    p.Actor = hit.Actor;
+                    CumEyeHit(hit.Actor, hit.At, hit.Own != null);
+                    p.Vertex = hit.Vertex;
+                    p.Read = hit.Read;
+                    p.Anchor = SkinAnchorOf(hit.Actor, hit.Read, hit.Vertex);
+                    p.Around = SkinAround(hit.Actor, hit.Vertex);
+                    p.Own = hit.Own;
+                    p.Normal = hit.Normal;
+                    p.At = hit.At + hit.Normal * (StrandModelRadius * p.Width * 0.36f + 0.001f);
+                    p.Speed = Vector3.Zero;
+                    continue;
                 }
-                if(stuck) continue;
                 // (the floor)
                 if(!float.IsNaN(s.Floor) && p.At.Y <= s.Floor + StrandModelRadius * p.Width) {
                     p.State = 3;

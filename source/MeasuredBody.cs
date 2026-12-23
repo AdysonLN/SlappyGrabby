@@ -51,14 +51,15 @@ public sealed partial class Plugin {
         public MouthPlace? Mouth;                                 // (its mouth's: kept likewise)
         public MeasuredRests? Rests;                              // (its points on one bone: kept likewise)
         public long OpenedAt;                       // (when we last posed an opening of it: HolePose)
-        public Matrix4x4[] Seen = Array.Empty<Matrix4x4>();    // (as last drawn: only the ones in Outfit.Needs are kept up)
+        public MeasuredNeeds? Needs;                // (which of its bones are kept up: there once they've been looked at)
+        public Matrix4x4[] Seen = Array.Empty<Matrix4x4>();    // (as last drawn: only the ones in Needs.All are kept up)
         public SkinCloud? FrontCloud;               // (the skin and the body MeasuredFrontVertex looked at last...)
         public BodyMeasures? FrontBody;
         public readonly int[] Front = new int[2];   // (...and what it found: -1 none, -2 not looked)
         // (the bone update's: MeasuredBones)
         public Matrix4x4[] Bones = Array.Empty<Matrix4x4>();
-        public MeasuredBone[] Now = Array.Empty<MeasuredBone>();   // (as Outfit.Needs, on this skeleton)
-        public BodyMeasures? NowBody;
+        public MeasuredBone[] Now = Array.Empty<MeasuredBone>();   // (as NowNeeds.All, on this skeleton)
+        public MeasuredNeeds? NowNeeds;                            // (the bones Now was made for)
         public nint Skeleton;
         public int SkeletonBones;
         public int Recorded = -10, RecordedBefore = -10;       // (the last two frames RecordPre took its bones)
@@ -70,6 +71,26 @@ public sealed partial class Plugin {
     private struct MeasuredBone {
         public int At, Asked, Recorded, Changed;
         public Matrix4x4 Before, Change;
+    }
+
+    /// <summary>The bones looked at for one person: the outfit's, and at the end what the surface to hit needs beside them, while
+    /// there is one (ShotHits.cs). Made again whenever the surface is another object - a better one can come for the same measures -
+    /// so nothing in here is ever for another surface. Never changed once made: the UI makes it, the bone update reads it.</summary>
+    private sealed class MeasuredNeeds {
+        public readonly BodyMeasures Of;
+        public readonly int Own;                  // (how many are the outfit's: a place in its Needs is the same place in All)
+        public readonly int[] All;
+        public readonly HitSurface? Hits;
+        public readonly int[] ForHits = [];       // (the surface's bones: their places in All)
+        public readonly bool[] Take = [];         // (which of the surface's Parts are landed on)
+
+        public MeasuredNeeds(BodyMeasures of, int[] own, HitSurface? hits) {
+            (Of, Own, All, Hits) = (of, own.Length, own, hits);
+            if(hits == null) return;
+            var all = All = own.Concat(hits.Bones).Distinct().ToArray();   // (own's are each there once, so they stay where they are)
+            ForHits = Array.ConvertAll(hits.Bones, b => Array.IndexOf(all, b));
+            Take = hits.Where(part => ShotTakes(of, part));
+        }
     }
 
     /// <summary>Where an opening's skin is, in the hip bone's own space: at rest and as last drawn closed. Start: the StartBy a
@@ -193,6 +214,7 @@ public sealed partial class Plugin {
     private uint measuredArea;
     private int measuredFrame;
     private nint measuredSelf, measuredTarget;
+    private nint[] measuredShot = [];   // (who a shot could land on now, or in a moment: MeasuredAskShot - a new array each time)
 
     /// <summary>That character's measured body, asked for by this: null while there's none (being read, too many others, not
     /// allowed, the setting off). Its Shape and Parts are there when it is. <paramref name="ask"/> false: only if it's there
@@ -241,17 +263,28 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private const int MeasuredAnyone = 4, MeasuredIdle = 5;
+    private const int MeasuredShot = 4, MeasuredAnyone = 5, MeasuredIdle = 6;
 
-    /// <summary>Who comes first: you, your target, who you hold (or carry), who's on a leash of yours (GPose: on any there) -
-    /// then anyone, those not asked for lately last. (Of those asked for, only ever one further down is let go of for another:
+    /// <summary>Who comes first: you, your target, who you hold (or carry), who's on a leash of yours (GPose: on any there), who
+    /// a shot could land on - then anyone, those not asked for lately last. (Of those asked for, only ever one further down is let go of for another:
     /// two that want the same place don't take turns.)</summary>
     private int MeasuredRank(nint actor) {
         if(actor == measuredSelf) return 0;
         if(actor == measuredTarget) return 1;
         if(press?.Target.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || CarryOf(actor) != null) return 2;
         foreach(var (_, line) in poseLeashesNow) if(line.Actor == actor) return 3;
-        return LeashLineOf(actor) != null ? 3 : MeasuredAnyone;
+        return LeashLineOf(actor) != null ? 3 : Array.IndexOf(measuredShot, actor) >= 0 ? MeasuredShot : MeasuredAnyone;
+    }
+
+    /// <summary>(UI) whoever a shot in the air could land on, and everyone in a DPS with you (before the first one): measured,
+    /// and their skin read - also of whoever joined since it began.</summary>
+    private void MeasuredAskShot() {
+        var shot = shotPeople;
+        if(shot.Length == 0 && dpsNow.Length == 0) { measuredShot = []; return; }
+        var group = DpsSpeedGroup();
+        if(group.Count > 0) group.Add(measuredSelf);
+        measuredShot = shot.Concat(group).Distinct().Where(a => a != 0 && ObjectAlive(a)).ToArray();
+        foreach(var actor in measuredShot) { MeasuredAsk(actor); RequestSkin(actor); }
     }
 
     /// <summary>(RecordPre) its bones taken this frame as we leave them: what Customize+ does to them is known the next.</summary>
@@ -267,7 +300,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update) what RecordPre does, for someone only their measured spots are looked at: just the bones asked
     /// for lately. RecordPre and its comparing go over the whole skeleton - too much for everyone who has clamps on.</summary>
     private unsafe void MeasuredRecord(nint actor) {
-        if(!measured.TryGetValue(actor, out var m) || m.NowBody == null || m.NowBody != m.Body || !MeasuredSame(actor, m)) return;
+        if(!measured.TryGetValue(actor, out var m) || m.NowNeeds == null || m.NowNeeds.Of != m.Body || !MeasuredSame(actor, m)) return;
         var pose = Pose(actor, out _);
         if(pose == null || (nint)pose->Skeleton != m.Skeleton) return;
         var model = pose->GetSyncedPoseModelSpace();
@@ -302,6 +335,7 @@ public sealed partial class Plugin {
         (measuredSelf, measuredTarget) = (SelfActor()?.Address ?? 0, target?.Address ?? 0);
         if(measuredSelf != 0) MeasuredAsk(measuredSelf);
         if(target is ICharacter && (target is not IPlayerCharacter || Client.IsGPosing || IsPair(measuredTarget) || LocalOne(measuredTarget) || StrangersTest)) MeasuredAsk(measuredTarget);
+        MeasuredAskShot();
         if(measuredChanged) {
             measuredChanged = false;
             measuredNow = measured.ToArray();
@@ -317,6 +351,7 @@ public sealed partial class Plugin {
                 if(m.Here && (now - m.AskedAt > MeasuredLatelyMs ? MeasuredIdle : m.Rank) == rank && count < measuredOrder.Length) measuredOrder[count++] = actor;
         measuredCrowd ??= new LiveCrowd(measuredCapture ??= new CharacterCapture(Interface, Data, RawLog));
         measuredCrowd.Update(measuredOrder.AsSpan(0, count));
+        foreach(var actor in measuredShot) measuredCrowd.WantHits(actor);
         foreach(var (actor, m) in measuredNow) if(m.Here && now - m.AskedAt <= MeasuredLatelyMs) MeasuredPose(actor, m);
     }
 
@@ -329,7 +364,7 @@ public sealed partial class Plugin {
             return;
         }
         m.Waited = 0;
-        if(measuredCrowd?.Find(actor)?.Measures is not { } body) { m.Good = false; return; }
+        if(measuredCrowd?.Find(actor) is not { Measures: { } body } person) { m.Good = false; return; }
         if(body != m.Body) {
             m.Outfit = measuredOutfits.GetValue(body, static b => new MeasuredOutfit(b));
             m.Openings = MeasuredOpenings(m.Outfit, m.Openings);
@@ -338,9 +373,14 @@ public sealed partial class Plugin {
             m.Body = body;
             if(LoggingOn) Log.Warning($"[measured] {NameOf(actor)}: {(body.Shape.Missing.Length + body.Parts.Missing.Length == 0 ? "all there" : string.Join(" ", body.Shape.Missing) + " " + string.Join(" ", body.Parts.Missing))}");
         }
-        var needs = m.Outfit!.Needs;
-        m.Good = measuredCrowd.Pose(actor, needs) is { } person && (m.Seen = person.Pose.Bones).Length >= body.Bones.Length;
+        // (its surface to hit came, was let go of or is a better one: another list of bones)
+        var needs = m.Needs is { } had && had.Of == body && had.Hits == person.Hits ? had : new MeasuredNeeds(body, m.Outfit!.Needs, person.Hits);
+        m.Good = measuredCrowd.Pose(actor, needs.All) != null && (m.Seen = person.Pose.Bones).Length >= body.Bones.Length;
         if(!m.Good) return;
+        if(m.Needs != needs) {
+            m.Needs = needs;   // (only now that Seen has them all)
+            if(LoggingOn && needs.Hits is { } surface) Log.Warning($"[measured] {NameOf(actor)}: a surface to hit, {surface.Bones.Length} bones ({needs.All.Length - needs.Own} more), {needs.Take.Count(t => t)} of {surface.Parts.Length} parts landed on");
+        }
         // (one opened by us: with its bones put back as they'd be closed - so its place keeps up with the legs under a plug that's
         // worn on and on)
         if(Environment.TickCount64 - m.OpenedAt > MeasuredClosedMs) MeasuredOpeningsNow(m, m.Seen);
@@ -348,11 +388,11 @@ public sealed partial class Plugin {
         MeasuredMouthNow(m);
         // (as UpdateDelta: what's drawn against what we left, eased a little - in the bone's own space, so it's the same however
         // the body has moved by the next frame)
-        if(m.OwnRecorded != renderFrame || m.NowBody != body) return;
-        for(var k = 0; k < needs.Length; k++) {
+        if(m.OwnRecorded != renderFrame || m.NowNeeds != needs) return;
+        for(var k = 0; k < needs.All.Length; k++) {
             ref var bone = ref m.Now[k];
             if(bone.Recorded != renderFrame) continue;
-            var change = Matrix4x4.Invert(bone.Before, out var undo) ? m.Seen[needs[k]] * undo : Matrix4x4.Identity;
+            var change = Matrix4x4.Invert(bone.Before, out var undo) ? m.Seen[needs.All[k]] * undo : Matrix4x4.Identity;
             if(!float.IsFinite(change.M11) || !float.IsFinite(change.M41)) change = Matrix4x4.Identity;
             bone.Change = renderFrame - bone.Changed <= MeasuredWait ? Matrix4x4.Lerp(bone.Change, change, 0.5f) : change;
             bone.Changed = renderFrame;
@@ -380,16 +420,18 @@ public sealed partial class Plugin {
 
     /// <summary>Its bones in the measured body's order (model space), for the At of the spots those bones are for (Outfit's
     /// lists; the others hold anything): as drawn - in the bone update, as they'll be drawn from the pose as it is just then, as
-    /// SkinBoneNow has it.</summary>
-    private unsafe Matrix4x4[]? MeasuredBones(nint actor, Measured m, int[] only) {
+    /// SkinBoneNow has it. <paramref name="forHits"/>: only is this one's ForHits - and the face's bones and the like are where
+    /// they'll be drawn too, not where they last were.</summary>
+    private unsafe Matrix4x4[]? MeasuredBones(nint actor, Measured m, int[] only, MeasuredNeeds? forHits = null) {
         if(!OnBoneThread) {
             if(m.PosedFrame != measuredFrame) MeasuredPose(actor, m);   // (not asked about for a while: not looked at yet)
             return m.Good ? m.Seen : null;
         }
         var pose = Pose(actor, out _);
-        if(pose == null || m.Body is not { } measuredBody || m.Seen.Length < measuredBody.Bones.Length) return null;
+        var needs = forHits ?? m.Needs;
+        if(pose == null || m.Body is not { } measuredBody || needs == null || needs.Of != measuredBody || m.Seen.Length < measuredBody.Bones.Length) return null;
         bodies.TryGetValue(actor, out var body);
-        if(m.NowBody != measuredBody || m.Skeleton != (nint)pose->Skeleton || m.SkeletonBones != pose->Skeleton->Bones.Length) MeasuredMap(m, measuredBody, pose, body ?? new Body { Actor = actor });
+        if(m.NowNeeds != needs || m.Skeleton != (nint)pose->Skeleton || m.SkeletonBones != pose->Skeleton->Bones.Length) MeasuredMap(m, needs, pose, body ?? new Body { Actor = actor });
         // (posed by a kiss, after this: as drawn last frame)
         var drawn = body != null && body.KissPosedFrame >= renderFrame - 2 && !(skins.TryGetValue(actor, out var cloud) && cloud.ClimaxPosedFrame == renderFrame) ? body.Drawn : null;
         // (what Customize+ does: only as measured on the last frame's bones - left from longer ago, it has the change of
@@ -399,9 +441,10 @@ public sealed partial class Plugin {
         var jiggled = jiggledFrame == renderFrame;
         foreach(var k in only) {
             ref var one = ref m.Now[k];
-            var b = m.Outfit!.Needs[k];
+            var b = needs.All[k];
             one.Asked = renderFrame;
-            if(one.At < 0) { m.Bones[b] = m.Seen[b]; continue; }   // (the face's, the hair's...: as last drawn)
+            // (the face's, the hair's...: as last drawn)
+            if(one.At < 0) { m.Bones[b] = forHits != null && HungBoneNow(body ?? BodyFor(actor), pose, measuredBody.Bones[b].Name, out var hung) ? hung : m.Seen[b]; continue; }
             var asDrawn = drawn != null && one.At < drawn.Length;
             var bone = asDrawn ? drawn![one.At] : default;
             if(!asDrawn && (pose->ModelInSync == 0 || !PeekModel(pose, one.At, out bone))) {
@@ -415,11 +458,15 @@ public sealed partial class Plugin {
         return m.Bones;
     }
 
-    /// <summary>Where the bones its spots go with are in its skeleton (looked up once for a body and a skeleton).</summary>
-    private static unsafe void MeasuredMap(Measured m, BodyMeasures of, hkaPose* pose, Body body) {
-        m.Now = Array.ConvertAll(m.Outfit!.Needs, b => new MeasuredBone { At = BoneIndex(body, pose, of.Bones[b].Name), Asked = -10, Recorded = -10, Changed = -10 });
+    /// <summary>Where the bones it needs are in its skeleton (looked up once for a list of them and a skeleton).</summary>
+    private static unsafe void MeasuredMap(Measured m, MeasuredNeeds needs, hkaPose* pose, Body body) {
+        var of = needs.Of;
+        var now = Array.ConvertAll(needs.All, b => new MeasuredBone { At = BoneIndex(body, pose, of.Bones[b].Name), Asked = -10, Recorded = -10, Changed = -10 });
+        // (only its surface came or went: what's known of Customize+ on the outfit's own bones stays)
+        if(m.NowNeeds?.Of == of && m.Skeleton == (nint)pose->Skeleton && m.SkeletonBones == pose->Skeleton->Bones.Length) Array.Copy(m.Now, now, needs.Own);
+        m.Now = now;
         if(m.Bones.Length != of.Bones.Length) m.Bones = new Matrix4x4[of.Bones.Length];
-        (m.NowBody, m.Skeleton, m.SkeletonBones) = (of, (nint)pose->Skeleton, pose->Skeleton->Bones.Length);
+        (m.NowNeeds, m.Skeleton, m.SkeletonBones) = (needs, (nint)pose->Skeleton, pose->Skeleton->Bones.Length);
     }
 
     // ---------------------------------------------------------------- what goes by it

@@ -116,6 +116,7 @@ public sealed partial class Plugin {
         public long CheckedAt;                    // when that was last compared (ms)
         public float[] ChainLength = Array.Empty<float>();   // penis chains' rest lengths
         public bool[]? GenitalBone;               // (per bone: a penis's - erect or flaccid - or a testicle's: cum slides off them)
+        public Dictionary<string, int>? Slots;    // (the bone update's: each of BoneNames' place in it - made when first asked for: ShotHits.cs)
         public readonly float[] PalmDepth = { -1, -1 };
         // bone update: each skin bone's rest-to-now transform, cached for the frame
         public int[] FrameStamp = Array.Empty<int>();
@@ -1687,13 +1688,15 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update) a point of cum still on someone's skin (not kept yet), their body read again since:
     /// put on the new reading from where it sat at rest. False: no place on it (nothing that near, or something worn
-    /// over it now) - let it go. True with nothing changed: the same reading, or none to put it on yet.</summary>
-    private bool SkinPointStill(nint actor, ref int read, ref int vertex, ref int[] around, KeptAnchor anchor) {
+    /// over it now) - let it go. True with nothing changed: the same reading, or none to put it on yet.
+    /// <paramref name="own"/>: the place it's at between the points - on with it while the clothes are the same.</summary>
+    private bool SkinPointStill(nint actor, ref int read, ref int vertex, ref int[] around, KeptAnchor anchor, ref OwnPoint? own) {
         // (no reading of it at all - gone, or just being swapped for a new one - or not read yet: as it was)
         if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || cloud.Read == read || cloud.Vertices.Count == 0 || cloud.RestGrid == null) return true;
         vertex = KeptPlace(cloud, anchor, out _);
         around = SkinAround(cloud, vertex);
         read = cloud.Read;
+        own = own?.In(cloud);
         return vertex >= 0;
     }
 
