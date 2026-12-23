@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 //  - how it comes goes by the spot alone (MeetPose): swung forward for the front of the upper arm, the elbow bent too for the forearm;
 //  - the hand's arm is worked out with this one where it'll be, and it's drawn on its way there afterwards;
 //  - told with the hold ("nm"), as meant for the spot: the pairs' screens turn the arm by it, none works out whether it comes;
-//  - no arm holds the hand there either: it goes back, and stays for that spot;
+//  - it sets out once an arm's found to hold the hand there. None is: it stays as it hangs, for that spot;
 //  - it comes out from under the mouse: a drag goes on from the spot as it's drawn, not from where the mouse is (MeetMouse).
 // Its turns are three angles in a Vector3, degrees from how the animation has it: X forward (the upper arm at the shoulder), Y the
 // elbow bent further, Z inward (the forearm in across the body, round the upper arm).
@@ -29,6 +29,7 @@ public sealed partial class Plugin {
     private static readonly Vector3 MeetLimit = new(75, 110, 75);    // (the most taken from a pair)
     private const float MeetSpring = 10f;                            // (1 / s: how it goes there and back)
     private const float MeetNear = 0.12f;                            // (m: a hand this close to its spot goes along with the arm, one further off to where it'll be)
+    private const float MeetHeld = ArmFar + 0.02f;                   // (m at rest, from the spot asked for: the hand's held there, or beside it - not where it was sent from)
     private const float MeetThere = 0.2f;                            // (degrees: as good as there)
 
     /// <summary>How an arm's turned to meet a hand: as worked with (Turn) and as drawn - the same once it's there.</summary>
@@ -36,6 +37,7 @@ public sealed partial class Plugin {
         public Vector3 Turn, Drawn, Speed;
         public bool There;
         public bool On;          // (meeting it: not on its way back)
+        public bool Out;         // (...and an arm holds the hand there: it's set out)
         public HandHold? For;    // (whose hand, and the spot on the skin at rest)
         public Vector3 Spot;
         public int Frame;
@@ -178,6 +180,10 @@ public sealed partial class Plugin {
                 // (not posed for a while, off the screen say, and the hand's there again at once: so is the arm)
                 if(!seen && hold is { NewArm: true, Weight: >= 1 }) (now.Turn, now.Drawn, now.There) = (want, want, true);
             }
+            // (it sets out once an arm holds the hand there: for many a spot none does, and it'd come and go for nothing)
+            var holds = hold.Told is { IsNone: false } told && Vector3.Distance(told.Spot, spot) < MeetHeld;
+            if(!now.On && !holds) (now.Turn, now.There) = (want, false);
+            now.Out |= now.There || holds;
             if(!now.There && !near && !lies) now.Turn = want;
             // (none held it there with the arm hanging: looked for again now that it comes)
             if(local && !(now.On && near && now.Spot == spot) && armHands[1 - met] is { State: LinkIk.ArmState.Refused } refused && refused.Hold == hold) {
@@ -185,13 +191,13 @@ public sealed partial class Plugin {
                 refused.State = LinkIk.ArmState.None;
             }
             (now.On, now.For, now.Spot) = (true, hold, spot);
-        } else now.On = false;
+        } else now.On = now.Out = false;
         // (it's taken hold of something itself: back as it's drawn, nothing worked out ahead of that)
         if(set[met] != null) (now.Turn, now.There) = (now.Drawn, true);
         dt = Math.Clamp(dt, 0, 0.1f);
         var fade = MathF.Exp(-MeetSpring * dt);
         if(!now.There) now.Turn = want + (now.Turn - want) * fade;
-        var to = now.There ? want : now.Turn;
+        var to = !now.Out ? default : now.There ? want : now.Turn;
         var push = (now.Speed + (now.Drawn - to) * MeetSpring) * dt;
         now.Drawn = to + (now.Drawn - to + push) * fade;
         now.Speed = (now.Speed - push * MeetSpring) * fade;
