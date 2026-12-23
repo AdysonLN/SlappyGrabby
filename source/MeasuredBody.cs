@@ -51,6 +51,8 @@ public sealed partial class Plugin {
         public MouthPlace? Mouth;                                 // (its mouth's: kept likewise)
         public MeasuredRests? Rests;                              // (its points on one bone: kept likewise)
         public long OpenedAt;                       // (when we last posed an opening of it: HolePose)
+        public int ClitMoved = -10;                 // (the last frame we moved her clit: HolePose, ApplyClits)
+        public Matrix4x4?[] ClitOnHip = [];         // (as Outfit's Clit: its own bones against the hip's as last drawn when we hadn't - none: not seen yet)
         public MeasuredNeeds? Needs;                // (which of its bones are kept up: there once they've been looked at)
         public Matrix4x4[] Seen = Array.Empty<Matrix4x4>();    // (as last drawn: only the ones in Needs.All are kept up)
         public SkinCloud? FrontCloud;               // (the skin and the body MeasuredFrontVertex looked at last...)
@@ -96,8 +98,8 @@ public sealed partial class Plugin {
     /// <summary>Where an opening's skin is, in the hip bone's own space: at rest and as last drawn closed. Start: the StartBy a
     /// spot comes with, there (it's At and StartBy together that sit on the opening). Canal: the way its canal runs in from
     /// there, as last drawn closed (none: this body has none that tells). Into: the way in there whatever it has - along that
-    /// canal, else straight in through the skin about it. Clit: a pussy's, there as last drawn - but not as far as it's pulled
-    /// along by a lick (none: this body has none that tells).</summary>
+    /// canal, else straight in through the skin about it. Clit: a pussy's, there as last drawn - but not as far as we moved it, a
+    /// lick pulling it along (none: this body has none that tells).</summary>
     private sealed class OpeningPlace(Vector3 rest, Vector3 now, Vector3 start, Vector3 canal, Vector3 into) {
         public readonly Vector3 Rest = rest, Start = start;
         public Vector3 Now = now, Canal = canal, Into = into, Clit;
@@ -119,7 +121,6 @@ public sealed partial class Plugin {
         public readonly bool TipSoft;           // (...of the flaccid one)
         public readonly float? TipPast;         // (how far its shaft's skin goes on past the last joint, as a share of its joints' length: dpsTips...)
         public readonly float ShaftJoints;      // (...and that length, as a share of how far the skin goes)
-        public readonly (Vector3 Left, Vector3 Right, float Size)? Breasts;   // (the middles of their balls, against j_mune_*; how big across they are)
         public readonly Vector3? LipsBy;        // (LineUpShift: the lips' middle from where their joints have it, against the head's bone...)
         public readonly Vector3? BreastsBy;     // (...and the breasts' from where TitsBreasts has the usual one's, against the chest's)
         public readonly Vector3? Tongue;        // (its tongue's very end, against its last bone's: DroolAnchor)
@@ -151,9 +152,7 @@ public sealed partial class Plugin {
             }
             if(body.Shape.Breast(true) is not { } left || body.Shape.Breast(false) is not { } right ||
                !Rest("j_mune_l", out var leftBone, out var ofLeft) || !Rest("j_mune_r", out var rightBone, out var ofRight)) return;
-            var (leftAt, rightAt, size) = (Vector3.Transform(left.Middle.Rest, ofLeft), Vector3.Transform(right.Middle.Rest, ofRight), left.Radius + right.Radius);
-            if(!Near(leftAt, 0.3f) || !Near(rightAt, 0.3f) || !(size is > 0.02f and < 0.6f)) return;
-            Breasts = (leftAt, rightAt, size);
+            if(!Near(Vector3.Transform(left.Middle.Rest, ofLeft), 0.3f) || !Near(Vector3.Transform(right.Middle.Rest, ofRight), 0.3f) || !(left.Radius + right.Radius is > 0.02f and < 0.6f)) return;
             var usual = (Vector3.Transform(TitsFrontL * (TitsBreastLength * 0.5f), leftBone) + Vector3.Transform(TitsFrontR * (TitsBreastLength * 0.5f), rightBone)) * 0.5f;
             if(Rest(DpsBone(DpsTits), out _, out var ofChest) && Vector3.TransformNormal((left.Middle.Rest + right.Middle.Rest) * 0.5f - usual, ofChest) is var off && Near(off, 0.1f)) BreastsBy = off;
         }
@@ -168,7 +167,7 @@ public sealed partial class Plugin {
         public readonly int[] Neck;                             // (the cut a collar goes round)
         public readonly (int Bone, Matrix4x4? OnHip)[] Clit = [];   // (these are places in the body's bones - and its own bones as they rest against the hip's)
         public readonly int[] Hip = new int[2];                 // (each opening's bone)
-        public readonly int[] HipOnly;                          // (the butthole's, as MeasuredBones takes it)
+        public readonly int[] HipOnly;                          // (the butthole's, as MeasuredBones takes it - the pussy's is the same one)
         public readonly int[] Shaft;                            // (its shaft's rings, root and tip)
         public readonly BodyRing[] ShaftCuts;                   // (what goes round it: MeasuredShaftRing)
         public readonly OpeningPlace?[] Rest = new OpeningPlace?[2];
@@ -393,6 +392,7 @@ public sealed partial class Plugin {
             m.Openings = MeasuredOpenings(m.Outfit, m.Openings);
             m.Mouth = m.Outfit.Mouth is { } mouth ? new(mouth.Rest, m.Mouth is { } was ? mouth.Rest + was.Now - was.Rest : mouth.Rest, mouth.Back) { Size = m.Mouth?.Size ?? 1f } : null;
             m.Rests = m.Outfit.Rests;
+            m.ClitOnHip = new Matrix4x4?[m.Outfit.Clit.Length];
             m.Body = body;
             if(LoggingOn) Log.Warning($"[measured] {NameOf(actor)}: {(body.Shape.Missing.Length + body.Parts.Missing.Length == 0 ? "all there" : string.Join(" ", body.Shape.Missing) + " " + string.Join(" ", body.Parts.Missing))}");
         }
@@ -445,8 +445,10 @@ public sealed partial class Plugin {
     /// <summary>Its bones in the measured body's order (model space), for the At of the spots those bones are for (Outfit's
     /// lists; the others hold anything): as drawn - in the bone update, as they'll be drawn from the pose as it is just then, as
     /// SkinBoneNow has it. <paramref name="forHits"/>: only is this one's ForHits - and the face's bones and the like are where
-    /// they'll be drawn too, not where they last were.</summary>
-    private unsafe Matrix4x4[]? MeasuredBones(nint actor, Measured m, int[] only, MeasuredNeeds? forHits = null) {
+    /// they'll be drawn too, not where they last were. <paramref name="posed"/>: for what we push or go after ourselves - always
+    /// this frame's pose with nothing but Customize+'s change on it (MeasuredRecord's: call for it, measuredUsed), never last
+    /// frame's bones or RecordPre's change, which have our own of last frame in them. Null then if one's not in this skeleton.</summary>
+    private unsafe Matrix4x4[]? MeasuredBones(nint actor, Measured m, int[] only, MeasuredNeeds? forHits = null, bool posed = false) {
         if(!OnBoneThread) {
             if(m.PosedFrame != measuredFrame) MeasuredPose(actor, m);   // (not asked about for a while: not looked at yet)
             return m.Good ? m.Seen : null;
@@ -457,16 +459,17 @@ public sealed partial class Plugin {
         bodies.TryGetValue(actor, out var body);
         if(m.NowNeeds != needs || m.Skeleton != (nint)pose->Skeleton || m.SkeletonBones != pose->Skeleton->Bones.Length) MeasuredMap(m, needs, pose, body ?? new Body { Actor = actor });
         // (posed by a kiss, after this: as drawn last frame)
-        var drawn = body != null && body.KissPosedFrame >= renderFrame - 2 && !(skins.TryGetValue(actor, out var cloud) && cloud.ClimaxPosedFrame == renderFrame) ? body.Drawn : null;
+        var drawn = !posed && body != null && body.KissPosedFrame >= renderFrame - 2 && !(skins.TryGetValue(actor, out var cloud) && cloud.ClimaxPosedFrame == renderFrame) ? body.Drawn : null;
         // (what Customize+ does: only as measured on the last frame's bones - left from longer ago, it has the change of
         // pose since then in it too)
-        var customized = body != null && (m.Recorded == renderFrame ? m.RecordedBefore : m.Recorded) == renderFrame - 1;
+        var customized = !posed && body != null && (m.Recorded == renderFrame ? m.RecordedBefore : m.Recorded) == renderFrame - 1;
         // (the breasts bounced already: Delta has last frame's bounce in it - what MeasuredRecord took at the end hasn't)
         var jiggled = jiggledFrame == renderFrame;
         foreach(var k in only) {
             ref var one = ref m.Now[k];
             var b = needs.All[k];
             one.Asked = renderFrame;
+            if(one.At < 0 && posed) return null;
             // (the face's, the hair's...: as last drawn)
             if(one.At < 0) { m.Bones[b] = forHits != null && HungBoneNow(body ?? BodyFor(actor), pose, measuredBody.Bones[b].Name, out var hung) ? hung : m.Seen[b]; continue; }
             var asDrawn = drawn != null && one.At < drawn.Length;
@@ -511,6 +514,30 @@ public sealed partial class Plugin {
         ball = part.At(bones);
         front = part.Front.At(bones).At;
         return float.IsFinite(ball.At.X + ball.At.Y + ball.At.Z + front.X + front.Y + front.Z) && ball.Radius is > 0.005f and < 1f;
+    }
+
+    /// <summary>Both breasts as the balls they were measured as, now (model space): their middles, and how big across. In the bone
+    /// update on their bones as pushed this frame: a titjob's own push goes by them. False: not measured.</summary>
+    private bool MeasuredBreasts(nint actor, out Vector3 left, out Vector3 right, out float size) {
+        left = right = default;
+        size = 0f;
+        if(MeasuredFor(actor) is not { } m || m.Shape!.Breast(true) is not { } its || m.Shape.Breast(false) is not { } other) return false;
+        if(OnBoneThread) measuredUsed.Add(actor);
+        if(MeasuredBones(actor, m, m.Outfit!.Balls[0], posed: true) is not { } bones) return false;
+        var ball = its.At(bones);
+        if(MeasuredBones(actor, m, m.Outfit.Balls[1], posed: true) is not { } more) return false;
+        var second = other.At(more);
+        (left, right, size) = (ball.At, second.At, ball.Radius + second.Radius);
+        return float.IsFinite(left.X + left.Y + left.Z + right.X + right.Y + right.Z) && size is > 0.02f and < 2f;
+    }
+
+    /// <summary>(The bone update) the hip bone of a measured body as this frame's pose will be drawn (model space), Customize+'s
+    /// change of it in: what the places in its space were measured against. False: not measured, or not the bone update.</summary>
+    private bool MeasuredHip(nint actor, out Vector3 at, out Quaternion turn) {
+        (at, turn) = (default, Quaternion.Identity);
+        if(!OnBoneThread || MeasuredFor(actor) is not { } m || m.Outfit!.HipOnly is not { Length: 1 } hip) return false;
+        measuredUsed.Add(actor);
+        return MeasuredBones(actor, m, hip, posed: true) is { } bones && Matrix4x4.Decompose(bones[m.Outfit.Hip[1]], out _, out turn, out at) && float.IsFinite(at.X + at.Y + at.Z + turn.W);
     }
 
     /// <summary>A nipple as measured (world: 0 left, 1 right), that far out of the skin, and the way the skin faces there. None
@@ -664,14 +691,23 @@ public sealed partial class Plugin {
         place.Size = Math.Clamp((size.X + size.Y + size.Z) / 3f, 0.3f, 3f);
     }
 
-    /// <summary>(UI) her clit as drawn now, in the hip bone's own space - its own bone as the hip would carry it: a lick draws that
-    /// one along (ApplyClits), and would go after itself.</summary>
+    /// <summary>(UI) her clit as drawn now, in the hip bone's own space - while we move its own bones (a lick draws them along, and
+    /// would go after itself; her pussy opened) with those on the hip as they were drawn before that. Not seen so yet: as they
+    /// rest.</summary>
     private void MeasuredClitNow(Measured m) {
         if(m.Openings[0] is not { } place || m.Parts!.Clit is not { } clit || m.Outfit!.Clit is not { Length: > 0 } goesWith) return;
         var hip = m.Seen[m.Outfit.Hip[0]];
         if(!Matrix4x4.Decompose(hip, out _, out var turn, out var bone)) return;
         if(measuredClosed.Length < m.Seen.Length) measuredClosed = new Matrix4x4[m.Seen.Length];
-        foreach(var (b, onHip) in goesWith) measuredClosed[b] = onHip is { } own ? own * hip : m.Seen[b];
+        // (one frame more: a lick stopped at once is put back the frame after)
+        var before = renderFrame - m.ClitMoved > 2 && Matrix4x4.Invert(hip, out var offHip) ? offHip : (Matrix4x4?)null;
+        for(var i = 0; i < goesWith.Length; i++) {
+            var (b, atRest) = goesWith[i];
+            measuredClosed[b] = m.Seen[b];
+            if(atRest is not { } rest) continue;
+            if(before is { } undo && m.Seen[b] * undo is var now && float.IsFinite(now.M11 + now.M41)) m.ClitOnHip[i] = now;
+            measuredClosed[b] = (m.ClitOnHip[i] ?? rest) * hip;
+        }
         var at = Vector3.Transform(clit.At(measuredClosed).At - bone, Quaternion.Inverse(turn));
         if(float.IsFinite(at.X + at.Y + at.Z)) place.Clit = at;
     }

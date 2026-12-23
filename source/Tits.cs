@@ -320,31 +320,19 @@ public sealed partial class Plugin {
     private const float TitsBreastLength = 0.1193f;
 
     /// <summary>The middle of each breast as it is now (model), and how far a breast reaches from its bone (model) - as
-    /// measured (MeasuredBody.cs): the balls they are, on their bones as pushed this frame, and how big across.</summary>
+    /// measured (MeasuredBreasts): the balls they are, on their bones as pushed this frame, and how big across.</summary>
     private unsafe bool TitsBreasts(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, out Vector3 left, out Vector3 right, out float size) {
         left = right = default;
         size = 0f;
         int l = BoneIndex(body, pose, "j_mune_l"), r = BoneIndex(body, pose, "j_mune_r"), back = BoneIndex(body, pose, "j_sebo_b");
         if(l < 0 || r < 0 || !Read(pose, l, out var lAt, out var lTurn) || !Read(pose, r, out var rAt, out var rTurn)) return false;
+        if(MeasuredBreasts(actor, out left, out right, out size)) return true;
         // (how big: the breast bones' own scale, against the chest's)
         static float Mean(FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf t) => (MathF.Abs(t.Scale.X) + MathF.Abs(t.Scale.Y) + MathF.Abs(t.Scale.Z)) / 3f;
         var grow = 1f;
-        Vector3 lGrow = Vector3.One, rGrow = Vector3.One;
         if(PeekModel(pose, l, out var lm) && PeekModel(pose, r, out var rm)) {
             var against = back >= 0 && PeekModel(pose, back, out var bm) && Mean(bm) > 0.05f ? Mean(bm) : 1f;
             grow = Math.Clamp((Mean(lm) + Mean(rm)) * 0.5f / against, 0.5f, 3f);
-            static Vector3 Each(FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf t, float against) =>
-                Vector3.Clamp(Vector3.Abs(ToVector(t.Scale)) / against, new(0.5f), new(3f));
-            (lGrow, rGrow) = (Each(lm, against), Each(rm, against));
-        }
-        if(MeasuredAsk(actor)?.Rests?.Breasts is { } own) {
-            // (the middle goes with its bone, each way as much as the bone's grown that way - the bone's rarely grown evenly; the
-            // ball's skin goes about half with the chest, so it grows half as much. Read in the game on a body grown 1.13 / 1.56 /
-            // 1.54: the middle 6 mm off so, 29 with the mean; the ball 1.17 times as big across)
-            size = own.Size * (1f + grow) * 0.5f;
-            left = lAt + Vector3.Transform(own.Left * lGrow, lTurn);
-            right = rAt + Vector3.Transform(own.Right * rGrow, rTurn);
-            return float.IsFinite(left.X + left.Y + left.Z + right.X + right.Y + right.Z);
         }
         size = TitsBreastLength * grow;
         left = lAt + Vector3.Transform(TitsFrontL, lTurn) * (size * 0.5f);

@@ -204,6 +204,7 @@ public sealed partial class Plugin {
             if(which == 0 && name == "iv_kuritto") {
                 if(clitNudges.TryGetValue(actor, out var nudge) && nudge.Frame == renderFrame) by += nudge.By;
                 clitPosed.Add(actor);
+                if(m != null) m.ClitMoved = renderFrame;
             }
             var r = s;
             r.Translation.X += by.X; r.Translation.Y += by.Y; r.Translation.Z += by.Z;
@@ -264,6 +265,7 @@ public sealed partial class Plugin {
                     continue;
                 }
                 if(i < 0 || i >= count || !MouthStart(pose, i, out var s)) continue;
+                if(measured.TryGetValue(actor, out var m)) m.ClitMoved = renderFrame;   // (its measured clit stays where it was before)
                 var r = s;
                 r.Translation.X += nudge.By.X; r.Translation.Y += nudge.By.Y; r.Translation.Z += nudge.By.Z;
                 MouthWrite(pose, i, s, r);
