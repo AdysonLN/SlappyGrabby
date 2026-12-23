@@ -93,6 +93,8 @@ public sealed partial class Plugin {
         public PickState? PickScratch;   // (the mouse's look over this skin: its lists, kept from frame to frame)
         public int[][] PatchPoints = Array.Empty<int[]>();   // (each patch's skin points: into Vertices)
         public int[] LoosePoints = Array.Empty<int>();       // (the points in no patch: always looked at)
+        // (each patch's skin a hand can rest on: the box it's in at rest, and every bone that moves any of it)
+        public (Vector3 Middle, Vector3 Half, int[] Bones)[] PatchBoxes = Array.Empty<(Vector3, Vector3, int[])>();
         public int[][] BonePatches = Array.Empty<int[]>();   // (per bone: its patches - none: empty)
         public (Vector3 Local, float Radius)[] BoneBalls = Array.Empty<(Vector3, float)>();   // (per bone: a ball all its patches' skin is in, the bone's own space)
         public readonly Dictionary<string, string> Parents = new();   // bone -> its parent (for the race reshaping)
@@ -337,6 +339,8 @@ public sealed partial class Plugin {
             foreach(var f in new[] { "hito", "naka", "kusu", "ko" }) { handBones[$"j_{f}_a_{sn}"] = side; handBones[$"j_{f}_b_{sn}"] = side; handBones[$"iv_{f}_c_{sn}"] = side; }
             handBones[$"j_oya_a_{sn}"] = side; handBones[$"j_oya_b_{sn}"] = side;
         }
+        var used = new List<int>();   // (one vertex's bones and weights: the same two lists for all of them)
+        var ws = new List<float>();
         var boneSlot = new Dictionary<string, int>();
         int Slot(string bone) {
             if(boneSlot.TryGetValue(bone, out var slot)) return slot;
@@ -464,8 +468,8 @@ public sealed partial class Plugin {
                         }
                         if(kind == null || best < 0.05f || sum <= 0) continue;
                         // keep every bone it's weighted to (the game blends them all)
-                        var used = new List<int>();
-                        var ws = new List<float>();
+                        used.Clear();
+                        ws.Clear();
                         for(var k = 0; k < n; k++) {
                             if(weights[k] <= 0 || slots[k] >= mesh.Bones.Length) continue;
                             var bone = mesh.Bones[slots[k]];
@@ -1172,7 +1176,22 @@ public sealed partial class Plugin {
         cloud.LoosePoints = loose.ToArray();
         cloud.BonePatches = Array.ConvertAll(ofBone, list => list?.ToArray() ?? Array.Empty<int>());
         cloud.BoneBalls = balls;
+        cloud.PatchBoxes = Array.ConvertAll(cloud.PatchPoints, list => PatchBox(cloud, list));
         cloud.Patches = patches;
+    }
+
+    /// <summary>A patch's skin a hand can rest on: the box it's in at rest, and every bone that moves any of it.</summary>
+    private static (Vector3 Middle, Vector3 Half, int[] Bones) PatchBox(SkinCloud cloud, int[] list) {
+        Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+        var bones = new List<int>();
+        foreach(var n in list) {
+            var v = cloud.Vertices[n];
+            if(!ZoneDef.Touchable(v.Kind)) continue;
+            low = Vector3.Min(low, v.Rest);
+            high = Vector3.Max(high, v.Rest);
+            foreach(var bone in v.Bones) if(!bones.Contains(bone)) bones.Add(bone);
+        }
+        return bones.Count == 0 ? (Vector3.Zero, Vector3.Zero, Array.Empty<int>()) : ((low + high) / 2, (high - low) / 2, bones.ToArray());
     }
 
     /// <summary>One character's bones as they are now, for a pick: each asked for once, when it's first needed.</summary>
@@ -1641,7 +1660,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand skin point, blended over every bone it's weighted to (reshaped for the race first).</summary>
-    private static HandPoint? HandPointOf(SkinCloud cloud, string[] meshBones, byte[] slots, float[] weights, int n, string top, Vector3 p,
+    private static HandPoint? HandPointOf(SkinCloud cloud, string[] meshBones, MdlReader.Slots slots, MdlReader.SlotWeights weights, int n, string top, Vector3 p,
         Func<string, RaceDeformer.Affine>? reshape) {
         var bones = new List<string>();
         var ws = new List<float>();

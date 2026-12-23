@@ -11,11 +11,22 @@ namespace GrabbySlappy;
 /// use. Reads both the old (v5) and the Dawntrail (v6) layouts, which the game data library can't always read.
 /// </summary>
 internal sealed class MdlReader {
+    // (a vertex's up to 8 bone indices / weights, kept in the vertex itself: as arrays they were two more objects for
+    // every vertex of every model someone wears - hundreds of thousands at once, and the game stopped to clear them away)
+    internal readonly struct Slots(ulong bytes, int length) {
+        public int Length => length;
+        public byte this[int k] => (byte)(bytes >> (k * 8));
+    }
+    internal readonly struct SlotWeights(ulong bytes, int length) {
+        public int Length => length;
+        public float this[int k] => (byte)(bytes >> (k * 8)) / 255f;
+    }
+
     internal sealed class MeshData {
         public string[] Bones = Array.Empty<string>();          // a vertex's bone index points into these
         public string Material = string.Empty;                   // its material's name (hair meshes say so)
         public int Total;                                        // (how many vertices it has - Vertices: only those drawn, when told what's shown)
-        public List<(Vector3 Position, Vector3 Normal, byte[] Indices, float[] Weights)> Vertices = new();
+        public List<(Vector3 Position, Vector3 Normal, Slots Indices, SlotWeights Weights)> Vertices = new();
         public List<int>? Triangles; // optional, indexed into the filtered Vertices
         public List<uint> Parts = new();                         // (each kept vertex's piece: its submesh's attributes - when told what's shown)
         public bool Hidden;                                      // (told what's shown: none of its pieces are - Vertices still has them all)
@@ -215,18 +226,21 @@ internal sealed class MdlReader {
                     for(var at = start; at < end; at += 2) raw.Add(BitConverter.ToUInt16(data, (int)at));
             }
 
+            // (their lists made that long at once - not grown and thrown away on the way there)
+            int drawn = mesh.VertexCount;
+            if(used != null) { drawn = 0; foreach(var u in used) if(u) drawn++; }
+            data0.Vertices.EnsureCapacity(drawn);
+            data0.Parts.EnsureCapacity(drawn);
             for(var v = 0; v < mesh.VertexCount; v++) {
                 if(used != null && !used[v]) continue;
                 var p = ReadPosition(data, VertexAt(vertexOffset[0], mesh.BufferOffset, mesh.Stride, position.Value, v), position.Value.Type);
                 // (no weights - a rigid mesh: all on its bone table's first bone)
-                var wBytes = weights is { } we ? ReadBytes(data, VertexAt(vertexOffset[0], mesh.BufferOffset, mesh.Stride, we, v), we.Type) : new byte[] { 255, 0, 0, 0 };
-                var iBytes = indices is { } ie ? ReadBytes(data, VertexAt(vertexOffset[0], mesh.BufferOffset, mesh.Stride, ie, v), ie.Type) : new byte[] { 0, 0, 0, 0 };
-                if(p == null || wBytes == null || iBytes == null) break;
-                var w = new float[wBytes.Length];
-                for(var k = 0; k < w.Length; k++) w[k] = wBytes[k] / 255f;
+                var wBytes = weights is { } we ? ReadBytes(data, VertexAt(vertexOffset[0], mesh.BufferOffset, mesh.Stride, we, v), we.Type) : (255, 4);
+                var iBytes = indices is { } ie ? ReadBytes(data, VertexAt(vertexOffset[0], mesh.BufferOffset, mesh.Stride, ie, v), ie.Type) : (0, 4);
+                if(p == null || wBytes is not { } w || iBytes is not { } bones) break;
                 var n = normal is { } ne ? ReadNormal(data, VertexAt(vertexOffset[0], mesh.BufferOffset, mesh.Stride, ne, v), ne.Type) : Vector3.Zero;
                 if(remap != null) remap[v] = data0.Vertices.Count;
-                data0.Vertices.Add((p.Value, n, iBytes, w));
+                data0.Vertices.Add((p.Value, n, new Slots(bones.Bytes, bones.Length), new SlotWeights(w.Bytes, w.Length)));
                 data0.Parts.Add(parts != null && used != null ? parts[v] : 0);
             }
             if(remap != null && data0.Triangles is { } indices0)
@@ -323,12 +337,10 @@ internal sealed class MdlReader {
     }
 
     // weights / indices: 4 bytes (UByte4, NByte4) or 8 bytes (UShort4: Dawntrail's 8 weights / 8 bones as bytes)
-    private static byte[]? ReadBytes(byte[] data, long at, byte type) {
+    private static (ulong Bytes, int Length)? ReadBytes(byte[] data, long at, byte type) {
         var size = type is 16 or 17 or 7 or 10 ? 8 : 4;
         if(at < 0 || at + size > data.Length) return null;
-        var bytes = new byte[size];
-        Array.Copy(data, at, bytes, 0, size);
-        return bytes;
+        return (size == 8 ? BitConverter.ToUInt64(data, (int)at) : BitConverter.ToUInt32(data, (int)at), size);
     }
 
     private static string ReadString(byte[] strings, uint offset) {
