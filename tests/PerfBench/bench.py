@@ -54,13 +54,19 @@ VARIANTS = {
 LOCAL_ONLY = ("ArmRebuild", "MeasuredSpots", "SurfaceSkin", "DpsRestHands", "AnimSync")   # settings the others drop when they save
 IDENTIFY = 'return PluginInstance("GrabbySlappy").GetType().Assembly.ManifestModule.ModuleVersionId.ToString();'
 PUT_BACK = """
-var p = (GrabbySlappy.Plugin)PluginInstance("GrabbySlappy");
+using GrabbySlappy;
+var p = (Plugin)PluginInstance("GrabbySlappy");
 var changed = new List<string>();
 foreach(var (name, value) in (System.Text.Json.Nodes.JsonObject)Args["kept"]) {
     var field = p.config.GetType().GetField(name);
     object was = field.GetValue(p.config);
     object want = field.FieldType == typeof(bool) ? value.GetValue<bool>() : field.FieldType.IsEnum ? Enum.ToObject(field.FieldType, value.GetValue<int>()) : value.GetValue<int>();
     if(!want.Equals(was)) { field.SetValue(p.config, want); changed.Add(name); }
+}
+foreach(var one in (System.Text.Json.Nodes.JsonArray)Args["people"]) {
+    var (list, id, value) = ((string)one[0], (string)one[1], (Settings.EmotePolicy)one[2].GetValue<int>());
+    if(list == "auto") { if(p.config.AutoPairPrefs.Find(a => a.Ident == id) is { AnimSync: null } pref) { pref.AnimSync = value; changed.Add("a person's Animation Sync"); } }
+    else if((list == "" ? p.config.SyncPairs : p.config.CharacterSyncs.TryGetValue(list, out var c) ? c.Pairs : null)?.Find(s => s.Uid == id) is { AnimSync: null } pair) { pair.AnimSync = value; changed.Add("a pair's Animation Sync"); }
 }
 if(changed.Count > 0) p.Save();
 return changed;
@@ -268,7 +274,14 @@ def keep_settings():
         print("a run broke off before this one: putting local's settings back first")
         restore_settings()
     now = json.loads(CONFIG.read_text(encoding="utf-8-sig"))
-    KEPT.write_text(json.dumps({n: now[n] for n in LOCAL_ONLY if n in now}), encoding="utf-8")
+    KEPT.write_text(json.dumps({"kept": {n: now[n] for n in LOCAL_ONLY if n in now}, "people": people(now)}), encoding="utf-8")
+
+
+def people(config):
+    """What's set per person that only local has (Animation Sync): [list, who, value]; the list is auto, "" (this character's pairs) or a character's."""
+    lists = [("auto", "Ident", config.get("AutoPairPrefs")), ("", "Uid", config.get("SyncPairs"))]
+    lists += [(who, "Uid", own.get("Pairs")) for who, own in (config.get("CharacterSyncs") or {}).items() if isinstance(own, dict)]
+    return [[name, one[key], one["AnimSync"]] for name, key, ones in lists for one in ones or [] if one.get("AnimSync") is not None]
 
 
 def restore_settings():
@@ -278,7 +291,7 @@ def restore_settings():
     use("local")
     kept = json.loads(KEPT.read_text(encoding="utf-8"))
     try:
-        changed = bridge.call("exec", {"code": PUT_BACK, "args": {"kept": kept}, "timeout_seconds": 20}).get("result")
+        changed = bridge.call("exec", {"code": PUT_BACK, "args": kept, "timeout_seconds": 20}).get("result")
     finally:
         bridge.call("exec.cleanup", timeout=120)
     KEPT.unlink()
