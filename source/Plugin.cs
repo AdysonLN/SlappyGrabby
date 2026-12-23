@@ -42,6 +42,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool DefTouchOk = true;
     public enum EmotePolicy { Allow, Ask, Deny }
     public EmotePolicy PairEmotes = EmotePolicy.Ask;
+    public EmotePolicy AnimSync = EmotePolicy.Ask;   // (another plugin's animations, played on you together with a pair - AnimSync.cs)
     // (a default left unticked: its requests said no to at once - no prompt shown. Only while that default's unticked)
     public bool AutoDenyHands, AutoDenyLeash, AutoDenyCarry, AutoDenyKiss, AutoDenyUndress, AutoDenyDps;
     public enum ConsentDisplay { DalamudToast, CenteredWindow }
@@ -1479,6 +1480,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("sync", UpdateSync);
         Step("hand consent", UpdateHandConsent);
         Step("pair emotes", UpdateDuo);
+        Step("animation sync", UpdateAnimSync);
         Step("leash consent", UpdateLeashConsent);
         Step("balloons off", DespawnFloatedOff);
         Step("lead", () => {

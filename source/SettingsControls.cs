@@ -111,6 +111,16 @@ public sealed partial class Plugin {
             return changed;
         }
 
+        /// <summary>One pair's own Animation Sync.</summary>
+        internal bool AnimSwitch(ref Settings.EmotePolicy value, float width) {
+            float selected = (int)value;
+            ImGui.PushID("AnimSync");
+            var changed = Switch(AnimOption, ref selected, width, true);
+            ImGui.PopID();
+            if(changed) value = (Settings.EmotePolicy)(int)selected;
+            return changed;
+        }
+
         private bool Switch(Option option, ref float value, float width, bool individual = false) {
             var count = option.Kind == Control.Permission ? 3 : 2;
             var height = ImGui.GetFrameHeight();
@@ -124,7 +134,7 @@ public sealed partial class Plugin {
             var cell = width / count;
             var index = Math.Clamp((int)((ImGui.GetMousePos().X - at.X) / cell), 0, count - 1);
             var changed = pressed && (individual || selected != index);
-            var key = individual ? "PersonalPairEmotes" : option.Id;
+            var key = individual ? "Personal" + option.Id : option.Id;
             transitions.TryGetValue(key, out var motion);
             if(changed) {
                 motion = new Motion { From = motion.At(selected), Started = ImGui.GetTime() };
@@ -203,7 +213,7 @@ public sealed partial class Plugin {
         internal bool Consent(Settings config) {
             var changed = false;
             var width = Em * 13f;
-            var labelWidth = MathF.Max(Em * 7.5f, ImGui.CalcTextSize(EmoteOption.Title).X + 2 * Em);
+            var labelWidth = MathF.Max(Em * 7.5f, ImGui.CalcTextSize(AnimOption.Title).X + 2 * Em);
             ImGui.TextUnformatted("Default permissions");
             ImGui.TextDisabled("Individual permissions take priority.");
             foreach(var option in Catalog) {

@@ -83,6 +83,11 @@ public sealed partial class Plugin {
             c => (int)c.PairEmotes, (c,v) => c.PairEmotes = (Settings.EmotePolicy)(int)v, Control.Permission,
             Tip: "Allow joins automatically when your hands are free. Ask shows a request. Deny declines silently. Individual permissions take priority.");
 
+        private static readonly Option AnimOption = new(Page.Consent, "Default permissions", "AnimSync", "Animation Sync",
+            "Respond to partner animations others start with you through Plappy.", "plappy pair animation emote dance pose allow ask deny block",
+            c => (int)c.AnimSync, (c,v) => c.AnimSync = (Settings.EmotePolicy)(int)v, Control.Permission,
+            Tip: "Allow joins automatically. Ask shows a request. Deny declines silently. Needs the Plappy plugin on both sides. Individual permissions take priority.");
+
         private static readonly Option[] Catalog = {
             Toggle(Page.General, "Plugin", "Enabled", "Enable plugin", "Turning this off ends interactions and disconnects Sync.", "on off pause", c => ref c.Enabled,
                 "Interactions are always disabled in combat and PvP."),
@@ -153,6 +158,7 @@ public sealed partial class Plugin {
             Permission("Undress","Undress","Remove clothing through Glamourer.",c=>ref c.DefUndressOk,c=>ref c.AutoDenyUndress),
             Permission("DPS","DPS","Start a DPS interaction.",c=>ref c.DefDpsOk,c=>ref c.AutoDenyDps),
             EmoteOption,
+            AnimOption,
             Permission("Touch","Touch","Receive grabs and slaps without a prompt.",c=>ref c.DefTouchOk),
             Toggle(Page.Undress,"Clothing","PartialUndress","Partial undressing","Hide just the part under the hand.", "glamourer mod",c=>ref c.PartialUndress,
                 warning:"Requires a matching option in your clothing mod."),

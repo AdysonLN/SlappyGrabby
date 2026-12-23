@@ -171,7 +171,8 @@ public sealed partial class Plugin {
         foreach(var (from, on, _, _) in dpsNow) if((from == me && on != who) || (on == me && from != who)) { another = true; break; }
         // (a hand: the arm reaches it - nothing to line up; the mouth, the breasts: the body goes to it itself - the head
         // leans in, you crouch to it - so neither's moved)
-        if(!config.AutoAlign || another || DpsHand(which) || which == 2 || which == DpsTits) {
+        // (another plugin's animation on either of you: placed by it - AnimSync.cs)
+        if(!config.AutoAlign || another || DpsHand(which) || which == 2 || which == DpsTits || AnimHeld(me) || AnimHeld(who)) {
             if(which == 2 && bottom) Targets.Target = null;
             DpsBegin(who, ident, which, bottom);
             return;
@@ -218,7 +219,7 @@ public sealed partial class Plugin {
     private bool alignNudgeOwn;   // (a nudge put on with no line-up under it - auto align off: taken off again as the DPS ends)
     private bool alignInDpsWas;
     // (usable in any DPS of yours: on top of the line-up's offset - or, none, from where you stand)
-    internal bool AlignNudgeReady => lineUp == null && (linedUpFor != null || myDps.Count > 0);
+    internal bool AlignNudgeReady => lineUp == null && (linedUpFor != null || myDps.Count > 0) && !AnimHeld(Objects.LocalPlayer?.Address ?? 0);
 
     /// <summary>The nudge as set now, on top of the line-up's offset (none: from nothing).</summary>
     internal void AlignNudgeApply() {

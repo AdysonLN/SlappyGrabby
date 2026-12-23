@@ -45,6 +45,7 @@ public sealed partial class Plugin {
         ipcDpsPoseClear = Interface.GetIpcProvider<object>("GrabbySlappy.Dps.Pose.Clear");
         ipcDpsPoseClear.RegisterAction(() => IpcTry("clear", () => { dpsPose.Clear(); DpsPoseByIpcPrune(); }));
         RegisterGposeIpc();
+        RegisterAnimIpc();
     }
 
     private void StopIpc() {

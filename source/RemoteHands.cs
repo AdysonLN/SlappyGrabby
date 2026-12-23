@@ -88,6 +88,7 @@ public sealed partial class Plugin {
         public bool RatesTaken;                              // (their plugin takes a hand's, a mouth's speed asked of it - DpsRates.cs)
         public (string To, int Kind, float Value, int N)[]? RateWishes;   // (...and what they've asked of whose)                     // (...the last of those taken on here)
         public string Uid = string.Empty;                    // their sync code
+        public readonly AnimSide Anim = new();               // another plugin's animations with them (AnimSync.cs)
         public bool HairOff;                                 // (their hair can't be grabbed)
         public bool GrabTwist = true;                        // (they turn toward what they grab)
         public TrunkLean Lean;                               // (their upper body leant for a told arm, "nl")
@@ -381,6 +382,7 @@ public sealed partial class Plugin {
         text.Append(HoldNudgeState());
         text.Append(HoldChainState());   // (your hair: not to be grabbed)
         text.Append(DuoPacket());
+        text.Append(AnimState());
         if(!config.KissCrouch) text.Append(",\"kc\":0");   // (your legs take no part in a kiss on your lips)
         if(config.GrabCrouchOn) text.Append(",\"gc\":1");   // (you crouch and kneel to reach a grab: pairs see you do it)
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
@@ -425,6 +427,7 @@ public sealed partial class Plugin {
         // Timestamp only outgoing snapshots, never the state used for change detection.
         var stamp = duoState is { Preview: null } && config.Enabled
             ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty;
+        stamp += AnimStamp();
         var room = MaxStateLength - state.Length - stamp.Length;
         var page = room >= 0 ? KeptSyncState(room) : string.Empty;
         if(state == lastSentState && page.Length == 0) return;

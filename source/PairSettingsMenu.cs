@@ -14,6 +14,7 @@ public sealed partial class Plugin {
         "Undress" => FontAwesomeIcon.Tshirt,
         "DPS" => FontAwesomeIcon.Fire,
         "Pair Emotes" => FontAwesomeIcon.UserFriends,
+        "Animation Sync" => FontAwesomeIcon.Film,
         "Touch" => FontAwesomeIcon.HandPointer,
         _ => FontAwesomeIcon.UserShield,
     };
@@ -25,6 +26,19 @@ public sealed partial class Plugin {
         if(changed) policy = value;
         var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
         if(ImGui.IsItemHovered()) PluginTip.Show("Pair Emotes", "Only applies to invitations from this player.",
+            ("Set permission", "LMB"), ("Use default", "RMB"));
+        if(!reset || !policy.HasValue) return changed;
+        policy = null;
+        return true;
+    }
+
+    private bool AnimSyncOverride(ref Settings.EmotePolicy? policy, float width) {
+        ImGui.TextDisabled(policy.HasValue ? "Animation Sync" : "Animation Sync (default)");
+        var value = policy ?? config.AnimSync;
+        var changed = optionsWindow.AnimSwitch(ref value, width);
+        if(changed) policy = value;
+        var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
+        if(ImGui.IsItemHovered()) PluginTip.Show("Animation Sync", "Partner animations this player starts with you through Plappy.",
             ("Set permission", "LMB"), ("Use default", "RMB"));
         if(!reset || !policy.HasValue) return changed;
         policy = null;
@@ -63,6 +77,7 @@ public sealed partial class Plugin {
         changed |= Toggle("Touch", ref choices.Touch);
         ImGui.Separator();
         changed |= PairEmoteOverride(ref choices.PairEmotes, width);
+        changed |= AnimSyncOverride(ref choices.AnimSync, width);
         ImGui.Separator();
         var reset = Row("reset", FontAwesomeIcon.Undo, resetLabel);
         if(ImGui.IsItemHovered()) PluginTip.Action("Restore default permissions and sound");

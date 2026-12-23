@@ -150,12 +150,12 @@ public sealed partial class Plugin {
     /// of their animations: at their own speed again now - not at the next frame, over what it's set by then. Nothing when
     /// the timing's ours.</summary>
     private unsafe void ReleaseTimedByIpc() {
-        if(!TimingIsTheirs) return;
+        if(!TimingIsTheirs && animHeld.Length == 0) return;
         // (starting over, asked for and not done yet: not done)
         for(var n = animSyncs.Count; n > 0 && animSyncs.TryDequeue(out var sync); n--) if(!TimedByIpc(sync.A) && !TimedByIpc(sync.B)) animSyncs.Enqueue(sync);
         foreach(var (pointer, whose) in dpsSpeedWhose.ToList()) if(TimedByIpc(whose.Actor)) ReleaseDpsControl(pointer);
         if(seqSpeeds.Count == 0) return;
-        foreach(var actor in dpsPose.SelectMany(p => new[] { p.Giver, p.Receiver }).Distinct().ToList()) {
+        foreach(var actor in dpsPose.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
             if(!TimedByIpc(actor) || !ObjectAlive(actor)) continue;
             foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
                 if(seqSpeeds.Remove(pointer, out var speed)) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = speed;
