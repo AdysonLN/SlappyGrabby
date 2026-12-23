@@ -315,6 +315,7 @@ public sealed partial class Plugin {
                 if(raised.Choice.Kind == Gesture.Point &&
                    (actor == SelfActor()?.Address ? PointAim() : RemoteFor(actor)?.PointAim) is { } aim &&
                    Root(actor, out var pos, out var orientation, out var size)) {
+                    if(actor != SelfActor()?.Address) aim = raised.AimSeen(aim, Math.Clamp(lastDt, 0, .1f));
                     var direction = SafeNormal(Vector3.Transform(aim-pos,Quaternion.Inverse(orientation))/size - shoulder, fingersWay);
                     var align = FromTo(fingersWay,direction);
                     palmWay = Vector3.Transform(palmWay,align);

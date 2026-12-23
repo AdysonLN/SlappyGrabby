@@ -37,6 +37,21 @@ public sealed partial class Plugin {
         });
     }
 
+    /// <summary>Something said a few times a second, gone after smoothly every frame.</summary>
+    private sealed class SeenPoint {
+        private Vector3 half, shown;
+        private bool known;
+        public Vector3 Step(Vector3 said, float dt) {
+            if(!known) { (half, shown, known) = (said, said, true); return said; }
+            if(shown == said && half == said) return said;
+            var k = 1 - MathF.Exp(-dt * 16);
+            half += (said - half) * k;
+            shown += (half - shown) * k;
+            if(Vector3.DistanceSquared(half, said) + Vector3.DistanceSquared(shown, said) < 1e-8f) half = shown = said;
+            return shown;
+        }
+    }
+
     /// <summary>The little a hand held up moves by itself: it sways, it's behind when the body moves, it goes a little with what the
     /// animation does. By the time and what it is: a pair sees the same.</summary>
     private sealed class HandLife {

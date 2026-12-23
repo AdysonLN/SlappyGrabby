@@ -495,6 +495,15 @@ public sealed partial class Plugin {
         public bool Posed;
         // (a pair's edit as it's drawn: eased toward what they last sent - SignEdit.cs)
         public SignEditData? EditShown;
+        public RpEditSeen? EditSeen;
+        // (a pair's sliders, and what they point at: said a few times a second too)
+        private readonly SeenPoint aim = new(), sliders = new(), tilts = new();
+        public Vector3 AimSeen(Vector3 at, float dt) => aim.Step(at, dt);
+        public SignChoice Smoothed(SignChoice said, float dt) {
+            var a = sliders.Step(new Vector3(said.Height, said.Width, said.Reach), dt);
+            var b = tilts.Step(new Vector3(said.Tilt, 0, 0), dt);
+            return a.X == said.Height && a.Y == said.Width && a.Z == said.Reach && b.X == said.Tilt ? said : said with { Height = a.X, Width = a.Y, Reach = a.Z, Tilt = b.X };
+        }
         public long EditFrame = -1;
         // (where the wrist was put last, in the model's space, with the body's way round and the arm's length - for the
         // edit handle: SignEdit.cs)
@@ -603,7 +612,7 @@ public sealed partial class Plugin {
             if(Busy(who, side, remote) || !SignAllowed(who, arm.Choice.Kind)) { signArms.Remove(key); continue; }
             var lowering = !config.Enabled || request == null || request.Kind != arm.Choice.Kind || (request.ActiveSides & (1 << side)) == 0 ||
                 (PairedSign(arm.Choice.Kind) && (Busy(who, 1 - side, remote) || !signArms.ContainsKey((who, 1 - side))));
-            if(!lowering) arm.Choice = request!;
+            if(!lowering) arm.Choice = mine || request!.Duo != null ? request! : arm.Smoothed(request!, dt);
             arm.Step(dt, lowering, request != null);
             var done = lowering && arm.Weight <= 0;
             // (a pair's, further than the hands are posed at all or off the screen: its arm not posed - it goes on rising /

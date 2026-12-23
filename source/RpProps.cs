@@ -140,6 +140,7 @@ public sealed partial class Plugin {
         public float There;                                // (there to be seen: from nothing as it's taken up, to nothing as it's put away)
         public float Idle = 1;                             // (not doing anything: turned as you've set it)
         public float Life = 1;                             // (a pair's: how much it moves by itself, as they've set it)
+        public double WaitsFrom, DoneFrom; public float EmptyFor;   // (a pair's: something new waiting for the last to be over here; that over there; said to be empty, not turned over yet)
         public bool Resize;                                // (its holder's another body: as big as that has it)
         public bool Auto, AutoLit;                         // (puffed on by itself, now and then - RpAuto.cs; been lit since)
     }

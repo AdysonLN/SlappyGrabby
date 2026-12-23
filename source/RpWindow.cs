@@ -25,8 +25,9 @@ public sealed partial class Plugin {
         ("Party", FontAwesomeIcon.BirthdayCake, new[] { ("rp_balloon", "Balloon") }),
     };
 
-    // (what's ready for everyone: the smoking things. The rest's for the dev till it is)
-    private static bool RpDevOnly(string type) => type is not ("rp_cigarette" or "rp_joint" or "rp_lighter" or "rp_pack" or "rp_vapepen");
+    // (what's ready for everyone: the drinks and the smoking things. The rest's for the dev till it is)
+    private static bool RpDevOnly(string type) => type is not ("rp_cigarette" or "rp_joint" or "rp_lighter" or "rp_pack" or "rp_vapepen"
+        or "rp_rocks" or "rp_highball" or "rp_martini" or "rp_coupe" or "rp_wine" or "rp_bottle" or "rp_decanter");
     private const bool RpPutsDown = false;                 // (putting things down: off for now)
 
     private static string RpName(string type) {
@@ -35,7 +36,7 @@ public sealed partial class Plugin {
     }
 
     private static (string Name, FontAwesomeIcon Icon, string Tip) RpUse(Use use) => use switch {
-        Use.Pour => ("Pour", FontAwesomeIcon.FillDrip, "Into another glass of yours: in the other hand, or put down in reach."),
+        Use.Pour => ("Pour", FontAwesomeIcon.FillDrip, RpPutsDown ? "Into another glass of yours: in the other hand, or put down in reach." : "Into an open glass in your other hand."),
         Use.Sip => ("Sip", FontAwesomeIcon.WineGlass, "A sip."),
         Use.Finish => ("Drink up", FontAwesomeIcon.GlassCheers, "All of what's left."),
         Use.Puff => ("Puff", FontAwesomeIcon.Wind, "A drag, then breathed out."),
@@ -326,7 +327,7 @@ public sealed partial class Plugin {
                             } else {
                                 var into = scene.PourTargets(me.Address, prop.Id).ToArray();
                                 if(into.Length == 1) p.RpDo(held, use, into[0].Id);
-                                else if(into.Length == 0) p.rpSaid = "Hold an open glass with room in the other hand, or put one down in reach.";
+                                else if(into.Length == 0) p.rpSaid = RpPutsDown ? "Hold an open glass with room in the other hand, or put one down in reach." : "Hold an open glass with room in your other hand.";
                                 else ImGui.OpenPopup("##rpinto");
                             }
                         }

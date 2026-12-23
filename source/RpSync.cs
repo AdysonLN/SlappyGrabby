@@ -80,10 +80,17 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How full a pair's is. Turned over, it runs out here as it does there, in its own time.</summary>
-    private static void RpTakeFill(RpItem item, float said) {
-        if(!item.Flipped || said != item.SaidFill && said > item.P.Fill) item.P.Fill = said;
+    private static void RpTakeFill(RpItem item, float said, float dt = 0) {
+        var p = item.P;
+        // (all at once empty, and it's not been seen turned over: that's on its way - the hand's a little behind what they said)
+        if(dt > 0 && said <= 0 && p.Fill > .02f && !item.Flipped && (item.EmptyFor += dt) < 1.2f) return;
+        item.EmptyFor = 0;
+        if(!item.Flipped || said != item.SaidFill && said > p.Fill)
+            // (a little off from a sip: there bit by bit)
+            p.Fill = dt > 0 && MathF.Abs(said - p.Fill) < .2f ? p.Fill + Math.Clamp(said - p.Fill, -.25f * dt, .25f * dt) : said;
         item.SaidFill = said;
     }
+    private double rpPairsAt;
 
     private static void ReceiveRpProps(RemotePlayer remote, JsonElement d) => remote.RpProps = ReadRpProps(d);
 
@@ -94,6 +101,9 @@ public sealed partial class Plugin {
         if(!any && !rpItems.Values.Any(i => i.From.Length > 0)) return;
         if(!RpReady()) return;
         var scene = RpSceneNow();
+        var now = RpClock;
+        var dt = (float)Math.Clamp(now - rpPairsAt, .0005, .1);
+        rpPairsAt = now;
         foreach(var item in rpItems.Values.Where(i => i.From.Length > 0).ToArray())
             if(!remotes.TryGetValue(item.From, out var from) || from.Owner != item.P.Owner || !from.RpProps.Exists(s => s.Number == item.Theirs && s.Type == item.P.Type)) { rpEditsTheirs.Remove(item.P.Id); RpLetGo(item.P.Id); }
         foreach(var remote in remotes.Values) {
@@ -124,7 +134,7 @@ public sealed partial class Plugin {
                     else if(p.Mouth) { if(said.Doing < 0 && RpHeld(remote.Owner, said.Side) == null) { p.Mouth = false; p.Side = RpHand(said.Side); } }
                     else if(p.Side != RpHand(said.Side) && RpHeld(remote.Owner, said.Side) == null) p.Side = RpHand(said.Side);
                     if(p.Capacity > 0 && said.Doing < 0) {
-                        RpTakeFill(item, said.Fill);
+                        RpTakeFill(item, said.Fill, dt);
                         p.Liquid = said.Liquid;
                     }
                     if(p.Pose != said.Pose) scene.SetPose(p.Owner, p.Id, said.Pose);
@@ -140,14 +150,36 @@ public sealed partial class Plugin {
                 }
                 // (something new begun: begun here too - or ended)
                 if(said.Doing >= 0 && said.Said != item.Said) {
-                    if(p.Busy) scene.Stop(p.Owner, p.Id);
-                    item.Said = said.Said;
                     var target = 0L;
                     if(said.Target != 0) foreach(var one in rpItems.Values) if(one.From == remote.Uid && one.Theirs == said.Target) target = one.P.Id;
+                    // (the last thing they did isn't quite over here yet - they're a moment ahead. It ends first; the new one's not lost)
+                    if(!((Use)said.Doing == Use.LightUp && scene.Burning(target))) {
+                        var busy = false;
+                        foreach(var one in rpItems.Values) busy |= one.P.Owner == p.Owner && one.P.Busy;
+                        if(busy) {
+                            if(item.WaitsFrom == 0) item.WaitsFrom = now;
+                            if(now - item.WaitsFrom < .6) continue;
+                            foreach(var one in rpItems.Values.ToArray()) if(one.P.Owner == p.Owner && one.P.Busy) scene.Break(one.P.Id);
+                        }
+                    }
+                    (item.WaitsFrom, item.DoneFrom) = (0, 0);
+                    item.Said = said.Said;
+                    // (poured into: what's in that glass is as they have it - its colour from the start)
+                    if((Use)said.Doing == Use.Pour && rpItems.TryGetValue(target, out var glass) && glass.P.Fill <= .02f)
+                        foreach(var other in remote.RpProps) {
+                            if(other.Number != said.Target) continue;
+                            (glass.P.Liquid, glass.P.Fill) = (other.Liquid, .002f);
+                            RpLookOf(glass);
+                        }
                     if(Enum.IsDefined((Use)said.Doing) && (Use)said.Doing != Use.Interview) scene.Start(new Request(p.Owner, p.Id, (Use)said.Doing, target, Into: RpHand(said.Side is 0 or 1 ? said.Side : 1)));
                 } else if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick }
                     // (a lighter they're lighting one with now: left burning for that)
                     && !remote.RpProps.Exists(o => o.Doing == (int)Use.LightUp && o.Target == said.Number)) scene.Stop(p.Owner, p.Id);
+                // (over there well before it is here: they stopped it)
+                else if(said.Doing < 0 && scene.Doing(p.Id) != null) {
+                    if(item.DoneFrom == 0) item.DoneFrom = now;
+                    else if(now - item.DoneFrom > .7) { item.DoneFrom = 0; scene.Stop(p.Owner, p.Id); }
+                } else item.DoneFrom = 0;
             }
         }
     }

@@ -42,6 +42,7 @@ public sealed partial class Plugin {
         if(SelfActor() is { } me && me.Address == actor)
             return SignEditRead(MySignEdit(arm.Choice.Kind, arm.Side, phoneUp));
         if(CrowdOf(actor) is { } one && one.Sign.Kind == arm.Choice.Kind) {
+            arm.EditSeen = null;
             arm.EditFrame = renderFrame;   // (someone in your shot: as you've moved it - eased out of as it's lowered, below)
             return arm.EditShown = CrowdEdit(one, arm.Choice.Kind, arm.Side);
         }
@@ -54,11 +55,11 @@ public sealed partial class Plugin {
         var first = arm.EditFrame < 0;
         arm.EditFrame = renderFrame;
         if(first || (said == null && arm.EditShown == null)) return arm.EditShown = said;
-        var from = arm.EditShown ?? SignEditData.None;
-        var to = said ?? SignEditData.None;
-        var k = 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9);
-        var shown = new SignEditData(Vector3.Lerp(from.Move, to.Move, k), Quaternion.Normalize(Quaternion.Slerp(from.Turn, to.Turn, k)), Vector3.Lerp(from.Elbow, to.Elbow, k),
-            MathF.Abs(SwingWrap(to.Swing - from.Swing)) < 1e-3f ? to.Swing : SwingBetween(from.Swing, to.Swing, k));
+        // (followed twice over: it neither jumps nor sets off with a jerk each time they say something - RpSync.cs)
+        var seen = arm.EditSeen ??= new RpEditSeen(arm.EditShown ?? SignEditData.None);
+        seen.Goal = said ?? SignEditData.None;
+        seen.Step(lastDt);
+        var shown = seen.Shown;
         // (there, and nothing said any more: none again)
         if(said == null && shown.Swing == 0 && shown.Move.LengthSquared() < 1e-8f && shown.Elbow.LengthSquared() < 1e-8f && MathF.Abs(shown.Turn.W) > .99999f) return arm.EditShown = null;
         return arm.EditShown = shown;
