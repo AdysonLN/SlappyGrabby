@@ -194,6 +194,16 @@ public sealed partial class PropScene
         if(!Reach(a,hand,p.Grip.At))return Reject("Recipient out of reach");
         p.Owner=to;p.Side=hand;p.Held=null;Rest(p);return true;
     }
+    // From one of its holder's hands to the other.
+    public bool ToHand(long actor,long id,Hand hand)
+    {
+        Reason="";
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Side==null||p.Pack!=null||p.Busy||
+           !actors.ContainsKey(actor)||!Enum.IsDefined(hand))return Reject("Not in a hand");
+        if(p.Side==hand)return true;
+        if(Held(actor,hand)!=null)return Reject("That hand is full");
+        p.Side=hand;p.Held=null;Rest(p);return true;
+    }
     public bool SetLit(long actor,long id,bool on)
     {
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Rig.Kind!="smoke")return false;

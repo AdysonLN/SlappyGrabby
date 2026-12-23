@@ -234,7 +234,7 @@ public sealed partial class PropScene
                 }
                 // The lighter: under the tip and a little ahead of it, upright; opened on its way, struck there.
                 var tip=EffectCues.Socket(p.Rig,LipsPose(p).At,LipsPose(p).Turn,p.Size,new Vector3(p.Rig.Tip));
-                float near=Ease((v+.15f)/.60f)*(1-Ease((v-2.12f)/.60f));
+                float near=(lips?Ease(v/.60f):Ease((v+.15f)/.60f))*(1-Ease((v-2.12f)/.60f));
                 var fire=tip-Y*(.0165f*t.Size)+Flat(forward)*(.0015f*t.Size);
                 // (leant to its own side, the hand in line with its forearm - and the one round it too: held bolt upright, both
                 // wrists were bent as far as they go)
@@ -247,10 +247,12 @@ public sealed partial class PropScene
                 var from=a.Shoulder(t.Side.Value);var off=goal.At-from;
                 if(off.Length()>.96f*a.Reach)goal=goal with {At=from+Unit(off,Z)*(.96f*a.Reach)};
                 t.Grip=Pose.Blend(t.Grip,goal,near);t.Away=near;
-                t.Open=Ease((v-.34f)/.10f)*(1-Ease((v-2.22f)/.09f));
-                t.Action=Ease((v-.72f)/.07f)*(1-Ease((v-2.14f)/.12f));
-                t.Flame=Ease((v-.78f)/.09f)*(1-Ease((v-2.08f)/.06f));
-                Hear(j,0,v-.72f,"strike",t.Grip.At);Hear(j,1,v-2.25f,"close",t.Grip.At);Hear(j,2,v-2.68f,"breath",m.At);
+                // (burning already: open since then, as Flick has it)
+                bool lit=!double.IsNaN(j.Burning);float since=lit?(float)(clock-j.Burning):0;
+                t.Open=(lit?Ease((since-.12f)/.10f):Ease((v-.34f)/.10f))*(1-Ease((v-2.22f)/.09f));
+                t.Action=(lit?Ease((since-.34f)/.07f):Ease((v-.72f)/.07f))*(1-Ease((v-2.14f)/.12f));
+                t.Flame=(lit?Ease((since-.40f)/.09f):Ease((v-.78f)/.09f))*(1-Ease((v-2.08f)/.06f));
+                Hear(j,0,lit?since-.33f:v-.72f,"strike",t.Grip.At);Hear(j,1,v-2.25f,"close",t.Grip.At);Hear(j,2,v-2.68f,"breath",m.At);
                 // The other hand round it, from outside and ahead: against the wind.
                 var spare=Other(t.Side.Value);var there_=Held(p.Owner,spare);
                 if(v>.12f&&v<2.18f&&(there_==null||there_==p))

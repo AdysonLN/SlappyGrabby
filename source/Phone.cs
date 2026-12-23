@@ -81,6 +81,7 @@ public sealed partial class Plugin {
         bool leftBusy = HandBusy(0), rightBusy = HandBusy(1);
         if(leftBusy != rightBusy) config.PhoneRightHand = leftBusy;
         else if(leftBusy && rightBusy) config.PhoneRightHand = Random.Shared.Next(2) == 1;
+        PhoneMakeRoom();   // (your props: RpPhone.cs)
         FreePhoneHand();
         phoneUp = true;
         phoneCam = 0;
@@ -276,10 +277,7 @@ public sealed partial class Plugin {
         // held: that's a grab with your right hand)
         var rightClicks = System.Threading.Interlocked.Exchange(ref phoneRightClicks, 0);
         if(phoneUp) FreePhoneHand();   // (nothing's held in the hand the phone's in)
-        if(rightClicks > 0 && phoneUp && phoneCam == 0 && PhoneHandCanSwap && !signGizmoBusy && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !ComboDown(config.Key) && !ComboDown(config.GroupKey)) {
-            config.PhoneRightHand = !config.PhoneRightHand;
-            Save();
-        }
+        if(rightClicks > 0 && phoneUp && phoneCam == 0 && PhoneHandCanSwap && !signGizmoBusy && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !ComboDown(config.Key) && !ComboDown(config.GroupKey)) SwapPhoneHand();
         if(phoneUp && (Objects.LocalPlayer == null || BetweenAreas || Client.IsGPosing)) PutPhoneAway();
         PhoneCollision(phoneUp);   // (nothing in the camera's way while the phone's out - PhoneCollision.cs)
         if(!phoneUp) { phoneCameraMode = -1; phonePivotKnown = false; RemovePhoneLight(); return; }

@@ -96,6 +96,8 @@ public sealed partial class Plugin {
                 if(p.Rig.Kind == "pack") p.Brought = said.Lit;
                 rpEditsTheirs[p.Id] = said.Edit;
                 item.Life = said.Life;
+                // (their phone's come into the hand it's in, and it's gone over to the other: here too, whatever it's at)
+                if(p.Busy && p.Side is { } hadIn && remote.PhoneUp && remote.PhoneHand == RpSide(hadIn) && said.Side == 1 - remote.PhoneHand && said.Doing < 0) scene.Break(p.Id);
                 if(!p.Busy) {
                     if(said.Side < 0) {
                         if(Vector3.Distance(said.At, theirsAt) > 12f) continue;
@@ -125,7 +127,9 @@ public sealed partial class Plugin {
                     var target = 0L;
                     if(said.Target != 0) foreach(var one in rpItems.Values) if(one.From == remote.Uid && one.Theirs == said.Target) target = one.P.Id;
                     if(Enum.IsDefined((Use)said.Doing) && (Use)said.Doing != Use.Interview) scene.Start(new Request(p.Owner, p.Id, (Use)said.Doing, target, Into: RpHand(said.Side is 0 or 1 ? said.Side : 1)));
-                } else if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick }) scene.Stop(p.Owner, p.Id);
+                } else if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick }
+                    // (a lighter they're lighting one with now: left burning for that)
+                    && !remote.RpProps.Exists(o => o.Doing == (int)Use.LightUp && o.Target == said.Number)) scene.Stop(p.Owner, p.Id);
             }
         }
     }

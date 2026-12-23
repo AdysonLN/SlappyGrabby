@@ -310,6 +310,7 @@ public sealed partial class Plugin {
             if(!rpItems.TryGetValue(next.One, out var one) || !rpItems.TryGetValue(next.With, out var with)) rpLightNext = null;
             else if(LeashActorOf((nint)with.P.Owner, with.Slot) != 0 && waited > .25 || waited > 3) { rpLightNext = null; RpDo(one, Use.LightUp, next.With); }
         }
+        if(RpPuffDue() is { } puffed) RpDo(puffed, Use.Puff);
         if(rpTakeNext is { } take) {
             var waited = clock.Elapsed.TotalSeconds - take.Since;
             if(!rpItems.TryGetValue(take.One, out var one) || !rpItems.TryGetValue(take.Pack, out var pack)) rpTakeNext = null;
@@ -395,9 +396,12 @@ public sealed partial class Plugin {
             if(!ready && arm.Weight <= 0) continue;
             if(unseen) arm.Missed = MathF.Min(arm.Missed + Math.Clamp(lastDt, 0, .1f), 2);
             if(ready && !unseen && (helps != null || item != null)) RpAim(key.Who, key.Side, arm, item, helps);
-            arm.Weight = Math.Clamp(arm.Weight + Math.Clamp(lastDt, 0, .1f) * (item is { Going: true } ? -1.6f : item != null && helps == null && RpPackRate(item.P) is { } packed ? packed : item is { P: { Mouth: true, AtLips: true } } && helps == null ? 1.25f : item != null ? item.P.Busy ? 2.6f : 1.55f : helps != null ? 1.75f : -1.5f), 0, 1);
+            arm.Weight = Math.Clamp(arm.Weight + Math.Clamp(lastDt, 0, .1f) * ((item == null || item.Going) && PhoneIn(key.Who, key.Side) ? -4f : item is { Going: true } ? -1.6f : item != null && helps == null && RpPackRate(item.P) is { } packed ? packed : item is { P: { Mouth: true, AtLips: true } } && helps == null ? 1.25f : item != null ? item.P.Busy ? 2.6f : 1.55f : helps != null ? 1.75f : -1.5f), 0, 1);
             if(arm.Frame != renderFrame) { if(item == null && helps == null) rpArms.Remove(key); continue; }
-            if(RpPoseArm(key.Who, key.Side, arm, helps == null ? item : null) && !posed.Contains(key.Who)) posed.Add(key.Who);
+            if(RpPoseArm(key.Who, key.Side, arm, helps == null ? item : null)) {
+                if(!posed.Contains(key.Who)) posed.Add(key.Who);
+                RpCarryPhone(key.Who, key.Side, arm);
+            }
             if(item == null && helps == null && arm.Weight <= 0) rpArms.Remove(key);
         }
         lastDtRp = Math.Clamp(lastDt, 0, .1f);
@@ -581,7 +585,7 @@ public sealed partial class Plugin {
 
     /// <summary>A flame to be round; or (an empty hand) what's held in the other that this one's on too.</summary>
     private RpOn? RpHelped(nint who, int side, bool empty) {
-        if(rpScene is not { } scene) return null;
+        if(rpScene is not { } scene || PhoneIn(who, side)) return null;   // (the phone's in that hand)
         if(scene.AssistOf(who, RpHand(side)) is { } flame) return new RpOn(flame.At, flame.Up, RpShieldHow, "flame", 1, flame.Toward, false);
         return empty && RpHeld(who, 1 - side) is { P: { Second: true } p } ? new RpOn(p.World(new Vector3(0, 0, PropScene.ShakeSecond)), -p.Grip.Axis(Vector3.UnitZ), RpSecondHow, p.Type + "+", p.Size, null, true) : null;
     }

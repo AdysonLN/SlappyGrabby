@@ -16,6 +16,7 @@ public sealed partial class PropScene
         internal long Serial;
         internal double Start;
         internal float Initial,Other,Dose,Hold;
+        internal double Burning=double.NaN;                 // (lighting one: with a flame that's been struck already, since then)
         internal bool Triggered;
         internal int Heard;
         internal Vector3 LastTarget,OriginalTint;
@@ -74,7 +75,9 @@ public sealed partial class PropScene
         Reason="";
         if(!items.TryGetValue(r.Item,out var p)||p.Owner!=r.Actor||!Actions(p).Contains(r.Action)||
             !float.IsFinite(r.Ml)||r.Ml<0)return Reject("Unavailable action");
-        if(jobs.Any(j=>j.P.Owner==r.Actor))return Reject("Finish the current gesture first");
+        // (a lighter open and burning: one's lit with that very flame)
+        var open=r.Action==Use.LightUp?BurningJob(r.Target):null;
+        if(jobs.Any(j=>j.P.Owner==r.Actor&&j!=open))return Reject("Finish the current gesture first");
         Prop t=null;
         if(r.Action==Use.Pour)
         {
@@ -90,7 +93,7 @@ public sealed partial class PropScene
         }
         else if(r.Action==Use.LightUp)
         {
-            if(!items.TryGetValue(r.Target,out t)||t.Owner!=r.Actor||t.Busy||t.Rig.Kind!="lighter"||t.Side==null)return Reject("Hold a lighter in the other hand");
+            if(!items.TryGetValue(r.Target,out t)||t.Owner!=r.Actor||t.Busy&&open==null||t.Rig.Kind!="lighter"||t.Side==null)return Reject("Hold a lighter in the other hand");
         }
         else if(r.Action==Use.TakeOne)
         {
@@ -121,6 +124,12 @@ public sealed partial class PropScene
         p.Busy=true;if(t!=null)t.Busy=true;
         if(r.Action==Use.Puff&&p.Rig.Kind=="smoke")Light(p,true);
         if(r.Action==Use.LightUp)job.Other=p.Side==null?1:0;
+        if(open!=null)
+        {
+            jobs.Remove(open);
+            job.Burning=open.Start;job.Heard=open.Heard&1;   // (heard being struck already)
+            Ended?.Invoke(open.R,"complete");
+        }
         jobs.Add(job);return true;
     }
     // What an item's doing now, and since when (this scene's seconds).
@@ -129,6 +138,13 @@ public sealed partial class PropScene
         foreach(var j in jobs)if(j.P.Id==item)return (j.R.Action,j.Start,j.R.Target);
         return null;
     }
+    // A lighter open and burning, not about to be shut.
+    Job BurningJob(long lighter)
+    {
+        foreach(var j in jobs)if(j.P.Id==lighter&&j.R.Action==Use.Flick&&float.IsPositiveInfinity(j.Hold))return j;
+        return null;
+    }
+    public bool Burning(long lighter)=>BurningJob(lighter)!=null;
     // Over, whatever it's at.
     public void Break(long item){foreach(var j in jobs.Where(j=>j.P.Id==item||j.T?.Id==item).ToArray())End(j,"stopped");}
     // ---- what's to be heard: each once, as its moment comes
