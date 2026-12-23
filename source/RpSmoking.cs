@@ -22,6 +22,22 @@ public sealed partial class PropScene
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Rig.Kind!="smoke"||pose<0||pose>=SmokePoses)return false;
         p.Pose=pose;return true;
     }
+    public const int LipPoses=3;
+    public bool SetLips(long actor,long id,int lips)
+    {
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Rig.Kind!="smoke"||lips<0||lips>=LipPoses)return false;
+        p.Lips=lips;return true;
+    }
+    // (put in at the middle, by a hand; let go of, it goes over to where it sits. Back to the middle for the hand that takes it out)
+    static void SettleLips(Prop p,float dt)
+    {
+        float to=p.Mouth&&p.Side==null?p.Lips==1?1:p.Lips==2?-1:0:0;
+        // (setting off and stopping softly)
+        const float stiff=11;dt=Math.Clamp(dt,0,.25f);
+        float gap=p.Aside-to,push=(p.AsideBy+gap*stiff)*dt,left=MathF.Exp(-stiff*dt);
+        (p.Aside,p.AsideBy)=(to+(gap+push)*left,(p.AsideBy-push*stiff)*left);
+        if(MathF.Abs(to-p.Aside)<.001f&&MathF.Abs(p.AsideBy)<.01f)(p.Aside,p.AsideBy)=(to,0);
+    }
     // (a pair's: there already)
     public void PutInMouth(long id)
     {
@@ -29,16 +45,19 @@ public sealed partial class PropScene
         p.Side=null;p.Mouth=true;
     }
 
-    // Between the lips, up to the teeth: out ahead, hanging down a little and to one side.
+    // Between the lips, up to the teeth: straight out ahead, hanging down a little - or out of a corner of them, off to that side.
+    const float AsideYaw=.66f, AsideDown=.29f;
     public const float LipsDeep=.0055f, LipsIn=-.0010f;     // (through the middle of the lips where they close on it, that much ahead of what's told as them; its end that far in from there)
     Pose LipsPose(Prop p)
     {
-        var m=actors[p.Owner].Lips;
-        return Between(p,m,m.Turn*Rot(Y,.14f)*Rot(X,actors[p.Owner].Hang));
+        var a=actors[p.Owner];var m=a.Lips;float s=p.Aside,k=MathF.Abs(s);
+        var corner=a.Corner==default?new Vector3(.0125f,.0004f,-.0045f):a.Corner;
+        var over=m.Axis(new Vector3(corner.X*s,corner.Y*k*k,corner.Z*k*k));
+        return Between(p,m,m.Turn*Rot(Y,.05f*(1-k)+AsideYaw*s)*Rot(X,a.Hang+(Math.Max(a.Hang,AsideDown)-a.Hang)*k),over);
     }
     // One in the lips, turned so: through the middle of them, its end a little further in.
-    Pose Between(Prop p,Pose m,Quaternion q)=>
-        AtSocket(p,new Vector3(p.Rig.Mouth),(actors[p.Owner].Seam is var seam&&seam!=default?seam:m.At)-m.Axis(Z)*(LipsIn*p.Size)-Vector3.Transform(Z,q)*(LipsDeep*p.Size),q);
+    Pose Between(Prop p,Pose m,Quaternion q,Vector3 over=default)=>
+        AtSocket(p,new Vector3(p.Rig.Mouth),(actors[p.Owner].Seam is var seam&&seam!=default?seam:m.At)+over-m.Axis(Z)*(LipsIn*p.Size)-Vector3.Transform(Z,q)*(LipsDeep*p.Size),q);
     // Lips parting for one on its way, closing on it; open again as it's taken from them. (in: how long till it's there; out: since it's leaving)
     static float Parted(Prop p,float till,float leaving)=>
         p.Thick*(Ease((.42f-till)/.24f)*(1.30f-.30f*Ease((.06f-till)/.16f)))*(1+.40f*Ease(leaving/.12f))*(1-Ease((leaving-.16f)/.26f));
@@ -230,7 +249,7 @@ public sealed partial class PropScene
                     float breath=Ease((v-2.75f)/.18f)*(1-Ease((v-3.3f)/.4f)),bent=Ease((v+.4f)/.5f)*(1-Ease((v-2.05f)/.45f));
                     float mouth=lips?1:1-Ease((v-2.5f)/.2f);
                     faces.Add(new(p.Owner,Use.LightUp,.08f*mouth+.26f*breath,.80f*mouth*(1-breath)+.55f*breath,0,p.Action,breath,.42f*bent+.20f*breath,0,
-                        Math.Max(mouth*(1-Ease((v-3.4f)/.35f)*(lips?1-HangShow:1)),breath),-.38f*bent+.34f*breath,Round:lips?p.Thick:Parted(p,-1,v-2.55f)*(1-breath)));
+                        Math.Max(mouth*(1-Ease((v-3.4f)/.35f)*(lips?1-HangShow:1)),breath),-.38f*bent+.34f*breath,Round:lips?LipsRound(p):Parted(p,-1,v-2.55f)*(1-breath)));
                 }
                 // The lighter: under the tip and a little ahead of it, upright; opened on its way, struck there.
                 var tip=EffectCues.Socket(p.Rig,LipsPose(p).At,LipsPose(p).Turn,p.Size,new Vector3(p.Rig.Tip));

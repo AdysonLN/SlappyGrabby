@@ -598,7 +598,7 @@ public sealed partial class Plugin {
             // (the cheeks drawn in; a swallow: the chin up a moment)
             void Shift(string bone, Vector3 by) { if(names.TryGetValue(bone, out var index) && index < count) local[index].At += by * signAmount; }
             foreach(var (side, inward) in new[] { ("l", 1f), ("r", -1f) }) {
-                Shift("j_f_hoho_" + side, new Vector3(-.0012f, 0, .0034f * inward) * sign.Hollow);
+                Shift("j_f_hoho_" + side, new Vector3(-.0012f, 0, .0034f * inward) * (sign.Hollow * .2f));   // (the upper cheeks hardly: it's below them that they go in)
                 Shift("j_f_dhoho_" + side, new Vector3(-.0010f, .0006f, .0042f * inward) * sign.Hollow);
             }
             Shift("j_f_dago", new Vector3(0, .0016f, 0) * sign.Swallow);

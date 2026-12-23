@@ -57,6 +57,9 @@ public sealed partial class Plugin {
     private float RpSizeFor(nint who, int side) =>
         Root(who, out _, out _, out var scale) && rpArms.TryGetValue((who, side), out var arm) && arm.Length > .01f ? Math.Clamp(scale.Y * arm.Length / .46f, .5f, 1.6f) : 1f;
 
+    /// <summary>(What the models are against how big it looks right in a hand and in the lips: true to life, a cigarette was a cigar on them)</summary>
+    private static float RpTypeSize(string type) => type switch { "rp_cigarette" => .66f, "rp_joint" => .72f, "rp_pack" => .72f, _ => 1 };
+
     // ---- the head as it's drawn
 
     private readonly Dictionary<nint, (int Frame, int Bone, nint Skeleton, Matrix4x4 Posed)> rpHeadPosed = new();

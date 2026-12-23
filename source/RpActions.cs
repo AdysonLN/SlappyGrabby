@@ -313,8 +313,8 @@ public sealed partial class PropScene
                 float pucker=.42f*lips+.62f*breath+.10f*kept, show=Math.Max(Math.Max(lips,breath),Ease((late-.25f)/.35f)*(1-Ease((u-2.10f)/.42f)));   // (one face all through: from holding it to letting it out too)
                 // (hanging in the lips: they stay round it all along, a breath out goes past it)
                 bool hangs=p.Mouth&&p.Side==null;
-                if(hangs){pucker=Math.Max(pucker,HangPucker);show=Math.Max(show,HangShow);}
-                faces.Add(new(p.Owner,Use.Puff,.03f*lips+.30f*breath,pucker,0,p.Action,breath,.30f*p.Action+.42f*kept+.25f*breath,0,show,.42f*breath,Round:hangs?p.Thick:(p.Mouth?p.Thick:Parted(p,come-age,u-.83f))*(1-breath)));
+                if(hangs){pucker=Math.Max(pucker,HangPucker*(1-.6f*MathF.Abs(p.Aside)));show=Math.Max(show,HangShow);}
+                faces.Add(new(p.Owner,Use.Puff,.03f*lips+.30f*breath,pucker,0,p.Action,breath,.30f*p.Action+.42f*kept+.25f*breath,0,show,.42f*breath,Round:hangs?LipsRound(p):(p.Mouth?p.Thick:Parted(p,come-age,u-.83f))*(1-breath)));
                 break;
             }
             default:
@@ -334,6 +334,8 @@ public sealed partial class PropScene
     }
     // The lips round one that just hangs there.
     const float HangPucker=.35f, HangShow=.45f, FaceOver=.30f;
+    // (the lips round it: at a corner their middle's as good as shut)
+    static float LipsRound(Prop p)=>p.Thick*(1-.55f*MathF.Abs(p.Aside));
     // One face for each: what shows most. From one thing to the next it goes over, never by way of no face at all.
     void SettleFaces()
     {
@@ -362,6 +364,7 @@ public sealed partial class PropScene
     public void Tick(double seconds)
     {
         if(seconds<clock||!double.IsFinite(seconds))throw new ArgumentOutOfRangeException(nameof(seconds));
+        foreach(var p in items.Values)if(p.Rig.Kind=="smoke")SettleLips(p,(float)(seconds-clock));
         clock=seconds;faces.Clear();effects.Clear();assists.Clear();heard.Clear();
         // (one just hanging there: the lips round it)
         facesOf.Clear();
@@ -372,7 +375,7 @@ public sealed partial class PropScene
             while(facesOf.Count<faces.Count)facesOf.Add(job.Serial);
             if(reason!=null)End(job,reason);
         }
-        foreach(var p in items.Values)if(p.Mouth&&p.Side==null&&!p.Busy&&actors.ContainsKey(p.Owner)){faces.Add(new(p.Owner,Use.ToLips,0,HangPucker,0,0,0,0,0,HangShow,Round:p.Thick));facesOf.Add(-p.Id);}
+        foreach(var p in items.Values)if(p.Mouth&&p.Side==null&&!p.Busy&&actors.ContainsKey(p.Owner)){faces.Add(new(p.Owner,Use.ToLips,0,HangPucker*(1-.6f*MathF.Abs(p.Aside)),0,0,0,0,0,HangShow,Round:LipsRound(p)));facesOf.Add(-p.Id);}
         SettleFaces();
         foreach(var p in items.Values)
         {

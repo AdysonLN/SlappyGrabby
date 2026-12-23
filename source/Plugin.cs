@@ -59,6 +59,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ShowHandPreview = true;         // (a ghost of your hand where a grab or slap would land)
     public Dictionary<string, float[]>? RpEdits;   // (RP props: how you've moved the hand that holds each - by prop and hand)
     public Dictionary<string, int>? RpPoses;      // (RP props: how a cigarette, a joint are held)
+    public int RpLips;                            // (...and how it sits in the lips: 0 straight, 1 left, 2 right)
     public bool RpSmoke = true;                 // (RP props: smoke off a cigarette, blown out, a vape's - and a fizzy drink's bubbles: RpSmoke.cs)
     public int RpHolds;                        // (RP props: whose own places are the new ones - an old move on one of those would come on top)
     public float RpLife = 1;                    // (RP props: how much a hand that only holds one moves by itself, 0 to 2)
@@ -628,6 +629,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (once: a cigarette, a joint start out held Reversed - what was picked before that's let go of)
         if(config.RpHolds < 2) {
             config.RpPoses = null;
+            config.RpLips = 0;
             config.RpHolds = 2;
         }
         // (the leash skins: no glow - any tuned with some had it put to 0, once)

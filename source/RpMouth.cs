@@ -26,7 +26,8 @@ public sealed partial class Plugin {
 
     /// <summary>A face's mouth: where the lips meet (off the middle of their bones, at rest - the face's own metres, y up, z
     /// ahead), and the lower lip's own shape there: how high it is, so far ahead of that.</summary>
-    private sealed record RpMouthShape(Vector3 Off, (float Ahead, float High)[] Under);
+    /// <see cref="Side"/>: where they meet out toward its left corner, off that (the right one's mirrored).
+    private sealed record RpMouthShape(Vector3 Off, (float Ahead, float High)[] Under, Vector3? Side = null);
 
     /// <summary>How steeply something so thick (half of it) can hang out of a mouth with its lower lip hardly in it: radians.</summary>
     private static float LipHang(RpMouthShape mouth, float thick) {
@@ -72,6 +73,28 @@ public sealed partial class Plugin {
             }
         }
         return best;
+    }
+
+    private const float LipSideAt = .62f;                  // (how far out to the corner something sits there)
+
+    /// <summary>...and out toward a corner of the mouth. Null: not to be found there.</summary>
+    private static Vector3? LipSide(List<LipPoint> lips, Vector3 seam) {
+        float low = float.MaxValue, high = float.MinValue, wide = 0;
+        foreach(var p in lips) { low = MathF.Min(low, p.At.Y); high = MathF.Max(high, p.At.Y); wide = MathF.Max(wide, MathF.Abs(p.At.X)); }
+        Vector3? best = null;
+        var most = float.MinValue;
+        for(var part = .10f; part <= .3f && best == null; part += .1f)
+            foreach(var u in lips) {
+                if(!u.Upper || MathF.Abs(MathF.Abs(u.At.X) - wide * LipSideAt) > wide * part) continue;
+                foreach(var d in lips) {
+                    if(d.Upper || u.At.X * d.At.X <= 0 || MathF.Abs(MathF.Abs(d.At.X) - wide * LipSideAt) > wide * part) continue;
+                    var gap = new Vector2(u.At.Y - d.At.Y, u.At.Z - d.At.Z).Length();
+                    if(gap > (high - low) * .16f) continue;
+                    var score = (u.At.Z + d.At.Z) / 2 - gap * 1.5f;
+                    if(score > most) (most, best) = (score, new Vector3(wide * LipSideAt, (u.At.Y + d.At.Y) / 2 - seam.Y, (u.At.Z + d.At.Z) / 2 - seam.Z));
+                }
+            }
+        return best is { } at && MathF.Abs(at.Y) < wide * .5f && at.Z < wide * .3f && at.Z > -wide ? best : null;
     }
 
     // ---- whose it is
@@ -160,7 +183,7 @@ public sealed partial class Plugin {
             }
         }
         // (nowhere near the bones: a model made for something else)
-        return LipSeam(lips) is { } seam && Vector3.Distance(seam, middle) < .03f * unit ? new RpMouthShape(seam - middle, LipUnder(lips, seam)) : null;
+        return LipSeam(lips) is { } seam && Vector3.Distance(seam, middle) < .03f * unit ? new RpMouthShape(seam - middle, LipUnder(lips, seam), LipSide(lips, seam)) : null;
     }
 
     /// <summary>The face's model as it's drawn, and what of it's shown - by its name, or its place among a character's (a synced

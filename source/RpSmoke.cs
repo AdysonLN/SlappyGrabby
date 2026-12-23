@@ -96,7 +96,8 @@ public sealed partial class Plugin {
         if(n == 0 && drawn > .5f) (n, from.Owed) = (1, 0);   // (never off the tip)
         // (a stretch ends where the tip was then: laid out round that spot, half of the last one was out in front of the cigarette)
         var each = n > 0 ? (tip - from.Was) / n : Vector3.Zero;
-        var wide = (.0034f + .0020f * drawn) * size;
+        // (a real one's is a hair of it, hardly there: thin and faint, gone within a hand's breadth or two)
+        var wide = (.0015f + .0010f * drawn) * size;
         var long_ = each.Length() * .5f;
         var back = drawn > 0 && long_ > 1e-5f ? each / (long_ * 2) * ((long_ * StretchOver + wide) * StretchShare(long_, wide)) : Vector3.Zero;
         for(var i = 0; i < n && rpSmoke.Count < SmokeMost - 200; i++) {
@@ -104,7 +105,7 @@ public sealed partial class Plugin {
             var thin = drawn > .5f || rpAir.Next(4) != 0;
             rpSmoke.Add(new Smoke {
                 At = Vector3.Lerp(from.Was, tip, t) - back + new Vector3(Air(-1, 1), 0, Air(-1, 1)) * .0009f * size, Go = new Vector3(Air(-.004f, .004f), Air(.066f, .076f), Air(-.004f, .004f)),
-                Age = (1 - t) * dt, Life = Air(3.6f, 5.6f) / (1 + .55f * MathF.Min(from.Fast, 4)), Along = drawn > 0 ? (tip - from.Was) * (.5f / n) : Vector3.Zero, From = wide, To = Air(.040f, .080f) * size, Thick = (thin ? .80f : .85f) * (1 + .9f * drawn), Grow = 1.7f, Turn = Air(-.35f, .35f), Spin = Air(-.12f, .12f),
+                Age = (1 - t) * dt, Life = Air(2.2f, 3.8f) / (1 + .55f * MathF.Min(from.Fast, 4)), Along = drawn > 0 ? (tip - from.Was) * (.5f / n) : Vector3.Zero, From = wide, To = Air(.016f, .036f) * size, Thick = (thin ? .15f : .16f) * (1 + .9f * drawn), Grow = 1.7f, Turn = Air(-.35f, .35f), Spin = Air(-.12f, .12f),
                 Own = Air(0, 60), Stretch = Air(1.5f, 2.1f), Light = Air(.95f, 1.08f), Rise = .012f, Drag = .16f, Sway = .034f, Tile = thin ? 12 + rpAir.Next(3) : 8 + rpAir.Next(4),
             });
         }
@@ -131,7 +132,7 @@ public sealed partial class Plugin {
 
     /// <summary>Blown out: a narrow jet from the lips, slowed by the air, billowing out and hanging there.</summary>
     private void RpBreathe(long who, SlappyProps.Pose lips, float scale, float strength, bool vape, float dt) {
-        var owed = rpBreath.GetValueOrDefault(who) + dt * strength * (vape ? 62 : 46) * RpSmokeShare(lips.At);
+        var owed = rpBreath.GetValueOrDefault(who) + dt * strength * (vape ? 62 : 39) * RpSmokeShare(lips.At);
         var n = (int)owed;
         rpBreath[who] = owed - n;
         var ahead = lips.Axis(Vector3.UnitZ);

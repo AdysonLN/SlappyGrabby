@@ -28,11 +28,13 @@ public sealed partial class Plugin {
         return most;
     }
 
+    private const float RpHollowMost = .3f;                // (a drag: the cheeks only a little in)
+
     /// <summary>A face for this moment, as a sign's: null - none.</summary>
     private SignExpression? RpFaceFor(nint actor) {
         if(RpFaceOf(actor) is not { } cue || !float.IsFinite(cue.Mouth + cue.Pucker + cue.Inhale + cue.Lids + cue.Smile + cue.Show)) return null;
         return new SignExpression(Gesture.None, Math.Clamp(cue.Show, 0, 1), 0, 0, Math.Clamp(cue.Lids, 0, 1), Math.Clamp(cue.Smile, 0, 1), Math.Clamp(cue.Mouth, 0, 1), 0, 0, 0, 0) {
-            Prop = true, Pucker = Math.Clamp(cue.Pucker, 0, 1), Hollow = Math.Clamp(cue.Inhale, 0, 1), Swallow = Math.Clamp(cue.Swallow, 0, 1),
+            Prop = true, Pucker = Math.Clamp(cue.Pucker, 0, 1), Hollow = Math.Clamp(cue.Inhale, 0, 1) * RpHollowMost, Swallow = Math.Clamp(cue.Swallow, 0, 1),
             // (as much as it is, however little of the face is shown; the body's own metres)
             Round = float.IsFinite(cue.Round) ? Math.Clamp(cue.Round / MathF.Max(rpLips.TryGetValue(actor, out var mouth) ? mouth.Scale : 1, .05f) / MathF.Max(cue.Show, .2f), 0, .012f) : 0,
         };

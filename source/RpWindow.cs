@@ -60,6 +60,9 @@ public sealed partial class Plugin {
         _ => (use.ToString(), FontAwesomeIcon.Circle, string.Empty),
     };
 
+    private static readonly (int Lips, string Name, string Tip)[] RpLipChoices = {
+        (1, "Lips left", "In your lips it hangs out of the left corner."), (0, "Lips straight", "In your lips it points straight ahead."), (2, "Lips right", "In your lips it hangs out of the right corner."),
+    };
     private static readonly string[] RpPoseNames = { "Easy", "Raised", "Pinched", "Cupped", "Reversed" };
     private static readonly int[] RpPoseOrder = { 0, 1, 2, 4, 3 };
     private static readonly string[] RpPoseTips = { "Low, between two fingers.", "Up beside your face.", "Between thumb and fingertips.", "Deep between the fingers, the hand over your mouth for a drag.", "Up by your shoulder, pinched with the lit end pointing down." };
@@ -360,6 +363,13 @@ public sealed partial class Plugin {
                                 PanelOutline(prop.Pose == i);
                                 if(ImGui.IsItemHovered()) PluginTip.Text(RpPoseTips[i]);
                             }
+                        }
+                        // (how it sits in the lips)
+                        foreach(var (lips, name, tip) in RpLipChoices) {
+                            if(lips != RpLipChoices[0].Lips) ImGui.SameLine();
+                            if(PanelChoice(name, third, prop.Lips == lips) && scene.SetLips(me.Address, prop.Id, lips)) { p.config.RpLips = lips; p.Save(); }
+                            PanelOutline(prop.Lips == lips);
+                            if(ImGui.IsItemHovered()) PluginTip.Text(tip);
                         }
                     }
                     if(unlit != null) {

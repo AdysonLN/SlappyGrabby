@@ -115,7 +115,7 @@ public sealed partial class Plugin {
         public nint Slot;
         public string Look = string.Empty;
         public string From = string.Empty;                 // (a pair's: whose - their code - and their number for it)
-        public int Theirs, Said = -1;
+        public int Theirs, Said;                            // (Said: how many things have been done with it - told, a pair begins one as it changes: from 0, the first is 1)
         public nint Skeleton;                              // (the stand-in's: its bones, where they are at rest)
         public int[] Bones = Array.Empty<int>();
         public Part[] Rest = Array.Empty<Part>();
@@ -232,9 +232,10 @@ public sealed partial class Plugin {
         var slot = RpFreeSlot(who);
         if(slot == 0) { why = "Too many props around."; return null; }
         try {
-            var item = new RpItem { P = scene.Equip(who, RpHand(side), type, fill, RpSizeFor(who, side)), Slot = slot };
+            var item = new RpItem { P = scene.Equip(who, RpHand(side), type, fill, RpSizeFor(who, side) * RpTypeSize(type)), Slot = slot };
             // (yours as you've last held one, or as they come; a pair's: as they say)
             if(SelfActor()?.Address == who && item.P.Rig.Kind == "smoke") scene.SetPose(who, item.P.Id, config.RpPoses != null && config.RpPoses.TryGetValue(type, out var posed) ? posed : RpPoseFirst);
+            if(SelfActor()?.Address == who) scene.SetLips(who, item.P.Id, config.RpLips);
             item.P.ByHand = PropArms.All.ContainsKey(type);
             RpLookOf(item);
             rpItems[item.P.Id] = item;
@@ -488,9 +489,9 @@ public sealed partial class Plugin {
             else if(held?.P.Rig.Kind == "lighter") rest = new Vector3(outward * .02f, -.36f, .64f);
             if(held != null) rest += RpEditOf(held).Move;
             if(rest.Length() > .98f) rest = Vector3.Normalize(rest) * .98f;
-            if(held is { Resize: true }) (held.P.Size, held.Resize) = (Math.Clamp(rootScale.Y * arm.Length / .46f, .5f, 1.6f), false);
+            if(held is { Resize: true }) (held.P.Size, held.Resize) = (Math.Clamp(rootScale.Y * arm.Length / .46f, .5f, 1.6f) * RpTypeSize(held.P.Type), false);
             // (one in the lips: in neither hand, but as big)
-            if(side == 0) foreach(var item in rpItems.Values) if(item.Resize && item.P.Owner == who && item.P is { Mouth: true, Side: null }) (item.P.Size, item.Resize) = (Math.Clamp(rootScale.Y * arm.Length / .46f, .5f, 1.6f), false);
+            if(side == 0) foreach(var item in rpItems.Values) if(item.Resize && item.P.Owner == who && item.P is { Mouth: true, Side: null }) (item.P.Size, item.Resize) = (Math.Clamp(rootScale.Y * arm.Length / .46f, .5f, 1.6f) * RpTypeSize(item.P.Type), false);
             shoulders[side] = World(shoulder);
             grips[side] = World(shoulder + Vector3.Transform(rest, heading) * arm.Length);
             reach = MathF.Max(reach, arm.Length * 1.14f * rootScale.Y);
@@ -517,10 +518,12 @@ public sealed partial class Plugin {
         // (where the lips meet, if this face's been read)
         Vector3? seam = null;
         var hang = .24f;
+        var corner = Vector3.Zero;
         if(rpMouths.TryGetValue(who, out var mouth) && mouth.Shape is { } shape) {
             var unit = KissUnit(body, pose, pose->Skeleton->ReferencePose.Length);
             seam = headAt + Vector3.Transform(KissLipsBase(who, pose, head, headRest, unit) - new Vector3(0, 0, .004f * unit) + shape.Off, face);
             hang = RpHangOf(who, mouth, shape, rootScale.Y);
+            if(shape.Side is { } side) corner = side * rootScale.Y;
         }
         // (as it's drawn: Customize+ may have it bigger, or elsewhere. Known all along, not only while there's a face on it:
         // found out as a puff's face began, the hand went for where the mouth wasn't, and snapped over just before it)
@@ -560,7 +563,7 @@ public sealed partial class Plugin {
         rpLips[who] = (new SlappyProps.Pose(World(lips), Quaternion.Normalize(rootTurn * face)), rootScale.Y);
         try {
             RpSceneNow().Track(who, new ActorPose(new SlappyProps.Pose(World(lips), Quaternion.Normalize(rootTurn * face)), grips[1], grips[0], shoulders[1], shoulders[0], Math.Clamp(reach, .05f, 9f), Quaternion.Normalize(rootTurn * heading),
-                pockets[1], pockets[0], hips, seam is { } spot ? World(spot) : default, hang));
+                pockets[1], pockets[0], hips, seam is { } spot ? World(spot) : default, hang, corner));
         } catch(ArgumentException) { return false; }
         return true;
     }

@@ -64,16 +64,28 @@ public sealed partial class Plugin {
             for(var i = 0; i < left; i++) if(puffs[i].Hot <= .5f) { var covers = On(puffs[i], 1).Covers; sum += covers * MathF.Min(1, Share(covers, each) * (1 + RpSmokeFade)); }
             if(sum > RpSmokeScreens) most = each; else low = each;
         }
+        // (which ones: by their own number, the same from frame to frame - fading out and in as it changes, never there and gone)
+        static float There(in SmokePuff p, float share) {
+            var turn = p.Own * .7548777f + p.Tile * .2137f;
+            turn -= MathF.Floor(turn);
+            return Math.Clamp((share * (1 + RpSmokeFade) - turn) / RpSmokeFade, 0, 1);
+        }
+        // (and what those left come to against what there was: a few of them, and the thickest of them gone, it was half as much smoke)
+        float was = 0, now = 0;
+        for(var i = 0; i < left; i++) {
+            ref var p = ref puffs[i];
+            if(p.Hot > .5f || On(p, 1).Covers is var covers && Share(covers, low) is var share && share >= 1) continue;
+            was += covers * p.Thick;
+            now += covers * p.Thick * There(p, share) / share;
+        }
+        var even = now > 0 ? Math.Clamp(was / now, .5f, 2.2f) : 1;
         var kept = 0;
         for(var i = 0; i < left; i++) {
             ref var p = ref puffs[i];
             if(p.Hot <= .5f && Share(On(p, 1).Covers, low) is < 1 and var share) {
-                // (which ones: by their own number, the same from frame to frame - fading out and in as it changes, never there and gone)
-                var turn = p.Own * .7548777f + p.Tile * .2137f;
-                turn -= MathF.Floor(turn);
-                var there = Math.Clamp((share * (1 + RpSmokeFade) - turn) / RpSmokeFade, 0, 1);
+                var there = There(p, share);
                 if(there <= 0) continue;
-                p.Thick *= there / MathF.Pow(share, 1.1f);
+                p.Thick *= even * there / MathF.Pow(share, 1.17f);
             }
             puffs[kept++] = p;
         }
