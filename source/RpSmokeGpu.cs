@@ -65,7 +65,8 @@ public sealed partial class Plugin {
                 cachedBackView = view;
                 cachedBackbuffer = backbuffer;
             }
-            var small = SmokeScene(back);
+            // (a copy of the whole screen: only for what's as light as that - not a flame, its glow, a spark)
+            var small = SmokeTakesLight(frame.Puffs.AsSpan(0, frame.Count)) && SmokeScene(back);
             var source = GetSceneDepth(sceneDepth, sceneWidth, sceneHeight, out var scale);
             uint depthWide = 1, depthHigh = 1;
             if(source != null) { D3D11_TEXTURE2D_DESC d; sceneDepth->GetDesc(&d); (depthWide, depthHigh) = (d.Width, d.Height); }
@@ -109,6 +110,11 @@ public sealed partial class Plugin {
                 immediate->ExecuteCommandList(list, true);
                 return true;
             } finally { Release(ref list); }
+        }
+
+        internal static bool SmokeTakesLight(ReadOnlySpan<SmokePuff> puffs) {
+            foreach(ref readonly var puff in puffs) if(puff.Hot is < .5f or > 3.5f) return true;
+            return false;
         }
 
         /// <summary>Room for the picture so far, and every size of it down: how light it is somewhere.</summary>

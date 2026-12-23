@@ -275,8 +275,10 @@ public sealed partial class Plugin {
             var (turned, stretch) = RpDrawnOut(s, camera, size);
             puffs[n++] = new SmokePuff { At = s.At - anchor, Size = size, Thick = thick, Turn = turned, Tile = s.Tile, Own = s.Own, Stretch = stretch, Light = s.Light, Hot = s.Hot };
         }
+        var view_ = SmokeView();
+        if((view_ ?? RpViewNow()) is { } through) n = RpSmokeFits(puffs, n, anchor, through);
         var eye = camera - anchor;
         Array.Sort(puffs, 0, n, Comparer<SmokePuff>.Create((a, b) => Vector3.DistanceSquared(b.At, eye).CompareTo(Vector3.DistanceSquared(a.At, eye))));
-        Volatile.Write(ref smokeFrame, n == 0 ? null : new SmokeFrame(puffs, n, anchor, rpSmokeTime, now, SmokeView()));
+        Volatile.Write(ref smokeFrame, n == 0 ? null : new SmokeFrame(puffs, n, anchor, rpSmokeTime, now, view_));
     }
 }
