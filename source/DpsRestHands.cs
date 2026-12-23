@@ -5,12 +5,12 @@ using Ape;
 
 namespace GrabbySlappy;
 
-// Your free hands resting on the one you're in a DPS with (Settings.DpsRestHands, the Tuning window): on their hips,
+// Your free hands resting on the one you're in a DPS with (Settings.DpsRestHands): on their hips,
 // thighs, butt or breasts as APE measured them, each hand on the side of them nearer it. Plain holds on their skin,
 // made as a hug's are, through the rebuilt arm only (ArmHold.cs): it holds there, or it's refused and the arm stays as
 // animated - never the old arm, which can go through them (Hands.cs drops it then, and it's tried again a few seconds on).
 // A hand taken off by anything else (a key, another hold) isn't put back till that DPS is over; a mouse grab's let go
-// leaves them be. Needs Rebuilt arm and Measured spots; never in GPose (put back after), in a hug, on a hand DPS, with a
+// leaves them be. Needs ArmRebuild and MeasuredSpots; never in GPose (put back after), in a hug, on a hand DPS, with a
 // titjob between your breasts, on a Lalafell or a child (not measured).
 public sealed partial class Plugin {
     private const float DpsRestNear = 0.03f;   // (m, at rest: the skin point taken is this near the measured spot at most)

@@ -63,9 +63,9 @@ public sealed class Settings : IPluginConfiguration {
     public bool HandPreviewGpu;               // (the preview drawn by the graphics card, behind what's in front of it)
     public bool MeshPick = true;               // pick parts on the body's real skin (circles only where it isn't known)
     public bool SurfaceSkin = true;            // (being built) pick, land and keep out on the mesh's triangles rather than the skin's points
-    public bool ArmRebuild;                    // (being built) a hand on skin, yours or someone else's: the arm worked out anew, kept out of both bodies (ArmHold.cs)
-    public bool MeasuredSpots;                 // (being built) the breasts, butt, nipples, openings, shaft, tail and ears as APE measures them on the body (MeasuredBody.cs)
-    public int DpsRestHands;                   // (being built) your free hands resting on who you're in a DPS with: 0 not, 1 hips, 2 thighs, 3 butt, 4 breasts (DpsRestHands.cs)
+    public bool ArmRebuild;                    // (settings: New arm movement) a hand on skin, yours or someone else's: the arm worked out anew, kept out of both bodies (ArmHold.cs)
+    public bool MeasuredSpots;                 // (settings: Fit to each body) the breasts, butt, nipples, openings, shaft, tail and ears as APE measures them on the body (MeasuredBody.cs)
+    public int DpsRestHands;                   // your free hands resting on who you're in a DPS with: 0 not, 1 hips, 2 thighs, 3 butt, 4 breasts (DpsRestHands.cs)
     public float PickDistance = 48f;           // how near the mouse a skin dot has to be to be picked (pixels)
     // grab with hands: your character reaches out with a hand (out of reach: the normal grab)
     public bool UseHands = true;

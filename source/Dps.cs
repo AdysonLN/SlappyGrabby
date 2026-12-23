@@ -1718,27 +1718,32 @@ public sealed partial class Plugin {
     private void DrawDpsMarkers(nint self, int which, Settings spots) {
         if(self == 0) return;
         var draw = ImGui.GetForegroundDrawList();
-        uint[] colours = { 0xFFB080FF, 0xFF60C0FF, 0xFFFFC060 };
-        for(var i = 0; i < 3; i++) {
-            if((which & (1 << i)) == 0) continue;
-            if(HoleIn(spots, i) is not { Set: true } hole || !DpsHoleWorld(self, i, hole, out var at, out _, out var mid, out var inside)) continue;
-            // (each point on its own: in front of the camera is enough - zoomed in close, one off the edge of the screen
-            // or behind the camera leaves the others drawn)
-            bool Seen(Vector3 world, out Vector2 screen) => GameGui.WorldToScreen(world, out screen, out _) && float.IsFinite(screen.X + screen.Y);
-            var aSeen = Seen(at, out var a);
-            var mSeen = Seen(mid, out var m);
-            var bSeen = Seen(inside, out var b);
-            // (the spot, the line in by the point between - a small dot - and, a ring, where inside the body it heads for)
-            if(aSeen && mSeen) draw.AddLine(a, m, colours[i], 2f);
-            if(mSeen && bSeen) draw.AddLine(m, b, colours[i], 2f);
-            if(mSeen) { draw.AddCircleFilled(m, 4.5f * UiScale, colours[i]); draw.AddCircle(m, 4.5f * UiScale, 0xFF000000, 12, 1.5f); }
-            if(bSeen) draw.AddCircle(b, 5 * UiScale, colours[i], 16, 2f);
-            if(aSeen) draw.AddCircleFilled(a, 4 * UiScale, colours[i]);
-            // (named: the start - the opening; the middle - as deep as it goes; the end - where it heads for)
-            void Name(Vector2 p, string text) { draw.AddText(p + new Vector2(8, -7) + new Vector2(1, 1), 0xE0000000, text); draw.AddText(p + new Vector2(8, -7), colours[i], text); }
-            if(aSeen) Name(a, $"{DpsNames[i]}: start");
-            if(mSeen) Name(m, "middle");
-            if(bSeen) Name(b, "end");
-        }
+        for(var i = 0; i < 3; i++)
+            if((which & (1 << i)) != 0 && HoleIn(spots, i) is { Set: true } hole) DrawDpsMarker(draw, self, i, hole);
+    }
+
+    private static readonly uint[] DpsMarkerColours = { 0xFFB080FF, 0xFF60C0FF, 0xFFFFC060, 0xFF80FFB0 };   // (the last: the breasts')
+
+    /// <summary>One spot shown on someone.</summary>
+    private void DrawDpsMarker(ImDrawListPtr draw, nint who, int which, DpsHole hole) {
+        if(!DpsHoleWorld(who, which, hole, out var at, out _, out var mid, out var inside)) return;
+        var colour = DpsMarkerColours[Math.Min(which, 3)];
+        // (each point on its own: in front of the camera is enough - zoomed in close, one off the edge of the screen
+        // or behind the camera leaves the others drawn)
+        bool Seen(Vector3 world, out Vector2 screen) => GameGui.WorldToScreen(world, out screen, out _) && float.IsFinite(screen.X + screen.Y);
+        var aSeen = Seen(at, out var a);
+        var mSeen = Seen(mid, out var m);
+        var bSeen = Seen(inside, out var b);
+        // (the spot, the line in by the point between - a small dot - and, a ring, where inside the body it heads for)
+        if(aSeen && mSeen) draw.AddLine(a, m, colour, 2f);
+        if(mSeen && bSeen) draw.AddLine(m, b, colour, 2f);
+        if(mSeen) { draw.AddCircleFilled(m, 4.5f * UiScale, colour); draw.AddCircle(m, 4.5f * UiScale, 0xFF000000, 12, 1.5f); }
+        if(bSeen) draw.AddCircle(b, 5 * UiScale, colour, 16, 2f);
+        if(aSeen) draw.AddCircleFilled(a, 4 * UiScale, colour);
+        // (named: the start - the opening; the middle - as deep as it goes; the end - where it heads for)
+        void Name(Vector2 p, string text) { draw.AddText(p + new Vector2(8, -7) + new Vector2(1, 1), 0xE0000000, text); draw.AddText(p + new Vector2(8, -7), colour, text); }
+        if(aSeen) Name(a, $"{DpsNames[which]}: start");
+        if(mSeen) Name(m, "middle");
+        if(bSeen) Name(b, "end");
     }
 }

@@ -205,6 +205,12 @@ public sealed partial class Plugin {
                     changed = ImGui.Combo("##value", ref mode, ConsentModes, ConsentModes.Length);
                     value = mode;
                     break;
+                case Control.Choice:
+                    var choice = (int)value;
+                    ImGui.SetNextItemWidth(width);
+                    changed = ImGui.Combo("##value", ref choice, option.Choices!, option.Choices!.Length);
+                    value = choice;
+                    break;
                 default:
                     changed = Switch(option, ref value, width);
                     break;

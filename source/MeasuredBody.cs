@@ -574,7 +574,7 @@ public sealed partial class Plugin {
         return at[name.Length] == 0;
     }
 
-    /// <summary>(The Tuning window) how it's going with yours.</summary>
+    /// <summary>(The body view) how it's going with yours.</summary>
     internal string MeasuredNote {
         get {
             if(!config.MeasuredSpots || SelfActor() is not { } me) return string.Empty;

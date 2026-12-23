@@ -17,12 +17,13 @@ namespace GrabbySlappy;
 
 // /slappy test body: a character's body as APE reads it, drawn over the game in colours (again, or its window closed:
 // off) - to see that the surface sits on the drawn body, and that its layers (skin, cloth, hair...) and regions are
-// labelled right. Yours or your target's. Off, there's nothing of it: the reader and all it read are let go of.
+// labelled right - and where DPS aims on it, worked out by what bends a shaft there (DpsHoleWorld). Yours or your
+// target's. Off, there's nothing of it: the reader and all it read are let go of.
 public sealed partial class Plugin {
     private BodyView? bodyView;
 
     internal void BodyViewToggle() {
-        bodyView = bodyView == null ? new BodyView() : null;
+        bodyView = bodyView == null ? new BodyView(this) : null;
         Chat.Print(bodyView != null ? "[Slappy & Grabby] body view on - /slappy test body again: off" : "[Slappy & Grabby] body view off");
     }
 
@@ -38,7 +39,31 @@ public sealed partial class Plugin {
         }
     }
 
-    private sealed unsafe class BodyView {
+    private static readonly int[] DpsAims = { 0, 1, 2, DpsTits };
+
+    /// <summary>The spots DPS aims for on someone, as it would right now - and, a grey ring, where it'd aim for one that's been
+    /// measured if it weren't.</summary>
+    private void DrawDpsAims(ImDrawListPtr list, nint who) {
+        foreach(var which in DpsAims) {
+            var hole = DpsHoleFor(who, which);
+            DrawDpsMarker(list, who, which, hole);
+            var shift = LineUpHoleShift(who, which);
+            if(shift != Vector3.Zero && DpsHoleWorld(who, which, hole, out var at, out _) && GameGui.WorldToScreen(at - shift, out var usual)) list.AddCircle(usual, 5 * UiScale, 0xFFC0C0C0, 16, 2f);
+        }
+    }
+
+    /// <summary>What a spot DPS aims for on someone goes by.</summary>
+    private string DpsAimNote(nint who, int which) {
+        var hole = DpsHoleFor(who, which);
+        if(!DpsHoleWorld(who, which, hole, out _, out _)) return "not found right now";
+        if(which == 2) return MouthMiddle(who, out _) ? "middle of the lips" : "usual spot";
+        if(which == DpsTits) return "between the breasts";
+        if(!HoleLeftAlone(hole, which)) return "where it was put by hand";
+        if(!config.MeasuredSpots) return "usual spot (Fit to each body is off)";
+        return MeasuredAsk(who)?.Openings[which] == null ? "usual spot (not measured)" : $"measured, {LineUpHoleShift(who, which).Length() * 100:0.0} cm from the usual spot";
+    }
+
+    private sealed unsafe class BodyView(Plugin plugin) {
         private const float Near = 0.05f;        // (m before the camera: a triangle with a corner nearer, or behind it, isn't drawn)
         private const int BlockVertices = 60000; // (ImGui's indices are 16 bits: a block of triangles uses at most this many vertices)
         private const int DepthSteps = 16384;    // (the body's depth cut in this many for the sort: about 0.1 mm each)
@@ -65,7 +90,7 @@ public sealed partial class Plugin {
         private LiveBody? live;   // (null: nobody looked at since the world last went)
 
         // what's picked in the window
-        private bool ofTarget, byRegion, showHands = true, showShape = true;
+        private bool ofTarget, byRegion, showHands = true, showShape = true, showAims = true;
         private float opacity = 0.6f;
         private readonly bool[] hidden = new bool[LayerNames.Length];
         private bool repaint;
@@ -116,7 +141,7 @@ public sealed partial class Plugin {
             else live ??= new LiveBody(capture);
             var good = who != 0 && live != null && live.Update(who) && live.Body != null && live.Surface != null && live.Pose.Bones.Length >= live.Body.Bones.Length;
             if(good && (live!.Surface != surface || live.Body != body)) Take(live.Body!, live.Surface!, !DrawnLalafell(who));
-            var open = Window(good, who != 0 ? live : null, race, missing);
+            var open = Window(good, who, who != 0 ? live : null, race, missing);
             if(!good) return open;
             if(repaint) Paint();
             var start = Stopwatch.GetTimestamp();
@@ -127,6 +152,10 @@ public sealed partial class Plugin {
                 foreach(var hand in hands.Result) if(hand != null) Hand(ImGui.GetBackgroundDrawList(), hand);
             if(showShape && shape is { IsCompletedSuccessfully: true }) Measures(ImGui.GetBackgroundDrawList(), shape.Result.Shape);
             if(showShape && parts is { IsCompletedSuccessfully: true }) Measures(ImGui.GetBackgroundDrawList(), parts.Result.Parts);
+            if(showAims && !guarded) {
+                if(plugin.config.MeasuredSpots && parts is { IsCompletedSuccessfully: true }) Tube(ImGui.GetBackgroundDrawList(), parts.Result.Parts.Shaft, Packed(0xFF80B0, 255, 255));
+                plugin.DrawDpsAims(ImGui.GetBackgroundDrawList(), who);
+            }
             // (evened out, to be readable)
             drawMs += (Stopwatch.GetElapsedTime(start).TotalMilliseconds - drawMs) * 0.1;
             return open;
@@ -152,7 +181,7 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- the window
 
-        private bool Window(bool good, LiveBody? theirs, ushort race, string missing) {
+        private bool Window(bool good, nint who, LiveBody? theirs, ushort race, string missing) {
             var open = true;
             ImGui.SetNextWindowSize(new Vector2(400, 620) * UiScale, ImGuiCond.FirstUseEver);
             try {
@@ -165,6 +194,7 @@ public sealed partial class Plugin {
                 if(ImGui.RadioButton("Regions##bodycolours", byRegion)) { byRegion = true; repaint = true; }
                 UiToggle("Hands as the arm measures them##body", ref showHands);
                 UiToggle("Body as measured##body", ref showShape);
+                UiToggle("Where DPS aims##body", ref showAims);
                 ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.55f);
                 ImGui.SliderFloat("Opacity##body", ref opacity, 0.05f, 1f, "%.2f");
                 ImGui.Separator();
@@ -178,6 +208,13 @@ public sealed partial class Plugin {
                 if(!good) {
                     if(theirs is not { Reading: true } && theirs?.Failure == null) ImGui.TextWrapped(missing);
                     return open;
+                }
+                if(showAims && !guarded) {
+                    ImGui.Text("Where DPS aims");
+                    foreach(var which in DpsAims) { ImGui.Bullet(); ImGui.TextWrapped($"{DpsNames[which]}: {plugin.DpsAimNote(who, which)}"); }
+                    ImGui.TextDisabled("Grey ring: the usual spot, where a measured one differs.");
+                    if(!ofTarget && plugin.MeasuredNote is { Length: > 0 } note) ImGui.TextDisabled(note);
+                    ImGui.Separator();
                 }
                 Numbers(race);
                 if(hands is { IsFaulted: true }) ImGui.TextWrapped($"The hands couldn't be measured: {hands.Exception?.InnerException?.Message}");
@@ -273,7 +310,7 @@ public sealed partial class Plugin {
             return lines.ToArray();
         }
 
-        /// <summary>And its openings and shaft (only here, never drawn). An opening's width: at rest, straight in from its spot.</summary>
+        /// <summary>And its openings and shaft. An opening's width: at rest, straight in from its spot.</summary>
         private static string[] GuardedLinesOf(CharacterBody body, BodyParts parts) {
             var lines = new List<string>();
             var rest = Array.ConvertAll(body.Bones, b => b.Reference);
@@ -608,7 +645,7 @@ public sealed partial class Plugin {
         }
 
         /// <summary>The measured parts over the drawn ones: the tail and the ears as rings on their middle line, the lips' spots
-        /// as dots. The openings and the shaft aren't drawn.</summary>
+        /// as dots. (The openings and the shaft: with where DPS aims.)</summary>
         private void Measures(ImDrawListPtr list, BodyParts measured) {
             uint tubes = Packed(0x70FF70, 255, 255), lips = Packed(0xFF5030, 255, 255);
             Tube(list, measured.Tail, tubes);

@@ -23,11 +23,11 @@ public sealed partial class Plugin {
             (Page.Dependencies, "System", "Dependencies", FontAwesomeIcon.PuzzlePiece),
         };
 
-        private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor, Colour }
+        private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor, Colour, Choice }
         private sealed record Option(Page Page, string Group, string Id, string Title, string Description, string Keywords,
             Func<Settings, float>? Read = null, Action<Settings, float>? Write = null, Control Kind = Control.Toggle,
             float Min = 0, float Max = 1, string Format = "", string Tip = "", string Warning = "",
-            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null) {
+            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null, string[]? Choices = null) {
             internal readonly string Index = $"{Page} {Group} {Title} {Description} {Keywords} {Tip} {Warning}";
             internal readonly string Heading = $"{Page}  /  {Group}";
         }
@@ -158,6 +158,12 @@ public sealed partial class Plugin {
             Toggle(Page.Grab,"Movement","KissCrouch","Crouch to kiss","Adjust your height to reach a kiss.", "kneel",c=>ref c.KissCrouch),
             Toggle(Page.Grab,"Movement","GrabApproach","Walk into reach","Move closer to a target you cannot reach.", "approach",c=>ref c.GrabApproach),
             Toggle(Page.Grab,"Movement","GrabTwist","Turn toward target","Face the point you are grabbing.", "rotation twist",c=>ref c.GrabTwist),
+            Toggle(Page.Grab,"Body fit","ArmRebuild","New arm movement","Arms bend like real ones and stay out of bodies.", "rebuilt arm elbow shoulder clipping ape ik",c=>ref c.ArmRebuild,
+                "If your arm can't get somewhere, the hand doesn't go there. Counts from your next grab.",
+                "Experimental.",c=>c.UseHands ? null : "Enable Grab with hands."),
+            Toggle(Page.Grab,"Body fit","MeasuredSpots","Fit to each body","Grabs, clamps and DPS go by the shape of the body someone wears, mods included.", "measured spots dps pussy butthole anus breasts butt shaft tail ears ape",c=>ref c.MeasuredSpots,
+                "DPS spots you moved yourself stay where you put them. Until a body is measured, the usual spots are used.",
+                "Experimental."),
             Toggle(Page.Grab,"Hair","HairOff","Prevent hair pulling","Redirect grabs to your head.", "ignore hair",c=>ref c.HairOff),
             Toggle(Page.Walking,"Hand holding","DelayedFollowing","Delay following","Start, turn and stop slightly after your partner.", "random walking",c=>ref c.DelayedFollowing,
                 "The delay varies slightly. Only your character is affected.", "Experimental. Works with hand holding only, not leashes."),
@@ -180,6 +186,10 @@ public sealed partial class Plugin {
             Toggle(Page.DPS,"Behavior","AutoAlign","Auto align","Align partners when giving or receiving.", "simpleheels",c=>ref c.AutoAlign,
                 "Uses SimpleHeels and restarts the animations together."),
             Toggle(Page.DPS,"Behavior","DpsAutoOpen","Open DPS automatically","Show the DPS window when an interaction starts.", "window",c=>ref c.DpsAutoOpen),
+            new(Page.DPS,"Behavior","DpsRestHands","Rest your hands on them","Where your free hands go during DPS.","hips thighs butt breasts hold arms",
+                c=>Math.Clamp(c.DpsRestHands,0,DpsRestNames.Length-1),(c,v)=>c.DpsRestHands=(int)v,Control.Choice,
+                Tip:"Each hand goes to the side nearer it. A hand you take off stays off until the DPS is over.",Warning:"Experimental.",
+                Requires:c=>c.ArmRebuild && c.MeasuredSpots ? null : "Enable New arm movement and Fit to each body under Grab.",Choices:DpsRestNames),
             new(Page.DPS,"Setup","Setup","DPS configurations","Adjust positions and test alignment.","presets gpose give receive poses group spots",Kind:Control.Editor),
             Detail(0,"Hands","stroke finger tapping motion speed offset thumb grip thickness left right"),
             Detail(3,"Jiggle","physics reactions strength"),
