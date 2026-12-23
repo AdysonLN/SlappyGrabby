@@ -1871,8 +1871,8 @@ public sealed partial class Plugin {
            !Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _)) return false;
         var left = SafeNormal(l - r, Vector3.UnitX);
         var up = SafeNormal(hips - (l + r) / 2, Vector3.UnitY);
-        var back = SafeNormal(Vector3.Cross(left, up), -Vector3.UnitZ);   // (model: left x up = back)
-        if(Vector3.Dot(back, -Vector3.UnitZ) < 0) back = -back;
+        // (model: up x left = back. Not turned to the model's back: lying on a side, the hips face the other way round)
+        var back = SafeNormal(Vector3.Cross(up, left), -Vector3.UnitZ);
         var local = (l + r) / 2 + back * config.LeashPlugBack - up * config.LeashPlugDown;
         var inWay = SafeNormal(-back + up * config.LeashPlugTilt, Vector3.UnitZ);
         point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
