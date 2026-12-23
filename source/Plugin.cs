@@ -1631,7 +1631,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("phone", UpdatePhone);
         Step("toybox", UpdateToybox);
         Step("rp props", () => { UpdateRpPairs(); UpdateRpProps(); }, RpClear);
-        Step("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); EndHandles(); });
+        Step("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); LightHoldElbow(); EndHandles(); });
         Step("face pose export", UpdateFacePoseExport);
         Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
         Step("zoom lock", UpdateZoomLock);

@@ -327,7 +327,7 @@ public sealed partial class Plugin {
                     text.Append(",\"c\":[").Append(F(rest.X)).Append(',').Append(F(rest.Y)).Append(',').Append(F(rest.Z)).Append(']');
                 }
                 text.Append(",\"w\":").Append(F(HandDistanceLocked ? LockedHandDistance : config.HandDistance));
-                if(hold.ElbowTwist != 0) text.Append(",\"e\":").Append(F(MathF.Round(hold.ElbowTwist)));
+                if(MathF.Round(float.IsNaN(hold.ElbowGoal) ? hold.ElbowTwist : hold.ElbowGoal) is var elbowAt and not 0) text.Append(",\"e\":").Append(F(elbowAt));
                 if(bodies.TryGetValue(hold.Actor, out var body) && body.Springs[hold.Zone] is { } spring && !hold.Away) {
                     Vector3 o = spring.OffsetTarget, t = spring.TurnTarget;
                     text.Append(",\"p\":[").Append(F(o.X)).Append(',').Append(F(o.Y)).Append(',').Append(F(o.Z)).Append(',')
@@ -488,7 +488,7 @@ public sealed partial class Plugin {
             var highBy = Num(h, "gh", 0f);
             w.FingerHigh = float.IsFinite(highBy) ? Math.Clamp(highBy, -0.05f, 0.05f) : 0f;
             w.Wheel = Math.Clamp(w.Wheel, HandCloser, HandFurther);
-            w.Elbow = Math.Clamp(Num(h, "e", 0), -150f, 150f);
+            w.Elbow = Num(h, "e", 0) is var elbow && float.IsFinite(elbow) ? Math.Clamp(elbow, -180f, 180f) : 0;
             w.SlapId = Int(h, "sl", 0);
             w.SlapGroup = Int(h, "sg", 0) == 1;
             w.TailDrag = Int(h, "td", 0) == 1 && ZoneDef.All[zone].Kind == ZoneKind.Tail;
@@ -816,7 +816,8 @@ public sealed partial class Plugin {
                 }
                 hold.TailDrag = w.TailDrag;
                 hold.Wheel = w.Wheel;
-                hold.ElbowTwist = w.Elbow;
+                if(float.IsNaN(hold.ElbowGoal)) hold.ElbowTwist = w.Elbow;   // (a new hold: there at once; after, on its way - told 10 times a second)
+                hold.ElbowGoal = w.Elbow;
                 hold.GripFrom = w.GripFrom;
                 hold.StrokeNudge = w.Nudge;
                 hold.FingerHigh = w.FingerHigh;

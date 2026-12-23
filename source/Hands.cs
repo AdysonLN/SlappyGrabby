@@ -88,11 +88,13 @@ public sealed partial class Plugin {
         public bool HasNaturalTwist;
         public float? NaturalRoll;          // (...the forearm's roll and the hand's angles as posed last frame: neither turns
         public Vector3? NaturalAngles;      // more than 720 degrees a second from them - a let-go or turn-over blended, not snapped)
-        public float ElbowTwist;
+        public float ElbowTwist;            // (the elbow swung round by its owner, degrees off where it goes by itself - HoldElbow.cs)
+        public float ElbowGoal = float.NaN; // (...on its way there: a pair's as last told, yours going back to by itself; NaN: it's there)
+        public int ElbowEased;              // (...the frame it was last moved on)
+        public ArmJoints Joints;            // (the arm as posed)
         public Vector3 SkinSpot, SkinFacing;   // (where the hand last was on the skin and its facing there - target's model space)
         public bool HasSkinSpot;
         public Vector3 AnchorFacing;   // (the anchored skin's facing the last time it was clear - target's model space: SkinTrack.cs)
-        public float ElbowTwistSeen;   // (the twist the elbow was last eased with: moved since - put there at once, not eased after)
         public bool OwnBody;                // resting on its owner's own body (then its own arm's skin isn't what it touches)            // the wheel: the elbow turned round (degrees) - to correct the arm
         public Quaternion Shoulder = Quaternion.Identity;   // the collarbone's turn toward the reach (eased)
         public int[]? Anchor, Near;         // breasts / butt: the skin points the hand landed on / the skin round them
@@ -2677,6 +2679,7 @@ public sealed partial class Plugin {
         var leftLast = hands[0] is { Releasing: false } onArm && hands[1] != null && onArm.Actor == actor && ZoneDef.All[onArm.Zone].Kind == ZoneKind.Skin &&
             onArm.ClickedCloud is { } armCloud && onArm.ClickedVertex >= 0 && onArm.ClickedVertex < armCloud.Vertices.Count &&
             ArmOrHandSide(armCloud.Vertices[onArm.ClickedVertex].PartBone) == 1;
+        if(!preview) foreach(var one in hands) if(one != null) EaseElbow(one, dt, renderFrame);
         for(var nth = 0; nth < 2; nth++) {
             var side = leftLast ? 1 - nth : nth;
             Phase(ref phase, "set: 1 hold, grip");
@@ -3533,12 +3536,9 @@ public sealed partial class Plugin {
                     }
                 }
                 if(tune != null && tune[8] != 0) pole = Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, tune[8] * MathF.PI / 180 * mirrorSide));
-                // the wheel's correction: the elbow turned round the shoulder-to-hand line (mirrored for the left arm)
-                if(hold.ElbowTwist != 0) pole = Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, hold.ElbowTwist * MathF.PI / 180 * (side == 0 ? -1 : 1)));
-                if(round == 0 && probePoles != null && (grip || fingering || tune != null || hold.ElbowTwist != 0)) probePoles[2] = pole;
+                if(round == 0 && probePoles != null && (grip || fingering || tune != null)) probePoles[2] = pole;
                 // round your body, not through it (your torso's skin)
-                // (an elbow swung round by its owner - the wheel, a hand DPS's handle: left where they put it)
-                if(round == 0 && torsoOn && config.AvoidBody && (grip || fingering) && hold.ElbowTwist == 0) {
+                if(round == 0 && torsoOn && config.AvoidBody && (grip || fingering)) {
                     pole = ClearPole(shoulder, shoulder + dir * d, upperLength, foreLength, dir, d, pole, lastPole, wide: gripRound);
                     if(probePoles != null) probePoles[3] = pole;
                 }
@@ -3571,10 +3571,7 @@ public sealed partial class Plugin {
                 // eased between frames, so the elbow never flips over (the swing above is already: eased again, the elbow lagged
                 // where it was put, and the shoulder's range came out off from its estimate)
                 if(round == 0) {
-                    // (its owner swinging the elbow round - the wheel, a hand DPS's handle: straight there, not eased after the mouse)
-                    var twistMoved = hold.ElbowTwist != hold.ElbowTwistSeen;
-                    hold.ElbowTwistSeen = hold.ElbowTwist;
-                    if(lastPole != Vector3.Zero && !swingKept && !twistMoved) pole = SafeNormal(Vector3.Lerp(lastPole, pole, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)), pole);
+                    if(lastPole != Vector3.Zero && !swingKept) pole = SafeNormal(Vector3.Lerp(lastPole, pole, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)), pole);
                     if(probePoles != null) probePoles[6] = pole;
                     hold.Pole = pole;
                     hold.ChestPole = Vector3.Transform(pole, Quaternion.Inverse(chestTurn));
@@ -3620,6 +3617,8 @@ public sealed partial class Plugin {
                     pole = NaturalArm.Swung(pole, dir, hold.ArmSwing);
                     if(round == 0 && probePoles != null) probePoles[7] = pole;
                 }
+                // (swung round by its owner: last, on top of wherever it goes by itself - nothing above works against it)
+                pole = ElbowTwisted(pole, dir, hold.ElbowTwist, side);
                 var cos = Math.Clamp((upperLength * upperLength + d * d - foreLength * foreLength) / (2 * upperLength * d), -1, 1);
                 newElbow = shoulder + dir * upperLength * cos + pole * upperLength * MathF.Sqrt(1 - cos * cos);
                 reached = shoulder + dir * d;
@@ -3651,6 +3650,7 @@ public sealed partial class Plugin {
                 WristLimited(body, pose, side, fore, hand, elbowNow, wristNow, turnHand, touched, hold);
             }
             Phase(ref phase, "set: 6 fingers, after");
+            if(!preview) hold.Joints = ArmJointsOf(pose, upper, fore, hand, chestTurn);
             // the fingers curl toward the palm side; the thumb comes round a little less
             if(PalmNormal(body, pose, side, out var palmFacing, out _, out var palmAt)) {
                 hold.IntendedPalm = ToWorld(palmAt);
@@ -3727,7 +3727,7 @@ public sealed partial class Plugin {
                     var shoulderOver = def.Kind == ZoneKind.Hand || kissing ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom);
                     var shoulderBack = def.Kind == ZoneKind.Hand || kissing ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom - 10f);
                     // (a plain hold's elbow swing: how far its estimate of the shoulder's range is off, learnt - ElbowSwing.cs)
-                    if(!hold.Away) ShoulderSeen(hold, JointOver(body, pose, "j_ude_a_" + s, 0));
+                    if(!hold.Away && hold.ElbowTwist == 0) ShoulderSeen(hold, JointOver(body, pose, "j_ude_a_" + s, 0));
                     if(hold.Actor != actor && def.Kind != ZoneKind.Hand) {
                         // (from your chest, against the way your chest faces as animated - not the model's +Z: sat on a
                         // chair the body's turned round from that, and everyone in front of you read as behind)
@@ -3769,7 +3769,8 @@ public sealed partial class Plugin {
                     // bends to meet the hand: only the distance (and turning away) lets go)
                     // (your own body - your head, your back: never for the shoulder's range either. It's always there to reach;
                     // at the range's edge the hand came off, dropped to your side and went back up, over and over)
-                    var noShoulder = hold.Actor == actor || def.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair;
+                    // (an elbow swung round by its owner: theirs to put there, the hand stays)
+                    var noShoulder = hold.Actor == actor || hold.ElbowTwist != 0 || def.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair;
                     if(!hold.Away) {
                         // (and you on a mount: someone else's let go of while you ride - they're on the seat behind
                         // you, or gone till you get off)

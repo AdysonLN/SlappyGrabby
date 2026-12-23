@@ -141,6 +141,7 @@ public sealed partial class Plugin {
         }
         grabOverlayUp = held;
         if(!held) {
+            holdElbow = null;
             ResetSlidePick();
             if(press != null) {
                 Log.Warning($"[hands] let go: the grab key's off / not allowed now (enabled {config.Enabled}, render {renderHook?.IsEnabled}, combat {Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]}, duty {InDuty})");
@@ -200,6 +201,17 @@ public sealed partial class Plugin {
         var mouse = ImGui.GetMousePos();
         var draw = ImGui.GetWindowDrawList();
         // UpdatePetPick(mouse, draw);   // (minions: petted - off for now)
+        // (an elbow of yours under the mouse, or in hand: the rest waits, held as it is)
+        if(UpdateHoldElbow(mouse, group, now, draw)) {
+            ResetSlidePick();
+            StopHandPreview();
+            ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
+            if(press != null && !handDown[press.Button == ImGuiMouseButton.Right ? 1 : 0]) Release(now);
+            if(wheelSaveAt > 0 && now > wheelSaveAt) { wheelSaveAt = 0; Save(); }
+            DrawRings(draw, now);
+            ImGui.End();
+            return;
+        }
         var hovered = -1;
         var best = float.MaxValue;
         // (circles over each other - a part and the one on the far side of the body, seen side on: the nearer to the
@@ -446,7 +458,7 @@ public sealed partial class Plugin {
                 else if(press.Target.Zone != ZoneDef.SkinZone) Drag(press, mouse);   // (resting on the skin: nothing to pull)
             }
         }
-        // the mouse wheel (with the key held - no click needed): turns that hand's elbow round
+        // the mouse wheel (with the key held - no click needed): how thick what's held is (the elbow's dragged: HoldElbow.cs)
         var wheelTurn = grabOverlayUp ? ImGui.GetIO().MouseWheel : 0;
         if(wheelTurn != 0) {
             // which hand: the mouse button held (left = your left hand, right = your right), else the hand nearest the
@@ -473,16 +485,6 @@ public sealed partial class Plugin {
                 // an ear / the tail / a lock of hair (as thick as an ear): the wheel sets how thick it is (the fingers wrap round it)
                 else if(ZoneDef.All[focus.Zone].Kind == ZoneKind.Tail) config.TailRadius = Math.Clamp(config.TailRadius - wheelTurn * 0.002f, 0.005f, 0.1f);
                 else if(ZoneDef.All[focus.Zone].Kind is ZoneKind.Ears or ZoneKind.Hair) config.EarRadius = Math.Clamp(config.EarRadius - wheelTurn * 0.001f, 0.003f, 0.05f);
-                // otherwise: the elbow turned round (to correct the arm) - the hand stays where it is
-                else {
-                    focus.ElbowTwist = Math.Clamp(focus.ElbowTwist + wheelTurn * 6f, -150f, 150f);
-                    // a group grab (both breasts / both cheeks - one hand on each): both elbows turned alike (mirrored,
-                    // as the arms are) - not just the one the mouse is nearest
-                    if(ZoneDef.All[focus.Zone].Kind is ZoneKind.Breasts or ZoneKind.Butt && PartnerZone(focus.Zone) is var partner and >= 0)
-                        foreach(var other in hands)
-                            if(other is { Releasing: false } && other != focus && other.Actor == focus.Actor && other.Zone == partner)
-                                other.ElbowTwist = focus.ElbowTwist;
-                }
                 wheelSaveAt = now + 1;   // (saved once you stop scrolling)
             }
         }

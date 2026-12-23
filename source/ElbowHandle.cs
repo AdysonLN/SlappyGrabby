@@ -73,6 +73,21 @@ public sealed partial class Plugin {
         return best;
     }
 
+    /// <summary>How far the mouse is off an elbow (pixels; 0 or less: on it) - the band round it if that can be lit, else its circle.</summary>
+    private bool MouseOffElbow(nint who, int side, Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector2 mouse, float radius, Func<Vector3, Vector2?> toScreen, out Vector2 screen, out float off, out bool lit) {
+        screen = default;
+        off = float.MaxValue;
+        lit = false;
+        if(toScreen(elbow) is not { } at) return false;
+        screen = at;
+        off = Vector2.Distance(mouse, at) - radius;
+        if(!HandleReady(who, side, PosePart.Elbow) || !ScreenWays(elbow, out var ways, out _) ||
+           toScreen(Vector3.Lerp(elbow, shoulder, ElbowBand)) is not { } above || toScreen(Vector3.Lerp(elbow, wrist, ElbowBand)) is not { } below) return true;
+        lit = true;
+        off = MathF.Min(DistanceToSegment(mouse, at, above), DistanceToSegment(mouse, at, below)) - ways.Length() * .17f * Vector3.Distance(shoulder, elbow);
+        return true;
+    }
+
     /// <summary>An elbow's handle: lit under the mouse, dragged round - a double click: back to by itself. True: changed, the
     /// new angle out. A hand under the mouse has it first. <paramref name="shown"/>: the angle it's got to, as drawn.</summary>
     private bool ElbowHandle(string of, nint who, int side, in ArmJoints arm, float swing, float shown, bool mirrors, out float now) {
@@ -83,19 +98,10 @@ public sealed partial class Plugin {
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || PhoneHandleProjection(world, out at, out _, out _) ? at : null;
         Vector3 shoulderW = World(arm.Shoulder), elbowW = World(arm.Elbow), wristW = World(arm.Wrist);
-        if(Screen(elbowW) is not { } screen) return false;
         var io = ImGui.GetIO();
         var scale = UiScale;
         var radius = 17 * scale;
-        var off = Vector2.Distance(io.MousePos, screen) - radius;
-        var lit = HandleReady(who, side, PosePart.Elbow) && ScreenWays(elbowW, out var right, out _) &&
-            Screen(Vector3.Lerp(elbowW, shoulderW, ElbowBand)) is { } above && Screen(Vector3.Lerp(elbowW, wristW, ElbowBand)) is { } below;
-        if(lit) {
-            ScreenWays(elbowW, out var ways, out _);
-            var thick = ways.Length() * .17f * Vector3.Distance(shoulderW, elbowW);
-            off = MathF.Min(DistanceToSegment(io.MousePos, screen, Screen(Vector3.Lerp(elbowW, shoulderW, ElbowBand))!.Value),
-                DistanceToSegment(io.MousePos, screen, Screen(Vector3.Lerp(elbowW, wristW, ElbowBand))!.Value)) - thick;
-        }
+        if(!MouseOffElbow(who, side, shoulderW, elbowW, wristW, io.MousePos, radius, Screen, out var screen, out var off, out var lit)) return false;
         var circle = !lit || !HandleSeen(who, side, PosePart.Elbow);
         var over = off <= 0;
         if(!mine && off > 50 * scale) return false;
