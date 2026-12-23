@@ -138,7 +138,7 @@ public sealed partial class Plugin {
             };
             // (Plappy's library - only while it runs)
             if(plugin.PluginHere(Plappy).Opens)
-                tiles = [.. tiles, ("plappy", FontAwesomeIcon.Film, "Plappy", plugin.AnimNow != null, () => OpenPlugin(Plappy), "Plappy's library: pick a partner animation and play it with your pairs - again: away.  (/plappy)")];
+                tiles = [.. tiles, ("plappy", FontAwesomeIcon.Film, "Plappy", plugin.AnimOn || plugin.AnimAsks().Count > 0, () => OpenPlugin(Plappy), "Plappy's library: pick a partner animation and play it with your pairs - again: away.  (/plappy)")];
             var fun = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
                 ("fight", FontAwesomeIcon.FistRaised, "Fight", plugin.fightOn, () => plugin.FightCommand(string.Empty), "A fight with your target - or the fight's menu.  (/slappy fight)"),
                 ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.phoneUp, plugin.PhoneCommand, "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
@@ -309,7 +309,9 @@ public sealed partial class Plugin {
                 if(plugin.leashLines.Count == 0 && plugin.leashCarry) { if(NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null, "leashcarry")) { plugin.HideMyLeashNow(); plugin.leashCarry = false; } anything = true; }
                 if(plugin.fightOn) { if(NowRow(FontAwesomeIcon.FistRaised, "Fight", "you're in one", null, "fightnow")) plugin.FightCommand("leave"); anything = true; }
                 if(plugin.phoneUp) { if(NowRow(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", null, "phonenow")) plugin.PutPhoneAway(); anything = true; }
-                if(plugin.AnimNow is { } anim) { if(NowRow(anim.Waiting ? FontAwesomeIcon.Clock : FontAwesomeIcon.Film, "Animation", (anim.Waiting ? "Waiting for a yes to " : "") + (anim.Title.Length > 0 ? $"\"{anim.Title}\"" : "playing"), null, "animnow")) plugin.AnimStop(); anything = true; }
+                var animOn = plugin.AnimOn;
+                var animShown = NowAnimation(animOn);
+                anything |= animOn;
                 var remoteRow = 0;
                 foreach(var (label, stop) in plugin.RemoteToyRows()) { if(NowRow(FontAwesomeIcon.Bolt, "Toy remote", label, null, $"remotenow{remoteRow++}")) stop(); anything = true; }
                 if((config.DangleParts & LooseAll) != 0) { if(NowRow(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", null, "danglenow")) { config.DangleParts = 0; changed = true; } anything = true; }
@@ -319,10 +321,13 @@ public sealed partial class Plugin {
                         foreach(var pair in plugin.dpsNow)
                             if(pair.From == me.Address || pair.On == me.Address) { dps = true; break; }
                     }
-                    ImGui.AlignTextToFramePadding();
-                    ImGui.TextColored(dps ? Amber : Muted, dps ? "DPS active" : "No active interactions");
+                    if(dps || !animShown) {
+                        ImGui.AlignTextToFramePadding();
+                        ImGui.TextColored(dps ? Amber : Muted, dps ? "DPS active" : "No active interactions");
+                    }
                     anything = dps;
                 }
+                if(!animShown && plugin.AnimIdle() is { } idle) NowRow(FontAwesomeIcon.Film, "Animation", idle, null);
                 var rowsEnd = ImGui.GetCursorPosY();
                 var height = MathF.Max(rowsEnd - cardStartY - style.ItemSpacing.Y, 30 * Scale);
                 ImGui.SetCursorPos(new Vector2(CardInsetLeft + layout - CardInset * 2 - stopWidth, cardStartY));
@@ -1021,8 +1026,29 @@ public sealed partial class Plugin {
             return any;
         }
 
+        /// <summary>Plappy's: who asks you, then the one that's on or asked for and everyone's part in it, or how it ended.
+        /// Whether there was any of it.</summary>
+        private bool NowAnimation(bool on) {
+            var asks = plugin.AnimAsks();
+            foreach(var (from, token, text) in asks)
+                if(NowRow(FontAwesomeIcon.QuestionCircle, "Asks you", text, null, $"animask{from.Uid}", endTip: "Say no")) plugin.AnimDeny(from, token);
+            var rows = plugin.AnimRows();
+            for(var i = 0; i < rows.Count; i++) {
+                var icon = rows[i].Mark switch {
+                    AnimMark.Asked => FontAwesomeIcon.Clock,
+                    AnimMark.Working => FontAwesomeIcon.HourglassHalf,
+                    AnimMark.Ready => FontAwesomeIcon.Check,
+                    AnimMark.Over => FontAwesomeIcon.InfoCircle,
+                    _ => FontAwesomeIcon.Film,
+                };
+                // (the first is the animation's own: its x ends it)
+                if(NowRow(icon, rows[i].What, rows[i].Rest, null, i == 0 && on ? "animnow" : null)) plugin.AnimStop();
+            }
+            return asks.Count + rows.Count > 0;
+        }
+
         /// <summary>One row: its icon, what (muted), the rest - a depth bar if there is one - and an x if it can end.</summary>
-        private bool NowRow(FontAwesomeIcon icon, string what, string rest, float? deep, string? endId = null, (int Current, Action<int> Switch)? pick = null) {
+        private bool NowRow(FontAwesomeIcon icon, string what, string rest, float? deep, string? endId = null, (int Current, Action<int> Switch)? pick = null, string endTip = "End this one") {
             var draw = ImGui.GetWindowDrawList();
             var at = ImGui.GetCursorScreenPos();
             var line = ImGui.GetTextLineHeight();
@@ -1054,7 +1080,7 @@ public sealed partial class Plugin {
                 ended = ImGui.SmallButton(FontAwesomeIcon.Times.ToIconString() + "##" + endId);
                 ImGui.PopFont();
                 ImGui.PopStyleColor();
-                Tip("End this one");
+                Tip(endTip);
             }
             if(deep is { } inside) {
                 // (how deep: a bar under it, and the centimetres)

@@ -16,6 +16,7 @@ public sealed partial class Plugin {
     private const int AnimVersion = 1, AnimPacketMax = 2000, AnimTitleMax = 60, AnimMost = 7;
     private const float AnimReach = 5;   // (m: nobody farther away asks, or is asked)
     private const int AnimHereFor = 5000, AnimNoFor = 3000, AnimMutedFor = 20000, AnimLostFor = 5000;
+    private const int AnimNoteFor = 10000, AnimAnswerFor = 44000;   // (how an ask ended: shown; Plappy gives up on an answer after 45 s)
 
     /// <summary>What a plugin of someone's tells others: to whom (sync codes), about which animation.</summary>
     private sealed record AnimTold(string[] To, int Token, string Title, string Data);
@@ -31,6 +32,7 @@ public sealed partial class Plugin {
     private long animPluginAt = -AnimHereFor;                          // (when the plugin here last asked who's around)
     private AnimTold? animMine;
     private string animMineText = string.Empty;
+    private long animMineAt;                                           // (when that one began)
     private readonly HashSet<int> animTokens = new();                 // (yours this session: an answer that comes late isn't an invitation)
     private readonly Dictionary<string, (int Token, string Data, long LostAt)> animOpen = new();   // (whose words are handed on, the last of them, since when they're not here)
     private readonly Dictionary<string, int> animAnswered = new();                    // (let in or refused: not asked about again)
@@ -76,7 +78,12 @@ public sealed partial class Plugin {
     /// <summary>Told to those pairs until the next - nothing: no more. Why not, or empty.</summary>
     private string IpcAnimSend(string[] uids, int token, string title, string data) {
         if(data.Length == 0) {
-            if(animMine?.Token == token) animMine = null;
+            if(animMine?.Token == token) {
+                var silent = animMine.To.Where(uid => !animOpen.ContainsKey(uid)).ToList();
+                if(silent.Count > 0 && AnimRead(animMine.Data) is { Host: true } && Environment.TickCount64 - animMineAt >= AnimAnswerFor)
+                    AnimNote($"no answer from {AnimStatus.Names(silent.Select(AnimName).ToList())} to {AnimQuoted(animMine.Title)}");
+                animMine = null;
+            }
             // (over here: what they still say about it isn't handed on)
             foreach(var (uid, open) in animOpen.ToList()) if(open.Token == token) animOpen.Remove(uid);
             return string.Empty;
@@ -89,6 +96,7 @@ public sealed partial class Plugin {
         }
         if(animTokens.Count > 200) animTokens.Clear();
         animTokens.Add(token);
+        if(animMine?.Token != token) { animMineAt = Environment.TickCount64; animNote = default; }
         animMine = new AnimTold(uids, token, AnimTitle(title), data);
         animMineText = JsonSerializer.Serialize(new object[] { animMine.To, token, animMine.Title, data }, AnimJson);
         return string.Empty;
@@ -165,13 +173,17 @@ public sealed partial class Plugin {
                 if(open.LostAt == 0 || now - open.LostAt < AnimLostFor) continue;
             }
             animOpen.Remove(uid);
+            if(animMine is { } on && on.Token == open.Token) AnimNote($"{AnimName(uid)} {(AnimRead(on.Data) is { Host: false } ? "ended" : "left")} {AnimQuoted(on.Title)}");
             AnimTell(uid, open.Token, "gone");
         }
 
         var asked = false;
         foreach(var r in remotes.Values.ToList()) {
             foreach(var (to, token) in r.Anim.No)
-                if(to == syncUid && animMine is { } mine && mine.Token == token && mine.To.Contains(r.Uid) && animNoHeard.Add((r.Uid, token))) AnimTell(r.Uid, token, "declined");
+                if(to == syncUid && animMine is { } mine && mine.Token == token && mine.To.Contains(r.Uid) && animNoHeard.Add((r.Uid, token))) {
+                    AnimNote($"{AnimName(r.Uid)} declined {AnimQuoted(mine.Title)}");
+                    AnimTell(r.Uid, token, "declined");
+                }
             if(AnimToMe(r) is not { } told || animOpen.ContainsKey(r.Uid) || (animAnswered.TryGetValue(r.Uid, out var answered) && answered == told.Token)) continue;
             // (their answer to yours - or one that comes when yours is over)
             if(animTokens.Contains(told.Token)) {
@@ -196,11 +208,16 @@ public sealed partial class Plugin {
                     AnimPass(r, told);
                     break;
                 case ConsentChoice.Deny:
-                    animMuted[r.Uid] = now + AnimMutedFor;
-                    AnimRefuse(r, told.Token);
+                    AnimDeny(r, told.Token);
                     break;
             }
         }
+    }
+
+    /// <summary>Your own no: they don't get to ask again for a while.</summary>
+    private void AnimDeny(RemotePlayer r, int token) {
+        animMuted[r.Uid] = Environment.TickCount64 + AnimMutedFor;
+        AnimRefuse(r, token);
     }
 
     private void AnimRefuse(RemotePlayer r, int token) {
@@ -211,6 +228,8 @@ public sealed partial class Plugin {
     private void AnimPass(RemotePlayer r, AnimTold told) {
         animAnswered[r.Uid] = told.Token;
         animOpen[r.Uid] = (told.Token, told.Data, 0);
+        if(animMine?.Token == told.Token && AnimRead(told.Data) is { Host: false, Step: AnimStep.Failed } no)
+            AnimNote($"{AnimQuoted(told.Title)} didn't start with {AnimName(r.Uid)}{(no.Why.Length > 0 ? $": {no.Why}" : string.Empty)}");
         // (when it was sent, by their clock - less however long it's waited here for your yes)
         AnimTell(r.Uid, told.Token, "data", told.Data, r.Anim.Sent + (DuoNow - r.Anim.Came));
     }
@@ -226,20 +245,71 @@ public sealed partial class Plugin {
     /// <summary>The other plugin times and places this one now: not started over, sped up or lined up here.</summary>
     private bool AnimHeld(nint actor) => actor != 0 && Environment.TickCount64 - animHeldAt < AnimHereFor && Array.IndexOf(animHeld, actor) >= 0;
 
-    /// <summary>The other plugin's animation you're in, or that waits for someone's yes. The title: empty when it plays only here.</summary>
-    private (string Title, bool Waiting)? AnimNow {
-        get {
-            if(!AnimPluginHere) return null;
-            if(animHeld.Length > 0 && Environment.TickCount64 - animHeldAt < AnimHereFor) return (animMine?.Title ?? string.Empty, false);
-            return animMine is { } mine && mine.To.Any(uid => !animOpen.ContainsKey(uid)) ? (mine.Title, true) : null;
-        }
-    }
+    private bool AnimHolding => animHeld.Length > 0 && Environment.TickCount64 - animHeldAt < AnimHereFor;
+
+    /// <summary>One of the other plugin's is on, or getting there: you're in it, or you've asked someone. (Yours that failed is
+    /// still told for a moment: over.)</summary>
+    private bool AnimOn => AnimPluginHere && (AnimHolding || (animMine is { } mine && AnimRead(mine.Data) is not { Host: false, Step: AnimStep.Failed }));
 
     /// <summary>Plappy's animation over, for everyone in it - or the invitation taken back.</summary>
     private void AnimStop() {
-        if(AnimNow == null) return;
+        if(!AnimOn) return;
         try { Commands.ProcessCommand("/plappy stop"); } catch(Exception ex) { Log.Warning($"[anim] couldn't stop it: {ex.Message}"); }
     }
+
+    // ------------------------------------------------------------------ where it stands, for the main window
+
+    private readonly Dictionary<string, AnimSays?> animRead = new();
+    private readonly Dictionary<string, string> animNames = new();    // (as last seen: a sync plugin's redraw takes them away for a moment)
+    private (string Text, long Until) animNote;                        // (how the last one ended)
+
+    /// <summary>What Plappy's words say, each read once.</summary>
+    private AnimSays? AnimRead(string data) {
+        if(animRead.TryGetValue(data, out var says)) return says;
+        if(animRead.Count >= 32) animRead.Clear();
+        return animRead[data] = AnimStatus.Read(data);
+    }
+
+    private string AnimName(string uid) {
+        if(TryGetAuthorizedOwner(uid, out var actor)) animNames[uid] = NameOf(actor);
+        return animNames.GetValueOrDefault(uid, "your partner");
+    }
+
+    private static string AnimQuoted(string title) => title.Length > 0 ? $"\"{title}\"" : "the animation";
+
+    private void AnimNote(string text) => animNote = (text, Environment.TickCount64 + AnimNoteFor);
+
+    /// <summary>The one that's on or asked for, and how the last one ended.</summary>
+    private List<AnimRow> AnimRows() {
+        if(!AnimPluginHere) return new();
+        var people = animMine?.To.Select(uid => {
+            var yes = animOpen.TryGetValue(uid, out var open) && open.Token == animMine.Token;
+            return new AnimPerson(AnimName(uid), yes, yes ? AnimRead(open.Data) : null, AnimReadyFor(uid));
+        }).ToList();
+        var rows = AnimStatus.Rows(animMine?.Title, animMine == null ? null : AnimRead(animMine.Data), people ?? new(), AnimHolding);
+        if(Environment.TickCount64 < animNote.Until) rows.Add(new(AnimMark.Over, rows.Count > 0 ? string.Empty : "Animation", animNote.Text));
+        return rows;
+    }
+
+    /// <summary>Who asks you and hasn't heard yet, and what it waits for.</summary>
+    private List<(RemotePlayer From, int Token, string Text)> AnimAsks() {
+        var asks = new List<(RemotePlayer, int, string)>();
+        if(!AnimPluginHere || !config.Enabled) return asks;
+        foreach(var r in remotes.Values) {
+            if(AnimToMe(r) is not { } told || animOpen.ContainsKey(r.Uid) || animTokens.Contains(told.Token) ||
+               (animAnswered.TryGetValue(r.Uid, out var answered) && answered == told.Token) ||
+               AnimPolicy(r.Uid) is var policy && policy == Settings.EmotePolicy.Deny || !TryGetAuthorizedOwner(r.Uid, out var owner)) continue;
+            var waits = FightActive ? "waits for your fight to end" : !AnimNear(owner) ? $"stand within {AnimReach:0} m of them" :
+                policy == Settings.EmotePolicy.Allow ? "starting" : phoneUp ? "put your phone away to answer" : "waiting for your answer";
+            asks.Add((r, told.Token, $"{AnimName(r.Uid)}: {AnimQuoted(told.Title)}, {waits}"));
+        }
+        return asks;
+    }
+
+    /// <summary>Nothing on: whom you could ask - null: Plappy isn't running.</summary>
+    private string? AnimIdle() => !AnimPluginHere ? null : AnimStatus.Idle(config.Enabled && syncUid.Length > 0,
+        syncPeers.Where(p => p.Value.AnimReady && AnimPolicy(p.Key) != Settings.EmotePolicy.Deny && TryGetAuthorizedOwner(p.Key, out var actor) && AnimNear(actor))
+            .Select(p => AnimName(p.Key)).ToList());
 
     /// <summary>Whether that pair's plugin runs too (by sync code or character) - null: not connected, so not known.</summary>
     private bool? AnimReadyFor(string key) =>
