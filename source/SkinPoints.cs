@@ -780,7 +780,9 @@ public sealed partial class Plugin {
             foreach(var f in focus) if(f.Actor == actor) spots.Add((f.Kind, Vector3.Transform(f.World - rootAt, undo) / size));
             if(spots.Count == 0) continue;
             const float Show = 0.25f, RestNear = 0.8f;   // shown this near a spot (as posed now); a first sift by the rest pose (anywhere-on-the-body only)
+            var lala = LalaGuard(actor);
             bool Keep(SkinVertex v) {
+                if(lala && LalaOff(v.Kind)) return false;   // (a Lalafell's - or yours one: not these)
                 foreach(var (kind, model) in spots) {
                     if(kind == ZoneKind.Skin || kind == ZoneKind.Body) { if(ZoneDef.Touchable(v.Kind) && Vector3.DistanceSquared(v.Rest, model) < RestNear * RestNear) return true; }
                     else if(v.Kind == kind || (kind == ZoneKind.Butt && v.Kind == ZoneKind.Thighs)) return true;
