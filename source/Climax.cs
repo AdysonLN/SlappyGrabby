@@ -211,7 +211,7 @@ public sealed partial class Plugin {
     /// hung on a penis's or testicle's bones (a flaccid one, the balls - whatever part it was read as), nor hair, ears or
     /// a tail (it passes them by - skin only).</summary>
     private static bool CumSticksTo(SkinCloud cloud, SkinVertex v) {
-        if(v.Kind is ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Hand) return false;
+        if(v.ArmEnd || v.Kind is ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Hand) return false;
         var genital = cloud.GenitalBone ??= cloud.BoneNames.Select(n => n.StartsWith("iv_ochinko", StringComparison.Ordinal) || n.StartsWith("iv_funyachin", StringComparison.Ordinal) ||
                                                                        n.StartsWith("iv_kintama", StringComparison.Ordinal) || n.StartsWith("iv_tama", StringComparison.Ordinal)).ToArray();
         for(var w = 0; w < v.Bones.Length; w++) if(v.Weights[w] > 0.25f && v.Bones[w] < genital.Length && genital[v.Bones[w]]) return false;
@@ -228,7 +228,7 @@ public sealed partial class Plugin {
         var centre = cloud.Vertices[vertex].Rest;
         var near = new List<(float D, int I)>();
         foreach(var i in cloud.RestGrid != null ? RestNear(cloud, centre) : Enumerable.Range(0, cloud.Vertices.Count)) {
-            if(i == vertex) continue;
+            if(i == vertex || cloud.Vertices[i].ArmEnd) continue;
             var d = Vector3.DistanceSquared(cloud.Vertices[i].Rest, centre);
             if(d < 0.025f * 0.025f) near.Add((d, i));
         }

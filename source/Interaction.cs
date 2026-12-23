@@ -33,6 +33,9 @@ public sealed partial class Plugin {
         public ImGuiMouseButton Button;   // left click: your left hand; right click: your right hand
         public int Vertex = -1;           // the skin point clicked (the hand goes there), -1: by circle
         public HandHold? Touch;           // a hand resting on the skin (anywhere): it slides along under the mouse
+        public Vector2 SlidMouse;         // (where the mouse was when it was last looked at where to)
+        public int Arm = -1;              // (sliding over your own skin: the arm of yours it has been on - 0 left, 1 right)
+        public bool ByShoulder;           // (...and whether it's been on the shoulder that arm hangs from)
         public bool Approaching;          // too far for your hand: walking over to them (the button still held) - grabbed once in reach
         public DateTime ApproachAt;
         public DateTime? ArrivedAt;       // (got there and the hand still doesn't reach: a moment more, then the normal grab)
@@ -154,6 +157,10 @@ public sealed partial class Plugin {
             DrawRings(ImGui.GetForegroundDrawList(), now);
             return;
         }
+        // (a hand on something, and the mouse not due another look: nothing asks for the parts in reach till it is - every circle of
+        // everyone near, every lock of their hair, put on the screen each frame for nobody)
+        var pickNow = DateTime.UtcNow;
+        var pickIdle = PickIdle(ImGui.GetMousePos(), pickNow);
         // A fixed grab uses the targets captured on press. Keep picking for sliding
         // touches, walking into range, visible circles and fresh button input.
         var fixedGrab = press is { Grabbing: true, Approaching: false, Touch: null } activeGrab &&
@@ -163,11 +170,11 @@ public sealed partial class Plugin {
             config.ShowHandPreview;
         var searchAt = Environment.TickCount64;
         var searchActor = previewHover ? SelfActor()?.Address ?? 0 : 0;
-        if(fixedGrab) {
+        if(fixedGrab || pickIdle) {
             targets.Clear();
             pickActors.Clear();
             previewSearchActor = 0;
-            lastPickAt = default;
+            if(fixedGrab) lastPickAt = default;
         } else if(previewHover && searchActor != 0 && searchActor == previewSearchActor &&
            Client.IsGPosing == previewSearchGpose && searchAt - previewSearchAt < 45) {
             targets.Clear();
@@ -238,9 +245,10 @@ public sealed partial class Plugin {
         }
         // ears / tail (no skin dots of their own yet): their circle under the mouse wins over the skin round them (hair,
         // butt). A lock of hair's circle only where the skin in front under the mouse is the hair itself, or there's none
-        var looseHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind is ZoneKind.Ears or ZoneKind.Tail;
+        // (not to a hand sliding over the rest of them)
+        var looseHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind is ZoneKind.Ears or ZoneKind.Tail && !SlidesFree(targets[hovered].Actor);
         var hairHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hair;
-        if(!fixedGrab && config.MeshPick && !looseHovered && haveCamera) {
+        if(!fixedGrab && !pickIdle && config.MeshPick && !looseHovered && haveCamera) {
             var pickCamera = circleCamera;
             // (anyone in reach - not only those with a circle: a Lalafell has few of them, the skin's what's picked)
             // (everyone with a circle is in it already: added before any of their circles are made)
@@ -250,7 +258,6 @@ public sealed partial class Plugin {
             nint pickedActor;
             ZoneKind pickedKind;
             // hover samples can wait for the next preview update; a click always checks the current skin point
-            var pickNow = DateTime.UtcNow;
             var pickHand = previewHover && !group ? PreviewHand : PickHandNow;
             var sincePick = (pickNow - lastPickAt).TotalMilliseconds;
             Target reprojected = default;
@@ -309,7 +316,9 @@ public sealed partial class Plugin {
             // the hair itself under the mouse: the lock that bit of it hangs from, taken there - anywhere on the hair, not
             // only near a lock's bones. No lock for it: the lock of hair's circle kept over that same one's hair - the
             // skin's pick left (over the face, a breast, someone else in front...: the skin's)
-            if(picked && skins.TryGetValue(pickedActor, out var hairCloud) && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
+            // (a hand resting there and sliding along: a breast, the butt are more skin to it - it stopped at their edge. Hair as well, on yourself)
+            var gliding = picked && press is { Grabbing: true, Touch: { Releasing: false } rubbing } && rubbing.Actor == pickedActor;
+            if(picked && !SlidesFree(pickedActor) && skins.TryGetValue(pickedActor, out var hairCloud) && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
                hairCloud.Vertices[pickedVertex].Area == TouchArea.Hair) {
                 if(config.ZoneOn(ZoneKind.Hair) && !HairRefused(pickedActor) && HairTarget(pickedActor, pickedVertex, pickCamera, out var hairTarget)) {
                     targets.RemoveAll(t => t.Actor == pickedActor && t.Zone == HairZone);   // (their circle on the lock nearest the mouse: this one instead)
@@ -323,7 +332,7 @@ public sealed partial class Plugin {
                 // middle mouse held: the hand already on that part slides to this spot (the group key: both, mirrored)
                 if(slideDown) MoveHandTo(pickedActor, pickedKind, pickedSide, pickedVertex, group);
                 if(pickedKind == ZoneKind.Hand) hovered = -1;
-                else if(config.UseHands && ZoneDef.Touchable(pickedKind)) {
+                else if(config.UseHands && (ZoneDef.Touchable(pickedKind) || (gliding && ZoneDef.GlidesOver(pickedKind)))) {
                     // anywhere else on the body (with hands): the hand rests there - and slides along while held
                     hovered = -1;
                     // A wrist remap can replace the original vertex. Only reuse the exact projection.
@@ -335,10 +344,13 @@ public sealed partial class Plugin {
                         hovered = targets.Count - 1;
                     }
                     if(press is { Grabbing: true, Touch: { Releasing: false } touching } && touching.Actor == pickedActor &&
-                        touching.ClickedVertex != pickedVertex && skins.TryGetValue(pickedActor, out var touchCloud) && SlideDue(touching)) {
-                        touching.ClickedVertex = pickedVertex;
-                        touching.ClickedCloud = touchCloud;
-                        touching.AnchorWheel = float.NaN;   // lands again there, gliding over
+                        SlideMoved(press, mouse) && skins.TryGetValue(pickedActor, out var touchCloud) && SlideDue(touching)) {
+                        press.SlidMouse = mouse;
+                        if(touching.ClickedVertex != pickedVertex) {
+                            touching.ClickedVertex = pickedVertex;
+                            touching.ClickedCloud = touchCloud;
+                            touching.AnchorWheel = float.NaN;   // lands again there, gliding over
+                        }
                     }
                 } else if(pickedKind is ZoneKind.Ears or ZoneKind.Tail) {
                     // an ear / the tail: the circle (of its bones) nearest the mouse
@@ -372,7 +384,7 @@ public sealed partial class Plugin {
         else StopHandPreview();
         if(canAim && (handClicked[0] || handClicked[1])) {
             press = new Press {
-                Target = targets[hovered], StartMouse = mouse, StartTime = now, Pair = pair >= 0 ? targets[pair] : null,
+                Target = targets[hovered], StartMouse = mouse, SlidMouse = mouse, StartTime = now, Pair = pair >= 0 ? targets[pair] : null,
                 Button = handClicked[1] || (handDown[1] && !handDown[0])   // (which hand - kept as the mouse button it's by default)
                     ? ImGuiMouseButton.Right : ImGuiMouseButton.Left,
                 Vertex = meshVertex,
@@ -1025,12 +1037,20 @@ public sealed partial class Plugin {
         return ToModel(into, t);
     }
 
+    /// <summary>The hand you're sliding over someone goes on over their hair, ears and tail too: on yourself, or once it's on a breast
+    /// or the butt.</summary>
+    private bool SlidesFree(nint actor) => press is { Grabbing: true, Touch: { Releasing: false } hold } && hold.Actor == actor && (hold.OwnBody || OnGlided(hold));
+    private static bool OnGlided(HandHold hold) => hold.ClickedCloud is { } cloud && hold.SpotVertex >= 0 && hold.SpotVertex < cloud.Vertices.Count &&
+        ZoneDef.GlidesOver(cloud.Vertices[hold.SpotVertex].Kind);
+
     /// <summary>Middle-drag: the hand holding that part (the one on that side) slides to that skin point - the penis:
     /// to that point along the shaft. With the group key the other hand goes to the same spot mirrored.</summary>
     private void MoveHandTo(nint actor, ZoneKind kind, int side, int vertex, bool both) {
         if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return;
         // anywhere on the body: the hand resting nearest there slides over (just the one)
-        if(ZoneDef.Touchable(kind)) {
+        // (a breast, the butt: if no hand has hold of one)
+        var glides = ZoneDef.GlidesOver(kind) && !Array.Exists(hands, h => h is { Releasing: false } && h.Actor == actor && ZoneDef.All[h.Zone].Kind == kind);
+        if(ZoneDef.Touchable(kind) || glides) {
             HandHold? nearest = null;
             var nearestDistance = float.MaxValue;
             foreach(var hold in hands) {
@@ -1098,9 +1118,25 @@ public sealed partial class Plugin {
 
     /// <summary>Dragging a hand over the skin: it lands again at most ~12 times a second (landing works the skin out
     /// afresh - every frame was a big slowdown); the last spot is caught up with as soon as the mouse rests.</summary>
+    private const double SlideEvery = 0.08;   // (s)
+    /// <summary>The mouse moved since the resting hand was last slid (a hair: a hand on the mouse is never quite still). Held
+    /// still, the skin under it moves as you breathe, and another bit of it - a hem, a strap, the edge of your waist - was
+    /// nearest every few frames: the hand ran between them.</summary>
+    private static bool SlideMoved(Press p, Vector2 mouse) => Vector2.Distance(p.SlidMouse, mouse) > 2 * UiScale;
+
+    /// <summary>Holding on, not walking over: what's under the mouse only matters to a hand resting on the skin, to slide
+    /// to - and that lands again at most every SlideEvery. Till then, and holding a part or a grip (the mouse itself
+    /// drags those), nothing would use it: not looked for. The circles or skin dots shown, or the slide button
+    /// held: looked for as ever. Looked for a little before the slide's due: the pick itself takes a moment.
+    /// The mouse resting since: the hand stays on its spot - not looked for either.</summary>
+    private bool PickIdle(Vector2 mouse, DateTime now) {
+        if(press is not { Grabbing: true, Approaching: false } holding || config.ShowCircles || ShowSkin || slideDown) return false;
+        return holding.Touch is not { Releasing: false } resting || (now - resting.SlidAt).TotalSeconds < SlideEvery - 0.003 || !SlideMoved(holding, mouse);
+    }
+
     private static bool SlideDue(HandHold hold) {
         var now = DateTime.UtcNow;
-        if((now - hold.SlidAt).TotalSeconds < 0.08) return false;
+        if((now - hold.SlidAt).TotalSeconds < SlideEvery) return false;
         hold.SlidAt = now;
         return true;
     }

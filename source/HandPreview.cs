@@ -180,7 +180,6 @@ public sealed partial class Plugin {
         try {
             SolveHandPreview();
         } catch(Exception ex) {
-            PutSkinFramesBack();
             handPreviewResult = null;
             var now = Environment.TickCount64;
             if(now - handPreviewErrorAt > 5000) {
@@ -188,33 +187,6 @@ public sealed partial class Plugin {
                 Log.Error(ex, "Slappy & Grabby: hand preview failed.");
             }
         }
-    }
-
-    // The skin's bones are taken once a frame, by whoever asks first - and the ghost, worked out before the hands, asked
-    // before the legs and the lean had moved the body: a real hand on it then went where the skin would be without them.
-    // So what the ghost took is taken back when it's done.
-    private readonly List<(SkinCloud Cloud, int[] Stamps, Matrix4x4[] Mats, bool[] Ok)> skinFramesKept = new();
-
-    private void KeepSkinFrame(nint actor) {
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return;
-        var stamps = cloud.FrameStamp;
-        // (nothing taken this frame yet - as good as always: nothing to copy)
-        var any = Array.IndexOf(stamps, renderFrame) >= 0;
-        skinFramesKept.Add(any ? (cloud, (int[])stamps.Clone(), (Matrix4x4[])cloud.FrameMats.Clone(), (bool[])cloud.FrameOk.Clone())
-            : (cloud, Array.Empty<int>(), Array.Empty<Matrix4x4>(), Array.Empty<bool>()));
-    }
-
-    private void PutSkinFramesBack() {
-        foreach(var (cloud, stamps, mats, ok) in skinFramesKept) {
-            if(stamps.Length == 0 || stamps.Length != cloud.FrameStamp.Length) { Array.Fill(cloud.FrameStamp, -1); continue; }
-            stamps.CopyTo(cloud.FrameStamp, 0);
-            mats.CopyTo(cloud.FrameMats, 0);
-            ok.CopyTo(cloud.FrameOk, 0);
-        }
-        skinFramesKept.Clear();
-        torsoMadeOf = 0;
-        torsoMadeFrom = null;
-        torsoOthersFrame = -1;
     }
 
     private unsafe void SolveHandPreview() {
@@ -253,8 +225,6 @@ public sealed partial class Plugin {
         var far = false;
         if(previous == null || !request.SameSubject(previous.Request) || now - previous.Request.At > 350)
             Array.Clear(previewHolds);
-        KeepSkinFrame(request.Actor);
-        if(request.Target.Actor != request.Actor) KeepSkinFrame(request.Target.Actor);
         fixed(hkQsTransformf* storage = copy) {
             var scratch = *source;
             scratch.ModelPose.Data = storage;
@@ -294,6 +264,7 @@ public sealed partial class Plugin {
                 // use private model transforms; native bone access can dirty the live pose's other arrays
                 handPreviewPose = scratchPose;
                 previewLandingCloud = null;
+                KeepFrameForGhost();
                 try {
                     using(Time("preview: apply"))
                         ApplyHandSet(request.Actor, holds, false, followed, false, false, scratchPose, mesh, step);
@@ -302,6 +273,7 @@ public sealed partial class Plugin {
                     handPreviewPose = null;
                     wrapHold = null;
                     tubeOn = contactOn = false;
+                    PutFrameBackAfterGhost();
                 }
                 if(mesh.Count == start) return false;
                 for(var i = 0; i < plan.Sides.Length; i++) {
@@ -334,7 +306,6 @@ public sealed partial class Plugin {
                 }
             }
         }
-        PutSkinFramesBack();
         using var publish = Time("preview: publish");
         for(var hand = 0; hand < previewHolds.Length; hand++)
             if((sideMask & (1 << hand)) == 0) previewHolds[hand] = null;

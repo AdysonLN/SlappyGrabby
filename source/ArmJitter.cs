@@ -24,6 +24,8 @@ public sealed partial class Plugin {
         public readonly float[] PoleTurn = new float[8], PoleMost = new float[8];
         public readonly int[] PoleFrames = new int[8], PoleJumps = new int[8];
         public string What = string.Empty;
+        public int Spot = -1, Rest = -1;   // (the skin point clicked; the one it rests on instead)
+        public float Price;                // (your own skin: what the arm there costs, as picked)
     }
 
     private readonly Dictionary<(nint Actor, int Side), ArmTrack> armTracks = new();
@@ -116,6 +118,7 @@ public sealed partial class Plugin {
             track.PoleKnown[k] = true;
         }
         track.What = what;
+        (track.Spot, track.Rest, track.Price) = (hold.ClickedVertex, hold.SpotVertex, hold.FingerPrice);
         track.SwingCostSum += hold.ElbowSwingCost;
         track.SwingParts += hold.ElbowSwingParts;
         track.SwingDeg = hold.ElbowSwing * 180 / MathF.PI;
@@ -135,7 +138,7 @@ public sealed partial class Plugin {
                 if(t.PoleFrames[k] > 0)
                     poles.Append(FormattableString.Invariant($" {ArmPoleStages[k]} {t.PoleTurn[k] / t.PoleFrames[k]:0.00}°/frame (most {t.PoleMost[k]:0.0}°, {t.PoleJumps[k]} over 5°);"));
             float Mm(float size, int flips) => size / Math.Max(flips, 1) * 1000;
-            var head = FormattableString.Invariant($"[arm] {NameOf(actor)} {(side == 0 ? "left" : "right")} ({t.What}): {t.Frames} frames in {seconds:0.0} s; reversals - elbow {t.ElbowFlips} ({Mm(t.ElbowSize, t.ElbowFlips):0.0} mm, travel {t.ElbowTravel * 100 / seconds:0.0} cm/s), ");
+            var head = FormattableString.Invariant($"[arm] {NameOf(actor)} {(side == 0 ? "left" : "right")} ({t.What}, spot {t.Spot}{(t.Rest != t.Spot ? $" resting on {t.Rest}" : "")}, arm {t.Price:0.0}): {t.Frames} frames in {seconds:0.0} s; reversals - elbow {t.ElbowFlips} ({Mm(t.ElbowSize, t.ElbowFlips):0.0} mm, travel {t.ElbowTravel * 100 / seconds:0.0} cm/s), ");
             var mid = FormattableString.Invariant($"palm wanted {t.TargetFlips} ({Mm(t.TargetSize, t.TargetFlips):0.0} mm, {t.TargetTravel * 100 / seconds:0.0} cm/s), palm posed {t.PalmFlips} ({Mm(t.PalmSize, t.PalmFlips):0.0} mm, {t.PalmTravel * 100 / seconds:0.0} cm/s); ");
             var tail = FormattableString.Invariant($"palm miss {t.MissSum / t.Frames * 1000:0.0} mm mean, {t.MissMost * 1000:0.0} most, facing off {t.FaceOffSum / t.Frames:0}° mean, {t.FaceOffMost:0} most; wrist aim {t.Distance * 100:0.0} cm from the shoulder (arm {t.Reach * 100:0.0}, folds to {t.Nearest * 100:0.0}); wrist at its limit {t.Limited} frames; arm in a torso {t.SinkMost * 1000:0} mm most ({t.Sunk} frames past 1 cm); elbow swung {t.SwingDeg:0}° (cost {t.SwingCostSum / t.Frames:0.00}: wrist {t.SwingParts.X / t.Frames:0.00} torso {t.SwingParts.Y / t.Frames:0.00} shoulder {t.SwingParts.Z / t.Frames:0.00}), shoulder past its range {t.ShoulderOverMost:0}° most; elbow way:");
             Log.Warning(head + mid + tail + poles);

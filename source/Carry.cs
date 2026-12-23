@@ -115,6 +115,7 @@ public sealed partial class Plugin {
                 var best = float.MaxValue;
                 SkinVertex? found = null;
                 foreach(var v in cloud.Vertices) {
+                    if(v.ArmEnd) continue;
                     var far = Vector3.DistanceSquared(v.Rest, want);
                     if(far < best) { best = far; found = v; }
                 }

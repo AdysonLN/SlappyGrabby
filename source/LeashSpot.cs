@@ -29,7 +29,7 @@ public sealed partial class Plugin {
             var best = -1;
             var bestDistance = float.MaxValue;
             for(var i = 0; i < cloud.Vertices.Count; i++) {
-                if(cloud.Vertices[i].Kind == ZoneKind.Hand) continue;
+                if(cloud.Vertices[i].ArmEnd || cloud.Vertices[i].Kind == ZoneKind.Hand) continue;
                 var d = Vector3.DistanceSquared(cloud.Vertices[i].Rest, rest);
                 if(d < bestDistance) { bestDistance = d; best = i; }
             }
