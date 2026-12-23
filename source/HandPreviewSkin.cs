@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 
 // The ghost hand posed by the graphics card: its mesh (cut at the wrist, which only the rest pose decides) made once and
 // kept there, and each pose sent as its bones alone. The same points as SkinGhostHand makes on the processor, in the same
-// order - that one still draws the overlay, and stands in when this can't.
+// order - that one stands in when this can't.
 public sealed partial class Plugin {
     /// <summary>A point of the ghost: one of the mesh's, or part way (Cut) between two of them at the wrist.</summary>
     [StructLayout(LayoutKind.Sequential)]

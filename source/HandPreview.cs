@@ -97,14 +97,14 @@ public sealed partial class Plugin {
     private void StopHandPreview() {
         Volatile.Write(ref handPreviewRequest, null);
         HideNativeGhost();
-        if(handPreviewDisplay != null) DiscardGhostImage();
+        if(handPreviewDisplay != null) nativeGhostGeneration++;
         handPreviewDisplay = null;
         handPreviewOpacity = 0f;
         handPreviewLastSeen = 0;
         handPreviewVelocity = Vector3.Zero;
     }
 
-    private void UpdateHandPreview(ImDrawListPtr draw, Target? target, Target? partner, int vertex) {
+    private void UpdateHandPreview(Target? target, Target? partner, int vertex) {
         using var time = Time("preview: all UI");
         var now = Environment.TickCount64;
         HandPreviewRequest? request = null;
@@ -143,7 +143,7 @@ public sealed partial class Plugin {
                     handPreviewAnchor = goal;
                     handPreviewVelocity = Vector3.Zero;
                     handPreviewOpacity = 0f;
-                    DiscardGhostImage();
+                    nativeGhostGeneration++;
                 } else {
                     GlidePreviewAnchor(goal, dt);
                 }
@@ -154,7 +154,7 @@ public sealed partial class Plugin {
         }
         handPreviewOpacity += ((show ? 1f : 0f) - handPreviewOpacity) * blend;
         if(handPreviewDisplay == null || handPreviewOpacity <= 0.02f) { HideNativeGhost(); return; }
-        if(!TryDrawNativeGhost(handPreviewDisplay, now)) DrawGhostImage(draw, handPreviewDisplay, now);
+        DrawNativeGhost(handPreviewDisplay, now);
     }
 
     // out of reach pulses, so it reads even with two colours alike

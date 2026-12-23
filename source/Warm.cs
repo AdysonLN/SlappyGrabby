@@ -19,7 +19,7 @@ public sealed partial class Plugin {
     private static readonly string[] WarmNames = {
         "ApplyHandSet", "ElbowSwingFor", "Release", "KissLegsApply", "WrapFingers", "CaptureGhostHand", "MeshPick", "TryPlanHands", "UpdateDelta",
         "Signature", "CancelAfterUs", "SkinBoneNow", "AnchorHand", "AddTargets", "ApplyChain", "FingerReachBend", "HandsLegs", "StepAndApply", "DrawFrom",
-        "ShaftGripFromArm", "TableGrip", "JointLimitsOne", "SolveHandPreview", "MakeGhostSkin", "TryDrawNativeGhost", "BlendArm", "HandsTwist", "WrapJoint",
+        "ShaftGripFromArm", "TableGrip", "JointLimitsOne", "SolveHandPreview", "MakeGhostSkin", "DrawNativeGhost", "BlendArm", "HandsTwist", "WrapJoint",
         "NaturalArmRest", "AddTorsoOf", "GhostSkinBonesOf", "ApplyHands", "PoseFingers", "SideSolve", "Run", "RequestSkin", "PartFrame", "Follow", "FingerFollow",
         "DropGoneHolds", "SkinNow", "GripFrame", "ModelFiles", "PresetFor", "ClearPole", "Read", "CrouchShownBone", "PoseNaturalArm", "SlapOne", "SlapBoth",
         "UpdatePartners", "FrameTurn", "CaptureGhostSkin", "ShaftRing", "KeepHeadOnTarget", "HandMeet", "TurnFrame", "UpdateHandPreview", "PickHands", "PickSkin",

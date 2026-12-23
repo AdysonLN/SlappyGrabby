@@ -110,14 +110,14 @@ public sealed partial class Plugin {
         return true;
     }
 
-    // Each renderer runs at most one worker. Keep their buffers separate during fallback.
+    // (one worker at a time)
     private sealed class GhostScratch {
         public Vector3?[] Posed = Array.Empty<Vector3?>();
         public int[] Mapped = Array.Empty<int>();
         public readonly Dictionary<(int, int), int> Cuts = new();
     }
 
-    private readonly GhostScratch overlayScratch = new(), nativeScratch = new();
+    private readonly GhostScratch nativeScratch = new();
 
     private static void SkinGhostHand(GhostMesh output, GhostSkin skin, GhostScratch scratch) {
         Span<int> corners = stackalloc int[4];

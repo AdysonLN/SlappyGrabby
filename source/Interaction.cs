@@ -356,7 +356,7 @@ public sealed partial class Plugin {
         var canAim = hovered >= 0 && press == null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         if(config.UseHands && config.ShowHandPreview && press == null &&
            !handDown[0] && !handDown[1] && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem))
-            UpdateHandPreview(draw, canAim ? targets[hovered] : null, pair >= 0 ? targets[pair] : null, meshVertex);
+            UpdateHandPreview(canAim ? targets[hovered] : null, pair >= 0 ? targets[pair] : null, meshVertex);
         else StopHandPreview();
         if(canAim && (handClicked[0] || handClicked[1])) {
             press = new Press {

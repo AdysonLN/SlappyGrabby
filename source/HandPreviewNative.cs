@@ -22,6 +22,11 @@ public sealed partial class Plugin {
     private int nativeGhostQueuedGeneration;
     private NativeGhostHost? nativeGhostHost;
     private long nativeGhostRetryAt;
+    private int nativeGhostGeneration;
+    // What went wrong drawing it, one after another with none drawn between: so many, and it's turned off (GhostTrouble).
+    private int ghostTroubles;
+    private string? ghostDrawProblem;                 // (from the graphics hook: said by the UI)
+    private const int GhostTroublesMost = 4;
     private long nativeGhostWaitingSince;
     // The D3D hook runs outside the UI profiler. Drain its counters in PerfFrame.
     private long previewSubmitTicks, previewSubmits, previewRasterPixels;
@@ -35,7 +40,7 @@ public sealed partial class Plugin {
 
     // (turned off in any window: the hooks go too)
     private void DropUnusedNativeGhost() {
-        if(nativeGhostHost == null || (config.HandPreviewGpu && config.ShowHandPreview)) return;
+        if(nativeGhostHost == null || config.ShowHandPreview) return;
         HideNativeGhost();
         nativeGhostHost.Dispose();
         nativeGhostHost = null;
@@ -44,31 +49,43 @@ public sealed partial class Plugin {
         nativeGhostRetryAt = 0;
     }
 
-    private bool TryDrawNativeGhost(HandPreviewResult pose, long now) {
-        if(!config.HandPreviewGpu || now < nativeGhostRetryAt) return false;
+    /// <summary>The ghost couldn't be drawn, and why. A few times running (or something that won't change): the preview's
+    /// turned off, and you're told - there's no other way it's drawn.</summary>
+    private void GhostTrouble(string why, long now, bool forGood = false) {
+        HideNativeGhost();
+        nativeGhostRetryAt = now + 5000;
+        ghostTroubles++;
+        Log.Warning($"[hands] preview, {ghostTroubles} of {GhostTroublesMost}: {why}");
+        if(!forGood && ghostTroubles < GhostTroublesMost) return;
+        ghostTroubles = 0;
+        config.ShowHandPreview = mainConfig.ShowHandPreview = false;
+        Save();
+        Chat.Print($"[Slappy & Grabby] Hand preview turned itself off because it couldn't be drawn: {why} You can turn it back on in the settings.");
+    }
+
+    private void DrawNativeGhost(HandPreviewResult pose, long now) {
+        if(Interlocked.Exchange(ref ghostDrawProblem, null) is { } problem) { GhostTrouble(problem, now, problem == GhostNoSmoothing); return; }
+        if(now < nativeGhostRetryAt) return;
         if(nativeGhostHost == null) {
             try {
                 nativeGhostHost = NativeGhostHost.TryCreate(this);
-                if(nativeGhostHost == null) { nativeGhostRetryAt = now + 1000; return false; }
+                if(nativeGhostHost == null) { nativeGhostRetryAt = now + 1000; return; }   // (the game's own not ready yet)
             } catch(Exception ex) {
-                Log.Warning(ex, "[hands] couldn't start the native preview renderer");
-                nativeGhostRetryAt = now + 5000;
-                return false;
+                GhostTrouble($"its drawing couldn't be started ({ex.Message}).", now);
+                return;
             }
         }
         if(nativeGhostWork is { IsCompleted: true } completed) {
             nativeGhostWork = null;
             try {
-                if(completed.GetAwaiter().GetResult() is { } geometry && geometry.Generation == ghostImageGeneration)
+                if(completed.GetAwaiter().GetResult() is { } geometry && geometry.Generation == nativeGhostGeneration)
                     nativeGhostGeometry = geometry;
             } catch(Exception ex) {
-                Log.Warning(ex, "[hands] couldn't prepare native preview geometry");
-                nativeGhostRetryAt = now + 5000;
-                HideNativeGhost();
-                return false;
+                GhostTrouble($"the hand's shape couldn't be made ready ({ex.Message}).", now);
+                return;
             }
         }
-        var generation = ghostImageGeneration;
+        var generation = nativeGhostGeneration;
         var current = nativeGhostGeometry;
         if(nativeGhostWork == null && (!ReferenceEquals(nativeGhostQueued, pose) || nativeGhostQueuedGeneration != generation)) {
             nativeGhostQueued = pose;
@@ -78,19 +95,21 @@ public sealed partial class Plugin {
         }
         if(current == null || current.Generation != generation || now - current.Pose.Request.At > 350) {
             HideNativeGhost();
-            return false;
+            return;
         }
-        if(NativeGhostTimedOut(now, nativeGhostHost.LastDraw)) {
-            HideNativeGhost();
-            nativeGhostRetryAt = now + 5000;
-            return false;
+        if(now - nativeGhostHost.LastDraw < 150) ghostTroubles = 0;
+        // (the moment to draw it came, but there was nothing to see - off the screen: no trouble)
+        if(NativeGhostTimedOut(now, Math.Max(nativeGhostHost.LastDraw, nativeGhostHost.LastReached))) {
+            GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
+            return;
         }
         Volatile.Write(ref nativeGhostFrame, new NativeGhostFrame(current, handPreviewAnchor, PreviewTint(current.Pose.OutOfReach, now), now));
-        return now - nativeGhostHost.LastDraw < 150;
     }
 
+    private const string GhostNoSmoothing = "the game's picture is drawn in a way it can't be put into (multisampled).";
+
     private bool NativeGhostTimedOut(long now, long lastDraw) {
-        // Allow hook warmup, but don't keep preparing two meshes if the game never draws one.
+        // Allow hook warmup, then stop preparing meshes if the game never draws one.
         if(now - lastDraw < 150) nativeGhostWaitingSince = 0;
         else if(nativeGhostWaitingSince == 0) nativeGhostWaitingSince = now;
         return nativeGhostWaitingSince != 0 && now - nativeGhostWaitingSince >= 500;
@@ -153,12 +172,13 @@ public sealed partial class Plugin {
         private Hook<Resize>? resizeHook;
         private NativeGhostGpu? gpu;
         private bool disposed, resizing, drew, sawScene, inBackbuffer, recording;
-        private long lastDraw, retryAt;
+        private long lastDraw, lastReached, retryAt;
         private nint backbufferAddress;
         private volatile bool lastDepth;
         private bool logged;
 
         public long LastDraw => Volatile.Read(ref lastDraw);
+        public long LastReached => Volatile.Read(ref lastReached);   // (when it last came to drawing one, drawn or not)
         public bool LastDepth => lastDepth;
         public bool SkinnedOnGpu { get; private set; }   // (the last one drawn: posed by the card)
 
@@ -258,6 +278,7 @@ public sealed partial class Plugin {
             RenderTargetManager* scene, NativeGhostFrame frame) {
             var now = Environment.TickCount64;
             if(now < retryAt || backbuffer == null) return;
+            Volatile.Write(ref lastReached, now);
             recording = true;
             var started = plugin.perfOn ? Stopwatch.GetTimestamp() : 0;
             try {
@@ -287,6 +308,7 @@ public sealed partial class Plugin {
                 }
             } catch(Exception ex) {
                 Log.Warning(ex, "[hands] native preview drawing failed");
+                Volatile.Write(ref plugin.ghostDrawProblem, ex.Message);
                 retryAt = now + 5000;
                 gpu?.Dispose();
                 gpu = null;

@@ -97,7 +97,8 @@ public sealed partial class Plugin {
             if(geometry.Vertices.Length > MeshLimit || geometry.Indices.Length > MeshLimit) return false;
             D3D11_TEXTURE2D_DESC back;
             backbuffer->GetDesc(&back);
-            if(back.Width == 0 || back.Height == 0 || back.SampleDesc.Count != 1) return false;
+            if(back.SampleDesc.Count != 1) throw new InvalidOperationException(GhostNoSmoothing);
+            if(back.Width == 0 || back.Height == 0) return false;
             var screen = new Vector2(back.Width, back.Height);
             var t = BlendAt(now);
             if(skin != null) t = PoseSkin(geometry, skin, t, now);

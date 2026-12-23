@@ -148,7 +148,7 @@ public sealed partial class Plugin {
         return FormattableString.Invariant($"Plugin {typeof(Plugin).Assembly.GetName().Version?.ToString(3)} ({PerfBuild}), .NET {Environment.Version}, server GC {On(System.Runtime.GCSettings.IsServerGC)}, {System.Runtime.GCSettings.LatencyMode}\n") +
             FormattableString.Invariant($"Processor: {Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER")}, {Environment.ProcessorCount} threads\n") +
             FormattableString.Invariant($"Game picture: {viewSize.X:0} x {viewSize.Y:0}\n") +
-            $"Settings: hand preview {On(config.ShowHandPreview)}, drawn on the graphics card {On(config.HandPreviewGpu)}, hands {On(config.UseHands)}, on the skin {On(config.SnapToSkin)}, " +
+            $"Settings: hand preview {On(config.ShowHandPreview)}, hands {On(config.UseHands)}, on the skin {On(config.SnapToSkin)}, " +
             $"keep off the body {On(config.AvoidBody)}, cancel C+ on arms {On(config.CancelArmChanges)}, logging {On(LoggingOn)}, timings in the log {On(config.PerfLog)}\n" +
             $"The first use's code ready: {warmNote}";
     }
@@ -222,7 +222,7 @@ public sealed partial class Plugin {
         var scale = UiScale;
         var first = $"{(perfTestReady ? "Get ready" : "Now")} ({perfTestAt + 1} of {PerfTest.Length}) - {Math.Ceiling(left):0} s";
         var second = step.Say;
-        var third = step.Preview && !(config.ShowHandPreview && config.HandPreviewGpu) ? "Turn on Show hand preview and Draw preview on GPU for this part." : string.Empty;
+        var third = step.Preview && !config.ShowHandPreview ? "Turn on Show hand preview for this part." : string.Empty;
         float wide = 0, high = 14 * scale;
         foreach(var line in new[] { first, second, third }) if(line.Length > 0) { var size = ImGui.CalcTextSize(line); wide = MathF.Max(wide, size.X); high += size.Y + 4 * scale; }
         var at = viewAt + new Vector2((viewSize.X - wide) / 2, viewSize.Y * 0.12f);
