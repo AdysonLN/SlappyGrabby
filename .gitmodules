@@ -1,0 +1,3 @@
+[submodule "Aftertouch"]
+	path = Aftertouch
+	url = https://github.com/AdysonLN/Aftertouch.git
