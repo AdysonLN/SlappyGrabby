@@ -368,7 +368,7 @@ public sealed partial class Plugin {
             }
             // (a blob or strand stand-in drawn with the leash's 16-bone skeleton - its files mixed up with another's: its
             // pieces past the 16th would sit where the model was built, in a heap. Hidden till it has them all)
-            if(!leashModAll && !config.LeashVanillaTest && CumBigType(TypePart(a.Skin))) {
+            if(!leashModAll && !config.LeashVanillaTest && (CumBigType(TypePart(a.Skin)) || RpBigType(TypePart(a.Skin)))) {
                 unsafe {
                     var pose = MinionPose(a.Address, out _);
                     if(pose == null || LeashBoneN(pose, CumBones - 1) < 0) return false;

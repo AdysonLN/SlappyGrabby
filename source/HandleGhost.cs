@@ -31,7 +31,7 @@ public sealed partial class Plugin {
     private readonly GhostMesh handleCapture = new();
 
     /// <summary>What the graphics hook draws now: the hand in hand, else the preview.</summary>
-    private NativeGhostFrame? GhostFrameNow => Volatile.Read(ref handleGhostFrame) ?? Volatile.Read(ref nativeGhostFrame);
+    private NativeGhostFrame? GhostFrameNow => Volatile.Read(ref handleGhostFrame) ?? Volatile.Read(ref rpGhostFrame) ?? Volatile.Read(ref nativeGhostFrame);
 
     private void BeginHandles() {
         handleWant = null;

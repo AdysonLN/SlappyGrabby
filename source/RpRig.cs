@@ -34,6 +34,13 @@ public sealed class PropRig
     public float[] Tip { get; set; } = [];
     public float[] Cap { get; set; } = [];
     public float[] Lid { get; set; } = [];
+    public float[][] Garnish { get; set; } = [];   // what floats in it: for a surface this high (the highest first), where it's moved and how it's turned
+    public float[] Box { get; set; } = [];     // least x, y, z, most x, y, z
+    public float MaxFill { get; set; }
+    public float[][] Inner { get; set; } = [];     // a glass's inside: height, radius
+    public float[] Rows { get; set; } = [];        // the heights of the drink's points on it, and how far out past the inside they are
+    public float Shell { get; set; }
+    public bool Lies { get; set; }             // put down on its back, not on its end
     public Dictionary<string,string> Paths { get; set; } = new();
     public static Dictionary<string,PropRig> Load(string file) =>
         JsonSerializer.Deserialize<Dictionary<string,PropRig>>(File.ReadAllText(file),
@@ -84,12 +91,16 @@ public sealed class PropRig
         switch(Kind)
         {
             case "drink":
-                var (h,r)=Surface(fill);
-                for(int i=0;i<Bands.Length;i++)
+                // (the drink itself: DrinkLevel. Here: what floats in it)
+                var h=Surface(fill).z;
+                if(Garnish.Length>0)
                 {
-                    float z=Bands[i][0], s=r/Bands[i][1];
-                    if(fill<=0) p[i+2]=Part.Map(Vector3.Zero,Z(Bands[0][0]),Quaternion.Identity,Tiny);
-                    else if(z>h) p[i+2]=new(Z(h-z),Quaternion.Identity,new(s,s,1));
+                    int k=0;while(k<Garnish.Length-2 && Garnish[k+1][0]>h)k++;
+                    float[] hi=Garnish[k],lo=Garnish[Math.Min(k+1,Garnish.Length-1)];
+                    float u=hi[0]-lo[0]>1e-6f?Unit((hi[0]-(fill>0?h:lo[0]))/(hi[0]-lo[0])):1;
+                    if(fill<=0){hi=lo=Garnish[^1];}
+                    p[14]=new(Vector3.Lerp(new(hi[1],hi[2],hi[3]),new(lo[1],lo[2],lo[3]),u),
+                        Quaternion.Normalize(Quaternion.Slerp(new(hi[4],hi[5],hi[6],hi[7]),new(lo[4],lo[5],lo[6],lo[7]),u)),Vector3.One);
                 }
                 if(Cap.Length>0) p[14]=Part.Move(new(.046f*o*o,0,.052f*o));
                 break;
@@ -108,6 +119,13 @@ public sealed class PropRig
                 // Lock the blended rope point inside the hand as it sways.
                 Vector3 correction=Anchor-Vector3.Lerp(p[1].Apply(Anchor),p[2].Apply(Anchor),98f/255);
                 for(int j=0;j<16;j++) p[j]=p[j] with { Offset=p[j].Offset+correction };
+                break;
+            case "lighter":
+                // The lid over on its hinge, with a little bounce; the wheel round under the thumb.
+                var pin=new Vector3(Hinge);
+                p[2]=Part.Map(pin,pin,Quaternion.CreateFromAxisAngle(Vector3.UnitY,2.05f*o*(1+.07f*MathF.Sin(MathF.PI*o))),Vector3.One);
+                var wheel=new Vector3(-.0098f,0,.0432f);
+                p[3]=Part.Map(wheel,wheel,Quaternion.CreateFromAxisAngle(Vector3.UnitY,2.4f*a),Vector3.One);
                 break;
             case "shaker":
                 p[2]=Part.Move(Z(.09f*a));
@@ -142,6 +160,17 @@ public sealed class PropRig
                     p[i+1]=Part.Map(Z(.018f*i),drift,Quaternion.Identity,new(size));
                 }
                 return seconds>=0 && t<2.16f;
+            case "stream":
+                // Falls from the lip, then lets go of it: `action` is how long ago the pouring stopped.
+                for(int i=0;i<Joints.Length;i++)
+                {
+                    float fallen=4.9f*t*t+.35f*t, left=action>0?4.9f*action*action+.35f*action:0;
+                    float z=-Math.Clamp(-Joints[i],MathF.Min(left,fill),MathF.Min(fallen,fill));
+                    float thin=1-.42f*Unit(-z/.22f)+.10f*MathF.Sin(31*t+2.1f*i);
+                    if(left>=fill||fallen<=0)thin=.0001f;
+                    p[i+1]=Part.Map(Z(Joints[i]),new(.0012f*MathF.Sin(23*t+i),.0012f*MathF.Cos(19*t+1.7f*i),z),Quaternion.Identity,new(thin,thin,1));
+                }
+                return true;
             case "flash":
                 p[1]=Part.Identity with { Scale=new(.0001f+Ease(t/.022f)*Ease((.14f-t)/.118f)) };
                 return seconds>=0 && t<.14f;

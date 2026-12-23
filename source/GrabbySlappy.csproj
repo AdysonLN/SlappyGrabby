@@ -5,7 +5,7 @@
 		<Authors>CandyApple</Authors>
 		<Product>Slappy &amp; Grabby</Product>
 		<Title>Slappy &amp; Grabby</Title>
-		<Version>0.1.1782</Version>
+		<Version>0.1.1789</Version>
 		<VersionComponents>3</VersionComponents>
 
 		<TargetFramework>net10.0-windows</TargetFramework>
@@ -65,7 +65,7 @@
 		</Reference>
 	</ItemGroup>
 	<ItemGroup>
-		<EmbeddedResource Include="PreviewShaders\MeshVS.cso;PreviewShaders\MeshPS.cso;PreviewShaders\CompositeVS.cso;PreviewShaders\CompositePS.cso;PreviewShaders\SkinVS.cso" LogicalName="GrabbySlappy.Preview.%(Filename).cso"/>
+		<EmbeddedResource Include="PreviewShaders\MeshVS.cso;PreviewShaders\MeshPS.cso;PreviewShaders\CompositeVS.cso;PreviewShaders\CompositePS.cso;PreviewShaders\SkinVS.cso;PreviewShaders\SmokeVS.cso;PreviewShaders\SmokePS.cso" LogicalName="GrabbySlappy.Preview.%(Filename).cso"/>
 		<EmbeddedResource Include="Sounds\*.wav" LogicalName="GrabbySlappy.Sounds.%(Filename).wav"/>
 		<EmbeddedResource Include="Sounds\*.ogg" Exclude="Sounds\heart*.ogg" LogicalName="GrabbySlappy.Sounds.%(Filename).ogg"/>
 		<EmbeddedResource Include="Sounds\dps_*.txt" LogicalName="GrabbySlappy.Sounds.%(Filename).txt"/>

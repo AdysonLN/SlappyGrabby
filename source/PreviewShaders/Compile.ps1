@@ -1,6 +1,6 @@
-# Run after editing HandPreview.hlsl. Commit the outputs so builds also work without a shader compiler.
+# Run after editing HandPreview.hlsl or Smoke.hlsl. Commit the outputs so builds also work without a shader compiler.
 # Uses the compiler Windows comes with (d3dcompiler_47.dll) - no Windows SDK needed.
-param([string[]]$Entries = @('MeshVS', 'MeshPS', 'CompositeVS', 'CompositePS', 'SkinVS'))
+param([string[]]$Entries = @('MeshVS', 'MeshPS', 'CompositeVS', 'CompositePS', 'SkinVS', 'SmokeVS', 'SmokePS'))
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Text;
@@ -22,8 +22,8 @@ public static class PreviewCompiler {
     }
 }
 '@
-$source = [IO.File]::ReadAllText("$PSScriptRoot\HandPreview.hlsl")
 foreach ($entry in $Entries) {
+    $source = [IO.File]::ReadAllText("$PSScriptRoot\$(if ($entry.StartsWith('Smoke')) { 'Smoke' } else { 'HandPreview' }).hlsl")
     $target = if ($entry.EndsWith('VS')) { 'vs_5_0' } else { 'ps_5_0' }
     [IO.File]::WriteAllBytes("$PSScriptRoot\$entry.cso", [PreviewCompiler]::Compile($source, $entry, $target))
     "$entry compiled"

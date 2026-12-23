@@ -11,7 +11,7 @@ using static TerraFX.Interop.DirectX.DXGI_FORMAT;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private sealed unsafe class NativeGhostGpu : IDisposable {
+    private sealed unsafe partial class NativeGhostGpu : IDisposable {
         private const int TargetSize = 384;
         private const int MeshLimit = 72_000;
         private ID3D11Device* device;
@@ -492,6 +492,7 @@ public sealed partial class Plugin {
         }
 
         public void Dispose() {
+            DisposeSmoke();
             Release(ref commands);
             Release(ref cachedBackView);
             cachedBackbuffer = null;

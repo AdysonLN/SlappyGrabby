@@ -8,7 +8,7 @@ using System.Numerics;
 namespace SlappyProps;
 
 public enum Hand { Left, Right }
-public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug }
+public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick }
 public enum Access { PourInto, Receive, PickUp, Interview }
 public readonly record struct Pose(Vector3 At, Quaternion Turn)
 {
@@ -21,10 +21,10 @@ public readonly record struct ActorPose(Pose Lips,Vector3 LeftGrip,Vector3 Right
     public Vector3 Grip(Hand side)=>side==Hand.Left?LeftGrip:RightGrip;
     public Vector3 Shoulder(Hand side)=>side==Hand.Left?LeftShoulder:RightShoulder;
 }
-public readonly record struct FaceCue(long Actor,Use Action,float Mouth,float Pucker,float Swallow,float Inhale,float Exhale);
+public readonly record struct FaceCue(long Actor,Use Action,float Mouth,float Pucker,float Swallow,float Inhale,float Exhale,float Lids=0,float Smile=0,float Show=1,float Back=0);
 public readonly record struct FxKey(long Item,long Serial,int Cycle,string Channel);
 public readonly record struct Effect(FxKey Key,Cue Cue,float AgeSeconds);
-public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0);
+public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0,Hand Into=Hand.Right);
 
 public sealed class Prop
 {
@@ -40,7 +40,10 @@ public sealed class Prop
     public float Size {get;}
     public long Owner {get;internal set;}
     public Hand? Side {get;internal set;}
-    public bool Placed=>Side==null;
+    public bool Placed=>Side==null&&!Mouth;
+    public int Pose {get;internal set;}                         // how a cigarette's held
+    public bool Mouth {get;internal set;}                       // between the lips (and in no hand, with no side)
+    public float Flame {get;internal set;}                      // a lighter's
     public Pose Grip {get;internal set;}
     public bool Busy {get;internal set;}
     public bool Lit {get;internal set;}
@@ -57,6 +60,9 @@ public sealed class Prop
     }
     public float Open {get;internal set;}
     public float Action {get;internal set;}
+    public bool Second {get;internal set;}                      // the other hand's on it too
+    public Vector3 PutAt {get;internal set;}                    // the spot it was put down on, and which way round
+    public float PutYaw {get;internal set;}
     public Part[] Parts {get;}=new Part[16];
     public Vector3 World(Vector3 socket)=>EffectCues.Socket(Rig,Grip.At,Grip.Turn,Size,socket);
     internal double LitAt,FizzAt;
@@ -109,7 +115,7 @@ public sealed partial class PropScene
     public Prop Equip(long actor,Hand hand,string type,float fill=1,float size=1)
     {
         if(!actors.ContainsKey(actor)||!Enum.IsDefined(hand)||Held(actor,hand)!=null)throw new InvalidOperationException("Hand unavailable");
-        if(!catalog.TryGetValue(type,out var rig)||rig.Kind is "fluid" or "flash" or "vapor"||
+        if(!catalog.TryGetValue(type,out var rig)||rig.Kind is "fluid" or "flash" or "vapor" or "stream"||
            !(fill>=0 && fill<=1) || !(size>=.25f && size<=3))throw new ArgumentException("Invalid prop");
         var p=new Prop(++next,type,rig,actor,hand,size,rig.Kind is "drink" or "shaker"?fill:0);
         items.Add(p.Id,p); Rest(p); Sample(p);return p;
@@ -117,17 +123,39 @@ public sealed partial class PropScene
     static bool Reach(ActorPose a,Hand hand,Vector3 pos)=>Vector3.Distance(pos,a.Shoulder(hand))<=a.Reach;
     bool Allowed(long a,long b,long id,Access op)=>a==b||Permission(a,b,id,op);
     // Hit point is the base of the vessel, not its grip. No actor transform is read after placement.
-    public bool Place(long actor,long id,Vector3 point,Vector3 normal,float yaw=0)
+    // Where a prop is when it's been put down on a spot: on its end, or on its back.
+    public static Pose Resting(PropRig rig,float size,Vector3 point,float yaw)
+    {
+        if(!rig.Lies)
+        {
+            var stands=Rot(Y,yaw)*Upright;
+            var foot=rig.Box.Length==6?rig.Box[2]:0;
+            return new(point+Vector3.Transform((rig.Anchor-new Vector3(0,0,foot))*size,stands),stands);
+        }
+        // Its front (-Y) up, its length along the surface, balanced on its middle.
+        var q=Rot(Y,yaw)*Rot(X,MathF.PI);
+        q=Rot(Y,yaw)*Aimed(Z,-Y);
+        float back=rig.Box.Length==6?rig.Box[4]:.01f, middle=rig.Box.Length==6?(rig.Box[2]+rig.Box[5])/2:0;
+        return new(point+Vector3.Transform((rig.Anchor-new Vector3(0,back,middle))*size,q),q);
+    }
+    public const float PutReach=3.2f;
+    // Anything but a balloon, anywhere near: the hand goes toward the spot and lets go of it there.
+    public bool Place(long actor,long id,Vector3 point,float yaw=0)
     {
         Reason="";
-        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Placed||p.Busy||p.Capacity==0)
-            return Reject("Hold a free vessel first");
-        if(!Finite(point)||!Finite(normal)||!float.IsFinite(yaw)||Unit(normal,default).Y<.98f)
-            return Reject("Select a level surface");
-        var q=Rot(Y,yaw)*Upright;
-        var grip=point+Vector3.Transform(p.Rig.Anchor*p.Size,q);
-        if(!Reach(actors[actor],p.Side.Value,grip))return Reject("Surface out of reach");
-        p.Grip=new(grip,q);p.Side=null;return true;
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Placed||p.Busy||p.Rig.Kind=="rope")return Reject("That can't be put down");
+        if(jobs.Any(j=>j.P.Owner==actor))return Reject("Finish the current gesture first");
+        if(!Finite(point)||!float.IsFinite(yaw))return Reject("Pick a spot");
+        if(Vector3.Distance(point,actors[actor].Shoulder(p.Side.Value))>PutReach)return Reject("Too far away");
+        p.PutAt=point;p.PutYaw=yaw;p.Busy=true;
+        jobs.Add(new Job{P=p,R=new(actor,id,Use.PutDown),Serial=++serial,Start=clock,Initial=p.Fill});
+        return true;
+    }
+    // (a pair's: there already)
+    public void Put(long id,Vector3 point,float yaw)
+    {
+        if(!items.TryGetValue(id,out var p)||p.Busy)return;
+        p.PutAt=point;p.PutYaw=yaw;p.Side=null;p.Grip=Resting(p.Rig,p.Size,point,yaw);
     }
     public bool PickUp(long actor,long id,Hand hand)
     {
@@ -135,7 +163,7 @@ public sealed partial class PropScene
         if(!items.TryGetValue(id,out var p)||!p.Placed||p.Busy||!actors.TryGetValue(actor,out var a)||
             !Enum.IsDefined(hand)||Held(actor,hand)!=null||!Allowed(actor,p.Owner,id,Access.PickUp))
             return Reject("Pickup unavailable");
-        if(!Reach(a,hand,p.Grip.At))return Reject("Out of reach");
+        if(Vector3.Distance(p.Grip.At,a.Shoulder(hand))>PutReach)return Reject("Too far away");
         p.Owner=actor;p.Side=hand;Rest(p);return true;
     }
     public bool Give(long actor,long id,long to,Hand hand)
@@ -172,10 +200,11 @@ public sealed partial class PropScene
     }
     void Rest(Prop p)
     {
-        p.Open=0;p.Action=0;
+        p.Open=0;p.Action=0;p.Flame=0;p.Second=false;
         if(p.Placed)return;
+        if(p.Side==null){p.Grip=LipsPose(p);return;}
         var a=actors[p.Owner];var turn=Facing(a.Lips.Axis(Z));
-        p.Grip=new(a.Grip(p.Side.Value),p.Rig.Kind=="smoke"?turn*Rot(X,.24f):turn*Upright);
+        p.Grip=new(a.Grip(p.Side.Value),p.Rig.Kind=="smoke"?SmokeRest(p,turn):p.Type=="rp_mirror"?turn*Rot(Y,MathF.PI)*Upright:turn*Upright);
     }
     void Sample(Prop p)
     {
@@ -209,6 +238,6 @@ public sealed partial class PropScene
     public void Clear()
     {
         foreach(var j in jobs.ToArray())End(j,"scene cleared");
-        items.Clear();actors.Clear();effects.Clear();faces.Clear();tails.Clear();
+        items.Clear();actors.Clear();effects.Clear();faces.Clear();tails.Clear();assists.Clear();
     }
 }

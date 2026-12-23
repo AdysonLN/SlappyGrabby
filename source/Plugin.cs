@@ -58,7 +58,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool ShowCircles;
     public bool ShowHandPreview = true;         // (a ghost of your hand where a grab or slap would land)
     public Dictionary<string, float[]>? RpEdits;   // (RP props: how you've moved the hand that holds each - by prop and hand)
-    public bool RpNativeEffects;                // (RP props: smoke, pours and bubbles, the game's own kind of effect - RpEffects.cs)
+    public Dictionary<string, int>? RpPoses;      // (RP props: how a cigarette, a joint are held)
+    public bool RpSmoke = true;                 // (RP props: smoke off a cigarette, blown out, a vape's - and a fizzy drink's bubbles: RpSmoke.cs)
     public bool ShowPosePreview = true;         // (a sign's or a toy's hand lit itself, to move it by - HandleGhost.cs; off: a circle)
     public System.Numerics.Vector3 HandPreviewColor = new(0.28f, 0.65f, 0.88f);      // (the preview's colour)
     public System.Numerics.Vector3 HandPreviewFarColor = new(0.95f, 0.24f, 0.2f);    // (...and out of your arm's reach)
@@ -1088,7 +1089,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
-        RpEffectsCheck();
         faceCaptureWindow = new FaceCaptureWindow(this);
         windows.AddWindow(faceCaptureWindow);
         handDemoWindow = new HandDemoWindow(this);
@@ -1733,6 +1733,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var result = renderHook!.Original(a1, a2, a3, a4);
         // (the faces and mouths as drawn - Customize+ and all - before anything's taken away below)
         try { RecordFacesDrawn(); } catch(Exception ex) { Log.Warning($"[faces] recording them as drawn failed ({ex.Message})"); }
+        try { RecordRpHands(); } catch(Exception ex) { Log.Warning($"[props] measuring the hands as drawn failed ({ex.Message})"); }
         try { RecordHandleGhost(); } catch(Exception ex) { DropHandleGhost(); Log.Warning($"[hands] the hand's own handle failed ({ex.Message})"); }
         try { RecordShaftsDrawn(); } catch(Exception ex) { softDrawnNow.Clear(); Log.Warning($"[soft] measuring them as drawn failed ({ex.Message})"); }
         // (the copies / stand-ins let go of: taken away only now - after every plugin's done with this frame's bones.

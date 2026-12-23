@@ -19,7 +19,7 @@ public static class PropFiles
     {
         string id=look.Split('/')[0];
         if(!Regex.IsMatch(look, @"\A[a-z0-9_]+/[A-Za-z0-9_-]+(?:\|[a-fA-F0-9]{6})?\z")
-            || version<1 || !catalog.TryGetValue(id,out var rig) || rig.Paths.Count!=(rig.Kind=="drink"?7:5))
+            || version<1 || !catalog.TryGetValue(id,out var rig) || rig.Paths.Count!=(rig.Kind=="drink"?9:5))
             throw new ArgumentException("Unknown prop or invalid look");
         var paths=new Dictionary<string,string>();
         string Add(string game,string name)
@@ -37,30 +37,35 @@ public static class PropFiles
             Add(Root+"texture/"+name,name);
         }
         const string mat=Root+"material/v0001/mt_m8146b0001_a.mtrl";
-        string src=Add(mat,"skin_rp_"+id+".mtrl");
-        // A drink's own solid material: drawn before the glass, so it's seen through it (glass hides glass behind it).
-        const string drink=Root+"material/v0001/mt_m8146b0001_b.mtrl";
+        // A drink: glass and the drink seen through it in the first, its surface - solid - in the second.
+        const string solid=Root+"material/v0001/mt_m8146b0001_b.mtrl";
+        var materials=new List<(string Game,string File)>{(mat,Add(mat,"skin_rp_"+id+".mtrl"))};
         if(rig.Kind=="drink")
         {
-            Add(Root+"texture/rp_"+id+"_b_n.tex","rp_"+id+"_b_n.tex");
-            src=Add(drink,"skin_rp_"+id+"_b.mtrl");
+            foreach(string suffix in new[]{"n","m","id"})Add(Root+$"texture/rp_{id}_b_{suffix}.tex",$"rp_{id}_b_{suffix}.tex");
+            materials.Add((solid,Add(solid,"skin_rp_"+id+"_b.mtrl")));
         }
+        if(liquid is Vector3 check && (Vector3.Clamp(check,default,Vector3.One)!=check || !float.IsFinite(check.LengthSquared())))
+            throw new ArgumentOutOfRangeException(nameof(liquid));
         Directory.CreateDirectory(cache);
-        string dest=Path.GetFullPath(Path.Combine(cache,$"skin_{look.Replace('/','_').Replace('|','_')}_{version}.mtrl"));
-        if(liquid is Vector3 rgb && rig.Kind=="drink")
+        foreach(var (game,file) in materials)
         {
-            if(Vector3.Clamp(rgb,default,Vector3.One)!=rgb || !float.IsFinite(rgb.LengthSquared()))
-                throw new ArgumentOutOfRangeException(nameof(liquid));
-            var data=File.ReadAllBytes(src);
-            int table=40+BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(8));
-            foreach(int row in new[]{2,3})
-                for(int ch=0;ch<3;ch++)
-                    BinaryPrimitives.WriteHalfLittleEndian(data.AsSpan(table+64*row+ch*2),(Half)rgb[ch]);
-            using var output=new FileStream(dest,FileMode.CreateNew);
-            output.Write(data);
+            string dest=Path.GetFullPath(Path.Combine(cache,$"skin_{look.Replace('/','_').Replace('|','_')}_{version}{(game==solid?"_b":"")}.mtrl"));
+            if(liquid.HasValue && (rig.Kind is "drink" or "stream"))
+            {
+                // The drink's own pair of rows: the second.
+                var tint=liquid.Value;
+                var data=File.ReadAllBytes(file);
+                int table=40+BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(8));
+                foreach(int row in new[]{2,3})
+                    for(int ch=0;ch<3;ch++)
+                        BinaryPrimitives.WriteHalfLittleEndian(data.AsSpan(table+64*row+ch*2),(Half)(ch==0?tint.X:ch==1?tint.Y:tint.Z));
+                using var output=new FileStream(dest,FileMode.CreateNew);
+                output.Write(data);
+            }
+            else File.Copy(file,dest,overwrite:false);
+            paths[game]=dest;
         }
-        else File.Copy(src,dest,overwrite:false);
-        paths[rig.Kind=="drink"?drink:mat]=dest;
         return paths;
     }
 }

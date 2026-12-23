@@ -40,7 +40,7 @@ public sealed partial class Plugin {
 
     // (turned off in any window: the hooks go too)
     private void DropUnusedNativeGhost() {
-        if(nativeGhostHost == null || config.ShowHandPreview || config.ShowPosePreview) return;
+        if(nativeGhostHost == null || config.ShowHandPreview || config.ShowPosePreview || SmokeNow != null) return;
         HideNativeGhost();
         Volatile.Write(ref handleGhostFrame, null);
         nativeGhostHost.Dispose();
@@ -223,7 +223,9 @@ public sealed partial class Plugin {
             // Before the scene only depth bindings matter. After it, wait for a single
             // colour target. Once inside the backbuffer pass we must see its exit.
             var candidate = count == 1 && depth == null && targets != null;
-            if((nint)context == contextAddress && plugin.GhostFrameNow is { } frame &&
+            var frame = plugin.GhostFrameNow;
+            var smoke = plugin.SmokeNow;
+            if((nint)context == contextAddress && (frame != null || smoke != null) &&
                !Volatile.Read(ref drew) && (Volatile.Read(ref inBackbuffer) ||
                    (Volatile.Read(ref sawScene) ? candidate : depth != null))) {
                 lock(gate) {
@@ -240,9 +242,12 @@ public sealed partial class Plugin {
                             if(scenePass) { sawScene = true; inBackbuffer = false; }
                             else if(inBackbuffer && !backbufferPass) {
                                 inBackbuffer = false;
-                                if(Environment.TickCount64 - frame.At < 150) {
+                                var late = Environment.TickCount64 - 150;
+                                if(frame != null && frame.At <= late) frame = null;
+                                if(smoke != null && smoke.At <= late) smoke = null;
+                                if(frame != null || smoke != null) {
                                     ran = true;   // (timed by itself)
-                                    Run(context, backbuffer, solid, scene, frame);
+                                    Run(context, backbuffer, solid, scene, frame, smoke);
                                 }
                             } else if(sawScene && backbufferPass) inBackbuffer = true;
                         }
@@ -279,10 +284,10 @@ public sealed partial class Plugin {
         }
 
         private void Run(ID3D11DeviceContext* context, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth,
-            RenderTargetManager* scene, NativeGhostFrame frame) {
+            RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke) {
             var now = Environment.TickCount64;
             if(now < retryAt || backbuffer == null) return;
-            Volatile.Write(ref lastReached, now);
+            if(frame != null) Volatile.Write(ref lastReached, now);
             recording = true;
             var started = plugin.perfOn ? Stopwatch.GetTimestamp() : 0;
             try {
@@ -290,7 +295,9 @@ public sealed partial class Plugin {
                     gpu = new NativeGhostGpu(context);
                     if(started != 0) Interlocked.Add(ref plugin.initTicks, Stopwatch.GetTimestamp() - started);
                 }
-                if(gpu.Draw(context, backbuffer, sceneDepth, scene == null ? 0u : (uint)scene->Resolution_Width,
+                if(smoke != null && gpu.DrawSmoke(context, backbuffer, sceneDepth, scene == null ? 0u : (uint)scene->Resolution_Width,
+                    scene == null ? 0u : (uint)scene->Resolution_Height, smoke)) drew = true;
+                if(frame != null && gpu.Draw(context, backbuffer, sceneDepth, scene == null ? 0u : (uint)scene->Resolution_Width,
                     scene == null ? 0u : (uint)scene->Resolution_Height, frame, started != 0)) {
                     drew = true;
                     if(started != 0) {
@@ -322,7 +329,7 @@ public sealed partial class Plugin {
 
         private int OnPresent(IDXGISwapChain* chain, uint sync, uint flags) {
             // Idle frames have no pass state to reset. Still finish a frame hidden mid-pass.
-            if((nint)chain == chainAddress && (plugin.GhostFrameNow != null ||
+            if((nint)chain == chainAddress && (plugin.GhostFrameNow != null || plugin.SmokeNow != null ||
                 Volatile.Read(ref backbufferAddress) != 0 || Volatile.Read(ref sawScene))) lock(gate) {
                 backbufferAddress = 0;
                 sawScene = inBackbuffer = drew = false;
