@@ -136,9 +136,6 @@ public sealed partial class Plugin {
                 ("hug", FontAwesomeIcon.Heart, "Hug", plugin.hugOn != 0, plugin.HugCommand, "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)"),
                 ("leash", FontAwesomeIcon.Link, "Leash", plugin.leashLines.Count > 0 || plugin.leashCarry, () => plugin.LeashCommand(null), "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)"),
             };
-            // (Plappy's library - only while it runs)
-            if(plugin.PluginHere(Plappy).Opens)
-                tiles = [.. tiles, ("plappy", FontAwesomeIcon.Film, "Plappy", plugin.AnimOn || plugin.AnimAsks().Count > 0, () => OpenPlugin(Plappy), "Plappy's library: pick a partner animation and play it with your pairs - again: away.  (/plappy)")];
             var fun = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
                 ("fight", FontAwesomeIcon.FistRaised, "Fight", plugin.fightOn, () => plugin.FightCommand(string.Empty), "A fight with your target - or the fight's menu.  (/slappy fight)"),
                 ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.phoneUp, plugin.PhoneCommand, "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
@@ -664,7 +661,7 @@ public sealed partial class Plugin {
                         "hold" => config.HoldHandsKey, "carry" => config.CarryKey, "tail" => config.TailDragKey, "kiss" => config.LipKissKey,
                         "hug" => config.HugKey, "leash" => config.LeashKey, _ => 0
                     };
-                    var target = t.Id is "phone" or "dangle" or "leash" or "face" or "signs" or "plappy" ? null : Targets.Target;
+                    var target = t.Id is "phone" or "dangle" or "leash" or "face" or "signs" ? null : Targets.Target;
                     var heading = target == null ? t.Label : $"{t.Label} - Target: {target.Name.TextValue}";
                     var detail = waiting ? "Waiting for a response.\n" + t.Tip : missing ? "Select a target first.\n" + t.Tip : t.Tip;
                     var menu = TileKey(t.Id) == 0 ? "Command" : "Keybind and command";
@@ -719,10 +716,12 @@ public sealed partial class Plugin {
 
         private static float RoleWidth => MathF.Max(ImGui.CalcTextSize("TOP").X, ImGui.CalcTextSize("BOT").X) + 12 * Scale;
         private static float DpsControls => ActionLead + 38 * Scale + 2 * RoleWidth + 10 * Scale;
-        private static float DpsRowWidth(bool names) {
+        // (the buttons at the DPS row's right: its settings - and Plappy's library, only while it runs)
+        private float DpsRight => (plugin.PluginHere(Plappy).Opens ? 76 : 42) * Scale;
+        private float DpsRowWidth(bool names) {
             var cell = 24 * Scale;
-            if(names) foreach(var spot in DpsShortSpots) cell = MathF.Max(cell, ImGui.CalcTextSize(spot).X + 10 * Scale);
-            return DpsControls + CompactSpots.Length * cell + (CompactSpots.Length - 1) * 4 * Scale + 42 * Scale;
+            if(names) foreach(var spot in DpsShortSpots) cell = MathF.Max(cell, ImGui.CalcTextSize(spot).X + 6 * Scale);
+            return DpsControls + CompactSpots.Length * cell + (CompactSpots.Length - 1) * 4 * Scale + DpsRight;
         }
 
         private static bool CompactRoleSwitch(Vector2 at, float height, ref bool bottom) {
@@ -773,7 +772,7 @@ public sealed partial class Plugin {
                 var bottom = config.CompactBottom;
                 var key = bottom ? "r" : "g";
                 var gap = 4 * Scale;
-                var cell = (width - DpsControls - 42 * Scale - (CompactSpots.Length - 1) * gap) / CompactSpots.Length;
+                var cell = (width - DpsControls - DpsRight - (CompactSpots.Length - 1) * gap) / CompactSpots.Length;
                 for(var i = 0; i < CompactSpots.Length; i++) {
                     var (which, letter, name) = CompactSpots[i];
                     var lit = (bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);
@@ -784,6 +783,12 @@ public sealed partial class Plugin {
                     BindPopup($"{key}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
                 DpsPartPicker();
+            }
+            if(plugin.PluginHere(Plappy).Opens) {
+                ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 70 * Scale, top));
+                if(ActionTile("plappy", FontAwesomeIcon.Film, null, new Vector2(height), plugin.AnimOn || plugin.AnimAsks().Count > 0, Amber, AmberLit)) OpenPlugin(Plappy);
+                if(ImGui.IsItemHovered()) PluginTip.Show("Plappy", "Plappy's library: pick a partner animation and play it with your pairs - again: away.  (/plappy)", ("Plappy", "LMB"), ("Command", "RMB"));
+                BindPopup("plappy", "Plappy", 0, TileCommand("plappy"));
             }
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 36 * Scale, top));
             if(ActionTile("dpssettings", FontAwesomeIcon.SlidersH, null, new Vector2(height), false, Amber, AmberLit)) plugin.OpenDps(true);
