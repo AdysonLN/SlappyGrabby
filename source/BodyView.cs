@@ -7,15 +7,15 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Interface.Utility;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
-using LinkIk;
-using LinkIk.Game;
+using Ape;
+using Ape.Game;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using GameControl = FFXIVClientStructs.FFXIV.Client.Game.Control.Control;
 using GameDevice = FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Device;
 
 namespace GrabbySlappy;
 
-// /slappy test body: a character's body as LinkIk reads it, drawn over the game in colours (again, or its window closed:
+// /slappy test body: a character's body as APE reads it, drawn over the game in colours (again, or its window closed:
 // off) - to see that the surface sits on the drawn body, and that its layers (skin, cloth, hair...) and regions are
 // labelled right. Yours or your target's. Off, there's nothing of it: the reader and all it read are let go of.
 public sealed partial class Plugin {
@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         private const int BlockVertices = 60000; // (ImGui's indices are 16 bits: a block of triangles uses at most this many vertices)
         private const int DepthSteps = 16384;    // (the body's depth cut in this many for the sort: about 0.1 mm each)
 
-        // (0xRRGGBB, in the order of LinkIk's Cover - skin green, to be seen on skin)
+        // (0xRRGGBB, in the order of APE's Cover - skin green, to be seen on skin)
         private static readonly uint[] LayerColours = {
             0x3D85E0, 0x45B86A, 0xE0409A, 0xB07840, 0x8E5BD0, 0x40D0D0, 0xF0F0F0, 0xD03030, 0xF2D030,
         };
@@ -72,7 +72,7 @@ public sealed partial class Plugin {
 
         // the body taken in, once for each read (Take)
         private CharacterBody? body;
-        private LinkIk.SurfaceMesh? surface;
+        private Ape.SurfaceMesh? surface;
         private Task<HandShape?[]>? hands;                                        // (measured in the background)
         private Task<(BodyShape Shape, string[] Lines, string[] BallLines)>? shape;   // (and so is this, with its numbers for the window)
         private Task<(BodyParts Parts, string[] Lines, string[] GuardedLines)>? parts;   // (and this)
@@ -338,7 +338,7 @@ public sealed partial class Plugin {
 
         // ---------------------------------------------------------------- a body read
 
-        private void Take(CharacterBody newBody, LinkIk.SurfaceMesh newSurface, bool withParts) {
+        private void Take(CharacterBody newBody, Ape.SurfaceMesh newSurface, bool withParts) {
             (body, surface) = (newBody, newSurface);
             hands = Task.Run(() => {
                 try { return new[] { newBody.Hand(true), newBody.Hand(false) }; }
@@ -353,7 +353,7 @@ public sealed partial class Plugin {
                 try { var made = newBody.Parts(); return (made, PartLinesOf(made), GuardedLinesOf(newBody, made)); }
                 catch(Exception ex) { Log.Error(ex, "Slappy & Grabby body view: the body's parts couldn't be measured."); throw; }
             });
-            const int Slots = LinkIk.SurfaceMesh.Slots;
+            const int Slots = Ape.SurfaceMesh.Slots;
             var bones = body.Bones.Length;
             var count = surface.Rest.Length;
             var tris = surface.TriCount;
@@ -384,7 +384,7 @@ public sealed partial class Plugin {
             holdWeight = weights.ToArray();
 
             // (the surface doesn't say left or right, except for arms - but each of its vertices is one of the body's, whole,
-            // so the side is the one LinkIk gave that one)
+            // so the side is the one APE gave that one)
             var sides = new Dictionary<(int Mesh, byte Area, Vector3 At), BodySide>(count);
             for(var v = 0; v < count; v++) sides[(surface.Model[v], surface.Area[v], surface.Rest[v])] = BodySide.Middle;
             for(var m = 0; m < body.Meshes.Length; m++) {

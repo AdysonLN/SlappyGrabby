@@ -17,7 +17,7 @@ namespace GrabbySlappy;
 // Dev: the arm recorder (stage B0 of the arm rebuild). While it runs, every frame: the bones of you and of whoever your
 // hands hold - as the hand pass finds them, as the arm solve starts, as the frame leaves them, as drawn - and your hands'
 // asks and answers, stage by stage; once per body: its rig, its surface mesh as held, its capsules. Kept in memory and
-// written on stop as a fixture (the format: LinkIk docs/fixture-format.md). It only reads - no bone, no hold is changed
+// written on stop as a fixture (the format: APE docs/fixture-format.md). It only reads - no bone, no hold is changed
 // by it, and nothing is cached on the way (its own bone lookups and its own skinning, not the frame's caches). Off (the
 // default) every hook is one null test.
 public sealed partial class Plugin {

@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
-using LinkIk;
+using Ape;
 
 namespace GrabbySlappy;
 
@@ -65,12 +65,12 @@ public sealed partial class Plugin {
 
     /// <summary>An arm looked for: for whose skin and which hand, where on it (at rest: it's the same spot however they move)
     /// and where that was, what's asked. All in metres round your root, turned as you are.</summary>
-    private sealed class ArmSearch(ArmLook look, int side, Vector3 rest, Vector3 contact, PoseInput[] poses, LinkIk.ArmAsk ask, Part[] own, float reach, ArmFound? from) {
+    private sealed class ArmSearch(ArmLook look, int side, Vector3 rest, Vector3 contact, PoseInput[] poses, Ape.ArmAsk ask, Part[] own, float reach, ArmFound? from) {
         public readonly ArmLook Look = look;
         public readonly int Side = side;
         public readonly Vector3 Rest = rest, Contact = contact;
         public readonly PoseInput[] Poses = poses;
-        public readonly LinkIk.ArmAsk Ask = ask;
+        public readonly Ape.ArmAsk Ask = ask;
         public readonly Part[] Own = own;
         public readonly float Reach = reach;
         public readonly ArmFound? From = from;             // the arm shown there already: kept if it still passes
@@ -184,7 +184,7 @@ public sealed partial class Plugin {
 
         TakeArmFound();
         var now = Environment.TickCount64;
-        var ask = new LinkIk.ArmAsk(spot * rootScale, outward, fingers);
+        var ask = new Ape.ArmAsk(spot * rootScale, outward, fingers);
         // (the mouse gone on: it stays till there's another - not a hand's width behind for long, though)
         var shown = armSeen != null && armSeen.For(look, side, rest, armSeen.Answer!.Held && now - armSeen.At < ArmLookWait ? float.PositiveInfinity : ArmLookStays) ? armSeen : null;
         var here = shown != null && shown.For(look, side, rest, PreviewSameSpot);

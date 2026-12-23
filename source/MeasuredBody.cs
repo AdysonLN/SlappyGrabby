@@ -8,13 +8,13 @@ using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
-using LinkIk;
-using LinkIk.Game;
+using Ape;
+using Ape.Game;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
 
-// A character's body as LinkIk measures it (its breasts, butt, waist, limbs...), with its bones as they are now, for any
+// A character's body as APE measures it (its breasts, butt, waist, limbs...), with its bones as they are now, for any
 // part of Slappy that asks (MeasuredFor). Behind Settings.MeasuredSpots: the breasts' and butt's circles, the front of a
 // breast and the nipples go by it, and so do its parts: a pussy's / butthole's spot left as it comes and how wide it is, the
 // shaft's thickness, a held tail and ear. Never of a Lalafell's or a child's body. Not there (yet), or the setting off:
@@ -257,7 +257,7 @@ public sealed partial class Plugin {
     /// <summary>(UI, once a frame for whoever's asked about) its bones as drawn now - and what was measured, when that's new.</summary>
     private void MeasuredPose(nint actor, Measured m) {
         m.PosedFrame = measuredFrame;
-        // (LinkIk asks for the bones in sync, and from the UI that must not change them - see UpdateDelta: only when they are)
+        // (APE asks for the bones in sync, and from the UI that must not change them - see UpdateDelta: only when they are)
         if(!BonesInSync(actor)) {
             if(++m.Waited > MeasuredWait) m.Good = false;
             return;

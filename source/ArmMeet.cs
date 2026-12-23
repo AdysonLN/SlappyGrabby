@@ -18,7 +18,7 @@ namespace GrabbySlappy;
 // elbow bent further, Z inward (the forearm in across the body, round the upper arm).
 public sealed partial class Plugin {
     // how it comes, by the spot: along the arm (0 its shoulder, 1 the elbow, 2 the wrist) and which way the skin faces there
-    private static readonly Vector3 MeetUpper = new(45, 20, 0), MeetFore = new(45, 60, 30);   // (the upper arm's front and outside, down to the elbow; the forearm and wrist. Measured: LinkIk's `otherarm` bench)
+    private static readonly Vector3 MeetUpper = new(45, 20, 0), MeetFore = new(45, 60, 30);   // (the upper arm's front and outside, down to the elbow; the forearm and wrist. Measured: APE's `otherarm` bench)
     private const float MeetFrom = 0.1f, MeetAll = 0.4f;             // (along: none of the upper arm's up to there, all of it from there)
     private const float MeetFaceFrom = 0f, MeetFaceAll = 0.5f;       // (facing: the same - 0 is where front and outside end; its back and inside: as it hangs)
     private const float MeetElbowFrom = 1f, MeetElbowAll = 1.2f;     // (along: from the upper arm's over to the forearm's, whichever way it faces)
@@ -94,7 +94,7 @@ public sealed partial class Plugin {
             if(hold.MeetNot == spot.Rest) return default;
             // (come to it, and there's no arm for the hand even so: not for this spot)
             hold.MeetNot = metArms.TryGetValue((actor, 1 - side), out var was) && was.On && was.For == hold && was.Spot == spot.Rest &&
-                armHands[side] is { State: LinkIk.ArmState.Refused } mine && mine.Hold == hold && mine.Frame >= renderFrame - 1 ? spot.Rest : null;
+                armHands[side] is { State: Ape.ArmState.Refused } mine && mine.Hold == hold && mine.Frame >= renderFrame - 1 ? spot.Rest : null;
             return hold.MeetNot == null ? to : default;
         }
 
@@ -171,7 +171,7 @@ public sealed partial class Plugin {
             var seen = last != null && last.Frame >= renderFrame - 1;
             var shown = seen && last!.Hold == hold && last.Arm != null && !last.Off && last.Weight > 0;
             // (it lies on this arm already, sent on to a spot far off: it goes along all the same - moved to the new turn at once, it'd jump with the skin it's on)
-            var lies = now.On && now.For == hold && (local ? armHands[1 - met] is { State: LinkIk.ArmState.Held } on && on.Hold == hold : shown);
+            var lies = now.On && now.For == hold && (local ? armHands[1 - met] is { State: Ape.ArmState.Held } on && on.Hold == hold : shown);
             // (a hand lying there goes along with the arm, moved a bit too. One that's still to come: to where the arm will be)
             if(!isNew) now.There &= near || lies;
             else if(local) now.There = HandLies(hold);
@@ -186,9 +186,9 @@ public sealed partial class Plugin {
             now.Out |= now.There || holds;
             if(!now.There && !near && !lies) now.Turn = want;
             // (none held it there with the arm hanging: looked for again now that it comes)
-            if(local && !(now.On && near && now.Spot == spot) && armHands[1 - met] is { State: LinkIk.ArmState.Refused } refused && refused.Hold == hold) {
+            if(local && !(now.On && near && now.Spot == spot) && armHands[1 - met] is { State: Ape.ArmState.Refused } refused && refused.Hold == hold) {
                 refused.Slide.Release();
-                refused.State = LinkIk.ArmState.None;
+                refused.State = Ape.ArmState.None;
             }
             (now.On, now.For, now.Spot) = (true, hold, spot);
         } else now.On = now.Out = false;
@@ -218,7 +218,7 @@ public sealed partial class Plugin {
         }
 
         // (its arm held, and the spot - the arm not turned yet - by where the hand is)
-        bool HandLies(HandHold hold) => armHands[1 - met] is { State: LinkIk.ArmState.Held } mine && mine.Hold == hold && skins.TryGetValue(actor, out var cloud) && cloud == hold.ClickedCloud &&
+        bool HandLies(HandHold hold) => armHands[1 - met] is { State: Ape.ArmState.Held } mine && mine.Hold == hold && skins.TryGetValue(actor, out var cloud) && cloud == hold.ClickedCloud &&
             SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[hold.ClickedVertex], out var at, out _) && Vector3.Distance(at * rootScale, mine.Slide.Spot) < MeetNear;
     }
 

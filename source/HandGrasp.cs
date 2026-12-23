@@ -6,13 +6,13 @@ using System.Text;
 using System.Text.Json;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
-using LinkIk;
-using SolvedArm = LinkIk.ArmPose;   // (Slappy's own ArmPose and ArmWay are other things)
-using ArmPath = LinkIk.ArmWay;
+using Ape;
+using SolvedArm = Ape.ArmPose;   // (Slappy's own ArmPose and ArmWay are other things)
+using ArmPath = Ape.ArmWay;
 
 namespace GrabbySlappy;
 
-// A hand DPS held by the shape of what it holds (LinkIk's ArmGrasp, its docs/arm.md "Round a shaft, into an opening"): a
+// A hand DPS held by the shape of what it holds (APE's ArmGrasp, its docs/arm.md "Round a shaft, into an opening"): a
 // stroking hand round the measured shaft, a fingering hand's middle finger into the measured opening - the whole arm worked
 // out, out of both bodies. Behind Rebuilt arm and Measured spots; whatever it can't hold goes the old way (Hands.cs).
 //  - the shaft's place along it and the fingering's depth come from the stroke as before; the hand goes along with its choices;
@@ -230,7 +230,7 @@ public sealed partial class Plugin {
         /// <summary>The one told last while it's as good as this (null: none could be made of it).</summary>
         public static ToldGrasp? Of(in GraspTold g, ToldGrasp? last) {
             if(last != null && Near(g, last.Value)) return last;
-            var n = new float[float.IsFinite(g.Along) ? Count + 1 : Count];   // (round a shaft, the share too: the fingers made again round it as it is where the stroke has the hand there - LinkIk 79f0000)
+            var n = new float[float.IsFinite(g.Along) ? Count + 1 : Count];   // (round a shaft, the share too: the fingers made again round it as it is where the stroke has the hand there - APE 79f0000)
             var s = g.Setting;
             if(n.Length > Count) n[Count] = Fine(Math.Clamp(g.Along, 0f, 1f));
             (n[0], n[1], n[2], n[3], n[4], n[5]) = (Tenth(s.Around), Tenth(s.Knuckle), Tenth(s.Swing), Tenth(s.Raise), Tenth(s.Forward), g.Inserted);

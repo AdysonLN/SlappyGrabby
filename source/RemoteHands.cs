@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
-using TrunkLean = LinkIk.TrunkLean;
+using TrunkLean = Ape.TrunkLean;
 
 namespace GrabbySlappy;
 

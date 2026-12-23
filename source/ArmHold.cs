@@ -7,23 +7,23 @@ using System.Threading;
 using System.Threading.Tasks;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
-using LinkIk;
-using SolvedArm = LinkIk.ArmPose;   // (Slappy's own ArmPose, ArmWay and ArmAsk are other things)
-using ArmPath = LinkIk.ArmWay;
+using Ape;
+using SolvedArm = Ape.ArmPose;   // (Slappy's own ArmPose, ArmWay and ArmAsk are other things)
+using ArmPath = Ape.ArmWay;
 
 namespace GrabbySlappy;
 
-// The rebuilt arm (LinkIk's docs/arm.md): a hand of yours resting on skin, your own or someone else's, held by an arm a
+// The rebuilt arm (APE's docs/arm.md): a hand of yours resting on skin, your own or someone else's, held by an arm a
 // person could make and that stays out of both bodies - or none, and the arm is left as animated. Behind
 // Settings.ArmRebuild, for a plain hold only; everything else goes the old way (Hands.cs).
 //  - only your own hands are worked out, a pair's arms are told by them (ArmTold.cs): what it costs doesn't grow with a crowd;
-//  - a body as LinkIk wants it is made in the background, once per surface and skeleton: yours, and those you hold or
+//  - a body as APE wants it is made in the background, once per surface and skeleton: yours, and those you hold or
 //    rest the mouse on (UpdateArmBody). A hand on your own skin minds you alone, one on somebody else the two of you;
-//  - it gets there, and back, round your body (LinkIk's ArmWay), not blended joint by joint through it;
-//  - dragged, it stays on you: along the edge of where an arm can go, or stopped there (LinkIk's ArmSlide). To a place
+//  - it gets there, and back, round your body (APE's ArmWay), not blended joint by joint through it;
+//  - dragged, it stays on you: along the edge of where an arm can go, or stopped there (APE's ArmSlide). To a place
 //    it can't slide to, and to a new click while it's on its way back, it goes over straight from where it is;
 //  - no arm for a spot on someone as you stand: your upper body turns and leans to where there's one, as little as it
-//    takes (LinkIk's ArmLean, looked for in the background; "Turn toward target" off: it doesn't), and back on letting go;
+//    takes (APE's ArmLean, looked for in the background; "Turn toward target" off: it doesn't), and back on letting go;
 //  - no arm for the spot itself: the nearest one there's an arm for. On your own skin 15 cm round it, on someone else 5, and 15
 //    once leaning didn't help either (ArmHand.Wide). The hover preview shows that same arm (ArmPreview.cs);
 //  - it's worked out on the body as drawn: Customize+'s changes put on first, and taken off again for what's written.
@@ -97,7 +97,7 @@ public sealed partial class Plugin {
         public bool Back;           // it was being let go
         public int Frame;
         public Placed Elbow, Wrist; // (as worked out, to be drawn just so: for the game checks)
-        public LinkIk.ArmAsk Ask;   // what it was last asked for
+        public Ape.ArmAsk Ask;   // what it was last asked for
         public bool Stuck;          // it doesn't get there as your body stands: still looking, none found, or held back at an edge
         public (HandHold Hold, int Vertex, Vector3 Spot)? Leant;   // the spot a lean was last looked for, and where it was then
         public bool Wide;           // ...and there's none, or it didn't help: any skin further round it that an arm can hold
@@ -649,7 +649,7 @@ public sealed partial class Plugin {
             model[i] = Of(pose->ModelPose[i]);
             if(delta == null) continue;
             model[i] *= delta[i];
-            // (worked out through an inverse, its last column is a rounding off: LinkIk takes no body with that)
+            // (worked out through an inverse, its last column is a rounding off: APE takes no body with that)
             (model[i].M14, model[i].M24, model[i].M34, model[i].M44) = (0, 0, 0, 1);
         }
         Pose(actor, out var skeleton);

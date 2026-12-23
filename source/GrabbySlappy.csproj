@@ -65,8 +65,8 @@
 		</Reference>
 	</ItemGroup>
 	<ItemGroup>
-		<ProjectReference Include="..\LinkIk\LinkIk\LinkIk.csproj"/>
-		<ProjectReference Include="..\LinkIk\LinkIk.Game\LinkIk.Game.csproj"/>
+		<ProjectReference Include="..\Ape\Ape\Ape.csproj"/>
+		<ProjectReference Include="..\Ape\Ape.Game\Ape.Game.csproj"/>
 	</ItemGroup>
 	<ItemGroup>
 		<EmbeddedResource Include="PreviewShaders\MeshVS.cso;PreviewShaders\MeshPS.cso;PreviewShaders\CompositeVS.cso;PreviewShaders\CompositePS.cso;PreviewShaders\SkinVS.cso" LogicalName="GrabbySlappy.Preview.%(Filename).cso"/>

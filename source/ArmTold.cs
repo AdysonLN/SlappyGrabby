@@ -7,9 +7,9 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
-using LinkIk;
-using SolvedArm = LinkIk.ArmPose;
-using ArmPath = LinkIk.ArmWay;
+using Ape;
+using SolvedArm = Ape.ArmPose;
+using ArmPath = Ape.ArmWay;
 
 namespace GrabbySlappy;
 

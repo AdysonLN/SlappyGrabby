@@ -1,12 +1,12 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using LinkIk;
+using Ape;
 
 namespace GrabbySlappy;
 
 // Your free hands resting on the one you're in a DPS with (Settings.DpsRestHands, the Tuning window): on their hips,
-// thighs, butt or breasts as LinkIk measured them, each hand on the side of them nearer it. Plain holds on their skin,
+// thighs, butt or breasts as APE measured them, each hand on the side of them nearer it. Plain holds on their skin,
 // made as a hug's are, through the rebuilt arm only (ArmHold.cs): it holds there, or it's refused and the arm stays as
 // animated - never the old arm, which can go through them (Hands.cs drops it then, and it's tried again a few seconds on).
 // A hand taken off by anything else (a key, another hold) isn't put back till that DPS is over; a mouse grab's let go

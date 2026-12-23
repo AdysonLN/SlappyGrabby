@@ -7,7 +7,7 @@
   python -I tests/PerfBench/bench.py use local                     put one version in the game's folder
   python -I tests/PerfBench/bench.py restore-settings              after a run that broke off: local's own settings back
 
-Four variants: local with LinkIk's arms and measurements on, local with them off, upstream, PR 96. Before `run`: the dev
+Four variants: local with APE's arms and measurements on, local with them off, upstream, PR 96. Before `run`: the dev
 plugin at source/bin/Release loaded with automatic reloading, /bridge on, standing still with the camera on your
 character's front, whole body in view. During it: hands off the mouse and keyboard, the game in front.
 
@@ -44,9 +44,9 @@ SOURCES = {
     "upstream": REPO / ".claude" / "worktrees" / "bench-upstream",
     "pr96": REPO / ".claude" / "worktrees" / "bench-pr96",
 }
-LINKIK = {"ArmRebuild": True, "MeasuredSpots": True, "SurfaceSkin": True}
+APE = {"ArmRebuild": True, "MeasuredSpots": True, "SurfaceSkin": True}
 VARIANTS = {
-    "local-linkik": ("local", LINKIK),
+    "local-ape": ("local", APE),
     "local-off": ("local", {"ArmRebuild": False, "MeasuredSpots": False, "SurfaceSkin": True}),
     "upstream": ("upstream", {}),
     "pr96": ("pr96", {}),
@@ -116,8 +116,8 @@ def note(name):
     about = {"commit": sh("git", "log", "-1", "--format=%h %s", cwd=source),
              "changed": sh("git", "status", "--porcelain", "--untracked-files=no", cwd=source).splitlines(),
              "mvid": mvid(BUILDS / name / "GrabbySlappy.dll"), "built": f"{datetime.datetime.now():%Y-%m-%d %H:%M}"}
-    if (source / "LinkIk" / ".git").exists():
-        about["linkik"] = sh("git", "log", "-1", "--format=%h %s", cwd=source / "LinkIk")
+    if (source / "Ape" / ".git").exists():
+        about["ape"] = sh("git", "log", "-1", "--format=%h %s", cwd=source / "Ape")
     (BUILDS / f"{name}.json").write_text(json.dumps(about, indent=1), encoding="utf-8")
     print(f"  {name}: {about['commit']}" + (f", {len(about['changed'])} uncommitted files" if about["changed"] else ""))
 
@@ -171,13 +171,13 @@ def check(names):
     for name in dict.fromkeys(["local", *(VARIANTS[v][0] for v in names)]):   # (local: always, it's put back at the end)
         try:
             built[name] = info(name)
-            print(f"{name:9} {built[name]['commit']}" + (f"  (LinkIk {built[name]['linkik']})" if "linkik" in built[name] else ""))
+            print(f"{name:9} {built[name]['commit']}" + (f"  (APE {built[name]['ape']})" if "ape" in built[name] else ""))
         except Stop as stop:
             problems.append(str(stop))
     if "local" in built:
         now = sh("git", "log", "-1", "--format=%h %s")
-        link = sh("git", "log", "-1", "--format=%h %s", cwd=REPO / "LinkIk")
-        if (now, link) != (built["local"]["commit"], built["local"].get("linkik")):
+        link = sh("git", "log", "-1", "--format=%h %s", cwd=REPO / "Ape")
+        if (now, link) != (built["local"]["commit"], built["local"].get("ape")):
             problems.append("local has moved on since it was built: run  bench.py build local")
         if sh("git", "status", "--porcelain", "--untracked-files=no"):
             print("note: local has uncommitted changes")
@@ -230,7 +230,7 @@ def measure(variant, folder, number, seconds):
     if settings.get("ArmRebuild"):
         plain = [p["name"] for p in result["parts"] if any(p["hands"]) and True not in p["rebuiltArm"]]
         if plain:
-            print(f"  WARNING: LinkIk's arm wasn't used in: {', '.join(plain)}")
+            print(f"  WARNING: APE's arm wasn't used in: {', '.join(plain)}")
     print(f"  {variant}: done, processor {busy}% busy before it")
 
 
@@ -347,7 +347,7 @@ def compare(folder):
     text = [f"# Slappy performance, {folder.name}", ""]
     for v in names:
         b = about[v][0]["build"]
-        text.append(f"- **{v}**: {b['commit']}" + (f", LinkIk {b['linkik']}" if "linkik" in b else "") + (f", {len(b['changed'])} uncommitted files" if b["changed"] else "")
+        text.append(f"- **{v}**: {b['commit']}" + (f", APE {b['ape']}" if "ape" in b else "") + (f", {len(b['changed'])} uncommitted files" if b["changed"] else "")
                     + f"; {len(runs[v])} runs, processor {'/'.join(str(a['cpu']) for a in about[v])}% busy before them")
     cameras = [a["camera"] for v in names for a in about[v]]
     apart = max(sum((x - y) ** 2 for x, y in zip(c, cameras[0])) ** .5 for c in cameras)
