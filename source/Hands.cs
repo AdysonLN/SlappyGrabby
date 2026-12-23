@@ -3015,6 +3015,11 @@ public sealed partial class Plugin {
                 // (her body measured: the shapes - posed round the pussy's spot as it comes - moved to where her opening
                 // really is, and the fingers beside each other as far apart as it's wide - MeasuredBody.cs)
                 var openingShift = MeasuredOpeningShift(hold.Actor, raceScale);
+                // (...measured against her hips as they're drawn: on them as they'll be drawn - Customize+ can have them moved by a
+                // cm. From behind only with her pussy's spot left as it comes: the hand's turned about that one, which DpsHoleWorld
+                // has on them then too)
+                if(openingShift != Vector3.Zero && (hold.FingerWhich != 1 || HoleLeftAlone(DpsHoleFor(hold.Actor, 0), 0)) && MeasuredHip(hold.Actor, out var hipAt, out var hipTurn))
+                    (kosiAt, kosiTurn) = (hipAt, hipTurn);
                 var openingHalf = openingShift != Vector3.Zero ? MeasuredOpeningHalf(hold.Actor, 0) : float.NaN;
                 var spread = float.IsFinite(openingHalf) ? Math.Clamp(openingHalf / (FingerShapeHalf * raceScale), 0.7f, 1.5f) : 1f;
                 // her kosi frame, in your model space (cm, hers): the shapes are a left hand's, the right one mirrored (z)

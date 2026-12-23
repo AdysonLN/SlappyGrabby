@@ -1007,6 +1007,9 @@ public sealed partial class Plugin {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         if(!Read(pose, BoneIndex(HandBody(actor), pose, DpsBone(which)), out var boneAt, out var boneTurn)) return false;
+        // (a pussy's / butthole's left as it comes, on a measured body, was measured against the hips as they're drawn: in the
+        // bone update on them as they'll be drawn - Customize+ can have them moved by a cm, and this pose hasn't that yet)
+        if(which is 0 or 1 && HoleLeftAlone(hole, which) && MeasuredOpeningAt(actor, which, out _) && MeasuredHip(actor, out var hipAt, out var hipTurn)) (boneAt, boneTurn) = (hipAt, hipTurn);
         const float deg = MathF.PI / 180;
         var body = HandBody(actor);
         // (a pussy's / butthole's left as it comes, on a measured body: its own opening - MeasuredBody.cs)
