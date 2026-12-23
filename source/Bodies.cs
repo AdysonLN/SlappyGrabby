@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
+using Aftertouch.Memory;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -31,8 +32,8 @@ public sealed partial class Plugin {
         public Matrix4x4[]? Pre, Delta, Post;      // (Post: the bones as drawn, last frame)            // bones as we left them / what Customize+ & co did to them after us
         public Matrix4x4[]? LocalDelta;            // the same in each bone's own space (against its parent): Customize+'s
                                                    // own per-bone change, whatever the pose - it carries down the chain
-        public readonly Turns<Matrix4x4> PreTurns = new(), DeltaTurns = new(), PostTurns = new(), LocalTurns = new();
-        public readonly Turns<hkQsTransformf> DrawnTurns = new();
+        public readonly FrameRing<Matrix4x4> PreTurns = new(), DeltaTurns = new(), PostTurns = new(), LocalTurns = new();
+        public readonly FrameRing<hkQsTransformf> DrawnTurns = new();
         public nint PreSkeleton;
         public int LegPostFrame = -10;             // (...and the LegPreFrame that Post was measured for)
         public int LegPreFrame = -10;              // (the frame Pre was last taken at the very end of the bone update, for the legs - KissLegs.cs)

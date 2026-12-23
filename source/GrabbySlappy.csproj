@@ -26,6 +26,10 @@
 		<DalamudLibPath Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(appdata)\XIVLauncher\addon\Hooks\dev\</DalamudLibPath>
 		<DalamudLibPath Condition="$([MSBuild]::IsOSPlatform('Linux'))">$(HOME)/.xlcore/dalamud/Hooks/dev/</DalamudLibPath>
 		<DalamudLibPath Condition="$(DALAMUD_HOME) != ''">$(DALAMUD_HOME)/</DalamudLibPath>
+		<!-- (our library, github.com/AdysonLN/Aftertouch: checked out next to this repository) -->
+		<AftertouchPath Condition="'$(AftertouchPath)' == ''">$(MSBuildProjectDirectory)/../../Aftertouch/</AftertouchPath>
+		<!-- (its line numbers in the zip, for errors in the log - not its documentation) -->
+		<AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -65,7 +69,10 @@
 		</Reference>
 	</ItemGroup>
 	<ItemGroup>
-		<EmbeddedResource Include="PreviewShaders\MeshVS.cso;PreviewShaders\MeshPS.cso;PreviewShaders\CompositeVS.cso;PreviewShaders\CompositePS.cso;PreviewShaders\SkinVS.cso" LogicalName="GrabbySlappy.Preview.%(Filename).cso"/>
+		<ProjectReference Include="$(AftertouchPath)src/Aftertouch/Aftertouch.csproj"/>
+		<ProjectReference Include="$(AftertouchPath)src/Aftertouch.Render/Aftertouch.Render.csproj"/>
+	</ItemGroup>
+	<ItemGroup>
 		<EmbeddedResource Include="Sounds\*.wav" LogicalName="GrabbySlappy.Sounds.%(Filename).wav"/>
 		<EmbeddedResource Include="Sounds\*.ogg" Exclude="Sounds\heart*.ogg" LogicalName="GrabbySlappy.Sounds.%(Filename).ogg"/>
 		<EmbeddedResource Include="Sounds\dps_*.txt" LogicalName="GrabbySlappy.Sounds.%(Filename).txt"/>

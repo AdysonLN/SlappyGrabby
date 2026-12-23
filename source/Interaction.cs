@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
+using Aftertouch.Scheduler;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Interface.Utility;
@@ -251,11 +252,12 @@ public sealed partial class Plugin {
                 (previewHover ? sincePick < 45 : sincePick < 50 && Vector2.DistanceSquared(mouse, lastPickMouse) < 1f);
             if(sliding) {
                 var stamp = Stopwatch.GetTimestamp();
-                var same = slideDeadline != 0 && pickHand == lastPickHand && slidePress == press &&
+                var same = slidePicking && pickHand == lastPickHand && slidePress == press &&
                     slideMode == (slideDown, group, Client.IsGPosing) && slideActors.SequenceEqual(actors) &&
                     Vector3.DistanceSquared(pickCamera, slideCamera) < 0.01f &&
                     Vector2.DistanceSquared(mouse, lastPickMouse) <= 64f * 64f;
-                var due = SlidePickDue(ref slideDeadline, stamp, !same);
+                var due = slideCadence.Due(stamp, restart: !same);
+                slidePicking = true;
                 var radius = Math.Clamp(config.PickDistance, 2f, 200f) * UiScale;
                 // Preserve the stationary miss cache, but never drag an empty pick onto a new pixel.
                 if(lastPick is { } hit) {
@@ -981,7 +983,9 @@ public sealed partial class Plugin {
     private int lastPickHand = -1;   // (whose button was down at the last pick)
     private DateTime lastPickAt;
     private bool lastPickWasPreview;
-    private long slideDeadline;
+    // (deadlines carried on, not frames counted: at 80 FPS that is 3 searches in 4 frames, not one in 2)
+    private readonly Cadence slideCadence = new(60);
+    private bool slidePicking;
     private int slideSkinRead;
     private Vector3 slideCamera;
     private Press? slidePress;
@@ -989,20 +993,11 @@ public sealed partial class Plugin {
     private readonly List<nint> slideActors = new();
 
     private void ResetSlidePick() {
-        if(slideDeadline == 0) return;
-        slideDeadline = 0;
+        if(!slidePicking) return;
+        slidePicking = false;
+        slideCadence.Reset();
         slidePress = null;
         lastPickAt = default;
-    }
-
-    // Accumulate deadlines, not frame durations. At 80 FPS this admits 3 searches
-    // per 4 draws instead of rounding 16.67 ms up to two full frames each time.
-    private static bool SlidePickDue(ref long deadline, long now, bool restart) {
-        var period = Stopwatch.Frequency / 60;
-        if(restart || deadline == 0) deadline = now;
-        if(now < deadline) return false;
-        deadline += ((now - deadline) / period + 1) * period;
-        return true;
     }
 
     /// <summary>Dragging a hand over the skin: it lands again at most ~12 times a second (landing works the skin out

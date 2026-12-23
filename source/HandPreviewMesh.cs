@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Aftertouch.Memory;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -112,8 +113,8 @@ public sealed partial class Plugin {
 
     // Each renderer runs at most one worker. Keep their buffers separate during fallback.
     private sealed class GhostScratch {
-        public Vector3?[] Posed = Array.Empty<Vector3?>();
-        public int[] Mapped = Array.Empty<int>();
+        public readonly ScratchBuffer<Vector3?> Posed = new();
+        public readonly ScratchBuffer<int> Mapped = new();
         public readonly Dictionary<(int, int), int> Cuts = new();
     }
 
@@ -122,16 +123,8 @@ public sealed partial class Plugin {
     private static void SkinGhostHand(GhostMesh output, GhostSkin skin, GhostScratch scratch) {
         Span<int> corners = stackalloc int[4];
         foreach(var mesh in skin.Meshes) {
-            var countVertices = mesh.Vertices.Length;
-            if(scratch.Posed.Length < countVertices) {
-                scratch.Posed = new Vector3?[countVertices];
-                scratch.Mapped = new int[countVertices];
-            } else {
-                Array.Clear(scratch.Posed, 0, countVertices);
-                Array.Clear(scratch.Mapped, 0, countVertices);
-            }
-            var posed = scratch.Posed;
-            var mapped = scratch.Mapped;
+            var posed = scratch.Posed.TakeCleared(mesh.Vertices.Length);
+            var mapped = scratch.Mapped.TakeCleared(mesh.Vertices.Length);
             var cuts = scratch.Cuts;
             cuts.Clear();
             for(var i = 0; i < mesh.Vertices.Length; i++) {

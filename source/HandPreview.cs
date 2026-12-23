@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
 using System.Threading;
+using Aftertouch.Memory;
+using Aftertouch.Scheduler;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
@@ -52,10 +54,11 @@ public sealed partial class Plugin {
     // (the phone out: either button grabs with the free hand - so that's the one shown)
     private int PreviewHand => phoneUp ? 1 - PhoneHandSide : lastPreviewHand;
     private long handPreviewSolvedAt, handPreviewErrorAt;
-    private double handPreviewSolveMs;
+    // (expensive grips leave more time between solves; the display keeps gliding between them)
+    private readonly CostPacer handPreviewPacer = new(TimeSpan.FromMilliseconds(90), TimeSpan.FromMilliseconds(230), 0.35, frequency: 1000);
     private readonly HandHold?[] previewHolds = new HandHold?[2];
     // Scratch data stays on the bone update thread. Only the completed mesh is published.
-    private hkQsTransformf[] previewTransforms = Array.Empty<hkQsTransformf>();
+    private readonly ScratchBuffer<hkQsTransformf> previewTransforms = new();
     private readonly HandHold?[] previewAttempt = new HandHold?[2];
     private readonly List<nint> previewFollowed = new();
     private readonly List<Target> previewTargets = new(2);
@@ -226,13 +229,12 @@ public sealed partial class Plugin {
             return;
         }
         var previous = handPreviewResult;
-        // expensive grips leave more time between solves; the display keeps gliding between them
-        var interval = Math.Clamp(handPreviewSolveMs * (request.Partner == null ? 12.0 : 30.0), 90.0, 230.0);
-        if(now - handPreviewSolvedAt < interval ||
+        if(!handPreviewPacer.Ready(now, request.Partner == null ? 12.0 : 30.0) ||
            (previous != null && now - handPreviewSolvedAt < 200 && request.Near(previous.Request)) ||
            !ObjectAlive(request.Actor) || !ObjectAlive(request.Target.Actor)) return;
         var step = Math.Clamp((now - handPreviewSolvedAt) * 0.001f, 0.016f, 0.1f);
         handPreviewSolvedAt = now;
+        handPreviewPacer.Start(now);
         using var time = Time("preview: IK");
         var started = Stopwatch.GetTimestamp();
         var source = Pose(request.Actor, out _);
@@ -246,8 +248,6 @@ public sealed partial class Plugin {
             if(actorHandsObject is not { } actor || actor.Address != request.Actor) return;
             self = actor;
         }
-        if(previewTransforms.Length < count) previewTransforms = new hkQsTransformf[count];
-        var copy = previewTransforms;
         var followed = previewFollowed;
         var sideMask = 0;
         var far = false;
@@ -255,7 +255,7 @@ public sealed partial class Plugin {
             Array.Clear(previewHolds);
         KeepSkinFrame(request.Actor);
         if(request.Target.Actor != request.Actor) KeepSkinFrame(request.Target.Actor);
-        fixed(hkQsTransformf* storage = copy) {
+        fixed(hkQsTransformf* storage = previewTransforms.Take(count)) {
             var scratch = *source;
             scratch.ModelPose.Data = storage;
             bool Solve(hkaPose* scratchPose, int? side) {
@@ -264,7 +264,7 @@ public sealed partial class Plugin {
                 planning.Dispose();
                 if(!planned) return false;
                 using(Time("preview: pose copy"))
-                    new ReadOnlySpan<hkQsTransformf>(source->ModelPose.Data, count).CopyTo(copy);
+                    new ReadOnlySpan<hkQsTransformf>(source->ModelPose.Data, count).CopyTo(previewTransforms.Span);
                 var prepare = Time("preview: prepare");
                 followed.Clear();
                 var holds = previewAttempt;
@@ -347,8 +347,7 @@ public sealed partial class Plugin {
             anchors++;
         }
         handPreviewResult = new HandPreviewResult(request, mesh, sideMask, skinRead, anchors > 0 ? anchor / anchors : request.Target.Centre, far);
-        var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        handPreviewSolveMs += (elapsed - handPreviewSolveMs) * 0.35;
+        handPreviewPacer.Finish(Stopwatch.GetElapsedTime(started));
     }
 
     private unsafe void CaptureGhostHand(GhostMesh mesh, Body body, hkaPose* pose, int side,

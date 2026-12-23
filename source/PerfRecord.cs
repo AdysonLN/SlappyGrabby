@@ -35,7 +35,7 @@ public sealed partial class Plugin {
         new("1 idle", "Stand still. Don't touch any key or the mouse.", 15),
         new("2 first preview", "Hold the grab key and move the mouse slowly over the body. Don't click.", 15, Preview: true),
         new("3 preview, graphics card poses it", "The same again: grab key held, mouse slowly over the body.", 15, Preview: true),
-        new("4 preview, processor poses it (as gpu6)", "The same again, the same way.", 15, OldGhost: true, Preview: true),
+        new("4 preview, processor poses it", "The same again, the same way.", 15, OldGhost: true, Preview: true),
         new("5 slide", "Grab with one hand and slide slowly over the whole body. Don't let go.", 15),
         new("6 both hands still", "Grab with both hands and hold still.", 15),
         new("7 both hands moving", "Keep both hands on and pull them about.", 15),
@@ -47,7 +47,7 @@ public sealed partial class Plugin {
     private int perfTestAt = -1;
     private bool perfTestReady;
     private double perfTestUntil;
-    private bool ghostPosedByCpu;                     // (the guided run's fourth part: the ghost posed as gpu6 did, to compare)
+    private bool ghostPosedByCpu;                     // (the guided run's fourth part: the ghost posed by the processor, to compare)
     internal string perfNote = string.Empty;
     internal bool PerfRecording => perfRecord != null;
     internal string PerfFolder => Path.Combine(Interface.GetPluginConfigDirectory(), "perf");

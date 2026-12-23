@@ -1179,13 +1179,15 @@ public sealed partial class Plugin {
     private sealed class PickState {
         public bool[] Near = Array.Empty<bool>();
         public byte[] Known = Array.Empty<byte>();   // (0: not asked yet, 1: found, 2: not found)
-        public Vector3[] At = Array.Empty<Vector3>(), Grow = Array.Empty<Vector3>(), RestAt = Array.Empty<Vector3>();
+        public Vector3[] At = Array.Empty<Vector3>(), Grow = Array.Empty<Vector3>();
         public Quaternion[] Turn = Array.Empty<Quaternion>(), RestUndo = Array.Empty<Quaternion>();
+        public Matrix4x4[] Move = Array.Empty<Matrix4x4>();   // (from the rest pose to now, in one)
         public PickState(int bones, int patches) {
             Near = new bool[patches];
             Known = new byte[bones];
-            At = new Vector3[bones]; Grow = new Vector3[bones]; RestAt = new Vector3[bones];
+            At = new Vector3[bones]; Grow = new Vector3[bones];
             Turn = new Quaternion[bones]; RestUndo = new Quaternion[bones];
+            Move = new Matrix4x4[bones];
         }
     }
 
@@ -1202,7 +1204,9 @@ public sealed partial class Plugin {
         state.Known[bone] = 1;
         state.At[bone] = nowAt; state.Turn[bone] = nowTurn;
         state.Grow[bone] = new Vector3(nowScale.X / MathF.Max(rest.Scale.X, 1e-4f), nowScale.Y / MathF.Max(rest.Scale.Y, 1e-4f), nowScale.Z / MathF.Max(rest.Scale.Z, 1e-4f));
-        state.RestAt[bone] = rest.At; state.RestUndo[bone] = Quaternion.Inverse(rest.Turn);
+        state.RestUndo[bone] = Quaternion.Inverse(rest.Turn);
+        state.Move[bone] = Matrix4x4.CreateTranslation(-rest.At) * Matrix4x4.CreateFromQuaternion(state.RestUndo[bone]) *
+            Matrix4x4.CreateScale(state.Grow[bone]) * Matrix4x4.CreateFromQuaternion(nowTurn) * Matrix4x4.CreateTranslation(nowAt);
         return true;
     }
 
@@ -1224,8 +1228,7 @@ public sealed partial class Plugin {
             for(var k = 0; k < v.Bones.Length; k++) {
                 var b = v.Bones[k];
                 if(b < 0 || b >= state.Known.Length || !PickBone(who, body, cloud, state, b)) continue;
-                var local = Vector3.Transform(v.Rest - state.RestAt[b], state.RestUndo[b]);
-                sum += (state.At[b] + Vector3.Transform(local * state.Grow[b], state.Turn[b])) * v.Weights[k];
+                sum += Vector3.Transform(v.Rest, state.Move[b]) * v.Weights[k];
                 total += v.Weights[k];
             }
             if(total <= 0.01f) return;

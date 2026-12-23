@@ -2610,8 +2610,8 @@ public sealed partial class Plugin {
         // (a hand DPS: the arm alone reaches the shaft, from the shoulder - no crouching, leaning or turning to it)
         if(legs) foreach(var h in hands) if(h is { Stroking: true, Releasing: false }) { legs = false; break; }
         // put back what the game had, if it didn't pose the arms again since our last change (a frozen pose)
-        var touched = SpareSet();
-        var starts = SpareStarts();
+        var touched = spareSets.Take();
+        var starts = spareStarts.Take();
         // (put back and crouched just now, before the hands (Crouch.cs): the arm started from as it is - the crouch's record
         // read as a frozen pose put it back where it was standing, stretched from the crouched shoulder. What's noted under
         // the bones the crouch moved stays the game's, as the crouch had it)
@@ -2659,7 +2659,7 @@ public sealed partial class Plugin {
         if(headLook > 0f) KeepHeadOnTarget(actor, body, pose, headWas, headLook, touched);
         var blendFrom = starts;
         if(legs || twisted || bent) {
-            blendFrom = SpareStarts();
+            blendFrom = spareStarts.Take();
             foreach(var index in starts.Keys) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 blendFrom[index] = bone != null ? *bone : starts[index];
@@ -3900,8 +3900,8 @@ public sealed partial class Plugin {
             }
         }
         PhaseEnd(ref phase);
-        if(!ReferenceEquals(blendFrom, starts)) HandBack(blendFrom);
-        if(preview) { HandBack(starts); HandBack(touched); return; }
+        if(!ReferenceEquals(blendFrom, starts)) spareStarts.Return(blendFrom);
+        if(preview) { spareStarts.Return(starts); spareSets.Return(touched); return; }
         // remember what was written on top of what, so a frozen pose doesn't stack it
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -3915,8 +3915,8 @@ public sealed partial class Plugin {
         // used to put the whole upper body back as the game had it first, wiping a grab with the other hand)
         if(!handsPosedNow.TryGetValue(actor, out var posedNow)) handsPosedNow[actor] = posedNow = new HashSet<int>();
         posedNow.UnionWith(touched);
-        HandBack(starts);
-        HandBack(touched);
+        spareStarts.Return(starts);
+        spareSets.Return(touched);
         if(!followed.Contains(actor)) followed.Add(actor);
         foreach(var h in hands) if(h != null && !followed.Contains(h.Actor)) followed.Add(h.Actor);
     }

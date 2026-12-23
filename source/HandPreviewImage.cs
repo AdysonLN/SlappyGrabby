@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Numerics;
-using System.Threading.Tasks;
+using Aftertouch.Scheduler;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     private (Vector2 At, float Depth, float Opacity)[] ghostProjected = Array.Empty<(Vector2, float, float)>();
     private sealed record GhostImage(int Generation, int Width, int Height, Vector2 Origin, Vector2 Size,
         Vector2 Anchor, float Depth, HandPreviewResult Pose, ScreenProjection Projection, bool Settled);
-    private Task<GhostImage?>? ghostImageWork;
+    private readonly LatestJob<GhostImage?> ghostImageWork = new();
     private IDalamudTextureWrap? ghostTexture;
     private GhostImage? ghostImage;
     private int ghostImageGeneration;
@@ -42,17 +42,16 @@ public sealed partial class Plugin {
         if(!ScreenProjection.TryGet(out var projection) ||
            !projection.TryProject(handPreviewAnchor, out var anchor, out var depth)) return;
 
-        if(ghostImageWork is { IsCompleted: true } completed) {
-            ghostImageWork = null;
-            try {
-                if(completed.GetAwaiter().GetResult() is not { } finished) ghostImage = null;
+        try {
+            if(ghostImageWork.TryTake(out var finished)) {
+                if(finished == null) ghostImage = null;
                 else if(finished.Generation == ghostImageGeneration && UploadGhostImage(finished.Width, finished.Height))
                     ghostImage = finished;
-            } catch(Exception ex) {
-                if(now - ghostImageErrorAt > 5000) {
-                    ghostImageErrorAt = now;
-                    Log.Warning(ex, "[hands] couldn't draw the preview image");
-                }
+            }
+        } catch(Exception ex) {
+            if(now - ghostImageErrorAt > 5000) {
+                ghostImageErrorAt = now;
+                Log.Warning(ex, "[hands] couldn't draw the preview image");
             }
         }
 
@@ -60,7 +59,7 @@ public sealed partial class Plugin {
         var moving = ghostImage is not { Settled: true } || !ReferenceEquals(ghostImage.Pose, pose) ||
             Vector2.DistanceSquared(ghostImage.Anchor, anchor) > 4f ||
             MathF.Abs(ghostImage.Depth - depth) > 0.01f * depth;
-        if(ghostImageWork == null && (moving || ghostImage?.Projection != projection)) {
+        if(!ghostImageWork.Busy && (moving || ghostImage?.Projection != projection)) {
             var stamp = Stopwatch.GetTimestamp();
             var elapsed = (float)Stopwatch.GetElapsedTime(ghostImageTime, stamp).TotalSeconds;
             // The UI still moves the image every frame. Only rasterization is throttled.
@@ -69,7 +68,7 @@ public sealed partial class Plugin {
                 var dt = ghostImage is { Settled: true } ? MathF.Min(elapsed, 1f / 30f) : elapsed;
                 var generation = ghostImageGeneration;
                 var centre = handPreviewAnchor;
-                ghostImageWork = Task.Run(() => RasterGhostImage(pose, projection, generation, centre, anchor, depth, Math.Clamp(dt, 0f, 0.05f)));
+                ghostImageWork.TryStart(() => RasterGhostImage(pose, projection, generation, centre, anchor, depth, Math.Clamp(dt, 0f, 0.05f)));
             }
         }
 

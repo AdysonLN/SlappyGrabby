@@ -1,5 +1,5 @@
-using System;
 using System.Collections.Generic;
+using Aftertouch.Memory;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
@@ -11,21 +11,6 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // ---- the hands' sets, one after another (yours, your pairs', the ghost's) - handed back emptied, used again
 
-    private readonly Stack<HashSet<int>> spareSets = new();
-    private readonly Stack<Dictionary<int, hkQsTransformf>> spareStarts = new();
-    private HashSet<int> SpareSet() => spareSets.TryPop(out var set) ? set : new HashSet<int>();
-    private Dictionary<int, hkQsTransformf> SpareStarts() => spareStarts.TryPop(out var starts) ? starts : new Dictionary<int, hkQsTransformf>();
-    private void HandBack(HashSet<int> set) { set.Clear(); if(spareSets.Count < 16) spareSets.Push(set); }
-    private void HandBack(Dictionary<int, hkQsTransformf> starts) { starts.Clear(); if(spareStarts.Count < 16) spareStarts.Push(starts); }
-
-    /// <summary>A few arrays taken in turn: what was given out the last few times is left as it is (last frame's is still
-    /// read while this frame's is written), an older one is written over. The count changed: new ones.</summary>
-    private sealed class Turns<T> {
-        private readonly T[]?[] kept = new T[]?[4];
-        private int at;
-        public T[] Next(int length) {
-            at = (at + 1) % kept.Length;
-            return kept[at] is { } had && had.Length == length ? had : kept[at] = new T[length];
-        }
-    }
+    private readonly Spares<HashSet<int>> spareSets = new(() => new(), set => set.Clear());
+    private readonly Spares<Dictionary<int, hkQsTransformf>> spareStarts = new(() => new(), starts => starts.Clear());
 }
