@@ -23,17 +23,26 @@ public sealed partial class Plugin {
     }
 
     // (the face worn as the phone came out - none too: back on as it's put away)
-    private (int Face, int Mouth, bool Combine, bool Tongue)? faceBeforePhone;
+    private (IdleFacePreset Face, IdleFacePreset? BeforeFavorite, IdleFacePreset? Favorite)? faceBeforePhone;
 
-    private void KeepFaceForPhone() =>
-        faceBeforePhone = (config.IdleFace, config.IdleFaceMouth, config.IdleFaceCombine, config.IdleFaceTongue);
+    private void KeepFaceForPhone() {
+        faceBeforePhone = (CaptureFace(string.Empty), beforeFavorite, wornFavorite);
+        favoriteOnPhone = false;
+    }
 
     private void RestoreFaceAfterPhone() {
-        if(faceBeforePhone is not { } was) return;
+        if(faceBeforePhone is not { } kept) return;
         faceBeforePhone = null;
-        if(config.IdleFace == was.Face && config.IdleFaceMouth == was.Mouth && config.IdleFaceCombine == was.Combine) return;
-        config.IdleFace = was.Face; config.IdleFaceMouth = was.Mouth;
-        config.IdleFaceCombine = was.Combine; config.IdleFaceTongue = was.Tongue;
+        var was = kept.Face;
+        if(favoriteOnPhone) ApplyFace(was);   // (a saved face worn for the shot: its blend and tongue off with it)
+        else {
+            if(config.IdleFace == was.Face && config.IdleFaceMouth == was.Mouth && config.IdleFaceCombine == was.Combine) return;
+            config.IdleFace = was.Face; config.IdleFaceMouth = was.Mouth;
+            config.IdleFaceCombine = was.Combine; config.IdleFaceTongue = was.Tongue;
+        }
+        favoriteOnPhone = false;
+        beforeFavorite = kept.BeforeFavorite;
+        wornFavorite = kept.Favorite;
         if(IdleLookFor(config.IdleFace) == null && !(config.IdleFaceCombine && IdleLookFor(config.IdleFaceMouth) != null)) droolPick = null;
         Save();
     }
@@ -57,6 +66,7 @@ public sealed partial class Plugin {
 
     /// <summary>An expression put on (0: none) - the tongue out with one that's the tongue out, back in after it.</summary>
     private void WearIdleFace(int id) {
+        LeaveFavorite();
         var tongueWas = TongueStyleOn(config);
         config.IdleFace = id;
         var tongueNow = TongueStyleOn(config);
@@ -113,25 +123,11 @@ public sealed partial class Plugin {
         Say($"[Slappy & Grabby] sign: {GestureNames[(int)found]}.");
     }
 
-    /// <summary>The next / last expression, in the Faces window's order (after the last: none, then round again).
-    /// Combined: that's off with it - only the eyes would change, and not a word why.</summary>
+    /// <summary>The next / last face, in the list's order (after the last: none, then round again).</summary>
     private void CyclePhoneFace(int step) {
-        var ids = new System.Collections.Generic.List<int> { 0 };
-        for(var group = 2; group >= 0; group--)
-            foreach(var id in IdleLooks.Value.Keys)
-                if(group == (id >= 200 ? 2 : id >= 100 || id == 4 ? 1 : 0)) ids.Add(id);
-        if(config.IdleFaceCombine) {
-            var tongue = TongueStyleOn(config);
-            config.IdleFaceCombine = false;
-            if(tongue && !TongueStyleOn(config)) config.IdleFaceTongue = false;   // (the mouth's tongue goes with the mouth)
-        }
-        var at = ids.IndexOf(config.IdleFace);
-        WearIdleFace(ids[((at < 0 ? 0 : at) + step + ids.Count) % ids.Count]);
-        // (your own pick: shown - not the sign's own face, nor a vanilla one)
-        UnlinkPhoneFace();
-        StopFace();
-        phoneVanilla = false;
-        Save();
+        var picks = FacePicks();
+        var at = picks.IndexOf(MyFacePick());
+        WearPhoneFace(picks[((at < 0 ? 0 : at) + step + picks.Count) % picks.Count]);
     }
 
     private void DrawPhonePoses(float height, float unit) {
@@ -139,67 +135,52 @@ public sealed partial class Plugin {
         if(choice.Sides != phoneSign.Sides) phoneSign = choice;
         var active = choice.Kind != Gesture.None;
         var gap = ImGui.GetStyle().ItemSpacing.X;
-        if(PhoneIcon(Dalamud.Interface.FontAwesomeIcon.ChevronLeft, "signBack", height)) { CyclePhoneSign(choice, -1); choice = PhoneSignChoice(); }
+        var boxes = MathF.Floor((ImGui.GetContentRegionAvail().X - 4 * height - gap) / 2);   // (the two lists', each with its arrows: half the room there is)
+        if(PickArrow(true, "signBack", height)) { CyclePhoneSign(choice, -1); choice = PhoneSignChoice(); }
         if(ImGui.IsItemHovered()) PluginTip.Text("Previous hand sign");
-        ImGui.SameLine();
-        // (the peace sign on the list's own box, its name after it)
-        var glyph = Dalamud.Interface.FontAwesomeIcon.HandPeace.ToIconString();
-        SharpFonts.PushIcon();
-        var glyphWidth = ImGui.CalcTextSize(glyph).X;
-        ImGui.PopFont();
-        var pad = ImGui.GetStyle().FramePadding;
-        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - height * 6 - gap * 6);
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(pad.X * 2 + glyphWidth, pad.Y));
-        var listAt = ImGui.GetCursorScreenPos();
-        var open = ImGui.BeginCombo("##phoneSign", GestureNames[(int)choice.Kind].Length != 0 && active ? GestureNames[(int)choice.Kind] : "Hand signs", ImGuiComboFlags.HeightLarge);
-        ImGui.PopStyleVar();
-        var listHovered = ImGui.IsItemHovered();
-        SharpFonts.PushIcon();
-        ImGui.GetWindowDrawList().AddText(listAt + pad, ImGui.GetColorU32(active ? new Vector4(.78f, .62f, 1, 1) : new Vector4(.96f, .95f, 1, 1)), glyph);
-        ImGui.PopFont();
-        if(open) {
-            var animate = choice.Animate;
-            if(ImGui.Checkbox("Animate", ref animate)) phoneSign = choice = choice with { Animate = animate };
-            if(SuggestiveSign(choice.Kind) && choice.Face) {
-                var tongue = choice.Tongue;
-                if(ImGui.Checkbox("Tongue", ref tongue)) phoneSign = choice = choice with { Tongue = tongue };
+        ImGui.SameLine(0, 0);
+        PushPickStyle();
+        if(BeginPick("##phoneSign", active ? SignIcon(choice.Kind) : Dalamud.Interface.FontAwesomeIcon.HandPeace, active ? GestureNames[(int)choice.Kind] : "Hand signs",
+            boxes, active)) {
+            var was = choice;
+            var moved = active && (config.SignEdits.ContainsKey(SignEditKey(choice.Kind, 0, true)) || config.SignEdits.ContainsKey(SignEditKey(choice.Kind, 1, true)));
+            if(SignOptions(ref choice, moved)) ResetSignEdit(choice.Kind, phone: true);
+            if(choice != was) {
+                phoneSign = choice;
+                if(choice.Face && !was.Face) { StopFace(); phoneVanilla = false; }
             }
-            ImGui.Separator();
             var actor = SelfActor()?.Address ?? 0;
-            for(int i = 0; i < GestureNames.Length; ++i) {
-                var kind = (Gesture)i;
-                if(i != 0 && (!PhoneGesture(kind) || !SignShown(kind) || !SignAllowed(actor, kind))) continue;
-                var devOnly = DevOnlySign(kind);
-                if(devOnly) ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1, .42f, .42f, 1));
-                if(ImGui.Selectable(i == 0 ? "No sign" : GestureNames[i], choice.Kind == kind)) PickPhoneSign(choice, kind);
-                if(devOnly) ImGui.PopStyleColor();
+            if(PickSignList(choice.Kind, kind => PhoneGesture(kind) && SignShown(kind) && SignAllowed(actor, kind)) is { } picked) {
+                PickPhoneSign(choice, picked);
+                choice = PhoneSignChoice();
             }
             ImGui.EndCombo();
-        } else if(listHovered) PluginTip.Text("Hand signs");
-        ImGui.SameLine();
-        if(PhoneIcon(Dalamud.Interface.FontAwesomeIcon.ChevronRight, "signNext", height)) { CyclePhoneSign(choice, 1); choice = PhoneSignChoice(); }
+        } else if(ImGui.IsItemHovered()) PluginTip.Text("Hand signs");
+        PopPickStyle();
+        ImGui.SameLine(0, 0);
+        if(PickArrow(false, "signNext", height)) CyclePhoneSign(choice, 1);
         if(ImGui.IsItemHovered()) PluginTip.Text("Next hand sign");
-        active = choice.Kind != Gesture.None;
         ImGui.SameLine();
-        ImGui.BeginDisabled(!active);
-        if(PhoneIcon(Dalamud.Interface.FontAwesomeIcon.Undo, "reset", height)) ResetSignEdit(choice.Kind, phone: true);
-        if(ImGui.IsItemHovered()) PluginTip.Text("Reset this sign's hand placement on both sides.");
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        if(PhoneIcon(choice.Face ? Dalamud.Interface.FontAwesomeIcon.Link : Dalamud.Interface.FontAwesomeIcon.Unlink,
-            "match", height, choice.Face)) {
-            phoneSign = choice with { Face = !choice.Face };
-            if(!choice.Face) { StopFace(); phoneVanilla = false; }
-        }
-        if(ImGui.IsItemHovered()) PluginTip.Text(choice.Face ? "Matching face on. Click to use your own expression." : "Use the expression that comes with each sign.");
-        ImGui.SameLine();
-        if(PhoneIcon(Dalamud.Interface.FontAwesomeIcon.ChevronLeft, "faceBack", height)) CyclePhoneFace(-1);
+        if(PickArrow(true, "faceBack", height)) CyclePhoneFace(-1);
         if(ImGui.IsItemHovered()) PluginTip.Text("Previous expression");
-        ImGui.SameLine();
-        if(PhoneIcon(Dalamud.Interface.FontAwesomeIcon.Smile, "faces", height, idleFaceWindow.IsOpen)) idleFaceWindow.Toggle();
-        if(ImGui.IsItemHovered()) PluginTip.Text(IdleLookFor(config.IdleFace) is { } look ? "Faces: " + look.Style.Name : "Faces");
-        ImGui.SameLine();
-        if(PhoneIcon(Dalamud.Interface.FontAwesomeIcon.ChevronRight, "faceNext", height)) CyclePhoneFace(1);
+        ImGui.SameLine(0, 0);
+        var face = MyFacePick();
+        var faceName = face.Saved?.Name ?? IdleLookFor(face.Id)?.Style.Name;
+        if(droolPick is { OnPhone: true }) droolPickShown = renderFrame;   // (being picked: the list's shut meanwhile)
+        PushPickStyle();
+        if(BeginPick("##phoneFaces", face.Saved is { } saved ? FavoriteIcon(saved) : IdleLookFor(face.Id)?.Icon ?? Dalamud.Interface.FontAwesomeIcon.Smile,
+            faceName ?? "Faces", boxes, faceName != null)) {
+            if(PhoneButton("Combine and save...", new Vector2(PickWide, height))) { idleFaceWindow.IsOpen = true; ImGui.CloseCurrentPopup(); }
+            if(PickFaceList(face, "No face") is { } worn) WearPhoneFace(worn);
+            MyFaceTuning();
+            ImGui.EndCombo();
+        } else {
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) idleFaceWindow.Toggle();
+            if(ImGui.IsItemHovered()) PluginTip.Show("Faces", null, ("Pick one", "LMB"), ("Face window", "RMB"));
+        }
+        PopPickStyle();
+        ImGui.SameLine(0, 0);
+        if(PickArrow(false, "faceNext", height)) CyclePhoneFace(1);
         if(ImGui.IsItemHovered()) PluginTip.Text("Next expression");
     }
 

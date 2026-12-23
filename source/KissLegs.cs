@@ -694,6 +694,7 @@ public sealed partial class Plugin {
     /// and the arms with it), the legs kept as they are meanwhile.</summary>
     private unsafe void HandsBowOut(nint actor, Body body, hkaPose* pose, int count) {
         if(!handsBowLast.TryGetValue(actor, out var last)) return;
+        if(handsBowFrame.TryGetValue(actor, out var seenIn) && seenIn == renderFrame) return;   // (once a frame)
         handsBowFrame[actor] = renderFrame;
         var bow = (handsBow.TryGetValue(actor, out var had) ? had : 1f) - Math.Clamp(lastDt, 0.001f, 0.1f) / 0.45f;
         var unit = KissUnit(body, pose, count);

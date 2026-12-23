@@ -52,6 +52,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update) how deep a shaft is in (0 to 1), noted if it's yours or in you.</summary>
     private void ToyDepthNote(nint from, nint on, float depth) {
         if(!config.ToysOn || ToySelf() is not { } me) return;
+        if(toyPropHolders.TryGetValue(from, out var holder)) from = holder;   // (a toy from the Toys window: its holder's)
         if(toyDepthFrame != renderFrame) { toyDepthFrame = renderFrame; toyDepthTakenNow = toyDepthGivenNow = 0f; }
         if(on == me.Address) toyDepthTakenNow = MathF.Max(toyDepthTakenNow, depth);
         if(from == me.Address) toyDepthGivenNow = MathF.Max(toyDepthGivenNow, depth);
@@ -62,7 +63,9 @@ public sealed partial class Plugin {
 
     /// <summary>(Anywhere) how far in an act's stroke is now (m) - sorted out on the UI side.</summary>
     private void ToyStrokeNote(nint from, nint on, int which, float metres) {
-        if(config.ToysOn) toyStrokesNoted[(from, on, which)] = (metres, clock.ElapsedTicks);
+        if(!config.ToysOn) return;
+        if(toyPropHolders.TryGetValue(from, out var holder)) from = holder;   // (a toy from the Toys window: its holder's)
+        toyStrokesNoted[(from, on, which)] = (metres, clock.ElapsedTicks);
     }
 
     /// <summary>What's being done with you now, as strokes (0 out to 1 deep): the one a stroker goes with - in a hole, then a
@@ -140,7 +143,11 @@ public sealed partial class Plugin {
             if(config.ToysDepthTaken) depth = toyDepthTaken;
             if(config.ToysDepthGiven) depth = MathF.Max(depth, toyDepthGiven);
         }
-        toyLink.SetRemote(config.ToysRemoteTaken ? remoteToyFelt * Math.Clamp(config.ToysRemoteStrength, 0f, 1f) : 0f);   // (a pair's toy remote on yours - RemoteToy.cs)
+        // (a pair's toy remote on yours - RemoteToy.cs - and the wand: on you, yours on someone - ToyBox.cs)
+        var remote = config.ToysRemoteTaken ? remoteToyFelt * Math.Clamp(config.ToysRemoteStrength, 0f, 1f) : 0f;
+        if((clock.ElapsedTicks - Volatile.Read(ref wandToyTicks)) / (double)Stopwatch.Frequency < ToyDepthFresh)
+            remote = MathF.Max(remote, MathF.Max(config.ToysWandTaken ? wandToyTaken : 0f, config.ToysWandGiven ? wandToyGiven : 0f) * Math.Clamp(config.ToysWandStrength, 0f, 1f));
+        toyLink.SetRemote(remote);
         var (stroke, level) = me != 0 ? ToyStrokesNow(me) : default;
         toyLink.SetSteady(MathF.Max(depth, level) * config.ToysDepthStrength, stroke);
     }
@@ -282,7 +289,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This toy buzzes with slaps (the Slaps row below).");
                 ImGui.SameLine();
                 routeChanged |= UiToggle($"Remote##toyrouter{device.Name}", ref route.Remote);
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This toy buzzes with a pair's toy remote on yours (the Remote row below).");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This toy buzzes with a pair's toy remote on yours and the wand (the Remote and Wand rows below).");
                 ImGui.EndDisabled();
                 ImGui.EndDisabled();
                 ImGui.Unindent();
@@ -318,7 +325,7 @@ public sealed partial class Plugin {
             return rowChanged;
         }
         changed |= Row("Impacts", "plaps", ref config.ToysPlapsTaken, ref config.ToysPlapsGiven, ref config.ToysPlapsStrength, "A DPS's impacts: a buzz each - harder, stronger.");
-        changed |= Row("Depth", "depth", ref config.ToysDepthTaken, ref config.ToysDepthGiven, ref config.ToysDepthStrength, "A DPS: the deeper it is, the stronger it buzzes - all the while. A stroker goes with its strokes.");
+        changed |= Row("Depth", "depth", ref config.ToysDepthTaken, ref config.ToysDepthGiven, ref config.ToysDepthStrength, "A DPS or a toy from the Toys window: the deeper it is, the stronger it buzzes - all the while. A stroker goes with its strokes.");
         // (what else counts as depth, besides the holes)
         ImGui.AlignTextToFramePadding();
         ImGui.TextDisabled("Also");
@@ -332,6 +339,7 @@ public sealed partial class Plugin {
         changed |= UiToggle("Hands##toysdepthhands", ref config.ToysDepthHands);
         if(ImGui.IsItemHovered()) PluginTip.Text("Depth goes with a hand stroking or fingering you too - someone's or your own.\nWith Taken or Given on, either.");
         changed |= Row("Slaps", "slaps", ref config.ToysSlapsTaken, ref config.ToysSlapsGiven, ref config.ToysSlapsStrength, "A buzz on each slap.");
+        changed |= Row("Wand", "wand", ref config.ToysWandTaken, ref config.ToysWandGiven, ref config.ToysWandStrength, "The wand (Toys window): buzzes while it's on you, or yours is on someone.");
         // (a pair's toy remote on your toys: only ever taken)
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Remote");

@@ -84,6 +84,14 @@ internal sealed class RaceDeformer {
 
     private int IndexOf(ushort race) => Array.IndexOf(races, race);
 
+    internal IEnumerable<ushort> Lineage(ushort race) {
+        var index = IndexOf(race);
+        if(index < 0) { yield return race; yield break; }
+        for(var i = 0; index >= 0 && i < races.Length; i++, index = Parent(index))
+            yield return races[index];
+    }
+
+
     private int Parent(int deformer) {
         var tree = treeIndex[deformer];
         if(tree < 0 || tree >= treeParent.Length) return -1;

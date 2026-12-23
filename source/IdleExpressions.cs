@@ -244,7 +244,9 @@ public sealed partial class Plugin {
         Mood(219, "Teasing", Icon.GrinTongueSquint, IdleGesture.Question, 4.8f, FaceGiverSmile, skeptical, FaceSmile, IdleLips(.18f,.89f));
         Mood(220, "Tongue Out", Icon.GrinTongueSquint, IdleGesture.Scan, 5.6f, FaceCalm, FaceGasp, FaceSmile, Open(.64f,.52f), IdleLipPose.Parted);
         Mood(221, "Smitten", Icon.SmileBeam, IdleGesture.Quiet, 6.1f, FaceGiverSmile, worried, FaceSmile, Lips(.73f,.13f));
-        Mood(222, "Dead Inside", Icon.MehBlank, IdleGesture.Quiet, 10f, [], [], [], []);
+        // (nothing left: the lids half down, the brows and cheeks let go, the corners sunk - and held so, below)
+        Mood(222, "Dead Inside", Icon.MehBlank, IdleGesture.Quiet, 10f, MixFace((FaceBlink, .32f, ""), (FaceRelaxed, 1f, "")),
+            MixFace((IdlePose.Sad(), .55f, "")), Detail("hoho", -.0004f, -.0012f), Lips(-.34f));
         Mood(223, "Chewing", Icon.Smile, IdleGesture.Chew, 4.8f, FaceCalm, FaceRelaxed, puff,
             MixFace((Open(.15f),1f,""), (Lips(.08f,.36f),1f,"")), IdleLipPose.Parted, 0);
         Mood(224, "Talking", Icon.Comment, IdleGesture.Talk, 4.2f, FaceCalm, raised, FaceSmile,
@@ -359,8 +361,10 @@ public sealed partial class Plugin {
                 case 215: up = .055f + .075f * glance; break;
                 case 220: IdleClose = 0; break;
                 case 222:
+                    // A fixed stare. No quick blinks, just a slow heavy one each time round.
                     yaw = up = 0;
-                    if(now - m.BlinkAt < .2) m.NextBlink = Math.Max(m.NextBlink, m.BlinkAt + 11);
+                    m.NextBlink = Math.Max(m.NextBlink, now + .5);
+                    IdleClose = Pulse(t, .44f, .035f, .012f, .08f);
                     break;
             }
             yaw += (m.Sign.Yaw - yaw) * m.Sign.Weight;
@@ -401,6 +405,7 @@ public sealed partial class Plugin {
                 IdleMouth = Pulse(t,.147f,.079f,.22f,.21f);
                 IdleClose = .52f * Pulse(t,.04f,.04f,0,.04f) + .85f * Pulse(t,.605f,.024f,.014f,.039f);
             }
+            if(look.Style.Id == 222) IdleEyes = IdleBrows = IdleCheeks = IdleMouth = 1;
             if(look.Style.Id == 217) IdleCheeks = .5f + .5f * MathF.Sin(t * MathF.Tau);
             if(look.Style.Id == 216) IdleMouth = .5f + .5f * MathF.Sin(t * 4 * MathF.Tau);
             if(look.Style.Id == 219 && t is > .32f and < .49f) m.TongueWanted = true;

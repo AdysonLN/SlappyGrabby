@@ -113,7 +113,7 @@ public sealed partial class Plugin {
             var clock = Stopwatch.StartNew();
             Task.Run(() => {
                 try {
-                    LoadSkin(shadow, files, gamePaths, (cloud, clock));
+                    LoadSkin(shadow, files, gamePaths, Array.Empty<BaseHandFile>(), (cloud, clock));
                 } finally {
                     if(cloud.Surface == null) cloud.SurfaceFailedAt = Environment.TickCount64;
                     cloud.SurfaceBuilding = false;
@@ -569,10 +569,11 @@ public sealed partial class Plugin {
     private float SurfaceCover(SurfacePick pick, Vector2 spot, Vector3 camera, ref int patches, ref int vertices) {
         var mesh = pick.Mesh;
         Array.Clear(pick.Near);
+        if(!ScreenProjection.TryGet(out var projection)) return float.MaxValue;
         float front;
         using(Time("pick: bones"))
             front = PickBonesNear(pick.Who, pick.Cloud, mesh.Patches, mesh.BonePatches, mesh.BoneBalls, mesh.LooseVerts.Length > 0, pick.Near,
-                pick.At, pick.Turn, pick.Scale, spot, camera, PickCoverMargin * UiScale, pick.State);
+                pick.At, pick.Turn, pick.Scale, spot, camera, PickCoverMargin * UiScale, pick.State, projection);
         using(Time("pick: skin")) {
             for(var p = 0; p < pick.Near.Length; p++) {
                 if(!pick.Near[p] || pick.PatchRound[p] == pick.Round) continue;
@@ -661,7 +662,7 @@ public sealed partial class Plugin {
     /// picked and the camera sees its outside (a closed piece's inside is seen only through an opening: the neck, a hem);
     /// if not, or there's no hit (beside the body): SurfacePickBeside.
     /// </summary>
-    private bool SurfacePickAll(Vector2 mouse, Vector3 camera, float wide, nint pickSelf, out nint actor, out ZoneKind kind, out int side, out int vertex,
+    private bool SurfacePickAll(Vector2 mouse, Vector3 camera, float wide, nint pickSelf, int pickHand, out nint actor, out ZoneKind kind, out int side, out int vertex,
         out SurfaceHit hit) {
         actor = 0; kind = default; side = -1; vertex = -1; hit = default;
         pickCoverPatches = pickCoverVertices = pickCoverTriangles = 0;
@@ -682,7 +683,6 @@ public sealed partial class Plugin {
             // (your own arm and hand that's reaching or resting somewhere: not there to that hand's own button - what's under
             // it is; to the other hand's button, and with none pressed, it's there - as on the points, MeshPick)
             var ownBody = who == pickSelf;
-            var pickHand = PickHandNow;
             pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || HairRefused(who), LalaGuard(who),
                 ownBody && pickHand == 0 && hands[0] is { Releasing: false }, ownBody && pickHand == 1 && hands[1] is { Releasing: false });
             pickSurfaces.Add(pick);
@@ -745,15 +745,14 @@ public sealed partial class Plugin {
         actor = 0; kind = default; side = -1; vertex = -1;
         foreach(var pick in pickSurfaces) {
             bool any;
-            using(Time("pick: skin")) any = PickSkin(pick.Who, pick.Cloud, pick.State, pickScratch, pickWhich);
+            using(Time("pick: skin")) any = PickSkin(pick.Who, pick.Cloud, pick.State, pickScratch);
             if(!any) continue;
             pickPointsSeen += pickScratch.Count;
             using var onScreen = Time("pick: on screen");
             for(var i = 0; i < pickScratch.Count; i++) {
-                var (model, _, partKind) = pickScratch[i];
-                var v = pickWhich[i];
+                var (model, v) = pickScratch[i];
                 if((pick.BusyLeft || pick.BusyRight) && ArmOrHandSide(v.PartBone) is var limb and >= 0 && (limb == 0 ? pick.BusyLeft : pick.BusyRight)) continue;
-                if(!PickTakes(partKind, v.Area)) continue;
+                if(!PickTakes(v.Kind, v.Area)) continue;
                 var world = pick.At + Vector3.Transform(model * pick.Scale, pick.Turn);
                 if(!GameGui.WorldToScreen(world, out var screen)) continue;
                 var distance = Vector2.Distance(mouse, screen);

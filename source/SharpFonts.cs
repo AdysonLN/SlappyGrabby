@@ -177,7 +177,8 @@ internal static class SharpFonts {
     public static ImFontPtr For(float px, bool icon = false) {
         // (px is on screen, Dalamud's global scale in it; font sizes are without it)
         var want = px / ImGui.GetIO().FontGlobalScale;
-        var current = ImGui.GetFont();
+        // (icons: the icon font - the text's own has none of them, and drew nothing)
+        var current = icon ? Font(Current, true) ?? UiBuilder.IconFont : ImGui.GetFont();
         if(want <= SizeOf(current) * 1.05f) return current;
         var step = StepOf(want / BaseSize);
         if(Font(step, icon) is { } sharp) return sharp;

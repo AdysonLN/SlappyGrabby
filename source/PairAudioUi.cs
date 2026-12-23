@@ -112,7 +112,7 @@ public sealed partial class Plugin {
     }
 
     private bool PairIndicators(string key, SyncPair? direct, ref bool changed, string? autoName = null) {
-        var choices = ReadChoices(direct, direct == null ? AutoPrefFor(key) : null);
+        var choices = ReadChoices(direct, direct == null ? AutoPrefShown(key) : null);
         var customized = (choices with { Paused = false }) != ReadChoices(null, null);
         var muted = AudioPrefs.Muted(key, direct != null, customized);
         if(!muted && pairChannels.TryGetValue(key, out var channel) && channel.Until is > 0 and var until) {

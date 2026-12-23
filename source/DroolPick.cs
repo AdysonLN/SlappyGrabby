@@ -7,6 +7,7 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     private Vector3 DroolRestOf(nint actor, bool tongue) {
+        if(CrowdOf(actor) is { } one && CrowdFace(one) != null) return tongue ? one.TongueRest : one.LipRest;   // (one in your shot: their own)
         if(!MineFor(actor) && StyleFor(actor) is { } remote)
             return tongue ? remote.FaceTongueRest : remote.FaceLipRest;
         return tongue ? mainConfig.FaceTongueRest : mainConfig.FaceLipRest;
@@ -70,6 +71,8 @@ public sealed partial class Plugin {
         public required nint Actor;
         public required bool Tongue;
         public bool Idle;   // (the idle face's drool - the Face window: a Lalafell's too)
+        public bool OnPhone;   // (picked from the phone's faces - PhonePick.cs)
+        public CrowdOne? One;  // (...someone else's in the shot)
         public volatile DroolFrame? Frame;
         public volatile DroolHover? Hover;
         public Vector3[] Screen = Array.Empty<Vector3>();
@@ -164,8 +167,9 @@ public sealed partial class Plugin {
 
     private bool UpdateDroolPick() {
         if(droolPick is not { } pick) return false;
-        if(!mainConfig.Enabled || (pick.Idle ? !mainConfig.IdleFaceDrool : !EditingSettings.FacesOn || !EditingSettings.FaceDrool) ||
-           renderFrame - droolPickShown > 4 || FluidPickWho() != pick.Actor || !ObjectAlive(pick.Actor) ||
+        var off = pick.One is { } theirs ? CrowdOf(pick.Actor) != theirs || CrowdFace(theirs) is not { Drool: true }
+            : FluidPickWho() != pick.Actor || (pick.Idle ? !mainConfig.IdleFaceDrool : !EditingSettings.FacesOn || !EditingSettings.FaceDrool);
+        if(!mainConfig.Enabled || off || renderFrame - droolPickShown > 4 || !ObjectAlive(pick.Actor) ||
            (!pick.Idle && LalaGuard(pick.Actor)) || KeyDown(VirtualKey.ESCAPE)) {
             droolPick = null;
             return true;
@@ -192,8 +196,13 @@ public sealed partial class Plugin {
         draw.AddCircleFilled(dot, 3.5f * UiScale, 0xFFFFE040);
         draw.AddCircle(dot, 5f * UiScale, 0xEE000000, 16, 1.5f);
         if(clicked) {
-            var target = EditingSettings;
             var rest = hover.Hit.Rest(hover.Surface);
+            if(pick.One is { } one) {
+                if(pick.Tongue) one.TongueRest = rest; else one.LipRest = rest;
+                droolPick = null;
+                return true;
+            }
+            var target = EditingSettings;
             if(pick.Tongue) target.FaceTongueRest = rest;
             else target.FaceLipRest = rest;
             droolPick = null;

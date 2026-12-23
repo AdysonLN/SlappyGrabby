@@ -211,7 +211,7 @@ public sealed partial class Plugin {
             if(jiggleThrusts.Count > 32) jiggleThrusts.Clear();
             jiggleThrusts[(from, on)] = t = new JiggleThrust();
         }
-        if(from != dpsPropActor || from == 0) JiggleRunOf(from, now).Taken = false;
+        if(!ToyStandInActor(from)) JiggleRunOf(from, now).Taken = false;
         var taken = JiggleRunOf(on, now);
         taken.Taken = true;
         // (how deep: as much of the shaft as is past the opening, against how far in the way in goes - all of it in from
@@ -236,7 +236,7 @@ public sealed partial class Plugin {
                 t.LastImpact = now;
                 var way = thrust.LengthSquared() > 1e-8f ? Vector3.Normalize(thrust) : Vector3.UnitZ;
                 // (the test prop giving: only the one taken reacts - and it's not counted)
-                var prop = from == dpsPropActor && from != 0;
+                var prop = ToyStandInActor(from);
                 JiggleImpact(on, true, way, t.Fastest);
                 if(!prop) JiggleImpact(from, false, way, t.Fastest);
                 ReactImpact(on, taken, true, way, t.Fastest);
@@ -313,7 +313,7 @@ public sealed partial class Plugin {
             run.Depth = -1f;
         }
         if(gone != null) foreach(var who in gone) jiggleRuns.Remove(who);
-        if(jiggleThrusts.Count > 0 && dpsNow.Length == 0 && dpsPropActor == 0) jiggleThrusts.Clear();   // (the test prop's too: its strokes are told apart by them)
+        if(jiggleThrusts.Count > 0 && dpsNow.Length == 0 && dpsPropActor == 0 && toyboxStandIns.Length == 0) jiggleThrusts.Clear();   // (the test prop's too: its strokes are told apart by them)
         if(jiggleWritten.Count > 512) jiggleWritten.Clear();
     }
 
@@ -460,7 +460,8 @@ public sealed partial class Plugin {
         run.PulseHead = (run.PulseHead + 1) % 4;
         // (deep: swells quickly going in, held while in, goes down more slowly coming out - never below normal)
         var depth = run.Depth >= 0f ? run.Depth : 0f;
-        var rate = depth > run.Swell ? 10f : 4f;
+        var byBone = WornParts(actor).BulgeBone;   // (BellyBone.cs)
+        var rate = depth > run.Swell ? byBone ? BulgeSwells : 10f : byBone ? BulgeSinks : 4f;
         run.Swell += (depth - run.Swell) * (1 - MathF.Exp(-dt * rate));
         run.PulseSpeed += pulse;
         var bellyStyle = JiggleStyleOf(actor, JiggleBelly);
@@ -487,6 +488,7 @@ public sealed partial class Plugin {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         var body = HandBody(actor);
+        if(byBone && BellyByBone(actor, body, pose, amount)) return;
         int spine = BoneIndex(body, pose, "j_sebo_a"), next = BoneIndex(body, pose, "j_sebo_b");
         if(spine < 0 || next < 0) return;
         var bone = BoneAt(pose, spine, hkaPose.PropagateOrNot.DontPropagate);

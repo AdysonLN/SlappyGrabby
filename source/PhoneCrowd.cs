@@ -1,21 +1,39 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
-using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+using ObjectKind = Dalamud.Game.ClientState.Objects.Enums.ObjectKind;
 
 namespace GrabbySlappy;
 
-// Everyone around looking at the phone's camera: their eyes, head and neck, and the back a little for one off to a side.
-// On your screen only - nothing of it is sent. Each turns in their own time; one with their back to you, lying down, or
-// busy with something the plugin has them in is left as they are.
+// The people around, picked in the phone's own list (PhoneCrowdUi.cs), looking at its camera: as much of them as it takes -
+// the eyes and head, then the back, then the hips over planted feet - as you turn to it yourself. A hand
+// sign and a face each, if you give them one. On your screen only - nothing of it is sent, and it's gone with the phone.
 public sealed partial class Plugin {
+    /// <summary>Someone in the list, and what you've given them.</summary>
+    private sealed class CrowdOne {
+        public volatile nint Who;
+        public string Name = string.Empty;
+        public bool Pc, Poses, Small;       // (Poses: a grown person's body - a sign and a face can go on it. Small: a Lalafell)
+        public float Far;
+        public bool Look;
+        public volatile SignChoice Sign = new();
+        public volatile IdleFacePreset? Worn;   // (what's on them: a copy of theirs to change)
+        public FacePick Picked;             // (...and which line of the list it came from)
+        public Vector3 LipRest, TongueRest; // (where theirs drips from - zero: by itself)
+        public readonly ConcurrentDictionary<(Gesture Kind, int Side), SignEditData> Edits = new();
+        public readonly Body Body = new();
+    }
     private sealed class CrowdLook {
         public readonly Body Body;
         public readonly float Quick;        // (how fast they turn)
         public float Wait;                  // (seconds till they notice)
-        public float Weight, Back, Round;
+        public float Weight, Round;
+        public float Hips, Back;            // (turned toward it so far, radians)
+        public float Speed;
+        public Vector3? At;
         public bool Looks;
         public Vector3 Lens;                // (what they look at - or did last, looking away again)
         public readonly Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)> Written = new();
@@ -23,72 +41,91 @@ public sealed partial class Plugin {
             Body = new Body { Actor = actor };
             var own = new Random(HashCode.Combine(actor));
             Quick = 1.6f + 1.8f * own.NextSingle();
-            Wait = .7f * own.NextSingle();
+            Wait = .5f * own.NextSingle();
         }
     }
     private const int CrowdMost = 24;
     private const float CrowdLeast = 1, CrowdFurthest = 25, CrowdUsual = 8;   // (how near you they have to be, as the slider goes)
     private readonly Dictionary<nint, CrowdLook> crowd = new();
-    private volatile nint[] crowdNear = Array.Empty<nint>();   // (who's round you - looked for by the UI)
+    private readonly Dictionary<(ulong, int), CrowdOne> crowdKnown = new();   // (UI) everyone listed since the phone came out
+    private readonly List<CrowdOne> crowdShown = new();                       // (UI) ...and who's in range now
+    private volatile CrowdOne[] crowdNow = Array.Empty<CrowdOne>();           // (...of them, who's looking: for the bone update)
     private DateTime crowdLookedFor;
     private readonly PhonePose crowdEyes = new() { EyesMost = 34 };
 
-    /// <summary>(UI) the people nearest you, a few times a second.</summary>
-    private void FindCrowd() {
-        if(!config.PhoneCrowd || !phoneUp) { if(crowdNear.Length > 0) crowdNear = Array.Empty<nint>(); return; }
-        if((DateTime.UtcNow - crowdLookedFor).TotalSeconds < .3 || SelfActor() is not { } me) return;
-        crowdLookedFor = DateTime.UtcNow;
-        var within = Math.Clamp(config.PhoneCrowdWithin, CrowdLeast, CrowdFurthest);
-        var near = new List<(float Far, nint Who)>();
-        foreach(var o in Objects) {
-            if(o is not Dalamud.Game.ClientState.Objects.Types.ICharacter || o.Address == 0 || o.Address == me.Address || IsStandIn(o.Address)) continue;
-            var far = Vector3.Distance(o.Position, me.Position);
-            if(far <= within) near.Add((far, o.Address));
-        }
-        near.Sort((a, b) => a.Far.CompareTo(b.Far));
-        if(near.Count > CrowdMost) near.RemoveRange(CrowdMost, near.Count - CrowdMost);
-        crowdNear = near.ConvertAll(n => n.Who).ToArray();
+    private CrowdOne? CrowdOf(nint who) {
+        foreach(var one in crowdNow) if(one.Who == who) return one;
+        return null;
     }
 
-    /// <summary>How near they have to be: a small strip over the zoom's (no room there: under the bar), while they look.
-    /// Its top's handed back, as the zoom's is.</summary>
-    private float DrawCrowdRange(Vector2 bar, Vector2 barSize, float top, ImGuiViewportPtr viewport, float pad, float height, Vector2 barAt, bool zoomUnder) {
-        if(!config.PhoneCrowd) return top;
-        var gap = 5 * UiScale;
-        var slider = MathF.Ceiling(height * .62f);
-        var size = new Vector2(MathF.Round(barSize.X * .46f), slider + pad * 1.2f);
-        var at = new Vector2(bar.X + MathF.Round((barSize.X - size.X) / 2), top - size.Y - gap);
-        var above = at.Y >= viewport.Pos.Y;
-        if(!above) at.Y = bar.Y + barSize.Y + gap + (zoomUnder ? PhoneZoomTall(pad, height) + gap : 0);
-        ImGui.SetNextWindowPos(at, ImGuiCond.Always);
-        ImGui.SetNextWindowSize(size, ImGuiCond.Always);
-        ImGui.PushStyleColor(ImGuiCol.SliderGrab, new Vector4(.54f, .4f, .8f, 1));
-        ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, new Vector4(.7f, .55f, 1, 1));
-        ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(.16f, .15f, .23f, 1));
-        ImGui.PushStyleColor(ImGuiCol.FrameBgActive, new Vector4(.2f, .18f, .29f, 1));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(pad, pad * .6f));
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(gap, MathF.Max(1, (slider - ImGui.GetFontSize()) / 2)));
-        if(ImGui.Begin("##slappyphonecrowd", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
-            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav)) {
-            ImGui.SetNextItemWidth(size.X - 2 * pad);
-            var within = Math.Clamp(config.PhoneCrowdWithin, CrowdLeast, CrowdFurthest);
-            if(ImGui.SliderFloat("##phonecrowdwithin", ref within, CrowdLeast, CrowdFurthest, "Within %.0f m", ImGuiSliderFlags.NoInput)) {
-                config.PhoneCrowdWithin = MathF.Round(within);
-                crowdLookedFor = default;   // (seen at once)
-            }
-            if(ImGui.IsItemDeactivatedAfterEdit()) Save();
-            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { config.PhoneCrowdWithin = CrowdUsual; crowdLookedFor = default; Save(); }
-            if(ImGui.IsItemHovered()) PluginTip.Text("How close people have to be to look at the camera.");
-            else if(ImGui.IsMouseClicked(ImGuiMouseButton.Left) && ImGui.IsWindowHovered()) {
-                phoneBarPress = ImGui.GetIO().MousePos;
-                phoneBarPressAt = barAt;
-            }
-            if(phoneBarMoving) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
+    private void LoseCrowd() {
+        if(crowdNow.Length > 0) crowdNow = Array.Empty<CrowdOne>();
+        crowdShown.Clear();
+    }
+
+    /// <summary>(UI) the people nearest you, a few times a second.</summary>
+    private unsafe void FindCrowd() {
+        if(!phoneUp) {
+            LoseCrowd();
+            crowdKnown.Clear();
+            crowdOpen = false;
+            crowdPosing = null;
+            return;
         }
-        ImGui.End();
-        ImGui.PopStyleVar(2);
-        ImGui.PopStyleColor(4);
-        return above ? at.Y : top;
+        if((DateTime.UtcNow - crowdLookedFor).TotalSeconds < .3 || SelfActor() is not { } me) return;
+        crowdLookedFor = DateTime.UtcNow;
+        var picked = false;
+        foreach(var one in crowdKnown.Values) picked |= one.Look;
+        if(!picked && !crowdOpen) { LoseCrowd(); return; }
+        var within = Math.Clamp(config.PhoneCrowdWithin, CrowdLeast, CrowdFurthest);
+        var near = new List<CrowdOne>();
+        foreach(var o in Objects) {
+            if(o is not Dalamud.Game.ClientState.Objects.Types.ICharacter || o.Address == 0 || o.Address == me.Address) continue;
+            var pc = o.ObjectKind == ObjectKind.Pc;
+            if(pc ? !config.PhoneCrowdPc : !config.PhoneCrowdNpc) continue;
+            var far = Vector3.Distance(o.Position, me.Position);
+            if(far > within + 1 || IsStandIn(o.Address) || !CrowdBody(o.Address)) continue;
+            // (event NPCs can share an id - told apart by their place in the list)
+            var key = (o.GameObjectId, o.ObjectKind is ObjectKind.Pc or ObjectKind.BattleNpc ? -1 : o.ObjectIndex);
+            crowdKnown.TryGetValue(key, out var one);
+            // (one looking: a step over the line and they're still in it)
+            if(far > within && (one == null || !one.Look || !crowdShown.Contains(one))) continue;
+            if(one == null) crowdKnown[key] = one = new CrowdOne();
+            var rig = DrawnRace(o.Address, out _);
+            one.Who = o.Address;
+            one.Body.Actor = o.Address;
+            one.Name = o.Name.TextValue is { Length: > 0 } name ? name : pc ? "Player" : "NPC";
+            one.Pc = pc;
+            one.Far = far;
+            one.Poses = rig is >= 101 and <= 1801 && rig % 100 == 1;
+            one.Small = DrawnLalafell(o.Address);
+            near.Add(one);
+        }
+        near.Sort((a, b) => a.Far.CompareTo(b.Far));
+        for(var i = near.Count - 1; i >= 0 && near.Count > CrowdMost; i--) if(!near[i].Look) near.RemoveAt(i);
+        // (the list open: everyone stays on the row they're on, new ones under them - not shuffled about under the mouse)
+        if(crowdOpen) {
+            var order = new Dictionary<CrowdOne, int>();
+            for(var i = 0; i < crowdShown.Count; i++) order[crowdShown[i]] = i;
+            var kept = near.FindAll(order.ContainsKey);
+            kept.Sort((a, b) => order[a].CompareTo(order[b]));
+            kept.AddRange(near.FindAll(one => !order.ContainsKey(one)));
+            near = kept;
+        }
+        crowdShown.Clear();
+        crowdShown.AddRange(near);
+        ShareCrowd();
+    }
+
+    private void ShareCrowd() {
+        crowdNow = crowdShown.FindAll(one => one.Look).ToArray();
+        if(crowdPosing is { } posing && (!crowdShown.Contains(posing) || !posing.Look)) crowdPosing = null;
+    }
+
+    /// <summary>Drawn, and with a person's bones to turn.</summary>
+    private static unsafe bool CrowdBody(nint who) {
+        var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->DrawObject;
+        return draw != null && draw->IsVisible && Pose(who, out _) != null;
     }
 
     private bool CrowdBusy(nint who) {
@@ -98,18 +135,35 @@ public sealed partial class Plugin {
         return false;
     }
 
-    /// <summary>(Bone update, after the phones) the crowd's heads.</summary>
+    /// <summary>The sign you gave them, while they're looking.</summary>
+    private SignChoice? CrowdSign(nint who) =>
+        CrowdOf(who) is { Poses: true, Sign: { Kind: not Gesture.None } sign } && !CrowdBusy(who) ? sign : null;
+
+    /// <summary>The face you gave them, while they're looking (a Lalafell: an everyday one).</summary>
+    private static IdleFacePreset? CrowdFace(CrowdOne? one) => one is { Poses: true, Worn: { } worn } && (!one.Small || EverydayOnly(worn)) ? worn : null;
+
+    /// <summary>(Bone update, after the phones) the crowd turned.</summary>
     private void ApplyCrowd() {
-        var near = crowdNear;
-        if(near.Length == 0 && crowd.Count == 0) return;
-        var on = config.PhoneCrowd && phoneUp && CameraPosition(out var camera);
-        if(!CameraPosition(out camera)) return;
-        if(on) foreach(var who in near) if(!crowd.ContainsKey(who) && ObjectAlive(who)) crowd[who] = new CrowdLook(who);
+        var now = crowdNow;
+        if(now.Length == 0 && crowd.Count == 0) return;
+        if(!CameraPosition(out var camera)) return;
+        if(phoneUp) foreach(var one in now) if(one.Who != 0 && !crowd.ContainsKey(one.Who) && ObjectAlive(one.Who)) crowd[one.Who] = new CrowdLook(one.Who);
         var dt = Math.Clamp(lastDt, 0, .1f);
         List<nint>? gone = null;
         foreach(var (who, look) in crowd)
-            if(!ObjectAlive(who) || CrowdBusy(who) || !LookAtCamera(who, look, camera, on && Array.IndexOf(near, who) >= 0, dt)) (gone ??= new()).Add(who);
+            if(!ObjectAlive(who) || CrowdBusy(who) || !LookAtCamera(who, look, camera, phoneUp && CrowdOf(who) != null, dt)) (gone ??= new()).Add(who);
         if(gone != null) foreach(var who in gone) { crowd.Remove(who); phoneFace.Remove(who); }
+    }
+
+    /// <summary>Up on their legs: not sat (an NPC on a chair is only an animation - nothing else says so).</summary>
+    private static unsafe bool OnTheirLegs(Body body, hkaPose* pose) {
+        for(var side = 0; side < 2; side++) {
+            var s = SideName[side];
+            if(!Read(pose, BoneIndex(body, pose, $"j_asi_a_{s}"), out var thigh, out _) || !Read(pose, BoneIndex(body, pose, $"j_asi_c_{s}"), out var knee, out _) ||
+               !Read(pose, BoneIndex(body, pose, $"j_asi_d_{s}"), out var foot, out _)) return false;
+            if(thigh.Y - foot.Y < .78f * (Vector3.Distance(thigh, knee) + Vector3.Distance(knee, foot))) return false;
+        }
+        return true;
     }
 
     /// <summary>One of them turned to it. False: done with them.</summary>
@@ -117,21 +171,27 @@ public sealed partial class Plugin {
         var pose = Pose(who, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var body = look.Body;
-        int spine = BoneIndex(body, pose, TwistJoints[0]), chest = BoneIndex(body, pose, "j_sebo_c"), neck = BoneIndex(body, pose, "j_kubi"), head = BoneIndex(body, pose, "j_kao");
+        int hips = BoneIndex(body, pose, "n_hara"), spine = BoneIndex(body, pose, TwistJoints[0]), chest = BoneIndex(body, pose, "j_sebo_c"), neck = BoneIndex(body, pose, "j_kubi"), head = BoneIndex(body, pose, "j_kao");
         if(spine < 0 || chest < 0 || neck < 0 || head < 0) return false;
-        // (hands posed on them already: the back's left alone - it'd take the hands off what they hold)
+        // (hands posed on them already: the body's left alone - it'd take the hands off what they hold)
         var headOnly = handsPosedNow.ContainsKey(who);
-        var tree = Subtree(body, pose, headOnly ? neck : spine);
         // (not animated again since: as it was before our turn, not turned a second time)
-        var first = BoneAt(pose, neck, hkaPose.PropagateOrNot.DontPropagate);
-        if(first == null) return false;
-        var again = look.Written.TryGetValue(neck, out var had) && MathF.Abs(Quaternion.Dot(Q(first->Rotation), Q(had.Result.Rotation))) > 1 - 1e-7f
-            && MathF.Abs(Quaternion.Dot(Q(had.Base.Rotation), Q(had.Result.Rotation))) < 1 - 1e-6f;
+        bool Still(int index) {
+            if(index < 0 || !look.Written.TryGetValue(index, out var had)) return false;
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            return bone != null && MathF.Abs(Quaternion.Dot(Q(bone->Rotation), Q(had.Result.Rotation))) > 1 - 1e-7f
+                && MathF.Abs(Quaternion.Dot(Q(had.Base.Rotation), Q(had.Result.Rotation))) < 1 - 1e-6f;
+        }
+        if(Still(neck) || Still(hips) || Still(spine))
+            foreach(var (index, was) in look.Written) {
+                var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+                if(bone != null) *bone = was.Base;
+            }
+        var tree = Subtree(body, pose, headOnly ? neck : hips >= 0 ? hips : spine);
         var starts = new Dictionary<int, hkQsTransformf>(tree.Length);
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return false;
-            if(again && look.Written.TryGetValue(index, out var was)) *bone = was.Base;
             starts[index] = *bone;
         }
         if(!Read(pose, chest, out var chestAt, out var chestTurn) || !Read(pose, head, out _, out _)) return false;
@@ -142,35 +202,41 @@ public sealed partial class Plugin {
         var lens = Vector3.Transform(look.Lens - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
         var off = lens - chestAt;
         if(upright && off.X * off.X + off.Z * off.Z > .01f) look.Round = RoundFrom(look.Round, MathF.Atan2(off.X, off.Z) - MathF.Atan2(ahead.X, ahead.Z));
-        // (behind them: not looked round for; one looking already gives up a little further round)
+        // (walking by: the legs are the walk's)
+        if(look.At is { } wasAt && dt > 1e-4f) look.Speed += (MathF.Min(Vector3.Distance(wasAt, rootAt) / dt, 10) - look.Speed) * (1 - MathF.Exp(-dt * 6));
+        look.At = rootAt;
+        var free = !headOnly && hips >= 0 && upright && look.Speed < .3f && PhoneHipsFree(who) && OnTheirLegs(body, pose);
+        // (standing: there's nowhere they can't turn to. Sat: as far round as a back and a neck go - one looking already
+        // gives up a little further round)
         const float degree = MathF.PI / 180;
-        look.Looks = wanted && upright && MathF.Abs(look.Round) < (look.Looks ? 140 : 125) * degree;
+        var most = (free ? 999 : headOnly ? 95 : 135) + (look.Looks ? 15 : 0);
+        look.Looks = wanted && upright && MathF.Abs(look.Round) < most * degree;
         if(look.Looks && look.Wait > 0) look.Wait -= dt;
-        look.Weight = Math.Clamp(look.Weight + (look.Looks && look.Wait <= 0 ? dt : -dt) * look.Quick, 0, 1);
-        if(look.Weight <= 0) {
-            look.Back = 0;
+        var on = look.Looks && look.Wait <= 0;
+        look.Weight = Math.Clamp(look.Weight + (on ? dt : -dt) * look.Quick, 0, 1);
+        // as much of the body as it takes: the head has the first of it, then the back and the hips - the feet stay put
+        var (hipsGo, backGo) = on && !headOnly ? PhoneHeadSolver.Body(look.Round, free) : (0f, 0f);
+        float Toward(float now, float goal) => now + Math.Clamp((goal - now) * (1 - MathF.Exp(-dt * look.Quick * 1.8f)), -3 * dt, 3 * dt);
+        if(headOnly) look.Hips = look.Back = 0;
+        else { look.Hips = Toward(look.Hips, hipsGo); look.Back = Toward(look.Back, backGo); }
+        const float little = .002f;
+        if(look.Weight <= 0 && MathF.Abs(look.Hips) < little && MathF.Abs(look.Back) < little) {
+            look.Hips = look.Back = 0;
             look.Written.Clear();
             phoneFace.Remove(who);
             return wanted;
         }
         var w = SmoothStep(look.Weight);
         var touched = new HashSet<int>();
-        var back = headOnly ? 0 : MathF.Sign(look.Round) * MathF.Min(MathF.Max(MathF.Abs(look.Round) - 35 * degree, 0) * .5f, 40 * degree);
-        look.Back += (back - look.Back) * (1 - MathF.Exp(-dt * 4));
-        if(!headOnly && MathF.Abs(look.Back) > .002f) {
+        if(hips >= 0 && MathF.Abs(look.Hips) >= little) TurnHips(body, pose, hips, look.Hips, touched);
+        if(MathF.Abs(look.Back) >= little)
             for(var j = 0; j < TwistJoints.Length; j++) {
                 var joint = BoneIndex(body, pose, TwistJoints[j]);
                 if(joint >= 0 && Read(pose, joint, out var pivot, out _))
                     RotateSubtree(body, pose, joint, pivot, Quaternion.CreateFromAxisAngle(Vector3.UnitY, look.Back * TwistShare[j]), touched);
             }
-            chestFull = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, look.Back) * chestFull);
-        }
-        FaceLens(who, body, pose, neck, head, lens, chestFull, touched);
-        if(w < .999f)
-            foreach(var index in touched) {
-                var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-                if(bone != null && starts.TryGetValue(index, out var start)) *bone = Blend(start, *bone, w);
-            }
+        chestFull = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, look.Hips + look.Back) * chestFull);
+        FaceLens(who, body, pose, neck, head, lens, chestFull, touched, w);
         MoveHungSkeletons(who, pose, starts);
         if(Read(pose, head, out _, out var skull)) LookEyesAt(who, lens, w, crowdEyes, skull, RestTurn(pose, head));
         look.Written.Clear();

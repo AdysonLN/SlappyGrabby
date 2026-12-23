@@ -76,7 +76,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The neck and the head turned, off the chest as it's been left, for the face to be square to the lens.</summary>
-    private unsafe void FaceLens(nint actor, Body body, hkaPose* pose, int neck, int head, Vector3 lens, Quaternion chest, HashSet<int> touched) {
+    private unsafe void FaceLens(nint actor, Body body, hkaPose* pose, int neck, int head, Vector3 lens, Quaternion chest, HashSet<int> touched, float share = 1f) {
         if(!Read(pose, head, out var headAt, out _)) return;
         var eyes = PhoneEyes(actor);
         var toChest = Quaternion.Inverse(chest);
@@ -97,9 +97,11 @@ public sealed partial class Plugin {
         }
         if(phoneFace.Count > 64) phoneFace.Clear();
         phoneFace[actor] = want;
+        if(share <= .001f) return;   // (a kiss, a DPS has the head)
+        Quaternion Some(Quaternion turn) => share >= .999f ? turn : Quaternion.Slerp(Quaternion.Identity, turn, share);
         if(neck >= 0 && Read(pose, neck, out var pivot, out var neckNow))
-            RotateSubtree(body, pose, neck, pivot, Quaternion.Normalize(chest * PhoneHeadSolver.Neck(want.Yaw, want.Pitch) * RestTurn(pose, neck) * Quaternion.Inverse(neckNow)), touched);
+            RotateSubtree(body, pose, neck, pivot, Some(Quaternion.Normalize(chest * PhoneHeadSolver.Neck(want.Yaw, want.Pitch) * RestTurn(pose, neck) * Quaternion.Inverse(neckNow))), touched);
         if(Read(pose, head, out var at, out var headNow))
-            RotateSubtree(body, pose, head, at, Quaternion.Normalize(chest * PhoneHeadSolver.Turn(want.Yaw, want.Pitch) * RestTurn(pose, head) * Quaternion.Inverse(headNow)), touched);
+            RotateSubtree(body, pose, head, at, Some(Quaternion.Normalize(chest * PhoneHeadSolver.Turn(want.Yaw, want.Pitch) * RestTurn(pose, head) * Quaternion.Inverse(headNow))), touched);
     }
 }
