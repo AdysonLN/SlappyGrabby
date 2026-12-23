@@ -5,6 +5,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
@@ -911,16 +912,29 @@ public sealed partial class Plugin {
                 0.7f + 0.6f * (float)climaxRandom.NextDouble(), 1.2f + 0.8f * (float)climaxRandom.NextDouble(), strength, from, aim));
             }
 
-    /// <summary>A shaft throbbing (t: seconds into its climax): tipped up a little at each throb, swelling with it.</summary>
+    // (each throb's load runs up the shaft: a bulge from the root to the tip, there just as the shot comes out)
+    private const float ThrobTravel = 0.3f;   // (seconds from root to tip - the pulses are 0.6 s apart at the least)
+    private const float ThrobWidth = 0.24f;   // (the bulge's length, as a share of the shaft)
+    private const float ThrobBulge = 0.16f;   // (how much thicker the strongest throb makes the shaft where the bulge is)
+
+    /// <summary>A shaft throbbing (t: seconds into its climax): at each throb the balls draw in, a bulge runs up the shaft
+    /// to its tip, and the shaft kicks up a little as it shoots.</summary>
     private unsafe void ThrobShaft(nint actor, double t) {
         if(PenisZone >= 0 && ZoneDef.All[PenisZone].Chains is { Length: > 0 } chains) {
             var lift = 0f;
+            var balls = 0f;
+            var front = float.NaN;   // (where this throb's bulge is: 0 the root, 1 the tip)
+            var load = 0f;
             for(var i = 0; i < ClimaxPulses.Length; i++) {
                 var x = (float)(t - ClimaxPulses[i] + 0.05);
                 if(x is > 0f and < 0.32f) lift += MathF.Sin(MathF.PI * x / 0.32f) * ClimaxPulseStrength[i];
+                var b = (float)(t - ClimaxPulses[i]) + ThrobTravel + 0.12f;   // (the balls: just before the bulge leaves the root)
+                if(b is > 0f and < 0.3f) balls += MathF.Sin(MathF.PI * b / 0.3f) * ClimaxPulseStrength[i];
+                var f = 1f + (float)(t - ClimaxPulses[i]) / ThrobTravel;
+                if(f is > -0.3f and < 1.3f) { front = f; load = ClimaxPulseStrength[i]; }
             }
             var pose = Pose(actor, out _);
-            if(lift > 0.001f && pose != null && pose->ModelInSync != 0) {
+            if((lift > 0.001f || balls > 0.001f || load > 0f) && pose != null && pose->ModelInSync != 0) {
                 var body = HandBody(actor);
                 climaxMoved.Add(actor);
                 foreach(var chain in chains) {
@@ -930,22 +944,48 @@ public sealed partial class Plugin {
                     var along = SafeNormal(endAt - baseAt, Vector3.UnitZ);
                     var axis = Vector3.Cross(along, Vector3.UnitY);
                     if(axis.LengthSquared() < 1e-6f) continue;
-                    climaxTouched.Clear();
-                    var pulse = 12f * MathF.PI / 180f * MathF.Min(lift, 1.2f);
-                    var room = MathF.Acos(Math.Clamp(along.Y, -1, 1));
-                    RotateSubtree(body, pose, b0, baseAt, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.Min(pulse, room)), climaxTouched);
-                    // (and it swells on each throb - every bone of the shaft a little bigger, then back)
-                    var swell = 1f + 0.07f * MathF.Min(lift, 1.2f);
-                    foreach(var name in chain) {
-                        var bone = BoneAt(pose, BoneIndex(body, pose, name), FFXIVClientStructs.Havok.Animation.Rig.hkaPose.PropagateOrNot.DontPropagate);
-                        if(bone == null) continue;
-                        bone->Scale.X *= swell; bone->Scale.Y *= swell; bone->Scale.Z *= swell;
+                    if(lift > 0.001f) {
+                        climaxTouched.Clear();
+                        var pulse = 10f * MathF.PI / 180f * MathF.Min(lift, 1.2f);
+                        var room = MathF.Acos(Math.Clamp(along.Y, -1, 1));
+                        RotateSubtree(body, pose, b0, baseAt, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.Min(pulse, room)), climaxTouched);
                     }
+                    if(load > 0f) BulgeShaft(body, pose, chain, front, load);
                     break;
                 }
-                // (the balls: drawn in at each throb)
-                ScaleBalls(body, pose, 1f - 0.08f * MathF.Min(lift, 1.2f));
+                // (the balls: drawn in as the load leaves them)
+                ScaleBalls(body, pose, 1f - 0.1f * MathF.Min(balls, 1.2f));
             }
+        }
+    }
+
+    /// <summary>The bulge of a throb's load at <paramref name="front"/> along the shaft (0 the root, 1 the tip): the bones
+    /// near it thicker across the shaft - not longer, so the shaft keeps its length while the bulge runs up it.</summary>
+    private static unsafe void BulgeShaft(Body body, hkaPose* pose, string[] chain, float front, float load) {
+        var n = chain.Length;
+        if(n < 2) return;
+        Span<nint> bones = stackalloc nint[n];
+        for(var k = 0; k < n; k++) {
+            var bone = BoneAt(pose, BoneIndex(body, pose, chain[k]), hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null) return;
+            bones[k] = (nint)bone;
+        }
+        for(var k = 0; k < n; k++) {
+            var d = (k / (float)(n - 1) - front) / ThrobWidth;
+            var bump = ThrobBulge * MathF.Min(load, 1.2f) * MathF.Exp(-d * d);
+            if(bump < 0.002f) continue;
+            var bone = (hkQsTransformf*)bones[k];
+            // (the shaft's way at this bone, in the bone's own axes: its scale is taken there)
+            var from = k < n - 1 ? bone : (hkQsTransformf*)bones[k - 1];
+            var to = k < n - 1 ? (hkQsTransformf*)bones[k + 1] : bone;
+            var way = ToVector(to->Translation) - ToVector(from->Translation);
+            if(way.LengthSquared() < 1e-10f) continue;
+            var turn = new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W);
+            var local = Vector3.Transform(Vector3.Normalize(way), Quaternion.Inverse(Quaternion.Normalize(turn)));
+            if(!float.IsFinite(local.X + local.Y + local.Z)) continue;
+            bone->Scale.X *= 1f + bump * (1f - local.X * local.X);
+            bone->Scale.Y *= 1f + bump * (1f - local.Y * local.Y);
+            bone->Scale.Z *= 1f + bump * (1f - local.Z * local.Z);
         }
     }
 
