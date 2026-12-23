@@ -131,6 +131,7 @@ public sealed partial class Plugin {
         lastDtReal = (float)Math.Clamp(now - lastStep, 0, 1);   // (as long as the frame really took: not cut short)
         lastStep = now;
         lastDt = dt;
+        Tick60(dt);
         if(bodies.Count == 0) return;
         var alive = stepAlive;
         alive.Clear();

@@ -60,6 +60,7 @@ public sealed partial class Plugin {
 
     private sealed class RemotePlayer {
         public readonly ToySent?[] Toybox = new ToySent?[2];      // (their Toybox toys, by hand - ToyBox.cs)
+        public readonly ToyGlide[] ToyGlides = { new(), new() };  // (...as they're drawn: between one word of them and the next)
         public readonly HashSet<string> ToyboxOk = new();         // (whose toys may go into them)
         public string ToyAskTo = string.Empty;                    // (who they're asking to use a toy on - an ident)
         public int CleanCount = -1;                          // (how often they cleaned themselves - a new one: cleaned here too)

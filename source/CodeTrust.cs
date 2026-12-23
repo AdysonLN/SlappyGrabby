@@ -86,12 +86,6 @@ public sealed partial class Plugin {
 
     private string PairNote(string uid) => config.SyncPairs.FirstOrDefault(p => p.Uid == uid)?.Note ?? string.Empty;
 
-    /// <summary>Who's really asking, under a request: which of your pairs, and their code - the name above it is only the
-    /// character they say they are.</summary>
-    private string ConsentWho(RemotePlayer remote) =>
-        !config.SyncPairs.Exists(p => p.Uid == remote.Uid) ? $"Auto pair - sync code {remote.Uid}"
-        : PairNote(remote.Uid) is { Length: > 0 } note ? $"Your pair \"{note}\" - sync code {remote.Uid}" : $"Your pair - sync code {remote.Uid}";
-
     // ---------------------------------------------------------------- "always", by character and code
 
     /// <summary>The code a character goes by now: whoever's here as them, else the one they're known by.</summary>

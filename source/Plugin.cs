@@ -1411,7 +1411,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private void ClearCharacterSelections(bool sessionEnding) {
         signEditOn = signGizmoBusy = false;
-        signGizmoDrag = (-1, false);
+        signGizmoDrag = -1;
         droolPick = null;
         if(sessionEnding || !mainConfig.PreserveSign) LowerSign();
         if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = mainConfig.IdleFaceMouth = 0;

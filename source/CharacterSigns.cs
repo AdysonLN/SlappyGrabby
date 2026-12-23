@@ -496,7 +496,8 @@ public sealed partial class Plugin {
         public long EditFrame = -1;
         // (where the wrist was put last, in the model's space, with the body's way round and the arm's length - for the
         // edit handle: SignEdit.cs)
-        public Vector3 GizmoAt, GizmoElbow;
+        public Vector3 GizmoAt;
+        public readonly PlacedHand Placed = new();   // (moved by its handle: the arm that goes with it - HandPlaceArm.cs)
         public Quaternion GizmoHeading = Quaternion.Identity;
         public float GizmoLength;
         public int GizmoFrame = -100;

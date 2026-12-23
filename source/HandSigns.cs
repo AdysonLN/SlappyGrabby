@@ -173,6 +173,13 @@ public sealed partial class Plugin {
         if(upper < 0 || fore < 0 || hand < 0 || headIndex < 0) return;
         if(raised != null && (HandsPosed(actor, hand) || HandsPosed(actor, fore))) return;
         var top = ArmTop(body, pose, side, upper);
+        // (moved by its handle: the arm that goes with it - not a pair emote's, nor arms crossed one on the other. The upper
+        // body helps a hand on its own, away from the face)
+        var placed = raised is { Choice.Duo: null } && raised.Choice.Kind != Gesture.CrossedArms ? raised.Placed : null;
+        var bodyHelps = placed != null && !onPhone && !PairedSign(raised!.Choice.Kind) && !SuggestiveSign(raised.Choice.Kind) && !AtFace(raised.Choice.Kind) &&
+            UpperBodyFree(actor, body, pose, side);
+        var bodyTurns = placed != null && (placed.Body > 0 || bodyHelps && placed.Share > 0);
+        var bodyTurned = Quaternion.Identity;
         var touched = new HashSet<int>();
         var starts = new Dictionary<int, hkQsTransformf>();
         foreach(var index in Subtree(body, pose, top)) {
@@ -184,6 +191,7 @@ public sealed partial class Plugin {
             if(!onPhone) *bone = start;
             starts[index] = start;
         }
+        if(bodyTurns) StartUpperBody(actor, body, pose, starts);
         if(done) {
             if(!onPhone) foreach(var index in starts.Keys) if(!HandsPosed(actor, index) && !Lowered(actor, index)) body.Last.Remove(index);
             return;
@@ -319,7 +327,18 @@ public sealed partial class Plugin {
                 forward=offset.Z;
             }
             // (the hand's edit - moved in the body's frame, turned round the wrist: SignEdit.cs)
-            if(SignEditOf(actor, raised) is { } edited) {
+            var edit = SignEditOf(actor, raised);
+            var ours = actor == SelfActor()?.Address || CrowdOf(actor) != null;
+            if(placed != null) {
+                var bodyWay = Quaternion.Inverse(heading);
+                var usual = UsualSignEdit(placed, raised.Choice.Kind, side, onPhone);
+                var want = edit ?? SignEditData.None;
+                EaseEdit(placed, want, Vector3.Transform(spot - shoulder, bodyWay) / MathF.Max(length, .001f), Vector3.Transform(fingersWay, bodyWay), Vector3.Transform(palmWay, bodyWay), -.015f, outward, ours);
+                edit = placed.Shown;
+                // (an elbow set by its own handle, before it went by itself: as it was left, till the hand's moved again)
+                EaseShare(placed, Vector3.Distance(want.Elbow, usual.Elbow) > .02f ? 0 : MovedShare(placed.Shown, usual), bodyHelps);
+            }
+            if(edit is { } edited && !edited.Nothing) {
                 spot += Body(edited.Move) * length;
                 var twistAround = Quaternion.Normalize(heading * edited.Turn * Quaternion.Inverse(heading));
                 // (a sign that touches - a fingertip on the lip: turned round that point, it stays on the lip)
@@ -338,19 +357,32 @@ public sealed partial class Plugin {
                 height = local.Y;
                 forward = local.Z;
             }
+            // (moved: where the arm, the collarbone and the upper body go for a hand there - as much of it as it's moved)
+            var arm = placed is { Share: > 0 } ? PlaceHand(placed, shoulder, spot, fingersWay, palmWay, heading, length, outward, ours) : null;
+            var share = arm != null ? placed!.Share : 0;
+            if(arm is { } goes) {
+                if(bodyTurns && placed!.Body > 0) bodyTurned = TurnUpperBody(actor, body, pose, heading, goes.Body * (placed.Body * weight), outward, starts, touched);
+                var hold = Quaternion.Slerp(Quaternion.Identity, TurnFrame(fingersWay, palmWay, goes.Fingers, goes.Palm), share);
+                fingersWay = Vector3.Transform(fingersWay, hold);
+                palmWay = Vector3.Transform(palmWay, hold);
+                spot = Vector3.Lerp(spot, goes.Wrist, share);
+            }
             raised.GizmoAt = spot;
             raised.GizmoHeading = heading;
             raised.GizmoLength = length;
             raised.GizmoFrame = renderFrame;
             pole = Body(SignElbowPole(raised.Choice.Kind, outward));
             // (the elbow's edit: its pull moved - the arm swung round toward it)
-            if(SignEditOf(actor, raised) is { Elbow: var pull } && pull != Vector3.Zero)
+            if(edit is { Elbow: var pull } && pull != Vector3.Zero)
                 pole = SafeNormal(pole, Body(-Vector3.UnitY)) + Body(pull);
             if(top != upper && Read(pose, top, out var collar, out _)) {
                 var swing = SignShoulder(height, forward, outward, paired);
-                RotateSubtree(body, pose, top, collar, heading * swing * Quaternion.Inverse(heading), touched);
-                if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
+                if(arm is { } lifts) swing = Quaternion.Slerp(swing, lifts.Collar, share);
+                var frame = Quaternion.Normalize(bodyTurned * heading);
+                RotateSubtree(body, pose, top, collar, frame * swing * Quaternion.Inverse(frame), touched);
             }
+            if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
+            if(arm is { } bends) pole = ElbowBetween(pole, bends.Elbow, spot - shoulder, share);
         } else if(sign == FlexSign) {
             // the flex: the upper arm out to the side, the forearm straight up, the fist by the head - the palm toward it
             spot = shoulder + Body(new Vector3(outward * place.Side * upperLength, place.Up * foreLength, place.Dist));
@@ -389,10 +421,7 @@ public sealed partial class Plugin {
                     raised?.Wrist ?? PhoneWrist(selfieSignWrists, actor, side));
             else RotateSubtree(body, pose, hand, wristNow, orient, touched);
         }
-        if(raised != null && Read(pose, fore, out var elbowSeen, out _)) {
-            raised.GizmoElbow = elbowSeen;
-            if(onPhone && Read(pose, hand, out var solved, out _)) raised.GizmoAt = solved;
-        }
+        if(raised != null && onPhone && Read(pose, hand, out var solved, out _)) raised.GizmoAt = solved;
         PoseSignFingers(body, pose, side, shape, touched);
         // the upper arm twisted round its own length as set - that bone alone (its skin): nothing below it moves. The
         // forearm's twist carries the hand round with it (fingers too) - the wrist stays where it is
@@ -416,8 +445,7 @@ public sealed partial class Plugin {
             RememberAfterHands(body, actor, index, start, *bone, touched.Contains(index));
         }
         // Keep subsequent controllers from undoing the sign.
-        if(!handsPosedNow.TryGetValue(actor, out var posedNow)) handsPosedNow[actor] = posedNow = new HashSet<int>();
-        posedNow.UnionWith(touched);
+        NotePlaced(actor, body, pose, top, touched, bodyTurns);
         if(raised != null) raised.Posed = true;
     }
 

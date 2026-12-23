@@ -1061,6 +1061,14 @@ public sealed partial class Plugin {
             if(Vector3.Distance(stickTo.Value, spot) < .06f) stickTo = null;
         }
         var sticking = stickTo != null;
+        var stickSwing = isSelf ? myStickSwing : RemoteFor(actor)?.PhoneStickSwing ?? StickSwingUsual;
+        if(stickTo is { } stickNow) {
+            var bodyWay = Quaternion.Inverse(heading);
+            var (gripHeld, endHeld, swingHeld) = StickAtPace(actor, Vector3.Transform(spot - head, bodyWay), Vector3.Transform(stickNow - spot, bodyWay), stickSwing);
+            spot = head + Body(gripHeld);
+            stickTo = spot + Body(endHeld);
+            stickSwing = swingHeld;
+        }
         if(filming) lookAt = spot - Vector3.UnitY * (.045f * size);   // (the screen's middle: the spot's its lens)
         // the head turned to look at the phone - the chest a little, the neck some, the head the rest (first: the
         // shoulder moves with the chest, the arm reaches from there)
@@ -1111,7 +1119,8 @@ public sealed partial class Plugin {
                     (wantHips, wantBack) = PhoneHeadSolver.Body(lensRound, hipsFree);
                     (wantHips, wantBack) = (wantHips * backShare, wantBack * backShare);
                 }
-                var turnShare = 1 - MathF.Exp(-Math.Clamp(lastDt, 0f, 0.1f) * 5f);
+                // (on the stick: with its arm, at the body's own pace)
+                var turnShare = sticking ? tick60 ? 1 - MathF.Exp(-tick60Dt * 5f) : 0 : 1 - MathF.Exp(-Math.Clamp(lastDt, 0f, 0.1f) * 5f);
                 var hipsNow = hipsHad + (wantHips - hipsHad) * turnShare;
                 var backHad = (phoneTwist.TryGetValue(actor, out var twistWas) ? twistWas : 0f) - hipsHad;
                 var backNow = backHad + (wantBack - backHad) * turnShare;
@@ -1199,7 +1208,7 @@ public sealed partial class Plugin {
             if(Read(pose, upper, out var gripShoulder, out _) && Read(pose, fore, out var gripElbow, out _)
                 && Read(pose, hand, out var gripWrist, out _) && PalmNormal(body, pose, phoneSide, out _, out var gripFingers, out _)) {
                 float upperLong = Vector3.Distance(gripShoulder, gripElbow), foreLong = Vector3.Distance(gripElbow, gripWrist);
-                var elbowSwing = isSelf ? myStickSwing : RemoteFor(actor)?.PhoneStickSwing ?? StickSwingUsual;
+                var elbowSwing = stickSwing;
                 var wristAt = spot;
                 for(var k = 0; k < 4; k++) {
                     var toWrist = wristAt - gripShoulder;

@@ -27,6 +27,8 @@ public sealed partial class Plugin {
         "PenisRing", "PrepareNativeGhost", "Search", "AnchorNow", "BuildTorso", "FindTargets", "UpdateInteraction", "NewPlannedHold", "StartGrip", "HandPointNow",
         "HandSkinOn", "SkinPointNow", "NearestSkin", "SkinGap", "RotateSubtree", "PalmNormal", "FingersSeen", "TryStartHands", "BoneIndex", "InitializeShaders",
         "InitializeStates", "InitializeTargets", "OnTargets", "SkinTarget", "Pose",
+        // (...and a sign or a toy moved by its handle)
+        "Give", "Look", "Uneasy", "AnglesOf", "Aim", "Place", "Step", "Plan", "Past", "Off", "PlaceHand", "EaseEdit", "TurnUpperBody", "PoseSign", "PoseToyArm",
     };
 
     private void WarmUp() {
@@ -38,6 +40,7 @@ public sealed partial class Plugin {
                     if(warmStop) return;
                     try { RuntimeHelpers.PrepareMethod(method.MethodHandle); done++; } catch(Exception) { failed++; }
                 }
+                HandPlace.Load();
                 warmNote = FormattableString.Invariant($"{done} methods in {Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms, on another thread{(failed > 0 ? $" ({failed} left for later)" : "")}");
             } catch(Exception ex) { warmNote = $"stopped ({ex.Message})"; }
         }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Slappy & Grabby warm-up" };
@@ -61,6 +64,9 @@ public sealed partial class Plugin {
         // (its own small types: the lambdas' too, and the arm solver)
         foreach(var nested in typeof(Plugin).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)) From(nested);
         From(typeof(NaturalArm));
+        From(typeof(HandPlace));
+        From(typeof(HandPlace.Follow));
+        From(typeof(HandPlaceArm));
         // (the biggest first: a quick first grab waits for the least)
         found.Sort((a, b) => (b.GetMethodBody()?.GetILAsByteArray()?.Length ?? 0).CompareTo(a.GetMethodBody()?.GetILAsByteArray()?.Length ?? 0));
         return found;
