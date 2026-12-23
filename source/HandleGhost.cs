@@ -151,8 +151,7 @@ public sealed partial class Plugin {
         }
         var anchor = rootAt + Vector3.Transform(wrist * rootScale, rootTurn);
         if(!GhostSkinBonesOf(handleMesh, handleCapture.Skins, anchor, out var bones)) return;
-        GhostSkinBox(handleMesh, bones, out var min, out var max);
-        var geometry = new NativeGhostGeometry(HandlePose, -1, Array.Empty<GhostVertex>(), Array.Empty<int>(), min, max, new GhostSkinPose(handleMesh, bones));
+        var geometry = new NativeGhostGeometry(HandlePose, -1, new GhostSkinPose(handleMesh, bones));
         var colour = handleHeld ? Vector3.Lerp(config.HandPreviewColor, Vector3.One, .3f) : config.HandPreviewColor;
         Volatile.Write(ref handleGhostFrame, new NativeGhostFrame(geometry, anchor, new Vector4(colour, .6f * handleLit), now, AtOnce: true));
     }

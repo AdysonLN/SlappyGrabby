@@ -4,6 +4,8 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Aftertouch.Render;
+using Aftertouch.Scheduler;
 using Dalamud.Hooking;
 using KernelDevice = FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Device;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
@@ -12,8 +14,7 @@ using TerraFX.Interop.DirectX;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private sealed record NativeGhostGeometry(HandPreviewResult Pose, int Generation, GhostVertex[] Vertices, int[] Indices,
-        Vector3 Min, Vector3 Max, GhostSkinPose? Skin = null);
+    private sealed record NativeGhostGeometry(HandPreviewResult Pose, int Generation, GhostSkinPose Skin);
     private sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, bool AtOnce = false);
     private NativeGhostFrame? nativeGhostFrame;
     private NativeGhostGeometry? nativeGhostGeometry;
@@ -29,9 +30,9 @@ public sealed partial class Plugin {
     private const int GhostTroublesMost = 4;
     private long nativeGhostWaitingSince;
     // The D3D hook runs outside the UI profiler. Drain its counters in PerfFrame.
-    private long previewSubmitTicks, previewSubmits, previewRasterPixels;
+    private long previewSubmitTicks, previewSubmits;
     private readonly GhostMesh nativePosed = new();
-    private GhostSkinMesh? nativeSkinMesh;           // (the worker's: the mesh as it stays on the card)
+    private GhostSkinMesh? nativeSkinMesh, nativePlainMesh;   // (the worker's: the mesh as it stays on the card)
 
     private void HideNativeGhost() {
         nativeGhostWaitingSince = 0;
@@ -94,8 +95,7 @@ public sealed partial class Plugin {
         if(nativeGhostWork == null && (!ReferenceEquals(nativeGhostQueued, pose) || nativeGhostQueuedGeneration != generation)) {
             nativeGhostQueued = pose;
             nativeGhostQueuedGeneration = generation;
-            var byCpu = ghostPosedByCpu;
-            nativeGhostWork = Task.Run(() => PrepareNativeGhost(pose, generation, current, byCpu));
+            nativeGhostWork = Task.Run(() => PrepareNativeGhost(pose, generation, current));
         }
         if(current == null || current.Generation != generation || now - current.Pose.Request.At > 350) {
             HideNativeGhost();
@@ -127,15 +127,16 @@ public sealed partial class Plugin {
         var mesh = nativeSkinMesh;
         if(mesh == null || !GhostSkinFits(mesh, skins)) nativeSkinMesh = mesh = MakeGhostSkin(skins);
         if(mesh == null || !GhostSkinBonesOf(mesh, skins, pose.Anchor, out var bones)) return null;
-        if(previous is { Skin: { } had } && previous.Generation == generation && ReferenceEquals(had.Mesh, mesh) && had.Bones.AsSpan().SequenceEqual(bones))
-            return previous with { Pose = pose };
-        GhostSkinBox(mesh, bones, out var min, out var max);
-        return new NativeGhostGeometry(pose, generation, Array.Empty<GhostVertex>(), Array.Empty<int>(), min, max, new GhostSkinPose(mesh, bones));
+        return GhostPosed(pose, generation, previous, mesh, bones);
     }
 
-    private NativeGhostGeometry? PrepareNativeGhost(HandPreviewResult pose, int generation, NativeGhostGeometry? previous, bool byCpu = false) {
-        if(!byCpu && PrepareSkinnedGhost(pose, generation, previous) is { } skinned) return skinned;
-        if(previous?.Skin != null) previous = null;
+    // (the same pose again: the same bones handed over, nothing's sent for it)
+    private static NativeGhostGeometry GhostPosed(HandPreviewResult pose, int generation, NativeGhostGeometry? previous, GhostSkinMesh mesh, Matrix4x4[] bones) =>
+        previous != null && previous.Generation == generation && ReferenceEquals(previous.Skin.Mesh, mesh) && previous.Skin.Bones.AsSpan().SequenceEqual(bones)
+            ? previous with { Pose = pose } : new NativeGhostGeometry(pose, generation, new GhostSkinPose(mesh, bones));
+
+    private NativeGhostGeometry? PrepareNativeGhost(HandPreviewResult pose, int generation, NativeGhostGeometry? previous) {
+        if(PrepareSkinnedGhost(pose, generation, previous) is { } skinned) return skinned;
         var mesh = nativePosed;
         mesh.Vertices.Clear();
         mesh.Indices.Clear();
@@ -143,23 +144,33 @@ public sealed partial class Plugin {
         mesh.Indices.AddRange(pose.Mesh.Indices);
         foreach(var skin in pose.Mesh.Skins) SkinGhostHand(mesh, skin, nativeScratch);
         if(mesh.Indices.Count == 0) return null;
-        var min = new Vector3(float.PositiveInfinity);
-        var max = new Vector3(float.NegativeInfinity);
-        for(var i = 0; i < mesh.Vertices.Count; i++) {
-            var vertex = mesh.Vertices[i];
-            var at = vertex.At - pose.Anchor;
-            min = Vector3.Min(min, at);
-            max = Vector3.Max(max, at);
-            mesh.Vertices[i] = vertex with { At = at };
+        nativePlainMesh = PlainGhost(mesh, pose.Anchor, nativePlainMesh, out var bones);
+        return GhostPosed(pose, generation, previous, nativePlainMesh, bones);
+    }
+
+    /// <summary>A shape there are no bones for (the plain tubes, a hand whose skin can't be read), for the card all the same: every four
+    /// of its points on a bone of their own - a corner and the ends of its three edges, wherever those are. So the mesh stays there, and
+    /// each pose is only bones, eased into as any. Too many points for that: on one bone, made anew each time.</summary>
+    private static unsafe GhostSkinMesh PlainGhost(GhostMesh mesh, Vector3 anchor, GhostSkinMesh? had, out Matrix4x4[] bones) {
+        var points = CollectionsMarshal.AsSpan(mesh.Vertices);
+        var whole = points.Length > GhostSkinBones * 4;
+        bones = new Matrix4x4[whole ? 1 : (points.Length + 3) / 4];
+        if(whole) bones[0] = Matrix4x4.Identity;
+        else for(var b = 0; b < bones.Length; b++) {
+            var first = points[b * 4].At - anchor;
+            Vector3 Edge(ReadOnlySpan<GhostVertex> all, int n) => b * 4 + n < all.Length ? all[b * 4 + n].At - anchor - first : Vector3.Zero;
+            Vector3 x = Edge(points, 1), y = Edge(points, 2), z = Edge(points, 3);
+            bones[b] = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, first.X, first.Y, first.Z, 1);
         }
-        // Published arrays are immutable. Compare here, off the render thread, before copying.
-        var sameIndices = previous != null && previous.Generation == generation &&
-            CollectionsMarshal.AsSpan(mesh.Indices).SequenceEqual(previous.Indices);
-        if(sameIndices && previous!.Pose.SkinRead == pose.SkinRead &&
-           CollectionsMarshal.AsSpan(mesh.Vertices).SequenceEqual(previous.Vertices))
-            return previous with { Pose = pose };
-        return new NativeGhostGeometry(pose, generation, mesh.Vertices.ToArray(),
-            sameIndices ? previous!.Indices : mesh.Indices.ToArray(), min, max);
+        if(!whole && had != null && had.Vertices.Length == points.Length && had.Bones.Length == bones.Length && CollectionsMarshal.AsSpan(mesh.Indices).SequenceEqual(had.Indices)) return had;
+        var made = new GhostSkinVertex[points.Length];
+        for(var i = 0; i < made.Length; i++) {
+            made[i].RestA = whole ? points[i].At - anchor : (i % 4) switch { 0 => Vector3.Zero, 1 => Vector3.UnitX, 2 => Vector3.UnitY, _ => Vector3.UnitZ };
+            made[i].BonesA[0] = (byte)(whole ? 0 : i / 4);
+            made[i].WeightsA[0] = 1;
+            made[i].Opacity = points[i].Opacity;
+        }
+        return new GhostSkinMesh { Bones = new (int, string, Matrix4x4)[bones.Length], Vertices = made, Indices = mesh.Indices.ToArray() };
     }
 
     private sealed unsafe class NativeGhostHost : IDisposable {
@@ -175,8 +186,10 @@ public sealed partial class Plugin {
         private Hook<Present>? presentHook;
         private Hook<Resize>? resizeHook;
         private NativeGhostGpu? gpu;
-        private Task<NativeGhostGpu>? making;              // (on another thread: shaders, textures, buffers - it held up a frame)
-        private bool disposed, resizing, drew, sawScene, inBackbuffer, recording;
+        private readonly LatestJob<NativeGhostGpu> making = new(unwanted => unwanted.Dispose());   // (on another thread: shaders, textures, buffers - it held up a frame)
+        private readonly ScenePasses passes = new();       // (the moment for it: the scene on the screen, the game's windows not yet)
+        private bool disposed, resizing, recording;
+        private volatile bool looked;                      // (something of this frame noted)
         private long lastDraw, lastReached, retryAt;
         private nint backbufferAddress;
         private volatile bool lastDepth;
@@ -185,7 +198,6 @@ public sealed partial class Plugin {
         public long LastDraw => Volatile.Read(ref lastDraw);
         public long LastReached => Volatile.Read(ref lastReached);   // (when it last came to drawing one, drawn or not)
         public bool LastDepth => lastDepth;
-        public bool SkinnedOnGpu { get; private set; }   // (the last one drawn: posed by the card)
 
         private NativeGhostHost(Plugin plugin, nint contextAddress, nint chainAddress) {
             this.plugin = plugin;
@@ -221,28 +233,20 @@ public sealed partial class Plugin {
             var timed = 0L;
             if(plugin.perfOn && (Interlocked.Increment(ref plugin.targetCalls) & 15) == 0) timed = Stopwatch.GetTimestamp();
             var ran = false;
-            // Before the scene only depth bindings matter. After it, wait for a single
-            // colour target. Once inside the backbuffer pass we must see its exit.
-            var candidate = count == 1 && depth == null && targets != null;
             var frame = plugin.GhostFrameNow;
             var smoke = plugin.SmokeNow;
-            if((nint)context == contextAddress && (frame != null || smoke != null) &&
-               !Volatile.Read(ref drew) && (Volatile.Read(ref inBackbuffer) ||
-                   (Volatile.Read(ref sawScene) ? candidate : depth != null))) {
+            if((nint)context == contextAddress && (frame != null || smoke != null) && passes.Wants(count, targets, depth)) {
                 lock(gate) {
-                    if(!disposed && !resizing && !recording && !drew) {
+                    // (drawing sets targets itself, and comes by here again: those let through)
+                    if(!disposed && !resizing && !recording) {
                         var device = KernelDevice.Instance();
                         if(device != null && device->RequestResolutionChange == 0 && device->SwapChain != null &&
                            (nint)device->SwapChain->DXGISwapChain == chainAddress) {
-                            var backbuffer = (candidate || inBackbuffer) ? GetBackbuffer() : null;
-                            bool backbufferPass = candidate && backbuffer != null &&
-                                IsResource(targets[0], backbuffer);
+                            var backbuffer = GetBackbuffer();
                             var scene = RenderTargetManager.Instance();
                             var solid = scene == null || scene->DepthStencil == null ? null : (ID3D11Texture2D*)scene->DepthStencil->D3D11Texture2D;
-                            var scenePass = depth != null && solid != null && IsResource((ID3D11View*)depth, solid);
-                            if(scenePass) { sawScene = true; inBackbuffer = false; }
-                            else if(inBackbuffer && !backbufferPass) {
-                                inBackbuffer = false;
+                            looked = true;
+                            if(backbuffer != null && passes.Next(count, targets, depth, solid, backbuffer)) {
                                 var late = Environment.TickCount64 - 150;
                                 if(frame != null && frame.At <= late) frame = null;
                                 if(smoke != null && smoke.At <= late) smoke = null;
@@ -250,7 +254,7 @@ public sealed partial class Plugin {
                                     ran = true;   // (timed by itself)
                                     Run(context, backbuffer, solid, scene, frame, smoke);
                                 }
-                            } else if(sawScene && backbufferPass) inBackbuffer = true;
+                            }
                         }
                     }
                 }
@@ -273,17 +277,6 @@ public sealed partial class Plugin {
             return (ID3D11Texture2D*)buffer;
         }
 
-        private static bool IsResource(ID3D11RenderTargetView* view, ID3D11Texture2D* texture) => IsResource((ID3D11View*)view, texture);
-
-        private static bool IsResource(ID3D11View* view, ID3D11Texture2D* texture) {
-            if(view == null) return false;
-            ID3D11Resource* resource = null;
-            view->GetResource(&resource);
-            var match = resource == (ID3D11Resource*)texture;
-            if(resource != null) resource->Release();
-            return match;
-        }
-
         private void Run(ID3D11DeviceContext* context, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth,
             RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke) {
             var now = Environment.TickCount64;
@@ -292,38 +285,28 @@ public sealed partial class Plugin {
             recording = true;
             var started = plugin.perfOn ? Stopwatch.GetTimestamp() : 0;
             try {
-                if(gpu == null) {
-                    if(making == null) {
-                        var device = (nint)NativeGhostGpu.DeviceOf(context);
-                        making = Task.Run(() => {
-                            var from = Stopwatch.GetTimestamp();
-                            var made = new NativeGhostGpu((ID3D11Device*)device) { Seen = plugin.SmokeViewSeen };
-                            try { made.ReadySmoke(); } catch(Exception) { made.Dispose(); throw; }
-                            if(plugin.perfOn) Interlocked.Add(ref plugin.initTicks, Stopwatch.GetTimestamp() - from);
-                            return made;
-                        });
-                        return;
-                    }
-                    if(!making.IsCompleted) return;
-                    var done = making;
-                    making = null;
-                    gpu = done.GetAwaiter().GetResult();
+                if(gpu == null && !making.TryTake(out gpu)) {
+                    if(making.Busy) return;
+                    var device = (nint)NativeGhostGpu.DeviceOf(context);
+                    making.TryStart(() => {
+                        var from = Stopwatch.GetTimestamp();
+                        var made = new NativeGhostGpu((ID3D11Device*)device) { Seen = plugin.SmokeViewSeen };
+                        if(plugin.perfOn) Interlocked.Add(ref plugin.initTicks, Stopwatch.GetTimestamp() - from);
+                        return made;
+                    });
+                    return;
                 }
-                if(smoke != null && gpu.DrawSmoke(context, backbuffer, sceneDepth, scene == null ? 0u : (uint)scene->Resolution_Width,
-                    scene == null ? 0u : (uint)scene->Resolution_Height, smoke)) drew = true;
-                if(frame != null && gpu.Draw(context, backbuffer, sceneDepth, scene == null ? 0u : (uint)scene->Resolution_Width,
-                    scene == null ? 0u : (uint)scene->Resolution_Height, frame, started != 0)) {
-                    drew = true;
+                var sceneSize = scene == null ? Vector2.Zero : new Vector2(scene->Resolution_Width, scene->Resolution_Height);
+                if(smoke != null && gpu!.DrawSmoke(context, backbuffer, sceneDepth, sceneSize, smoke)) passes.Done();
+                if(frame != null && gpu!.Draw(context, backbuffer, sceneDepth, sceneSize, frame)) {
+                    passes.Done();
                     if(started != 0) {
                         var elapsed = Stopwatch.GetTimestamp() - started;
                         if(!logged) Interlocked.Exchange(ref plugin.firstDrawTicks, elapsed);
-                        if(gpu.UploadTicks != 0) Interlocked.Add(ref plugin.uploadTicks, gpu.UploadTicks);
                         Interlocked.Add(ref plugin.previewSubmitTicks, elapsed);
-                        Interlocked.Add(ref plugin.previewRasterPixels, gpu.RasterPixels);
                         Interlocked.Increment(ref plugin.previewSubmits);
                     }
                     lastDepth = gpu.HasSceneDepth;
-                    SkinnedOnGpu = frame.Geometry.Skin != null;
                     Volatile.Write(ref lastDraw, now);
                     if(!logged) {
                         logged = true;
@@ -344,9 +327,10 @@ public sealed partial class Plugin {
         private int OnPresent(IDXGISwapChain* chain, uint sync, uint flags) {
             // Idle frames have no pass state to reset. Still finish a frame hidden mid-pass.
             if((nint)chain == chainAddress && (plugin.GhostFrameNow != null || plugin.SmokeNow != null ||
-                Volatile.Read(ref backbufferAddress) != 0 || Volatile.Read(ref sawScene))) lock(gate) {
+                Volatile.Read(ref backbufferAddress) != 0 || looked)) lock(gate) {
                 backbufferAddress = 0;
-                sawScene = inBackbuffer = drew = false;
+                passes.EndFrame();
+                looked = false;
             }
             return presentHook!.Original(chain, sync, flags);
         }
@@ -357,10 +341,9 @@ public sealed partial class Plugin {
             lock(gate) {
                 resizing = true;
                 backbufferAddress = 0;
-                sawScene = inBackbuffer = drew = false;
+                passes.EndFrame();
                 Volatile.Write(ref lastDraw, 0);
-                gpu?.Dispose();
-                gpu = null;
+                gpu?.ReleaseTargets();   // (all but the game's own pictures stays: on with it right after)
             }
             try { return original(chain, count, width, height, format, flags); }
             finally {
@@ -383,8 +366,7 @@ public sealed partial class Plugin {
                 gpu?.Dispose();
                 gpu = null;
                 // (one on its way: waited for, and let go of)
-                try { if(making?.Wait(TimeSpan.FromSeconds(5)) == true) making.Result.Dispose(); } catch(Exception) { }
-                making = null;
+                making.Drain(TimeSpan.FromSeconds(5));
             }
         }
     }

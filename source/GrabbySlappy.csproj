@@ -5,7 +5,7 @@
 		<Authors>CandyApple</Authors>
 		<Product>Slappy &amp; Grabby</Product>
 		<Title>Slappy &amp; Grabby</Title>
-		<Version>0.1.1818</Version>
+		<Version>0.1.1819</Version>
 		<VersionComponents>3</VersionComponents>
 
 		<TargetFramework>net10.0-windows</TargetFramework>
@@ -28,6 +28,11 @@
 		<DalamudLibPath Condition="$(DALAMUD_HOME) != ''">$(DALAMUD_HOME)/</DalamudLibPath>
 	</PropertyGroup>
 
+	<!-- the drawing into the game's picture: a submodule beside this folder (clone with its submodules) -->
+	<ItemGroup>
+		<ProjectReference Include="..\Aftertouch\src\Aftertouch\Aftertouch.csproj"/>
+		<ProjectReference Include="..\Aftertouch\src\Aftertouch.Render\Aftertouch.Render.csproj"/>
+	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="DalamudPackager" Version="15.0.0"/>
 		<PackageReference Include="NAudio.Core" Version="2.2.1"/>
@@ -65,12 +70,11 @@
 		</Reference>
 	</ItemGroup>
 	<ItemGroup>
-		<EmbeddedResource Include="PreviewShaders\MeshVS.cso;PreviewShaders\MeshPS.cso;PreviewShaders\CompositeVS.cso;PreviewShaders\CompositePS.cso;PreviewShaders\SkinVS.cso;PreviewShaders\SmokeVS.cso;PreviewShaders\SmokePS.cso" LogicalName="GrabbySlappy.Preview.%(Filename).cso"/>
 		<EmbeddedResource Include="Sounds\*.wav" LogicalName="GrabbySlappy.Sounds.%(Filename).wav"/>
 		<EmbeddedResource Include="Sounds\*.ogg" Exclude="Sounds\heart*.ogg" LogicalName="GrabbySlappy.Sounds.%(Filename).ogg"/>
 		<EmbeddedResource Include="Sounds\dps_*.txt" LogicalName="GrabbySlappy.Sounds.%(Filename).txt"/>
 		<EmbeddedResource Include="LeashFiles\*" LogicalName="GrabbySlappy.Leash.%(Filename)%(Extension)"/>
-		<EmbeddedResource Include="RpProps\RpProps.zip" LogicalName="GrabbySlappy.RpProps.zip"/>
+		<EmbeddedResource Include="RpProps\*.zip" LogicalName="GrabbySlappy.RpProps.zip"/>
 		<EmbeddedResource Include="HeartUi\*.png" LogicalName="GrabbySlappy.Ui.%(Filename).png"/>
 	</ItemGroup>
 </Project>

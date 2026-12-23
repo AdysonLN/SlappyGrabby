@@ -83,9 +83,8 @@ public sealed partial class Plugin {
         if(!(config.ShowPosePreview || config.ShowHandPreview) || !GhostHostReady(now) || RpGhostOf(p.Type) is not { } mesh) return false;
         if(rpGhostSince == 0) rpGhostSince = now;
         var bones = new[] { Matrix4x4.CreateTranslation(-p.Rig.Anchor) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn) };
-        GhostSkinBox(mesh, bones, out var min, out var max);
         var colour = can ? config.HandPreviewColor : new Vector3(1, .32f, .28f);
-        Volatile.Write(ref rpGhostFrame, new NativeGhostFrame(new NativeGhostGeometry(HandlePose, -1, Array.Empty<GhostVertex>(), Array.Empty<int>(), min, max, new GhostSkinPose(mesh, bones)),
+        Volatile.Write(ref rpGhostFrame, new NativeGhostFrame(new NativeGhostGeometry(HandlePose, -1, new GhostSkinPose(mesh, bones)),
             at.At, new Vector4(colour, .62f), now, AtOnce: true));
         return nativeGhostHost is { } host && (now - host.LastDraw < 300 || now - rpGhostSince < 300);
     }

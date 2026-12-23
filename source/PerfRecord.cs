@@ -30,16 +30,15 @@ public sealed partial class Plugin {
         public (string Name, double Own, double Whole, double Calls, double Worst)[] Steps = Array.Empty<(string, double, double, double, double)>();
     }
 
-    private sealed record PerfTestStep(string Name, string Say, float Seconds, bool OldGhost = false, bool Preview = false);
+    private sealed record PerfTestStep(string Name, string Say, float Seconds, bool Preview = false);
     private static readonly PerfTestStep[] PerfTest = {
         new("1 idle", "Stand still. Don't touch any key or the mouse.", 15),
         new("2 first preview", "Hold the grab key and move the mouse slowly over the body. Don't click.", 15, Preview: true),
-        new("3 preview, graphics card poses it", "The same again: grab key held, mouse slowly over the body.", 15, Preview: true),
-        new("4 preview, processor poses it (as gpu6)", "The same again, the same way.", 15, OldGhost: true, Preview: true),
-        new("5 slide", "Grab with one hand and slide slowly over the whole body. Don't let go.", 15),
-        new("6 both hands still", "Grab with both hands and hold still.", 15),
-        new("7 both hands moving", "Keep both hands on and pull them about.", 15),
-        new("8 idle again", "Let go of everything. Stand still.", 15),
+        new("3 preview", "The same again: grab key held, mouse slowly over the body.", 15, Preview: true),
+        new("4 slide", "Grab with one hand and slide slowly over the whole body. Don't let go.", 15),
+        new("5 both hands still", "Grab with both hands and hold still.", 15),
+        new("6 both hands moving", "Keep both hands on and pull them about.", 15),
+        new("7 idle again", "Let go of everything. Stand still.", 15),
     };
     private const float PerfReady = 6f;
 
@@ -47,7 +46,6 @@ public sealed partial class Plugin {
     private int perfTestAt = -1;
     private bool perfTestReady;
     private double perfTestUntil;
-    private bool ghostPosedByCpu;                     // (the guided run's fourth part: the ghost posed as gpu6 did, to compare)
     internal string perfNote = string.Empty;
     internal bool PerfRecording => perfRecord != null;
     internal string PerfFolder => Path.Combine(Interface.GetPluginConfigDirectory(), "perf");
@@ -76,7 +74,6 @@ public sealed partial class Plugin {
         perfRecord = new PerfRun { Guided = guided };
         lock(perfGate) perf.Clear();
         perfNote = string.Empty;
-        ghostPosedByCpu = false;
         if(guided) { perfTestAt = -1; PerfTestNext(); }
         else { perfTestAt = -1; PerfNextPart("recording", true); }
     }
@@ -85,7 +82,6 @@ public sealed partial class Plugin {
         perfTestAt++;
         if(perfTestAt >= PerfTest.Length) { PerfStop(); return; }
         perfTestReady = true;
-        ghostPosedByCpu = PerfTest[perfTestAt].OldGhost;
         perfTestUntil = clock.Elapsed.TotalSeconds + PerfReady;
         PerfNextPart("(getting ready)", false);
     }
@@ -124,7 +120,6 @@ public sealed partial class Plugin {
         PerfEndPart(run);
         perfRecord = null;
         perfTestAt = -1;
-        ghostPosedByCpu = false;
         var setup = PerfSetup();
         var folder = PerfFolder;
         perfNote = "Writing the report...";
