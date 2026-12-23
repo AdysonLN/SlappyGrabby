@@ -243,10 +243,13 @@ public sealed partial class Plugin {
             if(legs || Array.IndexOf(followed, actor) < 0 || MeasuredUnrecorded(actor)) RecordPre(actor);
             if(legs) BodyFor(actor).LegPreFrame = renderFrame;
         }
-        // (spots measured: whoever has a remote's nipple clamps on - MeasuredBody.cs)
+        // (spots measured: whoever has a remote's nipple clamps on - and whose measured spots something went by this frame -
+        // MeasuredBody.cs. Whoever took their bones earlier: these go on once the breasts have bounced)
         if(config.MeasuredSpots)
             foreach(var run in toyRuns)
-                if(run.Gear[RemoteClamps] is { On: true, Own: false }) MeasuredRecord(run.Receiver, ifNone: true);
+                if(run.Gear[RemoteClamps] is { On: true, Own: false }) MeasuredRecord(run.Receiver);
+        foreach(var actor in measuredUsed) MeasuredRecord(actor);
+        measuredUsed.Clear();
     }   // (measured for the liquids' spots - Customize+: the draw step's, with the hands')
 
     /// <summary>Where it comes out (world) and which way, by source: the pussy's opening - or a nipple (0 left, 1 right).</summary>
@@ -295,6 +298,13 @@ public sealed partial class Plugin {
             var outward = SafeNormal(-way, -Vector3.UnitY);
             at = opening + outward * 0.004f * scale.Y;
             dir = FluidAim(run, look, forward);
+            return float.IsFinite(at.X + dir.X);
+        }
+        // (milk, with no spot picked, on a measured body: out of the front of the breast, as out of a picked one - MeasuredBody.cs)
+        if(!look.MilkSet && MeasuredNipple(who, source, 0.003f, out var front, out var skinOut)) {
+            measuredUsed.Add(who);
+            at = front;
+            dir = FluidAim(run, look, SafeNormal(skinOut + forward, forward));
             return float.IsFinite(at.X + dir.X);
         }
         var pose = Pose(who, out _);

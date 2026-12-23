@@ -3014,7 +3014,7 @@ public sealed partial class Plugin {
                 var raceScale = herUnit > 0 && FingerShapeUnit > 0 ? herUnit / FingerShapeUnit : 1f;
                 // (her body measured: the shapes - posed round the pussy's spot as it comes - moved to where her opening
                 // really is, and the fingers beside each other as far apart as it's wide - MeasuredBody.cs)
-                var openingShift = MeasuredOpeningAt(hold.Actor, 0, out var openingAt) ? openingAt - dpsDefaults[0].At * raceScale : Vector3.Zero;
+                var openingShift = MeasuredOpeningShift(hold.Actor, raceScale);
                 var openingHalf = openingShift != Vector3.Zero ? MeasuredOpeningHalf(hold.Actor, 0) : float.NaN;
                 var spread = float.IsFinite(openingHalf) ? Math.Clamp(openingHalf / (FingerShapeHalf * raceScale), 0.7f, 1.5f) : 1f;
                 // her kosi frame, in your model space (cm, hers): the shapes are a left hand's, the right one mirrored (z)

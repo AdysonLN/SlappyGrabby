@@ -263,7 +263,7 @@ public sealed partial class Plugin {
     private const float RemotePlugFlange = 0.0086f;   // (the model: from its base's face to the flange's inside)
 
     private unsafe void PlacePlugToy(nint actor, RemoteToyGear gear, float felt) {
-        if(!PlugPoint(actor, out var point, out var outWay, out var leftWay)) return;
+        if(!PlugPoint(actor, out var point, out var outWay, out var leftWay, moved: gear.Offset != Vector3.Zero)) return;
         var prop = ToyStandIn(actor, RemotePlug, RemoteLook(RemotePlug, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
         var body = LeashBodyScale(actor);

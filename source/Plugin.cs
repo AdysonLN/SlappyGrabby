@@ -1695,7 +1695,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             HeadTrace("dangle+limits");
             using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyRemoteToys(); ApplyToybox(); }
             HeadTrace("dps");
-            using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); ApplyRemoteClamps(); ApplyPatKicks(); }
+            using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); jiggledFrame = renderFrame; ApplyRemoteClamps(); ApplyPatKicks(); }
             HeadTrace("jiggle");
             // Finish this frame's body motion and shaft lift before sampling any
             // attachments. Both hands see the same final pose, including pulses.

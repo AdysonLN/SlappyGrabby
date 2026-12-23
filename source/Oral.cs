@@ -467,7 +467,11 @@ public sealed partial class Plugin {
         var up = new Vector3(outward.Y, -outward.X, 0f);
         if(up.X > 0f) up = -up;
         var cm = middle + outward * ((run.Set.Tongue ? OralLickNear : OralLickNearBare) + run.Gap);
-        var hers = kosiAt + Vector3.Transform(cm * (raceScale / 100f), kosiTurn);
+        // (her body measured: along her skin to where her pussy really is, as the fingers are - not out of it: how far the
+        // lips keep off her stays - MeasuredBody.cs)
+        var shift = MeasuredOpeningShift(from, raceScale);
+        shift -= outward * Vector3.Dot(shift, outward);
+        var hers = kosiAt + Vector3.Transform(cm * (raceScale / 100f) + shift, kosiTurn);
         goal = herAt + Vector3.Transform(hers * herScale, herTurn);
         facing = Vector3.Transform(Vector3.Transform(outward, kosiTurn), herTurn);
         // (the lick's length goes by her height - not her race's, as fingering's nudge)

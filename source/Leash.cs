@@ -1859,8 +1859,10 @@ public sealed partial class Plugin {
         return float.IsFinite(point.X);
     }
 
-    /// <summary>Where the plug sits (world), the way out of the body there, and the body's left.</summary>
-    private unsafe bool PlugPoint(nint actor, out Vector3 point, out Vector3 outWay, out Vector3 leftWay) {
+    /// <summary>Where the plug sits (world), the way out of the body there, and the body's left. (Measured: in the butthole, the
+    /// way its canal runs - MeasuredBody.cs. Not one that's been <paramref name="moved"/> by hand, nor with its place tuned: that's
+    /// from the hip joints.)</summary>
+    private unsafe bool PlugPoint(nint actor, out Vector3 point, out Vector3 outWay, out Vector3 leftWay, bool moved = false) {
         point = outWay = leftWay = default;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -1876,6 +1878,13 @@ public sealed partial class Plugin {
         point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
         outWay = Vector3.Normalize(Vector3.Transform(-inWay, rootTurn));
         leftWay = Vector3.Normalize(Vector3.Transform(left, rootTurn));
+        if(!moved && config is { LeashPlugBack: 0.07f, LeashPlugDown: 0.04f, LeashPlugTilt: 0.4f } && MeasuredPlug(actor, out var opening, out var canal)) {
+            point = opening;
+            if(canal != default) {
+                outWay = -canal;
+                leftWay = SafeNormal(leftWay - outWay * Vector3.Dot(leftWay, outWay), leftWay);   // (square to it)
+            }
+        }
         return float.IsFinite(point.X);
     }
 

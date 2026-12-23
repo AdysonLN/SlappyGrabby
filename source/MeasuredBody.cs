@@ -17,7 +17,7 @@ namespace GrabbySlappy;
 // A character's body as APE measures it (its breasts, butt, waist, limbs...), with its bones as they are now, for any
 // part of Slappy that asks (MeasuredFor). Behind Settings.MeasuredSpots: the breasts' and butt's circles, the front of a
 // breast and the nipples go by it, and so do its parts: a pussy's / butthole's spot left as it comes and how wide it is, the
-// shaft's thickness, a held tail and ear. Never of a Lalafell's or a child's body. Not there (yet), or the setting off:
+// shaft's thickness, a held tail and ear, and what goes on them (milk, a plug, a wand). Never of a Lalafell's or a child's body. Not there (yet), or the setting off:
 // nothing, and whoever asked does it the old way.
 //  - a body is read and measured in the background, once for each thing worn, one after another (you, your target and who you
 //    hold or have on a leash first) and only what was measured is kept: everyone about can have theirs. Let go of when not
@@ -73,10 +73,11 @@ public sealed partial class Plugin {
 
     /// <summary>Where an opening's skin is, in the hip bone's own space: at rest and as last drawn closed. Start: the StartBy a
     /// spot comes with, there (it's At and StartBy together that sit on the opening). Canal: the way its canal runs in from
-    /// there, as last drawn closed (none: this body has none that tells).</summary>
-    private sealed class OpeningPlace(Vector3 rest, Vector3 now, Vector3 start, Vector3 canal) {
+    /// there, as last drawn closed (none: this body has none that tells). Into: the way in there whatever it has - along that
+    /// canal, else straight in through the skin about it.</summary>
+    private sealed class OpeningPlace(Vector3 rest, Vector3 now, Vector3 start, Vector3 canal, Vector3 into) {
         public readonly Vector3 Rest = rest, Start = start;
-        public Vector3 Now = now, Canal = canal;
+        public Vector3 Now = now, Canal = canal, Into = into;
     }
 
     /// <summary>Where a mouth is, in the head bone's own space: the middle of the lips at rest (shut) and as last drawn, and the
@@ -93,6 +94,7 @@ public sealed partial class Plugin {
         public readonly int[] Needs;                            // (the bones all the spots asked for here go with, the hip too)
         public readonly int[][] Balls = new int[4][], Fronts = new int[2][], Holes = new int[2][];   // (breasts, then butt: left, right)
         public readonly int[] Hip = new int[2];                 // (each opening's bone)
+        public readonly int[] HipOnly;                          // (the butthole's, as MeasuredBones takes it)
         public readonly int[] Shaft;                            // (its shaft's rings and tip)
         public readonly OpeningPlace?[] Rest = new OpeningPlace?[2];
         public readonly MouthPlace? Mouth;
@@ -123,12 +125,15 @@ public sealed partial class Plugin {
             foreach(var part in new[] { Balls, Fronts, Holes })
                 for(var i = 0; i < part.Length; i++) part[i] = Array.ConvertAll(part[i], b => Array.IndexOf(Needs, b));
             Shaft = Array.ConvertAll(Shaft, b => Array.IndexOf(Needs, b));
+            HipOnly = Hip[1] >= 0 ? [Array.IndexOf(Needs, Hip[1])] : [];
+            var still = Array.ConvertAll(body.Bones, b => b.Reference);
             for(var i = 0; i < 2; i++) {
                 if(holes[i] is { } h && Hip[i] >= 0 && Matrix4x4.Decompose(body.Bones[Hip[i]].Reference, out _, out var turn, out var bone)) {
                     var undo = Quaternion.Inverse(turn);
                     var at = Vector3.Transform(h.Spot.Rest - bone, undo);
                     if(float.IsFinite(at.X + at.Y + at.Z)) Rest[i] = new(at, at, Vector3.Transform(DpsDefault(i).StartBy, undo),
-                        h.Inner is { } inner ? Vector3.Transform(Vector3.Normalize(inner.Rest - h.Spot.Rest), undo) : default);
+                        h.Inner is { } inner ? Vector3.Transform(Vector3.Normalize(inner.Rest - h.Spot.Rest), undo) : default,
+                        SafeNormal(Vector3.Transform(h.Into(still), undo), default));
                 }
                 if(body.Parts.Ear(i == 0) is { Bones.Length: > 0 } ear && Matrix4x4.Invert(body.Bones[ear.Bones[0]].Reference, out var back))
                     Ears[i] = (body.Bones[ear.Bones[0]].Name, Vector3.Transform(ear.Tip.Rest, back));
@@ -218,11 +223,9 @@ public sealed partial class Plugin {
     private bool MeasuredUnrecorded(nint actor) => config.MeasuredSpots && measured.TryGetValue(actor, out var m) && m.Recorded != renderFrame;
 
     /// <summary>(The bone update) what RecordPre does, for someone only their measured spots are looked at: just the bones asked
-    /// for lately. RecordPre and its comparing go over the whole skeleton - too much for everyone who has clamps on.
-    /// <paramref name="ifNone"/>: only if nobody took theirs this frame.</summary>
-    private unsafe void MeasuredRecord(nint actor, bool ifNone = false) {
+    /// for lately. RecordPre and its comparing go over the whole skeleton - too much for everyone who has clamps on.</summary>
+    private unsafe void MeasuredRecord(nint actor) {
         if(!measured.TryGetValue(actor, out var m) || m.NowBody == null || m.NowBody != m.Body || !MeasuredSame(actor, m)) return;
-        if(ifNone && (m.Recorded == renderFrame || m.OwnRecorded == renderFrame)) return;
         var pose = Pose(actor, out _);
         if(pose == null || (nint)pose->Skeleton != m.Skeleton) return;
         var model = pose->GetSyncedPoseModelSpace();
@@ -295,7 +298,10 @@ public sealed partial class Plugin {
         var needs = m.Outfit!.Needs;
         m.Good = measuredCrowd.Pose(actor, needs) is { } person && (m.Seen = person.Pose.Bones).Length >= body.Bones.Length;
         if(!m.Good) return;
-        if(Environment.TickCount64 - m.OpenedAt > MeasuredClosedMs) MeasuredOpeningsNow(m);
+        // (one opened by us: with its bones put back as they'd be closed - so its place keeps up with the legs under a plug that's
+        // worn on and on)
+        if(Environment.TickCount64 - m.OpenedAt > MeasuredClosedMs) MeasuredOpeningsNow(m, m.Seen);
+        else if(MeasuredClosed(actor, m)) MeasuredOpeningsNow(m, measuredClosed);
         MeasuredMouthNow(m);
         // (as UpdateDelta: what's drawn against what we left, eased a little - in the bone's own space, so it's the same however
         // the body has moved by the next frame)
@@ -346,6 +352,8 @@ public sealed partial class Plugin {
         // (what Customize+ does: only as measured on the last frame's bones - left from longer ago, it has the change of
         // pose since then in it too)
         var customized = body != null && (m.Recorded == renderFrame ? m.RecordedBefore : m.Recorded) == renderFrame - 1;
+        // (the breasts bounced already: Delta has last frame's bounce in it - what MeasuredRecord took at the end hasn't)
+        var jiggled = jiggledFrame == renderFrame;
         foreach(var k in only) {
             ref var one = ref m.Now[k];
             var b = m.Outfit!.Needs[k];
@@ -359,7 +367,7 @@ public sealed partial class Plugin {
                 bone = *there;
             }
             var now = ToMatrix(ToVector(bone.Translation), new Quaternion(bone.Rotation.X, bone.Rotation.Y, bone.Rotation.Z, bone.Rotation.W), ToVector(bone.Scale));
-            m.Bones[b] = asDrawn ? now : renderFrame - one.Changed <= MeasuredWait ? one.Change * now : customized ? now * DeltaOf(body!, one.At) : now;
+            m.Bones[b] = asDrawn ? now : renderFrame - one.Changed <= MeasuredWait && (jiggled || !customized) ? one.Change * now : customized ? now * DeltaOf(body!, one.At) : now;
         }
         return m.Bones;
     }
@@ -395,6 +403,23 @@ public sealed partial class Plugin {
         point = rootAt + Vector3.Transform((at + facing * outBy) * rootScale, rootTurn);
         outWay = SafeNormal(Vector3.Transform(facing, rootTurn), Vector3.UnitZ);
         return float.IsFinite(point.X + point.Y + point.Z + outWay.X + outWay.Y + outWay.Z);
+    }
+
+    // (the bone update: whose spots MeasuredBones was asked for this frame by something that comes and goes - milk, a wand, a
+    // plug: what Customize+ does to them is taken down at its end, FluidRecordPre)
+    private readonly HashSet<nint> measuredUsed = new();
+    private int jiggledFrame = -10;   // (the last frame ApplyJiggle has been through)
+
+    /// <summary>(The bone update) how far a point (world) is off a breast's skin (0 the left), by the ball it was measured as.
+    /// False: not measured.</summary>
+    private bool MeasuredBreastGap(nint actor, int side, Vector3 point, out float gap) {
+        gap = float.MaxValue;
+        if(MeasuredFor(actor) is not { } m || m.Shape!.Breast(side == 0) is not { } breast || MeasuredBones(actor, m, m.Outfit!.Balls[side]) is not { } bones ||
+           !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        measuredUsed.Add(actor);
+        var (middle, radius) = breast.At(bones);
+        gap = (Vector3.Distance(Vector3.Transform(point - rootAt, Quaternion.Inverse(rootTurn)) / rootScale, middle) - radius) * MathF.Max(rootScale.Y, 0.3f);
+        return float.IsFinite(gap);
     }
 
     /// <summary>The skin point nearest the measured front of a breast (0 the left). Both are in the rest pose - but Slappy's
@@ -477,20 +502,47 @@ public sealed partial class Plugin {
     private static OpeningPlace?[] MeasuredOpenings(MeasuredOutfit outfit, OpeningPlace?[] before) {
         var found = new OpeningPlace?[2];
         for(var which = 0; which < 2; which++)
-            if(outfit.Rest[which] is { } at) found[which] = new(at.Rest, before[which] is { } was ? at.Rest + was.Now - was.Rest : at.Rest, at.Start, at.Canal);
+            if(outfit.Rest[which] is { } at) found[which] = new(at.Rest, before[which] is { } was ? at.Rest + was.Now - was.Rest : at.Rest, at.Start, at.Canal, at.Into);
         return found;
     }
 
+    private Matrix4x4[] measuredClosed = Array.Empty<Matrix4x4>();   // (UI: MeasuredClosed's)
+
+    /// <summary>(UI) its bones as drawn now, but the openings' as they'd be if we hadn't opened them (HolePose) - into
+    /// measuredClosed. False: none of them's as we left it.</summary>
+    private unsafe bool MeasuredClosed(nint actor, Measured m) {
+        var pose = Pose(actor, out _);
+        if(pose == null || pose->ModelInSync == 0) return false;
+        if(measuredClosed.Length < m.Seen.Length) measuredClosed = new Matrix4x4[m.Seen.Length];
+        m.Seen.CopyTo(measuredClosed, 0);
+        var body = HandBody(actor);
+        var any = false;
+        foreach(var holes in m.Outfit!.Holes)
+            foreach(var k in holes) {
+                var b = m.Outfit.Needs[k];
+                var i = BoneIndex(body, pose, m.Body!.Bones[b].Name);
+                if(i < 0 || i >= pose->ModelPose.Length || !mouthDrawn.TryGetValue(((nint)pose, i), out var drawn) || !SameBone(pose->ModelPose[i], drawn) ||
+                   !mouthWritten.TryGetValue(((nint)pose, i), out var ours) || !Matrix4x4.Invert(BoneMatrix(ours.Result), out var undo)) continue;
+                // (what Customize+ did to it since: kept)
+                measuredClosed[b] = m.Seen[b] * undo * BoneMatrix(ours.Base);
+                any = true;
+            }
+        return any;
+        static Matrix4x4 BoneMatrix(in FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf t) =>
+            ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));
+    }
+
     /// <summary>The openings' places as drawn now, closed: Customize+ and the legs move their skin against the hip bone too.</summary>
-    private static void MeasuredOpeningsNow(Measured m) {
+    private static void MeasuredOpeningsNow(Measured m, Matrix4x4[] bones) {
         for(var which = 0; which < 2; which++) {
             if(m.Openings[which] is not { } place || (which == 0 ? m.Parts!.Front : m.Parts!.Rear) is not { } opening ||
-               !Matrix4x4.Decompose(m.Seen[m.Outfit!.Hip[which]], out _, out var turn, out var bone)) continue;
+               !Matrix4x4.Decompose(bones[m.Outfit!.Hip[which]], out _, out var turn, out var bone)) continue;
             var undo = Quaternion.Inverse(turn);
-            var at = Vector3.Transform(opening.Spot.At(m.Seen).At - bone, undo);
+            var at = Vector3.Transform(opening.Spot.At(bones).At - bone, undo);
             if(!float.IsFinite(at.X + at.Y + at.Z)) continue;
             if(Vector3.DistanceSquared(at, place.Now) > 1e-8f) place.Now = at;
-            if(opening.Inner is { } inner) place.Canal = SafeNormal(Vector3.Transform(inner.At(m.Seen).At - bone, undo) - at, place.Canal);
+            if(opening.Inner is { } inner) place.Canal = SafeNormal(Vector3.Transform(inner.At(bones).At - bone, undo) - at, place.Canal);
+            place.Into = SafeNormal(Vector3.Transform(opening.Into(bones), undo), place.Into);
         }
     }
 
@@ -604,6 +656,41 @@ public sealed partial class Plugin {
         if(!config.MeasuredSpots || which is not (0 or 1) || MeasuredAsk(actor)?.Openings[which] is not { } place) return false;
         at = place.Now - place.Start;
         return float.IsFinite(at.X + at.Y + at.Z);
+    }
+
+    /// <summary>How far a measured pussy is from where the fingers' shapes were made for (m, in the hip bone's space). None: not
+    /// measured.</summary>
+    private Vector3 MeasuredOpeningShift(nint actor, float raceScale) =>
+        MeasuredOpeningAt(actor, 0, out var at) ? at - dpsDefaults[0].At * raceScale : Vector3.Zero;
+
+    /// <summary>Where a plug sits on a measured body (world): in its butthole - where its owner put that spot, or as measured -
+    /// and the way in there: along its canal, or where it has none that tells, straight in through the skin about it (none: a
+    /// spot put by hand). False: not measured.</summary>
+    private unsafe bool MeasuredPlug(nint actor, out Vector3 point, out Vector3 into) {
+        point = into = default;
+        if(!MeasuredOpeningAt(actor, 1, out _)) return false;
+        var hole = DpsHoleFor(actor, 1) is { Set: true } set ? set : DpsDefault(1);
+        var deep = MeasuredCanal(actor, 1, hole, out var way);
+        var canal = deep;
+        if(!deep && HoleLeftAlone(hole, 1) && MeasuredAsk(actor)?.Openings[1] is { } shallow && shallow.Into != default) (canal, way) = (true, shallow.Into);
+        // (in the bone update: on the hip bone as it'll be drawn - Customize+ can have it moved by a cm, and the plug's not on it)
+        if(OnBoneThread && HoleLeftAlone(hole, 1) && MeasuredFor(actor) is { } m && m.Openings[1] is { } place && m.Outfit!.HipOnly is { Length: 1 } hip &&
+           MeasuredBones(actor, m, hip) is { } bones && Matrix4x4.Decompose(bones[m.Outfit.Hip[1]], out _, out var hipTurn, out var hipAt) &&
+           Root(actor, out var rootAt, out var rootTurn, out var rootScale)) {
+            measuredUsed.Add(actor);
+            point = rootAt + Vector3.Transform((hipAt + Vector3.Transform(place.Now, hipTurn)) * rootScale, rootTurn);
+            if(canal) into = SafeNormal(Vector3.Transform(Vector3.Transform(way, hipTurn), rootTurn), default);
+            return float.IsFinite(point.X + point.Y + point.Z + into.X + into.Y + into.Z);
+        }
+        if(!DpsHoleWorld(actor, 1, hole, out point, out _, out var mid, out _)) return false;
+        if(deep) into = SafeNormal(mid - point, default);
+        else if(canal) {
+            // (no canal of its own: DPS's middle point isn't on this way, so from the hip bone as it's drawn)
+            var pose = Pose(actor, out _);
+            if(pose != null && Read(pose, BoneIndex(HandBody(actor), pose, DpsBone(1)), out _, out var hipNow) && Root(actor, out _, out var turn, out _))
+                into = SafeNormal(Vector3.Transform(Vector3.Transform(way, hipNow), turn), default);
+        }
+        return true;
     }
 
     /// <summary>How far an opening's sides stand off its way in now (m, half across, its body's size): NaN when not measured.</summary>
