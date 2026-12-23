@@ -1771,7 +1771,6 @@ public sealed partial class Plugin : IDalamudPlugin {
             WatchFingers();
             ArmJitterSay();
             ApplyPovHead();   // (a test: your head shrunk in first person - last, after everything that poses it)
-            RpHeadsPosed();
             FluidRecordPre();   // (the liquids' spots: Customize+ measured against the body as we leave it)
             }
         } catch(Exception ex) {

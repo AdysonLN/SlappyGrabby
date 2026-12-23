@@ -820,37 +820,116 @@ public sealed partial class Plugin {
         } else {
             // (a click on the tail you drag them by, with that hand's button: it lets go - TailDrag.cs)
             if(TailDragClicked(t, press.Button)) { press = null; return; }
+            // (your last one hasn't landed yet: not another on top of it - as soon as it touches)
+            if(SlapUnderWay(now)) { press = null; return; }
             // a click: a slap - with your hand, if it reaches (the part jolts when the hand gets there), else at once
             var pair = press.Pair;
+            var vertex = press.Vertex;
             // (by hand: harder - a real swing behind it)
-            Action hit = pair is { } both ? () => SlapBoth(t, both, now) : () => SlapOne(t, now);
-            Action handHit = pair is { } both2 ? () => SlapBoth(t, both2, now, HandSlapBoost) : () => SlapOne(t, now, HandSlapBoost);
-            if(!(config.UseHands && config.HandSlaps && HandSlap(t, pair, press.Button, press.Vertex, handHit))) hit();
+            Action hit = pair is { } both ? () => SlapBoth(t, both, now) : () => SlapOne(t, now, vertex: vertex);
+            Action handHit = pair is { } both2 ? () => SlapBoth(t, both2, now, HandSlapBoost) : () => SlapOne(t, now, HandSlapBoost, vertex);
+            if(!(config.UseHands && config.HandSlaps && HandSlap(t, pair, press.Button, press.Vertex, handHit))) { slapNextAt = now + SlapGap; hit(); }
         }
         press = null;
     }
 
     private int slapCounter;
+    private double slapNextAt;
+    private const double SlapGap = .28;                    // (without a hand to swing: no quicker than one would)
+
+    /// <summary>A slap of yours that hasn't touched yet.</summary>
+    private bool SlapUnderWay(double now) => now < slapNextAt || hands[0] is { Slap: true, SlapHit: false } || hands[1] is { Slap: true, SlapHit: false };
+
+    /// <summary>A slap cut short - that hand's wanted for something else: it lands now, never silently gone.</summary>
+    private static void SlapLandsNow(HandHold? hold) {
+        if(hold is not { Slap: true, SlapHit: false }) return;
+        hold.SlapHit = hold.Releasing = true;
+        try { hold.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex.Message})"); }
+        hold.SlapImpact = null;
+    }
+
+    /// <summary>What's been slapped takes it, where a plain hand on the skin pulls nothing: a thigh twists round itself, the way the
+    /// hand pushed it; a head's knocked. <paramref name="outward"/>: the skin's facing there (world).</summary>
+    private void SlapFlesh(nint actor, ZoneKind kind, SkinCloud? cloud, int vertex, Vector3 spot, Vector3 from, Vector3 outward) {
+        if(!config.Enabled) return;
+        var v = cloud != null && vertex >= 0 && vertex < cloud.Vertices.Count ? cloud.Vertices[vertex] : null;
+        if(kind is ZoneKind.Hair or ZoneKind.Ears || kind == ZoneKind.Skin && v != null && SlapOnHead(cloud!, v)) {
+            if(!Root(actor, out var stands, out var facing, out var size) || !ModelPoint(actor, HandBody(actor), "j_kubi", out var neck)) return;
+            var undo = Quaternion.Inverse(facing);
+            // (the way the skin's pushed in, and a little the way the hand came)
+            var push = SafeNormal(-SafeNormal(outward, Vector3.UnitZ) * .7f + SafeNormal(spot - from, -outward) * .3f, -outward);
+            Vector3 arm = Vector3.Transform(spot - stands, undo) / size - neck, into = Vector3.Transform(push, undo);
+            slapsFelt.Enqueue(() => HeadSlap(actor, arm, into));
+            return;
+        }
+        if(kind != ZoneKind.Skin || v == null || DrawnLalafell(actor)) return;
+        var side = v.Kind != ZoneKind.Thighs ? -1 : v.PartBone.EndsWith("_l", StringComparison.Ordinal) ? 0 : v.PartBone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
+        if(side < 0) return;
+        var way = side == 0 ? -1f : 1f;                    // (hit square on: outward, as a thrust has it)
+        var body = HandBody(actor);
+        var s = SideName[side];
+        if(ModelPoint(actor, body, $"j_asi_a_{s}", out var hip) && ModelPoint(actor, body, $"j_asi_b_{s}", out var knee) && Root(actor, out var at, out var turn, out var scale))
+            way = SlapTwist(at + Vector3.Transform(hip * scale, turn), at + Vector3.Transform(knee * scale, turn), spot, from, way);
+        var round = way;
+        slapsFelt.Enqueue(() => JiggleSlap(actor, side, round));
+    }
+    private readonly System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt = new();   // (felt in the bone update, with the rest that jiggles)
+
+    /// <summary>Skin (or hair) that goes with the head.</summary>
+    private static bool SlapOnHead(SkinCloud cloud, SkinVertex v) {
+        if(v.Area == TouchArea.Hair) return true;
+        var main = 0;
+        for(var k = 1; k < v.Weights.Length && k < v.Bones.Length; k++) if(v.Weights[k] > v.Weights[main]) main = k;
+        if(v.Bones.Length == 0 || v.Bones[main] < 0 || v.Bones[main] >= cloud.BoneNames.Count) return false;
+        var name = cloud.BoneNames[v.Bones[main]];
+        foreach(var start in new[] { "j_kao", "j_f_", "j_kami", "j_ex_h", "j_mimi", "j_zer" }) if(name.StartsWith(start, StringComparison.Ordinal)) return true;
+        return false;
+    }
+
+    /// <summary>Which way round a thigh goes, slapped there from there.</summary>
+    private static float SlapTwist(Vector3 hip, Vector3 knee, Vector3 spot, Vector3 from, float square) {
+        var axis = SafeNormal(knee - hip, -Vector3.UnitY);
+        var off = spot - hip;
+        off = SafeNormal(off - axis * Vector3.Dot(off, axis), Vector3.UnitZ);
+        var push = Vector3.Dot(Vector3.Cross(off, SafeNormal(spot - from, -off)), axis);
+        return MathF.Abs(push) < .12f ? square : MathF.Sign(push);
+    }
 
     /// <summary>A pair's hand slap landing here: the part jolts (from their side), its sound - a group slap's two hands:
     /// each its own part, one sound. Their slap sounds: a few a second at most, however many come.</summary>
     private void RemoteSlapHit(RemotePlayer remote, HandHold hold) {
-        if(!ObjectAlive(hold.Actor) || !TargetFor(hold.Actor, hold.Zone, out var t)) return;
+        if(!ObjectAlive(hold.Actor)) return;
         if(Objects.LocalPlayer is { } slapped && slapped.Address == hold.Actor) Count(ref config.StatSlapsTaken);
         ToyHitNote(ToyHit.Slap, hold.Slapper, hold.Actor, config.Strength * HandSlapBoost);   // (your toy: if it's you slapped)
+        // (anywhere on the skin, or a part that isn't to be found just now: no part to jolt - but it's heard, where the hand is)
+        if(!TargetFor(hold.Actor, hold.Zone, out var t)) {
+            var there = hold.IntendedPalm != Vector3.Zero ? hold.IntendedPalm : hold.SurfaceWorld;
+            SlapFlesh(hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.ClickedCloud, hold.ClickedVertex, there, SlapCameFrom(hold, there), hold.OutwardWorld);
+            RemoteSlapHeard(remote, hold, there);
+            return;
+        }
         var spring = SpringFor(BodyFor(hold.Actor), hold.Zone);
         var into = t.SlapWay != Vector3.Zero ? t.SlapWay
-            : ToModel(SafeNormal(t.Centre - (ActorAt(hold.Slapper) + Vector3.UnitY * 1.2f), -Vector3.Transform(t.Outward, t.RootRotation)), t);
+            : ToModel(SafeNormal(t.Centre - SlapCameFrom(hold, t.Centre), -Vector3.Transform(t.Outward, t.RootRotation)), t);
         if(spring.Zone.Chains != null) { spring.BendDir = t.Outward; spring.BendUp = t.BodyUp; }
         GrabRules.Slap(spring, into, t.Outward, t.SpinAxis, t.Size, Strength * HandSlapBoost, random);
         var partner = PartnerZone(t.Zone);
         if(!hold.SlapGroup && partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
             GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength * 0.35f * HandSlapBoost, random);
+        SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, null, -1, t.Centre, SlapCameFrom(hold, t.Centre), hold.OutwardWorld);
+        RemoteSlapHeard(remote, hold, t.Centre);
+    }
+
+    /// <summary>The slapper's shoulders, about - gone meanwhile: from right in front of it.</summary>
+    private Vector3 SlapCameFrom(HandHold hold, Vector3 spot) =>
+        hold.Slapper != 0 && ObjectAlive(hold.Slapper) ? ActorAt(hold.Slapper) + Vector3.UnitY * 1.2f : spot + SafeNormal(hold.OutwardWorld, Vector3.UnitZ);
+
+    private void RemoteSlapHeard(RemotePlayer remote, HandHold hold, Vector3 at) {
         if(hold.SlapGroup && hold.Side == 1) return;   // (a group slap: the left hand's sound is the one)
         var now = DateTime.UtcNow;
         if((now - remote.SlapSoundsFrom).TotalSeconds > 1) { remote.SlapSoundsFrom = now; remote.SlapSounds = 0; }
         if(++remote.SlapSounds > 5) return;
-        SlapSound(t, remote.Owner);
+        SlapSound(at, remote.Owner);
     }
 
     /// <summary>A group slap: both, full strength.</summary>
@@ -889,11 +968,11 @@ public sealed partial class Plugin {
             GrabRules.Slap(SpringFor(BodyFor(one.Actor), one.Zone), SlapInto(one), one.Outward, one.SpinAxis, one.Size, Strength * boost, random);
             if(config.ShowCircles && one.Pixels > 0f) slapRings.Add((one.Screen, one.Pixels, now));
         }
-        SlapSound(t);
+        SlapSound(t.Centre);
     }
 
     /// <summary>A slap: into the body from the camera's side (the cheek next to it feels it too, a bit).</summary>
-    private void SlapOne(Target t, double now, float boost = 1f) {
+    private void SlapOne(Target t, double now, float boost = 1f, int vertex = -1) {
         Count(ref config.StatSlapsGiven);
         ToyHitNote(ToyHit.Slap, SelfActor()?.Address ?? 0, t.Actor, config.Strength * boost);
         var spring = SpringFor(BodyFor(t.Actor), t.Zone);
@@ -904,12 +983,13 @@ public sealed partial class Plugin {
         if(partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
             GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength * 0.35f * boost, random);
         if(config.ShowCircles && t.Pixels > 0f) slapRings.Add((t.Screen, t.Pixels, now));
-        SlapSound(t);
+        SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, skins.TryGetValue(t.Actor, out var skin) && skin.Done ? skin : null, vertex, t.Centre, SelfActor() is { } slapper ? slapper.Position + Vector3.UnitY * 1.2f : t.Centre + Vector3.Transform(t.Outward, t.RootRotation), Vector3.Transform(t.Outward, t.RootRotation));
+        SlapSound(t.Centre);
     }
 
     /// <summary>A slap's sound, there: one of the takes at random (none there yet: nothing).</summary>
-    private void SlapSound(Target t, nint source = 0) {
-        if(SlapTakes() is var takes and > 0) PlaySound($"slap_{random.Next(1, takes + 1)}", t.Centre, 0.9f, source: source);
+    private void SlapSound(Vector3 at, nint source = 0) {
+        if(SlapTakes() is var takes and > 0) PlaySound($"slap_{random.Next(1, takes + 1)}", at, 0.9f, source: source);
     }
 
     /// <summary>A slap with your hand (the button's - both for a group slap): it swings in, the hit when it lands, and

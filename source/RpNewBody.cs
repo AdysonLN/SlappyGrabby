@@ -43,6 +43,8 @@ public sealed partial class Plugin {
         rpLipsOff.Remove(who);
         rpMouths.Remove(who);
         rpHeadDrawn.Remove(who);
+        rpHeadPosed.Remove(who);
+        rpHeadKnown.Remove(who);
         kissLipsSteady.Remove(who);
         foreach(var name in KissLipJoints) anyBoneMissing.TryRemove((who, name), out _);
         // (what Customize+ did to the last one)
@@ -65,16 +67,10 @@ public sealed partial class Plugin {
         return bone == null ? null : ToMatrix(V(bone->Translation), Q(bone->Rotation), V(bone->Scale));
     }
 
-    /// <summary>(The bone update's end) the heads of those with a prop, as we leave them.</summary>
-    private unsafe void RpHeadsPosed() {
-        rpHeadPosed.Clear();
-        foreach(var who in rpLips.Keys) {
-            if(!ObjectAlive(who) || RpUnseen(who)) continue;
-            var pose = Pose(who, out _);
-            if(pose == null || pose->ModelInSync == 0) continue;
-            var head = BoneIndex(HandBody(who), pose, "j_kao");
-            if(head >= 0 && BoneMatrix(pose, head) is { } posed) rpHeadPosed[who] = (renderFrame, head, (nint)pose->Skeleton, posed);
-        }
+    /// <summary>(As the props go by it) a head as it is then: whatever moves it after - a knock on it, Customize+ - is measured from here.</summary>
+    private unsafe void RpHeadIs(nint who, hkaPose* pose, int head) {
+        if(rpHeadPosed.Count > 128) rpHeadPosed.Clear();
+        if(BoneMatrix(pose, head) is { } posed) rpHeadPosed[who] = (renderFrame, head, (nint)pose->Skeleton, posed);
     }
 
     /// <summary>(After everyone else, Customize+ and all) ...and as they're drawn.</summary>

@@ -339,6 +339,7 @@ public sealed partial class Plugin {
         if(self == null || !TryPlanHands(self, first, second, onlySide, clicked, reachFactor, preview: false, out var plan)) return false;
         var (pick, sides, looseAt) = plan;
         for(var i = 0; i < pick.Count; i++) {
+            SlapLandsNow(hands[sides[i]]);
             // hand lock: the hand moves on - the part it held (if another) springs back
             // (holding someone's hand: not let go - put aside while this hand's busy, and taken again after: ParkedHandsTick)
             if(hands[sides[i]] is { Releasing: false, Leash: false } holdingHand && ZoneDef.All[holdingHand.Zone].Kind == ZoneKind.Hand &&

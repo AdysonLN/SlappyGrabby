@@ -527,6 +527,9 @@ public sealed partial class Plugin {
         // (measured on the head itself, the frame before: what was measured for the arms isn't gone on with while they're down -
         // one between the lips then stayed where the head had been)
         var measured = RpHeadShiftNow(who, pose, head);
+        if(posing) RpHeadIs(who, pose, head);
+        // (known for a while: right with it, a knock too - only what's just been found out is gone over to)
+        var knownFor = rpHeadKnown[who] = measured == null ? 0 : Math.Min(rpHeadKnown.GetValueOrDefault(who) + 1, 1000);
         var shift = measured ?? DeltaOf(BodyFor(who), head);
         if(measured == null && shift.IsIdentity && faceWrites.TryGetValue(who, out var worn)) shift = worn.DrawnShift;
         if(!float.IsFinite(shift.M11) || !float.IsFinite(shift.M41) || shift.Translation.Length() > .3f || Vector3.Distance(Vector3.Transform(lips, shift), lips) > .15f) shift = Matrix4x4.Identity;
@@ -540,7 +543,7 @@ public sealed partial class Plugin {
             if(!known) { (at, by) = (to, Vector3.Zero); return; }
             var gap = at - to;
             // (there: with it from then on, not after it)
-            if(measured != null && gap.Length() < .004f) { (at, by) = (to + gap * MathF.Exp(-dt * 20), Vector3.Zero); return; }
+            if(measured != null && gap.Length() < (knownFor > 40 ? .04f : .004f)) { (at, by) = (to + gap * MathF.Exp(-dt * (knownFor > 40 ? 60 : 20)), Vector3.Zero); return; }
             var push = (by + gap * stiff) * dt;
             var left = MathF.Exp(-stiff * dt);
             (at, by) = (to + (gap + push) * left, (by - push * stiff) * left);
@@ -570,6 +573,7 @@ public sealed partial class Plugin {
     }
 
     private readonly Dictionary<nint, (Vector3 Lips, Vector3 Seam, float Hang, int Frame, Vector3 LipsBy, Vector3 SeamBy)> rpLipsOff = new();   // (the drawn mouth, off the bones' - the face's frame)
+    private readonly Dictionary<nint, int> rpHeadKnown = new();   // (frames in a row the drawn head's been measured)
     private readonly Dictionary<long, RpEditSeen> rpEditsTheirs = new();
 
     private const float RpRollStep = 10 * MathF.PI / 180;

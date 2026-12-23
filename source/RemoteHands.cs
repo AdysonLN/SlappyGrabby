@@ -735,6 +735,11 @@ public sealed partial class Plugin {
                 var w = remote.Owner != 0 && config.Enabled ? remote.Wanted[side] : null;
                 // (a new slap by hand: it goes, even with the last one's hand still on its way back)
                 var newSlap = w is { SlapId: not 0 } && hold?.SlapId != w.SlapId;
+                // (the one before is just about to land here - theirs has: that first. Far from it yet: it lands now)
+                if(newSlap && hold is { Slap: true, SlapHit: false } landing) {
+                    if((landing.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.SlapT < .16f) continue;
+                    SlapLandsNow(landing);
+                }
                 if(hold is { Releasing: true } && !newSlap) {
                     if(remote.Owner == 0) remote.Hands[side] = null;   // (their arm isn't here to blend back)
                     continue;
