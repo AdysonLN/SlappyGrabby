@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- Offline checks that a remembered bone is still that bone on another race's face (source/BoneName.cs): dotnet run. No game. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
+		<AssemblyName>FaceBones.Tests</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\..\source\BoneName.cs" Link="BoneName.cs"/>
+		<Compile Include="..\..\source\LipRest.cs" Link="LipRest.cs"/>
+		<AssemblyMetadata Include="Source" Value="$(MSBuildProjectDirectory)/../../source"/>
+	</ItemGroup>
+</Project>

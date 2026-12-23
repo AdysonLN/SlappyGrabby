@@ -20,7 +20,7 @@ public sealed partial class Plugin {
         public float FarMix;       // (0 to 1 toward that, eased)
     }
     private readonly Dictionary<(nint Actor, int Side), GripState> gripStates = new();
-    private readonly Dictionary<(nint Skeleton, int Bone), (Vector3 Dir, Vector3 Pad)> gripBoneLocal = new();
+    private Dictionary<(nint Skeleton, int Bone), (Vector3 Dir, Vector3 Pad)> gripBoneLocal = new();
 
     private static readonly string[] GripBones3 = { "j_hito_a", "j_hito_b", "iv_hito_c", "j_naka_a", "j_naka_b", "iv_naka_c", "j_kusu_a", "j_kusu_b", "iv_kusu_c",
                                                     "j_ko_a", "j_ko_b", "iv_ko_c", "j_oya_a", "j_oya_b" };

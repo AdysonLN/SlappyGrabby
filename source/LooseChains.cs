@@ -43,7 +43,7 @@ public sealed partial class Plugin {
     /// <summary>Like <see cref="FindAnyBone"/>, remembered (it's asked every frame by the skin points).</summary>
     private unsafe bool CachedAnyBone(nint actor, string name, out hkaPose* pose, out int index) {
         pose = null; index = -1;
-        if(anyBoneCache.TryGetValue((actor, name), out var known) && known.Pose != 0 && StillPartial(actor, known.Pose)) {
+        if(anyBoneCache.TryGetValue((actor, name), out var known) && known.Pose != 0 && StillPartial(actor, known.Pose) && StillBone((hkaPose*)known.Pose, known.Index, name)) {
             pose = (hkaPose*)known.Pose;
             index = known.Index;
             return index >= 0;
@@ -55,6 +55,12 @@ public sealed partial class Plugin {
         else { anyBoneCache.TryRemove((actor, name), out _); anyBoneMissing[(actor, name)] = Environment.TickCount64; }
         return found;
     }
+
+    /// <summary>Whether that bone's still the one of that name. (Someone turned into another race can have their new face's pose
+    /// right where the old one was, its bones in another order: the lips were then found up by the nose, a cigarette with them.)</summary>
+    private static unsafe bool StillBone(hkaPose* pose, int index, string name) =>
+        pose->Skeleton != null && index >= 0 && index < pose->Skeleton->Bones.Length &&
+        BoneName.Is((byte*)((nint)pose->Skeleton->Bones[index].Name.StringAndFlag & ~1), name);
 
     /// <summary>Whether that's still one of the character's skeletons' poses.</summary>
     private static unsafe bool StillPartial(nint actor, nint pose) {

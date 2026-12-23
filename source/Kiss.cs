@@ -25,8 +25,6 @@ public sealed partial class Plugin {
     private DateTime kissPickAt;
 
     private const float KissWithin = 2.2f;      // (metres between the two of you)
-    private const float KissMouthUp = 0.022f;   // (the lips from the head's joint: up and forward - metres at size 1)
-    private const float KissMouthOut = 0.098f;
 
     // (the kisses' sounds: which lot - picked in the little window that's up while kissing's on; 0: none)
     private static readonly (string Name, string Family, int Takes)[] KissPacks = { ("Regular", "kiss_regular", 7), ("Wet", "kiss_wet", 14), ("Suckles", "kiss_suckle", 22) };
@@ -931,21 +929,43 @@ public sealed partial class Plugin {
         return off == Vector3.Zero ? lips : lips + off * unit;
     }
 
+    private static long lipsUnreadSaid;
+
     private unsafe Vector3 KissLipsBase(nint actor, hkaPose* pose, int head, Quaternion restHead, float unit) {
-        var lips = new Vector3(0f, KissMouthUp, KissMouthOut) * unit;
+        var lips = new Vector3(0f, LipRest.Up, LipRest.Out + 0.004f) * unit;
         if(!Read(pose, head, out var headNow, out var headTurnNow)) return lips;
-        var sum = Vector3.Zero;
-        var found = 0;
+        Vector3 sum = Vector3.Zero, rest = Vector3.Zero;
+        int found = 0, resting = 0;
         foreach(var name in KissLipJoints) {
-            if(!CachedAnyBone(actor, name, out var lipPose, out var lipIndex) || lipPose == null || lipIndex < 0 || lipPose->ModelInSync == 0) continue;
-            if(!Read(lipPose, lipIndex, out var lipAt, out _)) continue;
+            if(!CachedAnyBone(actor, name, out var lipPose, out var lipIndex) || lipPose == null || lipIndex < 0) continue;
+            if(LipAtRest(lipPose, lipIndex, restHead) is { } still) { rest += still; resting++; }
+            if(lipPose->ModelInSync == 0 || !Read(lipPose, lipIndex, out var lipAt, out _)) continue;
             sum += lipAt;
             found++;
         }
-        if(found == 0) return KissLipsSteady(actor, null, lips, unit);
+        // (not to be read just now: where this face has them at rest - not where faces have them, more or less)
+        if(resting > 0 && rest / resting is var own && own.Z > 0.03f * unit && own.Length() < 0.25f * unit) lips = own + new Vector3(0f, 0f, 0.004f * unit);
+        if(found == 0) {
+            if(LoggingOn && Environment.TickCount64 - lipsUnreadSaid > 5000) { lipsUnreadSaid = Environment.TickCount64; Log.Warning($"[props] {actor:X}: the lips aren't to be read, {(resting > 0 ? "taken as the face rests" : "no lip bones found")}"); }
+            return KissLipsSteady(actor, null, lips, unit);
+        }
         var local = Vector3.Transform(sum / found - headNow, Quaternion.Inverse(Quaternion.Normalize(headTurnNow * Quaternion.Inverse(restHead))));
         // (only if it's where a mouth could be: in front of the head's joint, not far off it)
         return float.IsFinite(local.X) && local.Z > 0.03f * unit && local.Length() < 0.25f * unit ? KissLipsSteady(actor, local + new Vector3(0f, 0f, 0.004f * unit), lips, unit) : KissLipsSteady(actor, null, lips, unit);
+    }
+
+    /// <summary>A lip bone off the head's joint as the face's own skeleton rests. Null: it doesn't hang from a head.</summary>
+    private static unsafe Vector3? LipAtRest(hkaPose* face, int lip, Quaternion restHead) {
+        if(face->Skeleton == null) return null;
+        var parents = face->Skeleton->ParentIndices;
+        if(lip >= parents.Length || parents.Length > face->Skeleton->ReferencePose.Length) return null;
+        var deep = 0;
+        for(int up = parents[lip]; up >= 0 && up < parents.Length && deep++ < 32; up = parents[up]) {
+            if(!StillBone(face, up, "j_kao")) continue;
+            var skull = RestTransform(face, up);
+            return LipRest.Off(skull.At, skull.Turn, RestTransform(face, lip).At, restHead);
+        }
+        return null;
     }
 
     // (the lips against the head, in the bone update: read once a frame - the first time, before anything's leant the head

@@ -39,9 +39,10 @@ public sealed partial class Plugin {
         internal static readonly Vector4 Soft = new(0.93f, 0.9f, 0.87f, 1f);
         internal static readonly Vector4 Good = new(0.5f, 0.92f, 0.55f, 1f);
         internal static readonly Vector4 Wait = new(1f, 0.8f, 0.4f, 1f);
-        // (the panels' and tiles' grounds: the Dalamud theme's own - its frames, its buttons)
+        // (the cards', panels' and tiles' grounds: the Dalamud theme's own - its frames, its menu bar, its buttons. The panels
+        // not in its frames' colour: some themes have it white and barely there - a light grey at the panels' opacity)
         internal static Vector4 CardBg => Theme(ImGuiCol.FrameBg);
-        private static Vector4 PanelBackground => CardBg with { W = 0.62f };
+        private static Vector4 PanelBackground => Theme(ImGuiCol.MenuBarBg) with { W = 0.62f };
         internal static Vector4 TileBg => Theme(ImGuiCol.Button);
         internal static Vector4 TileHover => Theme(ImGuiCol.ButtonHovered);
         internal static Vector4 ChromeHover => ImGui.GetStyle().Colors[(int)ImGuiCol.TitleBgActive];
@@ -686,7 +687,9 @@ public sealed partial class Plugin {
 
         internal static bool ActionTile(string id, FontAwesomeIcon? icon, string? text, Vector2 size,
             bool lit, Vector4 accent, Vector4 fill, bool missing = false, bool coloured = false) {
-            return ActionButton("##action" + id,icon,text,size,lit,accent,fill,missing,coloured);
+            var pressed = ActionButton("##action" + id,icon,text,size,lit,accent,fill,missing,coloured);
+            PanelOutline(lit);   // (as the panels' - the ground under it can be as dark as the button)
+            return pressed;
         }
 
         internal static bool ActionButton(string id, FontAwesomeIcon? icon, string? text, Vector2 size,
