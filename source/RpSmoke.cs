@@ -266,7 +266,7 @@ public sealed partial class Plugin {
                 puffs[n++] = new SmokePuff { At = tip - anchor, Size = .0165f * p.Size * (.55f + .45f * p.Flame) * (1 + .04f * MathF.Sin(rpSmokeTime * 17)), Thick = p.Flame, Turn = Math.Clamp(-1.6f * Vector3.Dot(went, across), -.9f, .9f), Own = p.Id % 50, Stretch = 1, Light = 1, Hot = 1 };
                 puffs[n++] = new SmokePuff { At = tip + Vector3.UnitY * (.018f * p.Size) + view * .012f - anchor, Size = .135f * p.Size, Thick = .50f * p.Flame * flicker, Stretch = 1, Light = 1, Hot = 2 };
             }
-            if(p.Lit) puffs[n++] = new SmokePuff { At = tip + view * (.004f * p.Size) - anchor, Size = (.010f + .012f * p.Action) * p.Size, Thick = (.34f + .75f * p.Action) * (1 + .10f * MathF.Sin(rpSmokeTime * 5 + p.Id)), Stretch = 1, Light = 1, Hot = 2 };
+            if(p.Lit) puffs[n++] = new SmokePuff { At = tip + view * (.004f * p.Size) - anchor, Size = .010f * p.Size, Thick = (.34f + .32f * p.Action) * (1 + .10f * MathF.Sin(rpSmokeTime * 5 + p.Id)), Stretch = 1, Light = 1, Hot = 2 };
         }
         foreach(ref var s in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(rpSmoke)) {
             if(n >= SmokeMost) break;

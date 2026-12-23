@@ -153,7 +153,7 @@ public sealed class PropRig
                 if(a<.5f) p[2]=Part.Identity with { Scale=Tiny };
                 break;
             case "smoke":
-                p[2]=Part.Map(Z(.082f),Z(.082f),Quaternion.Identity,new(1+.12f*a,1+.12f*a,1));
+                // (its end stays as big as it is on a drag: only brighter - RpSmoke.cs)
                 break;
             case "vapor":
                 for(int i=0;i<12;i++)

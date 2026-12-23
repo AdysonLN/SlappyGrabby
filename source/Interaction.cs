@@ -927,6 +927,7 @@ public sealed partial class Plugin {
             swung.Slap = true;
             swung.SlapId = ++slapCounter;   // (pairs see it too: RemoteHands.cs)
             swung.SlapGroup = pair != null;
+            SlapAfter(swung, before[s]);
             if(first) { swung.SlapImpact = hit; first = false; }
             SlapShaftSide(swung);
         }

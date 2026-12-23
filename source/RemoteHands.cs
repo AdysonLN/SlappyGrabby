@@ -780,6 +780,7 @@ public sealed partial class Plugin {
                         hold.SlapGroup = w.SlapGroup;
                         hold.Slapper = remote.Owner;
                         hold.Weight = 0;
+                        SlapAfter(hold, remote.Hands[side]);
                         var slapping = hold;
                         var by = remote;
                         hold.SlapImpact = () => RemoteSlapHit(by, slapping);
