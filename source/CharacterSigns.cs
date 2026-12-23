@@ -489,6 +489,8 @@ public sealed partial class Plugin {
         public SignChoice Choice = choice;
         public readonly SignPlace Place = new();
         public float Pitch, Weight, Time, Travel;
+        public readonly ArmRise Rise = new();              // (on its own: how it goes up and down - ArmLife.cs)
+        public readonly HandLife Life = new();
         public float FaceWeight, TongueWeight;
         public bool Posed;
         // (a pair's edit as it's drawn: eased toward what they last sent - SignEdit.cs)
@@ -504,9 +506,15 @@ public sealed partial class Plugin {
         public float GizmoLength;
         public int GizmoFrame = -100;
 
-        public void Step(float dt, bool lowering) {
+        public void Step(float dt, bool lowering, bool other = false) {
             var first = Weight == 0;
-            Weight = Math.Clamp(Weight + dt * (lowering ? -3.4f : 2.35f), 0, 1);
+            // (one with a pair: both of them by the same clock)
+            if(Choice.Duo != null) { Weight = Math.Clamp(Weight + dt * (lowering ? -3.4f : 2.35f), 0, 1); Rise.At = Weight; }
+            else {
+                // (down for another sign: quicker)
+                Rise.Step(dt, !lowering, lowering ? other ? .30f : .50f : .54f);
+                Weight = Rise.At;
+            }
             Posed = false;
             var face = Choice.Face && !lowering;
             FaceWeight = Math.Min(Weight, Math.Clamp(FaceWeight + dt * (face ? 3f : -3.4f), 0, 1));
@@ -596,12 +604,12 @@ public sealed partial class Plugin {
             var lowering = !config.Enabled || request == null || request.Kind != arm.Choice.Kind || (request.ActiveSides & (1 << side)) == 0 ||
                 (PairedSign(arm.Choice.Kind) && (Busy(who, 1 - side, remote) || !signArms.ContainsKey((who, 1 - side))));
             if(!lowering) arm.Choice = request!;
-            arm.Step(dt, lowering);
+            arm.Step(dt, lowering, request != null);
             var done = lowering && arm.Weight <= 0;
             // (a pair's, further than the hands are posed at all or off the screen: its arm not posed - it goes on rising /
             // lowering unseen, and is where it should be when they're back in sight. Never yours, nor anyone right by you)
             if(!mine && !done && FarFromCamera(who, HandsOffBeyond)) continue;
-            PoseSign(who, 0, arm.Place, arm.Shape, SmoothStep(arm.Weight), done, arm);
+            PoseSign(who, 0, arm.Place, arm.Shape, arm.Choice.Duo != null ? SmoothStep(arm.Weight) : arm.Rise.Share, done, arm);
             if(mine && !lowering && arm.Posed && arm.Choice.Duo != null && local is { Stage: DuoStage.Joined, Posed: false })
                 local.Posed = true;
             if(done) signArms.Remove(key);

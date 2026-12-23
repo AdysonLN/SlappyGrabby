@@ -196,6 +196,7 @@ public sealed partial class Plugin {
             if(!onPhone) foreach(var index in starts.Keys) if(!HandsPosed(actor, index) && !Lowered(actor, index)) body.Last.Remove(index);
             return;
         }
+        var animated = Read(pose, upper, out var animUpper, out _) && Read(pose, hand, out var animHand, out _) ? animHand - animUpper : Vector3.Zero;
         // (the arm and hand from the skeleton's own rest, off the shoulder as animated - not the animation's twists)
         ResetToReference(body, pose, upper, touched);
         if(!Read(pose, headIndex, out var head, out _) || !Read(pose, upper, out var shoulder, out _)
@@ -384,6 +385,18 @@ public sealed partial class Plugin {
             if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
             if(arm is { } bends) pole = ElbowBetween(pole, bends.Elbow, spot - shoulder, share);
             if(edit is { Swing: var swung and not 0 }) pole = ElbowSwung(pole, spot - shoulder, swung, outward);
+            // (the little it moves by itself: on top of where it's been put - the handle stays there, and so does what's kept)
+            if(SignLoose(raised, onPhone, contact != null) is > 0 and var loose && length > .01f && Root(actor, out var standsAt, out var standsTurn, out var standsScale)) {
+                var toTable = HandPlace.Arm / (length * MathF.Max(standsScale.Y, .05f));
+                var middle = standsAt + Vector3.Transform((paired ? chest : shoulder) * standsScale, standsTurn);
+                var (move, turned) = raised.Life.Step(Math.Clamp(lastDt, 0, .1f), loose * weight, (uint)(paired ? 40 : 40 + side) + (uint)raised.Choice.Kind * 16, SignEditOf(actor, raised) ?? SignEditData.None,
+                    middle * toTable, Quaternion.Normalize(standsTurn * heading), Vector3.Transform(animated, bodyWay) * (HandPlace.Arm / length), outward, paired, RpClock);
+                spot += Body(move * length);
+                var out_ = spot - shoulder;
+                if(out_.Length() > .99f * length) spot = shoulder + Vector3.Normalize(out_) * (.99f * length);
+                var by = Quaternion.Normalize(heading * turned * Quaternion.Inverse(heading));
+                (fingersWay, palmWay) = (Vector3.Transform(fingersWay, by), Vector3.Transform(palmWay, by));
+            }
         } else if(sign == FlexSign) {
             // the flex: the upper arm out to the side, the forearm straight up, the fist by the head - the palm toward it
             spot = shoulder + Body(new Vector3(outward * place.Side * upperLength, place.Up * foreLength, place.Dist));
@@ -433,7 +446,8 @@ public sealed partial class Plugin {
         // the flex: the bicep bulging (the upper arm's own bone grown round, not along - the elbow stays)
         if(sign == FlexSign && place.Bulge > 0) BulgeBone(pose, upper, fore, Math.Clamp(place.Bulge, 0, 1), touched);
         if(raised != null) {
-            if(weight < .999f) BlendArm(pose, Subtree(body, pose, top), starts, touched, weight);
+            if(raised.Choice.Duo != null) { if(weight < .999f) BlendArm(pose, Subtree(body, pose, top), starts, touched, weight); }
+            else if(raised.Rise.At < 1) BlendArmRise(pose, Subtree(body, pose, top), fore, hand, starts, touched, raised.Rise.At);
         } else foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null || weight >= 0.999f || !touched.Contains(index)) continue;

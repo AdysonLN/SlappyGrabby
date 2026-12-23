@@ -3971,7 +3971,7 @@ public sealed partial class Plugin {
     /// and offset against its parent blended, then carried down the blended parent. Bone by bone in model space (as it
     /// was), every bone took its own straight line - the arm coming back from a reach fell out of joint on the way: bones
     /// pulled apart and squashed together, their turns not matching where they were, the skin warped.</summary>
-    private static unsafe void BlendArm(hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float w) {
+    private static unsafe void BlendArm(hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float all, Func<int, float>? each = null) {
         var parents = pose->Skeleton->ParentIndices;
         var ours = new Dictionary<int, hkQsTransformf>(tree.Length);
         foreach(var index in tree) {
@@ -3985,6 +3985,7 @@ public sealed partial class Plugin {
             if(bone == null) continue;
             var from = blendFrom.TryGetValue(index, out var f) ? f : to;
             var parent = index < parents.Length ? parents[index] : -1;
+            var w = each?.Invoke(index) ?? all;
             hkQsTransformf result;
             if(parent >= 0 && done.TryGetValue(parent, out var parentNow) && ours.TryGetValue(parent, out var parentOurs)) {
                 var parentFrom = blendFrom.TryGetValue(parent, out var pf) ? pf : parentOurs;

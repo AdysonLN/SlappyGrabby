@@ -1231,6 +1231,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("stop", StringComparison.OrdinalIgnoreCase) || arg.Equals("letgo", StringComparison.OrdinalIgnoreCase) || arg.Equals("let go", StringComparison.OrdinalIgnoreCase) ||
                         arg.Equals("let go all", StringComparison.OrdinalIgnoreCase) || arg.Equals("letgoall", StringComparison.OrdinalIgnoreCase)) {
                     LetGoOfEverything("/slappy " + arg.ToLowerInvariant());
+                    PutPropsAway();
                     Say("[Slappy & Grabby] let go of everything - hands, leashes, walking with anyone.");
                 }
                 else if(arg.Equals("move", StringComparison.OrdinalIgnoreCase)) notesMoving = !notesMoving;

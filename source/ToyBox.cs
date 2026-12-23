@@ -114,6 +114,8 @@ public sealed partial class Plugin {
         public bool Fixed;           // (...or a spot this screen can't name - an NPC's: where it is, as sent)
         public Vector3 FixedAt, FixedWay;
         public nint[]? WandOn;       // (a pair's wand: who may feel it here - yours goes by the spots yours may go for)
+        /// <summary>The same, just held: not going in and out, not buzzing, at nobody.</summary>
+        public ToyHeld PutAway() { var left = (ToyHeld)MemberwiseClone(); (left.Motion, left.Vibe, left.Target, left.Fixed, left.WandOn) = (false, 0, 0, false, null); return left; }
     }
 
     /// <summary>(The bone update) one hand's toy as it goes.</summary>
@@ -126,6 +128,10 @@ public sealed partial class Plugin {
         public Vector3 GizmoAt; public Quaternion GizmoHeading = Quaternion.Identity; public float GizmoLength; public int GizmoFrame = -100;
         public HandHold Wrist = null!;
         public readonly PlacedHand Placed = new();   // (the arm that goes with the hand - HandPlaceArm.cs)
+        public readonly ArmRise Rise = new();  // (up with it, and down again: ArmLife.cs)
+        public readonly HandLife Life = new();
+        public (Vector3 Wrist, Quaternion Hand) From; public float Over = 1;   // (in the place of a prop: over from where that had the hand - the chest's frame, arm lengths)
+        public ToyHeld? Last; public bool Mine, Leaving;   // (put away: on its way down with the hand)
         public bool Engaged; public float HandIn;   // (at an opening - its tip caught, or further in: how much it's bent to go there)
         public Vector3 GripOwn, AimOwn; public bool WantKnown;   // (where the motion last had the hand, the chest's frame: eased back from as it stops)
         public Vector3 GripHeld, GripNow, Approach; public float DepthSpan;   // (for the handle: the grip as put and as the motion has it, the way in from there, how long the whole depth is - model space)
@@ -457,7 +463,7 @@ public sealed partial class Plugin {
     private unsafe void ApplyToybox() {
         var list = toyboxNow;
         var now = clock.Elapsed.TotalSeconds;
-        if(list.Length == 0 || toyboxBroken) {
+        if(list.Length == 0 && toyboxRuns.Count == 0 || toyboxBroken) {
             if(toyboxRuns.Count > 0) toyboxRuns.Clear();
             if(toyboxStandIns.Length > 0) toyboxStandIns = Array.Empty<nint>();
             myToyPick[0] = myToyPick[1] = default;
@@ -471,10 +477,29 @@ public sealed partial class Plugin {
                     if(!ObjectAlive(actor)) continue;
                     seen.Add((actor, toy.Side));
                     if(!toyboxRuns.TryGetValue((actor, toy.Side), out var run))
+                    {
                         toyboxRuns[(actor, toy.Side)] = run = new ToyboxRun { Wrist = new HandHold { Side = toy.Side } };
+                        // (in the place of a prop: the arm's up already)
+                        if(rpArms.TryGetValue((actor, toy.Side), out var had) && had.Frame >= renderFrame - 2 && had.Hold != null) (run.Rise.At, run.From, run.Over) = (had.Weight, (had.WristOwn, RpFrame(had.Fingers, had.Palm)), 0);
+                    }
+                    (run.Last, run.Mine, run.Leaving) = (toy, mine, false);
                     try {
                         if(ApplyOneToy(actor, mine, toy, run, now, out var prop, out var armPosed) && prop != 0) standIns.Add(prop);
                         if(armPosed && !posed.Contains(actor)) posed.Add(actor);
+                    } catch(Exception ex) {
+                        if(LoggingOn) Log.Warning($"[toybox] {ex.Message}");
+                    }
+                }
+                // (put away: down with the hand, and gone by then - unless that's got something else to hold)
+                if(toyboxRuns.Count > seen.Count) foreach(var (key, run) in new List<KeyValuePair<(nint Actor, int Side), ToyboxRun>>(toyboxRuns)) {
+                    if(seen.Contains(key) || run.Last is not { } last || run.Rise.At <= 0 || now - run.LastAt > .5 || !ObjectAlive(key.Actor)) continue;
+                    // (a prop in its place: down till that's ready to be held, then the arm's its - RpProps.cs)
+                    if(rpArms.TryGetValue(key, out var taken) && taken.Weight > 0) continue;
+                    if(!run.Leaving) (run.Leaving, run.Last) = (true, last = last.PutAway());
+                    seen.Add(key);
+                    try {
+                        if(ApplyOneToy(key.Actor, run.Mine, last, run, now, out var prop, out var armPosed) && prop != 0) standIns.Add(prop);
+                        if(armPosed && !posed.Contains(key.Actor)) posed.Add(key.Actor);
                     } catch(Exception ex) {
                         if(LoggingOn) Log.Warning($"[toybox] {ex.Message}");
                     }
@@ -514,7 +539,7 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0) return false;
         // (the phone in this hand: no toy in it)
         var onPhone = mine ? phoneUp : RemoteFor(actor)?.PhoneUp == true;
-        if(onPhone && side == PhoneSideOf(actor)) return false;
+        if(onPhone && side == PhoneSideOf(actor)) { run.Rise.At = 0; return false; }
         var body = HandBody(actor);
         var s = SideName[side];
         int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
@@ -534,7 +559,9 @@ public sealed partial class Plugin {
         // ---- the arm (a hand doing something else - a grab: the toy stays in it as it is)
         run.Pressing = false;
         run.HandKnown = false;
-        if(HandsPosed(actor, hand) || HandsPosed(actor, fore)) run.Weight = 0;
+        var elsewhere = HandsPosed(actor, hand) || HandsPosed(actor, fore);
+        run.Rise.Step(MathF.Min(dt, .05f), !run.Leaving && !elsewhere, run.Leaving ? .54f : elsewhere ? .25f : .56f);
+        if(elsewhere) run.Weight = 0;
         else armPosed = PoseToyArm(actor, body, pose, side, outward, def, toy, run, lenM, widM, dt, mine, ModelOf, WorldOf);
 
         // ---- the toy in the hand, as the hand is now: gripped across the palm - or a one-sided one's base on it, cupped
@@ -697,6 +724,8 @@ public sealed partial class Plugin {
         Quaternion standTurn = root.Rotation;
         var standScale = MathF.Max(root.Scale.Y, 0.01f);
         var toStand = Quaternion.Inverse(standTurn);
+        var there = elsewhere && !run.Leaving ? 1 : MathF.Max(.0001f, SmoothStep(Math.Clamp((run.Rise.Share - .02f) / .30f, 0, 1)));
+        var heldAt = WorldOf(gripModel);
         for(var k = 0; k <= 15; k++) {
             Vector3 jointAt, jointRest;
             Quaternion jointTurn;
@@ -713,6 +742,11 @@ public sealed partial class Plugin {
                 jointRest = new Vector3(0, 0, (e == 0 ? 1 : -1) * i * step);
                 along = lenW * shrink[e][i];
                 if(def.Form == ToyForm.Sleeve && run.Expand != null && run.Expand[i] > 0) round = widW * run.Expand[i];
+            }
+            // (from nothing as the hand sets off with it, to nothing as it's down again)
+            if(there < 1) {
+                jointAt = heldAt + (jointAt - heldAt) * there;
+                (along, round) = (along * there, round * there);
             }
             var index = LeashBone(standPose, $"j_leash_{k:00}");
             var bone = BoneAt(standPose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -939,6 +973,8 @@ public sealed partial class Plugin {
             starts[index] = start;
         }
         if(bodyTurns) StartUpperBody(actor, body, pose, starts);
+        var animated = Read(pose, upper, out var animUpper, out _) && Read(pose, hand, out var animHand, out _) ? animHand - animUpper : Vector3.Zero;
+        var risen = run.Rise.Share;
         ResetToReference(body, pose, upper, touched);
         if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wristRest, out _)) return false;
         var heading = Quaternion.Identity;
@@ -1008,7 +1044,7 @@ public sealed partial class Plugin {
         var inHand = cup ? def.HandAt * lenM : halfHand;   // (past the grip, still in the hand)
         var free = MathF.Max(0.02f, (def.Form == ToyForm.Double ? def.Tip : def.Tip - zHand) * lenM - inHand);   // (what sticks out of it)
         if(!mine) {
-            var said = !wand && (toy.Target != 0 || toy.Fixed);
+            var said = !wand && (toy.Target != 0 || toy.Fixed) && run.Rise.At > .92f;   // (up there first)
             run.Engaged = said;
             if(said) {   // (none any more: let go of once it's eased out, below)
                 run.Target = toy.Target;
@@ -1022,6 +1058,7 @@ public sealed partial class Plugin {
             run.Fixed = false;
             var gone = run.Target != 0 && (!ObjectAlive(run.Target) || !ToyTargetStill(run.Target, run.Spot));
             if(wand || gone) { run.Engaged = false; run.Target = 0; run.Spot = -1; }
+            else if(run.Leaving || run.Rise.At <= .92f) run.Engaged = false;
             else if(toy.Motion) {
                 if(run.Target != 0 && ToySpotDistance(run.Target, run.Spot, worldOf(Lead(run.End))) > ToyLetGo) { run.Target = 0; run.Spot = -1; }
                 if(run.Target == 0) {
@@ -1165,7 +1202,27 @@ public sealed partial class Plugin {
         // ---- the arm reaching it: the elbow, the collarbone and the upper body as they go for a hand there
         var arm = placed.Share <= 0 ? null : PlaceHand(placed, shoulder, spot, FingersFor(axis, palmWay), palmWay, heading, length, outward, mine && run.Weight <= 0f);
         var share = arm != null ? placed.Share : 0;
-        if(arm is { } goes && bodyTurns && placed.Body > 0) bodyTurned = TurnUpperBody(actor, body, pose, heading, goes.Body * placed.Body, outward, starts, touched);
+        if(arm is { } goes && bodyTurns && placed.Body > 0) bodyTurned = TurnUpperBody(actor, body, pose, heading, goes.Body * (placed.Body * risen), outward, starts, touched);
+        // (the little it moves by itself, while it's only held: on top of where it's been put - that's where the handle stays)
+        var putAt = spot;
+        var loose = risen * (1 - SmoothStep(run.Weight)) * (1 - SmoothStep(run.HandIn)) * (wand ? .5f : 1);
+        if(length > .01f && Root(actor, out var standsAt, out var standsTurn, out var standsScale)) {
+            var bodyWay = Quaternion.Inverse(heading);
+            var (move, turned) = run.Life.Step(MathF.Min(dt, .1f), loose, (uint)(80 + side), toy.Edit, (standsAt + Vector3.Transform(shoulder * standsScale, standsTurn)) * (HandPlace.Arm / (length * MathF.Max(standsScale.Y, .05f))),
+                Quaternion.Normalize(standsTurn * heading), Vector3.Transform(animated, bodyWay) * (HandPlace.Arm / length), outward, false, RpClock);
+            spot += Chest(move * length);
+            reach = spot - shoulder;
+            if(reach.Length() > length * 0.99f) spot = shoulder + Vector3.Normalize(reach) * length * 0.99f;
+            var by = Quaternion.Normalize(heading * turned * bodyWay);
+            (axis, palmWay, cupFingers) = (Vector3.Transform(axis, by), Vector3.Transform(palmWay, by), Vector3.Transform(cupFingers, by));
+        }
+        if(run.Over < 1) {
+            run.Over = MathF.Min(1, run.Over + dt / .42f);
+            var over = SmoothStep(run.Over);
+            spot = Vector3.Lerp(shoulder + Chest(run.From.Wrist) * length, spot, over);
+            var back = Quaternion.Slerp(Quaternion.Normalize(heading * run.From.Hand * Quaternion.Inverse(RpFrame(FingersFor(axis, palmWay), palmWay))), Quaternion.Identity, over);
+            (axis, palmWay, cupFingers) = (Vector3.Transform(axis, back), Vector3.Transform(palmWay, back), Vector3.Transform(cupFingers, back));
+        }
         var local = Vector3.Transform(spot - shoulder, Quaternion.Inverse(heading)) / MathF.Max(length, .001f);
         run.GizmoHeading = heading;
         run.GizmoLength = length;
@@ -1193,7 +1250,7 @@ public sealed partial class Plugin {
             if(Read(pose, fore, out var elbowNow, out _)) WristLimited(body, pose, side, fore, hand, elbowNow, wristNow, orient, touched, run.Wrist);
             else RotateSubtree(body, pose, hand, wristNow, orient, touched);
         }
-        run.GizmoAt = spot;
+        run.GizmoAt = putAt;
         run.Joints = ArmJointsOf(pose, upper, fore, hand, heading);
         // (the fingers round it: from the grip opened up, each curled in till it touches - round the toy, or up round a base)
         // (the hand's shape for its size - from the tables - then each finger settled onto it: a small touch pass)
@@ -1201,10 +1258,12 @@ public sealed partial class Plugin {
         if(ToyInHand(body, pose, side, def, lenM, widM, out var lineAt, out var lineWay, out _, out _))
             ToyWrapFingers(body, pose, side, touched, run, cup ? lineAt - lineWay * (def.Bottom * lenM) : lineAt, lineWay,
                 cup ? def.Cup * widM : def.Radius * widM, cup ? -0.002f : float.NegativeInfinity, dt, -0.6f, 0.6f);
+        // (on its way up, or down)
+        if(run.Rise.At < 1) BlendArmRise(pose, Subtree(body, pose, top), fore, hand, starts, touched, run.Rise.At);
         // (the toy where this hand holds it, as posed - before Customize+ & co's turns on the arm are undone below, which
         // leaves the bones set so that it's drawn just here; the toy placed from this, it sits in the hand as drawn)
         run.HandKnown = ToyInHand(body, pose, side, def, lenM, widM, out run.HandAt, out run.HandAxis, out run.HandUp, out run.HalfHand);
-        if(config.CancelArmChanges && BodyFor(actor).LocalDelta != null && CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out _, fingers: false))
+        if(config.CancelArmChanges && BodyFor(actor).LocalDelta != null && CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out _, fingers: false, share: risen))
             foreach(var index in Subtree(body, pose, upper)) touched.Add(index);
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);

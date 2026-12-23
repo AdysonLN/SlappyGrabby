@@ -280,6 +280,14 @@ internal sealed class PropLife(uint seed, PropLife.Kind kind) {
         went += (Limited((b.Arm - slow) * .16f, .035f) - went) * (1 - MathF.Exp(-dt / .12f));
     }
 
+    /// <summary>All of it as the hand's own: how far it goes (metres of this arm), how it's turned. (own frame)</summary>
+    internal (Vector3 Move, Vector3 Spin) Loose() {
+        var much = Much * stirs * stirs * (3 - 2 * stirs);
+        if(much <= 0) return default;
+        var sway = new Vector3(Wave(0) * .010f, Wave(1) * .009f + Wave(3) * .005f, Wave(3) * .008f + Wave(7) * .004f);
+        return ((Limited(off + went, .045f) * .8f + sway) * much, (Limited(turned, 9 * D) * .8f + new Vector3(Wave(5) * 2.2f, Wave(4) * 2.6f, Wave(6) * 1.5f) * D) * much);
+    }
+
     private float Wave(int n) {
         // (three slow waves that never line up)
         float Part(int k) { var h = Hash(n * 7 + k); return MathF.Sin((float)(time % 100000 * MathF.Tau * (.07 + .06 * k + .03 * (h & 1023) / 1023.0)) + (h >> 10 & 1023) * .00614f); }

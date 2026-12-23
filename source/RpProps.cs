@@ -396,6 +396,8 @@ public sealed partial class Plugin {
             // (how it's held still being worked out: a hand that's down waits for it, one that's up stays as it is)
             var unseen = RpUnseen(key.Who);
             var ready = unseen || item == null || helps != null || arm.Length < .01f || RpGripsReady(item, arm, arm.WorldScale);
+            // (a toy just put away for it: on from where that has the hand)
+            if(ready && item is { Going: false } && arm.Weight <= 0 && toyboxRuns.Count > 0 && toyboxRuns.TryGetValue(key, out var toy) && toy.Leaving) RpFromToy(key.Who, key.Side, arm, toy.Rise.At);
             if(!ready && arm.Weight <= 0) { RpArmBack(key.Who, arm); continue; }
             if(unseen) arm.Missed = MathF.Min(arm.Missed + Math.Clamp(lastDt, 0, .1f), 2);
             if(ready && !unseen && (helps != null || item != null)) RpAim(key.Who, key.Side, arm, item, helps);
@@ -841,6 +843,18 @@ public sealed partial class Plugin {
 
     /// <summary>A cigarette's turn with its lit end that way.</summary>
     private static Quaternion RpSmokeRest(Vector3 way) => FromTo(Vector3.UnitZ, way);
+
+    /// <summary>The hand as a toy just had it: on from there.</summary>
+    private unsafe void RpFromToy(nint who, int side, RpArm arm, float up) {
+        var pose = Pose(who, out _);
+        if(pose == null || arm.Length < .01f) return;
+        var body = HandBody(who);
+        if(!Read(pose, BoneIndex(body, pose, $"j_te_{SideName[side]}"), out var wrist, out _) || !PalmNormal(body, pose, side, out var palm, out var fingers, out _)) return;
+        var back = Quaternion.Inverse(arm.Heading);
+        arm.Weight = up;
+        arm.Was = (Vector3.Transform(wrist - arm.Shoulder, back) / arm.Length, RpFrame(Vector3.Transform(fingers, back), Vector3.Transform(palm, back)), null);
+        arm.Turned = 0;
+    }
 
     /// <summary>An arm that isn't posed after all: as it was before it was made ready for that. (Left as it is then, straight
     /// out to the side, it stood like that for as long as a grip took to work out.)</summary>

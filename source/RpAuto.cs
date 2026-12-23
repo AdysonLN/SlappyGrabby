@@ -59,6 +59,22 @@ public sealed partial class Plugin {
         item.Said++;
     }
 
+    /// <summary>All you hold - props, toys - put away: the hands down with them, nothing puffed on by itself any more.</summary>
+    internal void PutPropsAway(bool toysToo = true) {
+        (rpPuffNext, rpAutoAt, rpAutoSoon) = (0, 0, false);
+        (rpLightNext, rpKept) = (null, null);
+        if(SelfActor() is { } me) RpPutAway(me.Address);
+        if(toysToo) toyInHand[0] = toyInHand[1] = -1;
+    }
+
+    /// <summary>What you hold now, by name.</summary>
+    internal string RpMineNamed() {
+        if(rpItems.Count == 0 || SelfActor() is not { } me) return string.Empty;
+        var names = new List<string>();
+        foreach(var item in rpItems.Values) if(item.P.Owner == me.Address && !item.Going && !item.Lent) names.Add(RpName(item.P.Type));
+        return string.Join(", ", names);
+    }
+
     /// <summary>Turned on: its first one in a moment - after the other's, if that's at it.</summary>
     private void RpAutoStart(RpItem item) {
         RpAutoSet(item, true);
