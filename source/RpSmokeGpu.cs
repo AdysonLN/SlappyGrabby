@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     [StructLayout(LayoutKind.Sequential)]
     private struct SmokePuff { public Vector3 At; public float Size, Thick, Turn, Tile, Own, Stretch, Light, Hot, Spare; }   // (Hot: 0 smoke, 1 a flame, 2 its glow, 3 a spark, 4 a pour, 5 a drop of it)
 
-    private sealed record SmokeFrame(SmokePuff[] Puffs, int Count, Vector3 Anchor, float Time, long At);
+    private sealed record SmokeFrame(SmokePuff[] Puffs, int Count, Vector3 Anchor, float Time, long At, Matrix4x4? Through = null);   // (Through: the camera then)
     private const int SmokeMost = 1400, SmokeAtlas = 1024, SmokeAtlasLevels = 7;
     private static volatile byte[]? smokePictures;   // (every size down, one after another)
 
@@ -32,9 +32,12 @@ public sealed partial class Plugin {
         [StructLayout(LayoutKind.Sequential)]
         private struct SmokeConstants { public Matrix4x4 ViewProjection; public Vector4 Anchor, Right, Up, Depth, Screen; }
 
+        public Action<Matrix4x4?, Matrix4x4>? Seen;
         public bool DrawSmoke(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, uint sceneWidth, uint sceneHeight, SmokeFrame frame) {
             var control = GameControl.Instance();
-            return control != null && DrawSmokeFrom(immediate, backbuffer, sceneDepth, sceneWidth, sceneHeight, frame, control->ViewProjectionMatrix);
+            if(control == null) return false;
+            Seen?.Invoke(frame.Through, control->ViewProjectionMatrix);
+            return DrawSmokeFrom(immediate, backbuffer, sceneDepth, sceneWidth, sceneHeight, frame, frame.Through ?? control->ViewProjectionMatrix);
         }
 
         internal bool DrawSmokeFrom(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, uint sceneWidth, uint sceneHeight, SmokeFrame frame, Matrix4x4 matrix) {

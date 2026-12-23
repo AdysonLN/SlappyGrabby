@@ -1,0 +1,35 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using SlappyProps;
+using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
+
+namespace GrabbySlappy;
+
+// A pair whose props nobody sees now: too far off, or off the screen. What they're doing goes on - it's where it should be when
+// they're back in sight - but no arm's posed for it, no finger, no drink's level, no smoke.
+public sealed partial class Plugin {
+    private readonly HashSet<nint> rpUnseen = new();
+    private const float RpModelsWithin = 55, RpModelsUntil = 70;   // (m: a prop's model kept loaded)
+
+    private bool RpUnseen(nint who) => rpUnseen.Contains(who);
+
+    private void RpLookWho(HashSet<nint> owners) {
+        rpUnseen.Clear();
+        foreach(var who in owners) if(FarFromCamera(who, HandsOffBeyond)) rpUnseen.Add(who);
+    }
+
+    /// <summary>A prop out of sight: its stand-in not shown.</summary>
+    private unsafe void RpHide(RpItem item) {
+        if(!item.Shown && item.Hidden) return;
+        var prop = LeashActorOf((nint)item.P.Owner, item.Slot);
+        if(prop == 0) return;
+        var draw = ((GameObjectStruct*)prop)->DrawObject;
+        if(draw == null) return;
+        draw->IsVisible = false;
+        (item.Shown, item.Hidden) = (false, true);
+    }
+
+    /// <summary>How much of the smoke there is, so far off: all of it near by, a third at the end of a room.</summary>
+    private static float RpSmokeShare(Vector3 at) => CameraPosition(out var camera) ? Math.Clamp(1 - (Vector3.Distance(camera, at) - 8) / 24, .3f, 1) : 1;
+}

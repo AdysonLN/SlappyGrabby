@@ -17,6 +17,7 @@ public sealed partial class PropScene
         internal double Start;
         internal float Initial,Other,Dose,Hold;
         internal bool Triggered;
+        internal int Heard;
         internal Vector3 LastTarget,OriginalTint;
     }
     public static IEnumerable<Use> Actions(Prop p)
@@ -127,6 +128,18 @@ public sealed partial class PropScene
     {
         foreach(var j in jobs)if(j.P.Id==item)return (j.R.Action,j.Start,j.R.Target);
         return null;
+    }
+    // Over, whatever it's at.
+    public void Break(long item){foreach(var j in jobs.Where(j=>j.P.Id==item||j.T?.Id==item).ToArray())End(j,"stopped");}
+    // ---- what's to be heard: each once, as its moment comes
+    public readonly record struct Heard(long Actor,string What,Vector3 At);
+    readonly List<Heard> heard=new();
+    public IReadOnlyList<Heard> Sounds=>heard;
+    void Hear(Job j,int which,float since,string what,Vector3 at)
+    {
+        if(since<0||(j.Heard&1<<which)!=0)return;
+        j.Heard|=1<<which;
+        if(since<.3f)heard.Add(new(j.P.Owner,what,at));     // (long past: a pair's, come in late)
     }
     public bool Stop(long actor,long item)
     {
@@ -279,8 +292,9 @@ public sealed partial class PropScene
                 else if(!carried&&!Move(p,goal,touch,u>=0&&u<.83f))return "lost mouth contact";
                 p.Action=Ease((u+.05f)/.15f)*(1-Ease((u-.68f)/.16f));
                 float breath=Ease((u-1.23f)/.16f)*(1-Ease((u-2.10f)/.42f));
+                Hear(j,0,u-1.16f,"breath",m.At);
                 float lips=Ease((late-.25f)/.35f)*(1-Ease((u-.83f)/.3f)), kept=Ease((u-.8f)/.2f)*(1-Ease((u-1.18f)/.12f));
-                faces.Add(new(p.Owner,Use.Puff,.10f*lips+.30f*breath,.80f*lips+.62f*breath+.10f*kept,0,p.Action,breath,.30f*p.Action+.42f*kept+.25f*breath,0,Math.Max(lips,Math.Max(kept,breath)),.42f*breath));
+                faces.Add(new(p.Owner,Use.Puff,.03f*lips+.30f*breath,.42f*lips+.62f*breath+.10f*kept,0,p.Action,breath,.30f*p.Action+.42f*kept+.25f*breath,0,Math.Max(lips,Math.Max(kept,breath)),.42f*breath,Round:(p.Mouth?p.Thick:Parted(p,come-age,u-.83f))*(1-breath)));
                 break;
             }
             default:
@@ -302,9 +316,9 @@ public sealed partial class PropScene
     public void Tick(double seconds)
     {
         if(seconds<clock||!double.IsFinite(seconds))throw new ArgumentOutOfRangeException(nameof(seconds));
-        clock=seconds;faces.Clear();effects.Clear();assists.Clear();
+        clock=seconds;faces.Clear();effects.Clear();assists.Clear();heard.Clear();
         // (one just hanging there: the lips round it)
-        foreach(var p in items.Values)if(p.Mouth&&p.Side==null&&!p.Busy&&actors.ContainsKey(p.Owner))faces.Add(new(p.Owner,Use.ToLips,.05f,.8f,0,0,0,0,0,.38f));
+        foreach(var p in items.Values)if(p.Mouth&&p.Side==null&&!p.Busy&&actors.ContainsKey(p.Owner))faces.Add(new(p.Owner,Use.ToLips,0,.35f,0,0,0,0,0,.45f,Round:p.Thick));
         foreach(var p in items.Values)Rest(p);
         for(int i=jobs.Count-1;i>=0;i--)
         {

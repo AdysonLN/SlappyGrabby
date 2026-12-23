@@ -102,11 +102,12 @@ public sealed partial class Plugin {
     /// sizes and shifts stay (a bigger arm / hand stays bigger, as in your profile). Each bone under
     /// <paramref name="root"/> is set so that, once Customize+ is applied on top, it's drawn turned just as posed.
     /// The hand as wanted (before this) comes back in <paramref name="wantedHand"/>, to measure where it's drawn.
-    /// False if Customize+'s changes aren't measured yet.</summary>
-    private unsafe bool CancelAfterUs(Body record, Body body, hkaPose* pose, int root, int handRoot, out Matrix4x4 wantedHand, bool fingers = true) {
+    /// <paramref name="share"/>: how much of them - an arm only part of the way into a pose still has the rest of them on it,
+    /// or it'd jump by them as it's taken up and let go of. False if Customize+'s changes aren't measured yet.</summary>
+    private unsafe bool CancelAfterUs(Body record, Body body, hkaPose* pose, int root, int handRoot, out Matrix4x4 wantedHand, bool fingers = true, float share = 1) {
         wantedHand = Matrix4x4.Identity;
         var local = record.LocalDelta;
-        if(local == null || root < 0) return false;
+        if(local == null || root < 0 || share <= .001f) return false;
         var parents = pose->Skeleton->ParentIndices;
         var tree = Subtree(body, pose, root);
         var wanted = new Dictionary<int, Matrix4x4>(tree.Length);
@@ -140,6 +141,7 @@ public sealed partial class Plugin {
                 parentSet = parentWanted = ToMatrix(ToVector(p->Translation), Quaternion.Normalize(new Quaternion(p->Rotation.X, p->Rotation.Y, p->Rotation.Z, p->Rotation.W)), Vector3.One);
             }
             var own = fingerBones != null && fingerBones.Contains(index) ? Matrix4x4.Identity : local[index];
+            if(share < .999f) own = ToMatrix(own.Translation * share, Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, RigidTurn(own), share)), Vector3.One);
             if(!Matrix4x4.Invert(own, out var undo) || !Matrix4x4.Invert(parentWanted, out var parentUndo)) return false;
             var set = undo * Rigid(wanted[index]) * parentUndo * parentSet;
             var turn = RigidTurn(set);

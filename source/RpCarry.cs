@@ -66,8 +66,9 @@ public sealed partial class Plugin {
             taking = takes;
             if(again) {
                 var how = RpHowOf(p);
-                HeldBy = RpGripFor(smoke && p.Pose < 2 ? how with { Pose = 5 + p.Pose } : how, form, palm, p.Size, p.Rig.Anchor.Z);
-                LipsBy = taking ? RpGripFor(how with { Kind = RpHoldKind.Dart, Pose = 8 }, form, palm, p.Size, p.Rig.Anchor.Z) : smoke && p.Pose is < 2 or 4 ? RpGripFor(how with { Pose = p.Pose == 4 ? 7 : 4 }, form, palm, p.Size, p.Rig.Anchor.Z) : HeldBy;
+                var (inHand_, atMouth) = smoke ? RpSmokeHolds(how, p.Pose) : (how, how);
+                HeldBy = RpGripFor(inHand_, form, palm, p.Size, p.Rig.Anchor.Z);
+                LipsBy = taking ? RpGripFor(RpPluckOf(RpHowOf(p.Type, p.Rig)), form, palm, p.Size, p.Rig.Anchor.Z) : atMouth == inHand_ ? HeldBy : RpGripFor(atMouth, form, palm, p.Size, p.Rig.Anchor.Z);
                 RpHandGrip Of(RpGripped g) => new(g.At * (palm * toTable), g.Axis, g.Side);
                 (held, atLips) = (Of(HeldBy), Of(LipsBy));
                 var size = p.Size * b.ToTable;
@@ -156,7 +157,10 @@ public sealed partial class Plugin {
                 }
                 (up, side) = (Vector3.Transform(up, square), Vector3.Transform(side, square));
                 var ahead = Vector3.Transform(Vector3.UnitZ, face);
-                var spot = lips + ahead * ((smoke ? -.004f : .003f) * size) - up * mouth.Along;
+                var out_ = mouth.Along > 0 ? -up : up;     // (a vape's mouthpiece is its top end)
+                var spot = glass ? lips + ahead * (.003f * size) - up * mouth.Along : lips - ahead * (PropScene.LipsIn * size) - out_ * (PropScene.LipsDeep * size) - up * mouth.Along;
+                // (straight in along itself, the last of the way - and straight out again)
+                if(!glass) spot += out_ * (.018f * size * (1 - Ease((Motion.Travel - .30f) / .70f)));
                 if(mouth.Out > 0) spot += SafeNormal(ahead - up * Vector3.Dot(ahead, up), Vector3.UnitZ) * mouth.Out;
                 want = (spot, up, side);
             }

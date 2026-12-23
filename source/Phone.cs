@@ -1436,7 +1436,7 @@ public sealed partial class Plugin {
         }
         PoseHandWithPhone(actor, body, pose, starts, touched);
         // (Customize+ & co's turns on the arm undone: it's drawn where it's posed - the phone with it)
-        if(config.CancelArmChanges && BodyFor(actor).LocalDelta != null && CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out _, fingers: false))
+        if(config.CancelArmChanges && BodyFor(actor).LocalDelta != null && CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out _, fingers: false, share: weight))
             foreach(var index in Subtree(body, pose, upper)) touched.Add(index);
         // The prop, network pose and camera pivot above always use the real
         // grip. Only redirect the rendered arm in our own view through the lens.

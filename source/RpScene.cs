@@ -17,13 +17,14 @@ public readonly record struct Pose(Vector3 At, Quaternion Turn)
 }
 // Grip positions are palm contact targets before this layer runs. Lip local +Z faces out, +Y is up.
 public readonly record struct ActorPose(Pose Lips,Vector3 LeftGrip,Vector3 RightGrip,Vector3 LeftShoulder,Vector3 RightShoulder,float Reach,Quaternion Chest=default,
-    Vector3 LeftPocket=default,Vector3 RightPocket=default,Quaternion Hips=default)     // (the front pockets of what they wear: on them, where a hand goes in)
+    Vector3 LeftPocket=default,Vector3 RightPocket=default,Quaternion Hips=default,
+    Vector3 Seam=default,float Hang=.24f)     // (Seam: where the lips meet, if that's known; Hang: how steeply one hangs out of them)     // (the front pockets of what they wear: on them, where a hand goes in)
 {
     public Vector3 Grip(Hand side)=>side==Hand.Left?LeftGrip:RightGrip;
     public Vector3 Shoulder(Hand side)=>side==Hand.Left?LeftShoulder:RightShoulder;
 }
 public readonly record struct FaceCue(long Actor,Use Action,float Mouth,float Pucker,float Swallow,float Inhale,float Exhale,float Lids=0,float Smile=0,float Show=1,float Back=0,
-    Vector3 Look=default,float Looks=0);     // (Look: what they've their eyes on, off the middle of the shoulders, the chest's frame; how much)
+    Vector3 Look=default,float Looks=0,float Round=0);     // (Look: what they've their eyes on, off the middle of the shoulders, the chest's frame; how much. Round: the lips round something so thick, half of it, metres)
 public readonly record struct FxKey(long Item,long Serial,int Cycle,string Channel);
 public readonly record struct Effect(FxKey Key,Cue Cue,float AgeSeconds);
 public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0,Hand Into=Hand.Right);
@@ -43,6 +44,7 @@ public sealed class Prop
     public long Owner {get;internal set;}
     public Hand? Side {get;internal set;}
     public bool Placed=>Side==null&&!Mouth;
+    public float Thick=>Size*(Rig.Kind=="vape"?.0040f:Type=="rp_joint"?.0044f:Rig.Kind=="smoke"?.0039f:0);     // what of it's between the lips: half how thick
     public int Pose {get;internal set;}                         // how a cigarette's held
     public bool Mouth {get;internal set;}                       // between the lips (and in no hand, with no side)
     public float Flame {get;internal set;}                      // a lighter's

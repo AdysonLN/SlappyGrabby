@@ -29,13 +29,19 @@ public sealed partial class PropScene
         p.Side=null;p.Mouth=true;
     }
 
-    // Between the lips: out ahead, a little down and to one side.
+    // Between the lips, up to the teeth: out ahead, hanging down a little and to one side.
+    public const float LipsDeep=.0055f, LipsIn=-.0010f;     // (through the middle of the lips where they close on it, that much ahead of what's told as them; its end that far in from there)
     Pose LipsPose(Prop p)
     {
         var m=actors[p.Owner].Lips;
-        var q=m.Turn*Rot(Y,.13f)*Rot(X,.20f);
-        return AtSocket(p,new Vector3(p.Rig.Mouth),m.At-m.Axis(Z)*(.005f*p.Size),q);
+        return Between(p,m,m.Turn*Rot(Y,.14f)*Rot(X,actors[p.Owner].Hang));
     }
+    // One in the lips, turned so: through the middle of them, its end a little further in.
+    Pose Between(Prop p,Pose m,Quaternion q)=>
+        AtSocket(p,new Vector3(p.Rig.Mouth),(actors[p.Owner].Seam is var seam&&seam!=default?seam:m.At)-m.Axis(Z)*(LipsIn*p.Size)-Vector3.Transform(Z,q)*(LipsDeep*p.Size),q);
+    // Lips parting for one on its way, closing on it; open again as it's taken from them. (in: how long till it's there; out: since it's leaving)
+    static float Parted(Prop p,float till,float leaving)=>
+        p.Thick*(Ease((.42f-till)/.24f)*(1.30f-.30f*Ease((.06f-till)/.16f)))*(1+.40f*Ease(leaving/.12f))*(1-Ease((leaving-.16f)/.26f));
     // Which way a held one's lit end is, by itself, for the poses that say so.
     Quaternion SmokeRest(Prop p,Quaternion turn)
     {
@@ -70,7 +76,7 @@ public sealed partial class PropScene
             3=>m.Turn*Rot(Y,side*.18f)*Rot(X,-.15f),
             _=>m.Turn*Rot(Y,-side*.20f)*Rot(X,-.17f),
         };
-        return AtSocket(p,new Vector3(p.Rig.Mouth),m.At-forward*(.004f*p.Size),q);
+        return Between(p,m,q);
     }
 
     // ---- one out of a pack: brought up, opened, tapped, one pulled out of it by the other hand; shut and taken away.
@@ -168,6 +174,7 @@ public sealed partial class PropScene
         return age>TakeOver?"complete":null;
     }
 
+    public const float LetGo=.34f;
     string RunSmoking(Job j,ActorPose a,float age)
     {
         var p=j.P;var m=a.Lips;var forward=m.Axis(Z);
@@ -178,7 +185,8 @@ public sealed partial class PropScene
             {
                 float there=p.ByHand?SmokeThere:.62f;
                 p.AtLips=p.Lipped=p.ByHand;
-                if(age<there){if(!p.ByHand)Move(p,DragPose(p,m,forward),Ease(age/there),false);faces.Add(new(p.Owner,Use.ToLips,.16f,.5f,0,0,0,.1f,0,Ease((age-there+.42f)/.3f)));return null;}
+                // (there: the lips close on it, then the fingers let go)
+                if(age<there+LetGo){if(!p.ByHand)Move(p,DragPose(p,m,forward),Ease(age/there),false);faces.Add(new(p.Owner,Use.ToLips,.03f,.35f,0,0,0,.1f,0,Ease((age-there+.5f)/.3f),Round:Parted(p,there-age,-1)));return null;}
                 p.Side=null;p.Held=null;p.Mouth=true;return "complete";
             }
             case Use.TakeOut:
@@ -187,7 +195,7 @@ public sealed partial class PropScene
                 float there=p.ByHand?SmokeThere:.60f, away=p.ByHand?SmokeBack:.60f;
                 p.Mouth=age<there;p.Lipped=p.ByHand;p.AtLips=p.ByHand&&age<there;
                 p.Grip=age<there?LipsPose(p):p.ByHand?p.Grip:Pose.Blend(LipsPose(p),p.Grip,Ease((age-there)/away));
-                faces.Add(new(p.Owner,Use.TakeOut,.10f,.45f,0,0,0,0,0,1-Ease((age-there)/.25f)));
+                faces.Add(new(p.Owner,Use.TakeOut,.03f,.35f,0,0,0,0,0,1-Ease((age-there-.14f)/.3f),Round:Parted(p,-1,age-there)));
                 return age>there+away?"complete":null;
             }
             case Use.Flick:
@@ -197,6 +205,7 @@ public sealed partial class PropScene
                 p.Open=Ease((age-.12f)/.10f)*(1-Ease((shut-.10f)/.09f));
                 p.Action=Ease((age-.34f)/.07f)*(1-Ease((shut-.05f)/.12f));
                 p.Flame=Ease((age-.40f)/.09f)*(1-Ease(shut/.05f));
+                Hear(j,0,age-.33f,"strike",p.Grip.At);Hear(j,1,shut-.13f,"close",p.Grip.At);
                 return shut>.38f?"complete":null;
             }
             default:
@@ -209,7 +218,7 @@ public sealed partial class PropScene
                 if(v<0)
                 {
                     if(!p.ByHand)Move(p,DragPose(p,m,forward),Ease(age/bring),false);
-                    faces.Add(new(p.Owner,Use.LightUp,.16f,.55f,0,0,0,.1f,0,Ease((age-bring+.42f)/.3f),-.35f*Ease(age/bring)));
+                    faces.Add(new(p.Owner,Use.LightUp,.03f,.35f,0,0,0,.1f,0,Ease((age-bring+.5f)/.3f),-.35f*Ease(age/bring),Round:Parted(p,bring-age,-1)));
                 }
                 else
                 {
@@ -221,7 +230,7 @@ public sealed partial class PropScene
                     float breath=Ease((v-2.75f)/.18f)*(1-Ease((v-3.3f)/.4f)),bent=Ease((v+.4f)/.5f)*(1-Ease((v-2.05f)/.45f));
                     float mouth=lips?1:1-Ease((v-2.5f)/.2f);
                     faces.Add(new(p.Owner,Use.LightUp,.08f*mouth+.26f*breath,.80f*mouth*(1-breath)+.55f*breath,0,p.Action,breath,.42f*bent+.20f*breath,0,
-                        Math.Max(mouth*(1-Ease((v-3.4f)/.35f)*(lips?.6f:1)),breath),-.38f*bent+.34f*breath));
+                        Math.Max(mouth*(1-Ease((v-3.4f)/.35f)*(lips?.6f:1)),breath),-.38f*bent+.34f*breath,Round:lips?p.Thick:Parted(p,-1,v-2.55f)*(1-breath)));
                 }
                 // The lighter: under the tip and a little ahead of it, upright; opened on its way, struck there.
                 var tip=EffectCues.Socket(p.Rig,LipsPose(p).At,LipsPose(p).Turn,p.Size,new Vector3(p.Rig.Tip));
@@ -241,6 +250,7 @@ public sealed partial class PropScene
                 t.Open=Ease((v-.34f)/.10f)*(1-Ease((v-2.22f)/.09f));
                 t.Action=Ease((v-.72f)/.07f)*(1-Ease((v-2.14f)/.12f));
                 t.Flame=Ease((v-.78f)/.09f)*(1-Ease((v-2.08f)/.06f));
+                Hear(j,0,v-.72f,"strike",t.Grip.At);Hear(j,1,v-2.25f,"close",t.Grip.At);Hear(j,2,v-2.68f,"breath",m.At);
                 // The other hand round it, from outside and ahead: against the wind.
                 var spare=Other(t.Side.Value);var there_=Held(p.Owner,spare);
                 if(v>.12f&&v<2.18f&&(there_==null||there_==p))

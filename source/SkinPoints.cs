@@ -220,12 +220,14 @@ public sealed partial class Plugin {
     private static unsafe (Vector3 At, Quaternion Turn, Vector3 Scale) RestTransform(hkaPose* pose, int index) {
         var parents = pose->Skeleton->ParentIndices;
         var reference = pose->Skeleton->ReferencePose;
-        var chain = new List<int>();
-        for(var i = index; i >= 0; i = parents[i]) chain.Add(i);
+        // (asked for fifty times a frame and arm: no list made for it. No skeleton goes a hundred bones deep)
+        Span<int> chain = stackalloc int[128];
+        var deep = 0;
+        for(var i = index; i >= 0 && deep < chain.Length; i = parents[i]) chain[deep++] = i;
         var at = Vector3.Zero;
         var turn = Quaternion.Identity;
         var scale = Vector3.One;
-        for(var k = chain.Count - 1; k >= 0; k--) {
+        for(var k = deep - 1; k >= 0; k--) {
             var local = reference[chain[k]];
             at += Vector3.Transform(ToVector(local.Translation) * scale, turn);
             turn = Quaternion.Normalize(turn * new Quaternion(local.Rotation.X, local.Rotation.Y, local.Rotation.Z, local.Rotation.W));

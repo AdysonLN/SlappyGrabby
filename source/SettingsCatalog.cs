@@ -192,6 +192,7 @@ public sealed partial class Plugin {
             new(Page.Toys,"Devices","Devices","Device connection and routing","Requires Intiface Central running locally.", "address server connect remote maximum intensity vibration strength depth slaps impact",Kind:Control.Editor),
             Toggle(Page.Sound,"Effects","SoundLeash","Leash and chain","", "audio mute",c=>ref c.SoundLeash),
             Toggle(Page.Sound,"Effects","SoundSlaps","Slaps","", "audio mute",c=>ref c.SoundSlaps),
+            Toggle(Page.Sound,"Effects","RpSounds","RP Props","A lighter's click, smoke breathed out.", "smoke lighter cigarette rp audio mute",c=>ref c.RpSounds),
             Toggle(Page.Sound,"Effects","SoundKiss","Kisses","", "audio mute",c=>ref c.SoundKiss),
             Toggle(Page.Sound,"Effects","SoundDps","DPS sounds","Play interaction sounds.", "audio mute moan impacts",c=>ref c.SoundDps),
             Toggle(Page.Sound,"Effects","SoundDpsOthers","Other pairs","Hear nearby DPS interactions outside your own scene.", "audio mute",c=>ref c.SoundDpsOthers,requires:SoundRequired),

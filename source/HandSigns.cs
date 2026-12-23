@@ -439,7 +439,7 @@ public sealed partial class Plugin {
             if(bone == null || weight >= 0.999f || !touched.Contains(index)) continue;
             *bone = Blend(start, *bone, weight);
         }
-        if(config.CancelArmChanges && BodyFor(actor).LocalDelta != null && CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out _, fingers: false))
+        if(config.CancelArmChanges && BodyFor(actor).LocalDelta != null && CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out _, fingers: false, share: weight))
             foreach(var index in Subtree(body, pose, upper)) touched.Add(index);
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);

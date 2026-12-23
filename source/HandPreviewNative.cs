@@ -292,7 +292,7 @@ public sealed partial class Plugin {
             var started = plugin.perfOn ? Stopwatch.GetTimestamp() : 0;
             try {
                 if(gpu == null) {
-                    gpu = new NativeGhostGpu(context);
+                    gpu = new NativeGhostGpu(context) { Seen = plugin.SmokeViewSeen };
                     if(started != 0) Interlocked.Add(ref plugin.initTicks, Stopwatch.GetTimestamp() - started);
                 }
                 if(smoke != null && gpu.DrawSmoke(context, backbuffer, sceneDepth, scene == null ? 0u : (uint)scene->Resolution_Width,

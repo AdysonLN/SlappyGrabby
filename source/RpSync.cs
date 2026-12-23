@@ -23,7 +23,7 @@ public sealed partial class Plugin {
         var first = true;
         foreach(var item in rpItems.Values) {
             var p = item.P;
-            if(p.Owner != me.Address) continue;
+            if(p.Owner != me.Address || item.Going) continue;
             var doing = scene.Doing(p.Id);
             var edit = RpEditOf(item);
             var side = p.Side is { } hand ? RpSide(hand) : p.Mouth ? 2 : -1;
@@ -77,12 +77,12 @@ public sealed partial class Plugin {
         if(!RpReady()) return;
         var scene = RpSceneNow();
         foreach(var item in rpItems.Values.Where(i => i.From.Length > 0).ToArray())
-            if(!remotes.TryGetValue(item.From, out var from) || from.Owner != item.P.Owner || !from.RpProps.Exists(s => s.Number == item.Theirs && s.Type == item.P.Type)) { rpEditsTheirs.Remove(item.P.Id); RpRemove(item.P.Id); }
+            if(!remotes.TryGetValue(item.From, out var from) || from.Owner != item.P.Owner || !from.RpProps.Exists(s => s.Number == item.Theirs && s.Type == item.P.Type)) { rpEditsTheirs.Remove(item.P.Id); RpLetGo(item.P.Id); }
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || !Root(remote.Owner, out var theirsAt, out _, out _)) continue;
             foreach(var said in remote.RpProps) {
                 RpItem? item = null;
-                foreach(var one in rpItems.Values) if(one.From == remote.Uid && one.Theirs == said.Number) item = one;
+                foreach(var one in rpItems.Values) if(one.From == remote.Uid && one.Theirs == said.Number && !one.Going) item = one;
                 if(item == null) {
                     // (one put down's taken in a free hand first: the scene knows no other way in)
                     var side = said.Side is 0 or 1 ? said.Side : RpHeld(remote.Owner, 0) == null ? 0 : 1;

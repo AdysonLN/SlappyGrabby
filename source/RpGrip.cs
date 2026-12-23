@@ -85,7 +85,7 @@ public sealed partial class Plugin {
 
     /// <summary>A prop's hold in this hand. <paramref name="palm"/>: the palm's length, metres; <paramref name="spot"/>: how far
     /// the held spot is up from the prop's flat end.</summary>
-    private static RpGripped RpGripFor(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
+    private static RpGripped RpGripWork(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
         palm = MathF.Max(palm, .01f);
         var radius = how.Radius * size / palm;
         const float rad = MathF.PI / 180;

@@ -501,6 +501,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool PovHead;                        // POV (General tab): your head shrunk and moved down in first person - only on your screen
     public float PovHeadSink = 15f;             // ...moved down this far (cm)
     public float PovHeadSize = 1f;              // ...shrunk to this (% of its size)
+    public bool RpSounds = true;                // props: a lighter, smoke breathed out
     public bool SoundLeash = true, SoundSlaps = true, SoundKiss = true, SoundDps = true;   // leash / chain, slaps, kisses, DPS (moans, impacts, sucks, gags)
     public bool SoundChainMoving = true;        // the leash's chain clinking while it swings (walking, dancing) - off: only its clicks, pops, rattles and yanks
     public float SoundLeashVolume = 1f;         // the leash's sounds this loud (on top of the volume; 1: as they come)
@@ -621,6 +622,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(config.RpHolds < 1) {
             if(config.RpEdits != null) foreach(var key in new List<string>(config.RpEdits.Keys)) if(key.Contains(".4:")) config.RpEdits.Remove(key);
             config.RpHolds = 1;
+        }
+        // (no switches for these any more: a hand's own little motion, smoke and all - always, as they come)
+        (config.RpLife, config.RpSmoke) = (1, true);
+        // (once: a cigarette, a joint start out held Reversed - what was picked before that's let go of)
+        if(config.RpHolds < 2) {
+            config.RpPoses = null;
+            config.RpHolds = 2;
         }
         // (the leash skins: no glow - any tuned with some had it put to 0, once)
         if(!config.LeashGlowCleared) {

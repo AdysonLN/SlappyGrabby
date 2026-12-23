@@ -400,6 +400,8 @@ public sealed partial class Plugin {
             leashSkinsFailed.Clear();
         }
         LeashModAllExpire();
+        // (yours before anyone's: what room there is, for what you hold)
+        if(SelfActor()?.Address is { } self) wanted.Sort((a, b) => (a.Holder == self ? 0 : 1).CompareTo(b.Holder == self ? 0 : 1));
         foreach(var key in wanted) {
             var skin = skins[key];
             var isPhone = PropStandInSlot(key.Leashed);
@@ -433,7 +435,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(key.Holder) || BetweenAreas || LeashOwnFailed || !PrepareLeashFiles()) continue;
             var asked = skin;
             if(!leashModAll) TakeLook(key.Holder, skin);
-            if(!leashModAll && !PrepareLeashSkin(skin)) { if(isPhone) continue; skin = LeashSkinClassic; }
+            if(!leashModAll && !PrepareLeashSkin(skin)) { if(RpSlot(key.Leashed) && !LeashSkinFailed(skin)) RpNoRoom(key.Holder); if(isPhone) continue; skin = LeashSkinClassic; }
             MakeLeashActor(key, now, territory, skin, asked);
         }
         foreach(var (key, a) in leashActors.ToList()) {
@@ -565,6 +567,7 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } you) return;   // (set up from you, below - logging out: no leash made)
         var com = ClientObjectManager.Instance();
         var index = MakeCharacter(com);
+        if(index == 0xFFFFFFFF && RpSlot(key.Leashed)) { RpNoRoom(holder); return; }
         if(index == 0xFFFFFFFF) { Log.Warning("[leash] no free object slot for a leash"); return; }
         cloneIndices.Add((ushort)index);
         var made = com->GetObjectByIndex((ushort)index);

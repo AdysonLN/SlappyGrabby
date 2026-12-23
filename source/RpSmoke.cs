@@ -32,6 +32,7 @@ public sealed partial class Plugin {
         rpSmokers.Clear();
         rpWalks.Clear();
         rpLips.Clear();
+        rpSeams.Clear();
         rpFlows.Clear();
         rpStreams.Clear();
         Volatile.Write(ref smokeFrame, null);
@@ -57,7 +58,7 @@ public sealed partial class Plugin {
             if(p.Fizzy) RpFizz(from, item, dt);
             if(p.Rig.Kind == "lighter") RpBurn(from, item, dt);
         }
-        if(config.RpSmoke) foreach(var cue in scene.Faces) if(cue.Exhale > .03f && rpLips.TryGetValue((nint)cue.Actor, out var mouth)) {
+        if(config.RpSmoke) foreach(var cue in scene.Faces) if(cue.Exhale > .03f && !RpUnseen((nint)cue.Actor) && rpLips.TryGetValue((nint)cue.Actor, out var mouth)) {
             var vape = false;
             foreach(var p in scene.Props.Values) vape |= p.Owner == cue.Actor && p.Busy && p.Rig.Kind == "vape";
             RpBreathe(cue.Actor, mouth.Lips, mouth.Scale, cue.Exhale, vape, dt);
@@ -89,16 +90,21 @@ public sealed partial class Plugin {
         from.Last = tip;
         from.Fast += (fast - from.Fast) * (1 - MathF.Exp(-dt * 8));
         var drawn = Math.Clamp((fast - .10f) / .25f, 0, 1);
-        from.Owed += dt * MathF.Max(44, MathF.Min(fast / .045f, 170));
+        from.Owed += dt * RpSmokeShare(tip) * MathF.Max(44, MathF.Min(fast / .035f, 170));
         var n = (int)from.Owed;
         from.Owed -= n;
         if(n == 0 && drawn > .5f) (n, from.Owed) = (1, 0);   // (never off the tip)
+        // (a stretch ends where the tip was then: laid out round that spot, half of the last one was out in front of the cigarette)
+        var each = n > 0 ? (tip - from.Was) / n : Vector3.Zero;
+        var wide = (.0034f + .0020f * drawn) * size;
+        var long_ = each.Length() * .5f;
+        var back = drawn > 0 && long_ > 1e-5f ? each / (long_ * 2) * ((long_ * StretchOver + wide) * StretchShare(long_, wide)) : Vector3.Zero;
         for(var i = 0; i < n && rpSmoke.Count < SmokeMost - 200; i++) {
             var t = (i + 1f) / n;
             var thin = drawn > .5f || rpAir.Next(4) != 0;
             rpSmoke.Add(new Smoke {
-                At = Vector3.Lerp(from.Was, tip, t) + new Vector3(Air(-1, 1), 0, Air(-1, 1)) * .0009f * size, Go = new Vector3(Air(-.004f, .004f), Air(.066f, .076f), Air(-.004f, .004f)),
-                Age = (1 - t) * dt, Life = Air(3.6f, 5.6f) / (1 + .55f * MathF.Min(from.Fast, 4)), Along = drawn > 0 ? (tip - from.Was) * (.5f / n) : Vector3.Zero, From = (.0034f + .0020f * drawn) * size, To = Air(.040f, .080f) * size, Thick = (thin ? .80f : .85f) * (1 + .9f * drawn), Grow = 1.7f, Turn = Air(-.35f, .35f), Spin = Air(-.12f, .12f),
+                At = Vector3.Lerp(from.Was, tip, t) - back + new Vector3(Air(-1, 1), 0, Air(-1, 1)) * .0009f * size, Go = new Vector3(Air(-.004f, .004f), Air(.066f, .076f), Air(-.004f, .004f)),
+                Age = (1 - t) * dt, Life = Air(3.6f, 5.6f) / (1 + .55f * MathF.Min(from.Fast, 4)), Along = drawn > 0 ? (tip - from.Was) * (.5f / n) : Vector3.Zero, From = wide, To = Air(.040f, .080f) * size, Thick = (thin ? .80f : .85f) * (1 + .9f * drawn), Grow = 1.7f, Turn = Air(-.35f, .35f), Spin = Air(-.12f, .12f),
                 Own = Air(0, 60), Stretch = Air(1.5f, 2.1f), Light = Air(.95f, 1.08f), Rise = .012f, Drag = .16f, Sway = .034f, Tile = thin ? 12 + rpAir.Next(3) : 8 + rpAir.Next(4),
             });
         }
@@ -125,7 +131,7 @@ public sealed partial class Plugin {
 
     /// <summary>Blown out: a narrow jet from the lips, slowed by the air, billowing out and hanging there.</summary>
     private void RpBreathe(long who, SlappyProps.Pose lips, float scale, float strength, bool vape, float dt) {
-        var owed = rpBreath.GetValueOrDefault(who) + dt * strength * (vape ? 62 : 46);
+        var owed = rpBreath.GetValueOrDefault(who) + dt * strength * (vape ? 62 : 46) * RpSmokeShare(lips.At);
         var n = (int)owed;
         rpBreath[who] = owed - n;
         var ahead = lips.Axis(Vector3.UnitZ);
@@ -187,9 +193,11 @@ public sealed partial class Plugin {
         var right = SafeNormal(Vector3.Cross(Vector3.UnitY, view), Vector3.UnitX);
         float x = Vector3.Dot(s.Along, right), y = Vector3.Dot(s.Along, Vector3.Cross(view, right));
         var half = MathF.Sqrt(x * x + y * y);
-        var share = Math.Clamp(half / size * 1.6f - .4f, 0, 1);   // (hardly longer than it's wide by now: as any)
-        return (half < 1e-5f ? s.Turn : SwingBetween(s.Turn, s.Turn + SwingHalf(MathF.Atan2(-x, y) - s.Turn), share), own + ((half * 1.45f + size) / size - own) * share);
+        var share = StretchShare(half, size);   // (hardly longer than it's wide by now: as any)
+        return (half < 1e-5f ? s.Turn : SwingBetween(s.Turn, s.Turn + SwingHalf(MathF.Atan2(-x, y) - s.Turn), share), own + ((half * StretchOver + size) / size - own) * share);
     }
+    private const float StretchOver = 1.6f;               // (each a little over into the one before it)
+    private static float StretchShare(float half, float wide) => Math.Clamp(half / wide * 1.6f - .4f, 0, 1);
     // (a stretch has no front: half a turn's none)
     private static float SwingHalf(float a) => a - MathF.PI * MathF.Round(a / MathF.PI);
 
@@ -269,6 +277,6 @@ public sealed partial class Plugin {
         }
         var eye = camera - anchor;
         Array.Sort(puffs, 0, n, Comparer<SmokePuff>.Create((a, b) => Vector3.DistanceSquared(b.At, eye).CompareTo(Vector3.DistanceSquared(a.At, eye))));
-        Volatile.Write(ref smokeFrame, n == 0 ? null : new SmokeFrame(puffs, n, anchor, rpSmokeTime, now));
+        Volatile.Write(ref smokeFrame, n == 0 ? null : new SmokeFrame(puffs, n, anchor, rpSmokeTime, now, SmokeView()));
     }
 }

@@ -602,6 +602,13 @@ public sealed partial class Plugin {
                 Shift("j_f_dhoho_" + side, new Vector3(-.0010f, .0006f, .0042f * inward) * sign.Hollow);
             }
             Shift("j_f_dago", new Vector3(0, .0016f, 0) * sign.Swallow);
+            if(sign.Round > 0) foreach(var (part, ahead, off, into) in RpFaceLayers.Round) foreach(var (side, inward) in new[] { ("l", 1f), ("r", -1f) }) {
+                var by = new Vector3(ahead, off, into * inward);
+                // (the inner edge of a lip goes along with the rest of it: only the difference)
+                if(part.EndsWith("_02", StringComparison.Ordinal) && names.TryGetValue("j_f_" + part + "_" + side, out var inner) && inner < count && names.TryGetValue("j_f_" + part[..^1] + "1_" + side, out var outer) && parents[inner] == outer)
+                    foreach(var (whole, a, o, i) in RpFaceLayers.Round) if(whole == part[..^1] + "1") by -= new Vector3(a, o, i * inward);
+                Shift("j_f_" + part + "_" + side, by * sign.Round);
+            }
         } else if(signAmount > 0) {
             // These layers have their own calibrated strength, independent of
             // the idle exaggeration slider. Leave the final blink pass intact.
