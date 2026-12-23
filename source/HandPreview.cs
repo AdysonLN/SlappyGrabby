@@ -217,6 +217,17 @@ public sealed partial class Plugin {
         torsoOthersFrame = -1;
     }
 
+    private const float PreviewSameSpot = 0.008f;   // (m: the mouse as good as still - as Near has it)
+
+    /// <summary>The ghost at a new spot, eased over from how it was drawn: its seat, the collarbone and the fingers' curl.
+    /// Not its turn: the way it's in use is fallen back on where the arm comes straight at the skin (HandWay.OnSkin).</summary>
+    private static void EaseGhostFrom(HandHold hold, HandHold before) {
+        (hold.SeatLift, hold.SeatSlope, hold.Shoulder) = (before.SeatLift, before.SeatSlope, before.Shoulder);
+        before.Curl.CopyTo(hold.Curl, 0);
+        before.CurlGoal.CopyTo(hold.CurlGoal, 0);
+        (hold.PreviewWrappedAt, hold.PreviewWrapContact) = (before.PreviewWrappedAt, before.PreviewWrapContact);
+    }
+
     private unsafe void SolveHandPreview() {
         var now = Environment.TickCount64;
         if(Volatile.Read(ref handPreviewRequest) is not { } request) return;
@@ -275,12 +286,20 @@ public sealed partial class Plugin {
                     var continuing = previewHolds[hand];
                     if(continuing != null && (continuing.Actor != target.Actor || continuing.Zone != target.Zone ||
                         (target.Lock != null && continuing.HairLock != target.Lock))) continuing = null;
+                    // (moved on: a new hold, as a click there makes - gone on with, it was a hand slid there, which keeps the
+                    // way and shape it had where the mouse came from. Only what's eased for the eye is taken along)
+                    var before = continuing;
+                    if(before != null && Vector3.DistanceSquared(before.PreviewFrom, request.Contact) > PreviewSameSpot * PreviewSameSpot) continuing = null;
                     var hold = NewPlannedHold(target, hand, plan.LooseAt[i], request.Vertex, i != 0, 1f, preview: true, continuing, request.Hit);
+                    if(continuing == null) {
+                        hold.PreviewFrom = request.Contact;
+                        if(before != null) EaseGhostFrom(hold, before);
+                    }
                     hold.PreviewStep = step;
                     // Track cumulative movement since the last contact solve. Changing
                     // vertex IDs on a dense mesh need not refit ten fingers at once.
                     var distance = request.Partner == null ? 0.006f : 0.015f;
-                    hold.PreviewWrapNow = continuing == null || now - hold.PreviewWrappedAt >= 220 ||
+                    hold.PreviewWrapNow = before == null || now - hold.PreviewWrappedAt >= 220 ||
                         Vector3.DistanceSquared(hold.PreviewWrapContact, request.Contact) >= distance * distance;
                     if(hold.PreviewWrapNow) {
                         hold.PreviewWrappedAt = now;

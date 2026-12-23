@@ -46,6 +46,7 @@ public sealed partial class Plugin {
         public bool PreviewWrapNow;
         public long PreviewWrappedAt;
         public Vector3 PreviewWrapContact;
+        public Vector3 PreviewFrom;         // (the ghost: the contact this hold was made for)
         public int ChainIndex = -1;         // penis: the chain the hand is on
         public bool Away;                   // out of reach for now (let go; takes hold again when back in reach)
         public float FarFor;                // how long it's been out of reach (s)
