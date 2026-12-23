@@ -1773,7 +1773,7 @@ public sealed partial class Plugin {
         if(minionPicked is { } onMinion && onMinion.Actor == actor && MinionSpotNow(actor, onMinion.Spot, out point, out _)) return true;
         switch(type) {
             case "cockring":
-                if(!ShaftRing(actor, out point, out _)) break;
+                if(!ShaftRing(actor, out point, out _, MyTune)) break;
                 return true;
             case "nipple":
                 // (the spot picked for the clamps - or the tips)
@@ -1839,14 +1839,17 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where the penis ring goes (world) - on the erect shaft, a little way along from its base (or the flaccid
-    /// one, or the crotch) - and the way along the shaft there.</summary>
+    /// one, or the crotch) - and the way along the shaft there. (With a <paramref name="tuned"/> that leaves how far along as it
+    /// comes, on a measured shaft: in its middle as measured - MeasuredBody.cs.)</summary>
     private unsafe bool ShaftRing(nint actor, out Vector3 point, out Vector3 shaft, LeashTune? tuned = null) {
         var tune = tuned ?? MyTune;
         point = shaft = default;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         Vector3 local, way;
-        if(ShowingChain(actor, pose, ErectBones, out var a, out var b) || ShowingChain(actor, pose, FlaccidBones, out a, out b)) {
+        var erect = ShowingChain(actor, pose, ErectBones, out var a, out var b);
+        if(erect || ShowingChain(actor, pose, FlaccidBones, out a, out b)) {
+            if(tuned != null && MathF.Abs(tune.RingAlong - DefaultTune.RingAlong) < 0.0001f && MeasuredShaftRing(actor, tune.RingAlong, !erect, out point, out shaft, out _)) return true;
             way = Vector3.Normalize(b - a);
             local = a + (b - a) * Math.Clamp(tune.RingAlong, 0f, 1f);
         } else {

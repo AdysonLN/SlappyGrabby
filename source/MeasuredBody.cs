@@ -117,6 +117,8 @@ public sealed partial class Plugin {
     private sealed class MeasuredRests {
         public readonly Vector3? Tip;           // (its shaft's very end: against TipBone's...)
         public readonly bool TipSoft;           // (...of the flaccid one)
+        public readonly float? TipPast;         // (how far its shaft's skin goes on past the last joint, as a share of its joints' length: dpsTips...)
+        public readonly float ShaftJoints;      // (...and that length, as a share of how far the skin goes)
         public readonly (Vector3 Left, Vector3 Right, float Size)? Breasts;   // (the middles of their balls, against j_mune_*; how big across they are)
         public readonly Vector3? LipsBy;        // (LineUpShift: the lips' middle from where their joints have it, against the head's bone...)
         public readonly Vector3? BreastsBy;     // (...and the breasts' from where TitsBreasts has the usual one's, against the chest's)
@@ -133,6 +135,10 @@ public sealed partial class Plugin {
             if(body.Parts.Shaft is { } shaft) {
                 TipSoft = body.Parts.ShaftSoft;
                 if(Rest(TipBone(TipSoft ? PenisFlaccid : PenisErect), out _, out var undo) && Vector3.Transform(shaft.Tip.Rest, undo) is var tip && Near(tip, TipPointMost)) Tip = tip;
+                var chain = TipSoft ? FlaccidBones : ErectBones;
+                var joints = 0f;
+                for(var i = 1; i < chain.Length; i++) joints += Rest(chain[i - 1], out var one, out _) && Rest(chain[i], out var next, out _) ? Vector3.Distance(one.Translation, next.Translation) : float.NaN;
+                if(shaft.Bones.Length == chain.Length && joints > 0.01f && shaft.Run > 0.01f) (TipPast, ShaftJoints) = (Math.Clamp(shaft.Run / joints - 1f, 0f, 0.6f), joints / shaft.Run);
             }
             if(body.Parts.Tongue is { Bones.Length: > 0 } tongue && body.Bones[tongue.Bones[^1]].Name == TongueEnd && Rest(TongueEnd, out _, out var ofTongue) &&
                Vector3.Transform(tongue.Tip.Rest, ofTongue) is var end && Near(end, 0.05f)) Tongue = end;
@@ -163,7 +169,8 @@ public sealed partial class Plugin {
         public readonly (int Bone, Matrix4x4? OnHip)[] Clit = [];   // (these are places in the body's bones - and its own bones as they rest against the hip's)
         public readonly int[] Hip = new int[2];                 // (each opening's bone)
         public readonly int[] HipOnly;                          // (the butthole's, as MeasuredBones takes it)
-        public readonly int[] Shaft;                            // (its shaft's rings and tip)
+        public readonly int[] Shaft;                            // (its shaft's rings, root and tip)
+        public readonly BodyRing[] ShaftCuts;                   // (what goes round it: MeasuredShaftRing)
         public readonly OpeningPlace?[] Rest = new OpeningPlace?[2];
         public readonly MouthPlace? Mouth;
         public readonly int Head;                               // (the mouth's bone)
@@ -184,7 +191,10 @@ public sealed partial class Plugin {
                 Holes[i] = holes[i] is { } h ? Of([h.Spot, .. h.Left, .. h.Right, h.Inner ?? h.Spot]) : [];
                 Hip[i] = body.BoneNamed(DpsBone(i));
             }
-            Shaft = body.Parts.Shaft is { } shaft ? Of([.. shaft.Rings.Select(r => r.Middle), shaft.Tip]) : [];
+            // (from its root on, where there's one: the first ring after it is still open to the body on a side - up to 11 mm off
+            // the shaft's middle, toward its closed side - and left out)
+            ShaftCuts = body.Parts.Shaft is not { } round ? [] : round.Root is { } root ? [root, .. round.Rings.Skip(1)] : round.Rings;
+            Shaft = body.Parts.Shaft is { } shaft ? Of([.. shaft.Rings.Concat(ShaftCuts).Select(r => r.Middle), shaft.Tip]) : [];
             Neck = body.Shape.Neck is { } neck ? Of([neck.Front, neck.Back, neck.Left, neck.Right]) : [];
             if(body.Parts.Clit is { } clit && Hip[0] >= 0 && Matrix4x4.Invert(body.Bones[Hip[0]].Reference, out var offHip))
                 Clit = Array.ConvertAll(Of([clit]), b => (b, body.Bones[b] is var bone && (bone.Name.StartsWith("iv_kuritto", StringComparison.Ordinal) || bone.Name.StartsWith("nf_clit", StringComparison.Ordinal)) ? bone.Reference * offHip : (Matrix4x4?)null));
@@ -749,6 +759,11 @@ public sealed partial class Plugin {
         return (local, right, new(Vector3.Dot(off, way), Vector3.Dot(off, up), Vector3.Dot(off, Vector3.Cross(way, up))));
     }
 
+    /// <summary>How far its shaft's skin goes on past the last joint as measured, as a share of its joints' length - for the shaft on
+    /// those joints (0 the erect one's, 1 the flaccid one's). Null: not measured, the other one was, or in a cage.</summary>
+    private float? MeasuredTipPast(nint actor, int chain) =>
+        MeasuredAsk(actor)?.Rests is { TipPast: { } past } rests && rests.TipSoft == (chain == 1) && CageOf(actor) == null ? past : null;
+
     /// <summary>Its shaft as measured. Null: not measured, or none found (one that isn't skin, a strap-on's say, isn't).</summary>
     private BodyTube? MeasuredShaft(nint actor, bool ask) => MeasuredFor(actor, ask)?.Parts!.Shaft;
 
@@ -837,6 +852,26 @@ public sealed partial class Plugin {
         }
         share = Math.Clamp(along / MathF.Max(tube.Length, 1e-3f), 0f, 1f);
         return best < float.MaxValue && float.IsFinite(tube.Length);
+    }
+
+    /// <summary>Its shaft's cross-section as measured and posed now, <paramref name="along"/> its joints (0 base, 1 the last one) but
+    /// no nearer the body than where it leaves it: its middle, the way along the shaft there, how thick (world) - for what goes round
+    /// it. False: not measured, or the other one was (<paramref name="soft"/>: the flaccid one's asked for).</summary>
+    private bool MeasuredShaftRing(nint actor, float along, bool soft, out Vector3 centre, out Vector3 way, out float radius) {
+        centre = way = default;
+        radius = 0f;
+        if(MeasuredFor(actor) is not { Outfit: { ShaftCuts: { Length: >= 2 } cuts, Rests: { ShaftJoints: > 0f } rests } outfit } m || rests.TipSoft != soft ||
+           MeasuredBones(actor, m, outfit.Shaft) is not { } bones || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        if(OnBoneThread) measuredUsed.Add(actor);
+        var at = Math.Clamp(along * rests.ShaftJoints, cuts[0].Along, cuts[^1].Along);
+        var i = 1;
+        while(i < cuts.Length - 1 && cuts[i].Along < at) i++;
+        var share = (at - cuts[i - 1].Along) / MathF.Max(cuts[i].Along - cuts[i - 1].Along, 1e-4f);
+        var ((a, thick), (b, on)) = (cuts[i - 1].At(bones), cuts[i].At(bones));
+        centre = rootAt + Vector3.Transform(Vector3.Lerp(a, b, share) * rootScale, rootTurn);
+        way = SafeNormal(Vector3.Transform((b - a) * rootScale, rootTurn), default);
+        radius = (thick + (on - thick) * share) * rootScale.Y;
+        return way != default && radius is > 0.002f and < 0.15f && float.IsFinite(centre.X + centre.Y + centre.Z);
     }
 
     /// <summary>Its pussy's (0) or butthole's (1) opening as measured and posed now, for fingers into it (HandGrasp.cs), in the

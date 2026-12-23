@@ -1197,7 +1197,9 @@ public sealed partial class Plugin {
         for(var i = 1; i < count; i++) along[i] = along[i - 1] + Vector3.Distance(places[i], places[i - 1]);
         var tip = count > 1 ? along[count - 1] - along[count - 2] : 0.03f;
         // (the skin goes on past the last joint - the glans: as far as this body's own model does, where that's known)
-        if(dpsTips.TryGetValue(from, out var tips) && whichChain < tips.Past.Length && tips.Past[whichChain] > 0) tip = MathF.Max(tip, tips.Past[whichChain] * along[count - 1]);
+        // (measured: as that has it - MeasuredBody.cs)
+        var skinPast = MeasuredTipPast(from, whichChain) ?? (dpsTips.TryGetValue(from, out var tips) && whichChain < tips.Past.Length ? tips.Past[whichChain] : 0f);
+        if(skinPast > 0) tip = MathF.Max(tip, skinPast * along[count - 1]);
         var length = along[count - 1] + tip;
         if(length < 0.01f || !float.IsFinite(length)) return;
         // (how long it is, m - for the head bobbing on it: Oral.cs)
