@@ -80,7 +80,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where a mouth is, in the head bone's own space: the middle of the lips at rest (shut) and as last drawn, and the
-    /// back of it, where the tongue comes from - in there it runs straight back. Size: how big the head's drawn.</summary>
+    /// back of it. Size: how big the head's drawn.</summary>
     private sealed class MouthPlace(Vector3 rest, Vector3 now, Vector3 back) {
         public readonly Vector3 Rest = rest, Back = back;
         public Vector3 Now = now;
@@ -112,11 +112,11 @@ public sealed partial class Plugin {
             }
             Shaft = body.Parts.Shaft is { } shaft ? Of([.. shaft.Rings.Select(r => r.Middle), shaft.Tip]) : [];
             Head = body.BoneNamed(DpsBone(2));
-            if(body.Parts.Lips is { } lips && Head >= 0 && body.BoneNamed("j_f_bero_01") is >= 0 and var tongue &&
+            if(body.Parts.Lips is { Back: { } inmost } lips && Head >= 0 &&
                Matrix4x4.Decompose(body.Bones[Head].Reference, out _, out var headTurn, out var head)) {
                 var undo = Quaternion.Inverse(headTurn);
                 var at = Vector3.Transform(lips.Middle.Rest - head, undo);
-                Mouth = new(at, at, Vector3.Transform(body.Bones[tongue].Reference.Translation - head, undo));
+                Mouth = new(at, at, Vector3.Transform(inmost.Rest - head, undo));
             }
             var mouth = Mouth != null ? Of([body.Parts.Lips!.Middle]).Append(Head) : [];
             Needs = Balls.Concat(Fronts).Concat(Holes).SelectMany(b => b).Concat(Shaft).Concat(Hip).Concat(mouth).Where(b => b >= 0).Distinct().Order().ToArray();
