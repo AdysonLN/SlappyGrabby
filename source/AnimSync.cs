@@ -22,7 +22,6 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's side of it, as their state has it.</summary>
     private sealed class AnimSide {
-        public bool Ready;                  // (such a plugin runs there)
         public AnimTold? Told;
         public long Sent, Came;             // (their clock as it was sent, yours as it came)
         public (string To, int Token)[] No = Array.Empty<(string To, int Token)>();
@@ -69,7 +68,7 @@ public sealed partial class Plugin {
                 if(!TryGetAuthorizedOwner(uid, out var actor)) continue;
                 var index = AnimNear(actor) ? Objects.FirstOrDefault(o => o.Address == actor)?.ObjectIndex ?? -1 : -1;
                 var side = remotes.TryGetValue(uid, out var r) ? r.Anim : null;
-                list.Add(new { uid, name = NameOf(actor), index, policy = AnimPolicy(uid).ToString().ToLowerInvariant(), ready = side?.Ready == true, token = side?.Told?.Token ?? 0 });
+                list.Add(new { uid, name = NameOf(actor), index, policy = AnimPolicy(uid).ToString().ToLowerInvariant(), ready = syncPeers[uid].AnimReady, token = side?.Told?.Token ?? 0 });
             }
         return JsonSerializer.Serialize(new { self = config.Enabled ? syncUid : string.Empty, peers = list });
     }
@@ -115,7 +114,7 @@ public sealed partial class Plugin {
 
     private void ReceiveAnim(RemotePlayer r, JsonElement d, bool buffered) {
         var side = r.Anim;
-        side.Ready = Int(d, "animOn", 0) == 1;
+        if(syncPeers.TryGetValue(r.Uid, out var peer)) peer.AnimReady = Int(d, "animOn", 0) == 1;
         var told = ReadAnim(d);
         // (a state kept from before: what it asks is old - unless it's about the one going on)
         if(buffered && !(told != null && (animMine?.Token == told.Token || (animOpen.TryGetValue(r.Uid, out var open) && open.Token == told.Token)))) return;
@@ -138,8 +137,9 @@ public sealed partial class Plugin {
 
     // ------------------------------------------------------------------ let through or not
 
-    private bool AnimNear(nint actor) => SelfActor() is { } me && actor != 0 && actor != me.Address && ObjectAlive(actor) &&
-        Root(actor, out var at, out _, out _) && Vector3.DistanceSquared(at, me.Position) < AnimReach * AnimReach;
+    // (by where they stand, not their body: a sync plugin putting them on anew takes that away for a moment, and they were "not here")
+    private bool AnimNear(nint actor) => SelfActor() is { } me && actor != 0 && actor != me.Address &&
+        Objects.FirstOrDefault(o => o.Address == actor) is { } them && Vector3.DistanceSquared(them.Position, me.Position) < AnimReach * AnimReach;
 
     /// <summary>What someone says about it to you, if they do.</summary>
     private AnimTold? AnimToMe(RemotePlayer r) => syncUid.Length > 0 && r.Anim.Told is { } told && told.To.Contains(syncUid) ? told : null;
