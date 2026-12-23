@@ -824,18 +824,30 @@ public sealed partial class Plugin {
                 s.OffsetTarget = s.TurnTarget = Vector3.Zero;
                 s.BulgeTarget = 0;
             }
-        } else {
-            // (a click on the tail you drag them by, with that hand's button: it lets go - TailDrag.cs)
-            if(TailDragClicked(t, press.Button)) { press = null; return; }
+        }
+        // (a click on the tail you drag them by, with that hand's button: it lets go - TailDrag.cs)
+        else if(TailDragClicked(t, press.Button)) { press = null; return; }
+        var brief = MeantAsSlap(press, now);
+        if(!press.Grabbing || brief) {
             // a click: a slap - with your hand, if it reaches (the part jolts when the hand gets there), else at once
             var pair = press.Pair;
             // (by hand: harder - a real swing behind it)
             Action hit = pair is { } both ? () => SlapBoth(t, both, now) : () => SlapOne(t, now);
             Action handHit = pair is { } both2 ? () => SlapBoth(t, both2, now, HandSlapBoost) : () => SlapOne(t, now, HandSlapBoost);
-            if(!(config.UseHands && config.HandSlaps && HandSlap(t, pair, press.Button, press.Vertex, handHit, press.Hit))) hit();
+            if(!(config.UseHands && config.HandSlaps && HandSlap(t, pair, press.Button, press.Vertex, handHit, press.Hit)) && !brief) hit();
         }
         press = null;
     }
+
+    private const float BriefTouch = 0.5f, BriefDrag = 24f;   // (a hand on their butt let go this soon after the press (s), the mouse not moved further (px))
+
+    /// <summary>Your hand sent to someone else's butt and let go again at once, nothing pulled: meant as a slap. Told as it's
+    /// let go, so taking hold never waits for it.</summary>
+    private bool MeantAsSlap(Press p, double now) => p is { Grabbing: true, Hands: true } && config.HandSlaps && SwungSlap(p.Target.Zone, p.Target.Actor, SelfActor()?.Address ?? 0) &&
+        now - p.StartTime < BriefTouch && Vector2.Distance(ImGui.GetMousePos(), p.StartMouse) < BriefDrag * UiScale;
+
+    /// <summary>A slap there is swung in on an arc (SlapSwing.cs): on someone else's butt.</summary>
+    private static bool SwungSlap(int zone, nint on, nint slapper) => ZoneDef.All[zone].Kind == ZoneKind.Butt && on != slapper;
 
     private int slapCounter;
 
@@ -934,6 +946,7 @@ public sealed partial class Plugin {
             swung.Slap = true;
             swung.SlapId = ++slapCounter;   // (pairs see it too: RemoteHands.cs)
             swung.SlapGroup = pair != null;
+            if(SwungSlap(swung.Zone, swung.Actor, SelfActor()?.Address ?? 0)) swung.SwingFrom(before[s]);
             if(first) { swung.SlapImpact = hit; first = false; }
             SlapShaftSide(swung);
         }

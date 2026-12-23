@@ -168,6 +168,20 @@ public sealed partial class Plugin {
         public int SlapId;                  // (a slap by hand: which one - sent to pairs, who play it too; 0: not a slap)
         public bool SlapGroup;              // (one of a group slap's two hands)
         public nint Slapper;                // (a pair's slap: whose hand it is - its side of the penis is theirs)
+        public bool SlapArc;                // (on someone else's butt: swung in on an arc and on across it - SlapSwing.cs)
+        public int SlapSide;                // (...which way along the skin it's wound up: +1 / -1, 0 not chosen yet)
+        public float SlapFrom;              // (...the arm out there already as it began - reaching, or back from the last one: how much of it)
+        public Vector3 SlapOffFrom, SlapOff;   // (...the palm off its spot then, and now: arm lengths)
+
+        /// <summary>A slap on someone else's butt, going on from where the arm is: <paramref name="was"/> had it till now.</summary>
+        public void SwingFrom(HandHold? was) {
+            SlapArc = true;
+            if(was == null || was.Actor != Actor || was.Weight <= 0) return;
+            SlapFrom = SmoothStep(was.Weight);
+            SlapOffFrom = was.SlapOff;
+            (Shoulder, Pole, ChestPole, Swing, TargetFrame) = (was.Shoulder, was.Pole, was.ChestPole, was.Swing, was.TargetFrame);
+            (Roll, HasRoll, WantedHand, HasWantedHand) = (was.Roll, was.HasRoll, was.WantedHand, was.HasWantedHand);
+        }
         public int GripFrom;
         public float GripTopRoom = GripTopStart;   // ("The top" / "Underneath": how far round from the side grip the hand turns toward it, degrees - natural arms widen / narrow it by the wrist's bend)
         public int GripTopFrom;                     // (the GripFrom that room is for: another, and it starts afresh)
@@ -1805,6 +1819,7 @@ public sealed partial class Plugin {
     private const float ShoulderDrop = 0.2f;                        // how much of a downward reach the collarbone follows    // the collarbone turns at most this much
     private const float SlapWindTime = 0.16f, SlapSwingTime = 0.07f, SlapBackTime = 0.45f;   // a slap: the wind-up, the swing in, back to the animation
     private const float SlapWindBack = 0.24f, SlapWindUp = 0.10f;   // (wound up: the palm this far back off the spot, and up)
+    private static float SlapHitAt(HandHold hold) => hold.SlapArc ? SlapSwing.HitAt : SlapWindTime + SlapSwingTime;
     private const float ReachTime = 0.25f, ReleaseTime = 0.6f;     // seconds to take hold / to go back to the animation
     private const float PalmThickness = 0.013f, FingerThickness = 0.008f;   // palm / finger bone line to its skin, model units
     private const float SkinTouch = 0.002f;                                  // the hand's own skin this far off the part's
@@ -2659,15 +2674,22 @@ public sealed partial class Plugin {
         deltaActors = followed.ToArray();
     }
 
+    /// <summary>A slap's time going on: wound up, swung in - and on someone's butt, on across it. False: none, or its hand's
+    /// only going back now.</summary>
+    private static bool SlapGoesOn(HandHold hold, float dt) {
+        if(!hold.Slap || (hold.SlapHit && !(hold.SlapArc && hold.SlapT < SlapSwing.Over))) return false;
+        hold.SlapT += dt;
+        if(!hold.SlapHit) hold.Weight = hold.SlapFrom + (1 - hold.SlapFrom) * SmoothStep(Math.Clamp(hold.SlapT / (hold.SlapArc ? SlapSwing.WindTime : SlapWindTime), 0, 1));
+        return true;
+    }
+
     /// <summary>A pair's hands not posed this frame (off the screen, far off): only their time goes on - a slap that's over
     /// by then is over, not played once you look; one let go of is gone once it would be.</summary>
     private void HandsUnseen(HandHold?[] set) {
         for(var side = 0; side < 2; side++) {
             if(set[side] is not { } hold) continue;
-            if(hold.Slap && !hold.SlapHit) {
-                hold.SlapT += lastDt;
-                hold.Weight = SmoothStep(Math.Clamp(hold.SlapT / SlapWindTime, 0, 1));
-                if(hold.SlapT < SlapWindTime + SlapSwingTime) continue;
+            if(SlapGoesOn(hold, lastDt)) {
+                if(hold.SlapHit || hold.SlapT < SlapHitAt(hold)) continue;
                 hold.SlapHit = hold.Releasing = true;
                 hold.SlapImpact = null;
             } else hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -lastDt / (hold.Slap ? SlapBackTime : ReleaseTime) : lastDt / ReachTime), 0, 1);
@@ -2783,15 +2805,12 @@ public sealed partial class Plugin {
             // (only while they're still there: reading a gone character's skeletons crashed the game)
             if(hold.Loose && !hold.Releasing && ObjectAlive(hold.Actor)) LooseGripFromPose(hold);
             // a slap: wound up (the hand drawn back, up and out), then swung in hard - the hit - and straight back
-            if(hold.Slap && !hold.SlapHit) {
-                hold.SlapT += dt;
-                hold.Weight = SmoothStep(Math.Clamp(hold.SlapT / SlapWindTime, 0, 1));
-            } else hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -dt / (hold.Slap ? SlapBackTime : ReleaseTime) : dt / (hold.NewArm == true ? ArmReachTime : ReachTime)), 0, 1);   // (eased: see the blend)
+            if(!SlapGoesOn(hold, dt)) hold.Weight = Math.Clamp(hold.Weight + (hold.Releasing || hold.Away ? -dt / (hold.Slap ? SlapBackTime : ReleaseTime) : dt / (hold.NewArm == true ? ArmReachTime : ReachTime)), 0, 1);   // (eased: see the blend)
             // (held by the neck: the one held does nothing with that hand - left as the game has it. Its weight none too: let
             // go, or held another way, it starts from there - not from a hold it was never drawn in)
             if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
                HoldHandLeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) { hold.Weight = 0; continue; }
-            if(hold.Slap && !hold.SlapHit && hold.SlapT >= SlapWindTime + SlapSwingTime) {
+            if(hold.Slap && !hold.SlapHit && hold.SlapT >= SlapHitAt(hold)) {
                 hold.SlapHit = true;
                 hold.Releasing = true;
                 try { hold.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex.Message})"); }
@@ -3517,7 +3536,20 @@ public sealed partial class Plugin {
             // tapping a flaccid penis: the hand hangs in front of it, palm to the body, and the wrist flicks the fingers
             // onto it (PenisPat.cs - from the example)
             if(hold.Pat && !grip) PatHandPose(hold, surface, outward, partUp, shoulder, unit, out palmTarget, out palmFace, out fingerWay);
-            if(hold.Slap && !hold.SlapHit && !grip) {
+            // (on someone else's butt: wound up out to the side, swung in round onto the skin, on across it)
+            if(hold.SlapArc) {
+                Read(pose, fore, out var slapElbow, out _);
+                Read(pose, hand, out var slapWrist, out _);
+                var arm = Vector3.Distance(shoulder, slapElbow) + Vector3.Distance(slapElbow, slapWrist);
+                var off = -palmFace;
+                var way = SlapSwing.Side(palmTarget, off, Vector3.UnitY, shoulder, side == 0 ? Vector3.UnitX : -Vector3.UnitX, arm, ref hold.SlapSide);
+                var wound = SlapSwing.Wound(way, off, Vector3.UnitY, (shoulder - palmTarget) / arm);
+                (hold.SlapOff, var turned) = SlapSwing.At(hold.SlapT, hold.SlapFrom > 0, hold.SlapOffFrom, wound, way, off);
+                palmTarget += hold.SlapOff * arm;
+                var round = Quaternion.CreateFromAxisAngle(SafeNormal(Vector3.Cross(way, palmFace), Vector3.UnitY), turned);
+                palmFace = Vector3.Transform(palmFace, round);
+                fingerWay = Vector3.Transform(fingerWay, round);
+            } else if(hold.Slap && !hold.SlapHit && !grip) {
                 var back = -palmFace * SlapWindBack + bodyUp * SlapWindUp;
                 var swing = Math.Clamp((hold.SlapT - SlapWindTime) / SlapSwingTime, 0, 1);
                 palmTarget += Vector3.Lerp(back, palmFace * 0.02f, swing * swing);
@@ -4073,7 +4105,7 @@ public sealed partial class Plugin {
                         if(hold.FingerIn) hold.FingerInAt = clock.Elapsed.TotalSeconds;
                     }
                 }
-                else if(hold.Pat) ExactHand(body, pose, side, side == 0 ? PatShapeLeft : PatShapeRight, touched);   // (tapping: the example's flat hand)
+                else if(hold.Pat || hold.SlapArc) ExactHand(body, pose, side, side == 0 ? PatShapeLeft : PatShapeRight, touched);   // (tapping: the example's flat hand - a slap on the butt too)
                 else if(def.Kind == ZoneKind.Hand) ExactHand(body, pose, side, hold.MeetShape ?? HoldShape(hold.MeetLead, side), touched);
                 else if(def.Kind == ZoneKind.Skin) {
                     // resting on the skin: the area's hand shape (else the open hand), then each finger (and the thumb)
