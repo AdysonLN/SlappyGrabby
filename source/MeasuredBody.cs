@@ -49,6 +49,7 @@ public sealed partial class Plugin {
         public BodyParts? Parts => Body?.Parts;
         public OpeningPlace?[] Openings = new OpeningPlace?[2];   // (its pussy's and butthole's places: MeasuredOpenings - kept while it's measured again)
         public MouthPlace? Mouth;                                 // (its mouth's: kept likewise)
+        public MeasuredRests? Rests;                              // (its points on one bone: kept likewise)
         public long OpenedAt;                       // (when we last posed an opening of it: HolePose)
         public Matrix4x4[] Seen = Array.Empty<Matrix4x4>();    // (as last drawn: only the ones in Outfit.Needs are kept up)
         public SkinCloud? FrontCloud;               // (the skin and the body MeasuredFrontVertex looked at last...)
@@ -88,6 +89,45 @@ public sealed partial class Plugin {
         public float Size = 1f;
     }
 
+    /// <summary>Points of a body at rest, each in the own space of a bone that's read anyway: for where the usual body's fixed
+    /// point stood, on the pose as it is just then. Never changed once made (the bone update reads it too). Null: not
+    /// measured.</summary>
+    private sealed class MeasuredRests {
+        public readonly Vector3? Tip;           // (its shaft's very end: against TipBone's...)
+        public readonly bool TipSoft;           // (...of the flaccid one)
+        public readonly (Vector3 Left, Vector3 Right, float Size)? Breasts;   // (the middles of their balls, against j_mune_*; how big across they are)
+        public readonly Vector3? LipsBy;        // (LineUpShift: the lips' middle from where their joints have it, against the head's bone...)
+        public readonly Vector3? BreastsBy;     // (...and the breasts' from where TitsBreasts has the usual one's, against the chest's)
+
+        public MeasuredRests(BodyMeasures body) {
+            bool Rest(string name, out Matrix4x4 bone, out Matrix4x4 undo) {
+                bone = undo = default;
+                if(body.BoneNamed(name) is not (>= 0 and var at)) return false;
+                bone = body.Bones[at].Reference;
+                return Matrix4x4.Invert(bone, out undo);
+            }
+            static bool Near(Vector3 v, float most) => float.IsFinite(v.X + v.Y + v.Z) && v.Length() < most;   // (a point that could be that part's)
+            if(body.Parts.Shaft is { } shaft) {
+                TipSoft = body.Parts.ShaftSoft;
+                if(Rest(TipBone(TipSoft ? PenisFlaccid : PenisErect), out _, out var undo) && Vector3.Transform(shaft.Tip.Rest, undo) is var tip && Near(tip, TipPointMost)) Tip = tip;
+            }
+            if(body.Parts.Lips is { } lips && Rest(DpsBone(2), out _, out var ofHead)) {
+                var joints = Vector3.Zero;
+                var found = 0;
+                foreach(var name in LineUpLips) if(Rest(name, out var joint, out _)) { joints += joint.Translation; found++; }
+                // (4 mm in front of their joints: as KissLipsBase has the lips)
+                if(found == LineUpLips.Length && Vector3.TransformNormal(lips.Middle.Rest - (joints / found + new Vector3(0f, 0f, 0.004f)), ofHead) is var by && Near(by, 0.1f)) LipsBy = by;
+            }
+            if(body.Shape.Breast(true) is not { } left || body.Shape.Breast(false) is not { } right ||
+               !Rest("j_mune_l", out var leftBone, out var ofLeft) || !Rest("j_mune_r", out var rightBone, out var ofRight)) return;
+            var (leftAt, rightAt, size) = (Vector3.Transform(left.Middle.Rest, ofLeft), Vector3.Transform(right.Middle.Rest, ofRight), left.Radius + right.Radius);
+            if(!Near(leftAt, 0.3f) || !Near(rightAt, 0.3f) || !(size is > 0.02f and < 0.6f)) return;
+            Breasts = (leftAt, rightAt, size);
+            var usual = (Vector3.Transform(TitsFrontL * (TitsBreastLength * 0.5f), leftBone) + Vector3.Transform(TitsFrontR * (TitsBreastLength * 0.5f), rightBone)) * 0.5f;
+            if(Rest(DpsBone(DpsTits), out _, out var ofChest) && Vector3.TransformNormal((left.Middle.Rest + right.Middle.Rest) * 0.5f - usual, ofChest) is var off && Near(off, 0.1f)) BreastsBy = off;
+        }
+    }
+
     /// <summary>What's worked out once from what was measured, for everyone who wears the same. A spot's bones: their places in
     /// Needs.</summary>
     private sealed class MeasuredOutfit {
@@ -101,8 +141,10 @@ public sealed partial class Plugin {
         public readonly int Head;                               // (the mouth's bone)
         public readonly (string? Bone, Vector3 Tip)[] Ears = new (string?, Vector3)[2];   // (one-bone or not: its first bone, the tip in that one's space)
         public readonly TailFit?[] Fits = new TailFit?[3];      // (made from Parts' tail and ears - TailFit.cs)
+        public readonly MeasuredRests Rests;
 
         public MeasuredOutfit(BodyMeasures body) {
+            Rests = new(body);
             BodyBall?[] balls = [body.Shape.Breast(true), body.Shape.Breast(false), body.Shape.Butt(true), body.Shape.Butt(false)];
             BodyOpening?[] holes = [body.Parts.Front, body.Parts.Rear];
             static int[] Of(BodySpot[] spots) => BodyMeasures.NeededBy(spots);
@@ -170,7 +212,7 @@ public sealed partial class Plugin {
             var obj = &((GameCharacter*)actor)->GameObject;
             m = measured.GetOrAdd(actor, new Measured((nint)obj->DrawObject, obj->ObjectIndex, obj->EntityId, rank));
             measuredChanged = true;
-            if(before != null && before.Entity == m.Entity) (m.Openings, m.Mouth) = (before.Openings, before.Mouth);   // (drawn anew: till it's measured)
+            if(before != null && before.Entity == m.Entity) (m.Openings, m.Mouth, m.Rests) = (before.Openings, before.Mouth, before.Rests);   // (drawn anew: till it's measured)
         }
         m.AskedAt = Environment.TickCount64;
         return m;
@@ -292,6 +334,7 @@ public sealed partial class Plugin {
             m.Outfit = measuredOutfits.GetValue(body, static b => new MeasuredOutfit(b));
             m.Openings = MeasuredOpenings(m.Outfit, m.Openings);
             m.Mouth = m.Outfit.Mouth is { } mouth ? new(mouth.Rest, m.Mouth is { } was ? mouth.Rest + was.Now - was.Rest : mouth.Rest, mouth.Back) { Size = m.Mouth?.Size ?? 1f } : null;
+            m.Rests = m.Outfit.Rests;
             m.Body = body;
             if(LoggingOn) Log.Warning($"[measured] {NameOf(actor)}: {(body.Shape.Missing.Length + body.Parts.Missing.Length == 0 ? "all there" : string.Join(" ", body.Shape.Missing) + " " + string.Join(" ", body.Parts.Missing))}");
         }
@@ -544,6 +587,40 @@ public sealed partial class Plugin {
             if(opening.Inner is { } inner) place.Canal = SafeNormal(Vector3.Transform(inner.At(bones).At - bone, undo) - at, place.Canal);
             place.Into = SafeNormal(Vector3.Transform(opening.Into(bones), undo), place.Into);
         }
+    }
+
+    private const float TipOut = 0.002f;   // (m: the cum and the drip start this far out of a measured tip)
+
+    /// <summary>The very end of its shaft as measured, now (world) - for one whose tip nobody set up (TipLeftAlone): the cum and
+    /// the drip start right out of it then, without the way off it that was made for the usual one. False: not measured, set up
+    /// by hand, another shaft than the one measured, or in a cage.</summary>
+    private unsafe bool MeasuredTip(nint actor, TipSettings? tips, out Vector3 at) {
+        at = default;
+        if(!config.MeasuredSpots) return false;
+        var mode = PenisModeOf(actor);
+        if(mode == PenisNone || !TipLeftAlone(tips, mode == PenisFlaccid) || CageOf(actor) != null ||
+           MeasuredAsk(actor)?.Rests is not { Tip: { } tip } rests || rests.TipSoft != (mode == PenisFlaccid)) return false;
+        // (as ClickedTipWorld - but only looked at: this is asked from the UI too, in sync or not)
+        var pose = Pose(actor, out _);
+        if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale) || !PeekModel(pose, BoneIndex(HandBody(actor), pose, TipBone(mode)), out var bone)) return false;
+        var turn = new Quaternion(bone.Rotation.X, bone.Rotation.Y, bone.Rotation.Z, bone.Rotation.W);
+        at = rootAt + Vector3.Transform((ToVector(bone.Translation) + Vector3.Transform(tip * ToVector(bone.Scale), turn)) * rootScale, rootTurn);
+        if(OnBoneThread && tipFixes.TryGetValue(actor, out var fix)) at += Vector3.Transform(fix.Delta * rootScale, rootTurn);
+        return float.IsFinite(at.X + at.Y + at.Z);
+    }
+
+    /// <summary>(UI) What the tip's settings would have to be for a measured tip that's left alone to stay where it's shown: the
+    /// clicked tip, and how far off it the drip and the cum start (cm: along, up, to the side). Null: as set.</summary>
+    internal (Vector3 Tip, Vector3 Drip, Vector3 Cum)? MeasuredTipAsSet(nint actor, Settings of) {
+        if(actor == 0 || !MeasuredTip(actor, TipSettingsFrom(of), out var tip) || MeasuredAsk(actor)?.Rests?.Tip is not { } local) return null;
+        var right = new Vector3(TipOut * 100f, 0f, 0f);
+        if(PenisModeOf(actor) == PenisFlaccid) return (local, right, right);
+        // (the erect one's cum starts from its last joint, not from the clicked tip: PenisTipWorld)
+        if(!PenisTipWorld(actor, false, out var end, out var way, bare: true) || !ShaftEndDrawn(actor, out _, out var length) || !Root(actor, out _, out var rootTurn, out _)) return null;
+        var up = Vector3.Transform(Vector3.UnitY, rootTurn);
+        up = SafeNormal(up - way * Vector3.Dot(up, way), Vector3.UnitY);
+        var off = (tip + way * TipOut - (end + way * (length * 0.1f))) * 100f;
+        return (local, right, new(Vector3.Dot(off, way), Vector3.Dot(off, up), Vector3.Dot(off, Vector3.Cross(way, up))));
     }
 
     /// <summary>Its shaft as measured. Null: not measured, or none found (one that isn't skin, a strap-on's say, isn't).</summary>

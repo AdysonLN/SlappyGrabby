@@ -401,9 +401,9 @@ public sealed partial class Plugin {
         if(seen.Frame < job.ReadyFrame) return;
         if(!seen.Ok) { Fail(job.Bottom ? $"{NameOf(job.Partner)}'s body has no shaft bones - or yours has no {DpsNames[job.Which]} bone." : $"your body has no shaft bones - or {NameOf(job.Partner)}'s has no {DpsNames[job.Which]} bone."); return; }
         if(!job.Zeroed) { job.Zeroed = true; job.ReadyFrame = seen.Frame + LineUpSettleFrames; return; }
-        // (a measured opening: the hole's side moved as far as that moves the bend's way in - MeasuredBody.cs HoleAt)
-        if(job.Bottom) seen.From += LineUpHoleShift(me.Address, job.Which);
-        else seen.To += LineUpHoleShift(job.Partner, job.Which);
+        // (a measured body: the spot's side moved as far as its own is off the usual one - MeasuredBody.cs HoleAt, MeasuredRests)
+        if(job.Bottom) seen.From += LineUpShift(me.Address, job.Which);
+        else seen.To += LineUpShift(job.Partner, job.Which);
 
         var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, seen.TheirYaw);
         var target = job.Which == DpsTits ? (job.Bottom ? seen.To + Vector3.Transform(TitsData.LineUpOffset, turn) : seen.To - Vector3.Transform(TitsData.LineUpOffset, turn))
@@ -483,11 +483,25 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How far (world) the bend's way into a pussy / butthole is from where it'd be on a body not measured: its spot
-    /// left as it comes put on the measured opening (HoleAt). None for the other spots, a spot moved, or not measured.</summary>
-    private unsafe Vector3 LineUpHoleShift(nint actor, int which) {
+    /// left as it comes put on the measured opening (HoleAt). None for the other spots, a spot moved, or not measured.
+    /// <paramref name="given"/>: that spot's, instead of the one it has.</summary>
+    private Vector3 LineUpHoleShift(nint actor, int which, DpsHole? given = null) {
         if(!config.MeasuredSpots || which is not (0 or 1)) return Vector3.Zero;
-        var hole = DpsHoleFor(actor, which);
-        var moved = HoleAt(actor, which, hole) - hole.At;
+        var hole = given ?? DpsHoleFor(actor, which);
+        return LineUpTurned(actor, which, HoleAt(actor, which, hole) - hole.At);
+    }
+
+    /// <summary>The same for a mouth and breasts too: how far (world) the measured ones are from where the bones they're lined up
+    /// by have them.</summary>
+    private Vector3 LineUpShift(nint actor, int which) => which switch {
+        0 or 1 => LineUpHoleShift(actor, which),
+        2 => LineUpTurned(actor, which, MeasuredAsk(actor)?.Rests?.LipsBy ?? Vector3.Zero),
+        DpsTits => LineUpTurned(actor, which, MeasuredAsk(actor)?.Rests?.BreastsBy ?? Vector3.Zero),
+        _ => Vector3.Zero,
+    };
+
+    /// <summary>A way in the space of a spot's bone, as that bone's turned now (world) - none over 10 cm.</summary>
+    private unsafe Vector3 LineUpTurned(nint actor, int which, Vector3 moved) {
         if(moved.LengthSquared() < 1e-8f) return Vector3.Zero;
         var pose = Pose(actor, out _);
         if(pose == null || !Read(pose, BoneIndex(HandBody(actor), pose, DpsBone(which)), out _, out var boneTurn) || !Root(actor, out _, out var rootTurn, out var rootScale)) return Vector3.Zero;

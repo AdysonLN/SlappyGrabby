@@ -857,12 +857,18 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(mode == PenisFlaccid) { if(tipSet && ImGui.Button("Clear##cleartip")) { config.PenisTipSetF = false; changed = true; } }
             else if(ImGui.Button("Default##cleartip")) { config.PenisTip = Settings.DefaultPenisTip; config.PenisTipSet = true; changed = true; }
+            // (a tip left as it comes, on a measured body, is where its skin ends: the sliders show it from there, and the first
+            // one moved puts all of it down as it's shown - so what the slider doesn't move stays where it is)
+            var shown = plugin.MeasuredTipAsSet(whose, config);
+            var drip = shown?.Drip ?? new Vector3(config.DripTipAlong, config.DripTipUp, config.DripTipSide);
+            var cum = shown?.Cum ?? (mode == PenisFlaccid ? new Vector3(config.CumTipAlongF, config.CumTipUpF, config.CumTipSideF) : new Vector3(config.CumTipAlong, config.CumTipUp, config.CumTipSide));
+            var tipMoved = false;
             ImGui.TextDisabled("Drip after cumming, moved from the tip (blue dot):");
-            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Along##driptip", ref config.DripTipAlong, -5f, 5f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Along##driptip", ref drip.X, -5f, 5f, "%.1f cm");
             changed |= plugin.ResetIcon("DripTipAlong");
-            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Down / up##driptip", ref config.DripTipUp, -3f, 3f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Down / up##driptip", ref drip.Y, -3f, 3f, "%.1f cm");
             changed |= plugin.ResetIcon("DripTipUp");
-            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Left / right##driptip", ref config.DripTipSide, -3f, 3f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Left / right##driptip", ref drip.Z, -3f, 3f, "%.1f cm");
             changed |= plugin.ResetIcon("DripTipSide");
             if(ImGui.Button("Reset##driptip")) { config.DripTipAlong = 1.5f; config.DripTipUp = -0.8f; config.DripTipSide = -0.2f; changed = true; }
             ImGui.Separator();
@@ -871,11 +877,11 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text("A pink dot where the shots come out - with a line the way they go. Only while this is open.");
             changed |= plugin.ResetIcon("CumShowTip");
             if(mode == PenisFlaccid) {
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Along##cumtipf", ref config.CumTipAlongF, -5f, 5f, "%.1f cm");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Along##cumtipf", ref cum.X, -5f, 5f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipAlongF");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Down / up##cumtipf", ref config.CumTipUpF, -3f, 3f, "%.1f cm");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Down / up##cumtipf", ref cum.Y, -3f, 3f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipUpF");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Left / right##cumtipf", ref config.CumTipSideF, -3f, 3f, "%.1f cm");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Left / right##cumtipf", ref cum.Z, -3f, 3f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipSideF");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Aim down / up##cumtipf", ref config.CumTipPitchF, -180f, 180f, "%.0f\u00b0");
                 changed |= plugin.ResetIcon("CumTipPitchF");
@@ -883,17 +889,24 @@ public sealed partial class Plugin {
                 changed |= plugin.ResetIcon("CumTipYawF");
                 if(ImGui.Button("Reset##cumtipf")) { config.CumTipAlongF = config.CumTipUpF = config.CumTipSideF = config.CumTipPitchF = config.CumTipYawF = 0; changed = true; }
             } else {
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Along##cumtip", ref config.CumTipAlong, -5f, 5f, "%.1f cm");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Along##cumtip", ref cum.X, -5f, 5f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipAlong");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Down / up##cumtip", ref config.CumTipUp, -3f, 3f, "%.1f cm");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Down / up##cumtip", ref cum.Y, -3f, 3f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipUp");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Left / right##cumtip", ref config.CumTipSide, -3f, 3f, "%.1f cm");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Left / right##cumtip", ref cum.Z, -3f, 3f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipSide");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Aim down / up##cumtip", ref config.CumTipPitch, -180f, 180f, "%.0f\u00b0");
                 changed |= plugin.ResetIcon("CumTipPitch");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Aim left / right##cumtip", ref config.CumTipYaw, -180f, 180f, "%.0f\u00b0");
                 changed |= plugin.ResetIcon("CumTipYaw");
                 if(ImGui.Button("Reset##cumtip")) { config.CumTipAlong = config.CumTipSide = config.CumTipPitch = config.CumTipYaw = 0; config.CumTipUp = 0.5f; changed = true; }
+            }
+            if(tipMoved) {
+                if(shown is { } was) { if(mode == PenisFlaccid) (config.PenisTipF, config.PenisTipSetF) = (was.Tip, true); else (config.PenisTip, config.PenisTipSet) = (was.Tip, true); }
+                (config.DripTipAlong, config.DripTipUp, config.DripTipSide) = (drip.X, drip.Y, drip.Z);
+                if(mode == PenisFlaccid) (config.CumTipAlongF, config.CumTipUpF, config.CumTipSideF) = (cum.X, cum.Y, cum.Z);
+                else (config.CumTipAlong, config.CumTipUp, config.CumTipSide) = (cum.X, cum.Y, cum.Z);
+                changed = true;
             }
             ImGui.TreePop();
             return changed;

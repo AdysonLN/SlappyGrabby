@@ -39,6 +39,8 @@ public sealed partial class Plugin {
                      BonesCenter(job.Other, job.MoverGives ? LineUpHole(job.Which) : LineUpShaft(job.Which), out var to, out var theirYaw);
             var draw = ((GameObjectStruct*)job.Mover)->DrawObject;
             if(!ok || draw == null) { sceneAlignDone.Enqueue((job.Mover, default, 0f, "one of them has no shaft bones, or the other no bone for that spot")); continue; }
+            // (a measured opening: as the line-up has it - LineUp.cs)
+            if(job.MoverGives) to += LineUpHoleShift(job.Other, job.Which); else from += LineUpHoleShift(job.Mover, job.Which);
             Vector3 root = draw->Object.Position;
             var turn = AngleDelta(theirYaw, myYaw);
             var turned = root + Vector3.Transform(from - root, Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn));

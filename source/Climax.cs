@@ -291,7 +291,9 @@ public sealed partial class Plugin {
             }
             dir = way;
             if(bare) { at = end; return float.IsFinite(at.X + at.Y + at.Z); }   // (the shaft's own end - no tip offsets)
+            var measured = MeasuredTip(actor, setUp, out var skinEnd);   // (left as it comes, on a measured body: where its skin ends - MeasuredBody.cs)
             if(skinTip) {
+                if(measured) { at = skinEnd; return true; }
                 // (clicked by its owner: right there)
                 if(setUp != null && ClickedTipWorld(actor, setUp, out at)) return true;
                 // (the very end of its skin: as far past the last joint as its model goes - against the shaft as it rests,
@@ -309,18 +311,23 @@ public sealed partial class Plugin {
             up = SafeNormal(up - dir * Vector3.Dot(up, dir), Vector3.UnitY);
             var side = Vector3.Cross(dir, up);
             // (the opening as its owner set it for the shaft worn - not known, the shaft's tip)
-            var (along, upBy, sideBy) = setUp == null ? (0f, 0f, 0f) : chain == chains[0] ? (setUp.Along, setUp.Up, setUp.Side) : (setUp.AlongF, setUp.UpF, setUp.SideF);
+            var (along, upBy, sideBy) = measured ? (TipOut * 100f, 0f, 0f) : setUp == null ? (0f, 0f, 0f) : chain == chains[0] ? (setUp.Along, setUp.Up, setUp.Side) : (setUp.AlongF, setUp.UpF, setUp.SideF);
             // (the erect shaft's last joint is at its tip. The flaccid one's isn't: iv_funyachin_phy_d starts a good way
             // short of the end of its skin - shot from just past that joint, the cum began inside the shaft and got caught
             // in it. From where its skin really ends instead (as measured off its model; its owner's clicked tip if set))
-            var opening = end + dir * (length * 0.1f);
+            var opening = measured ? skinEnd : end + dir * (length * 0.1f);
             if(chain != chains[0]) {
-                var skinPast = dpsTips.TryGetValue(actor, out var flaccidTips) ? flaccidTips.Past[1] : 0f;
-                opening = end + dir * length * (skinPast > 0.05f ? skinPast : FlaccidTipPast);
-                // (its owner's clicked tip: right there - not just as far along)
-                // (read on the bone update: before the game's own physics swings the soft shaft - moved as its end is
-                // drawn, else it came out where the shaft hangs unswung, down between the thighs)
-                if(setUp != null && ClickedTipWorld(actor, setUp, out var clicked)) opening = clicked + drawnBy;
+                // (a measured one: moved as a clicked one is, so that the first slider touched - which keeps it as a clicked one -
+                // leaves it where it was)
+                if(measured) opening += drawnBy;
+                else {
+                    var skinPast = dpsTips.TryGetValue(actor, out var flaccidTips) ? flaccidTips.Past[1] : 0f;
+                    opening = end + dir * length * (skinPast > 0.05f ? skinPast : FlaccidTipPast);
+                    // (its owner's clicked tip: right there - not just as far along)
+                    // (read on the bone update: before the game's own physics swings the soft shaft - moved as its end is
+                    // drawn, else it came out where the shaft hangs unswung, down between the thighs)
+                    if(setUp != null && ClickedTipWorld(actor, setUp, out var clicked)) opening = clicked + drawnBy;
+                }
                 // (and out the way the whole soft shaft points - root to opening: its last bone alone curls down and back
                 // round the end, and shot that way it went down between the thighs)
                 dir = SafeNormal(opening - points[0], dir);
@@ -502,14 +509,14 @@ public sealed partial class Plugin {
     /// <summary>Whose a piece is: its shooter - none set, yours.</summary>
     private nint ShooterOf(nint from) => from != 0 ? from : SelfActor()?.Address ?? 0;
 
-    /// <summary>A shooter's tip this frame (worked out once a frame each): as its owner set it up - not known, the shaft's end.</summary>
+    /// <summary>A shooter's tip this frame (worked out once a frame each): as its owner set it up - not known, as measured, else the shaft's end.</summary>
     private bool ShooterTip(nint from, nint me, out Vector3 at, out Vector3 dir) {
         if(from == 0) from = me;
         if(shooterTips.TryGetValue(from, out var known)) { at = known.At; dir = known.Dir; return known.Known; }
         bool ok;
         at = default; dir = Vector3.UnitZ;
         if(from == me) ok = EmitterWorld(me, out at, out dir);
-        else if(ObjectAlive(from) && TipSettingsOf(from) != null) ok = PenisTipWorld(from, true, out at, out dir);   // (theirs, as they set it up)
+        else if(ObjectAlive(from) && (TipSettingsOf(from) != null || MeasuredTip(from, null, out _))) ok = PenisTipWorld(from, true, out at, out dir);   // (theirs, as they set it up)
         else {
             ok = ObjectAlive(from) && PenisTipWorld(from, true, out at, out dir, bare: true);
             if(ok) at += dir * 0.012f;   // (just past the shaft's last joint: the tip)

@@ -295,7 +295,7 @@ public sealed partial class Plugin {
         }
         titsShift[actor] = shift;
         // the hands: each palm on the outside of its breast as it is now, pressing it in toward the other
-        if(!TitsBreasts(body, pose, out var left, out var right, out var size)) return;
+        if(!TitsBreasts(actor, body, pose, out var left, out var right, out var size)) return;
         var middle = (left + right) * 0.5f;
         for(var side = 0; side < 2; side++) {
             var centre = side == 0 ? left : right;
@@ -319,8 +319,9 @@ public sealed partial class Plugin {
     private static readonly Vector3 TitsFrontL = new(0.991f, 0.055f, -0.121f), TitsFrontR = new(0.991f, 0.055f, 0.121f);
     private const float TitsBreastLength = 0.1193f;
 
-    /// <summary>The middle of each breast as it is now (model), and how far a breast reaches from its bone (model).</summary>
-    private static unsafe bool TitsBreasts(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, out Vector3 left, out Vector3 right, out float size) {
+    /// <summary>The middle of each breast as it is now (model), and how far a breast reaches from its bone (model) - as
+    /// measured (MeasuredBody.cs): the balls they are, on their bones as pushed this frame, and how big across.</summary>
+    private unsafe bool TitsBreasts(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, out Vector3 left, out Vector3 right, out float size) {
         left = right = default;
         size = 0f;
         int l = BoneIndex(body, pose, "j_mune_l"), r = BoneIndex(body, pose, "j_mune_r"), back = BoneIndex(body, pose, "j_sebo_b");
@@ -332,6 +333,12 @@ public sealed partial class Plugin {
             var against = back >= 0 && PeekModel(pose, back, out var bm) && Mean(bm) > 0.05f ? Mean(bm) : 1f;
             grow = Math.Clamp((Mean(lm) + Mean(rm)) * 0.5f / against, 0.5f, 3f);
         }
+        if(MeasuredAsk(actor)?.Rests?.Breasts is { } own) {
+            size = own.Size * grow;
+            left = lAt + Vector3.Transform(own.Left * grow, lTurn);
+            right = rAt + Vector3.Transform(own.Right * grow, rTurn);
+            return float.IsFinite(left.X + left.Y + left.Z + right.X + right.Y + right.Z);
+        }
         size = TitsBreastLength * grow;
         left = lAt + Vector3.Transform(TitsFrontL, lTurn) * (size * 0.5f);
         right = rAt + Vector3.Transform(TitsFrontR, rTurn) * (size * 0.5f);
@@ -340,10 +347,10 @@ public sealed partial class Plugin {
 
     /// <summary>The cleavage's bottom (model): between the two breasts' middles, down the breastbone's way by half a
     /// breast - where the shaft comes in under them; and that way, up the cleavage (model).</summary>
-    private static unsafe bool TitsCleavage(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Quaternion chestTurn, out Vector3 at, out Vector3 way) {
+    private unsafe bool TitsCleavage(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Quaternion chestTurn, out Vector3 at, out Vector3 way) {
         at = default;
         way = SafeNormal(Vector3.Transform(TitsData.SpotWay, chestTurn), Vector3.UnitY);
-        if(!TitsBreasts(body, pose, out var left, out var right, out var size)) return false;
+        if(!TitsBreasts(actor, body, pose, out var left, out var right, out var size)) return false;
         at = (left + right) * 0.5f - way * (size * 0.45f);
         return float.IsFinite(at.X + at.Y + at.Z);
     }
@@ -569,7 +576,7 @@ public sealed partial class Plugin {
         at = way = default;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        if(!TitsBreasts(HandBody(actor), pose, out var left, out var right, out var size)) return false;
+        if(!TitsBreasts(actor, HandBody(actor), pose, out var left, out var right, out var size)) return false;
         var centre = side == 0 ? left : right;
         var outModel = SafeNormal(centre - (side == 0 ? right : left), side == 0 ? Vector3.UnitX : -Vector3.UnitX);
         var model = centre + outModel * (size * 0.45f);
