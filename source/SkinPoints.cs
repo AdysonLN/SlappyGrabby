@@ -1296,7 +1296,19 @@ public sealed partial class Plugin {
         return front;
     }
 
-    private const float PickNearYou = 5f;
+    private const float PickNearYou = 5f;   // (m from your character - further with a bigger one: nobody further off can be picked)
+
+    /// <summary>Who's near enough to you to be picked: yourself always, others within PickNearYou. Everyone, if where you
+    /// are isn't known.</summary>
+    private readonly record struct Nearby(nint Self, Vector3? At, float Reach) {
+        public bool Has(nint who) => who == Self || At is not { } at || Vector3.DistanceSquared(ActorAt(who), at) <= Reach * Reach;
+    }
+
+    private Nearby NearYou() {
+        var self = SelfActor()?.Address ?? 0;
+        return self != 0 && Root(self, out var at, out _, out var scale) ? new(self, at, PickNearYou * MathF.Max(scale.Y, 1f)) : new(self, null, 0);
+    }
+
     private const float PickUnderCursor = 9f;   // (px: skin this near the cursor is what's under it - the nearest of it to the camera is picked)
     private static readonly string[] OnScreenBones = { "j_kao", "j_sebo_c", "j_kosi", "j_te_l", "j_te_r", "j_asi_c_l", "j_asi_c_r", "j_asi_d_l", "j_asi_d_r" };
 
@@ -1345,12 +1357,10 @@ public sealed partial class Plugin {
         pickBodies.Clear();
         // (only those near you: in a crowd, everyone on the screen near the mouse was looked at - the skin of thirty bodies,
         // a pick at a time. Yourself always; others within this far of you)
-        var pickSelf = SelfActor()?.Address ?? 0;
-        Vector3? meAt = null;
-        var nearYou = PickNearYou;
-        if(pickSelf != 0 && Root(pickSelf, out var selfAt, out _, out var selfScale)) { meAt = selfAt; nearYou *= MathF.Max(selfScale.Y, 1f); }
+        var near = NearYou();
+        var pickSelf = near.Self;
         foreach(var who in actors) {
-            if(who != pickSelf && meAt is { } mine && ActorAt(who) is var there && Vector3.DistanceSquared(there, mine) > nearYou * nearYou) continue;
+            if(!near.Has(who)) continue;
             RequestSkin(who);
             if(!skins.TryGetValue(who, out var cloud) || !cloud.Done || !Root(who, out var at, out var turn, out var scale)) continue;
             // (nowhere near the mouse: not looked at at all - every one of their skin points worked out and put on the
