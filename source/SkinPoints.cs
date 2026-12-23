@@ -1262,15 +1262,17 @@ public sealed partial class Plugin {
     /// <summary>The skin points of the patches near the mouse (and the ones in no patch), where they are now - worked
     /// out as SkinNow does, only those.</summary>
     private bool pickNoHair;
+    private nint pickNoLoose;   // (whose hair, ears and tail aren't there to this pick: yours, to your hand sliding over yourself - it goes on under them)
 
     private bool PickSkin(nint who, SkinCloud cloud, PickState state, List<(Vector3 Model, SkinVertex Vertex)> output) {
         output.Clear();
         var body = BodyFor(who);
-        var noHair = pickNoHair || HairRefused(who);
+        var noHair = pickNoHair || who == pickNoLoose || HairRefused(who);
         var lala = LalaGuard(who);
         void One(int n) {
             var v = cloud.Vertices[n];
             if(noHair && v.Area == TouchArea.Hair) return;   // (a kiss: the hair isn't there - the skin behind it is what's picked; or their hair's off)
+            if(who == pickNoLoose && v.Kind is ZoneKind.Ears or ZoneKind.Tail) return;
             if(lala && (LalaOff(v.Kind) || v.Area == TouchArea.Hips)) return;   // (a Lalafell's - or yours one: not these)
             var sum = Vector3.Zero;
             var total = 0f;
@@ -1405,6 +1407,7 @@ public sealed partial class Plugin {
         // (only those near you: in a crowd, everyone on the screen near the mouse was looked at - the skin of thirty bodies,
         // a pick at a time. Yourself always; others within this far of you)
         var pickSelf = SelfActor()?.Address ?? 0;
+        pickNoLoose = !pickNoHair && SlidesOnSelf(pickSelf) ? pickSelf : 0;
         Vector3? meAt = null;
         var nearYou = PickNearYou;
         if(pickSelf != 0 && Root(pickSelf, out var selfAt, out _, out var selfScale)) { meAt = selfAt; nearYou *= MathF.Max(selfScale.Y, 1f); }

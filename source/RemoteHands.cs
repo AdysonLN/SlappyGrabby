@@ -36,6 +36,7 @@ public sealed partial class Plugin {
         public bool Finger;         // (a hand DPS fingering her - no shaft: her pussy's spot)
         public Vector3? Clicked;
         public ToldArm? Arm;        // (the rebuilt arm: as they told it, "na" - ArmTold.cs)
+        public Vector3 Meet;        // (...on their own other arm: how that comes to meet it, "nm" - ArmMeet.cs)
         public ToldGrasp? Grasp;    // (a hand DPS by its grasp: as they told it, "ng" - HandGrasp.cs)
         public Vector3 PullOffset, PullTurn;
         public float PullBulge;
@@ -326,7 +327,10 @@ public sealed partial class Plugin {
                     text.Append(",\"c\":[").Append(F(rest.X)).Append(',').Append(F(rest.Y)).Append(',').Append(F(rest.Z)).Append(']');
                 }
                 // (a click the rebuilt arm may take: said before it's settled, or the old arm would start on their screens)
-                if((hold.NewArm == null && config.ArmRebuild && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin ? ToldArm.None : hold.Told) is { } arm) { text.Append(",\"na\":"); arm.Write(text); }
+                if((hold.NewArm == null && config.ArmRebuild && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin ? ToldArm.None : hold.Told) is { } arm) {
+                    text.Append(",\"na\":"); arm.Write(text);
+                    if(hold.Meet != default) text.Append(",\"nm\":[").Append(F(hold.Meet.X)).Append(',').Append(F(hold.Meet.Y)).Append(',').Append(F(hold.Meet.Z)).Append(']');   // (your other arm come to meet it: ArmMeet.cs)
+                }
                 if(hold is { Grasp: true, GraspTold: { } grasp }) { text.Append(",\"ng\":"); grasp.Write(text); }   // (a hand DPS held by its grasp: HandGrasp.cs)
                 text.Append(",\"w\":").Append(F(HandDistanceLocked ? LockedHandDistance : config.HandDistance));
                 if(hold.ElbowTwist != 0) text.Append(",\"e\":").Append(F(MathF.Round(hold.ElbowTwist)));
@@ -501,6 +505,7 @@ public sealed partial class Plugin {
             // (every number from a pair: finite and in range, or not taken - nothing they send can put a bone anywhere wild)
             if(h.TryGetProperty("c", out var c) && Vec(c, 0, 3) is { } clicked && clicked.Length() < 5) w.Clicked = clicked;
             w.Arm = ToldArm.Read(h);
+            w.Meet = ReadMeet(h);
             w.Grasp = ToldGrasp.Read(h);
             if(Str(h, "hb") is { Length: > 0 and <= 64 } hairLock) w.HairLock = hairLock;
             if(h.TryGetProperty("hd", out var hd) && Vec(hd, 0, 3) is { } hairSpot && hairSpot.Length() < 5) w.HairSpot = hairSpot;
@@ -826,6 +831,7 @@ public sealed partial class Plugin {
                 }
                 if(hold is { Told: not null, NewArm: false } && config.SnapToSkin) RequestSurface(target);   // (shown the old way after all)
                 if(!ToldGrasp.Same(hold.GraspTold, w.Grasp)) hold.GraspTold = w.Grasp;
+                hold.Meet = w.Meet;
                 hold.TailDrag = w.TailDrag;
                 hold.Wheel = w.Wheel;
                 hold.ElbowTwist = w.Elbow;
@@ -842,14 +848,22 @@ public sealed partial class Plugin {
                 if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0 && PickHair(target, w.HairLock, hold)) hold.HairLock = w.HairLock;
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
                 if(w.Clicked != hold.ClickedRest) { hold.ClickedRest = w.Clicked; hold.ClickedCloud = null; hold.ClickedVertex = -1; hold.ClickedHit = default; }
+                // (slid onto a breast or the butt, and one of them is a Lalafell now, or you: looked up again, on plain skin)
+                if(SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || owner != 0 && DrawnLalafell(owner))) {
+                    hold.ClickedCloud = null;
+                    hold.ClickedVertex = -1;
+                    hold.ClickedHit = default;
+                }
                 if(hold.ClickedRest is { } rest && hold.ClickedCloud == null && skins.TryGetValue(target, out var cloud) && cloud.Done) {
                     var kind = ZoneDef.All[hold.Zone].Kind;
                     var sideOfPart = SideOf(hold.Zone);
                     var best = -1;
                     var bestDistance = float.MaxValue;
                     var lalaSkin = DrawnLalafell(target) || (owner != 0 && DrawnLalafell(owner));
+                    // (a rebuilt arm's hand may have slid onto a breast or the butt - where such an arm is shown at all: GoesTold)
+                    var glides = hold.Told != null && !lalaSkin && !LalaGuard(target);
                     foreach(var v in cloud.Vertices) {
-                        if(kind == ZoneKind.Skin ? !ZoneDef.Touchable(v.Kind) : v.Kind != kind) continue;
+                        if(kind == ZoneKind.Skin ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind) continue;
                         if(lalaSkin && (LalaOff(v.Kind) || v.Area == TouchArea.Hips)) continue;
                         if(sideOfPart >= 0 && !v.PartBone.EndsWith(sideOfPart == 0 ? "_l" : "_r", StringComparison.Ordinal)) continue;
                         var dist = Vector3.DistanceSquared(v.Rest, rest);

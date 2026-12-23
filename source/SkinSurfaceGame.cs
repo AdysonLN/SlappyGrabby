@@ -545,6 +545,7 @@ public sealed partial class Plugin {
         var mesh = pick.Mesh;
         var area = (TouchArea)mesh.Area[v];
         pick.Clear[v] = pick.NoHair && area == TouchArea.Hair || pick.Lala && (LalaOff((ZoneKind)mesh.Kind[v]) || area == TouchArea.Hips) ||
+                        pick.Who == pickNoLoose && (ZoneKind)mesh.Kind[v] is ZoneKind.Ears or ZoneKind.Tail ||
                         pick.Limb[v] == 0 && pick.BusyLeft || pick.Limb[v] == 1 && pick.BusyRight;
         var sum = Vector3.Zero;
         var total = 0f;
@@ -683,7 +684,7 @@ public sealed partial class Plugin {
             // (your own arm and hand that's reaching or resting somewhere: not there to that hand's own button - what's under
             // it is; to the other hand's button, and with none pressed, it's there - as on the points, MeshPick)
             var ownBody = who == pickSelf;
-            pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || HairRefused(who), LalaGuard(who),
+            pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || who == pickNoLoose || HairRefused(who), LalaGuard(who),
                 ownBody && pickHand == 0 && hands[0] is { Releasing: false }, ownBody && pickHand == 1 && hands[1] is { Releasing: false });
             pickSurfaces.Add(pick);
             pickPatchesAll += pick.Near.Length;

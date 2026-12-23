@@ -24,6 +24,8 @@ namespace GrabbySlappy;
 //    it can't slide to, and to a new click while it's on its way back, it goes over straight from where it is;
 //  - no arm for a spot on someone as you stand: your upper body turns and leans to where there's one, as little as it
 //    takes (LinkIk's ArmLean, looked for in the background; "Turn toward target" off: it doesn't), and back on letting go;
+//  - no arm for the spot itself: the nearest one there's an arm for. On your own skin 15 cm round it, on someone else 5, and 15
+//    once leaning didn't help either (ArmHand.Wide). The hover preview shows that same arm (ArmPreview.cs);
 //  - it's worked out on the body as drawn: Customize+'s changes put on first, and taken off again for what's written.
 public sealed partial class Plugin {
     /// <summary>A bone's turn and place, without its size.</summary>
@@ -53,6 +55,11 @@ public sealed partial class Plugin {
         public required int[] Hung;                        // which of the main ones the others go with (the head, the hips) - -1: a main one
         public int ReadFrame = -1;                         // (someone else's: the frame Model is of)
         public long UsedAt;
+        /// <summary>The same body, for poses of its own.</summary>
+        public ArmBody Apart() => new() {
+            Mesh = Mesh, Skeleton = Skeleton, Main = Main, Others = Others, Data = Data, Rigs = Rigs, Rest = Rest, Hung = Hung,
+            Model = (Matrix4x4[])Rest.Clone(), Own = new Placed[Main], Change = new Quaternion[Main],
+        };
     }
 
     /// <summary>What an arm of yours has to keep out of: you, and the one whose skin the hand's on, if that's not you. All in
@@ -75,7 +82,7 @@ public sealed partial class Plugin {
     /// <summary>One hand of yours on this path.</summary>
     private sealed class ArmHand(ArmScene scene, int side) {
         public ArmScene Scene = scene;   // (another with the same body of yours: taken to someone else's skin, or back to yours)
-        public readonly ArmSlide Slide = new(scene.Mine.Rigs[side]);
+        public ArmSlide Slide = new(scene.Mine.Rigs[side]);
         public readonly ArmPath Way = new(scene.Mine.Rigs[side]);
         public HandHold? Hold;      // whose arm it is
         public readonly ArmPath Over = new(scene.Mine.Rigs[side]);   // from one arm to another, not by the animation
@@ -93,6 +100,7 @@ public sealed partial class Plugin {
         public LinkIk.ArmAsk Ask;   // what it was last asked for
         public bool Stuck;          // it doesn't get there as your body stands: still looking, none found, or held back at an edge
         public (HandHold Hold, int Vertex, Vector3 Spot)? Leant;   // the spot a lean was last looked for, and where it was then
+        public bool Wide;           // ...and there's none, or it didn't help: any skin further round it that an arm can hold
     }
 
     /// <summary>Your upper body turned and leant to where an arm can hold someone: how far it is, and where it's going.</summary>
@@ -139,6 +147,7 @@ public sealed partial class Plugin {
     private const float ArmReachTime = 0.4f;   // seconds to take hold this way: round the body it's further than straight over
     private readonly ArmTrunk armTrunk = new();
     private const float ArmTrunkSpeed = 45f, ArmTrunkEdge = 0.05f;   // degrees a second; how far (m) from where it's dragged to a hand is held back before you lean
+    private const float ArmNear = 0.05f, ArmFar = 0.15f;   // m round a spot no arm holds in which another's looked for: someone else's while leaning may still get there; else
     private int handsLegsFrame = -10;          // (the last frame your legs took you to a grab: KissLegs.cs, HandsLegs)
     private const int ArmWayQueries = 120, ArmWayLeast = 40, ArmWayFrames = 30;   // the way looked for: questions a frame, those the hold asked counted in, but so many at least; and frames at most
 
@@ -267,20 +276,25 @@ public sealed partial class Plugin {
         for(var b = 0; b < bones.Length; b++) bones[b] = new(names[b], parents[b], rest[b]);
         var weights = new Influence[mesh.Rest.Length][];
         var known = new bool[weights.Length];
+        var tail = names.ConvertAll(n => n.Contains("sippo", StringComparison.Ordinal));
+        var onTail = new bool[weights.Length];
         var some = new List<Influence>();
         for(var v = 0; v < weights.Length; v++) {
             some.Clear();
-            var total = 0;
+            int total = 0, tails = 0;
             for(var k = v * SurfaceMesh.Slots; k < (v + 1) * SurfaceMesh.Slots; k++) {
                 if(mesh.Weights[k] == 0 || mesh.Bones[k] >= slots.Length || slots[mesh.Bones[k]] < 0) continue;
                 some.Add(new(slots[mesh.Bones[k]], mesh.Weights[k]));
                 total += mesh.Weights[k];
+                if(tail[slots[mesh.Bones[k]]]) tails += mesh.Weights[k];
             }
+            onTail[v] = tails * 2 > total;
             known[v] = total > 2.55f;   // (as SurfaceVertexNow has it)
             weights[v] = known[v] ? some.ToArray() : [new(0, 1)];
         }
         var faces = new List<Triangle>[Math.Max(mesh.PieceCount, 1)];
         var loose = new bool[faces.Length];
+        var tailFaces = new int[faces.Length];
         for(var p = 0; p < faces.Length; p++) faces[p] = new();
         for(var t = 0; t < mesh.Tri.Length; t += 3) {
             int a = mesh.Tri[t], b = mesh.Tri[t + 1], c = mesh.Tri[t + 2];
@@ -288,8 +302,11 @@ public sealed partial class Plugin {
             var piece = mesh.Piece[a];
             if(faces[piece].Count == 0) loose[piece] = mesh.Area[a] == (byte)TouchArea.Hair || names[weights[a][0].Bone].StartsWith("j_ex_earring", StringComparison.Ordinal);
             faces[piece].Add(new(a, b, c));
+            if(onTail[a] && onTail[b] && onTail[c]) tailFaces[piece]++;
         }
-        // (an arm may go through hair and what dangles from an ear; the rest, skin and what's worn, is one body)
+        // (a tail's a piece of its own, held by the hips' bone too where it comes out of them: one that's mostly the tail's bones')
+        for(var p = 0; p < faces.Length; p++) loose[p] |= tailFaces[p] * 2 > faces[p].Count;
+        // (an arm may go through hair, what dangles from an ear and a tail, which hangs loose over the butt; the rest, skin and what's worn, is one body)
         var body = new BodyData(bones, mesh.Rest, weights, Array.ConvertAll(loose, h => new Piece("skin", h ? PieceMode.Ignore : PieceMode.Barrier)),
             Array.ConvertAll(faces, f => f.ToArray()), BodyData.ArmRegions(bones, shaft: true)).Joined();   // (the shaft its own: a hand round it leaves it out - HandGrasp.cs)
         int head = names.IndexOf("j_kao"), hips = names.IndexOf("j_kosi");
@@ -307,12 +324,17 @@ public sealed partial class Plugin {
     /// way knows).</summary>
     private unsafe bool NewArmFor(HandHold hold, nint actor, hkaPose* pose, bool local, bool afterKiss) {
         if(hold.NewArm == false) return false;
-        var plain = (config.ArmRebuild || hold.NewArm == true) && local && !afterKiss && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && !Client.IsGPosing &&
-            !(hold.World || hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
-            (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !kissWeight.ContainsKey(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
-        hold.NewArm = plain && (hold.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaGuard(hold.Actor)));
+        hold.NewArm = local && NewArmCould(hold, actor, pose, afterKiss);
         if(hold.NewArm != true) hold.Told = null;
         return hold.NewArm == true;
+    }
+
+    /// <summary>...what it goes by, for the hover preview's too.</summary>
+    private unsafe bool NewArmCould(HandHold hold, nint actor, hkaPose* pose, bool afterKiss) {
+        var plain = (config.ArmRebuild || hold.NewArm == true) && !afterKiss && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && !Client.IsGPosing &&
+            !(hold.World || hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
+            (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !kissWeight.ContainsKey(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
+        return plain && (hold.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaGuard(hold.Actor)));
         bool Fresh(nint who, ArmBody made) => skins.TryGetValue(who, out var cloud) && cloud.Surface == made.Mesh;
     }
 
@@ -375,6 +397,11 @@ public sealed partial class Plugin {
             stale = true;
         }
         if(stale) mine.Gone = true;   // (dressed anew: let go, and taken again on the body as it is now)
+        ArmStart? shownThere = null;
+        if(mine.Hold != hold) {
+            mine.Wide = false;
+            if(!hold.Releasing && !stale) shownThere = ArmShownFor(hold, side, scene);
+        }
         // (another click while it's on its way, there or back: looked for from here. Held: it slides or goes over by itself)
         if(mine.Hold != hold && (mine.Pose == null || mine.Back || mine.Gone || hold.Weight < 1)) {
             mine.Slide.Release();
@@ -398,7 +425,15 @@ public sealed partial class Plugin {
         if(holds) {
             var was = mine.State;
             mine.Ask = new(spot * rootScale, outward, fingers);
-            mine.State = bound ? mine.Slide.Update(frame, mine.Ask, scene.Surface, own, dt) : ArmState.None;
+            // (further round it: at once with no lean to wait for. Refused nearer by, it's looked for on from there)
+            var reach = mine.Slide.Reach = mine.Wide || scene.Theirs == null || !ArmMayLean(actor) ? ArmFar : ArmNear;
+            // (the arm the preview showed there, if it still passes. A hand that's held isn't let go of to try)
+            var taken = false;
+            if(bound && shownThere is { } start) {
+                var there = mine.Slide.Solver.State == ArmState.Held ? new ArmSlide(rig) { Reach = reach } : mine.Slide;
+                if(taken = there.Begin(start, frame, mine.Ask, scene.Surface, own, dt)) (mine.Slide, mine.Gone) = (there, mine.Pose != null);
+            }
+            mine.State = !bound ? ArmState.None : taken ? ArmState.Held : mine.Slide.Update(frame, mine.Ask, scene.Surface, own, dt);
             if(bound) forWay = Math.Max(ArmWayQueries - mine.Slide.Queries, ArmWayLeast);
             if(mine.State == ArmState.Held) {
                 if(mine.Pose != null && mine.Weight > 0 && (mine.Gone || mine.Slide.Switched)) {
@@ -412,7 +447,7 @@ public sealed partial class Plugin {
                 mine.Slide.Release();
             }
             if(mine.State != was && mine.State is ArmState.Refused or ArmState.Lost)
-                Log.Information($"[arm] your {SideName[side]} hand on {ZoneDef.All[hold.Zone].Name}: {(mine.State == ArmState.Lost ? "the body moved into its arm" : "no arm holds it within 5 cm of there")}");
+                Log.Information($"[arm] your {SideName[side]} hand on {ZoneDef.All[hold.Zone].Name}: {(mine.State == ArmState.Lost ? "the body moved into its arm" : $"no arm holds it within {reach * 100:0} cm of there")}");
             mine.Stuck = mine.State is ArmState.Searching or ArmState.Refused ||
                 mine.State == ArmState.Held && mine.Slide.AtEdge && Vector3.Distance(mine.Slide.Spot, mine.Ask.Spot) > ArmTrunkEdge;
             if(mine.Stuck) LeanFor(mine, side, hold, actor);
@@ -486,7 +521,9 @@ public sealed partial class Plugin {
     /// A hand of yours that doesn't get to its spot on someone as your body stands: looked for in the background is the
     /// smallest lean with an arm for it, and for your other hand on them (one on your own skin: as if it went with your
     /// body, which one on a leg doesn't). Once for a spot, again when it's 5 cm from where it was: you or they moved. It's
-    /// taken once the arm is refused (ArmTrunkNow) - leant already and still none: back up.
+    /// taken once the arm is refused (ArmTrunkNow) - leant already and still none: back up. Nothing more to be had by leaning
+    /// (once you're up again, if it's for this hand alone): the nearest skin an arm holds, further round than 5 cm (Wide) - held
+    /// there, off the spot, it's still the spot a lean was looked for.
     /// </summary>
     private void LeanFor(ArmHand mine, int side, HandHold hold, nint actor) {
         var trunk = armTrunk;
@@ -494,10 +531,12 @@ public sealed partial class Plugin {
         if(!trunk.On || hold.Actor == actor || scene.Lean is not { } lean || trunk.Looking != null || trunk.Share < 1) return;
         var other = armHands[1 - side] is { State: ArmState.Held or ArmState.Searching, Hold: { Releasing: false } with } that && with.Actor != actor && that.Frame >= renderFrame - 1 ? that : null;
         if(mine.Leant is { } last && last.Hold == hold && last.Vertex == hold.ClickedVertex && Vector3.Distance(last.Spot, mine.Ask.Spot) < 0.05f) {
-            if(mine.State == ArmState.Refused && other == null) trunk.Go(default, false);
+            if(mine.State != ArmState.Refused) return;
+            if(other == null) trunk.Go(default, false);
+            if(trunk.Share >= 1) mine.Wide = true;
             return;
         }
-        mine.Leant = (hold, hold.ClickedVertex, mine.Ask.Spot);
+        (mine.Leant, mine.Wide) = ((hold, hold.ClickedVertex, mine.Ask.Spot), false);
         var upright = Array.ConvertAll(scene.Input, i => i with { Model = (Matrix4x4[])i.Model.Clone() });
         var hung = scene.Mine.Hung;
         var now = trunk.Now;
@@ -512,6 +551,10 @@ public sealed partial class Plugin {
 
     /// <summary>A hold whose arm is worked out this way now - or one just clicked with a hand that was, which isn't settled till it's posed.</summary>
     private bool NewArmLive(HandHold hold, int side) => hold.NewArm != false && armHands[side] is { } hand && hand.Frame >= renderFrame - 2;
+
+    /// <summary>Whether you may lean for a hand on someone: as HandsTwist asks for it.</summary>
+    private bool ArmMayLean(nint actor) => config.GrabTwist && !carryPosed.Contains(actor) && !carryCarriers.Contains(actor) && !kissWeight.ContainsKey(actor) &&
+        !(hands[0] is { Stroking: true, Releasing: false } || hands[1] is { Stroking: true, Releasing: false });
 
     /// <summary>How your upper body is leant this frame for your hands on someone; back up once none is.</summary>
     private TrunkLean ArmTrunkNow(HandHold?[] set, nint actor, bool on, float dt) {
@@ -560,16 +603,18 @@ public sealed partial class Plugin {
         armHands[side] is { State: ArmState.Held } mine ? mine.Slide.Spot / rootScale : asked;
 
     /// <summary>Someone else's body as drawn, and where it is from yours. False: not there any more.</summary>
-    private unsafe bool ReadThem(ArmScene scene, ArmBody theirs, nint actor) {
-        var pose = PoseOfThem(scene.On, theirs);
-        if(pose == null || !Root(scene.On, out var at, out var turn, out var scale) || !Root(actor, out var myAt, out var myTurn, out _)) return false;
+    private unsafe bool ReadThem(ArmScene scene, ArmBody theirs, nint actor) => ReadThem(scene.On, theirs, actor, ref scene.Input[1]);
+
+    private unsafe bool ReadThem(nint who, ArmBody theirs, nint actor, ref PoseInput input) {
+        var pose = PoseOfThem(who, theirs);
+        if(pose == null || !Root(who, out var at, out var turn, out var scale) || !Root(actor, out var myAt, out var myTurn, out _)) return false;
         if(theirs.ReadFrame != renderFrame) {
             if(pose->ModelInSync == 0) pose->GetSyncedPoseModelSpace();
-            ReadArmBody(theirs, scene.On, HandBody(scene.On), pose);
+            ReadArmBody(theirs, who, HandBody(who), pose);
             theirs.ReadFrame = renderFrame;
         }
         var undo = Quaternion.Inverse(myTurn);
-        scene.Input[1] = new(1, theirs.Model, scale, Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(undo * turn)) * Matrix4x4.CreateTranslation(Vector3.Transform(at - myAt, undo)));
+        input = new(1, theirs.Model, scale, Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(undo * turn)) * Matrix4x4.CreateTranslation(Vector3.Transform(at - myAt, undo)));
         return true;
     }
 

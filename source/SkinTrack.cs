@@ -497,6 +497,8 @@ public sealed partial class Plugin {
         var body = BodyFor(hold.Actor);
         var also = kind == ZoneKind.Butt ? ZoneKind.Thighs : kind;
         var touch = kind == ZoneKind.Skin;   // resting anywhere: any touchable skin, near the spot
+        // (a rebuilt arm's hand, yours or a pair's, slid onto a breast or the butt: that's skin like the rest)
+        var glides = touch && hold.Told != null && hold.ClickedCloud == cloud && SlidOnto(hold) != ZoneKind.Skin && !LalaGuard(hold.Actor);
         var points = landingPoints;
         points.Clear();
         var part = Time("landing: skin now");
@@ -509,7 +511,7 @@ public sealed partial class Plugin {
         } else {
             for(var i = 0; i < cloud.Vertices.Count; i++) {
                 var v = cloud.Vertices[i];
-                if(touch ? !ZoneDef.Touchable(v.Kind) : v.Kind != kind && v.Kind != also) continue;
+                if(touch ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind && v.Kind != also) continue;
                 // (on your own body: not the touching arm's own skin - it's right by the hand, but not what it rests on)
                 if(touch && hold.OwnBody && ArmSide(v.PartBone) == hold.Side) continue;
                 if(!SkinPointNow(body, pose, cloud, v, out var at, out var normal) || normal == Vector3.Zero) continue;

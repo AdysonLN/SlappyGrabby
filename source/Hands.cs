@@ -158,6 +158,8 @@ public sealed partial class Plugin {
         public ToldGrasp? GraspTold;        // ...that grasp, as the pairs are told of it - or as a pair told of theirs
         public ToldArm? Told;               // ...that arm, as the pairs are told of it - or as a pair told of theirs (ArmTold.cs)
         public float ToldWaited;            // ...(a pair's: seconds waited till it can be shown)
+        public Vector3 Meet;                // ...on the owner's other arm: how that comes to meet it, degrees (ArmMeet.cs), none: it doesn't - told with it
+        public Vector3? MeetNot;            // ...(yours: the spot no arm held it at even so)
         public Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
         public bool HasWantedHand;
         public int PresetApproach = -1;
@@ -906,7 +908,11 @@ public sealed partial class Plugin {
                 if(remote.Owner != 0 && HandsDetail(remote.Owner, remote.Hands) >= 2) continue;
                 foreach(var hold in remote.Hands) RefreshHold(hold);
             }
-        foreach(var hold in hands) RefreshHold(hold);
+        foreach(var hold in hands) {
+            // (slid onto a breast or the butt, and one of you is a Lalafell now: let go)
+            if(hold is { Releasing: false } && SlidOnto(hold) != ZoneKind.Skin && ObjectAlive(hold.Actor) && LalaGuard(hold.Actor)) hold.Releasing = true;
+            RefreshHold(hold);
+        }
         RefreshGposeHands();
     }
 
@@ -2724,8 +2730,9 @@ public sealed partial class Plugin {
         // the bones the crouch moved stays the game's, as the crouch had it)
         var crouchedNow = CrouchedJustNow(actor);
         Dictionary<int, hkQsTransformf>? crouchBases = null;
+        var metArm = MetArm(actor, hands, pose, local, preview, afterKiss, out var meetGoal);   // (your other arm, coming to meet the hand on it: ArmMeet.cs)
         for(var side = 0; side < 2; side++) {
-            if(hands[side] == null) continue;
+            if(hands[side] == null && side != metArm) continue;
             var upper = BoneIndex(body, pose, $"j_ude_a_{SideName[side]}");
             if(upper < 0) { hands[side] = null; continue; }
             // (from the collarbone down - it's turned toward the reach too, so it eases back with the arm on letting go)
@@ -2783,6 +2790,16 @@ public sealed partial class Plugin {
         if(Read(pose, BoneIndex(body, pose, "j_kosi"), out var pelvis, out _) && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chest, out _))
             bodyUp = SafeNormal(chest - pelvis, Vector3.UnitY);
 
+        var metBack = metArm >= 0 ? MeetHand(actor, body, pose, hands, metArm, meetGoal, local, preview, rootScale, dt, touched) : null;
+        if(metArm >= 0 && hands[metArm] != null) {
+            // (it's taken hold of something meanwhile: from where it had come to)
+            if(ReferenceEquals(blendFrom, starts)) {
+                blendFrom = SpareStarts();
+                foreach(var (index, start) in starts) blendFrom[index] = start;
+            }
+            foreach(var index in Subtree(body, pose, BoneIndex(body, pose, $"j_ude_a_{SideName[metArm]}")))
+                if(BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) blendFrom[index] = *bone;
+        }
         armRec?.Solve(hands, actor, afterKiss);   // (dev: the arm recorder, ArmRecord.cs - it only reads)
         PhaseEnd(ref phase);
         // (a hand on its owner's other arm, that arm holding something too: the held arm is posed first - the hand lands on
@@ -2841,7 +2858,7 @@ public sealed partial class Plugin {
             if(ToldArmFor(hold, actor, local, afterKiss)) {
                 using(Time("hands: told arm"))
                     if(PoseToldArm(hold, side, actor, body, pose, rootAt, rootTurn, rootScale, blendFrom, touched, dt)) {
-                        if(hold.Releasing && hold.Weight <= 0 && !(ToldLeant(actor) && toldPeople[actor].Trunk.Returning)) hands[side] = null;   // (their body back up first)
+                        if(hold.Releasing && hold.Weight <= 0 && !(ToldLeant(actor) && toldPeople[actor].Trunk.Returning) && !MeetReturning(actor, side)) hands[side] = null;   // (their body back up first, their other arm back down)
                         continue;
                     }
             }
@@ -3588,7 +3605,17 @@ public sealed partial class Plugin {
             }
             // on skin, the rebuilt way: the whole arm worked out and written there, the way to it and back too (ArmHold.cs)
             // (a slide's taken as asked, and without the glide: the hand goes there over the skin by itself, as far as an arm can)
-            if(NewArmFor(hold, actor, pose, local, afterKiss)) {
+            // (the hover preview of one: ArmPreview.cs. Shown stood in front of it, out of reach: the old way)
+            if(preview) {
+                if(previewStance == null && NewArmCould(hold, actor, pose, afterKiss)) {
+                    hold.ReachMoveDue = hold.ReachSearchDue = false;   // (as with the click: refused, the old way's ghost isn't moved off the spot)
+                    using(Time("preview: rebuilt arm"))
+                        if(PreviewNewArm(hold, side, actor, body, pose, landedAt ?? surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootAt, rootTurn, rootScale, blendFrom, previewMesh!)) {
+                            (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);
+                            continue;
+                        }
+                }
+            } else if(NewArmFor(hold, actor, pose, local, afterKiss)) {
                 surface = landedAt ?? surface;
                 using(Time("hands: rebuilt arm"))
                     if(PoseNewArm(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootScale, blendFrom, touched, dt)) {
@@ -3599,7 +3626,7 @@ public sealed partial class Plugin {
                         if(PalmNormal(body, pose, side, out _, out _, out var newPalm)) hold.IntendedPalm = ToWorld(newPalm);
                         hold.TargetWorld = ToWorld(NewArmSpot(side, surface, rootScale));
                         hold.TargetFrame = renderFrame;
-                        if(hold.Releasing && hold.Weight <= 0 && !(hold.NewArm == true && armTrunk.Returning)) hands[side] = null;   // (your body back up first)
+                        if(hold.Releasing && hold.Weight <= 0 && !(hold.NewArm == true && (armTrunk.Returning || MeetReturning(actor, side)))) hands[side] = null;   // (your body back up first, your other arm back down)
                         continue;
                     }
             }
@@ -4315,6 +4342,7 @@ public sealed partial class Plugin {
                 if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
             }
         }
+        if(metBack is { } goesBack) MeetDrawn(actor, body, pose, metArm, goesBack, touched);
         PhaseEnd(ref phase);
         if(!ReferenceEquals(blendFrom, starts)) HandBack(blendFrom);
         if(preview) { HandBack(starts); HandBack(touched); return; }
