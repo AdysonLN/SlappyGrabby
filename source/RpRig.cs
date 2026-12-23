@@ -127,6 +127,11 @@ public sealed class PropRig
                 var wheel=new Vector3(-.0098f,0,.0432f);
                 p[3]=Part.Map(wheel,wheel,Quaternion.CreateFromAxisAngle(Vector3.UnitY,2.4f*a),Vector3.One);
                 break;
+            case "pack":
+                // The lid back on its hinge.
+                var back=new Vector3(Hinge);
+                p[2]=Part.Map(back,back,Quaternion.CreateFromAxisAngle(Vector3.UnitX,-1.9f*o*(1+.05f*MathF.Sin(MathF.PI*o))),Vector3.One);
+                break;
             case "shaker":
                 p[2]=Part.Move(Z(.09f*a));
                 p[3]=Part.Move(Z(.09f*a+.063f*o));

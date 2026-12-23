@@ -127,6 +127,7 @@ public sealed partial class Plugin {
         public Part[]? DrinkParts;
         public bool Flipped, Spilling, Dropped;            // (a glass turned over: its drink running out - and what floated in it gone too)
         public float SaidFill = -1;
+        public bool WasIn, Fresh;                          // (in its pack; just out of it, not lit yet)
         public bool WasMouth, Lent;                        // (between the lips; a lighter only there to light one with: put away after)
         public Hand? Was;                                  // (whose hand it was in, last frame - let go, or picked up: over to there, not all at once)
         public Vector3 FromAt;
@@ -134,6 +135,7 @@ public sealed partial class Plugin {
         public float Over = 1;
         public bool Shown;
         public float Idle = 1;                             // (not doing anything: turned as you've set it)
+        public float Life = 1;                             // (a pair's: how much it moves by itself, as they've set it)
     }
 
     private readonly Dictionary<long, RpItem> rpItems = new();
@@ -165,8 +167,21 @@ public sealed partial class Plugin {
         public Quaternion DrawnBy = Quaternion.Identity;
         public float DrawnPalm;
         public RpHandForm? DrawnForm;
-        public float RollShown;
-        public float Roll;                                 // (the hand turned round the prop from there, to where it's easiest)
+        public RpCarry? Carry;                             // (a cigarette, a glass: the arm on its own path - RpCarry.cs)
+        public PlacedPose? Carried;                        // (...worked out this frame)
+        public Quaternion? CollarShown;
+        public int CollarFrame = -100;
+        public Vector3 ShoulderWorld;
+        public Quaternion FrameWorld = Quaternion.Identity;
+        public float WasAway, RollBy;
+        public bool WasBusy;
+        public Vector3 ElbowShown;
+        public int ElbowFrame = -100;
+        public Vector3 AnimHand;                           // (the hand as the game's animation has it: off the shoulder, chest's frame, arm lengths)
+        public Vector3 Miss;                               // (how far off the drawn one came out, last frame: chest's frame, the world's metres)
+        public float RollShown, HoldRoll;
+        public float Roll;                                 // (the hand turned round the prop from there, to where it's easiest: held; at what it's doing)
+        public SignEditData RollEdit = SignEditData.None;
         public float FaceSide = 1;                         // (one that's to face a way: which side of it the palm's on)
         public int RollFrame;
         public Vector3 RollGrip, RollAxis;
@@ -213,6 +228,7 @@ public sealed partial class Plugin {
             var size = Root(who, out _, out _, out var scale) && rpArms.TryGetValue((who, side), out var arm) ? Math.Clamp(scale.Y * arm.Length / .46f, .5f, 1.6f) : 1f;
             var item = new RpItem { P = scene.Equip(who, RpHand(side), type, fill, size), Slot = slot };
             if(SelfActor()?.Address == who && config.RpPoses != null && config.RpPoses.TryGetValue(type, out var posed)) scene.SetPose(who, item.P.Id, posed);
+            item.P.ByHand = PropArms.All.ContainsKey(type);
             RpLookOf(item);
             rpItems[item.P.Id] = item;
             return item;
@@ -231,6 +247,7 @@ public sealed partial class Plugin {
         rpArms.Clear();
         rpPlacing = 0;
         rpHeads.Clear();
+        rpGazes.Clear();
         RpEffectsClear();
     }
 
@@ -269,7 +286,18 @@ public sealed partial class Plugin {
             if(!rpItems.TryGetValue(next.One, out var one) || !rpItems.TryGetValue(next.With, out var with)) rpLightNext = null;
             else if(LeashActorOf((nint)with.P.Owner, with.Slot) != 0 && waited > .25 || waited > 3) { rpLightNext = null; RpDo(one, Use.LightUp, next.With); }
         }
-        foreach(var id in rpItems.Where(i => i.Value.Lent && !i.Value.P.Busy && rpLightNext?.With != i.Key).Select(i => i.Key).ToArray()) RpRemove(id);
+        if(rpTakeNext is { } take) {
+            var waited = clock.Elapsed.TotalSeconds - take.Since;
+            if(!rpItems.TryGetValue(take.One, out var one) || !rpItems.TryGetValue(take.Pack, out var pack)) rpTakeNext = null;
+            else if(LeashActorOf((nint)pack.P.Owner, pack.Slot) != 0 && LeashActorOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
+                rpTakeNext = null;
+                RpDo(one, Use.TakeOne, take.Pack);
+                if(!one.P.Busy) rpScene?.Untuck(take.One);
+            }
+        }
+        // (never taken out: gone with its pack)
+        foreach(var id in rpItems.Where(i => i.Value.From.Length == 0 && i.Value.P is { Pack: not null, Busy: false } && rpTakeNext?.One != i.Key).Select(i => i.Key).ToArray()) RpRemove(id);
+        foreach(var id in rpItems.Where(i => i.Value.Lent && !i.Value.P.Busy && rpLightNext?.With != i.Key && rpTakeNext?.Pack != i.Key).Select(i => i.Key).ToArray()) RpRemove(id);
         foreach(var item in rpItems.Values) {
             RpLookOf(item);
             WantLeashActor((nint)item.P.Owner, item.Slot, item.Look);
@@ -281,6 +309,22 @@ public sealed partial class Plugin {
     }
 
     private (long One, long With, double Since)? rpLightNext;   // (one to be lit, as soon as the lighter lent for it is there)
+
+    private (long One, long Pack, double Since)? rpTakeNext;   // (one to be taken out of its pack, as soon as both are there)
+
+    /// <summary>A cigarette for this hand, out of a pack in the other one: that one's, or one brought for it. False: no hand for a pack.</summary>
+    private bool RpTakeOne(nint who, int side) {
+        var other = 1 - side;
+        var had = RpHeld(who, other);
+        if(had != null ? had.P is not { Type: "rp_pack", Busy: false } : toyInHand[other] >= 0 || phoneUp && PhoneHandSide == other) return false;
+        if(rpItems.Values.Count(i => i.P.Owner == who) + (had == null ? 2 : 1) - (RpHeld(who, side) != null ? 1 : 0) > RpMost) return false;
+        var pack = had ?? RpEquip(who, other, "rp_pack", 0, out rpSaid);
+        if(pack == null) return false;
+        if(had == null) pack.Lent = pack.P.Brought = true;
+        if(RpEquip(who, side, "rp_cigarette", 0, out rpSaid) is not { } one || !rpScene!.Tuck(one.P.Id, pack.P.Id)) { if(had == null) RpRemove(pack.P.Id); return false; }
+        rpTakeNext = (one.P.Id, pack.P.Id, clock.Elapsed.TotalSeconds);
+        return true;
+    }
 
     // ---------------------------------------------------------------- the bone update
 
@@ -302,6 +346,7 @@ public sealed partial class Plugin {
         foreach(var who in owners) {
             if(ObjectAlive(who)) { RpTiltHead(who); RpTrack(who, true); continue; }
             rpHeads.Remove(who);
+            rpGazes.Remove(who);
             rpLips.Remove(who);
             scene.Untrack(who);
             foreach(var id in rpItems.Where(i => i.Value.P.Owner == who).Select(i => i.Key).ToArray()) rpItems.Remove(id);
@@ -314,13 +359,14 @@ public sealed partial class Plugin {
             // (round a flame, whatever's its own; else its own; else on what's in the other)
             var helps = RpHelped(key.Who, key.Side, item == null);
             if(helps != null || item != null) RpAim(key.Who, key.Side, arm, item, helps);
-            arm.Weight = Math.Clamp(arm.Weight + Math.Clamp(lastDt, 0, .1f) * (item != null || helps != null ? 2.6f : -3.4f), 0, 1);
+            arm.Weight = Math.Clamp(arm.Weight + Math.Clamp(lastDt, 0, .1f) * (item != null && helps == null && RpPackRate(item.P) is { } packed ? packed : item is { P: { Mouth: true, AtLips: true } } && helps == null ? 1.25f : item != null ? 2.6f : helps != null ? 1.75f : arm.Second ? -1.5f : -2.1f), 0, 1);
             if(arm.Frame != renderFrame) { if(item == null && helps == null) rpArms.Remove(key); continue; }
             if(RpPoseArm(key.Who, key.Side, arm, helps == null ? item : null) && !posed.Contains(key.Who)) posed.Add(key.Who);
             if(item == null && helps == null && arm.Weight <= 0) rpArms.Remove(key);
         }
         lastDtRp = Math.Clamp(lastDt, 0, .1f);
-        foreach(var item in rpItems.Values) RpPlace(item);
+        foreach(var item in rpItems.Values) if(item.P.Pack == null) RpPlace(item);
+        foreach(var item in rpItems.Values) if(item.P.Pack != null) RpPlace(item);   // (as its pack's drawn)
         RpEffects(scene);
         RpSmokeStep(scene);
         if(posed.Count == 0) return;
@@ -328,6 +374,9 @@ public sealed partial class Plugin {
         foreach(var who in posed) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
         deltaActors = all.ToArray();
     }
+
+    /// <summary>A pack brought up and taken away, the hand that takes one out of it: how fast (a second). Null: as any.</summary>
+    private static float? RpPackRate(Prop p) => p.Brought ? p.Busy && !p.Leaving ? 2.4f : -1.35f : p.Pack != null ? p.Reaching ? 1.2f : -1.6f : p.Goal != null ? 1.2f : null;
 
     /// <summary>Where someone is, for the scene: their lips, their shoulders, where each hand holds a thing by itself.
     /// <paramref name="posing"/>: the arms that hold one put back as the game had them, to be posed from there.</summary>
@@ -358,10 +407,12 @@ public sealed partial class Plugin {
                 foreach(var index in Subtree(body, pose, ArmTop(body, pose, side, upper))) {
                     var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                     if(bone == null) continue;
-                    var start = StartAfterHands(body, who, index, *bone);
+                    var start = StartAfterPhone(body, who, index, *bone);
                     *bone = start;
                     arm.Starts[index] = start;
                 }
+                if(Read(pose, upper, out var animUpper, out _) && Read(pose, fore, out var animFore, out _) && Read(pose, hand, out var animHand, out _))
+                    arm.AnimHand = Vector3.Transform(animHand - animUpper, Quaternion.Inverse(heading)) / MathF.Max(.05f, Vector3.Distance(animUpper, animFore) + Vector3.Distance(animFore, animHand));
                 ResetToReference(body, pose, upper, arm.Touched);
                 arm.Frame = renderFrame;
             }
@@ -375,13 +426,29 @@ public sealed partial class Plugin {
             var outward = side == 0 ? 1f : -1f;
             // (held in front of the chest; a balloon out to the side, clear of the face)
             var rest = held?.P.Rig.Kind switch { "rope" => new Vector3(outward * .34f, -.42f, .52f), "gift" => new Vector3(outward * .10f, -.62f, .52f), _ => new Vector3(outward * .06f, -.46f, .68f) };
-            if(held?.P is { Rig.Kind: "smoke" } smoke) rest = smoke.Pose switch { 1 => new Vector3(outward * .31f, .24f, .50f), 2 => new Vector3(outward * .02f, -.34f, .66f), 3 => new Vector3(outward * .06f, -.44f, .60f), _ => new Vector3(outward * .08f, -.48f, .64f) };
+            if(held?.P is { Rig.Kind: "smoke" } smoke) rest = smoke.Pose switch { 1 => new Vector3(outward * .31f, .24f, .50f), 2 => new Vector3(outward * .02f, -.34f, .66f), 4 => new Vector3(outward * -.114f, .116f, .449f), 3 => new Vector3(outward * .06f, -.44f, .60f), _ => new Vector3(outward * .08f, -.48f, .64f) };
             else if(held?.P.Rig.Kind == "lighter") rest = new Vector3(outward * .02f, -.36f, .64f);
             if(held != null) rest += RpEditOf(held).Move;
             if(rest.Length() > .98f) rest = Vector3.Normalize(rest) * .98f;
             shoulders[side] = World(shoulder);
             grips[side] = World(shoulder + Vector3.Transform(rest, heading) * arm.Length);
             reach = MathF.Max(reach, arm.Length * 1.14f * rootScale.Y);
+        }
+        // (their front pockets: just out of the hip, as wide as they are at the shoulders)
+        Span<Vector3> pockets = stackalloc Vector3[2];
+        var hips = default(Quaternion);
+        if(BoneIndex(body, pose, "j_kosi") is >= 0 and var pelvis && Read(pose, pelvis, out _, out var pelvisTurn)) {
+            var hipWay = Quaternion.Normalize(pelvisTurn * Quaternion.Inverse(RestTurn(pose, pelvis)));
+            for(var side = 0; side < 2; side++) {
+                int leg = BoneIndex(body, pose, $"j_asi_a_{SideName[side]}"), upper = BoneIndex(body, pose, $"j_ude_a_{SideName[side]}");
+                if(leg < 0 || upper < 0 || !Read(pose, leg, out var hip, out _)) continue;
+                Vector3 legRest = RestTransform(pose, leg).At, armRest = RestTransform(pose, upper).At;
+                var wide = MathF.Abs(armRest.X);
+                var outward = side == 0 ? 1f : -1f;
+                pockets[side] = World(hip + Vector3.Transform(new Vector3(outward * (wide * 1.12f - MathF.Abs(legRest.X)), .055f * MathF.Abs(armRest.Y - legRest.Y), wide * .58f), hipWay));
+                hips = Quaternion.Normalize(rootTurn * hipWay);
+            }
+            if(pockets[0] == default || pockets[1] == default) (pockets[0], pockets[1], hips) = (default, default, default);
         }
         var headRest = RestTurn(pose, head);
         var face = Quaternion.Normalize(headTurn * Quaternion.Inverse(headRest));
@@ -390,7 +457,8 @@ public sealed partial class Plugin {
         if(faceWrites.TryGetValue(who, out var worn) && worn.DrawnShift is var shift && shift.Translation.Length() < .15f) lips = Vector3.Transform(lips, shift);
         rpLips[who] = (new SlappyProps.Pose(World(lips), Quaternion.Normalize(rootTurn * face)), rootScale.Y);
         try {
-            RpSceneNow().Track(who, new ActorPose(new SlappyProps.Pose(World(lips), Quaternion.Normalize(rootTurn * face)), grips[1], grips[0], shoulders[1], shoulders[0], Math.Clamp(reach, .05f, 9f)));
+            RpSceneNow().Track(who, new ActorPose(new SlappyProps.Pose(World(lips), Quaternion.Normalize(rootTurn * face)), grips[1], grips[0], shoulders[1], shoulders[0], Math.Clamp(reach, .05f, 9f), Quaternion.Normalize(rootTurn * heading),
+                pockets[1], pockets[0], hips));
         } catch(ArgumentException) { return false; }
         return true;
     }
@@ -450,9 +518,16 @@ public sealed partial class Plugin {
         var shoulder = rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn);
         Vector3 Own(Vector3 way) => OwnSide(Vector3.Transform(way, back), outward);
         Vector3 World(Vector3 way) => Vector3.Transform(OwnSide(way, outward), frame);
+        (arm.ShoulderWorld, arm.FrameWorld) = (shoulder, frame);
+        var carrying = held != null && arm.Form != null && RpCarries(held.P) && rpLips.ContainsKey(who);
+        if(carrying) {
+            RpCarryOn(who, arm, held!, scale, outward);
+            if(!second && !p.Placing) { RpCarriedHand(arm, item, scale, outward); return; }
+        }
+        arm.Carried = null;
         // (the last ones out by a little - a wrist that doesn't go so far, an arm too short: made up for while it's at something)
         if(!second) {
-            var out_ = p.Busy && !p.Mouth && item.Shown && item.Over >= 1 && arm.Weight >= 1 ? p.Grip.At - item.At : Vector3.Zero;
+            var out_ = p.Busy && !p.Mouth && item.Shown && item.Over >= 1 && arm.Weight >= 1 ? Vector3.Transform(arm.Miss, frame) : Vector3.Zero;
             var ease = 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * (p.Busy ? 5 : 8));
             arm.Off = p.Busy ? arm.Off + out_ * ease : arm.Off * (1 - ease);
             var most = .07f * scale;
@@ -472,7 +547,7 @@ public sealed partial class Plugin {
         arm.NaturalFingers = SafeNormal(Vector3.Lerp(arm.NaturalFingers, fingers, k), fingers);
         arm.NaturalPalm = SafeNormal(Vector3.Lerp(arm.NaturalPalm, palm, k), palm);
         if(!second) item.Idle = Math.Clamp(item.Idle + Math.Clamp(lastDt, 0, .1f) * (p.Busy ? -4 : 4), 0, 1);
-        if(!second && item.Idle > 0) {
+        if(!second && !carrying && item.Idle > 0) {
             var idle = SmoothStep(item.Idle);
             // (a cigarette just held: out of the back of the hand as that hangs there)
             if(p.Rig.Kind == "smoke" && p.Pose is 0 or 3) p.Grip = p.Grip with { Turn = Quaternion.Slerp(p.Grip.Turn, RpSmokeRest(World(-arm.NaturalPalm)), idle) };
@@ -499,18 +574,50 @@ public sealed partial class Plugin {
             sideWay = across * arm.FaceSide;
         }
         if(on?.Toward is { } toward) sideWay = Own(toward);
-        if(hold.How.Faces || on?.Toward != null) arm.Roll = arm.RollShown = 0;
-        else if(k == 1) { arm.Roll = arm.RollShown = RpRollFor(arm.Placed.Arm, hold, grip, axis, sideWay, knuckles, toTable, 0, true); (arm.RollGrip, arm.RollAxis) = (grip, axis); }
-        else if(tick60 && (Vector3.DistanceSquared(grip, arm.RollGrip) > 1e-6f || Vector3.Dot(axis, arm.RollAxis) < .99995f)) {
-            arm.Roll = RpRollFor(arm.Placed.Arm, hold, grip, axis, sideWay, knuckles, toTable, arm.Roll, ++arm.RollFrame % 8 == 0);
+        // (chosen as it's picked up, or moved by its handle; again only on the way to what's done with it. Never by itself: a hand
+        // that went on looking turned with every step)
+        var away = second ? 1 : p.Away;
+        var from = arm.HoldRoll;
+        if(carrying && !second) {
+            Vector3 a = RpAcross(axis, sideWay, Vector3.UnitY), b = RpAcross(axis, arm.Carry!.Side, Vector3.UnitY);
+            from = MathF.Atan2(Vector3.Dot(axis, Vector3.Cross(a, b)), Vector3.Dot(a, b));
+            // (from the way it's carried, step by step to what's easier: never all the way round to look)
+            if(arm.WasAway <= 0) { arm.Roll = arm.RollShown = from; arm.RollBy = 0; (arm.RollGrip, arm.RollAxis) = (grip, axis); }
+        }
+        var going = !second && p.Busy && away > arm.WasAway + 1e-5f && away < .98f;
+        var set = !second && !p.Busy && RpEditOf(item) != arm.RollEdit;
+        // (done: the way round it had for that's not how it's held. Broken off half way: over to that, not there at once)
+        if(!second && arm.WasBusy && !p.Busy) {
+            arm.Roll = arm.RollShown = arm.HoldRoll;
+            arm.RollBy = 0;
+            if(arm.WasAway > .03f && arm.Hold != null) { arm.Was = (arm.WristOwn, RpFrame(arm.Fingers, arm.Palm), arm.ShapeNow ?? arm.Hold.Shape); arm.Turned = 0; }
+        }
+        if(!second) arm.WasBusy = p.Busy;
+        // (told which way the hand's to be there: that)
+        if(!second && p.HandWay is { } handWay) {
+            Vector3 a = RpAcross(axis, sideWay, Vector3.UnitY), b = RpAcross(axis, Own(handWay), Vector3.UnitY);
+            if(arm.WasAway <= 0) arm.RollBy = 0;
+            arm.Roll = arm.RollShown = MathF.Atan2(Vector3.Dot(axis, Vector3.Cross(a, b)), Vector3.Dot(a, b));
+            going = false;
+        }
+        if(hold.How.Faces || on?.Toward != null) arm.Roll = arm.RollShown = arm.HoldRoll = 0;
+        else if(k == 1 && !(carrying && !second)) { arm.RollBy = 0; arm.Roll = arm.RollShown = arm.HoldRoll = RpRollFor(arm.Placed.Arm, hold, grip, axis, sideWay, knuckles, toTable, 0, true); (arm.RollGrip, arm.RollAxis) = (grip, axis); }
+        else if(tick60 && (second || going || set) && (set || Vector3.DistanceSquared(grip, arm.RollGrip) > 1e-6f || Vector3.Dot(axis, arm.RollAxis) < .99995f)) {
+            if(going && arm.WasAway <= 0 && !carrying) { arm.Roll = arm.RollShown = arm.HoldRoll; arm.RollBy = 0; }
+            arm.Roll = RpRollFor(arm.Placed.Arm, hold, grip, axis, sideWay, knuckles, toTable, arm.Roll, ++arm.RollFrame % 8 == 0 && !(carrying && !second));
             (arm.RollGrip, arm.RollAxis) = (grip, axis);
         }
         arm.RollShown = SwingBetween(arm.RollShown, arm.Roll, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 10));
-        sideWay = Vector3.Transform(sideWay, Quaternion.CreateFromAxisAngle(axis, arm.RollShown));
+        if(!second) { if(!p.Busy) arm.HoldRoll = arm.RollShown; (arm.WasAway, arm.RollEdit) = (away, RpEditOf(item)); }
+        // (how far round from there it goes: followed on, past half way round too - not the other way all at once)
+        arm.RollBy += SwingWrap(arm.RollShown - from - arm.RollBy);
+        sideWay = Vector3.Transform(sideWay, Quaternion.CreateFromAxisAngle(axis, second ? arm.RollShown : from + arm.RollBy * away));
         // (a cigarette at the lips: the fingers up over the face, leaning in - never the hand on its head)
-        if(!second && p.Rig.Kind == "smoke" && item.Idle < 1)
+        if(!second && !carrying && p.Rig.Kind == "smoke" && item.Idle < 1)
             sideWay = SafeNormal(Vector3.Lerp(RpAcross(axis, sideWay, Vector3.UnitY), RpAcross(axis, new Vector3(-PropScene.DragLean(p.Pose), 1, 0), Vector3.UnitY), 1 - SmoothStep(item.Idle)), sideWay);
         var (wrist, f, n) = hold.Hand(grip, axis, sideWay, knuckles);
+        // (poured from: it turns with the hand)
+        if(carrying && !second && rpScene?.Doing(p.Id) is { Action: Use.Pour }) p.Grip = p.Grip with { Turn = arm.Carry!.With(World(axis), World(sideWay)) };
         if(hold.How.Flat && !second) {
             // (its front's -Y: under the thumb)
             var up = p.Grip.Axis(Vector3.UnitZ);
@@ -524,19 +631,96 @@ public sealed partial class Plugin {
             ahead = SafeNormal(ahead - up * Vector3.Dot(ahead, up), Vector3.UnitX);
             p.Grip = p.Grip with { Turn = Basis(ahead, Vector3.Cross(up, ahead), up) };
         }
+        if(hold.How.Kind == RpHoldKind.Box && !second) {
+            // (its narrow sides between the thumb and the fingers, its front out of the palm)
+            var up = p.Grip.Axis(Vector3.UnitZ);
+            var across = World(RpAcross(axis, sideWay, Vector3.UnitX));
+            if(Vector3.Dot(Vector3.Cross(up, across), World(n)) > 0) across = -across;
+            p.Grip = p.Grip with { Turn = Basis(across, Vector3.Cross(up, across), up) };
+        }
         arm.WristOwn = OwnSide(wrist, outward) / (arm.Length * scale);
         arm.Fingers = OwnSide(f, outward);
         arm.Palm = OwnSide(n, outward);
-        // (from how it was before: over to this)
-        arm.Turned = MathF.Min(1, arm.Turned + Math.Clamp(lastDt, 0, .1f) / .42f);
-        if(arm.Turned < 1) {
-            var t = SmoothStep(arm.Turned);
-            var way = Quaternion.Normalize(Quaternion.Slerp(arm.Was.Hand, RpFrame(arm.Fingers, arm.Palm), t));
-            arm.WristOwn = Vector3.Lerp(arm.Was.Wrist, arm.WristOwn, t);
-            (arm.Fingers, arm.Palm) = (Vector3.Transform(Vector3.UnitZ, way), Vector3.Transform(Vector3.UnitY, way));
-        }
+        RpOverTo(arm);
         arm.ShapeNow = RpShapeNow(arm, hold, second ? 0 : p.Action);
         (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (shoulder + World(wrist), World(f), World(n));
+    }
+
+    /// <summary>From how the hand was before: over to this.</summary>
+    private void RpOverTo(RpArm arm) {
+        arm.Turned = MathF.Min(1, arm.Turned + Math.Clamp(lastDt, 0, .1f) / .42f);
+        if(arm.Turned >= 1) return;
+        var t = SmoothStep(arm.Turned);
+        var way = Quaternion.Normalize(Quaternion.Slerp(arm.Was.Hand, RpFrame(arm.Fingers, arm.Palm), t));
+        arm.WristOwn = Vector3.Lerp(arm.Was.Wrist, arm.WristOwn, t);
+        (arm.Fingers, arm.Palm) = (Vector3.Transform(Vector3.UnitZ, way), Vector3.Transform(Vector3.UnitY, way));
+    }
+
+    /// <summary>What's carried a moment on, and the prop as its hand has it then (unless the scene moves it, or it's in the lips).</summary>
+    private void RpCarryOn(nint who, RpArm arm, RpItem item, float scale, float outward) {
+        var p = item.P;
+        var toTable = HandPlace.Arm / (arm.Length * scale);
+        var theirs = item.From.Length > 0;
+        arm.Carry ??= new RpCarry();
+        arm.Carry.Step(lastDt, p, RpEditOf(item), arm.Form!, arm.HandLength * scale, (uint)(theirs ? item.Theirs : (int)p.Id), theirs ? item.Life : config.RpLife,
+            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, rpLips[who].Lips, OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock));
+        var held = arm.Carry.Prop(outward, toTable);
+        p.Held = held;
+        if(!p.Mouth && !p.Placing && p.Pack == null) p.Grip = new SlappyProps.Pose(arm.ShoulderWorld + Vector3.Transform(held.At, arm.FrameWorld), Quaternion.Normalize(arm.FrameWorld * held.Turn));
+    }
+
+    // (the same for everyone: what a hand does by itself goes by it)
+    private static double RpClock => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds % 8640000;
+
+    /// <summary>The hand of what's carried.</summary>
+    private void RpCarriedHand(RpArm arm, RpItem item, float scale, float outward) {
+        var (p, carry) = (item.P, arm.Carry!);
+        var frame = arm.FrameWorld;
+        Vector3 World(Vector3 way) => Vector3.Transform(OwnSide(way, outward), frame);
+        var type = RpHoldType(p);
+        if(arm.Type != type && arm.Weight > .2f && arm.Hold != null) {
+            arm.Was = (arm.WristOwn, RpFrame(arm.Fingers, arm.Palm), arm.ShapeNow ?? arm.Hold.Shape);
+            arm.Turned = 0;
+            if(item.Shown) item.Over = 0;                  // (the prop too: it's somewhere else in the hand)
+        }
+        // (at the lips: what the drawn hand's off by made up for)
+        var dt = Math.Clamp(lastDt, 0, .1f);
+        if(carry.Travel > .9f && !p.Mouth && p.Pack == null && item.Shown && item.Over >= 1 && arm.Weight >= 1) arm.Off += Vector3.Transform(arm.Miss, frame) * (1 - MathF.Exp(-dt * 7));
+        else arm.Off *= MathF.Exp(-dt * 6);
+        if(!float.IsFinite(arm.Off.LengthSquared())) arm.Off = Vector3.Zero;
+        else if(arm.Off.Length() > .05f * scale) arm.Off = Vector3.Normalize(arm.Off) * (.05f * scale);
+        var toWorld = arm.Length * scale / HandPlace.Arm;
+        var wrist = World(carry.Wrist - HandPlace.Shoulder) * toWorld + arm.Off;
+        arm.GripWorld = arm.ShoulderWorld + World(carry.Spot - HandPlace.Shoulder) * toWorld + arm.Off;
+        (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (arm.ShoulderWorld + wrist, World(carry.Fingers), World(carry.Palm));
+        arm.WristOwn = Vector3.Transform(wrist, Quaternion.Inverse(frame)) / (arm.Length * scale);
+        (arm.Fingers, arm.Palm) = (OwnSide(carry.Fingers, outward), OwnSide(carry.Palm, outward));
+        (arm.Type, arm.Second, arm.Hold) = (type, false, carry.HeldBy);
+        (arm.HoldFor, arm.HoldPalm) = ((p.Size, scale, arm.Form), arm.HandLength);
+        RpOverTo(arm);
+        var shape = carry.Shape();
+        arm.ShapeNow = arm.Turned < 1 && carry.HeldBy is { } hold ? RpShapeNow(arm, hold with { Shape = shape }, 0) : shape;
+        // (the elbow as it's worked out; whatever comes after starts from there)
+        arm.Carried = new PlacedPose(Vector3.Transform(OwnSide(carry.Elbow, outward), arm.Heading), carry.Collar, Vector3.Zero);
+        arm.Placed.Arm.Reset();
+        arm.Placed.Solved = false;
+        arm.NaturalPalm = Vector3.Zero;
+        arm.WasAway = 0;
+        item.Idle = 1;
+    }
+
+    /// <summary>The elbow's way as it's shown: a little behind (no step of the solver's shows), never faster than an elbow goes.
+    /// Kept as the chest has it: a body that turns takes it along.</summary>
+    private PlacedPose RpElbowEased(RpArm arm, PlacedPose to) {
+        var way = Vector3.Transform(to.Elbow, Quaternion.Inverse(arm.Heading));
+        if(renderFrame - arm.ElbowFrame <= 5 && arm.ElbowShown != Vector3.Zero) {
+            var dt = Math.Clamp(lastDt, .0005f, .1f);
+            var off = MathF.Acos(Math.Clamp(Vector3.Dot(arm.ElbowShown, way), -1, 1));
+            var share = MathF.Min(1 - MathF.Exp(-dt * 24), 7 * dt / MathF.Max(off, 1e-6f));
+            if(off > 1e-4f) way = TurnToward(arm.ElbowShown, way, share, Vector3.UnitZ);
+        }
+        (arm.ElbowShown, arm.ElbowFrame) = (way, renderFrame);
+        return to with { Elbow = Vector3.Transform(way, arm.Heading) };
     }
 
     /// <summary>The fingers as they are now: a lighter's thumb where it's got to, one hold on its way to another.</summary>
@@ -576,7 +760,16 @@ public sealed partial class Plugin {
         if(reach.Length() > .985f) reach = Vector3.Normalize(reach) * .985f;
         var spot = shoulder + Vector3.Transform(reach, arm.Heading) * arm.Length;
         Vector3 fingersWay = Vector3.Transform(arm.Fingers, arm.Heading), palmWay = Vector3.Transform(arm.Palm, arm.Heading);
-        var goes = PlaceHand(arm.Placed, shoulder, spot, fingersWay, palmWay, arm.Heading, arm.Length, outward, mine);
+        // (what the arm's own way was in is what the next one starts from: the chest's frame)
+        var goes = arm.Carried is { } carried ? carried : PlaceHand(arm.Placed, shoulder, spot, fingersWay, palmWay, arm.Heading, arm.Length, outward, mine);
+        if(goes is { } worked) {
+            var eased = RpElbowEased(arm, worked);
+            // (one path taking over from the other: from the elbow as it is)
+            if(arm.Carried != null) (arm.Placed.Elbow, arm.Placed.ElbowFrame) = (eased.Elbow, renderFrame);
+            arm.CollarShown = arm.CollarShown is { } was && arm.CollarFrame >= renderFrame - 5 ? Quaternion.Normalize(Quaternion.Slerp(was, eased.Collar, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 18))) : eased.Collar;
+            arm.CollarFrame = renderFrame;
+            goes = eased with { Collar = arm.CollarShown.Value };
+        }
         if(top != upper && Read(pose, top, out var collar, out _)) {
             var swing = goes is { } lifts ? lifts.Collar : SignShoulder(reach.Y, reach.Z, outward, false);
             RotateSubtree(body, pose, top, collar, arm.Heading * swing * Quaternion.Inverse(arm.Heading), touched);
@@ -605,7 +798,7 @@ public sealed partial class Plugin {
             foreach(var index in Subtree(body, pose, upper)) touched.Add(index);
         foreach(var (index, start) in arm.Starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone != null) RememberAfterHands(body, who, index, start, *bone, touched.Contains(index));
+            if(bone != null) RememberAfterPhone(body, who, index, start, *bone, touched.Contains(index));
         }
         NotePlaced(who, body, pose, top, touched, false);
         return true;
@@ -666,7 +859,9 @@ public sealed partial class Plugin {
         var p = item.P;
         var who = (nint)p.Owner;
         (item.At, item.Turn) = (p.Grip.At, p.Grip.Turn);
-        if(p.Side is { } heldIn && !p.Mouth && rpArms.TryGetValue((who, RpSide(heldIn)), out var arm)) {
+        if(p.Pack is { } pack) {
+            if(rpItems.TryGetValue(pack.Id, out var from) && from.Shown) (item.At, item.Turn) = PropScene.InPack(p, new SlappyProps.Pose(from.DrawnAt, from.DrawnTurn)) is var inIt ? (inIt.At, inIt.Turn) : default;
+        } else if(p.Side is { } heldIn && !p.Mouth && rpArms.TryGetValue((who, RpSide(heldIn)), out var arm)) {
             var side = RpSide(heldIn);
             var pose = Pose(who, out _);
             if(pose == null || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return;
@@ -681,14 +876,19 @@ public sealed partial class Plugin {
             else return;
             // (from the hand it was worked out for to the hand there is)
             (item.At, item.Turn) = RpInHand(arm, rootAt + Vector3.Transform(wrist * rootScale, rootTurn), Quaternion.Normalize(rootTurn * hand), p.Grip.Turn);
+            RpMissed(who, arm, item, RpSide(heldIn) == 0 ? 1f : -1f);
         }
         // (let go, or picked up: over to there in a moment)
-        if(item.Shown && (item.Was != p.Side && !(p.Mouth && item.WasMouth) || item.WasMouth != p.Mouth)) item.Over = 0;
-        (item.Was, item.WasMouth) = (p.Side, p.Mouth);
+        if(item.Shown && (item.Was != p.Side && !(p.Mouth && item.WasMouth) || item.WasMouth != p.Mouth || item.WasIn && p.Pack == null)) item.Over = 0;
+        if(item.WasIn && p.Pack == null) item.Fresh = true;
+        (item.Was, item.WasMouth, item.WasIn) = (p.Side, p.Mouth, p.Pack != null);
+        if(p.Lit) item.Fresh = false;
         Vector3 at = item.At;
         var turn = item.Turn;
         if(item.Over < 1) {
-            item.Over = MathF.Min(1, item.Over + Math.Clamp(lastDt, 0, .1f) / Math.Clamp(.16f + .22f * Vector3.Distance(item.FromAt, at), .16f, .7f));
+            // (round as it is, a cigarette's never spun about itself on the way)
+            if(p.Rig.Kind == "smoke") item.FromTurn = Quaternion.Normalize(FromTo(Vector3.Transform(Vector3.UnitZ, turn), Vector3.Transform(Vector3.UnitZ, item.FromTurn)) * turn);
+            item.Over = MathF.Min(1, item.Over + Math.Clamp(lastDt, 0, .1f) / Math.Clamp(.16f + .22f * Vector3.Distance(item.FromAt, at) + .32f * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(item.FromTurn, turn)), 0, 1)), .16f, .7f));
             var t = SmoothStep(item.Over);
             at = Vector3.Lerp(item.FromAt, at, t) + Vector3.UnitY * (.10f * MathF.Min(1, Vector3.Distance(item.FromAt, at)) * MathF.Sin(MathF.PI * t));
             turn = Quaternion.Slerp(item.FromTurn, turn, t);
@@ -699,7 +899,22 @@ public sealed partial class Plugin {
         var parts = RpDrink(item, at, turn);
         var prop = LeashActorOf(who, item.Slot);
         if(prop == 0) return;
-        RpPutBones(item, prop, p.Rig, parts, at, turn, p.Size);
+        RpPutBones(item, prop, p.Rig, parts, at, turn, p.Size * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
+    }
+
+    /// <summary>How far off it's come out, for the next frame: what's at the lips by its mouth end, anything else by where it's held.</summary>
+    private void RpMissed(nint who, RpArm arm, RpItem item, float outward) {
+        var p = item.P;
+        var back = Quaternion.Inverse(arm.FrameWorld);
+        var off = Vector3.Transform(p.Grip.At - item.At, back);
+        if(arm.Carried != null && arm.Carry is { } carry && carry.Travel > .5f && rpLips.TryGetValue(who, out var mouth) && Root(who, out _, out _, out var rootScale)) {
+            var toTable = HandPlace.Arm / (arm.Length * MathF.Max(rootScale.Y, .05f));
+            Vector3 Place(Vector3 world) => HandPlace.Shoulder + OwnSide(Vector3.Transform(world - arm.ShoulderWorld, back), outward) * toTable;
+            Vector3 Way(Vector3 world) => OwnSide(Vector3.Transform(world, back), outward);
+            var lips = Place(mouth.Lips.At);
+            off = OwnSide(carry.MouthOf(carry.Spot, carry.Up, lips) - carry.MouthOf(Place(item.At), Way(Vector3.Transform(Vector3.UnitZ, item.Turn)), lips), outward) / toTable;
+        }
+        arm.Miss = float.IsFinite(off.LengthSquared()) ? off : Vector3.Zero;
     }
 
     /// <summary>A prop's parts - a drink's own with them, level however its glass is held.</summary>

@@ -8,7 +8,7 @@ using System.Numerics;
 namespace SlappyProps;
 
 public enum Hand { Left, Right }
-public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick }
+public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne }
 public enum Access { PourInto, Receive, PickUp, Interview }
 public readonly record struct Pose(Vector3 At, Quaternion Turn)
 {
@@ -16,12 +16,14 @@ public readonly record struct Pose(Vector3 At, Quaternion Turn)
     public static Pose Blend(Pose a,Pose b,float f)=>new(Vector3.Lerp(a.At,b.At,f),Quaternion.Slerp(a.Turn,b.Turn,f));
 }
 // Grip positions are palm contact targets before this layer runs. Lip local +Z faces out, +Y is up.
-public readonly record struct ActorPose(Pose Lips,Vector3 LeftGrip,Vector3 RightGrip,Vector3 LeftShoulder,Vector3 RightShoulder,float Reach)
+public readonly record struct ActorPose(Pose Lips,Vector3 LeftGrip,Vector3 RightGrip,Vector3 LeftShoulder,Vector3 RightShoulder,float Reach,Quaternion Chest=default,
+    Vector3 LeftPocket=default,Vector3 RightPocket=default,Quaternion Hips=default)     // (the front pockets of what they wear: on them, where a hand goes in)
 {
     public Vector3 Grip(Hand side)=>side==Hand.Left?LeftGrip:RightGrip;
     public Vector3 Shoulder(Hand side)=>side==Hand.Left?LeftShoulder:RightShoulder;
 }
-public readonly record struct FaceCue(long Actor,Use Action,float Mouth,float Pucker,float Swallow,float Inhale,float Exhale,float Lids=0,float Smile=0,float Show=1,float Back=0);
+public readonly record struct FaceCue(long Actor,Use Action,float Mouth,float Pucker,float Swallow,float Inhale,float Exhale,float Lids=0,float Smile=0,float Show=1,float Back=0,
+    Vector3 Look=default,float Looks=0);     // (Look: what they've their eyes on, off the middle of the shoulders, the chest's frame; how much)
 public readonly record struct FxKey(long Item,long Serial,int Cycle,string Channel);
 public readonly record struct Effect(FxKey Key,Cue Cue,float AgeSeconds);
 public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0,Hand Into=Hand.Right);
@@ -60,6 +62,21 @@ public sealed class Prop
     }
     public float Open {get;internal set;}
     public float Action {get;internal set;}
+    public bool ByHand {get;internal set;}                      // its arm's taken to the lips and back by the host (RpCarry.cs): here only when
+    public bool AtLips {get;internal set;}                      // ...on its way there, or there
+    public bool Lipped {get;internal set;}                      // doing something at the lips
+    public float Tilt {get;internal set;}                       // a glass there: how far over
+    public float Away {get;internal set;}                       // how far from where it's held to what it's doing (0 to 1)
+    public Vector3? HandWay {get;internal set;}                 // which side of it the hand's on there (the fingers' way), if that's told
+    public bool Placing {get;internal set;}                     // moved by the scene for all that: poured from, put down
+    public Prop Pack {get;internal set;}                        // still in a pack: that one
+    public bool Reaching {get;internal set;}                    // ...a hand on its way to it, or there
+    public Pose? Goal {get;internal set;}                       // ...where it's taken hold of, and pulled up to
+    public float Rise {get;internal set;}                       // ...how far up out of it
+    public bool Brought {get;set;}                              // a pack only there for one out of it: brought up, taken away again
+    public bool Leaving {get;internal set;}
+    public float Show {get;internal set;}=1;                    // how much of it there is to see: nothing of it, in a pocket
+    public Pose? Held {get;internal set;}                       // where its hand has it: off the shoulder, as the chest's turned
     public bool Second {get;internal set;}                      // the other hand's on it too
     public Vector3 PutAt {get;internal set;}                    // the spot it was put down on, and which way round
     public float PutYaw {get;internal set;}
@@ -164,7 +181,7 @@ public sealed partial class PropScene
             !Enum.IsDefined(hand)||Held(actor,hand)!=null||!Allowed(actor,p.Owner,id,Access.PickUp))
             return Reject("Pickup unavailable");
         if(Vector3.Distance(p.Grip.At,a.Shoulder(hand))>PutReach)return Reject("Too far away");
-        p.Owner=actor;p.Side=hand;Rest(p);return true;
+        p.Owner=actor;p.Side=hand;p.Held=null;Rest(p);return true;
     }
     public bool Give(long actor,long id,long to,Hand hand)
     {
@@ -173,7 +190,7 @@ public sealed partial class PropScene
            !actors.TryGetValue(to,out var a)||!Enum.IsDefined(hand)||Held(to,hand)!=null||
            !Allowed(actor,to,id,Access.Receive))return Reject("Hand-off unavailable");
         if(!Reach(a,hand,p.Grip.At))return Reject("Recipient out of reach");
-        p.Owner=to;p.Side=hand;Rest(p);return true;
+        p.Owner=to;p.Side=hand;p.Held=null;Rest(p);return true;
     }
     public bool SetLit(long actor,long id,bool on)
     {
@@ -200,10 +217,16 @@ public sealed partial class PropScene
     }
     void Rest(Prop p)
     {
-        p.Open=0;p.Action=0;p.Flame=0;p.Second=false;
+        p.Open=0;p.Action=0;p.Flame=0;p.Second=false;p.AtLips=false;p.Lipped=false;p.Placing=false;p.Away=0;p.HandWay=null;
+        p.Goal=null;p.Reaching=false;p.Leaving=false;p.Show=p.Brought?0:1;
+        if(p.Pack!=null){p.Rise=0;p.Grip=InPack(p,p.Pack.Grip);return;}
         if(p.Placed)return;
         if(p.Side==null){p.Grip=LipsPose(p);return;}
-        var a=actors[p.Owner];var turn=Facing(a.Lips.Axis(Z));
+        var a=actors[p.Owner];
+        // (as the chest is: the head looks round without it)
+        var chest=a.Chest==default?Facing(a.Lips.Axis(Z)):a.Chest;
+        if(p.Held is {} held){p.Grip=new(a.Shoulder(p.Side.Value)+Vector3.Transform(held.At,chest),Quaternion.Normalize(chest*held.Turn));return;}
+        var turn=Facing(Vector3.Transform(Z,chest));
         p.Grip=new(a.Grip(p.Side.Value),p.Rig.Kind=="smoke"?SmokeRest(p,turn):p.Type=="rp_mirror"?turn*Rot(Y,MathF.PI)*Upright:turn*Upright);
     }
     void Sample(Prop p)

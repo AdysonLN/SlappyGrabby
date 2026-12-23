@@ -1504,6 +1504,8 @@ public sealed partial class Plugin {
             if(bone == null) continue;
             RememberAfterHands(body, actor, index, start, *bone, touched.Contains(index));
         }
+        if(phoneMoved.Count > 64) phoneMoved.Clear();
+        phoneMoved[actor] = (renderFrame, touched);
         // JointLimits rotates unclaimed shoulders again later in this frame.
         // Reserve only this solved chain, leaving the free arm for the sign.
         if(liveSelfie && phonePivotKnown && config.PhoneHideHand) {
@@ -1525,10 +1527,21 @@ public sealed partial class Plugin {
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return;
         var skeleton = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw)->Skeleton;
         if(skeleton == null || skeleton->PartialSkeletons == null) return;
+        if(lensAimed.Count > 64) lensAimed.Clear();
+        lensAimed[actor] = (renderFrame, at, weight, held);
+        TurnEyesTo(actor, at, weight, held.EyesMost, skull, restHead);
+    }
+
+    /// <summary>The eyes on a spot (model space), no further round than that (degrees).</summary>
+    private unsafe void TurnEyesTo(nint actor, Vector3 at, float weight, float furthest, Quaternion skull, Quaternion restHead) {
+        var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
+        if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return;
+        var skeleton = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw)->Skeleton;
+        if(skeleton == null || skeleton->PartialSkeletons == null) return;
         // (an expression with the eyes rolled back: they stay so, as with someone targeted)
         weight *= 1f - EyesRolledBack(actor);
         if(weight <= .001f) return;
-        var most = Math.Clamp(held.EyesMost, 1, 58) * MathF.PI / 180;
+        var most = Math.Clamp(furthest, 1, 58) * MathF.PI / 180;
         for(var p = 1; p < skeleton->PartialSkeletonCount; p++) {
             var partial = skeleton->PartialSkeletons[p].GetHavokPose(0);
             if(partial == null || partial->Skeleton == null || partial->ModelInSync == 0) continue;

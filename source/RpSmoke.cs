@@ -9,8 +9,10 @@ namespace GrabbySlappy;
 // Smoke off a lit cigarette's tip, a drag blown out, a vape's cloud, the bubbles in a fizzy drink: puffs, each a flat picture of
 // smoke turned to the camera, let go of one after another and carried by the air. Drawn on the card (RpSmokeGpu.cs).
 public sealed partial class Plugin {
-    private struct Smoke { public Vector3 At, Go; public float Age, Life, From, To, Thick, Turn, Spin, Own, Stretch, Light, Rise, Drag, Sway, Grow; public int Tile, Hot; }
-    private sealed class Smoker { public Vector3 Was; public bool Had; public float Owed, Bubbles, Struck, Lean; public Vector3 Went; public int Seen; public readonly List<(Vector3 At, float Age, float Life, float Size)> Fizz = new(); }
+    private struct Smoke { public Vector3 At, Go; public float Age, Life, From, To, Thick, Turn, Spin, Own, Stretch, Light, Rise, Drag, Sway, Grow; public int Tile, Hot; public Vector3 Along; public long Who; }   // (Along: a stretch of a thread drawn out by someone moving, half of it; Who: whose breath)
+    private struct Walk { public Vector3 Was, By, Head; public float Size; public bool Had; }   // (someone on the move: how fast; the middle of their head)
+    private readonly Dictionary<long, Walk> rpWalks = new();
+    private sealed class Smoker { public Vector3 Was, Last; public bool Had; public float Owed, Bubbles, Struck, Lean, Fast; public Vector3 Went; public int Seen; public readonly List<(Vector3 At, float Age, float Life, float Size)> Fizz = new(); }
 
     private readonly List<Smoke> rpSmoke = new();
     private readonly Dictionary<long, Smoker> rpSmokers = new();
@@ -28,6 +30,7 @@ public sealed partial class Plugin {
     private void RpSmokeClear() {
         rpSmoke.Clear();
         rpSmokers.Clear();
+        rpWalks.Clear();
         rpLips.Clear();
         rpFlows.Clear();
         rpStreams.Clear();
@@ -39,7 +42,8 @@ public sealed partial class Plugin {
         if(!config.RpSmoke && rpSmokers.Count > 0) RpSmokeClear();   // (a pour's no smoke: that stays)
         var dt = Math.Clamp(lastDt, 0, .1f);
         rpSmokeTime = (rpSmokeTime + dt) % 3600;
-        RpSmokeAge(rpSmoke, dt, rpSmokeTime);
+        if(config.RpSmoke) RpWalks(dt);
+        RpSmokeAge(rpSmoke, dt, rpSmokeTime, rpWalks);
         RpPourStep(scene, dt);
         if(config.RpSmoke) foreach(var item in rpItems.Values) {
             var p = item.P;
@@ -61,22 +65,44 @@ public sealed partial class Plugin {
         RpSmokePublish();
     }
 
+    /// <summary>How fast everyone who has something is going: their breath goes with them a while.</summary>
+    private void RpWalks(float dt) {
+        foreach(var (who, mouth) in rpLips) {
+            var had = rpWalks.GetValueOrDefault(who);
+            rpWalks[who] = RpWalkOn(had, mouth.Lips, mouth.Scale, dt);
+        }
+        if(rpWalks.Count > rpLips.Count) foreach(var gone in new List<long>(rpWalks.Keys)) if(!rpLips.ContainsKey((nint)gone)) rpWalks.Remove(gone);
+    }
+
+    private static Walk RpWalkOn(Walk w, SlappyProps.Pose lips, float scale, float dt) {
+        var by = w.Had && dt > 1e-4f ? (lips.At - w.Was) / dt : Vector3.Zero;
+        // (put somewhere else: that's no walking)
+        if(!float.IsFinite(by.LengthSquared()) || by.Length() > 25) by = w.By = Vector3.Zero;
+        return new Walk { Was = lips.At, By = Vector3.Lerp(w.By, by, 1 - MathF.Exp(-dt * 12)), Head = lips.At + lips.Axis(new Vector3(0, .05f, -.085f)) * scale, Size = scale, Had = true };
+    }
+
     /// <summary>A thin thread off the tip: puff after puff so near one another it's a line, coming apart as it climbs.</summary>
     private void RpSmoulder(Smoker from, Vector3 tip, float size, float dt) {
-        if(!from.Had || Vector3.DistanceSquared(from.Was, tip) > 1) { from.Was = tip; from.Had = true; }
-        from.Owed += dt * 44;
+        if(!from.Had || Vector3.DistanceSquared(from.Was, tip) > 1) { from.Was = from.Last = tip; from.Had = true; }
+        // (someone moving: it's drawn out into one long thread - so many stretches of it that it bends, each as long as from one to the next)
+        var fast = dt > 1e-4f ? Vector3.Distance(from.Last, tip) / dt : 0;
+        from.Last = tip;
+        from.Fast += (fast - from.Fast) * (1 - MathF.Exp(-dt * 8));
+        var drawn = Math.Clamp((fast - .10f) / .25f, 0, 1);
+        from.Owed += dt * MathF.Max(44, MathF.Min(fast / .045f, 170));
         var n = (int)from.Owed;
         from.Owed -= n;
+        if(n == 0 && drawn > .5f) (n, from.Owed) = (1, 0);   // (never off the tip)
         for(var i = 0; i < n && rpSmoke.Count < SmokeMost - 200; i++) {
             var t = (i + 1f) / n;
-            var thin = rpAir.Next(4) != 0;
+            var thin = drawn > .5f || rpAir.Next(4) != 0;
             rpSmoke.Add(new Smoke {
                 At = Vector3.Lerp(from.Was, tip, t) + new Vector3(Air(-1, 1), 0, Air(-1, 1)) * .0009f * size, Go = new Vector3(Air(-.004f, .004f), Air(.066f, .076f), Air(-.004f, .004f)),
-                Age = (1 - t) * dt, Life = Air(3.6f, 5.6f), From = .0034f * size, To = Air(.040f, .080f) * size, Thick = thin ? .80f : .85f, Grow = 1.7f, Turn = Air(-.35f, .35f), Spin = Air(-.12f, .12f),
+                Age = (1 - t) * dt, Life = Air(3.6f, 5.6f) / (1 + .55f * MathF.Min(from.Fast, 4)), Along = drawn > 0 ? (tip - from.Was) * (.5f / n) : Vector3.Zero, From = (.0034f + .0020f * drawn) * size, To = Air(.040f, .080f) * size, Thick = (thin ? .80f : .85f) * (1 + .9f * drawn), Grow = 1.7f, Turn = Air(-.35f, .35f), Spin = Air(-.12f, .12f),
                 Own = Air(0, 60), Stretch = Air(1.5f, 2.1f), Light = Air(.95f, 1.08f), Rise = .012f, Drag = .16f, Sway = .034f, Tile = thin ? 12 + rpAir.Next(3) : 8 + rpAir.Next(4),
             });
         }
-        from.Was = tip;
+        if(n > 0) from.Was = tip;
     }
 
     /// <summary>A lighter: sparks as it's struck, and how the flame's leaning.</summary>
@@ -109,7 +135,7 @@ public sealed partial class Plugin {
             var way = ahead + side * Air(-.17f, .17f) + up * Air(-.16f, .12f);
             var early = Air(0, dt);
             rpSmoke.Add(new Smoke {
-                At = lips.At + (ahead * .012f + side * Air(-.006f, .006f)) * scale + way * speed * early, Go = way * speed * scale, Age = early, Life = vape ? Air(3.6f, 6.2f) : Air(2.7f, 4.6f),
+                Who = who, At = lips.At + (ahead * .012f + side * Air(-.006f, .006f)) * scale + way * speed * early, Go = way * speed * scale, Age = early, Life = vape ? Air(3.6f, 6.2f) : Air(2.7f, 4.6f),
                 From = Air(.010f, .016f) * scale, To = (vape ? Air(.24f, .42f) : Air(.15f, .27f)) * scale, Thick = (vape ? .36f : .27f) * Air(.35f, 1.5f), Grow = .72f, Turn = Air(0, MathF.Tau), Spin = Air(-.24f, .24f),
                 Own = Air(0, 60), Stretch = Air(.85f, 1.15f), Light = Air(.94f, 1.08f), Rise = .016f, Drag = Air(1.2f, 1.8f), Sway = .034f, Tile = rpAir.Next(4) == 0 ? 12 + rpAir.Next(3) : rpAir.Next(8),
             });
@@ -117,7 +143,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Every puff a moment on: carried up, slowed, swayed by the same air as those by it, grown, gone.</summary>
-    private static void RpSmokeAge(List<Smoke> all, float dt, float time) {
+    private static void RpSmokeAge(List<Smoke> all, float dt, float time, Dictionary<long, Walk>? walks = null) {
         var kept = 0;
         var drags = dt;
         for(var i = 0; i < all.Count; i++) {
@@ -130,17 +156,48 @@ public sealed partial class Plugin {
                 MathF.Cos(a.Y * 14 - time * .9f + a.X * 3) + .7f * MathF.Cos(a.Y * 33 - time * 1.6f + s.Own * .012f));
             s.Go = s.Go * MathF.Exp(-s.Drag * drags) + (air * (s.Sway * up) + Vector3.UnitY * s.Rise) * dt;
             s.At += s.Go * dt;
+            // (breathed out by someone who's going somewhere: along with them, out ahead of their face - then left behind, round
+            // their head, never through it)
+            if(s.Who != 0 && walks != null && walks.TryGetValue(s.Who, out var walk) && walk.By.Length() is var pace && pace > .3f) {
+                var with = 1 - SmoothStep(Math.Clamp((s.Age - .55f) / 1.1f, 0, 1));
+                s.At += walk.By * (with * dt);
+                var way = walk.By / pace;
+                var off = s.At - walk.Head;
+                var along = Vector3.Dot(off, way) / (.30f * walk.Size);
+                if(with < 1 && along is > -1 and < 1) {
+                    var beside = off - way * Vector3.Dot(off, way);
+                    // (to one side or the other or over it, each its own way: under it there's the rest of them)
+                    var (over, across) = MathF.SinCos((.12f + .76f * (s.Own * 1.618f % 1)) * MathF.PI);
+                    var side = SafeNormal(Vector3.Cross(Vector3.UnitY, way), Vector3.UnitX) * across + Vector3.UnitY * over;
+                    var room = .20f * walk.Size * MathF.Sqrt(1 - along * along) - Vector3.Dot(beside, side);
+                    if(room > 0) s.At += side * (room * MathF.Min(1, (1 - with) * 5) * MathF.Min(1, pace - .3f));
+                }
+            }
             s.Turn += s.Spin * dt;
             all[kept++] = s;
         }
         all.RemoveRange(kept, all.Count - kept);
     }
 
+    /// <summary>How a puff's turned to the camera and how long it is: a stretch of a drawn-out thread lies along it.</summary>
+    private static (float Turn, float Stretch) RpDrawnOut(in Smoke s, Vector3 camera, float size) {
+        var own = 1 + (s.Stretch - 1) * MathF.Min(1, s.Age * 2);
+        if(s.Along == Vector3.Zero) return (s.Turn, own);
+        var view = SafeNormal(camera - s.At, Vector3.UnitZ);
+        var right = SafeNormal(Vector3.Cross(Vector3.UnitY, view), Vector3.UnitX);
+        float x = Vector3.Dot(s.Along, right), y = Vector3.Dot(s.Along, Vector3.Cross(view, right));
+        var half = MathF.Sqrt(x * x + y * y);
+        var share = Math.Clamp(half / size * 1.6f - .4f, 0, 1);   // (hardly longer than it's wide by now: as any)
+        return (half < 1e-5f ? s.Turn : SwingBetween(s.Turn, s.Turn + SwingHalf(MathF.Atan2(-x, y) - s.Turn), share), own + ((half * 1.45f + size) / size - own) * share);
+    }
+    // (a stretch has no front: half a turn's none)
+    private static float SwingHalf(float a) => a - MathF.PI * MathF.Round(a / MathF.PI);
+
     /// <summary>How big and how thick a puff is at its age.</summary>
     private static (float Size, float Thick) RpPuffAt(in Smoke s) {
         var t = Math.Clamp(s.Age / s.Life, 0, 1);
         var size = s.From + (s.To - s.From) * MathF.Pow(t, s.Grow);
-        var there = Math.Clamp(s.Age / .07f, 0, 1) * MathF.Pow(1 - t, 1.25f) * (1 - .45f * t);
+        var there = (s.Along == Vector3.Zero ? Math.Clamp(s.Age / .07f, 0, 1) : 1) * MathF.Pow(1 - t, 1.25f) * (1 - .45f * t);
         return (size, s.Thick * there);
     }
 
@@ -207,7 +264,8 @@ public sealed partial class Plugin {
             if(n >= SmokeMost) break;
             var (size, thick) = RpPuffAt(s);
             if(thick < .004f) continue;
-            puffs[n++] = new SmokePuff { At = s.At - anchor, Size = size, Thick = thick, Turn = s.Turn, Tile = s.Tile, Own = s.Own, Stretch = 1 + (s.Stretch - 1) * MathF.Min(1, s.Age * 2), Light = s.Light, Hot = s.Hot };
+            var (turned, stretch) = RpDrawnOut(s, camera, size);
+            puffs[n++] = new SmokePuff { At = s.At - anchor, Size = size, Thick = thick, Turn = turned, Tile = s.Tile, Own = s.Own, Stretch = stretch, Light = s.Light, Hot = s.Hot };
         }
         var eye = camera - anchor;
         Array.Sort(puffs, 0, n, Comparer<SmokePuff>.Create((a, b) => Vector3.DistanceSquared(b.At, eye).CompareTo(Vector3.DistanceSquared(a.At, eye))));

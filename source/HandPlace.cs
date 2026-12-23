@@ -397,6 +397,14 @@ internal sealed class HandPlaceArm {
     /// <summary>Afresh: the next step is there at once.</summary>
     internal void Reset() { known = hasElbow = over = false; side = keptTable = -1; swing = 0; on = 1; }
 
+    /// <summary>On from an arm that's there already: the next step eases from it.</summary>
+    internal void From(ReadOnlySpan<float> arm) {
+        Reset();
+        arm.CopyTo(joints);
+        arm.CopyTo(goal);
+        known = true;
+    }
+
     /// <summary>How the hand is turned at a place if nobody's said.</summary>
     internal (Vector3 Fingers, Vector3 Palm) Natural(Vector3 at) {
         Span<float> row = stackalloc float[HandPlace.Columns];
