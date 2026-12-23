@@ -48,6 +48,7 @@ public sealed partial class Plugin {
         public BodyShape? Shape => Body?.Shape;
         public BodyParts? Parts => Body?.Parts;
         public OpeningPlace?[] Openings = new OpeningPlace?[2];   // (its pussy's and butthole's places: MeasuredOpenings - kept while it's measured again)
+        public MouthPlace? Mouth;                                 // (its mouth's: kept likewise)
         public long OpenedAt;                       // (when we last posed an opening of it: HolePose)
         public Matrix4x4[] Seen = Array.Empty<Matrix4x4>();    // (as last drawn: only the ones in Outfit.Needs are kept up)
         public SkinCloud? FrontCloud;               // (the skin and the body MeasuredFrontVertex looked at last...)
@@ -78,6 +79,14 @@ public sealed partial class Plugin {
         public Vector3 Now = now, Canal = canal;
     }
 
+    /// <summary>Where a mouth is, in the head bone's own space: the middle of the lips at rest (shut) and as last drawn, and the
+    /// back of it, where the tongue comes from - in there it runs straight back. Size: how big the head's drawn.</summary>
+    private sealed class MouthPlace(Vector3 rest, Vector3 now, Vector3 back) {
+        public readonly Vector3 Rest = rest, Back = back;
+        public Vector3 Now = now;
+        public float Size = 1f;
+    }
+
     /// <summary>What's worked out once from what was measured, for everyone who wears the same. A spot's bones: their places in
     /// Needs.</summary>
     private sealed class MeasuredOutfit {
@@ -86,6 +95,8 @@ public sealed partial class Plugin {
         public readonly int[] Hip = new int[2];                 // (each opening's bone)
         public readonly int[] Shaft;                            // (its shaft's rings and tip)
         public readonly OpeningPlace?[] Rest = new OpeningPlace?[2];
+        public readonly MouthPlace? Mouth;
+        public readonly int Head;                               // (the mouth's bone)
         public readonly (string? Bone, Vector3 Tip)[] Ears = new (string?, Vector3)[2];   // (one-bone or not: its first bone, the tip in that one's space)
         public readonly TailFit?[] Fits = new TailFit?[3];      // (made from Parts' tail and ears - TailFit.cs)
 
@@ -100,7 +111,15 @@ public sealed partial class Plugin {
                 Hip[i] = body.BoneNamed(DpsBone(i));
             }
             Shaft = body.Parts.Shaft is { } shaft ? Of([.. shaft.Rings.Select(r => r.Middle), shaft.Tip]) : [];
-            Needs = Balls.Concat(Fronts).Concat(Holes).SelectMany(b => b).Concat(Shaft).Concat(Hip).Where(b => b >= 0).Distinct().Order().ToArray();
+            Head = body.BoneNamed(DpsBone(2));
+            if(body.Parts.Lips is { } lips && Head >= 0 && body.BoneNamed("j_f_bero_01") is >= 0 and var tongue &&
+               Matrix4x4.Decompose(body.Bones[Head].Reference, out _, out var headTurn, out var head)) {
+                var undo = Quaternion.Inverse(headTurn);
+                var at = Vector3.Transform(lips.Middle.Rest - head, undo);
+                Mouth = new(at, at, Vector3.Transform(body.Bones[tongue].Reference.Translation - head, undo));
+            }
+            var mouth = Mouth != null ? Of([body.Parts.Lips!.Middle]).Append(Head) : [];
+            Needs = Balls.Concat(Fronts).Concat(Holes).SelectMany(b => b).Concat(Shaft).Concat(Hip).Concat(mouth).Where(b => b >= 0).Distinct().Order().ToArray();
             foreach(var part in new[] { Balls, Fronts, Holes })
                 for(var i = 0; i < part.Length; i++) part[i] = Array.ConvertAll(part[i], b => Array.IndexOf(Needs, b));
             Shaft = Array.ConvertAll(Shaft, b => Array.IndexOf(Needs, b));
@@ -146,7 +165,7 @@ public sealed partial class Plugin {
             var obj = &((GameCharacter*)actor)->GameObject;
             m = measured.GetOrAdd(actor, new Measured((nint)obj->DrawObject, obj->ObjectIndex, obj->EntityId, rank));
             measuredChanged = true;
-            if(before != null && before.Entity == m.Entity) m.Openings = before.Openings;   // (drawn anew: till it's measured)
+            if(before != null && before.Entity == m.Entity) (m.Openings, m.Mouth) = (before.Openings, before.Mouth);   // (drawn anew: till it's measured)
         }
         m.AskedAt = Environment.TickCount64;
         return m;
@@ -269,6 +288,7 @@ public sealed partial class Plugin {
         if(body != m.Body) {
             m.Outfit = measuredOutfits.GetValue(body, static b => new MeasuredOutfit(b));
             m.Openings = MeasuredOpenings(m.Outfit, m.Openings);
+            m.Mouth = m.Outfit.Mouth is { } mouth ? new(mouth.Rest, m.Mouth is { } was ? mouth.Rest + was.Now - was.Rest : mouth.Rest, mouth.Back) { Size = m.Mouth?.Size ?? 1f } : null;
             m.Body = body;
             if(LoggingOn) Log.Warning($"[measured] {NameOf(actor)}: {(body.Shape.Missing.Length + body.Parts.Missing.Length == 0 ? "all there" : string.Join(" ", body.Shape.Missing) + " " + string.Join(" ", body.Parts.Missing))}");
         }
@@ -276,6 +296,7 @@ public sealed partial class Plugin {
         m.Good = measuredCrowd.Pose(actor, needs) is { } person && (m.Seen = person.Pose.Bones).Length >= body.Bones.Length;
         if(!m.Good) return;
         if(Environment.TickCount64 - m.OpenedAt > MeasuredClosedMs) MeasuredOpeningsNow(m);
+        MeasuredMouthNow(m);
         // (as UpdateDelta: what's drawn against what we left, eased a little - in the bone's own space, so it's the same however
         // the body has moved by the next frame)
         if(m.OwnRecorded != renderFrame || m.NowBody != body) return;
@@ -419,19 +440,35 @@ public sealed partial class Plugin {
         return MeasuredAsk(actor)?.Openings[which] is { } at ? (atRest ? at.Rest : at.Now) - at.Start : hole.At;
     }
 
+    private bool MidLeftAlone(DpsHole hole, int which) =>
+        MathF.Abs(hole.MidAlong - dpsDefaults[which].MidAlong) < 0.001f && Vector3.Distance(hole.Mid, dpsDefaults[which].Mid) < 0.001f;
+
     /// <summary>The way the canal runs in from a spot left as it comes, on a measured body, in the hip bone's own space - for a
     /// middle point left as it comes too. False: one set by hand, or no canal that tells.</summary>
     private bool MeasuredCanal(nint actor, int which, DpsHole hole, out Vector3 way) {
         way = default;
-        if(!config.MeasuredSpots || !HoleLeftAlone(hole, which) || MathF.Abs(hole.MidAlong - dpsDefaults[which].MidAlong) >= 0.001f ||
-           Vector3.Distance(hole.Mid, dpsDefaults[which].Mid) >= 0.001f || MeasuredAsk(actor)?.Openings[which] is not { } place) return false;
+        if(!config.MeasuredSpots || !HoleLeftAlone(hole, which) || !MidLeftAlone(hole, which) || MeasuredAsk(actor)?.Openings[which] is not { } place) return false;
         way = place.Canal;
         return way != default;
     }
 
-    /// <summary>How far a spot's middle point is moved off the line, as it is on that body now: as set, or onto its canal.</summary>
-    internal Vector3 HoleMid(nint actor, int which, DpsHole hole) =>
-        DpsHoleWorld(actor, which, hole, out _, out _, out _, out _, out var moved) ? moved : hole.Mid;
+    /// <summary>How far a spot's middle point is moved off the line, and its inside point off its bone, as they are on that body
+    /// now: as set, or onto its canal, into its mouth.</summary>
+    internal (Vector3 Mid, Vector3 Inside) HoleInner(nint actor, int which, DpsHole hole) =>
+        DpsHoleWorld(actor, which, hole, out _, out _, out _, out _, out var mid, out var inside) ? (mid, inside) : (hole.Mid, hole.Inside);
+
+    /// <summary>A mouth as measured. A mouth's spot has no place of its own, only how far it's nudged off the middle of the lips:
+    /// so on a measured face it's always theirs. Null: not measured, or the setting off.</summary>
+    private MouthPlace? MeasuredMouth(nint actor) => MeasuredAsk(actor)?.Mouth;
+
+    /// <summary>The lips as drawn now, open or shut.</summary>
+    private static void MeasuredMouthNow(Measured m) {
+        if(m.Mouth is not { } place || m.Parts!.Lips is not { } lips || !Matrix4x4.Decompose(m.Seen[m.Outfit!.Head], out var size, out var turn, out var bone)) return;
+        var at = Vector3.Transform(lips.Middle.At(m.Seen).At - bone, Quaternion.Inverse(turn));
+        if(!float.IsFinite(at.X + at.Y + at.Z)) return;
+        place.Now = at;
+        place.Size = Math.Clamp((size.X + size.Y + size.Z) / 3f, 0.3f, 3f);
+    }
 
     /// <summary>Where a body's openings are. They go with the hip bone alone, as the spots do: the opening's own bones are moved
     /// by what goes in (HolePose), and where that goes would follow them. (Measured again: as far off its rest as it was till now.)</summary>

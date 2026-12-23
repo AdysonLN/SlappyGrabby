@@ -945,15 +945,20 @@ public sealed partial class Plugin {
             return changed;
         }
 
-        // (a spot's place and its middle as they were when the slider was taken hold of)
-        private (Vector3 At, Vector3 Mid) spotHeld;
+        // (a spot's place, its middle and its end as they were when the slider was taken hold of)
+        private (Vector3 At, (Vector3 Mid, Vector3 Inside) Inner) spotHeld;
 
-        /// <summary>A slider of a spot's start or middle. One left as it comes, on a measured body, is on its opening and its
-        /// canal: it's moved from there (HoleAt, HoleMid) - so what the slider doesn't move stays where it is.</summary>
+        /// <summary>A slider of one of a spot's points. One left as it comes, on a measured body, is on its opening and its
+        /// canal, or in its mouth: it's moved from there (HoleAt, HoleInner) - so what the slider doesn't move stays where it is.</summary>
         private bool SpotSlider(string label, ref float value, float least, float most, string format, DpsHole hole, int which) {
             var moved = ImGui.SliderFloat(label, ref value, least, most, format);
-            if(ImGui.IsItemActivated()) spotHeld = (plugin.HoleAt(plugin.HoleActor, which, hole), plugin.HoleMid(plugin.HoleActor, which, hole));
+            if(ImGui.IsItemActivated()) spotHeld = (plugin.HoleAt(plugin.HoleActor, which, hole), plugin.HoleInner(plugin.HoleActor, which, hole));
             return moved;
+        }
+
+        /// <summary>(Its start moved) the rest kept where it was - but the mouth's: that's where the face has it, wherever the start is.</summary>
+        private void KeepSpot(DpsHole hole, int which) {
+            if(which != 2) (hole.At, hole.Mid) = (spotHeld.At, spotHeld.Inner.Mid);
         }
 
         /// <summary>The DPS configurations: DPS itself, your spots (and their markers), the test prop.</summary>
@@ -998,38 +1003,38 @@ public sealed partial class Plugin {
                 ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), "Start (the opening)");
                 ImGui.SetNextItemWidth(width);
                 var centimetres = hole.InOut * 100;
-                if(SpotSlider($"In / out##dps{i}", ref centimetres, -5f, 5f, "%.1f cm", hole, i)) { (hole.At, hole.Mid) = spotHeld; hole.InOut = centimetres / 100; changed = true; }
+                if(SpotSlider($"In / out##dps{i}", ref centimetres, -5f, 5f, "%.1f cm", hole, i)) { KeepSpot(hole, i); hole.InOut = centimetres / 100; changed = true; }
                 // (the start moved a little: left / right, up / down, forward / back)
                 var start = hole.StartBy * 100;
                 ImGui.SetNextItemWidth(width);
-                if(SpotSlider($"Left / right##dpsstart{i}", ref start.X, -5f, 5f, "%.1f cm", hole, i)) { (hole.At, hole.Mid) = spotHeld; hole.StartBy = start / 100; changed = true; }
+                if(SpotSlider($"Left / right##dpsstart{i}", ref start.X, -5f, 5f, "%.1f cm", hole, i)) { KeepSpot(hole, i); hole.StartBy = start / 100; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(SpotSlider($"Up / down##dpsstart{i}", ref start.Y, -5f, 5f, "%.1f cm", hole, i)) { (hole.At, hole.Mid) = spotHeld; hole.StartBy = start / 100; changed = true; }
+                if(SpotSlider($"Up / down##dpsstart{i}", ref start.Y, -5f, 5f, "%.1f cm", hole, i)) { KeepSpot(hole, i); hole.StartBy = start / 100; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(SpotSlider($"Forward / back##dpsstart{i}", ref start.Z, -5f, 5f, "%.1f cm", hole, i)) { (hole.At, hole.Mid) = spotHeld; hole.StartBy = start / 100; changed = true; }
+                if(SpotSlider($"Forward / back##dpsstart{i}", ref start.Z, -5f, 5f, "%.1f cm", hole, i)) { KeepSpot(hole, i); hole.StartBy = start / 100; changed = true; }
 
                 // the middle: as deep as it goes - past it, it's pushed into itself
                 ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), "Middle (as deep as it goes - past it, it's pushed into itself)");
                 ImGui.SetNextItemWidth(width);
                 var along = hole.MidAlong * 100;
-                if(SpotSlider($"How far to the end##dpsmid{i}", ref along, 5f, 95f, "%.0f%%", hole, i)) { hole.Mid = spotHeld.Mid; hole.MidAlong = along / 100; changed = true; }
-                var off = plugin.HoleMid(plugin.HoleActor, i, hole) * 100;
+                if(SpotSlider($"How far to the end##dpsmid{i}", ref along, 5f, 95f, "%.0f%%", hole, i)) { hole.Mid = spotHeld.Inner.Mid; hole.MidAlong = along / 100; changed = true; }
+                var (off, by) = plugin.HoleInner(plugin.HoleActor, i, hole);
+                off *= 100; by *= 100;
                 ImGui.SetNextItemWidth(width);
-                if(SpotSlider($"Left / right##dpsmid{i}", ref off.X, -15f, 15f, "%.1f cm", hole, i)) { hole.Mid = spotHeld.Mid with { X = off.X / 100 }; changed = true; }
+                if(SpotSlider($"Left / right##dpsmid{i}", ref off.X, -15f, 15f, "%.1f cm", hole, i)) { hole.Mid = spotHeld.Inner.Mid with { X = off.X / 100 }; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(SpotSlider($"Up / down##dpsmid{i}", ref off.Y, -15f, 15f, "%.1f cm", hole, i)) { hole.Mid = spotHeld.Mid with { Y = off.Y / 100 }; changed = true; }
+                if(SpotSlider($"Up / down##dpsmid{i}", ref off.Y, -15f, 15f, "%.1f cm", hole, i)) { hole.Mid = spotHeld.Inner.Mid with { Y = off.Y / 100 }; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(SpotSlider($"Forward / back##dpsmid{i}", ref off.Z, -15f, 15f, "%.1f cm", hole, i)) { hole.Mid = spotHeld.Mid with { Z = off.Z / 100 }; changed = true; }
+                if(SpotSlider($"Forward / back##dpsmid{i}", ref off.Z, -15f, 15f, "%.1f cm", hole, i)) { hole.Mid = spotHeld.Inner.Mid with { Z = off.Z / 100 }; changed = true; }
 
                 // the end: where inside the body it heads for
                 ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), i == 2 ? "End (where it heads for - from the neck)" : "End (where it heads for - from the spine's middle)");
-                var by = hole.Inside * 100;
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Left / right##dpsin{i}", ref by.X, -15f, 15f, "%.1f cm")) { hole.Inside = by / 100; changed = true; }
+                if(SpotSlider($"Left / right##dpsin{i}", ref by.X, -15f, 15f, "%.1f cm", hole, i)) { hole.Inside = spotHeld.Inner.Inside with { X = by.X / 100 }; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Up / down##dpsin{i}", ref by.Y, -25f, 25f, "%.1f cm")) { hole.Inside = by / 100; changed = true; }
+                if(SpotSlider($"Up / down##dpsin{i}", ref by.Y, -25f, 25f, "%.1f cm", hole, i)) { hole.Inside = spotHeld.Inner.Inside with { Y = by.Y / 100 }; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Forward / back##dpsin{i}", ref by.Z, -20f, 20f, "%.1f cm")) { hole.Inside = by / 100; changed = true; }
+                if(SpotSlider($"Forward / back##dpsin{i}", ref by.Z, -20f, 20f, "%.1f cm", hole, i)) { hole.Inside = spotHeld.Inner.Inside with { Z = by.Z / 100 }; changed = true; }
                 ImGui.Unindent();
                 ImGui.Spacing();
             }
