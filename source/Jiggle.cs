@@ -300,14 +300,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A slap on a thigh: that one twists round itself and settles, as it does on an impact - only less.
-    /// <paramref name="way"/>: which way round (1, -1).</summary>
-    private void JiggleSlap(nint actor, int side, float way) {
+    /// <paramref name="way"/>: which way round (1, -1). <paramref name="share"/>: of a slap right on it.</summary>
+    private void JiggleSlap(nint actor, int side, float way, float share = 1) {
         var run = JiggleSlapped(actor);
         for(var k = 0; k < JiggleSpecs.Length; k++) {
             var spec = JiggleSpecs[k];
             if(spec.Kind != JiggleKind.Thigh || spec.Side < 0 != (side == 0)) continue;
             var part = run.Parts[k];
-            var spin = way * JiggleSlapSpin * MathF.PI / 180 * 2 * MathF.PI * spec.SpinHz * JiggleStyleOf(actor, spec.Setting).Hz * (1f + .2f * (random.NextSingle() * 2 - 1));
+            var spin = way * share * JiggleSlapSpin * MathF.PI / 180 * 2 * MathF.PI * spec.SpinHz * JiggleStyleOf(actor, spec.Setting).Hz * (1f + .2f * (random.NextSingle() * 2 - 1));
             // (one that hasn't moved yet takes a frame to begin)
             var from = part.On ? part.Head : part.Head + 1;
             for(var j = 0; j < (part.On ? 4 : 3); j++) part.SpinPush[(from + j) % 4] += spin * (part.On ? JiggleSpread[j] : 1 / 3f);

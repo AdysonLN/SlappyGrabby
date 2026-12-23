@@ -863,8 +863,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What's been slapped takes it, where a plain hand on the skin pulls nothing: a thigh twists round itself, the way the
-    /// hand pushed it; a head's knocked. <paramref name="outward"/>: the skin's facing there (world).</summary>
-    private void SlapFlesh(nint actor, ZoneKind kind, SkinCloud? cloud, int vertex, Vector3 spot, Vector3 from, Vector3 outward) {
+    /// hand pushed it; a head's knocked; a hip passes some of it on to the thigh and the cheek on that side. <paramref name="outward"/>:
+    /// the skin's facing there (world).</summary>
+    private void SlapFlesh(nint actor, ZoneKind kind, SkinCloud? cloud, int vertex, Vector3 spot, Vector3 from, Vector3 outward, float boost = HandSlapBoost) {
         if(!config.Enabled) return;
         var v = cloud != null && vertex >= 0 && vertex < cloud.Vertices.Count ? cloud.Vertices[vertex] : null;
         if(kind is ZoneKind.Hair or ZoneKind.Ears || kind == ZoneKind.Skin && v != null && SlapOnHead(cloud!, v)) {
@@ -877,15 +878,32 @@ public sealed partial class Plugin {
             return;
         }
         if(kind != ZoneKind.Skin || v == null || DrawnLalafell(actor)) return;
-        var side = v.Kind != ZoneKind.Thighs ? -1 : v.PartBone.EndsWith("_l", StringComparison.Ordinal) ? 0 : v.PartBone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
+        // (a thigh under something more that's worn: that's skin as any, by its bone it's still the thigh)
+        var thigh = v.Kind == ZoneKind.Thighs || v.PartBone.StartsWith("j_asi_a_", StringComparison.Ordinal);
+        var onHip = !thigh && v.Area == TouchArea.Hips;
+        var side = onHip ? v.Rest.X > 0 ? 0 : 1 : !thigh ? -1 : v.PartBone.EndsWith("_l", StringComparison.Ordinal) ? 0 : v.PartBone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
         if(side < 0) return;
+        if(onHip) HipToCheek(actor, side, SafeNormal(spot - from, -outward), boost);
         var way = side == 0 ? -1f : 1f;                    // (hit square on: outward, as a thrust has it)
         var body = HandBody(actor);
         var s = SideName[side];
         if(ModelPoint(actor, body, $"j_asi_a_{s}", out var hip) && ModelPoint(actor, body, $"j_asi_b_{s}", out var knee) && Root(actor, out var at, out var turn, out var scale))
             way = SlapTwist(at + Vector3.Transform(hip * scale, turn), at + Vector3.Transform(knee * scale, turn), spot, from, way);
         var round = way;
-        slapsFelt.Enqueue(() => JiggleSlap(actor, side, round));
+        slapsFelt.Enqueue(() => JiggleSlap(actor, side, round, onHip ? HipToThighShare : 1));
+    }
+    private const float HipToThighShare = .5f, HipToCheekShare = .4f;   // (of a slap right on them)
+    private const float HipMost = 2.8f;   // (a cheek slapped harder than this goes no further, it's at its stop: from the hip it stays under half of that)
+
+    /// <summary>A slap on the hip, as the cheek beside it feels it: its own slap, only weaker - the other one not at all.</summary>
+    private void HipToCheek(nint actor, int side, Vector3 push, float boost) {
+        if(!config.ZoneOn(ZoneKind.Butt) || LalaGuard(actor) || !Root(actor, out _, out var turn, out _)) return;
+        var zone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Butt && z.Bone.EndsWith(side == 0 ? "_l" : "_r", StringComparison.Ordinal));
+        if(zone < 0) return;
+        // (not to be found on the screen just now: about as it'd be)
+        var there = TargetFor(actor, zone, out var cheek);
+        var back = there ? cheek.Outward : -Vector3.UnitZ;
+        GrabRules.Slap(SpringFor(BodyFor(actor), zone), Vector3.Transform(push, Quaternion.Inverse(turn)), back, there ? cheek.SpinAxis : back, there ? cheek.Size : 1, MathF.Min(Strength * boost, HipMost) * HipToCheekShare, random);
     }
     private readonly System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt = new();   // (felt in the bone update, with the rest that jiggles)
 
@@ -997,7 +1015,7 @@ public sealed partial class Plugin {
         if(partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
             GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength * 0.35f * boost, random);
         if(config.ShowCircles && t.Pixels > 0f) slapRings.Add((t.Screen, t.Pixels, now));
-        SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, skins.TryGetValue(t.Actor, out var skin) && skin.Done ? skin : null, vertex, t.Centre, SelfActor() is { } slapper ? slapper.Position + Vector3.UnitY * 1.2f : t.Centre + Vector3.Transform(t.Outward, t.RootRotation), Vector3.Transform(t.Outward, t.RootRotation));
+        SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, skins.TryGetValue(t.Actor, out var skin) && skin.Done ? skin : null, vertex, t.Centre, SelfActor() is { } slapper ? slapper.Position + Vector3.UnitY * 1.2f : t.Centre + Vector3.Transform(t.Outward, t.RootRotation), Vector3.Transform(t.Outward, t.RootRotation), boost);
         SlapSound(t.Centre);
     }
 
