@@ -19,7 +19,8 @@ public sealed partial class Plugin {
     private readonly record struct ShotLanding(nint Actor, int Vertex, int Read, Vector3 At, Vector3 Normal, OwnPoint? Own);
 
     /// <summary>A place on someone's skin between Slappy's skin points: at rest, going with its bones as a SkinVertex does. For
-    /// the reading of the skin its slots are numbers in. Never changed once made.</summary>
+    /// the reading of the skin its slots are numbers in - known by its number, not held on to: kept cum has these for as long
+    /// as it stays. Never changed once made.</summary>
     private sealed class OwnPoint(Vector3 rest, Vector3 restNormal, int[] slots, float[] weights, SkinCloud cloud) {
         public readonly Vector3 Rest = rest, RestNormal = restNormal;
         public readonly int[] Slots = slots;           // (into SkinCloud.BoneNames)
@@ -30,6 +31,7 @@ public sealed partial class Plugin {
 
         /// <summary>The same place in another reading of the same clothes (null: others, or a bone it hasn't).</summary>
         public OwnPoint? In(SkinCloud other) {
+            if(other.Read == Read) return this;
             if(Signature.Length == 0 || other.Signature != Signature) return null;
             var there = Array.ConvertAll(Bones, b => SlotOf(other, b));
             return Array.IndexOf(there, -1) >= 0 ? null : new(Rest, RestNormal, there, Weights, other);
