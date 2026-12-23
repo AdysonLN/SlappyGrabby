@@ -32,13 +32,14 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private bool AnimSyncOverride(ref Settings.EmotePolicy? policy, float width) {
+    private bool AnimSyncOverride(string key, ref Settings.EmotePolicy? policy, float width) {
         ImGui.TextDisabled(policy.HasValue ? "Animation Sync" : "Animation Sync (default)");
         var value = policy ?? config.AnimSync;
         var changed = optionsWindow.AnimSwitch(ref value, width);
         if(changed) policy = value;
         var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
-        if(ImGui.IsItemHovered()) PluginTip.Show("Animation Sync", "Partner animations this player starts with you through Plappy.",
+        if(ImGui.IsItemHovered()) PluginTip.Show("Animation Sync", "Partner animations this player starts with you through Plappy." +
+            (AnimReadyFor(key) switch { true => "\nThey have Plappy.", false => "\nPlappy hasn't been seen on their side.", _ => string.Empty }),
             ("Set permission", "LMB"), ("Use default", "RMB"));
         if(!reset || !policy.HasValue) return changed;
         policy = null;
@@ -77,7 +78,7 @@ public sealed partial class Plugin {
         changed |= Toggle("Touch", ref choices.Touch);
         ImGui.Separator();
         changed |= PairEmoteOverride(ref choices.PairEmotes, width);
-        changed |= AnimSyncOverride(ref choices.AnimSync, width);
+        changed |= AnimSyncOverride(key, ref choices.AnimSync, width);
         ImGui.Separator();
         var reset = Row("reset", FontAwesomeIcon.Undo, resetLabel);
         if(ImGui.IsItemHovered()) PluginTip.Action("Restore default permissions and sound");

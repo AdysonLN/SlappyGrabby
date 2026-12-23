@@ -226,6 +226,25 @@ public sealed partial class Plugin {
     /// <summary>The other plugin times and places this one now: not started over, sped up or lined up here.</summary>
     private bool AnimHeld(nint actor) => actor != 0 && Environment.TickCount64 - animHeldAt < AnimHereFor && Array.IndexOf(animHeld, actor) >= 0;
 
+    /// <summary>The other plugin's animation you're in, or that waits for someone's yes. The title: empty when it plays only here.</summary>
+    private (string Title, bool Waiting)? AnimNow {
+        get {
+            if(!AnimPluginHere) return null;
+            if(animHeld.Length > 0 && Environment.TickCount64 - animHeldAt < AnimHereFor) return (animMine?.Title ?? string.Empty, false);
+            return animMine is { } mine && mine.To.Any(uid => !animOpen.ContainsKey(uid)) ? (mine.Title, true) : null;
+        }
+    }
+
+    /// <summary>Plappy's animation over, for everyone in it - or the invitation taken back.</summary>
+    private void AnimStop() {
+        if(AnimNow == null) return;
+        try { Commands.ProcessCommand("/plappy stop"); } catch(Exception ex) { Log.Warning($"[anim] couldn't stop it: {ex.Message}"); }
+    }
+
+    /// <summary>Whether that pair's plugin runs too (by sync code or character) - null: not connected, so not known.</summary>
+    private bool? AnimReadyFor(string key) =>
+        (syncPeers.TryGetValue(key, out var peer) ? peer : syncPeers.Values.FirstOrDefault(p => p.Ident == key)) is { Online: true } found ? found.AnimReady : null;
+
     private void IpcAnimHold(int[] indexes) {
         if(!Framework.IsInFrameworkUpdateThread) return;
         var held = indexes.Select(IpcActorAt).Where(a => a != 0).ToArray();

@@ -5,7 +5,7 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     private sealed partial class OptionsWindow {
-        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats }
+        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats, Dependencies }
         private static readonly (Page Page, string Chapter, string Label, FontAwesomeIcon Icon)[] Pages = {
             (Page.Favorites, "", "Favorites", FontAwesomeIcon.Star),
             (Page.General, "General", "General", FontAwesomeIcon.Cog),
@@ -20,6 +20,7 @@ public sealed partial class Plugin {
             (Page.Toys, "Advanced", "Toys", FontAwesomeIcon.Plug),
             (Page.Sound, "System", "Sound", FontAwesomeIcon.VolumeUp),
             (Page.Stats, "System", "Statistics", FontAwesomeIcon.ChartBar),
+            (Page.Dependencies, "System", "Dependencies", FontAwesomeIcon.PuzzlePiece),
         };
 
         private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor, Colour }
@@ -210,6 +211,8 @@ public sealed partial class Plugin {
             Toggle(Page.Stats,"Tracking","StatsOn","Track statistics","Keep counts locally on this computer.", "history counters stats",c=>ref c.StatsOn,
                 "Turning this off stops counting and keeps your existing statistics."),
             new(Page.Stats,"Activity","Stats","Interaction counts","","history counters reset stats statistics sfw nsfw",Kind:Control.Editor),
+            new(Page.Dependencies,"Other plugins","Dependencies","Plugins Slappy works with","Each is optional. Without one, only what it is for is missing.",
+                "installed plappy penumbra glamourer customize+ simple heels simpleheels",Kind:Control.Editor),
         };
     }
 }

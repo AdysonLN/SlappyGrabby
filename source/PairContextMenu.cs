@@ -221,7 +221,7 @@ public sealed partial class Plugin {
             Option("Touch", ref draft.Touch);
             ImGui.Separator();
             plugin.PairEmoteOverride(ref draft.PairEmotes, footerWidth);
-            plugin.AnimSyncOverride(ref draft.AnimSync, footerWidth);
+            plugin.AnimSyncOverride(target.Uid, ref draft.AnimSync, footerWidth);
             ImGui.Separator();
             if(conflict) ImGui.TextColored(SettingsWindow.Coral, "Settings changed. Revert to load the latest values.");
             ImGui.BeginDisabled(conflict || draft == saved);
