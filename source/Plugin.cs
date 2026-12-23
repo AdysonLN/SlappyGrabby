@@ -13,6 +13,9 @@ namespace GrabbySlappy;
 
 [Serializable]
 public sealed class Settings : IPluginConfiguration {
+    /// <summary>These, with another set of spots: to look at only (the rest is the same, not a copy).</summary>
+    internal Settings WithSpots(DpsHole[] spots) { var s = (Settings)MemberwiseClone(); s.DpsHoles = spots; return s; }
+
     public int Version { get; set; } = 48;
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)

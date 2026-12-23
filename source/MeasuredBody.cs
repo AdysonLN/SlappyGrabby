@@ -443,6 +443,8 @@ public sealed partial class Plugin {
     private bool MidLeftAlone(DpsHole hole, int which) =>
         MathF.Abs(hole.MidAlong - dpsDefaults[which].MidAlong) < 0.001f && Vector3.Distance(hole.Mid, dpsDefaults[which].Mid) < 0.001f;
 
+    private bool InsideLeftAlone(DpsHole hole, int which) => Vector3.Distance(hole.Inside, dpsDefaults[which].Inside) < 0.001f;
+
     /// <summary>The way the canal runs in from a spot left as it comes, on a measured body, in the hip bone's own space - for a
     /// middle point left as it comes too. False: one set by hand, or no canal that tells.</summary>
     private bool MeasuredCanal(nint actor, int which, DpsHole hole, out Vector3 way) {

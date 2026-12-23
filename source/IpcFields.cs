@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using System.Text.Json;
 
@@ -52,7 +53,7 @@ public sealed partial class Plugin {
         w.WriteEndArray();
     });
 
-    private static string IpcValues<T>(IReadOnlyList<IpcField<T>> fields, T of) => IpcJson(w => {
+    private static string IpcValues<T>(IReadOnlyList<IpcField<T>> fields, T of, Action<Utf8JsonWriter>? more = null) => IpcJson(w => {
         w.WriteStartObject();
         foreach(var f in fields) {
             var v = IpcValueOf(f, of);
@@ -60,6 +61,7 @@ public sealed partial class Plugin {
             else if(f.Type == "float") w.WriteNumber(f.Key, (float)v);
             else w.WriteNumber(f.Key, (int)Math.Round(v));
         }
+        more?.Invoke(w);
         w.WriteEndObject();
     });
 
@@ -158,7 +160,8 @@ public sealed partial class Plugin {
 
         group = "Spots";
         // (left / up / forward in the body's own directions, metres; At and Way: clicked on the body in Configure Holes)
-        foreach(var (which, key, name) in new[] { (0, "pussy", "Pussy"), (1, "anus", "Anus"), (2, "mouth", "Mouth") }) {
+        foreach(var (which, name) in new[] { (0, "Pussy"), (1, "Anus"), (2, "Mouth") }) {
+            var key = IpcSpotKeys[which];
             void Spot(string part, string label, float most, Func<DpsHole, float> get, Action<DpsHole, float> set, float least = float.NaN) =>
                 list.Add(IpcNumber<Settings>(group, key + part, $"{name}: {label}", float.IsNaN(least) ? -most : least, most, 0.001f, s => get(HoleIn(s, which)), (s, v) => set(HoleIn(s, which), v)));
             Spot("InOut", "further in / out (m)", 0.05f, h => h.InOut, (h, v) => h.InOut = v);
@@ -166,12 +169,12 @@ public sealed partial class Plugin {
             Spot("StartUp", "start up / down (m)", 0.05f, h => h.StartBy.Y, (h, v) => h.StartBy.Y = v);
             Spot("StartForward", "start forward / back (m)", 0.05f, h => h.StartBy.Z, (h, v) => h.StartBy.Z = v);
             Spot("MidAlong", "middle point, how far along", 0.95f, h => h.MidAlong, (h, v) => h.MidAlong = v, 0.05f);
-            Spot("MidLeft", "middle point left / right (m)", 0.15f, h => h.Mid.X, (h, v) => h.Mid.X = v);
-            Spot("MidUp", "middle point up / down (m)", 0.15f, h => h.Mid.Y, (h, v) => h.Mid.Y = v);
-            Spot("MidForward", "middle point forward / back (m)", 0.15f, h => h.Mid.Z, (h, v) => h.Mid.Z = v);
-            Spot("InsideLeft", "inside point left / right (m)", 0.15f, h => h.Inside.X, (h, v) => h.Inside.X = v);
-            Spot("InsideUp", "inside point up / down (m)", 0.25f, h => h.Inside.Y, (h, v) => h.Inside.Y = v);
-            Spot("InsideForward", "inside point forward / back (m)", 0.2f, h => h.Inside.Z, (h, v) => h.Inside.Z = v);
+            Spot("MidLeft", "middle point left / right (m)", IpcMidMost.X, h => h.Mid.X, (h, v) => h.Mid.X = v);
+            Spot("MidUp", "middle point up / down (m)", IpcMidMost.Y, h => h.Mid.Y, (h, v) => h.Mid.Y = v);
+            Spot("MidForward", "middle point forward / back (m)", IpcMidMost.Z, h => h.Mid.Z, (h, v) => h.Mid.Z = v);
+            Spot("InsideLeft", "inside point left / right (m)", IpcInsideMost.X, h => h.Inside.X, (h, v) => h.Inside.X = v);
+            Spot("InsideUp", "inside point up / down (m)", IpcInsideMost.Y, h => h.Inside.Y, (h, v) => h.Inside.Y = v);
+            Spot("InsideForward", "inside point forward / back (m)", IpcInsideMost.Z, h => h.Inside.Z, (h, v) => h.Inside.Z = v);
         }
 
         group = "Blowjob";
@@ -314,6 +317,9 @@ public sealed partial class Plugin {
         Number("SquirtPower", "Squirt: power", s => ref s.SquirtPower, 0.3f, 2.5f);
         return list.ToArray();
     }
+
+    private static readonly string[] IpcSpotKeys = { "pussy", "anus", "mouth" };
+    private static readonly Vector3 IpcMidMost = new(0.15f, 0.15f, 0.15f), IpcInsideMost = new(0.15f, 0.25f, 0.2f);
 
     private static readonly string[] HandMotionNames = { "By itself", "Always stroked", "Always tapped" };
 

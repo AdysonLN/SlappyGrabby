@@ -1060,7 +1060,7 @@ public sealed partial class Plugin {
         var tipped = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -hole.Tilt * deg) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, hole.Turn * deg);
         modelWay = SafeNormal(Vector3.Transform(Vector3.Transform(Vector3.Transform(modelWay, Quaternion.Inverse(lean)), tipped), lean), modelWay);
         // (a measured mouth's inside point left as it comes: down the throat, at the neck's bone)
-        if(mouth != null && hasInside && Vector3.Distance(hole.Inside, dpsDefaults[2].Inside) < 0.001f) {
+        if(mouth != null && hasInside && InsideLeftAlone(hole, which)) {
             (inside, insideBy) = (insideFrom, Vector3.Zero);
             modelWay = SafeNormal(inside - spot, modelWay);
         }

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
+using System.Text.Json;
 using Dalamud.Plugin.Ipc;
 
 namespace GrabbySlappy;
@@ -38,7 +40,7 @@ public sealed partial class Plugin {
         Func4<int, int, int, string, bool>("Link.SetOptions", IpcLinkSet, false);
         Func3<int, int, int, (bool Ok, float Fx, float Fy, float Fz, float Tx, float Ty, float Tz)>("Link.AlignPoints", IpcAlignPoints, default);
 
-        Func1<int, string>("Actor.Settings", index => IpcGposeActor(index) is var actor and not 0 ? IpcValues(IpcProfileFields, SettingsFor(actor)) : string.Empty, string.Empty);
+        Func1<int, string>("Actor.Settings", index => IpcGposeActor(index) is var actor and not 0 ? IpcActorSettings(actor) : string.Empty, string.Empty);
         Func2<int, string, bool>("Actor.SetSettings", IpcActorSet, false);
         Func1<int, string>("Actor.State", IpcActorState, string.Empty);
         Func2<int, float, bool>("Actor.SetCrouch", IpcActorCrouch, false);
@@ -228,6 +230,83 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the actors
 
+    // (among the values, no field: the points of its spots that are where they were measured, not set by anyone)
+    private const string IpcMeasured = "measuredSpots";
+
+    /// <summary>An actor's settings. Its spots' middle and inside points as they are on that body: left as they come, on a
+    /// measured one, they're on its canal or in its mouth, not where the numbers kept say (as the sliders have it). Which those
+    /// are is told too: all of it kept and sent back later - a scene's - leaves them as they come, on whatever body it is then.</summary>
+    private string IpcActorSettings(nint actor) {
+        var own = SettingsFor(actor);
+        var measured = new List<(string Key, Vector3 At)>();
+        var seen = new DpsHole[3];
+        for(var i = 0; i < 3; i++) {
+            var set = HoleIn(own, i);
+            var hole = seen[i] = CopyHole(set);
+            var (mid, inside) = IpcSpotMeasured(actor, i, set);
+            if(mid is { } m) measured.Add((IpcSpotKeys[i] + "Mid", hole.Mid = m));
+            if(inside is { } n) measured.Add((IpcSpotKeys[i] + "Inside", hole.Inside = n));
+        }
+        return IpcValues(IpcProfileFields, own.WithSpots(seen), w => {
+            if(measured.Count == 0) return;
+            w.WriteStartObject(IpcMeasured);
+            foreach(var (key, at) in measured) {
+                w.WriteStartArray(key);
+                w.WriteNumberValue(at.X); w.WriteNumberValue(at.Y); w.WriteNumberValue(at.Z);
+                w.WriteEndArray();
+            }
+            w.WriteEndObject();
+        });
+    }
+
+    /// <summary>A spot's middle and inside points where they're measured to be (within what can be set) - null: as set.</summary>
+    private (Vector3? Mid, Vector3? Inside) IpcSpotMeasured(nint actor, int which, DpsHole hole) {
+        var (mid, inside) = HoleInner(actor, which, hole);
+        return (IpcSame(mid, hole.Mid) ? null : Vector3.Clamp(mid, -IpcMidMost, IpcMidMost), IpcSame(inside, hole.Inside) ? null : Vector3.Clamp(inside, -IpcInsideMost, IpcInsideMost));
+    }
+
+    /// <summary>(Half a step of theirs)</summary>
+    private static bool IpcSame(Vector3 a, Vector3 b) => Vector3.Distance(a, b) < 0.0005f;
+
+    /// <summary>What's sent goes from what was told: a spot's point that's moved goes from where it is on that body, and the
+    /// rest of the spot stays there (as with the sliders: SpotSlider, KeepSpot); one sent back as it was told is still as it was.</summary>
+    private void IpcActorPut(nint actor, Settings own, List<(IpcField<Settings> Field, double Value)> values, string json) {
+        var before = new (DpsHole Set, Vector3 At, Vector3? Mid, Vector3? Inside)[3];
+        for(var i = 0; i < 3; i++) {
+            var set = CopyHole(HoleIn(own, i));
+            var (mid, inside) = IpcSpotMeasured(actor, i, set);
+            before[i] = (set, HoleAt(actor, i, set), mid, inside);
+        }
+        for(var i = 0; i < 3; i++) (HoleIn(own, i).Mid, HoleIn(own, i).Inside) = (before[i].Mid ?? before[i].Set.Mid, before[i].Inside ?? before[i].Set.Inside);
+        foreach(var (field, value) in values) field.Set(own, value);
+        var told = IpcMeasuredRead(json);
+        for(var i = 0; i < 3; i++) {
+            var hole = HoleIn(own, i);
+            var (set, at, mid, inside) = before[i];
+            // (its start moved: the rest kept where it was - but the mouth's, that's where the face has it)
+            var moved = i != 2 && (!IpcSame(hole.StartBy, set.StartBy) || MathF.Abs(hole.InOut - set.InOut) >= 0.0005f);
+            if(moved) hole.At = at;
+            if(told.TryGetValue(IpcSpotKeys[i] + "Mid", out var midTold) && IpcSame(hole.Mid, midTold) && MathF.Abs(hole.MidAlong - dpsDefaults[i].MidAlong) < 0.0005f) hole.Mid = dpsDefaults[i].Mid;
+            else if(mid is { } m && IpcSame(hole.Mid, m) && MathF.Abs(hole.MidAlong - set.MidAlong) < 0.0005f && !moved) hole.Mid = set.Mid;
+            if(told.TryGetValue(IpcSpotKeys[i] + "Inside", out var insideTold) && IpcSame(hole.Inside, insideTold)) hole.Inside = dpsDefaults[i].Inside;
+            else if(inside is { } n && IpcSame(hole.Inside, n)) hole.Inside = set.Inside;
+        }
+    }
+
+    private static Dictionary<string, Vector3> IpcMeasuredRead(string json) {
+        var found = new Dictionary<string, Vector3>();
+        using var doc = JsonDocument.Parse(json);
+        if(!doc.RootElement.TryGetProperty(IpcMeasured, out var spots) || spots.ValueKind != JsonValueKind.Object) return found;
+        foreach(var spot in spots.EnumerateObject()) {
+            if(spot.Value.ValueKind != JsonValueKind.Array || spot.Value.GetArrayLength() != 3) continue;
+            var at = new float[3];
+            var n = 0;
+            foreach(var v in spot.Value.EnumerateArray()) if(v.ValueKind == JsonValueKind.Number && v.TryGetSingle(out var number) && float.IsFinite(number)) at[n++] = number;
+            if(n == 3) found[spot.Name] = new(at[0], at[1], at[2]);
+        }
+        return found;
+    }
+
     private bool IpcActorSet(int index, string json) {
         var actor = IpcActorToChange(index);
         if(actor == 0 || IpcRead(IpcProfileFields, json) is not { } values) return false;
@@ -237,7 +316,7 @@ public sealed partial class Plugin {
             // (your own actor, targeted: the window showed yours for it - its own now)
             if(gposeEditing == 0 && gposeTargetSeen == actor && GposeSelfCopy()?.Address == actor) gposeEditing = actor;
         }
-        foreach(var (field, value) in values) field.Set(own, value);
+        IpcActorPut(actor, own, values, json);
         RebuildStyle(actor);
         return true;
     }
