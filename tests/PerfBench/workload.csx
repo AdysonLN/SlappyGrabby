@@ -147,7 +147,15 @@ Vector2 On(int[] path, double time) {
 // ---- what only some versions have
 object Of(string field) => typeof(P).GetField(field, Any)?.GetValue(p);
 var rebuilt = settings["ArmRebuild"]?.GetValue<bool>() == true;
-bool Prepared(nint who) => !rebuilt || Of("armScenes") is System.Collections.IDictionary scenes && scenes.Contains(who);
+object Field(object of, string name) => of?.GetType().GetField(name, Any)?.GetValue(of);
+unsafe nint SkeletonNow(nint who) { var pose = P.Pose(who, out _); return pose == null ? 0 : (nint)pose->Skeleton; }
+// (the body as it is now: a second copy can be where the first one was, whose preparation is still there)
+bool Prepared(nint who) {
+    if(!rebuilt) return true;
+    if(Of("armScenes") is not System.Collections.IDictionary scenes || !scenes.Contains(who)) return false;
+    var body = Field(scenes[who], who == me ? "Mine" : "Theirs");
+    return Field(body, "Mesh") is { } mesh && ReferenceEquals(mesh, Field(p.skins[who], "Surface")) && Field(body, "Skeleton") is nint made && made == SkeletonNow(who);
+}
 void Prepare(nint who) {
     p.RequestSkin(who);
     if(!rebuilt) return;
