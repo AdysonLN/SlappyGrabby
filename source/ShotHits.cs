@@ -122,12 +122,16 @@ public sealed partial class Plugin {
                !ShotHitSkin(actor, from, to, reach, self, out _, out _, out _, out _, out _)) return false;
             var body = BodyFor(actor);
             if(OwnPointOf(body, pose, cloud, needs.Of, surface, met) is { } own) {
-                // (none of the skin points it could go by afterwards: it doesn't land there)
-                var vertex = OwnPointVertex(cloud, own, surface.Parts[met.Part].Cover == Cover.Skin);
-                if(vertex < 0) return false;
-                along = met.Along;
-                hit = new(actor, vertex, cloud.Read, rootAt + Vector3.Transform(met.At * size, rootTurn), SafeNormal(Vector3.Transform(met.Facing, rootTurn), Vector3.UnitY), own);
-                return true;
+                // (the skin point it goes by afterwards: one of its kind - none near, as on a small top whose points are all the
+                // body's under it, or a nail: one of the other kind. None at all: the old way, below - never on through them)
+                var skin = surface.Parts[met.Part].Cover == Cover.Skin;
+                var vertex = OwnPointVertex(cloud, own, skin);
+                if(vertex < 0) vertex = OwnPointVertex(cloud, own, !skin);
+                if(vertex >= 0) {
+                    along = met.Along;
+                    hit = new(actor, vertex, cloud.Read, rootAt + Vector3.Transform(met.At * size, rootTurn), SafeNormal(Vector3.Transform(met.Facing, rootTurn), Vector3.UnitY), own);
+                    return true;
+                }
             }
         }
         if(!ShotHitSkin(actor, from, to, reach, self, out var point, out var at, out var normal, out var read, out along)) return false;
