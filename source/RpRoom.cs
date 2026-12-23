@@ -55,13 +55,13 @@ public sealed partial class Plugin {
 
     // ---- yours, from one place to the next: the game takes every object away between them
 
-    private sealed record RpKept(int Side, string Type, float Fill, bool Lit, bool Mouth);
+    private sealed record RpKept(int Side, string Type, float Fill, bool Lit, bool Mouth, bool Auto = false);
     private List<RpKept>? rpKept;
     private long rpKeptAt;
 
     private void RpKeepMine() {
         var mine = rpItems.Values.Where(i => i.From.Length == 0 && !i.Going && !i.Lent && !i.P.Placed && i.P.Pack == null)
-            .Select(i => new RpKept(i.P.Side is { } hand ? RpSide(hand) : 1, i.P.Type, i.P.Fill, i.P.Lit, i.P.Mouth && i.P.Side == null)).ToList();
+            .Select(i => new RpKept(i.P.Side is { } hand ? RpSide(hand) : 1, i.P.Type, i.P.Fill, i.P.Lit, i.P.Mouth && i.P.Side == null, i.Auto)).ToList();
         if(mine.Count > 0) (rpKept, rpKeptAt) = (mine, Environment.TickCount64);
     }
 
@@ -76,6 +76,7 @@ public sealed partial class Plugin {
             if(RpHas(me.Address, one.Side) != null || toyInHand[one.Side] >= 0 || RpEquip(me.Address, one.Side, one.Type, one.Fill, out _) is not { } item) continue;
             if(one.Mouth) rpScene!.PutInMouth(item.P.Id);
             if(one.Lit) rpScene!.SetLit(me.Address, item.P.Id, true);
+            RpAutoSet(item, one.Auto);
         }
     }
 }

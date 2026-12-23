@@ -258,6 +258,21 @@ public sealed partial class Plugin {
                 p.RpEquip(me.Address, hand, type, fill, out p.rpSaid);
             }
 
+            // The button just drawn: at its right end, one of its own for puffing on by itself. True: the mouse is on that.
+            bool Loop(RpItem held, bool pressed) {
+                Vector2 low = ImGui.GetItemRectMin(), high = ImGui.GetItemRectMax();
+                var tall = high.Y - low.Y;
+                var from = new Vector2(high.X - tall, low.Y);
+                var over = ImGui.IsItemHovered() && ImGui.IsMouseHoveringRect(from, high);
+                var draw = ImGui.GetWindowDrawList();
+                if(over || held.Auto) draw.AddRectFilled(from + new Vector2(2), high - new Vector2(2), ImGui.GetColorU32(held.Auto ? PanelAccent with { W = over ? .42f : .30f } : new Vector4(1, 1, 1, .12f)), tall * .18f);
+                SettingsWindow.IconText(draw, (from + high) / 2, FontAwesomeIcon.SyncAlt, held.Auto ? new Vector4(1) : new Vector4(1, 1, 1, over ? .9f : .45f), .72f);
+                if(!over) return false;
+                if(pressed) { if(held.Auto) p.RpAutoSet(held, false); else p.RpAutoStart(held); }
+                PluginTip.Text(held.Auto ? "Auto puff is on. Click to stop it." : "Auto puff: a drag now and then, by itself. One in each hand takes turns.");
+                return true;
+            }
+
             void Actions(RpItem held) {
                 var scene = p.rpScene!;
                 var prop = held.P;
@@ -277,8 +292,12 @@ public sealed partial class Plugin {
                         ImGui.SameLine();
                     }
                     if(SettingsWindow.ActionButton("##rpstop", FontAwesomeIcon.Stop, "Stop", new Vector2(unlit != null ? half : width, ImGui.GetFrameHeight() * 1.14f), true, SettingsWindow.Coral, Vector4.Lerp(SettingsWindow.ActionBackground, SettingsWindow.Coral, .42f)))
-                        { p.rpPuffNext = 0; scene.Stop(me.Address, prop.Id); }
-                    if(ImGui.IsItemHovered()) PluginTip.Action("Stop: " + name);
+                    {
+                        if(held.Auto) p.RpAutoSet(held, false);
+                        p.rpPuffNext = 0;
+                        scene.Stop(me.Address, prop.Id);
+                    }
+                    if(ImGui.IsItemHovered()) PluginTip.Action(held.Auto ? "Stop, auto puff too" : "Stop: " + name);
                 } else {
                     foreach(var use in PropScene.Actions(prop)) {
                         if(prop.Pack != null) continue;      // (about to be taken out of its pack)
@@ -286,7 +305,9 @@ public sealed partial class Plugin {
                         Next();
                         var (name, icon, tip) = RpUse(use);
                         var next = use == Use.LightUp && held.Fresh;   // (just out of its pack: that's what's next)
-                        if(PanelChoice(name, third, next, icon)) {
+                        var chosen = PanelChoice(name, third, next, icon);
+                        var loop = use == Use.Puff && Loop(held, chosen);
+                        if(chosen && !loop) {
                             if(use == Use.LightUp) p.RpLight(held);
                             else if(use == Use.Puff && prop.Rig.Kind == "smoke" && !prop.Lit) p.RpLightThenPuff(held);
                             else if(use == Use.TakeOne) {
@@ -310,7 +331,7 @@ public sealed partial class Plugin {
                             }
                         }
                         PanelOutline(next);
-                        if(ImGui.IsItemHovered()) PluginTip.Text(use == Use.Puff && prop.Rig.Kind == "smoke" && !prop.Lit ? "Lit first, if your other hand's free." : tip);
+                        if(ImGui.IsItemHovered() && !loop) PluginTip.Text(use == Use.Puff && prop.Rig.Kind == "smoke" && !prop.Lit ? "Lit first, if your other hand's free." : tip);
                     }
                     if(PluginTip.BeginPopup("##rpinto")) {
                         foreach(var glass in scene.PourTargets(me.Address, prop.Id).ToArray())

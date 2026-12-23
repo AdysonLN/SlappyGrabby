@@ -1770,6 +1770,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             WatchFingers();
             ArmJitterSay();
             ApplyPovHead();   // (a test: your head shrunk in first person - last, after everything that poses it)
+            RpHeadsPosed();
             FluidRecordPre();   // (the liquids' spots: Customize+ measured against the body as we leave it)
             }
         } catch(Exception ex) {
@@ -1780,7 +1781,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var result = renderHook!.Original(a1, a2, a3, a4);
         // (the faces and mouths as drawn - Customize+ and all - before anything's taken away below)
         try { RecordFacesDrawn(); } catch(Exception ex) { Log.Warning($"[faces] recording them as drawn failed ({ex.Message})"); }
-        try { RecordRpHands(); } catch(Exception ex) { Log.Warning($"[props] measuring the hands as drawn failed ({ex.Message})"); }
+        try { RecordRpHeads(); RecordRpHands(); } catch(Exception ex) { Log.Warning($"[props] measuring the hands as drawn failed ({ex.Message})"); }
         try { RecordHandleGhost(); } catch(Exception ex) { DropHandleGhost(); Log.Warning($"[hands] the hand's own handle failed ({ex.Message})"); }
         try { RecordShaftsDrawn(); } catch(Exception ex) { softDrawnNow.Clear(); Log.Warning($"[soft] measuring them as drawn failed ({ex.Message})"); }
         // (the copies / stand-ins let go of: taken away only now - after every plugin's done with this frame's bones.

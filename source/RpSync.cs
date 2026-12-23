@@ -61,6 +61,24 @@ public sealed partial class Plugin {
         return all;
     }
 
+    /// <summary>How a pair has moved and turned a prop's hand. They say so a few times a second: gone between smoothly, frame by
+    /// frame - followed twice over, so that it neither jumps nor sets off with a jerk.</summary>
+    private sealed class RpEditSeen(SignEditData at) {
+        public SignEditData Goal = at, Shown = at;
+        private SignEditData half = at;
+        public void Step(float dt) {
+            if(Shown == Goal && half == Goal) return;
+            var k = 1 - MathF.Exp(-Math.Clamp(dt, 0, .1f) * 16);
+            half = Toward(half, Goal, k);
+            Shown = Toward(Shown, half, k);
+            if(Near(half, Goal) && Near(Shown, Goal)) half = Shown = Goal;
+        }
+        private static SignEditData Toward(SignEditData a, SignEditData b, float k) => new(Vector3.Lerp(a.Move, b.Move, k), Quaternion.Normalize(Quaternion.Slerp(a.Turn, b.Turn, k)),
+            Vector3.Lerp(a.Elbow, b.Elbow, k), SwingBetween(a.Swing, b.Swing, k));
+        private static bool Near(SignEditData a, SignEditData b) => Vector3.DistanceSquared(a.Move, b.Move) + Vector3.DistanceSquared(a.Elbow, b.Elbow) < 1e-8f &&
+            MathF.Abs(Quaternion.Dot(a.Turn, b.Turn)) > 1 - 1e-7f && MathF.Abs(SwingWrap(a.Swing - b.Swing)) < 1e-4f;
+    }
+
     /// <summary>How full a pair's is. Turned over, it runs out here as it does there, in its own time.</summary>
     private static void RpTakeFill(RpItem item, float said) {
         if(!item.Flipped || said != item.SaidFill && said > item.P.Fill) item.P.Fill = said;
@@ -94,7 +112,7 @@ public sealed partial class Plugin {
                 }
                 var p = item.P;
                 if(p.Rig.Kind == "pack") p.Brought = said.Lit;
-                rpEditsTheirs[p.Id] = said.Edit;
+                if(rpEditsTheirs.TryGetValue(p.Id, out var edits)) edits.Goal = said.Edit; else rpEditsTheirs[p.Id] = new RpEditSeen(said.Edit);
                 item.Life = said.Life;
                 // (their phone's come into the hand it's in, and it's gone over to the other: here too, whatever it's at)
                 if(p.Busy && p.Side is { } hadIn && remote.PhoneUp && remote.PhoneHand == RpSide(hadIn) && said.Side == 1 - remote.PhoneHand && said.Doing < 0) scene.Break(p.Id);

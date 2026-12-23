@@ -230,7 +230,7 @@ public sealed partial class PropScene
                     float breath=Ease((v-2.75f)/.18f)*(1-Ease((v-3.3f)/.4f)),bent=Ease((v+.4f)/.5f)*(1-Ease((v-2.05f)/.45f));
                     float mouth=lips?1:1-Ease((v-2.5f)/.2f);
                     faces.Add(new(p.Owner,Use.LightUp,.08f*mouth+.26f*breath,.80f*mouth*(1-breath)+.55f*breath,0,p.Action,breath,.42f*bent+.20f*breath,0,
-                        Math.Max(mouth*(1-Ease((v-3.4f)/.35f)*(lips?.6f:1)),breath),-.38f*bent+.34f*breath,Round:lips?p.Thick:Parted(p,-1,v-2.55f)*(1-breath)));
+                        Math.Max(mouth*(1-Ease((v-3.4f)/.35f)*(lips?1-HangShow:1)),breath),-.38f*bent+.34f*breath,Round:lips?p.Thick:Parted(p,-1,v-2.55f)*(1-breath)));
                 }
                 // The lighter: under the tip and a little ahead of it, upright; opened on its way, struck there.
                 var tip=EffectCues.Socket(p.Rig,LipsPose(p).At,LipsPose(p).Turn,p.Size,new Vector3(p.Rig.Tip));

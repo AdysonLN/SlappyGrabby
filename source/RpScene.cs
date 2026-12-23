@@ -40,7 +40,7 @@ public sealed class Prop
     public long Id {get;}
     public string Type {get;}
     public PropRig Rig {get;}
-    public float Size {get;}
+    public float Size {get;internal set;}
     public long Owner {get;internal set;}
     public Hand? Side {get;internal set;}
     public bool Placed=>Side==null&&!Mouth;
@@ -98,6 +98,8 @@ public sealed partial class PropScene
     readonly List<Job> jobs=new();
     readonly List<Effect> effects=new();
     readonly List<FaceCue> faces=new();
+    readonly List<long> facesOf=new();                          // (whose: the job's number; one just hanging in the lips: less than nothing)
+    readonly Dictionary<long,(long Of,FaceCue Cue,FaceCue From,double Since)> faceWas=new();
     readonly List<(Effect Effect,double Start,double End)> tails=new();
     long next,serial;
     double clock;

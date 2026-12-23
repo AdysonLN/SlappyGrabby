@@ -310,7 +310,11 @@ public sealed partial class PropScene
                 float breath=Ease((u-1.23f)/.16f)*(1-Ease((u-2.10f)/.42f));
                 Hear(j,0,u-1.16f,"breath",m.At);
                 float lips=Ease((late-.25f)/.35f)*(1-Ease((u-.83f)/.3f)), kept=Ease((u-.8f)/.2f)*(1-Ease((u-1.18f)/.12f));
-                faces.Add(new(p.Owner,Use.Puff,.03f*lips+.30f*breath,.42f*lips+.62f*breath+.10f*kept,0,p.Action,breath,.30f*p.Action+.42f*kept+.25f*breath,0,Math.Max(lips,Math.Max(kept,breath)),.42f*breath,Round:(p.Mouth?p.Thick:Parted(p,come-age,u-.83f))*(1-breath)));
+                float pucker=.42f*lips+.62f*breath+.10f*kept, show=Math.Max(Math.Max(lips,breath),Ease((late-.25f)/.35f)*(1-Ease((u-2.10f)/.42f)));   // (one face all through: from holding it to letting it out too)
+                // (hanging in the lips: they stay round it all along, a breath out goes past it)
+                bool hangs=p.Mouth&&p.Side==null;
+                if(hangs){pucker=Math.Max(pucker,HangPucker);show=Math.Max(show,HangShow);}
+                faces.Add(new(p.Owner,Use.Puff,.03f*lips+.30f*breath,pucker,0,p.Action,breath,.30f*p.Action+.42f*kept+.25f*breath,0,show,.42f*breath,Round:hangs?p.Thick:(p.Mouth?p.Thick:Parted(p,come-age,u-.83f))*(1-breath)));
                 break;
             }
             default:
@@ -328,19 +332,48 @@ public sealed partial class PropScene
         for(int i=latest;i>=0&&frames-i*period<length;i--)
             effects.Add(new(new(p.Id,id,i,channel),cue,(float)((frames-i*period)/30)));
     }
+    // The lips round one that just hangs there.
+    const float HangPucker=.35f, HangShow=.45f, FaceOver=.30f;
+    // One face for each: what shows most. From one thing to the next it goes over, never by way of no face at all.
+    void SettleFaces()
+    {
+        var now=new Dictionary<long,(long Of,FaceCue Cue)>();
+        for(int i=0;i<faces.Count;i++)if(!now.TryGetValue(faces[i].Actor,out var had)||faces[i].Show>had.Cue.Show)now[faces[i].Actor]=(facesOf[i],faces[i]);
+        faces.Clear();
+        foreach(var who in new List<long>(faceWas.Keys))if(!now.ContainsKey(who))now[who]=(0,new(who,Use.ToLips,0,0,0,0,0,Show:0));
+        foreach(var (who,(of,cue)) in now)
+        {
+            if(!faceWas.TryGetValue(who,out var was))was=(of,cue,cue,double.NegativeInfinity);
+            else if(was.Of!=of)was=(of,was.Cue,was.Cue,clock);
+            float k=Ease((float)Math.Min(1,(clock-was.Since)/FaceOver));
+            var shown=k>=1?cue:Between(was.From,cue,k);
+            if(of==0&&k>=1){faceWas.Remove(who);continue;}
+            faceWas[who]=(of,shown,was.From,was.Since);
+            faces.Add(shown);
+        }
+    }
+    static FaceCue Between(FaceCue a,FaceCue b,float k)
+    {
+        float L(float x,float y)=>x+(y-x)*k;
+        return b with {Mouth=L(a.Mouth,b.Mouth),Pucker=L(a.Pucker,b.Pucker),Swallow=L(a.Swallow,b.Swallow),Inhale=L(a.Inhale,b.Inhale),Exhale=L(a.Exhale,b.Exhale),Lids=L(a.Lids,b.Lids),
+            Smile=L(a.Smile,b.Smile),Show=L(a.Show,b.Show),Back=L(a.Back,b.Back),Look=b.Looks>0?b.Look:a.Look,Looks=L(a.Looks,b.Looks),Round=L(a.Round,b.Round)};
+    }
     // Called after tracking all actors. Time is monotonic seconds relative to the session.
     public void Tick(double seconds)
     {
         if(seconds<clock||!double.IsFinite(seconds))throw new ArgumentOutOfRangeException(nameof(seconds));
         clock=seconds;faces.Clear();effects.Clear();assists.Clear();heard.Clear();
         // (one just hanging there: the lips round it)
-        foreach(var p in items.Values)if(p.Mouth&&p.Side==null&&!p.Busy&&actors.ContainsKey(p.Owner))faces.Add(new(p.Owner,Use.ToLips,0,.35f,0,0,0,0,0,.45f,Round:p.Thick));
+        facesOf.Clear();
         foreach(var p in items.Values)Rest(p);
         for(int i=jobs.Count-1;i>=0;i--)
         {
             var job=jobs[i];var reason=Run(job);
+            while(facesOf.Count<faces.Count)facesOf.Add(job.Serial);
             if(reason!=null)End(job,reason);
         }
+        foreach(var p in items.Values)if(p.Mouth&&p.Side==null&&!p.Busy&&actors.ContainsKey(p.Owner)){faces.Add(new(p.Owner,Use.ToLips,0,HangPucker,0,0,0,0,0,HangShow,Round:p.Thick));facesOf.Add(-p.Id);}
+        SettleFaces();
         foreach(var p in items.Values)
         {
             Sample(p);

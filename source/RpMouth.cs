@@ -88,6 +88,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, Vector3> rpSeams = new();   // (where the lips meet now: the world's)
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, RpMouthShape?> rpMouthsKnown = new();
     private static readonly HashSet<string> rpMouthsComing = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> rpMouthTries = new();
 
     /// <summary>What something for the lips goes by: where they meet - a glass by the lips as they are.</summary>
     private SlappyProps.Pose RpLipsFor(nint who, SlappyProps.Prop p, SlappyProps.Pose lips) => p.Rig.Kind is "smoke" or "vape" && rpSeams.TryGetValue(who, out var seam) ? lips with { At = seam } : lips;
@@ -128,6 +129,8 @@ public sealed partial class Plugin {
             var middle = Vector3.Zero;
             var found = 0;
             foreach(var name in KissLipJoints) if(rest.TryGetValue(name, out var joint)) { middle += joint.At; found++; }
+            // (its bones aren't there yet: a face just put on. Looked at again in a moment - never "no lips" for good)
+            if(found < 2) { lock(rpMouthsComing) rpMouthsComing.Remove(key); mine.Looked = now - 1600; return; }
             var unit = KissUnit(body, pose, pose->Skeleton->ReferencePose.Length);
             System.Threading.Tasks.Task.Run(() => {
                 RpMouthShape? shape = null;
@@ -135,7 +138,8 @@ public sealed partial class Plugin {
                 try { if(found > 0) foreach(var (one, shown) in files) if((shape = RpMouthOf(one, shown, middle / found, unit)) != null) break; }
                 catch(Exception ex) { if(LoggingOn) Log.Warning($"[props] couldn't read the mouth of {System.IO.Path.GetFileName(file)}: {ex.Message}"); }
                 if(LoggingOn) Log.Warning(FormattableString.Invariant($"[props] a mouth read ({System.IO.Path.GetFileName(file)}, {found} lip bones): {(shape == null ? "no lips found" : $"the lips meet {shape.Off.Y * 1000:0.0} mm up, {shape.Off.Z * 1000:0.0} ahead of their bones")}"));
-                rpMouthsKnown[key] = shape;
+                // (none found: that it is only the third time)
+                if(shape != null || rpMouthTries.AddOrUpdate(key, 1, (_, n) => n + 1) >= 3) rpMouthsKnown[key] = shape;
                 lock(rpMouthsComing) rpMouthsComing.Remove(key);
             });
         } catch(Exception ex) { if(LoggingOn) Log.Warning($"[props] a mouth not read: {ex.Message}"); }
