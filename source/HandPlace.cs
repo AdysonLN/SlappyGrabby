@@ -362,66 +362,6 @@ internal static partial class HandPlace {
             for(var c = 0; c < Columns; c++) row[c] += corner[c] * share;
         }
     }
-
-    // ---- where it may be
-
-    /// <summary>How far a place is off the body (less <paramref name="room"/>): less than 0 in it.</summary>
-    internal static float Clear(Vector3 at, float room) {
-        var least = 9f;
-        foreach(ref readonly var b in Blocks.AsSpan()) {
-            var along = b.B - b.A;
-            var t = Math.Clamp(Vector3.Dot(at - b.A, along) / MathF.Max(along.LengthSquared(), 1e-9f), 0f, 1f);
-            least = MathF.Min(least, Vector3.Distance(at, b.A + along * t) - (b.R + (b.R2 - b.R) * t) - room);
-        }
-        return least;
-    }
-
-    private static Vector3 OutOf(Vector3 at, float room) {
-        const float h = .003f;
-        return Unit(new Vector3(Clear(at + Vector3.UnitX * h, room) - Clear(at - Vector3.UnitX * h, room),
-            Clear(at + Vector3.UnitY * h, room) - Clear(at - Vector3.UnitY * h, room), Clear(at + Vector3.UnitZ * h, room) - Clear(at - Vector3.UnitZ * h, room)));
-    }
-
-    /// <summary>A place out of the body by the shortest way.</summary>
-    internal static Vector3 PushedOut(Vector3 at, float room) {
-        for(var i = 0; i < 12 && Clear(at, room) is < -.0005f and var c; i++) at += OutOf(at, room) * -c;
-        return at;
-    }
-
-    /// <summary>What's held going after where it's wanted: no faster than an arm goes, along the body and not through it - straight
-    /// at it, round by the arm's own side.</summary>
-    internal struct Follow {
-        internal const float Speed = 1.2f;
-        private int way;
-
-        internal Vector3 Step(Vector3 at, Vector3 to, float dt, float room) {
-            var d = to - at;
-            var l = d.Length();
-            if(l < 1e-5f) return at;
-            var move = d / l * MathF.Min(l < .05f ? l * (1 - MathF.Exp(-dt / .05f)) : l, Speed * dt);
-            var clear = Clear(at, room);
-            if(clear < .02f) {
-                var outward = OutOf(at, room);
-                var into = Vector3.Dot(move, outward);
-                // (only a step that'd go in: one that just comes up to the skin is let be - it ends where it's put)
-                if(into < 0 && -into > MathF.Max(0, clear)) {
-                    var along = move - outward * into;
-                    float a = along.Length(), m = move.Length();
-                    if(a < .5f * m) {
-                        var round = Vector3.Cross(outward, Vector3.UnitY);
-                        round = round.Length() > .1f ? Vector3.Normalize(round) : Vector3.UnitX;
-                        if(way == 0) way = round.X >= 0 ? 1 : -1;
-                        along = round * (way * m);
-                    } else along *= m / a;
-                    move = along + outward * (MathF.Max(0, -clear) * .3f);
-                }
-            } else way = 0;
-            at += move;
-            clear = Clear(at, room);
-            if(clear < 0) at += OutOf(at, room) * MathF.Min(-clear, Speed * dt);
-            return at;
-        }
-    }
 }
 
 /// <summary>One arm holding something, frame after frame: which of the two tables it's on, its joints eased to each new pose
@@ -445,6 +385,9 @@ internal sealed class HandPlaceArm {
     private float swing, on = 1;
     private bool over;           // (a change-over going: from, by way of, how far, how long)
     private float[]? by;
+    // (a place where the blend breaks something: the one of the eight picked there, kept a moment - not all tried every step)
+    private readonly float[] kept = new float[HandPlace.Columns];
+    private int keptTable = -1, keptSteps;
     private float overAt, overLong;
 
     internal ReadOnlySpan<float> Now => joints;
@@ -452,7 +395,7 @@ internal sealed class HandPlaceArm {
     internal int Overs { get; private set; }
 
     /// <summary>Afresh: the next step is there at once.</summary>
-    internal void Reset() { known = hasElbow = over = false; side = -1; swing = 0; on = 1; }
+    internal void Reset() { known = hasElbow = over = false; side = keptTable = -1; swing = 0; on = 1; }
 
     /// <summary>How the hand is turned at a place if nobody's said.</summary>
     internal (Vector3 Fingers, Vector3 Palm) Natural(Vector3 at) {
@@ -501,7 +444,18 @@ internal sealed class HandPlaceArm {
             var far = FarFrom(q);
             if(cost > 25 && k < 2) {
                 // (the blend broke something: each of the eight as it stands)
-                for(var corner = 0; corner < 8; corner++) {
+                var again = keptTable == table && keptSteps > 0;
+                if(again) keptSteps--; else (keptTable, keptSteps) = (-1, 6);
+                for(var corner = again ? 8 : 0; corner < (again ? 9 : 8); corner++) {
+                    if(corner == 8) {
+                        kept.CopyTo(row);
+                        var swungAgain = Place(at, row, fingers, palm, was, keep, other, out var keptCost);
+                        var keptFar = FarFrom(other);
+                        if(keptCost + keptFar >= (cost + far) * .7f) { keptSteps = 0; break; }
+                        (cost, far, swung, elbowNow) = (keptCost, keptFar, swungAgain, new Vector3(row[5], row[6], row[7]));
+                        other.CopyTo(q);
+                        break;
+                    }
                     var own = HandPlace.Corner(table, at, corner);
                     // (outside what's in reach the table's the nearest that is: the same one, more than once)
                     var tried = false;
@@ -512,6 +466,8 @@ internal sealed class HandPlaceArm {
                     var otherFar = FarFrom(other);
                     if(otherCost + otherFar >= (cost + far) * .7f) continue;
                     (cost, far, swung, elbowNow) = (otherCost, otherFar, swungToo, new Vector3(row[5], row[6], row[7]));
+                    keptTable = table;
+                    row.CopyTo(kept);
                     other.CopyTo(q);
                 }
             }

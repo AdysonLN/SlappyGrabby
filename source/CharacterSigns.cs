@@ -497,6 +497,8 @@ public sealed partial class Plugin {
         // (where the wrist was put last, in the model's space, with the body's way round and the arm's length - for the
         // edit handle: SignEdit.cs)
         public Vector3 GizmoAt;
+        public ArmJoints Joints;   // (as posed: for the elbow's handle)
+        public PairHand Pair;   // (a two-handed sign's: before its edit - PairMove.cs)
         public readonly PlacedHand Placed = new();   // (moved by its handle: the arm that goes with it - HandPlaceArm.cs)
         public Quaternion GizmoHeading = Quaternion.Identity;
         public float GizmoLength;
@@ -735,8 +737,11 @@ public sealed partial class Plugin {
             else plugin.pickPoint = false;
             if(paired != PairedSign(kind) || SuggestiveSign(s.Kind) != SuggestiveSign(kind))
                 height = width = reach = tilt = 0;
-            PanelHeading(plugin.signEditOn && kind != Gesture.None
-                ? (plugin.HasSignEdit(kind) ? "Position · Custom" : "Position · Default") : "Position", FontAwesomeIcon.ArrowsAlt, wide);
+            PanelHeading(kind == Gesture.None ? "Position" : plugin.HasSignEdit(kind) ? "Position · Custom" : "Position · Default", FontAwesomeIcon.ArrowsAlt, wide);
+            ImGui.TextDisabled(kind == Gesture.None ? "Pick a gesture to pose it." : "Hover a raised hand or elbow to move it.");
+            if(kind != Gesture.None && ImGui.IsItemHovered())
+                PluginTip.Show("Pose", "Saved per gesture and hand.", ("Move", "LMB + drag"), ("Rotate", "RMB + drag"), ("Roll", "Shift + RMB"), ("Depth", "Wheel"),
+                    (PairedSign(kind) ? "Both hands together" : "Mirror other hand", "Ctrl"), ("Swing elbow", "LMB + drag the elbow"));
             ImGui.BeginDisabled(kind == Gesture.None);
             if(OptionsWindow.ToolButton("Reset position", FontAwesomeIcon.Redo, half, PanelAccent,
                 hint: "Restore the hand positions for this gesture.")) {
@@ -753,17 +758,6 @@ public sealed partial class Plugin {
                 kind = Gesture.None;
             }
             PanelOutline(false);
-            ImGui.EndDisabled();
-            ImGui.BeginDisabled(kind == Gesture.None);
-            var editAccent = PanelAccent;
-            if(SettingsWindow.ActionButton("##signedit", Dalamud.Interface.FontAwesomeIcon.ArrowsAlt, "Edit Pose",
-                new Vector2(wide, size.Y), plugin.signEditOn && kind != Gesture.None,
-                editAccent, PanelSelection))
-                plugin.signEditOn = !plugin.signEditOn;
-            PanelOutline(plugin.signEditOn && kind != Gesture.None);
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                PluginTip.Show("Edit Pose", "Saved per gesture and hand.", ("Move", "LMB + drag"),
-                    ("Rotate", "RMB + drag"), ("Roll", "Shift + RMB"), ("Depth", "Wheel"));
             ImGui.EndDisabled();
             MeasureFooter(listTop, footerStart);
             if(kind != s.Kind || sides != s.Sides || animate != s.Animate || face != s.Face || tongue != s.Tongue ||

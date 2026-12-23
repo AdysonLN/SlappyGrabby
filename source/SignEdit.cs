@@ -14,16 +14,13 @@ namespace GrabbySlappy;
 // Kept per sign and per hand (Settings.SignEdits), on top of the sign's own place and its animation: a move (arm lengths),
 // a turn round the wrist - and, on ones made before the arm went by itself (HandPlaceArm.cs), the elbow's pull -, all in the body's frame. Pairs are sent the one for the sign that's up ("hsga").
 public sealed partial class Plugin {
-    private readonly record struct SignEditData(Vector3 Move, Quaternion Turn, Vector3 Elbow) {
+    private readonly record struct SignEditData(Vector3 Move, Quaternion Turn, Vector3 Elbow, float Swing = 0) {   // (Swing: the elbow's, ElbowHandle.cs)
         public static readonly SignEditData None = new(Vector3.Zero, Quaternion.Identity, Vector3.Zero);
-        public bool Nothing => Move == Vector3.Zero && Elbow.LengthSquared() < 1e-8f && Turn.X * Turn.X + Turn.Y * Turn.Y + Turn.Z * Turn.Z < 1e-10f;
-        /// <summary>Never turned by hand.</summary>
-        public bool Untouched => Turn.X == 0 && Turn.Y == 0 && Turn.Z == 0;
+        public bool Nothing => Move == Vector3.Zero && Swing == 0 && Elbow.LengthSquared() < 1e-8f && Turn.X * Turn.X + Turn.Y * Turn.Y + Turn.Z * Turn.Z < 1e-10f;
         // (the other hand's: across the body's middle - x the other way, the turn mirrored with it)
-        public SignEditData Mirrored => new(new(-Move.X, Move.Y, Move.Z), new(Turn.X, -Turn.Y, -Turn.Z, Turn.W), new(-Elbow.X, Elbow.Y, Elbow.Z));
+        public SignEditData Mirrored => new(new(-Move.X, Move.Y, Move.Z), new(Turn.X, -Turn.Y, -Turn.Z, Turn.W), new(-Elbow.X, Elbow.Y, Elbow.Z), Swing);
     }
 
-    internal bool signEditOn;
     private int signGizmoDrag = -1;        // (which hand's is in hand)
     private bool signGizmoFresh;           // (...just taken: not moved yet)
     private nint signGizmoDragOf;          // (...whose)
@@ -35,8 +32,8 @@ public sealed partial class Plugin {
     private static string SignEditKey(Gesture kind, int side, bool phone = false) => (phone ? "phone:" : "") + $"{(int)kind}:{side}";
 
     private static SignEditData? SignEditRead(float[]? e) {
-        if(e == null || (e.Length != 7 && e.Length != 10)) return null;
-        return SignEditClamp(new(new Vector3(e[0], e[1], e[2]), new Quaternion(e[3], e[4], e[5], e[6]), e.Length == 10 ? new Vector3(e[7], e[8], e[9]) : Vector3.Zero));
+        if(e == null || e.Length is not (7 or 10 or 11)) return null;
+        return SignEditClamp(new(new Vector3(e[0], e[1], e[2]), new Quaternion(e[3], e[4], e[5], e[6]), e.Length >= 10 ? new Vector3(e[7], e[8], e[9]) : Vector3.Zero, e.Length == 11 ? e[10] : 0));
     }
 
     /// <summary>The edit on this sign hand: yours from your settings, a pair's as they sent it.</summary>
@@ -51,7 +48,8 @@ public sealed partial class Plugin {
         // (a pair's: eased toward what they last sent - it comes a few times a second while they drag a handle, and
         // taken as it came the hand jumped from one to the next)
         SignEditData? said = RemoteFor(actor) is { } remote && remote.RaisedSign?.Kind == arm.Choice.Kind && remote.SignEdit[arm.Side] is { } t
-            ? new SignEditData(t.Move, t.Turn, t.Elbow) : null;
+            // (the elbow's pull with an angle is only for an older plugin: here the angle)
+            ? new SignEditData(t.Move, t.Turn, remote.SignSwing[arm.Side] != 0 ? UsualSignEdit(arm.Placed, arm.Choice.Kind, arm.Side, remote.PhoneUp).Elbow : t.Elbow, remote.SignSwing[arm.Side]) : null;
         if(arm.EditFrame == renderFrame) return arm.EditShown;
         var first = arm.EditFrame < 0;
         arm.EditFrame = renderFrame;
@@ -59,9 +57,10 @@ public sealed partial class Plugin {
         var from = arm.EditShown ?? SignEditData.None;
         var to = said ?? SignEditData.None;
         var k = 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9);
-        var shown = new SignEditData(Vector3.Lerp(from.Move, to.Move, k), Quaternion.Normalize(Quaternion.Slerp(from.Turn, to.Turn, k)), Vector3.Lerp(from.Elbow, to.Elbow, k));
+        var shown = new SignEditData(Vector3.Lerp(from.Move, to.Move, k), Quaternion.Normalize(Quaternion.Slerp(from.Turn, to.Turn, k)), Vector3.Lerp(from.Elbow, to.Elbow, k),
+            MathF.Abs(SwingWrap(to.Swing - from.Swing)) < 1e-3f ? to.Swing : SwingBetween(from.Swing, to.Swing, k));
         // (there, and nothing said any more: none again)
-        if(said == null && shown.Move.LengthSquared() < 1e-8f && shown.Elbow.LengthSquared() < 1e-8f && MathF.Abs(shown.Turn.W) > .99999f) return arm.EditShown = null;
+        if(said == null && shown.Swing == 0 && shown.Move.LengthSquared() < 1e-8f && shown.Elbow.LengthSquared() < 1e-8f && MathF.Abs(shown.Turn.W) > .99999f) return arm.EditShown = null;
         return arm.EditShown = shown;
     }
 
@@ -70,10 +69,10 @@ public sealed partial class Plugin {
         if(!float.IsFinite(move.LengthSquared()) || !float.IsFinite(turn.LengthSquared()) || turn.LengthSquared() < 1e-6f || !float.IsFinite(elbow.LengthSquared())) return null;
         if(move.Length() > 2f) move = Vector3.Normalize(move) * 2f;   // (anywhere the arm reaches - PoseSign keeps it in reach)
         if(elbow.Length() > 3f) elbow = Vector3.Normalize(elbow) * 3f;
-        return new(move, Quaternion.Normalize(turn), elbow);
+        return new(move, Quaternion.Normalize(turn), elbow, SwingWrap(e.Swing));
     }
 
-    /// <summary>An edit set on one hand - and, Ctrl held, on the other, mirrored.</summary>
+    /// <summary>An edit set on one hand - and, Ctrl held, on the other, mirrored (a two-handed sign's: DragPair).</summary>
     private void SetSignEdit(Gesture kind, int side, SignEditData edit, bool mirror) {
         if(SignEditClamp(edit) is not { } e) return;
         if(signGizmoOf is { } one) {
@@ -86,8 +85,12 @@ public sealed partial class Plugin {
         signEditDirty = true;
 
         void Store(int s, SignEditData d) =>
-            config.SignEdits[SignEditKey(kind, s, phoneUp)] = new[] { d.Move.X, d.Move.Y, d.Move.Z, d.Turn.X, d.Turn.Y, d.Turn.Z, d.Turn.W, d.Elbow.X, d.Elbow.Y, d.Elbow.Z };
+            config.SignEdits[SignEditKey(kind, s, phoneUp)] = SignEditKept(d);
     }
+
+    private static float[] SignEditKept(SignEditData d) => d.Swing == 0
+        ? new[] { d.Move.X, d.Move.Y, d.Move.Z, d.Turn.X, d.Turn.Y, d.Turn.Z, d.Turn.W, d.Elbow.X, d.Elbow.Y, d.Elbow.Z }
+        : new[] { d.Move.X, d.Move.Y, d.Move.Z, d.Turn.X, d.Turn.Y, d.Turn.Z, d.Turn.W, d.Elbow.X, d.Elbow.Y, d.Elbow.Z, d.Swing };
 
     /// <summary>Someone in your shot: where you've put that hand of theirs, else where the sign has it.</summary>
     private static SignEditData? CrowdEdit(CrowdOne one, Gesture kind, int side) =>
@@ -113,21 +116,28 @@ public sealed partial class Plugin {
     private string SignEditState(SignChoice sign) {
         if(sign.Kind == Gesture.None) return string.Empty;
         var sb = new StringBuilder();
+        float left = 0, right = 0;
         for(var side = 0; side < 2; side++) {
             if((sign.ActiveSides & (1 << side)) == 0 || SignEditRead(MySignEdit(sign.Kind, side, phoneUp)) is not { } e) continue;
             // (where it really is: a pair with an older plugin puts it there as said)
-            if(SelfActor() is { } me && signArms.TryGetValue((me.Address, side), out var arm) && arm.Choice.Kind == sign.Kind) e = e with { Move = arm.Placed.Taken(e.Move) };
+            if(SelfActor() is { } me && signArms.TryGetValue((me.Address, side), out var arm) && arm.Choice.Kind == sign.Kind) {
+                e = e with { Move = arm.Placed.Taken(e.Move) };
+                if(e.Swing != 0) e = e with { Elbow = ElbowPull(arm.Joints.Way) };
+            }
+            if(side == 0) left = e.Swing; else right = e.Swing;
             sb.Append(sb.Length == 0 ? ",\"hsga\":[" : ",").Append('[').Append(side);
             foreach(var v in new[] { e.Move.X, e.Move.Y, e.Move.Z, e.Turn.X, e.Turn.Y, e.Turn.Z, e.Turn.W, e.Elbow.X, e.Elbow.Y, e.Elbow.Z })
                 sb.Append(',').Append(v.ToString("0.####", CultureInfo.InvariantCulture));
             sb.Append(']');
         }
         if(sb.Length > 0) sb.Append(']');
+        SwingState(sb, "hsgw", left, right);
         return sb.ToString();
     }
 
     private static void ReceiveSignEdit(RemotePlayer remote, JsonElement d) {
         remote.SignEdit[0] = remote.SignEdit[1] = null;
+        (remote.SignSwing[0], remote.SignSwing[1]) = ReceiveSwing(d, "hsgw");
         if(!d.TryGetProperty("hsga", out var list) || list.ValueKind != JsonValueKind.Array) return;
         foreach(var a in list.EnumerateArray()) {
             if(a.ValueKind != JsonValueKind.Array || a.GetArrayLength() is not (8 or 11) || !a[0].NumInt32(out var side) || side is < 0 or > 1) continue;
@@ -144,7 +154,7 @@ public sealed partial class Plugin {
     private void DrawSignGizmos() {
         signGizmoBusy = false;
         var choice = phoneUp ? PhoneSignChoice() : characterSign;
-        var editing = phoneUp ? !GameGui.GameUiHidden : signEditOn && signsWindow.IsOpen && duoState == null;
+        var editing = phoneUp ? !GameGui.GameUiHidden : signsWindow.IsOpen && duoState == null;
         if(!editing || SelfActor() is not { } me) { EndSignDrag(); return; }
         // (yours - and those of whoever's sign is open in the list of people around)
         var held = choice.Kind != Gesture.None && SignHandles(me.Address, choice);
@@ -177,8 +187,17 @@ public sealed partial class Plugin {
                     screen = Vector2.Clamp(screen, viewport.Pos + edge, viewport.Pos + viewport.Size - edge);
                 }
                 var mine = signGizmoDragOf == who && signGizmoDrag == s;
-                if(!mine && Vector2.Distance(io.MousePos, screen) > radius + 50 * scale) return false;   // (shown only while the mouse is near)
-                ImGui.SetNextWindowPos(screen - new Vector2(radius), ImGuiCond.Always);
+                // (the hand itself lit, the preview on - else a circle; either only while the mouse is near)
+                var off = Vector2.Distance(io.MousePos, screen) - radius;
+                var ownHand = HandleReady(who, s, PosePart.Hand) && MouseOffHand(who, s, io.MousePos, out off);
+                var circle = !ownHand || !HandleSeen(who, s, PosePart.Hand);
+                if(!mine && off > 50 * scale) return false;
+                if(ownHand) {
+                    LightHandle(who, s, PosePart.Hand, off, off <= 3 * scale, mine);
+                    if(!mine && off > 3 * scale && !circle) return false;
+                }
+                // (what takes the mouse: under it, on the hand)
+                ImGui.SetNextWindowPos((ownHand && (mine || off <= 3 * scale) ? io.MousePos : screen) - new Vector2(radius), ImGuiCond.Always);
                 ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
                 ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
                 var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings |
@@ -199,23 +218,36 @@ public sealed partial class Plugin {
                     if(hovered || held) {
                         signGizmoBusy = true;
                         PluginTip.Show("Hand", "The arm follows.", ("Move", "LMB + drag"), ("Rotate", "RMB + drag"),
-                            ("Roll", "Shift + RMB"), ("Depth", "Wheel"), ("Mirror other hand", "Ctrl"));
+                            ("Roll", "Shift + RMB"), ("Depth", "Wheel"), (PairedSign(arm.Choice.Kind) ? "Both hands together" : "Mirror other hand", "Ctrl"));
                     }
                     if(held && io.MouseDelta != Vector2.Zero) {
                         // (taken from where the hand really is, and the arm going by itself from now on)
                         edit = edit with { Move = signGizmoFresh ? arm.Placed.Taken(edit.Move) : edit.Move, Elbow = arm.Placed.Usual.Elbow };
+                        DragSignHand(who, arm, world, frame, rootTurn, rootScale, io.MouseDelta, signGizmoTurning, io.KeyShift, io.KeyCtrl, edit, signGizmoFresh);
                         signGizmoFresh = false;
-                        DragSignHand(arm, world, frame, rootTurn, rootScale, io.MouseDelta, signGizmoTurning, io.KeyShift, io.KeyCtrl, edit);
                     } else if(hovered && io.MouseWheel != 0)
-                        PushSignHand(arm, world, rootTurn, rootScale, io.MouseWheel, io.KeyCtrl, edit with { Move = arm.Placed.Taken(edit.Move), Elbow = arm.Placed.Usual.Elbow });
+                        PushSignHand(who, arm, world, rootTurn, rootScale, io.MouseWheel, io.KeyCtrl, edit with { Move = arm.Placed.Taken(edit.Move), Elbow = arm.Placed.Usual.Elbow });
                 }
                 ImGui.End();
                 ImGui.PopStyleVar();
+                if(!circle) return held;
                 var draw = ImGui.GetForegroundDrawList();
                 draw.AddCircleFilled(screen, radius, held ? (lit & 0x00FFFFFFu) | 0x70000000u : hovered ? 0x50FFFFFFu : 0x30FFFFFFu);
                 draw.AddCircle(screen, radius, held || hovered ? lit : 0xE0FFFFFFu, 0, 2.5f * scale);
                 return held;
             }
+        }
+        // (the elbows: once no hand's under the mouse)
+        for(var side = 0; side < 2; side++) {
+            if((choice.ActiveSides & (1 << side)) == 0 || !signArms.TryGetValue((who, side), out var arm) || arm.Choice.Kind != choice.Kind) continue;
+            var edit = SignEditOf(who, arm) ?? SignEditData.None;
+            var both = choice.ActiveSides == 3 && signArms.TryGetValue((who, 1 - side), out var other) && other.Choice.Kind == choice.Kind;
+            if(ElbowHandle(signGizmoOf == null ? "sign" : "crowd", who, side, arm.Joints, edit.Swing, arm.Choice.Kind == Gesture.CrossedArms ? edit.Swing : arm.Placed.Shown.Swing, both, out var swing)) {
+                SetSignEdit(choice.Kind, side, edit with { Swing = swing, Elbow = arm.Placed.Usual.Elbow }, false);
+                if(both && io.KeyCtrl && signArms.TryGetValue((who, 1 - side), out var too))
+                    SetSignEdit(choice.Kind, 1 - side, (SignEditOf(who, too) ?? SignEditData.None) with { Swing = swing, Elbow = too.Placed.Usual.Elbow }, false);
+            }
+            anyHeld |= elbowDrag is { } drag && drag.Who == who && drag.Side == side;
         }
         return anyHeld;
     }
@@ -277,11 +309,11 @@ public sealed partial class Plugin {
 
     private static bool ScaleOk(SignArm arm, Vector3 rootScale) => arm.GizmoLength > 0.001f && rootScale.X > 0.001f && rootScale.Y > 0.001f && rootScale.Z > 0.001f;
 
-    private void DragSignHand(SignArm arm, Vector3 world, Quaternion frame, Quaternion rootTurn, Vector3 rootScale, Vector2 mouse, bool turning, bool roll, bool mirror,
-        SignEditData edit) {
+    private void DragSignHand(nint who, SignArm arm, Vector3 world, Quaternion frame, Quaternion rootTurn, Vector3 rootScale, Vector2 mouse, bool turning, bool roll, bool mirror,
+        SignEditData edit, bool first) {
         if(!ScaleOk(arm, rootScale)) return;
         if(!turning) {
-            if(ScreenMove(world, mouse, out var move))
+            if(ScreenMove(world, mouse, out var move) && !(mirror && DragPair(who, arm, edit, InBody(arm, move, rootTurn, rootScale) * arm.GizmoLength, Quaternion.Identity, first)))
                 SetSignEdit(arm.Choice.Kind, arm.Side, edit with { Move = edit.Move + InBody(arm, move, rootTurn, rootScale) }, mirror);
             return;
         }
@@ -296,14 +328,16 @@ public sealed partial class Plugin {
             : Quaternion.CreateFromAxisAngle(up, mouse.X * degrees) * Quaternion.CreateFromAxisAngle(camRight, mouse.Y * degrees);
         // (in the body's frame: the same turn as seen in the world)
         var inBody = Quaternion.Inverse(frame) * turn * frame;
+        if(mirror && DragPair(who, arm, edit, Vector3.Zero, Quaternion.Normalize(inBody), first)) return;
         SetSignEdit(arm.Choice.Kind, arm.Side, edit with { Turn = Quaternion.Normalize(inBody * edit.Turn) }, mirror);
     }
 
-    private void PushSignHand(SignArm arm, Vector3 world, Quaternion rootTurn, Vector3 rootScale, float wheel, bool mirror, SignEditData edit) {
+    private void PushSignHand(nint who, SignArm arm, Vector3 world, Quaternion rootTurn, Vector3 rootScale, float wheel, bool mirror, SignEditData edit) {
         if(!ScaleOk(arm, rootScale) || !CameraPosition(out var camera)) return;
         var away = world - camera;
         if(away.LengthSquared() < 1e-6f) return;
-        SetSignEdit(arm.Choice.Kind, arm.Side, edit with { Move = edit.Move + InBody(arm, Vector3.Normalize(away) * (wheel * 0.02f), rootTurn, rootScale) }, mirror);
+        var by = InBody(arm, Vector3.Normalize(away) * (wheel * 0.02f), rootTurn, rootScale);
+        if(!(mirror && DragPair(who, arm, edit, by * arm.GizmoLength, Quaternion.Identity, true))) SetSignEdit(arm.Choice.Kind, arm.Side, edit with { Move = edit.Move + by }, mirror);
         EndSignDrag();   // (a wheel step: saved at once)
     }
 }

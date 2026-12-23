@@ -428,7 +428,8 @@ public sealed partial class Plugin {
                 changed |= UiToggle("...too far: walk over to them first", ref config.GrabApproach);
                 if(ImGui.IsItemHovered()) PluginTip.Text("Grabbing someone out of your arm's reach (button held): you walk over to them and your hand takes hold.\nAny movement key of yours stops it.");
                 changed |= UiToggle("Slap with hands", ref config.HandSlaps);
-                changed |= UiToggle("Show hand preview", ref config.ShowHandPreview);
+                changed |= UiToggle("Hand preview for grabs", ref config.ShowHandPreview);
+                changed |= UiToggle("Hand preview for pose adjust", ref config.ShowPosePreview);
                 changed |= ImGui.ColorEdit3("Preview colour", ref config.HandPreviewColor, ImGuiColorEditFlags.NoInputs);
                 changed |= ImGui.ColorEdit3("Out of reach colour", ref config.HandPreviewFarColor, ImGuiColorEditFlags.NoInputs);
             }

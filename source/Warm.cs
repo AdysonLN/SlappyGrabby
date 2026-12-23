@@ -28,7 +28,7 @@ public sealed partial class Plugin {
         "HandSkinOn", "SkinPointNow", "NearestSkin", "SkinGap", "RotateSubtree", "PalmNormal", "FingersSeen", "TryStartHands", "BoneIndex", "InitializeShaders",
         "InitializeStates", "InitializeTargets", "OnTargets", "SkinTarget", "Pose",
         // (...and a sign or a toy moved by its handle)
-        "Give", "Look", "Uneasy", "AnglesOf", "Aim", "Place", "Step", "Plan", "Past", "Off", "PlaceHand", "EaseEdit", "TurnUpperBody", "PoseSign", "PoseToyArm",
+        "Give", "Look", "Uneasy", "AnglesOf", "Aim", "Place", "Step", "Plan", "Past", "Off", "PlaceHand", "EaseEdit", "ToyByHand", "ElbowHandle", "ArcToyInto", "TurnUpperBody", "PoseSign", "PoseToyArm",
     };
 
     private void WarmUp() {
@@ -65,7 +65,6 @@ public sealed partial class Plugin {
         foreach(var nested in typeof(Plugin).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)) From(nested);
         From(typeof(NaturalArm));
         From(typeof(HandPlace));
-        From(typeof(HandPlace.Follow));
         From(typeof(HandPlaceArm));
         // (the biggest first: a quick first grab waits for the least)
         found.Sort((a, b) => (b.GetMethodBody()?.GetILAsByteArray()?.Length ?? 0).CompareTo(a.GetMethodBody()?.GetILAsByteArray()?.Length ?? 0));

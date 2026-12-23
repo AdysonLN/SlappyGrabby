@@ -329,26 +329,32 @@ public sealed partial class Plugin {
             // (the hand's edit - moved in the body's frame, turned round the wrist: SignEdit.cs)
             var edit = SignEditOf(actor, raised);
             var ours = actor == SelfActor()?.Address || CrowdOf(actor) != null;
+            var bodyWay = Quaternion.Inverse(heading);
+            var comesWith = UsualSignEdit(raised.Placed, raised.Choice.Kind, side, onPhone);
+            if(raised.Choice.Duo == null) {
+                // (a two-handed sign's own movement: turned with it)
+                var moving = Vector3.Zero;
+                if(paired && contact == null && raised.Choice.Animate && raised.Choice.Kind != Gesture.CrossedArms) {
+                    var off = new Vector3(place.Side, place.Up, place.Dist) - GestureTarget(raised.Choice with { Animate = false }, 0).Offset;
+                    moving = off with { X = off.X * outward * (raised.Choice.Kind < Gesture.Salute ? handLength : length), Y = off.Y * length, Z = off.Z * length };
+                }
+                var round = contact ?? spot;
+                raised.Pair = new PairHand(Vector3.Transform(round, bodyWay), Vector3.Transform(spot - round, bodyWay), moving, Vector3.Transform(shoulder, bodyWay), length, .97f, comesWith.Turn);
+            }
             if(placed != null) {
-                var bodyWay = Quaternion.Inverse(heading);
-                var usual = UsualSignEdit(placed, raised.Choice.Kind, side, onPhone);
                 var want = edit ?? SignEditData.None;
-                EaseEdit(placed, want, Vector3.Transform(spot - shoulder, bodyWay) / MathF.Max(length, .001f), Vector3.Transform(fingersWay, bodyWay), Vector3.Transform(palmWay, bodyWay), -.015f, outward, ours);
+                EaseEdit(placed, want, (Vector3.Transform(spot - shoulder, bodyWay) + raised.Pair.Turned(want.Turn)) / MathF.Max(length, .001f));
                 edit = placed.Shown;
                 // (an elbow set by its own handle, before it went by itself: as it was left, till the hand's moved again)
-                EaseShare(placed, Vector3.Distance(want.Elbow, usual.Elbow) > .02f ? 0 : MovedShare(placed.Shown, usual), bodyHelps);
+                EaseShare(placed, Vector3.Distance(want.Elbow, comesWith.Elbow) > .02f ? 0 : MovedShare(placed.Shown, comesWith), bodyHelps);
             }
             if(edit is { } edited && !edited.Nothing) {
-                spot += Body(edited.Move) * length;
-                var twistAround = Quaternion.Normalize(heading * edited.Turn * Quaternion.Inverse(heading));
                 // (a sign that touches - a fingertip on the lip: turned round that point, it stays on the lip)
-                if(contact is { } touch) {
-                    var pivot = touch + Body(edited.Move) * length;
-                    spot = pivot + Vector3.Transform(spot - pivot, twistAround);
-                }
+                spot += Body(edited.Move * length + raised.Pair.Turned(edited.Turn));
                 // (only as far as the arm reaches - the handle stays on the hand)
                 var fromShoulder = spot - shoulder;
-                if(fromShoulder.Length() > length * .97f) spot = shoulder + Vector3.Normalize(fromShoulder) * length * .97f;
+                var most = placed != null ? ReachMost(placed) : .97f;
+                if(fromShoulder.Length() > length * most) spot = shoulder + Vector3.Normalize(fromShoulder) * length * most;
                 var twist = Quaternion.Normalize(heading * edited.Turn * Quaternion.Inverse(heading));
                 fingersWay = Vector3.Transform(fingersWay, twist);
                 palmWay = Vector3.Transform(palmWay, twist);
@@ -357,16 +363,10 @@ public sealed partial class Plugin {
                 height = local.Y;
                 forward = local.Z;
             }
-            // (moved: where the arm, the collarbone and the upper body go for a hand there - as much of it as it's moved)
+            // (moved: where the elbow, the collarbone and the upper body go for a hand there - as much of it as it's moved)
             var arm = placed is { Share: > 0 } ? PlaceHand(placed, shoulder, spot, fingersWay, palmWay, heading, length, outward, ours) : null;
             var share = arm != null ? placed!.Share : 0;
-            if(arm is { } goes) {
-                if(bodyTurns && placed!.Body > 0) bodyTurned = TurnUpperBody(actor, body, pose, heading, goes.Body * (placed.Body * weight), outward, starts, touched);
-                var hold = Quaternion.Slerp(Quaternion.Identity, TurnFrame(fingersWay, palmWay, goes.Fingers, goes.Palm), share);
-                fingersWay = Vector3.Transform(fingersWay, hold);
-                palmWay = Vector3.Transform(palmWay, hold);
-                spot = Vector3.Lerp(spot, goes.Wrist, share);
-            }
+            if(arm is { } goes && bodyTurns && placed!.Body > 0) bodyTurned = TurnUpperBody(actor, body, pose, heading, goes.Body * (placed.Body * weight), outward, starts, touched);
             raised.GizmoAt = spot;
             raised.GizmoHeading = heading;
             raised.GizmoLength = length;
@@ -383,6 +383,7 @@ public sealed partial class Plugin {
             }
             if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
             if(arm is { } bends) pole = ElbowBetween(pole, bends.Elbow, spot - shoulder, share);
+            if(edit is { Swing: var swung and not 0 }) pole = ElbowSwung(pole, spot - shoulder, swung, outward);
         } else if(sign == FlexSign) {
             // the flex: the upper arm out to the side, the forearm straight up, the fist by the head - the palm toward it
             spot = shoulder + Body(new Vector3(outward * place.Side * upperLength, place.Up * foreLength, place.Dist));
@@ -422,6 +423,7 @@ public sealed partial class Plugin {
             else RotateSubtree(body, pose, hand, wristNow, orient, touched);
         }
         if(raised != null && onPhone && Read(pose, hand, out var solved, out _)) raised.GizmoAt = solved;
+        if(raised != null) raised.Joints = ArmJointsOf(pose, upper, fore, hand, heading);
         PoseSignFingers(body, pose, side, shape, touched);
         // the upper arm twisted round its own length as set - that bone alone (its skin): nothing below it moves. The
         // forearm's twist carries the hand round with it (fingers too) - the wrist stays where it is

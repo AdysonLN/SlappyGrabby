@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private sealed record NativeGhostGeometry(HandPreviewResult Pose, int Generation, GhostVertex[] Vertices, int[] Indices,
         Vector3 Min, Vector3 Max, GhostSkinPose? Skin = null);
-    private sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At);
+    private sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, bool AtOnce = false);
     private NativeGhostFrame? nativeGhostFrame;
     private NativeGhostGeometry? nativeGhostGeometry;
     private Task<NativeGhostGeometry?>? nativeGhostWork;
@@ -40,8 +40,9 @@ public sealed partial class Plugin {
 
     // (turned off in any window: the hooks go too)
     private void DropUnusedNativeGhost() {
-        if(nativeGhostHost == null || config.ShowHandPreview) return;
+        if(nativeGhostHost == null || config.ShowHandPreview || config.ShowPosePreview) return;
         HideNativeGhost();
+        Volatile.Write(ref handleGhostFrame, null);
         nativeGhostHost.Dispose();
         nativeGhostHost = null;
         nativeGhostGeometry = null;
@@ -58,23 +59,26 @@ public sealed partial class Plugin {
         Log.Warning($"[hands] preview, {ghostTroubles} of {GhostTroublesMost}: {why}");
         if(!forGood && ghostTroubles < GhostTroublesMost) return;
         ghostTroubles = 0;
-        config.ShowHandPreview = mainConfig.ShowHandPreview = false;
+        config.ShowHandPreview = mainConfig.ShowHandPreview = config.ShowPosePreview = mainConfig.ShowPosePreview = false;
         Save();
-        Chat.Print($"[Slappy & Grabby] Hand preview turned itself off because it couldn't be drawn: {why} You can turn it back on in the settings.");
+        Chat.Print($"[Slappy & Grabby] The hand previews turned themselves off because they couldn't be drawn: {why} You can turn them back on in the settings.");
+    }
+
+    /// <summary>The drawing in place, or put there. False: not now - or it's gone wrong, and that's been said.</summary>
+    private bool GhostHostReady(long now) {
+        if(Interlocked.Exchange(ref ghostDrawProblem, null) is { } problem) { GhostTrouble(problem, now, problem == GhostNoSmoothing); return false; }
+        if(now < nativeGhostRetryAt) return false;
+        if(nativeGhostHost != null) return true;
+        try {
+            nativeGhostHost = NativeGhostHost.TryCreate(this);
+            if(nativeGhostHost != null) return true;
+            nativeGhostRetryAt = now + 1000;   // (the game's own not ready yet)
+        } catch(Exception ex) { GhostTrouble($"its drawing couldn't be started ({ex.Message}).", now); }
+        return false;
     }
 
     private void DrawNativeGhost(HandPreviewResult pose, long now) {
-        if(Interlocked.Exchange(ref ghostDrawProblem, null) is { } problem) { GhostTrouble(problem, now, problem == GhostNoSmoothing); return; }
-        if(now < nativeGhostRetryAt) return;
-        if(nativeGhostHost == null) {
-            try {
-                nativeGhostHost = NativeGhostHost.TryCreate(this);
-                if(nativeGhostHost == null) { nativeGhostRetryAt = now + 1000; return; }   // (the game's own not ready yet)
-            } catch(Exception ex) {
-                GhostTrouble($"its drawing couldn't be started ({ex.Message}).", now);
-                return;
-            }
-        }
+        if(!GhostHostReady(now)) return;
         if(nativeGhostWork is { IsCompleted: true } completed) {
             nativeGhostWork = null;
             try {
@@ -97,7 +101,7 @@ public sealed partial class Plugin {
             HideNativeGhost();
             return;
         }
-        if(now - nativeGhostHost.LastDraw < 150) ghostTroubles = 0;
+        if(now - nativeGhostHost!.LastDraw < 150) ghostTroubles = 0;
         // (the moment to draw it came, but there was nothing to see - off the screen: no trouble)
         if(NativeGhostTimedOut(now, Math.Max(nativeGhostHost.LastDraw, nativeGhostHost.LastReached))) {
             GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
@@ -219,7 +223,7 @@ public sealed partial class Plugin {
             // Before the scene only depth bindings matter. After it, wait for a single
             // colour target. Once inside the backbuffer pass we must see its exit.
             var candidate = count == 1 && depth == null && targets != null;
-            if((nint)context == contextAddress && Volatile.Read(ref plugin.nativeGhostFrame) is { } frame &&
+            if((nint)context == contextAddress && plugin.GhostFrameNow is { } frame &&
                !Volatile.Read(ref drew) && (Volatile.Read(ref inBackbuffer) ||
                    (Volatile.Read(ref sawScene) ? candidate : depth != null))) {
                 lock(gate) {
@@ -318,7 +322,7 @@ public sealed partial class Plugin {
 
         private int OnPresent(IDXGISwapChain* chain, uint sync, uint flags) {
             // Idle frames have no pass state to reset. Still finish a frame hidden mid-pass.
-            if((nint)chain == chainAddress && (Volatile.Read(ref plugin.nativeGhostFrame) != null ||
+            if((nint)chain == chainAddress && (plugin.GhostFrameNow != null ||
                 Volatile.Read(ref backbufferAddress) != 0 || Volatile.Read(ref sawScene))) lock(gate) {
                 backbufferAddress = 0;
                 sawScene = inBackbuffer = drew = false;

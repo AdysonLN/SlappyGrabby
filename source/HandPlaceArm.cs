@@ -6,8 +6,8 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
-// A hand moved by its handle - a sign's, a toy's: only the hand is dragged, the arm, the collarbone and the upper body go
-// with it (HandPlace.cs has where). It goes after the mouse no faster than an arm does and round the body, not through it.
+// A hand moved by its handle - a sign's, a toy's: the hand goes just where it's put and turned just as it's turned; the
+// elbow, the collarbone and the upper body go with it (HandPlace.cs has where).
 public sealed partial class Plugin {
     // The game poses bodies sixty times a second, whatever the screen draws. What's only for others to see, or hangs on a
     // body, is moved on at that pace too.
@@ -30,25 +30,26 @@ public sealed partial class Plugin {
     /// <summary>One hand moved off where it comes: how far it's got, and its arm.</summary>
     private sealed class PlacedHand {
         public readonly HandPlaceArm Arm = new();
-        public HandPlace.Follow Follow;
         public SignEditData Shown = SignEditData.None;   // (as it's got to; Elbow: the older pull, eased out once it's moved)
         public float Share, Body;                        // (how much the arm's from the table; how much the upper body helps)
         public int Frame = -100;
-        // (where an edit really ends up - out of the body, in reach - and the one that's for)
+        // (where an edit really ends up - in reach - and the one that's for)
         public Vector3 Goal, GoalOf = new(float.NaN);
         public Vector3 At, Fingers, Palm;
         public bool Solved, First;
+        public Vector3 Elbow;                            // (its way off the shoulder as shown)
+        public int ElbowFrame = -100;
         public SignEditData Usual = SignEditData.None;   // (a sign's own default edit - and which sign that's for)
         public string? UsualOf;
 
-        public void Afresh() { Arm.Reset(); Solved = false; First = true; Follow = default; Share = Body = 0; }
-        /// <summary>An edit's move as it's really taken: dragged on from there, not from inside the body.</summary>
+        public void Afresh() { Arm.Reset(); Solved = false; First = true; Share = Body = 0; }
+        /// <summary>An edit's move as it's really taken: dragged on from there, not from out of reach.</summary>
         public Vector3 Taken(Vector3 move) => GoalOf == move && Vector3.Distance(Goal, move) > .004f ? Goal : move;
     }
 
-    /// <summary>An arm as worked out (model space): the wrist, the elbow's way off the shoulder, the hand; the collarbone's turn
-    /// (in the chest's frame), the upper body's twist, lean, side (radians).</summary>
-    private readonly record struct PlacedPose(Vector3 Wrist, Vector3 Elbow, Vector3 Fingers, Vector3 Palm, Quaternion Collar, Vector3 Body);
+    /// <summary>An arm as worked out: the elbow's way off the shoulder (model space), the collarbone's turn (in the chest's frame),
+    /// the upper body's twist, lean, side (radians).</summary>
+    private readonly record struct PlacedPose(Vector3 Elbow, Quaternion Collar, Vector3 Body);
 
     // (the table's arm is the left one: a way in the chest's frame to it and back, the right mirrored)
     private static Vector3 OwnSide(Vector3 v, float outward) => v with { X = v.X * outward };
@@ -56,34 +57,25 @@ public sealed partial class Plugin {
 
     private static Vector3 GripOf(Vector3 wrist, Vector3 fingers, Vector3 palm) => wrist + fingers * HandPlace.GripAlong + palm * HandPlace.GripOut;
 
-    /// <summary>A hand's edit as it's got to this frame. <paramref name="wrist"/>, <paramref name="fingers"/>, <paramref name="palm"/>:
-    /// the hand with no edit on it, in the chest's frame off the shoulder (arm lengths); <paramref name="room"/>: how far off
-    /// the body what's in the hand is kept (metres).</summary>
-    private void EaseEdit(PlacedHand h, SignEditData want, Vector3 wrist, Vector3 fingers, Vector3 palm, float room, float outward, bool everyFrame) {
+    /// <summary>How far off the shoulder a hand goes, in arm lengths: a little further with the upper body leaning after it.</summary>
+    private static float ReachMost(PlacedHand h) => .97f + .08f * h.Body;
+
+    /// <summary>A hand's edit as it's shown this frame: right where it's been put, as far as the arm goes - only the corners of
+    /// a jump (a reset, a pair's word of it) taken off. <paramref name="wrist"/>: the hand with no edit on it, in the chest's
+    /// frame off the shoulder (arm lengths) - with its turn on it, if that's round something else than the wrist.</summary>
+    private void EaseEdit(PlacedHand h, SignEditData want, Vector3 wrist) {
         var fresh = renderFrame - h.Frame > 5;
         h.Frame = renderFrame;
         if(fresh) h.Afresh();
-        if(want.Move == Vector3.Zero && h.Shown.Move.LengthSquared() < 1e-8f) {
-            h.Goal = h.GoalOf = Vector3.Zero;
-            h.Shown = h.Shown with { Move = Vector3.Zero };
-        } else if(fresh || everyFrame || tick60) {
-            var off = OwnSide(fingers, outward) * HandPlace.GripAlong + OwnSide(palm, outward) * HandPlace.GripOut;
-            var from = HandPlace.Shoulder + OwnSide(wrist, outward) * HandPlace.Arm + off;
-            // (as near the body as it comes by itself - a finger on the lips, say)
-            room = MathF.Min(room, MathF.Min(HandPlace.Clear(from, 0), HandPlace.Clear(from + OwnSide(h.Usual.Move, outward) * HandPlace.Arm, 0)));
-            var to = from + OwnSide(want.Move, outward) * HandPlace.Arm;
-            to = HandPlace.PushedOut(to, room);
-            var reach = to - off - HandPlace.Shoulder;
-            const float most = HandPlace.Arm * .985f;
-            if(reach.Length() > most) to = HandPlace.Shoulder + off + Vector3.Normalize(reach) * most;
-            h.Goal = OwnSide((to - from) / HandPlace.Arm, outward);
-            h.GoalOf = want.Move;
-            var at = fresh ? to : h.Follow.Step(from + OwnSide(h.Shown.Move, outward) * HandPlace.Arm, to, everyFrame ? Math.Clamp(lastDt, 0, .1f) : tick60Dt, room);
-            if(float.IsFinite(at.LengthSquared())) h.Shown = h.Shown with { Move = OwnSide((at - from) / HandPlace.Arm, outward) };
-        }
-        var k = fresh ? 1 : 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 20);
-        h.Shown = h.Shown with { Turn = Quaternion.Normalize(Quaternion.Slerp(h.Shown.Turn, want.Turn, k)), Elbow = Vector3.Lerp(h.Shown.Elbow, want.Elbow, k) };
-        if(fresh) h.Shown = h.Shown with { Turn = want.Turn };
+        var to = wrist + want.Move;
+        var most = ReachMost(h);
+        h.Goal = want.Move != Vector3.Zero && to.Length() > most ? Vector3.Normalize(to) * most - wrist : want.Move;
+        h.GoalOf = want.Move;
+        var k = fresh ? 1 : 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 30);
+        var move = Vector3.Lerp(h.Shown.Move, h.Goal, k);
+        if(h.Goal == Vector3.Zero && move.LengthSquared() < 1e-8f) move = Vector3.Zero;
+        h.Shown = new SignEditData(move, fresh ? want.Turn : Quaternion.Normalize(Quaternion.Slerp(h.Shown.Turn, want.Turn, k)), Vector3.Lerp(h.Shown.Elbow, want.Elbow, k),
+            MathF.Abs(SwingWrap(want.Swing - h.Shown.Swing)) < 1e-4f ? want.Swing : SwingBetween(h.Shown.Swing, want.Swing, k));
     }
 
     /// <summary>How much of an edit is a hand moved off its usual place: none - the arm as the sign has it; all - the table's.</summary>
@@ -118,9 +110,15 @@ public sealed partial class Plugin {
         var q = h.Arm.Now;
         var p = HandPlace.Pose(q);
         if(!float.IsFinite(p.Grip.LengthSquared())) { h.Arm.Reset(); h.Solved = false; return null; }
-        // (moved since it was worked out - a frame between: taken along)
-        var since = h.Arm.Over ? Vector3.Zero : at - h.At;
-        return new PlacedPose(shoulder + Model((p.Wrist + since - HandPlace.Shoulder) * (length / HandPlace.Arm)), Model(p.Elbow - p.Shoulder), Model(p.Fingers), Model(p.Palm),
+        // (the elbow's way, never faster than an elbow goes: by the body the easiest one can flip from one step to the next)
+        var way = Vector3.Normalize(p.Elbow - p.Shoulder);
+        if(renderFrame - h.ElbowFrame <= 5 && h.Elbow != Vector3.Zero) {
+            var off = MathF.Acos(Math.Clamp(Vector3.Dot(h.Elbow, way), -1, 1));
+            var most = 7f * Math.Clamp(lastDt, .0005f, .1f);
+            if(off > most) way = TurnToward(h.Elbow, way, most / off, Vector3.UnitZ);
+        }
+        (h.Elbow, h.ElbowFrame) = (way, renderFrame);
+        return new PlacedPose(Model(way),
             Quaternion.CreateFromAxisAngle(Vector3.UnitY, -outward * q[HandPlace.Forward]) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, outward * q[HandPlace.Lift]),
             new Vector3(q[HandPlace.Twist], q[HandPlace.Lean], q[HandPlace.Side]));
     }
@@ -197,7 +195,7 @@ public sealed partial class Plugin {
 /// the time it took them - as their phone is (PhoneGlide.cs). Moved on sixty times a second at most.</summary>
 internal sealed class ToyGlide {
     internal readonly record struct Spot(Vector3 Move, Quaternion Turn, Vector3 Elbow, float Length, float Width, float Speed, float DepthMin, float DepthMax, float Arch, float Vibe,
-        bool Fixed, Vector3 FixedAt, Vector3 FixedWay);
+        bool Fixed, Vector3 FixedAt, Vector3 FixedWay, float Swing = 0);
 
     private const double Late = .15, Usual = .11, Pace = 1 / 60.0;
     private readonly List<(double When, Spot Is)> said = new();
@@ -237,6 +235,6 @@ internal sealed class ToyGlide {
         var along = a.Fixed && b.Fixed && Vector3.Distance(a.FixedAt, b.FixedAt) < .5f;
         return new Spot(Vector3.Lerp(a.Move, b.Move, t), Quaternion.Normalize(Quaternion.Slerp(a.Turn, b.Turn, t)), Vector3.Lerp(a.Elbow, b.Elbow, t), L(a.Length, b.Length), L(a.Width, b.Width),
             L(a.Speed, b.Speed), L(a.DepthMin, b.DepthMin), L(a.DepthMax, b.DepthMax), L(a.Arch, b.Arch), L(a.Vibe, b.Vibe), b.Fixed,
-            along ? Vector3.Lerp(a.FixedAt, b.FixedAt, t) : b.FixedAt, along ? Vector3.Lerp(a.FixedWay, b.FixedWay, t) : b.FixedWay);
+            along ? Vector3.Lerp(a.FixedAt, b.FixedAt, t) : b.FixedAt, along ? Vector3.Lerp(a.FixedWay, b.FixedWay, t) : b.FixedWay, a.Swing == b.Swing ? b.Swing : Plugin.SwingBetween(a.Swing, b.Swing, t));
     }
 }

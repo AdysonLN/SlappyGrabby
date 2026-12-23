@@ -29,7 +29,9 @@ float4 MeshPS(MeshOut i) : SV_Target {
         visibility = smoothstep(-tolerance, tolerance * 0.25, separation);
         if (visibility <= 0.001) discard;
     }
-    return float4(Tint.rgb, saturate(i.Opacity) * Style.x * visibility);
+    // (an elbow's band: how far along the arm, -1 to 1 - faded here, so a sleeve of a few big triangles fades as smoothly)
+    float opacity = Style.w > 0 ? smoothstep(0, 1, (1 - abs(i.Opacity)) * Style.w) : saturate(i.Opacity);
+    return float4(Tint.rgb, opacity * Style.x * visibility);
 }
 struct ScreenOut { float4 Pos : SV_Position; float2 Uv : TEXCOORD0; };
 ScreenOut CompositeVS(uint id : SV_VertexID) {

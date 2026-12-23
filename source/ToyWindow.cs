@@ -85,7 +85,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right) && held >= 0) p.HoldToy(held, side);
                 if(!ImGui.IsItemHovered()) continue;
                 if(held < 0) PluginTip.Show(ToyHandNames[side], "Pick a toy for it below.", ("Select hand", "LMB"));
-                else PluginTip.Show(ToyHandNames[side], "Drag the circle on the hand to move it. The arm follows.", ("Select hand", "LMB"), ("Put down", "RMB"));
+                else PluginTip.Show(ToyHandNames[side], "Drag the hand to move it.\nPush the toy in by hand, or start Motion.", ("Select hand", "LMB"), ("Put down", "RMB"));
             }
 
             // ---- the toys
@@ -160,7 +160,7 @@ public sealed partial class Plugin {
             PanelOutline(on);
             ImGui.EndDisabled();
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                PluginTip.Text(strokes ? "Strokes into the nearest spot in reach: yours, a pair's who allows it, or an NPC's." : p.HoldingToys ? "The wand has no strokes. Hold it against someone." : "Hold a toy first.");
+                PluginTip.Text(strokes ? "Strokes into the nearest spot in reach: yours, a pair's who allows it, or an NPC's.\nDrag the hand to change the angle and depth. Rotate it to bend the toy." : p.HoldingToys ? "The wand has no strokes. Hold it against someone." : "Hold a toy first.");
             ImGui.SameLine();
             if(PanelChoice(config.ToyMotionToggle ? "Key: Toggle" : "Key: Hold", column, false, FontAwesomeIcon.Keyboard)) { config.ToyMotionToggle = !config.ToyMotionToggle; save = true; }
             PanelOutline(false);
@@ -202,11 +202,10 @@ public sealed partial class Plugin {
                 }
                 save |= ImGui.IsItemDeactivatedAfterEdit();
                 var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
-                if(ImGui.IsItemHovered()) PluginTip.Show("Depth", "How far out and how far in each stroke goes.", ("Adjust value", "LMB + drag"), ("Reset to default", "RMB"));
+                if(ImGui.IsItemHovered()) PluginTip.Show("Depth", "How far out and how far in each stroke goes.\nDragging the hand closer or further moves both.", ("Adjust value", "LMB + drag"), ("Reset to default", "RMB"));
                 ImGui.PushID("depth");
                 if(PanelReset() || reset) { (config.ToyDepthMin, config.ToyDepth) = (SettingsDefaults.ToyDepthMin, SettingsDefaults.ToyDepth); save = true; }
                 ImGui.PopID();
-                PanelSlider("Arch", ref config.ToyArch, 0f, 1f, SettingsDefaults.ToyArch, config.ToyArch < .01f ? "Straight" : "%.2f", "How much it may bend on its way in.", width, ref save);
             }
 
             // ---- the hand's place, and all of it put away

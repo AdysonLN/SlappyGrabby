@@ -101,7 +101,7 @@ public sealed partial class Plugin {
             if(back.Width == 0 || back.Height == 0) return false;
             var screen = new Vector2(back.Width, back.Height);
             var t = BlendAt(now);
-            if(skin != null) t = PoseSkin(geometry, skin, t, now);
+            if(skin != null) t = PoseSkin(geometry, skin, t, now, frame.AtOnce);
             else if(skinShown != null) { skinShown = null; uploaded = null; }   // (posed by the processor again: nothing to go on from)
             var newMesh = skin == null && !ReferenceEquals(geometry.Vertices, uploaded?.Vertices);
             var compatible = uploaded != null && geometry.Generation == uploaded.Generation &&
@@ -163,7 +163,7 @@ public sealed partial class Plugin {
                     Crop = new Vector4(scale.X, scale.Y, (1f - 2f * centre.X) * scale.X, (2f * centre.Y - 1f) * scale.Y),
                     SceneUv = new Vector4(from.X / screen.X * sceneScale.X, from.Y / screen.Y * sceneScale.Y,
                         size.X / screen.X * sceneScale.X / rasterSize.X, size.Y / screen.Y * sceneScale.Y / rasterSize.Y),
-                    Style = new Vector4(frame.Tint.W, source != null ? 1f : 0f, reversed ? 1f : -1f, 0f),
+                    Style = new Vector4(frame.Tint.W, source != null ? 1f : 0f, reversed ? 1f : -1f, skin?.Mesh.Fade ?? 0f),
                     DepthAndUv = new Vector4(bias.Z, bias.W, rasterSize.X / TargetSize, rasterSize.Y / TargetSize),
                     Tint = frame.Tint,
                 };
@@ -218,8 +218,17 @@ public sealed partial class Plugin {
 
         /// <summary>The card's own posing: this pose taken up from however far the last one had got (each bone's place
         /// eased - the points move in straight lines between the two, as they did eased one by one). How far on it is.</summary>
-        private float PoseSkin(NativeGhostGeometry geometry, GhostSkinPose skin, float t, long now) {
+        private float PoseSkin(NativeGhostGeometry geometry, GhostSkinPose skin, float t, long now, bool atOnce) {
             var goal = skin.Bones;
+            if(atOnce) {
+                // (on a real hand: just where that is, every frame)
+                bonesFrom = bonesNow = goal;
+                skinShown = geometry;
+                uploaded = null;
+                morphStart = now - 1000;
+                return 1f;
+            }
+            if(ReferenceEquals(bonesFrom, bonesNow)) { bonesFrom = new Matrix4x4[goal.Length]; bonesNow = new Matrix4x4[goal.Length]; skinShown = null; }
             if(!ReferenceEquals(goal, skinShown?.Skin?.Bones)) {
                 var goesOn = skinShown is { Skin: { } had } && geometry.Generation == skinShown.Generation && ReferenceEquals(had.Mesh, skin.Mesh);
                 if(bonesFrom.Length != goal.Length) { bonesFrom = new Matrix4x4[goal.Length]; bonesNow = new Matrix4x4[goal.Length]; goesOn = false; }

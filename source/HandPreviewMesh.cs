@@ -6,20 +6,27 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private sealed record GhostHandMesh(HandPoint[] Vertices, float[] WristDistances, int[] Indices, float FadeLength, string[] Bones, Matrix4x4[] RestUndo);
+    private sealed record GhostHandMesh(HandPoint[] Vertices, float[] WristDistances, int[] Indices, float FadeLength, string[] Bones, Matrix4x4[] RestUndo, float[]? Along = null);
     private sealed record GhostSkin(GhostHandMesh[] Meshes, Dictionary<string, Matrix4x4> Bones,
         Vector3 RootAt, Quaternion RootTurn, Vector3 RootScale, Matrix4x4 Delta, bool Cancelling);
 
     private static GhostHandMesh? CollectGhostHand(SkinCloud cloud, MdlReader.MeshData mesh,
         Dictionary<string, int> handBones, int side, Func<string, RaceDeformer.Affine>? reshape) {
-        if(mesh.Triangles is not { } indices || !Array.Exists(mesh.Bones, bone => handBones.GetValueOrDefault(bone, -1) == side) ||
-           !cloud.Rest.TryGetValue($"j_te_{SideName[side]}", out var wrist) ||
-           !cloud.Rest.TryGetValue($"j_naka_a_{SideName[side]}", out var knuckle)) return null;
+        if(!cloud.Rest.TryGetValue($"j_te_{SideName[side]}", out var wrist) || !cloud.Rest.TryGetValue($"j_naka_a_{SideName[side]}", out var knuckle)) return null;
 
         var palm = knuckle.At - wrist.At;
         if(palm.LengthSquared() < 0.00001f) return null;
         var along = Vector3.Normalize(palm);
         var cut = wrist.At - palm * 0.1f;
+        return CollectGhostPart(cloud, mesh, bone => handBones.GetValueOrDefault(bone, -1) == side, reshape, palm.Length() * 0.65f, at => Vector3.Dot(at - cut, along));
+    }
+
+    /// <summary>The piece of a mesh that follows some bones, cut where <paramref name="inside"/> (of a rest point, metres) runs
+    /// out and faded in over the first <paramref name="fade"/> of it. A band: inside is how far along it a point is, -1 to 1 (not a
+    /// number: none of it), whole triangles kept - faded as it's drawn, this steeply.</summary>
+    private static GhostHandMesh? CollectGhostPart(SkinCloud cloud, MdlReader.MeshData mesh, Predicate<string> ours, Func<string, RaceDeformer.Affine>? reshape, float fade, Func<Vector3, float> inside, bool band = false) {
+        if(mesh.Triangles is not { } indices || !Array.Exists(mesh.Bones, ours)) return null;
+        var isOurs = Array.ConvertAll(mesh.Bones, bone => ours(bone));
         var weights = new float[mesh.Vertices.Count];
         var points = new HandPoint?[mesh.Vertices.Count];
         var remap = new Dictionary<int, int>();
@@ -33,7 +40,7 @@ public sealed partial class Plugin {
             for(var k = 0; k < Math.Min(vertex.Indices.Length, vertex.Weights.Length); k++) {
                 if(vertex.Indices[k] >= mesh.Bones.Length) continue;
                 total += vertex.Weights[k];
-                if(handBones.GetValueOrDefault(mesh.Bones[vertex.Indices[k]], -1) == side) weights[i] += vertex.Weights[k];
+                if(isOurs[vertex.Indices[k]]) weights[i] += vertex.Weights[k];
             }
             if(total > 0) weights[i] /= total;
         }
@@ -45,7 +52,7 @@ public sealed partial class Plugin {
             var pa = Point(a); var pb = Point(b); var pc = Point(c);
             if(pa == null || pb == null || pc == null) continue;
             var da = Distance(pa); var db = Distance(pb); var dc = Distance(pc);
-            if(da < 0 && db < 0 && dc < 0) continue;
+            if(band ? !float.IsFinite(da + db + dc) || MathF.Min(da, MathF.Min(db, dc)) >= 1 || MathF.Max(da, MathF.Max(db, dc)) <= -1 : da < 0 && db < 0 && dc < 0) continue;
             var av = mesh.Vertices[a]; var bv = mesh.Vertices[b]; var cv = mesh.Vertices[c];
             winding += Vector3.Dot(Vector3.Cross(bv.Position - av.Position, cv.Position - av.Position), av.Normal + bv.Normal + cv.Normal);
             kept.Add(Add(a, pa, da)); kept.Add(Add(b, pb, db)); kept.Add(Add(c, pc, dc));
@@ -59,9 +66,11 @@ public sealed partial class Plugin {
         // (from the rest pose into each bone's own space: as HandPointOf puts its points there)
         var undo = Array.ConvertAll(names, name => cloud.Rest.TryGetValue(name, out var rest)
             ? Matrix4x4.CreateTranslation(-rest.At) * Matrix4x4.CreateFromQuaternion(Quaternion.Inverse(rest.Turn)) : Matrix4x4.Identity);
-        return new GhostHandMesh(vertices.ToArray(), distances.ToArray(), kept.ToArray(), palm.Length() * 0.65f, names, undo);
+        var values = distances.ToArray();
+        return band ? new GhostHandMesh(vertices.ToArray(), Array.ConvertAll(values, _ => 1f), kept.ToArray(), fade, names, undo, values)
+            : new GhostHandMesh(vertices.ToArray(), values, kept.ToArray(), fade, names, undo);
 
-        float Distance(HandPoint point) => Vector3.Dot(point.Rest - cut, along);
+        float Distance(HandPoint point) => inside(point.Rest);
 
         HandPoint? Point(int index) {
             if(points[index] is { } point) return point;
