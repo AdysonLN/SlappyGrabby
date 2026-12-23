@@ -173,6 +173,7 @@ public sealed partial class Plugin {
     // yours, going - any number at once: top with one, bottom with another (your one shaft in one place at a time)
     private sealed class MyDps {
         public bool Anal;        // (the mouth or a hand on the butthole instead - a rimjob, fingering it)
+        public bool Live;        // (another plugin's animation started it, and ends it - IpcLive.cs)
         public nint Target;
         public string To = string.Empty;
         public int Hole;
@@ -325,32 +326,33 @@ public sealed partial class Plugin {
         // (the same again with them: that one stops - the rest go on)
         if(myDps.FirstOrDefault(m => m.Target == who && m.Hole == which && m.Bottom == bottom) is { } again) { DpsStop(again, "stopped."); return; }
         if(DrawnLalafell(who)) return;
-        // (a spot takes one at a time: someone else's in it - not asked)
-        if(DpsSpotTaken(bottom ? self.Address : who, which, bottom ? who : self.Address, bottom, out var inIt)) {
-            Say(bottom ? $"[Slappy & Grabby] your {DpsNames[which]} is already occupied by {Occupant(inIt)}." : $"[Slappy & Grabby] {NameOf(who)}'s {DpsNames[which]} is already occupied.");
-            return;
-        }
-        // (your one shaft: one place at a time - someone else has it: not asked)
-        if(!bottom && DpsShaftTaken(who, which, out var shaftBy)) { Say($"[Slappy & Grabby] yours is already taken by {Occupant(shaftBy, true)}."); return; }
-        // (a hand on a woman with no shaft: fingering her - HandDps.cs; the mouth: no shaft there is a pussy to lick - Oral.cs)
-        if(which != 2 && !bottom && !DpsChain(self.Address, out _) && !(DpsHand(which) && (dpsAnalNext || Fingered(self.Address) == true))) { Say("[Slappy & Grabby] your body has no shaft bones to bend (it needs a body mod with them) - /slappy bot is theirs into yours."); return; }
-        if(which != 2 && bottom && !DpsChain(who, out _) && !(DpsHand(which) && (dpsAnalNext || Fingered(who) == true))) { Say($"[Slappy & Grabby] {NameOf(who)}'s body has no shaft bones to bend - /slappy top is yours into theirs."); return; }
-        string ident;
-        if(LocalOne(who)) ident = string.Empty;
-        else if(IsHumanizedPet(who)) ident = string.Empty;   // (a pet drawn as a person: nobody to ask - on your screen only)
-        else {
-            if(IdentOf(who) is not { Length: > 0 } id) { Say("[Slappy & Grabby] only your pairs (and your test copy)."); return; }
-            ident = id;
-            if(RemoteFor(who) is not { } remote) {
-                if(PairUidHere(ident, out var why) is not { } uid) { Say($"[Slappy & Grabby] can't with {NameOf(who)}: {why}"); return; }
-                if(!remotes.ContainsKey(uid)) remotes[uid] = new RemotePlayer { Uid = uid };
-                remote = remotes[uid];
-            }
-            if(!bottom && TheirHole(remote, which) is not { Set: true }) { Say($"[Slappy & Grabby] {NameOf(who)} has DPS off - or isn't on this version."); return; }
-        }
+        if(DpsWhyNot(self.Address, who, which, bottom, out var ident) is { } whyNot) { Say($"[Slappy & Grabby] {whyNot}"); return; }
         // (you're lined up with them first - SimpleHeels moves you: the shaft's bone on the spot's - then it starts)
         lineUpAnal = dpsAnalNext;
         LineUpThenDps(who, ident, which, bottom);
+    }
+
+    /// <summary>Why one with them can't start now, in words for the chat - or null, and <paramref name="ident"/> whose game
+    /// is asked (empty: nobody's - a copy or an actor of yours, a pet drawn as a person).</summary>
+    private string? DpsWhyNot(nint self, nint who, int which, bool bottom, out string ident) {
+        ident = string.Empty;
+        // (a spot takes one at a time: someone else's in it - not asked)
+        if(DpsSpotTaken(bottom ? self : who, which, bottom ? who : self, bottom, out var inIt))
+            return bottom ? $"your {DpsNames[which]} is already occupied by {Occupant(inIt)}." : $"{NameOf(who)}'s {DpsNames[which]} is already occupied.";
+        // (your one shaft: one place at a time - someone else has it: not asked)
+        if(!bottom && DpsShaftTaken(who, which, out var shaftBy)) return $"yours is already taken by {Occupant(shaftBy, true)}.";
+        // (a hand on a woman with no shaft: fingering her - HandDps.cs; the mouth: no shaft there is a pussy to lick - Oral.cs)
+        if(which != 2 && !bottom && !DpsChain(self, out _) && !(DpsHand(which) && (dpsAnalNext || Fingered(self) == true))) return "your body has no shaft bones to bend (it needs a body mod with them) - /slappy bot is theirs into yours.";
+        if(which != 2 && bottom && !DpsChain(who, out _) && !(DpsHand(which) && (dpsAnalNext || Fingered(who) == true))) return $"{NameOf(who)}'s body has no shaft bones to bend - /slappy top is yours into theirs.";
+        if(LocalOne(who) || IsHumanizedPet(who)) return null;   // (a pet drawn as a person: nobody to ask - on your screen only)
+        if(IdentOf(who) is not { Length: > 0 } id) return "only your pairs (and your test copy).";
+        ident = id;
+        if(RemoteFor(who) is not { } remote) {
+            if(PairUidHere(ident, out var why) is not { } uid) return $"can't with {NameOf(who)}: {why}";
+            if(!remotes.ContainsKey(uid)) remotes[uid] = new RemotePlayer { Uid = uid };
+            remote = remotes[uid];
+        }
+        return !bottom && TheirHole(remote, which) is not { Set: true } ? $"{NameOf(who)} has DPS off - or isn't on this version." : null;
     }
 
     /// <summary>One of yours (a top) that takes your shaft - not a mouth licking your pussy or anus, nor a hand fingering them.</summary>
@@ -366,7 +368,7 @@ public sealed partial class Plugin {
     private bool PairTopUsesShaft(RemotePlayer remote, int hole) => TopUsesShaft(hole, remote.Dps.Anal.Contains((MyIdent(), hole, true)));
 
     /// <summary>The DPS itself, once you're lined up (or as you are).</summary>
-    private void DpsBegin(nint who, string ident, int which, bool bottom) {
+    private void DpsBegin(nint who, string ident, int which, bool bottom, bool live = false) {
         var what = bottom ? $"{NameOf(who)}'s into your {DpsNames[which]}" : $"yours into {NameOf(who)}'s {DpsNames[which]}";
         var me = Objects.LocalPlayer?.Address ?? 0;
         var behind = lineUpAnal && (which == 2 || DpsHand(which));
@@ -393,10 +395,12 @@ public sealed partial class Plugin {
             // (a 69: your mouth on theirs while their mouth's on yours - the mouth both ways with the same one: both. Each is
             // its own mouth and its own shaft or pussy; starting the one ended the other)
             if(old.Target == who && which == 2 && old.Hole == 2 && old.Bottom != bottom) continue;
+            // (an animation's, both ways between the two of you: each its own shaft and spot - both, as in GPose)
+            if(live && old.Target == who && old.Bottom != bottom) continue;
             if((!bottom && !old.Bottom) || (bottom && old.Bottom && old.Hole == which) || old.Target == who) DpsStop(old, string.Empty);
         }
         if(myDps.Count >= 6) DpsStop(myDps[0], string.Empty);
-        myDps.Add(new MyDps { Target = who, To = ident, Hole = which, Bottom = bottom, AskedAt = clock.Elapsed.TotalSeconds, Anal = lineUpAnal });
+        myDps.Add(new MyDps { Target = who, To = ident, Hole = which, Bottom = bottom, AskedAt = clock.Elapsed.TotalSeconds, Anal = lineUpAnal, Live = live });
         lineUpAnal = false;
         if(who == me) what = behind ? $"you finger your own anus with your {DpsNames[which]}" : fingers ? $"you finger yourself with your {DpsNames[which]}" : $"your own in your {DpsNames[which]}";
         Say(ident.Length == 0 ? $"[Slappy & Grabby] DPS: {what}{(who == testClone ? " (your copy)" : IsActor(who) ? " (your actor)" : string.Empty)}. /slappy stop ends it."
@@ -570,7 +574,8 @@ public sealed partial class Plugin {
     /// <summary>All of it over (/slappy stop, let go of all): yours - and whoever has theirs going with you is told no
     /// for a while (their game ends it).</summary>
     internal void DpsStopAll() {
-        var any = myDps.Count > 0 || lineUp != null || ToyMotionOn;
+        var any = myDps.Count > 0 || lineUp != null || ToyMotionOn || dpsLiveAsks.Count > 0;
+        dpsLiveAsks.Clear();   // (an animation's you haven't answered: not asked any more)
         toyMotionLatched = false;   // (the Toybox: yours stops going - it stays in your hand)
         CancelLineUp(false);   // (being lined up for one: it doesn't start after all)
         if(grabTitsOf != 0) StopGrabTits("stopped.");   // (Grab Tits too)
@@ -788,6 +793,7 @@ public sealed partial class Plugin {
         dpsAskingBottom = askingBottom;
         // (one question at a time: hands, the leash, undressing, a fight - then this)
         if(dpsAsking.Length > 0 && handsAsking.Length == 0 && leashAsking.Length == 0 && undressAsking == null && fightAsking.Length == 0) DrawDpsPrompt();
+        if(dpsLiveAsks.Count > 0) UpdateDpsLiveAsks();
         // (your spots' markers: only while their settings are open in the DPS tab - or one's being clicked)
         var show = small ? 0 : dpsShowMask | (dpsPicking is >= 0 and <= 2 ? 1 << dpsPicking : 0);
         dpsShowMask = 0;
@@ -832,14 +838,17 @@ public sealed partial class Plugin {
             message = dpsAskingBottom ? $"wants to finger you with their {spotName}." : $"wants you to finger them with your {spotName}.";
         else message = dpsAskingBottom ? $"wants yours in their {spotName}." : $"wants to put theirs in your {spotName}.";
         var answer = ConsentPrompt("dps", remote, name, message);
-        if(answer == ConsentChoice.Always) {
-            if(config.SyncPairs.FirstOrDefault(p => p.Uid == dpsAsking) is { } pair) pair.DpsOk = true;
-            else if(AutoPrefMakeForUid(dpsAsking, name) is { } auto) auto.DpsOk = true;
-            else dpsOnce.Add(dpsAsking);
-            Save();
-        }
+        if(answer == ConsentChoice.Always) DpsAlways(dpsAsking, name);
         if(answer == ConsentChoice.Once) dpsOnce.Add(dpsAsking);
         if(answer == ConsentChoice.Deny) dpsDenied[dpsAsking] = DateTime.UtcNow.AddSeconds(20);
+    }
+
+    /// <summary>(Always Accept) their DPS allowed from now on.</summary>
+    private void DpsAlways(string uid, string name) {
+        if(config.SyncPairs.FirstOrDefault(p => p.Uid == uid) is { } pair) pair.DpsOk = true;
+        else if(AutoPrefMakeForUid(uid, name) is { } auto) auto.DpsOk = true;
+        else dpsOnce.Add(uid);
+        Save();
     }
 
     // ---------------------------------------------------------------- sync

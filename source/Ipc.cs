@@ -46,6 +46,7 @@ public sealed partial class Plugin {
         ipcDpsPoseClear.RegisterAction(() => IpcTry("clear", () => { dpsPose.Clear(); DpsPoseByIpcPrune(); }));
         RegisterGposeIpc();
         RegisterAnimIpc();
+        RegisterLiveIpc();
     }
 
     private void StopIpc() {

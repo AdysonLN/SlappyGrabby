@@ -101,7 +101,7 @@ public sealed partial class Plugin {
             if(ObjectAlive(actor)) fresh.Add(actor);
         }
         foreach(var gone in dpsDraws.Where(e => at - e.Value.Seen >= 2).Select(e => e.Key).ToList()) dpsDraws.Remove(gone);
-        if(alignOpen && config.AutoAlign && lineUp == null) alignDrawerOpen = true;
+        if(alignOpen && config.AutoAlign && lineUp == null && !AnimHeld(me)) alignDrawerOpen = true;   // (another plugin places you: nothing to nudge)
         if(fresh.Count == 0 || lineUp != null || !config.AutoAlign) return;
         // (a chain the climax sequence is playing: left to it)
         var sequenced = SequenceOn ? new HashSet<nint>(TimelineGroup(SequenceLead())) : null;
