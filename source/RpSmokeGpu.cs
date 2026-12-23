@@ -131,6 +131,9 @@ public sealed partial class Plugin {
             return true;
         }
 
+        /// <summary>The smoke's part made with the rest, if its pictures are here by then: not in the middle of a frame.</summary>
+        public void ReadySmoke() { if(smokeVs == null && smokePictures is { } pictures) InitializeSmoke(pictures); }
+
         private void InitializeSmoke(byte[] pictures) {
             var code = ShaderBytes("SmokeVS");
             fixed(byte* blob = code) {

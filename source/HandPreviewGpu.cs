@@ -60,10 +60,18 @@ public sealed partial class Plugin {
             public Vector4 AnchorBlend, Crop, SceneUv, Style, DepthAndUv, Tint;
         }
 
-        public NativeGhostGpu(ID3D11DeviceContext* immediate) {
+        /// <summary>The device a context's on - to be let go of, by whoever's given it.</summary>
+        public static ID3D11Device* DeviceOf(ID3D11DeviceContext* immediate) {
+            ID3D11Device* dev = null;
+            immediate->GetDevice(&dev);
+            return dev;
+        }
+
+        public NativeGhostGpu(ID3D11DeviceContext* immediate) : this(DeviceOf(immediate)) { }
+
+        /// <summary>(On any thread: only the device is used) made whole. The device's its own from here on.</summary>
+        public NativeGhostGpu(ID3D11Device* dev) {
             try {
-                ID3D11Device* dev = null;
-                immediate->GetDevice(&dev);
                 device = dev;
                 if(device == null) throw new InvalidOperationException("The game device is missing.");
                 ID3D11DeviceContext* deferred;

@@ -529,11 +529,15 @@ public sealed partial class Plugin {
         var self = Objects.LocalPlayer;
         var gpose = Client.IsGPosing;
         var range = config.MaxDistance * 2.5f + 2;
+        var near = NearYou();
         foreach(var obj in Objects) {
             if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) continue;   // (Lalafell too: only some parts - LalaGuard)
             // in GPose the world's characters stay behind, hidden, under the GPose copies: only the copies count
             if(gpose && obj.ObjectIndex < 200) continue;
             if(Vector3.DistanceSquared(camera, obj.Position) > range * range) continue;
+            // (only those near you, as their skin is picked: from you, not the camera - zoomed out, you'd be too far yourself.
+            // Not in GPose: its actors are put about as you like)
+            if(!gpose && !near.Has(obj.Address)) continue;
             if(HiddenForClone(obj.Address)) continue;   // (an NPC hidden while its copy walks with you)
             // (Actor Hands: "yourself" is the actor whose hands they are)
             var isSelf = selfScoped != null ? obj.Address == selfScoped.Address
@@ -580,6 +584,10 @@ public sealed partial class Plugin {
                 !ModelPoint(actor, body, "j_asi_b_l", out var kneeL) || !ModelPoint(actor, body, "j_asi_b_r", out var kneeR)) return;
             // how big the character is, from the length of the thigh (doesn't change with the pose)
             var size = Math.Clamp((Vector3.Distance(hipL, kneeL) + Vector3.Distance(hipR, kneeR)) / 2 / ThighLength * rootScale.Y, 0.3f, 3f);
+            // (too far from the camera for any of their circles - AddCircle's own limit, and the 2.5 m a part could be from
+            // the hips: none worked out, only to be thrown away)
+            if(!heldZone.HasValue && Vector3.Distance(camera, rootAt + Vector3.Transform(pelvis * rootScale, rootTurn)) >
+                (config.MaxDistance + 2.5f) * Math.Max(0.6f, size)) return;
             // the body's own directions, so circles stay on the right side however it's posed
             var up = SafeNormal(upperChest - pelvis, Vector3.UnitY);
             var left = SafeNormal(hipL - hipR, Vector3.UnitX);

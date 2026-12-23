@@ -175,6 +175,7 @@ public sealed partial class Plugin {
         private Hook<Present>? presentHook;
         private Hook<Resize>? resizeHook;
         private NativeGhostGpu? gpu;
+        private Task<NativeGhostGpu>? making;              // (on another thread: shaders, textures, buffers - it held up a frame)
         private bool disposed, resizing, drew, sawScene, inBackbuffer, recording;
         private long lastDraw, lastReached, retryAt;
         private nint backbufferAddress;
@@ -292,8 +293,21 @@ public sealed partial class Plugin {
             var started = plugin.perfOn ? Stopwatch.GetTimestamp() : 0;
             try {
                 if(gpu == null) {
-                    gpu = new NativeGhostGpu(context) { Seen = plugin.SmokeViewSeen };
-                    if(started != 0) Interlocked.Add(ref plugin.initTicks, Stopwatch.GetTimestamp() - started);
+                    if(making == null) {
+                        var device = (nint)NativeGhostGpu.DeviceOf(context);
+                        making = Task.Run(() => {
+                            var from = Stopwatch.GetTimestamp();
+                            var made = new NativeGhostGpu((ID3D11Device*)device) { Seen = plugin.SmokeViewSeen };
+                            try { made.ReadySmoke(); } catch(Exception) { made.Dispose(); throw; }
+                            if(plugin.perfOn) Interlocked.Add(ref plugin.initTicks, Stopwatch.GetTimestamp() - from);
+                            return made;
+                        });
+                        return;
+                    }
+                    if(!making.IsCompleted) return;
+                    var done = making;
+                    making = null;
+                    gpu = done.GetAwaiter().GetResult();
                 }
                 if(smoke != null && gpu.DrawSmoke(context, backbuffer, sceneDepth, scene == null ? 0u : (uint)scene->Resolution_Width,
                     scene == null ? 0u : (uint)scene->Resolution_Height, smoke)) drew = true;
@@ -365,7 +379,13 @@ public sealed partial class Plugin {
             targetHook?.Dispose();
             presentHook?.Dispose();
             resizeHook?.Dispose();
-            lock(gate) { gpu?.Dispose(); gpu = null; }
+            lock(gate) {
+                gpu?.Dispose();
+                gpu = null;
+                // (one on its way: waited for, and let go of)
+                try { if(making?.Wait(TimeSpan.FromSeconds(5)) == true) making.Result.Dispose(); } catch(Exception) { }
+                making = null;
+            }
         }
     }
 }

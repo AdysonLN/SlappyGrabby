@@ -20,10 +20,11 @@ float4 MeshPS(MeshOut i) : SV_Target {
         Image.GetDimensions(w, h);
         int2 pixel = clamp(int2((SceneUv.xy + i.Pos.xy * SceneUv.zw) * float2(w, h)), int2(0,0), int2(w,h) - 1);
         float scene = Image.Load(int3(pixel, 0)).r;
-        // SV_Position.w is reciprocal clip w. Work directly in normalized depth.
-        float2 nearer = float2(i.Pos.z, 1) + DepthAndUv.xy * i.Pos.w;
+        // SV_Position.w is clip w itself here, not 1 / w. (Taken for that, 4 mm of room came to many centimetres a few metres
+        // off: the hand showed through whatever was that near in front of it.) Work directly in normalized depth.
+        float2 nearer = float2(i.Pos.z, 1) + DepthAndUv.xy / i.Pos.w;
         float tolerance = 0.0000001;
-        if (nearer.y > 0.00001 * i.Pos.w)
+        if (nearer.y > 0.00001)
             tolerance = max(tolerance, (nearer.x / nearer.y - i.Pos.z) * Style.z);
         float separation = (i.Pos.z - scene) * Style.z;
         visibility = smoothstep(-tolerance, tolerance * 0.25, separation);

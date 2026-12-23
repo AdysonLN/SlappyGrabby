@@ -469,6 +469,33 @@ public sealed partial class Plugin {
         return count;
     }
 
+    private const float LandingReach = 0.35f;   // (m: a hand resting anywhere lands on skin this near its spot)
+    private byte[] landingPatches = Array.Empty<byte>();   // (this landing's patches: 0 not asked yet, 1 may be near, 2 too far)
+
+    /// <summary>Whether none of a patch's skin can be within a landing's reach of the spot. A skin point is a mix of where
+    /// each of its bones takes it, so it's always inside the box round where all of them take the patch: only skin that
+    /// would be dropped anyway is left out.</summary>
+    private unsafe bool PatchTooFar(Body body, hkaPose* pose, SkinCloud cloud, int patch, Vector3 spot) {
+        ref var known = ref landingPatches[patch];
+        if(known != 0) return known == 2;
+        known = 1;
+        var (middle, half, bones) = cloud.PatchBoxes[patch];
+        Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+        foreach(var slot in bones) {
+            if(!SkinBoneNow(body, pose, cloud, slot, out var m)) continue;   // (not there: it moves no skin either)
+            var at = Vector3.Transform(middle, m);
+            var size = Vector3.Abs(new Vector3(m.M11, m.M12, m.M13)) * half.X + Vector3.Abs(new Vector3(m.M21, m.M22, m.M23)) * half.Y +
+                Vector3.Abs(new Vector3(m.M31, m.M32, m.M33)) * half.Z;
+            if(!float.IsFinite(at.X + at.Y + at.Z + size.X + size.Y + size.Z)) return false;
+            low = Vector3.Min(low, at - size);
+            high = Vector3.Max(high, at + size);
+        }
+        // (a millimetre over, for rounding)
+        if(Vector3.DistanceSquared(Vector3.Clamp(spot, low, high), spot) <= (LandingReach + 0.001f) * (LandingReach + 0.001f)) return false;
+        known = 2;
+        return true;
+    }
+
     /// <summary>Picks the skin points the hand lands on (the dozen nearest the grip's spot) and the skin around them
     /// (for the fingers). Spots in the target's model space.</summary>
     private unsafe bool AnchorHand(HandHold hold, SkinCloud cloud, ZoneKind kind, Vector3 spot) {
@@ -489,13 +516,19 @@ public sealed partial class Plugin {
             points.AddRange(previewLandingPoints);
             middle = previewLandingSum;
         } else {
+            // (resting anywhere: whole patches of skin too far from the spot aren't worked out - the skin not cut into
+            // patches yet: all of it)
+            var patches = touch && cloud.Patches != null ? cloud.PatchBoxes.Length : 0;
+            if(landingPatches.Length < patches) landingPatches = new byte[patches];
+            Array.Clear(landingPatches, 0, patches);
             for(var i = 0; i < cloud.Vertices.Count; i++) {
                 var v = cloud.Vertices[i];
                 if(touch ? !ZoneDef.Touchable(v.Kind) : v.Kind != kind && v.Kind != also) continue;
                 // (on your own body: not the touching arm's own skin - it's right by the hand, but not what it rests on)
                 if(touch && hold.OwnBody && ArmSide(v.PartBone) == hold.Side) continue;
+                if(v.MainBone >= 0 && v.MainBone < patches && PatchTooFar(body, pose, cloud, v.MainBone, spot)) continue;
                 if(!SkinPointNow(body, pose, cloud, v, out var at, out var normal) || normal == Vector3.Zero) continue;
-                if(touch && Vector3.DistanceSquared(at, spot) > 0.35f * 0.35f) continue;
+                if(touch && Vector3.DistanceSquared(at, spot) > LandingReach * LandingReach) continue;
                 points.Add((i, at, normal));
                 middle += at;
             }

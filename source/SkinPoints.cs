@@ -93,6 +93,8 @@ public sealed partial class Plugin {
         public PickState? PickScratch;   // (the mouse's look over this skin: its lists, kept from frame to frame)
         public int[][] PatchPoints = Array.Empty<int[]>();   // (each patch's skin points: into Vertices)
         public int[] LoosePoints = Array.Empty<int>();       // (the points in no patch: always looked at)
+        // (each patch's skin a hand can rest on: the box it's in at rest, and every bone that moves any of it)
+        public (Vector3 Middle, Vector3 Half, int[] Bones)[] PatchBoxes = Array.Empty<(Vector3, Vector3, int[])>();
         public int[][] BonePatches = Array.Empty<int[]>();   // (per bone: its patches - none: empty)
         public (Vector3 Local, float Radius)[] BoneBalls = Array.Empty<(Vector3, float)>();   // (per bone: a ball all its patches' skin is in, the bone's own space)
         public readonly Dictionary<string, string> Parents = new();   // bone -> its parent (for the race reshaping)
@@ -342,6 +344,8 @@ public sealed partial class Plugin {
             foreach(var f in new[] { "hito", "naka", "kusu", "ko" }) { handBones[$"j_{f}_a_{sn}"] = side; handBones[$"j_{f}_b_{sn}"] = side; handBones[$"iv_{f}_c_{sn}"] = side; }
             handBones[$"j_oya_a_{sn}"] = side; handBones[$"j_oya_b_{sn}"] = side;
         }
+        var used = new List<int>();   // (one vertex's bones and weights: the same two lists for all of them)
+        var ws = new List<float>();
         var boneSlot = new Dictionary<string, int>();
         int Slot(string bone) {
             if(boneSlot.TryGetValue(bone, out var slot)) return slot;
@@ -472,8 +476,8 @@ public sealed partial class Plugin {
                         }
                         if(kind == null || best < 0.05f || sum <= 0) continue;
                         // keep every bone it's weighted to (the game blends them all)
-                        var used = new List<int>();
-                        var ws = new List<float>();
+                        used.Clear();
+                        ws.Clear();
                         for(var k = 0; k < n; k++) {
                             if(weights[k] <= 0 || slots[k] >= mesh.Bones.Length) continue;
                             var bone = mesh.Bones[slots[k]];
@@ -1181,20 +1185,37 @@ public sealed partial class Plugin {
         cloud.LoosePoints = loose.ToArray();
         cloud.BonePatches = Array.ConvertAll(ofBone, list => list?.ToArray() ?? Array.Empty<int>());
         cloud.BoneBalls = balls;
+        cloud.PatchBoxes = Array.ConvertAll(cloud.PatchPoints, list => PatchBox(cloud, list));
         cloud.Patches = patches;
+    }
+
+    /// <summary>A patch's skin a hand can rest on: the box it's in at rest, and every bone that moves any of it.</summary>
+    private static (Vector3 Middle, Vector3 Half, int[] Bones) PatchBox(SkinCloud cloud, int[] list) {
+        Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+        var bones = new List<int>();
+        foreach(var n in list) {
+            var v = cloud.Vertices[n];
+            if(!ZoneDef.Touchable(v.Kind)) continue;
+            low = Vector3.Min(low, v.Rest);
+            high = Vector3.Max(high, v.Rest);
+            foreach(var bone in v.Bones) if(!bones.Contains(bone)) bones.Add(bone);
+        }
+        return bones.Count == 0 ? (Vector3.Zero, Vector3.Zero, Array.Empty<int>()) : ((low + high) / 2, (high - low) / 2, bones.ToArray());
     }
 
     /// <summary>One character's bones as they are now, for a pick: each asked for once, when it's first needed.</summary>
     private sealed class PickState {
         public bool[] Near = Array.Empty<bool>();
         public byte[] Known = Array.Empty<byte>();   // (0: not asked yet, 1: found, 2: not found)
-        public Vector3[] At = Array.Empty<Vector3>(), Grow = Array.Empty<Vector3>(), RestAt = Array.Empty<Vector3>();
+        public Vector3[] At = Array.Empty<Vector3>(), Grow = Array.Empty<Vector3>();
         public Quaternion[] Turn = Array.Empty<Quaternion>(), RestUndo = Array.Empty<Quaternion>();
+        public Matrix4x4[] Move = Array.Empty<Matrix4x4>();   // (from the rest pose to now, in one)
         public PickState(int bones, int patches) {
             Near = new bool[patches];
             Known = new byte[bones];
-            At = new Vector3[bones]; Grow = new Vector3[bones]; RestAt = new Vector3[bones];
+            At = new Vector3[bones]; Grow = new Vector3[bones];
             Turn = new Quaternion[bones]; RestUndo = new Quaternion[bones];
+            Move = new Matrix4x4[bones];
         }
     }
 
@@ -1211,7 +1232,9 @@ public sealed partial class Plugin {
         state.Known[bone] = 1;
         state.At[bone] = nowAt; state.Turn[bone] = nowTurn;
         state.Grow[bone] = new Vector3(nowScale.X / MathF.Max(rest.Scale.X, 1e-4f), nowScale.Y / MathF.Max(rest.Scale.Y, 1e-4f), nowScale.Z / MathF.Max(rest.Scale.Z, 1e-4f));
-        state.RestAt[bone] = rest.At; state.RestUndo[bone] = Quaternion.Inverse(rest.Turn);
+        state.RestUndo[bone] = Quaternion.Inverse(rest.Turn);
+        state.Move[bone] = Matrix4x4.CreateTranslation(-rest.At) * Matrix4x4.CreateFromQuaternion(state.RestUndo[bone]) *
+            Matrix4x4.CreateScale(state.Grow[bone]) * Matrix4x4.CreateFromQuaternion(nowTurn) * Matrix4x4.CreateTranslation(nowAt);
         return true;
     }
 
@@ -1233,8 +1256,7 @@ public sealed partial class Plugin {
             for(var k = 0; k < v.Bones.Length; k++) {
                 var b = v.Bones[k];
                 if(b < 0 || b >= state.Known.Length || !PickBone(who, body, cloud, state, b)) continue;
-                var local = Vector3.Transform(v.Rest - state.RestAt[b], state.RestUndo[b]);
-                sum += (state.At[b] + Vector3.Transform(local * state.Grow[b], state.Turn[b])) * v.Weights[k];
+                sum += Vector3.Transform(v.Rest, state.Move[b]) * v.Weights[k];
                 total += v.Weights[k];
             }
             if(total <= 0.01f) return;
@@ -1302,7 +1324,19 @@ public sealed partial class Plugin {
         return front;
     }
 
-    private const float PickNearYou = 5f;
+    private const float PickNearYou = 5f;   // (m from your character - further with a bigger one: nobody further off can be picked)
+
+    /// <summary>Who's near enough to you to be picked: yourself always, others within PickNearYou. Everyone, if where you
+    /// are isn't known.</summary>
+    private readonly record struct Nearby(nint Self, Vector3? At, float Reach) {
+        public bool Has(nint who) => who == Self || At is not { } at || Vector3.DistanceSquared(ActorAt(who), at) <= Reach * Reach;
+    }
+
+    private Nearby NearYou() {
+        var self = SelfActor()?.Address ?? 0;
+        return self != 0 && Root(self, out var at, out _, out var scale) ? new(self, at, PickNearYou * MathF.Max(scale.Y, 1f)) : new(self, null, 0);
+    }
+
     private const float PickUnderCursor = 9f;   // (px: skin this near the cursor is what's under it - the nearest of it to the camera is picked)
     private static readonly string[] OnScreenBones = { "j_kao", "j_sebo_c", "j_kosi", "j_te_l", "j_te_r", "j_asi_c_l", "j_asi_c_r", "j_asi_d_l", "j_asi_d_r" };
 
@@ -1351,12 +1385,10 @@ public sealed partial class Plugin {
         pickBodies.Clear();
         // (only those near you: in a crowd, everyone on the screen near the mouse was looked at - the skin of thirty bodies,
         // a pick at a time. Yourself always; others within this far of you)
-        var pickSelf = SelfActor()?.Address ?? 0;
-        Vector3? meAt = null;
-        var nearYou = PickNearYou;
-        if(pickSelf != 0 && Root(pickSelf, out var selfAt, out _, out var selfScale)) { meAt = selfAt; nearYou *= MathF.Max(selfScale.Y, 1f); }
+        var near = NearYou();
+        var pickSelf = near.Self;
         foreach(var who in actors) {
-            if(who != pickSelf && meAt is { } mine && ActorAt(who) is var there && Vector3.DistanceSquared(there, mine) > nearYou * nearYou) continue;
+            if(!near.Has(who)) continue;
             RequestSkin(who);
             if(!skins.TryGetValue(who, out var cloud) || !cloud.Done || !Root(who, out var at, out var turn, out var scale)) continue;
             // (nowhere near the mouse: not looked at at all - every one of their skin points worked out and put on the
@@ -1637,7 +1669,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand skin point, blended over every bone it's weighted to (reshaped for the race first).</summary>
-    private static HandPoint? HandPointOf(SkinCloud cloud, string[] meshBones, byte[] slots, float[] weights, int n, string top, Vector3 p,
+    private static HandPoint? HandPointOf(SkinCloud cloud, string[] meshBones, MdlReader.Slots slots, MdlReader.SlotWeights weights, int n, string top, Vector3 p,
         Func<string, RaceDeformer.Affine>? reshape) {
         var bones = new List<string>();
         var ws = new List<float>();

@@ -227,7 +227,7 @@ public sealed partial class Plugin {
     }
 
     private readonly Dictionary<string, RemotePlayer> remotes = new();
-    private readonly Dictionary<nint, (string Name, uint World, string Ident)> identCache = new();
+    private readonly Dictionary<nint, (string Name, uint World, string Ident, byte[] Raw)> identCache = new();
     private readonly Dictionary<string, nint> byIdent = new();
     private string lastSentState = string.Empty;
     private const int MaxStateLength = 7900;   // (the relay takes 8 KB at most)
@@ -244,14 +244,17 @@ public sealed partial class Plugin {
     // ------------------------------------------------------------------ who is who
 
     /// <summary>The players around, by their character hash (what pairs call each other by).</summary>
-    private void RefreshIdents() {
+    private unsafe void RefreshIdents() {
         byIdent.Clear();
         foreach(var obj in Objects) {
             if(obj.ObjectIndex >= 200 || obj.ObjectKind != ObjectKind.Pc || obj is not IPlayerCharacter pc) continue;
-            var name = pc.Name.TextValue;
+            // (the name as the game gives it - where pc.Name gets it too: only read as text when that's changed, not for everyone every frame)
+            var raw = ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)pc.Address)->GetName().AsSpan();
             var world = pc.HomeWorld.RowId;
-            if(!identCache.TryGetValue(pc.Address, out var known) || known.Name != name || known.World != world)
-                identCache[pc.Address] = known = (name, world, CharacterIdent(name, world));
+            if(!identCache.TryGetValue(pc.Address, out var known) || known.World != world || !raw.SequenceEqual(known.Raw)) {
+                var name = pc.Name.TextValue;
+                identCache[pc.Address] = known = (name, world, CharacterIdent(name, world), raw.ToArray());
+            }
             byIdent[known.Ident] = pc.Address;
         }
         if(identCache.Count > 400) identCache.Clear();

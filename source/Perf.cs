@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // much longer than usual is a spike, and gets a cause. The log's lines are here; the recorder and its report are in
 // PerfRecord.cs, the window in PerfWindow.cs. Off: one check of a bool per step.
 public sealed partial class Plugin {
-    internal const string PerfBuild = "gpu7";
+    internal const string PerfBuild = "gpu13";
     private volatile bool perfOn;                    // (this frame's: set once a frame, so no step starts timed and ends not)
     private readonly object perfGate = new();
     private readonly Dictionary<string, PerfStep> perf = new(StringComparer.Ordinal);

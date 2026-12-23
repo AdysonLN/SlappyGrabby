@@ -1119,7 +1119,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         SharpFonts.Start(Interface.UiBuilder, Client.ClientLanguage);
         Interface.UiBuilder.Draw += OnDraw;
         Framework.Update += OnFrameworkUpdate;
-        WarmUp();   // (the hands' code compiled ahead - Warm.cs)
+        WarmUp();   // (all our code compiled ahead - Warm.cs)
         ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation, Actors.cs)
         PenumbraStartListen();
         Client.Logout += OnLogout;
@@ -1325,6 +1325,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (each step on its own: one that fails doesn't leave a hook or a handler behind in code that's gone)
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
         Step(UnhookRender);
+        Step(() => nativeGhostWork?.Wait(TimeSpan.FromSeconds(5)));   // (none of ours left running in code that's gone)
         Step(() => nativeGhostHost?.Dispose());
         Step(RpDispose);
         Step(PovHeadBack);   // (your head, shrunk in first person: as it was)
@@ -1385,6 +1386,11 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private void OpenSettings() => settingsWindow.IsOpen = true;
     internal void Save() {
+        var from = System.Diagnostics.Stopwatch.GetTimestamp();
+        try { SaveNow(); } finally { savedMs += System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds; }
+    }
+
+    private void SaveNow() {
         // (in GPose: your DPS settings as they were before it saved - what's changed there is GPose's only)
         if(gposeMineBefore != null) {
             var copy = CopyOfMySettings();
@@ -1414,11 +1420,25 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     /// <summary>Debug logging on: a part of the frame that held the game up (a hitch) named in the log.</summary>
     private void SlowStep(string name, long start) {
-        if(!LoggingOn) return;
         var ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-        if(ms >= SlowStepMs) Log.Warning($"[hitch] '{name}' took {ms:0} ms");
+        if(ms > slowest.Ms) slowest = (name, ms);
+        if(LoggingOn && ms >= SlowStepMs) Log.Warning($"[hitch] '{name}' took {ms:0} ms");
     }
     private const double SlowStepMs = 40;
+
+    // (a freeze, with the logging on: how long, and what of it was code compiled, memory cleaned, settings written)
+    private const double FreezeMs = 100;   // (as Dalamud counts one)
+    private (string Name, double Ms) slowest;
+    private double savedMs;   // (writing the settings, this frame)
+    private static (long At, TimeSpan Jit, TimeSpan Pause) FreezeWatch() =>
+        (System.Diagnostics.Stopwatch.GetTimestamp(), System.Runtime.JitInfo.GetCompilationTime(currentThread: true), GC.GetTotalPauseDuration());
+
+    private void SayFreeze(string what, (long At, TimeSpan Jit, TimeSpan Pause) from) {
+        var ms = System.Diagnostics.Stopwatch.GetElapsedTime(from.At).TotalMilliseconds;
+        if(!LoggingOn || ms < FreezeMs) return;
+        var now = FreezeWatch();
+        Log.Warning(FormattableString.Invariant($"[freeze] {what} took {ms:0} ms: compiling {(now.Jit - from.Jit).TotalMilliseconds:0}, garbage {(now.Pause - from.Pause).TotalMilliseconds:0}, saving settings {savedMs:0}{(slowest.Name != null ? $"; most of it '{slowest.Name}' {slowest.Ms:0}" : "")} (code ready: {warmNote})"));
+    }
 
     private DateTime offAt;   // (when the plugin was turned off - default while it's on)
 
@@ -1493,6 +1513,14 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HashSet<nint> deltaAlive = new();
 
     private void OnDraw() {
+        if(!CodeReady) return;   // (loading: still being compiled - Warm.cs)
+        slowest = default;
+        savedMs = 0;
+        var watch = FreezeWatch();
+        try { DrawFrame(); } finally { SayFreeze("our drawing", watch); }
+    }
+
+    private void DrawFrame() {
         using var allUi = Time("all: ui");
         Step("frame start", () => {
             PerfFrame();
@@ -1654,9 +1682,13 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     private nint OnRender(nint a1, nint a2, nint a3, int a4) {
+        if(!CodeReady) return renderHook!.Original(a1, a2, a3, a4);
         inBoneUpdate = true;
+        slowest = default;
+        savedMs = 0;
+        var watch = FreezeWatch();
         LookAtRenderOrder();
-        try { return OnRenderBones(a1, a2, a3, a4); } finally { inBoneUpdate = false; }
+        try { return OnRenderBones(a1, a2, a3, a4); } finally { inBoneUpdate = false; SayFreeze("the bone update (the game's own in it)", watch); }
     }
 
     private nint OnRenderBones(nint a1, nint a2, nint a3, int a4) {
