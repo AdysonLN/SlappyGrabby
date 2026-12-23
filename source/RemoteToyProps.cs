@@ -375,7 +375,8 @@ public sealed partial class Plugin {
     private const int ClampCordJoints = 13;
 
     private unsafe void PlaceClampsToy(nint actor, RemoteToyGear gear, float felt) {
-        if(!ToyNipple(actor, 0, out var left, out var leftOut) || !ToyNipple(actor, 1, out var right, out var rightOut) || !Root(actor, out _, out var bodyTurn, out _)) return;
+        var nudged = gear.Offset != Vector3.Zero;   // (off the breast's front, where that was done)
+        if(!ToyNipple(actor, 0, out var left, out var leftOut, nudged) || !ToyNipple(actor, 1, out var right, out var rightOut, nudged) || !Root(actor, out _, out var bodyTurn, out _)) return;
         var prop = ToyStandIn(actor, RemoteClamps, RemoteLook(RemoteClamps, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
         var body = LeashBodyScale(actor);
@@ -428,8 +429,8 @@ public sealed partial class Plugin {
 
     /// <summary>A clamp's place (world: 0 left, 1 right): the breast's tip on its skin - its most forward point at rest (the
     /// nipple), where it is now. (The breast bones' tip sits inside the breast.) No skin read yet: the bones'.</summary>
-    private bool ToyNipple(nint actor, int side, out Vector3 point, out Vector3 outWay) {
-        if(MeasuredNipple(actor, side, 0.002f, out point, out outWay)) return true;   // (measured: there)
+    private bool ToyNipple(nint actor, int side, out Vector3 point, out Vector3 outWay, bool front) {
+        if(MeasuredNipple(actor, side, 0.002f, out point, out outWay, front)) return true;   // (measured: there)
         RequestSkin(actor);
         if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
             if(!toyNippleRest.TryGetValue(actor, out var known) || known.Cloud != cloud) {
@@ -442,7 +443,7 @@ public sealed partial class Plugin {
             }
             if(known.Tip != Vector3.Zero && NippleSpotNow(actor, known.Tip, side, out point, out outWay, 0.002f)) return true;
         }
-        return NipplePoint(actor, side, out point, out outWay);
+        return NipplePoint(actor, side, out point, out outWay, front);
     }
 
     // ---- your own item: its own bones (any its model's weighted to that aren't the body's) shaken

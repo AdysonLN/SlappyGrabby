@@ -148,7 +148,11 @@ public sealed partial class Plugin {
             (one.Posed, one.Needs) = (null, null);
             return null;
         }
-        (one.Posed ??= new()).Set(surface, bones);
+        // (false: fewer bones than that surface goes by - none this frame)
+        if(!(one.Posed ??= new()).Set(surface, bones)) {
+            (one.Posed, one.Needs) = (null, null);
+            return null;
+        }
         one.Needs = needs;
         return one;
     }

@@ -223,7 +223,7 @@ public sealed partial class Plugin {
                     ImGui.Text("Where DPS aims");
                     foreach(var which in DpsAims) { ImGui.Bullet(); ImGui.TextWrapped($"{DpsNames[which]}: {plugin.DpsAimNote(who, which)}"); }
                     ImGui.TextWrapped("One put by hand stays there. To go by the measured spot, press Clear for it in Settings, DPS, DPS configurations.");
-                    if(!ofTarget && plugin.MeasuredNote is { Length: > 0 } note) ImGui.TextDisabled(note);
+                    if(!ofTarget && plugin.MeasuredNote is { Length: > 0 } note) { ImGui.PushTextWrapPos(); ImGui.TextDisabled(note); ImGui.PopTextWrapPos(); }
                     ImGui.Separator();
                 }
                 Numbers(race);

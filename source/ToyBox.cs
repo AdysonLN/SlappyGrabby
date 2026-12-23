@@ -1194,6 +1194,14 @@ public sealed partial class Plugin {
         return float.IsFinite(gap);
     }
 
+    /// <summary>How far a point (world) is off one of the balls, round its bone - measured: off its skin. False: no such bone.</summary>
+    private bool BallGap(nint actor, int side, Vector3 point, float body, out float gap) {
+        if(MeasuredBreastGap(actor, side, point, out gap, testicle: true)) return true;
+        if(!ToyBoneWorld(actor, BallBoneNames[side], out var ball)) return false;
+        gap = Vector3.Distance(point, ball) - WandBall * body;
+        return true;
+    }
+
     /// <summary>A bone (the first of these it has) in the world.</summary>
     private unsafe bool ToyBoneWorld(nint actor, string[] names, out Vector3 world) {
         world = default;
@@ -1241,11 +1249,11 @@ public sealed partial class Plugin {
                 if(near > 0.05f) toyTakenSeen[(actor, ToySpotBreasts)] = now;
                 most = MathF.Max(most, near);
             }
-            // (the balls: round each)
+            // (the balls: round each - measured: off its skin)
             if(PenisShown(actor) == true)
                 for(var side = 0; side < 2; side++)
-                    if(ToyBoneWorld(actor, BallBoneNames[side], out var ball)) {
-                        var near = Near(Vector3.Distance(head, ball) - WandBall * body, WandBallArea);
+                    if(BallGap(actor, side, head, body, out var off)) {
+                        var near = Near(off, WandBallArea);
                         if(near > 0.05f) toyTakenSeen[(actor, ToySpotShaft)] = now;
                         most = MathF.Max(most, near);
                     }

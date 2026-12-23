@@ -1889,9 +1889,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A nipple (world: 0 left, 1 right) - the breast's tip bone if there is one, a little out on from it - and
-    /// the way out there. (Measured: the skin's front there instead - MeasuredBody.cs.)</summary>
-    private unsafe bool NipplePoint(nint actor, int side, out Vector3 point, out Vector3 outWay) {
-        if(MeasuredNipple(actor, side, config.LeashNippleSkinOut, out point, out outWay)) return true;
+    /// the way out there. (Measured: the nipple on the skin instead, or with <paramref name="front"/> the breast's front there - MeasuredBody.cs.)</summary>
+    private unsafe bool NipplePoint(nint actor, int side, out Vector3 point, out Vector3 outWay, bool front = false) {
+        if(MeasuredNipple(actor, side, config.LeashNippleSkinOut, out point, out outWay, front)) return true;
         point = outWay = default;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -2212,6 +2212,8 @@ public sealed partial class Plugin {
         var local = neck + way * radius - up * config.LeashClipDown;
         point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
         facing = Vector3.Normalize(Vector3.Transform(way, rootTurn));
+        // (measured, and the clip left as it comes: on the neck's own skin, all the way round)
+        if(config is { LeashClipForward: 0.044f, LeashClipDown: -0.004f, LeashClipBack: 0.07f } && MeasuredCollar(actor, rope != null && config.LeashRingSlides ? way : default, out var onSkin)) point = onSkin;
         return float.IsFinite(point.X);
     }
 

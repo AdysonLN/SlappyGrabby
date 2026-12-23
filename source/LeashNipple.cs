@@ -67,7 +67,8 @@ public sealed partial class Plugin {
         var line = LeashLineFor(holder, leashed);
         var more = line?.NippleOut ?? 0;   // (this one's own: Ctrl + the wheel over their breasts)
         if(line?.NippleRest is { } rest && NippleSpotNow(leashed, rest, side, out point, out outWay, TuneFor(holder).NippleOut + more)) return true;
-        if(!NipplePoint(leashed, side, out point, out outWay)) return false;
+        // (nudged - these, or all of that holder's: still off the breast's front, where that was done)
+        if(!NipplePoint(leashed, side, out point, out outWay, front: more != 0 || MathF.Abs(TuneFor(holder).NippleOut - DefaultTune.NippleOut) > 0.0001f)) return false;
         point += outWay * more;
         return true;
     }

@@ -300,7 +300,7 @@ public sealed partial class Plugin {
             dir = FluidAim(run, look, forward);
             return float.IsFinite(at.X + dir.X);
         }
-        // (milk, with no spot picked, on a measured body: out of the front of the breast, as out of a picked one - MeasuredBody.cs)
+        // (milk, with no spot picked, on a measured body: out of the nipple, as out of a picked one - MeasuredBody.cs)
         if(!look.MilkSet && MeasuredNipple(who, source, 0.003f, out var front, out var skinOut)) {
             measuredUsed.Add(who);
             at = front;

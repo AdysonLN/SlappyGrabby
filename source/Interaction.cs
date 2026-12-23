@@ -715,7 +715,7 @@ public sealed partial class Plugin {
                 }
                 (Vector3 At, float Radius)? asMeasured = null;
                 // (measured only for those near enough: a crowd further off would take the few places there are)
-                if(zone.Kind is ZoneKind.Butt or ZoneKind.Breasts && InReach(rootAt + Vector3.Transform(centre * rootScale, rootTurn)) &&
+                if(zone.Kind is ZoneKind.Butt or ZoneKind.Breasts or ZoneKind.Balls && InReach(rootAt + Vector3.Transform(centre * rootScale, rootTurn)) &&
                    MeasuredBall(actor, zone, out var itsBall, out var itsFront)) { asMeasured = itsBall; centre = itsFront; }
                 AddCircle(z, zone, centre, outward, spin, slapWay, ball: asMeasured);
             }

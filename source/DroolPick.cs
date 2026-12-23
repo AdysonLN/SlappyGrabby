@@ -6,6 +6,8 @@ using Dalamud.Game.ClientState.Keys;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
+    private const string TongueEnd = "j_f_bero_03";   // (the tongue's last bone)
+
     private Vector3 DroolRestOf(nint actor, bool tongue) {
         if(CrowdOf(actor) is { } one && CrowdFace(one) != null) return tongue ? one.TongueRest : one.LipRest;   // (one in your shot: their own)
         if(!MineFor(actor) && StyleFor(actor) is { } remote)
@@ -56,10 +58,13 @@ public sealed partial class Plugin {
         var outer = Point("j_f_dmlip_02_l", out var l) ? l : left;
         var corner = Point("j_f_dslip_l", out var c) ? c : outer;
         var hasMiddle = Point("j_f_bero_02", out var middle);
-        var hasTip = Point("j_f_bero_03", out var end) && hasMiddle && Vector3.DistanceSquared(end, middle) > 1e-8f;
+        var hasTip = Point(TongueEnd, out var end) && hasMiddle && Vector3.DistanceSquared(end, middle) > 1e-8f;
         var forward = hasTip ? Vector3.Normalize(end - middle) : Vector3.UnitZ;
         var lip = Vector3.Lerp(Vector3.Lerp(left, outer, .42f), Vector3.Lerp(outer, corner, .48f), .44f) + .002f * forward;
         var tip = end + .8f * (end - middle);
+        // (measured: its very end, on that bone as it's posed now - MeasuredBody.cs. A spot picked, its skin still loading: as ever)
+        if(tongue && hasTip && !ValidDroolRest(rest) && MeasuredAsk(actor)?.Rests?.Tongue is { } onEnd && PeekModel(pose, names[TongueEnd], out var last))
+            tip = V(last.Translation) + Vector3.Transform(onEnd * V(last.Scale), new Quaternion(last.Rotation.X, last.Rotation.Y, last.Rotation.Z, last.Rotation.W));
         var reach = tongue && hasTip ? Math.Clamp(Vector3.Dot(tip - (left + right) * .5f - .002f * forward, forward) / .008f, 0f, 1f) : 0f;
         at = World(Vector3.Lerp(lip, tip, reach));
         return float.IsFinite(at.LengthSquared());
