@@ -221,6 +221,7 @@ public sealed partial class Plugin {
         if(side is < 0 or > 1) { for(var s = 0; s < 2; s++) if(toyInHand[s] == kind) toyInHand[s] = -1; return; }
         if(toyInHand[side] == kind) { toyInHand[side] = -1; return; }
         ResetToyHand(kind, side);
+        if(SelfActor() is { } me && RpHeld(me.Address, side) is { } prop) RpRemove(prop.P.Id);   // (one thing in a hand)
         toyInHand[side] = kind;
     }
 

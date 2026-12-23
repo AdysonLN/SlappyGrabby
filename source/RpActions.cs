@@ -1,0 +1,272 @@
+#nullable disable
+// (from RP_Props/runtime/PropActions.cs)
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace SlappyProps;
+
+public sealed partial class PropScene
+{
+    sealed class Job
+    {
+        internal Prop P,T;
+        internal Request R;
+        internal long Serial;
+        internal double Start;
+        internal float Initial,Other,Dose,Hold;
+        internal bool Triggered;
+        internal Vector3 LastTarget,OriginalTint;
+    }
+    public static IEnumerable<Use> Actions(Prop p)
+    {
+        if(p.Placed || p.Busy)yield break;
+        switch(p.Rig.Kind)
+        {
+            case "drink":
+                if(p.Fill>0){yield return Use.Pour;yield return Use.Sip;yield return Use.Finish;}
+                break;
+            case "shaker":
+                yield return Use.Shake;
+                if(p.Fill>0)yield return Use.Pour;
+                break;
+            case "smoke":case "vape":yield return Use.Puff;break;
+            case "gift":yield return Use.Reveal;yield return Use.Present;break;
+            case "rope":yield return Use.Tug;break;
+            case "camera":yield return Use.Film;yield return Use.Photo;break;
+            case "lipstick":yield return Use.Apply;break;
+            default:
+                switch(p.Type)
+                {
+                    case "rp_brush":yield return Use.Brush;break;
+                    case "rp_mirror":yield return Use.CheckMirror;break;
+                    case "rp_mic":case "rp_pressmic":yield return Use.Talk;yield return Use.Interview;break;
+                    case "rp_rose":case "rp_bouquet":case "rp_flowers":yield return Use.Smell;yield return Use.Present;break;
+                }
+                break;
+        }
+    }
+    // Enumerate on demand for the picker. Start repeats permission and exact reach checks.
+    public IEnumerable<Prop> PourTargets(long actor,long source)
+    {
+        if(!items.TryGetValue(source,out var p)||p.Owner!=actor||!Actions(p).Contains(Use.Pour))yield break;
+        var a=actors[actor];
+        foreach(var t in items.Values)
+        {
+            if(t==p||t.Busy||t.Rig.Kind!="drink"||t.Rig.Cap.Length>0||t.Fill>=1||
+               !Allowed(actor,t.Owner,t.Id,Access.PourInto))continue;
+            var j=new Job{P=p,T=t,Initial=p.Fill,Other=t.Fill,Dose=45};
+            if(Reach(a,p.Side.Value,PourAt(j,0,a).DesiredGrip))yield return t;
+        }
+    }
+    public bool Start(Request r)
+    {
+        Reason="";
+        if(!items.TryGetValue(r.Item,out var p)||p.Owner!=r.Actor||!Actions(p).Contains(r.Action)||
+            !float.IsFinite(r.Ml)||r.Ml<0)return Reject("Unavailable action");
+        if(jobs.Any(j=>j.P.Owner==r.Actor))return Reject("Finish the current gesture first");
+        Prop t=null;
+        if(r.Action==Use.Pour)
+        {
+            if(!items.TryGetValue(r.Target,out t)||t==p||t.Busy||t.Rig.Kind!="drink"||t.Fill>=1||
+               t.Rig.Cap.Length>0)return Reject("Choose another open glass with space");
+            if(!Allowed(r.Actor,t.Owner,t.Id,Access.PourInto))return Reject("Guest pour not permitted");
+            if(!t.Placed)Rest(t);
+        }
+        else if(r.Action==Use.Apply && r.Target!=0)
+        {
+            if(!items.TryGetValue(r.Target,out t)||t.Owner!=r.Actor||t.Busy||t.Type!="rp_mirror"||t.Placed)
+                return Reject("Hold the mirror in the other hand");
+        }
+        else if(r.Target!=0)return Reject("Unexpected target");
+        if(r.Action==Use.Interview && (r.Interviewee==r.Actor || !actors.ContainsKey(r.Interviewee)||
+            !Allowed(r.Actor,r.Interviewee,p.Id,Access.Interview)))return Reject("Interview unavailable");
+        float dose=r.Action==Use.Finish?p.Ml:Math.Min(p.Ml,r.Ml>0?r.Ml:r.Action==Use.Pour?45:18);
+        float hold=r.Action switch {
+            Use.Pour=>66/30f,Use.Sip=>.84f,Use.Finish=>Math.Clamp(.72f+dose/78,1,6),
+            Use.Puff=>1.35f,Use.Film or Use.Talk or Use.Interview=>float.PositiveInfinity,
+            Use.Photo=>.48f,Use.Apply=>1.85f,Use.Shake or Use.Brush=>2.2f,_=>1.55f};
+        var job=new Job{P=p,T=t,R=r,Serial=++serial,Start=clock,Initial=p.Fill,Other=t?.Fill??0,Dose=dose,
+            Hold=hold,LastTarget=t?.Grip.At??default,OriginalTint=t?.Liquid??default};
+        if(r.Action==Use.Pour)
+        {
+            var a=actors[r.Actor];
+            foreach(float f in new[]{0f,55f})
+                if(!Reach(a,p.Side.Value,PourAt(job,f,a).DesiredGrip))return Reject("Move the source hand closer to the glass");
+        }
+        p.Busy=true;if(t!=null)t.Busy=true;
+        if(r.Action==Use.Puff&&p.Rig.Kind=="smoke")Light(p,true);
+        jobs.Add(job);return true;
+    }
+    // What an item's doing now, and since when (this scene's seconds).
+    public (Use Action,double Since,long Target)? Doing(long item)
+    {
+        foreach(var j in jobs)if(j.P.Id==item)return (j.R.Action,j.Start,j.R.Target);
+        return null;
+    }
+    public bool Stop(long actor,long item)
+    {
+        var job=jobs.FirstOrDefault(j=>(j.P.Id==item||j.T?.Id==item)&&(j.P.Owner==actor||j.T?.Owner==actor));
+        if(job==null)return false;
+        End(job,"stopped");return true;
+    }
+    void End(Job j,string reason)
+    {
+        if(!jobs.Remove(j))return;
+        if(j.R.Action==Use.Pour)
+        {
+            // Credit liquid still travelling to the source on interruptions.
+            j.P.Fill=Math.Clamp(j.Initial-(j.T.Fill-j.Other)*j.T.Capacity/j.P.Capacity,0,1);
+        }
+        j.P.Busy=false;Rest(j.P);
+        if(j.T!=null){j.T.Busy=false;Rest(j.T);}
+        if(reason!="complete")tails.RemoveAll(t=>t.Effect.Key.Serial==j.Serial);
+        Ended?.Invoke(j.R,reason);
+    }
+    static Quaternion PourAngle(Job j,ActorPose actor)
+    {
+        // Rolled inward, as a wrist pours: the neck toward the body's middle and a little back.
+        var ahead=Unit(Flat(actor.Lips.Axis(Z)),Z);
+        var inward=Vector3.Transform(-Sign(j.P.Side)*X,Facing(ahead));
+        return Facing(Unit(inward-ahead*.3f,inward))*Rot(X,.39f);
+    }
+    static PourState PourAt(Job j,float frame,ActorPose a)
+    {
+        var p=j.P;var t=j.T;var q=PourAngle(j,a);
+        var state=EffectCues.Pour(p.Rig,t.Rig,j.Initial,j.Other,j.Dose,frame,t.Grip.At,t.Grip.Turn,q,t.Size,j.R.Amber,p.Size);
+        // Wide cups pour over the lowest edge, bottles use the neck centre.
+        if(p.Rig.Kind=="drink" && p.Rig.Cap.Length==0)
+            state=state with {DesiredGrip=state.DesiredGrip+Vector3.Transform(Y*p.Rig.Wall[^1][1]*p.Size,q)};
+        return state;
+    }
+    const float Approach=.68f, Return=.62f;
+    static Pose AtSocket(Prop p,Vector3 socket,Vector3 target,Quaternion q)
+        =>new(target-Vector3.Transform((socket-p.Rig.Anchor)*p.Size,q),q);
+    bool Move(Prop p,Pose goal,float amount,bool check)
+    {
+        var a=actors[p.Owner];
+        if(!Reach(a,p.Side.Value,goal.At))return false;
+        p.Grip=Pose.Blend(p.Grip,goal,amount);
+        return !check||Contact(p,goal);
+    }
+    void CueOnce(Job j,Cue cue,string channel,double start,float lifetime)
+    {
+        if(j.Triggered)return;
+        j.Triggered=true;
+        if(clock<start+lifetime)tails.Add((new Effect(new(j.P.Id,j.Serial,0,channel),cue,0),start,start+lifetime));
+    }
+    string Run(Job j)
+    {
+        var p=j.P;var t=j.T;var a=actors[j.R.Actor];
+        float age=(float)(clock-j.Start), u=age-Approach;
+        float window=Ease(age/Approach)*(1-Ease((u-j.Hold)/Return));
+        float hold=Math.Clamp(u,0,j.Hold);
+        bool active=u>=0 && u<j.Hold;
+        float gate=Ease(age/.25f)*(1-Ease((u-j.Hold-.35f)/.22f));
+        float side=Sign(p.Side);
+        var m=a.Lips;var forward=m.Axis(Z);
+        var face=m.At;
+        var q=m.Turn;
+        switch(j.R.Action)
+        {
+            case Use.Pour:
+            {
+                if(!Allowed(p.Owner,t.Owner,t.Id,Access.PourInto))return "permission withdrawn";
+                if(Vector3.Distance(t.Grip.At,j.LastTarget)>.25f*t.Size)return "target moved abruptly";
+                j.LastTarget=t.Grip.At;
+                if(!t.Placed && !Reach(actors[t.Owner],t.Side.Value,t.Grip.At))return "target hand unavailable";
+                float frame=hold*30;
+                var state=PourAt(j,frame,a);
+                var goal=new Pose(state.DesiredGrip,PourAngle(j,a));
+                p.Open=gate;
+                bool transferring=active || (u>=j.Hold && !j.Triggered);
+                if(!Move(p,goal,window,transferring) ||
+                   (transferring&&!t.Placed&&!Contact(t,t.Grip)))return "lost pour alignment";
+                if(u>=0)
+                {
+                    p.Fill=state.Bottle;t.Fill=state.Glass;
+                    if(state.DeliveredMl>0)
+                        t.Liquid=Vector3.Lerp(j.OriginalTint,p.Liquid,state.DeliveredMl/(j.Other*t.Capacity+state.DeliveredMl));
+                    if(u>=j.Hold)j.Triggered=true;
+                    if(active)effects.Add(new(new(p.Id,j.Serial,0,"pour"),state.Stream,u));
+                }
+                break;
+            }
+            case Use.Sip:case Use.Finish:
+            {
+                var rig=p.Rig;
+                float phase=hold/j.Hold, progress=Ease((phase-.08f)/.80f);
+                float level=Math.Max(0,j.Initial-j.Dose*progress/p.Capacity);
+                float r=rig.Wall[^1][1];
+                float tilt=rig.Cap.Length>0?1.64f+.31f*(1-level):
+                    Math.Clamp(MathF.Atan2(rig.Rim[2]-rig.Surface(level).z,r)+.24f,.43f,1.56f);
+                var turn=q*Rot(X,-MathF.PI/2-tilt);
+                var lip=new Vector3(rig.Rim)+Y*r;
+                var goal=AtSocket(p,lip,face+forward*.003f,turn);
+                if(!Move(p,goal,window,active || level<p.Fill))return "lost mouth contact";
+                p.Open=gate;
+                if(u>=0)p.Fill=level;
+                float beats=Math.Max(1,MathF.Round(j.Hold/.82f));
+                float swallow=MathF.Pow(MathF.Max(0,MathF.Sin(phase*beats*MathF.Tau-MathF.PI*.65f)),3);
+                faces.Add(new(p.Owner,j.R.Action,.13f*window,.42f*window,swallow*window,0,0));
+                break;
+            }
+            case Use.Puff:
+            {
+                bool vape=p.Rig.Kind=="vape";
+                var turn=q*Rot(Y,side*(vape?-.11f:.17f))*Rot(X,vape?-2.39f:.13f);
+                var goal=AtSocket(p,new Vector3(p.Rig.Mouth),face+forward*.003f,turn);
+                float touch=Ease(age/Approach)*(1-Ease((u-.83f)/.46f));
+                if(!Move(p,goal,touch,u>=0&&u<.83f))return "lost mouth contact";
+                p.Action=Ease((u+.05f)/.15f)*(1-Ease((u-.68f)/.16f));
+                float breath=Ease((u-1.23f)/.16f)*(1-Ease((u-1.65f)/.30f));
+                faces.Add(new(p.Owner,Use.Puff,.12f*touch+.22f*breath,.78f*touch+.5f*breath,0,p.Action,breath));
+                if(u>=1.26f)CueOnce(j,EffectCues.Vape(face,forward,p.Size*(vape?1:.40f)),"exhale",j.Start+Approach+1.26,82/30f);
+                break;
+            }
+            default:
+                if(!Gesture(j,a,hold,age,window,gate,active))return "gesture unavailable";
+                break;
+        }
+        return u>=j.Hold+Return?"complete":null;
+    }
+
+    void Repeat(Prop p,Cue cue,long id,double start,int period,int length,string channel)
+    {
+        if(cue.Path==null)return;
+        double frames=(clock-start)*30;
+        int latest=(int)(frames/period);
+        for(int i=latest;i>=0&&frames-i*period<length;i--)
+            effects.Add(new(new(p.Id,id,i,channel),cue,(float)((frames-i*period)/30)));
+    }
+    // Called after tracking all actors. Time is monotonic seconds relative to the session.
+    public void Tick(double seconds)
+    {
+        if(seconds<clock||!double.IsFinite(seconds))throw new ArgumentOutOfRangeException(nameof(seconds));
+        clock=seconds;faces.Clear();effects.Clear();
+        foreach(var p in items.Values)Rest(p);
+        for(int i=jobs.Count-1;i>=0;i--)
+        {
+            var job=jobs[i];var reason=Run(job);
+            if(reason!=null)End(job,reason);
+        }
+        foreach(var p in items.Values)
+        {
+            Sample(p);
+            if(p.Lit)Repeat(p,EffectCues.Cigarette(p.Rig,p.Grip.At,p.Grip.Turn,p.Size),p.LitSerial,p.LitAt,111,167,"ember");
+            if(p.Fizzy)
+            {
+                var cue=EffectCues.HighballFizz(p.Rig,p.Grip.At,p.Grip.Turn,p.Size,p.Fill);
+                if(cue.Path==null){p.FizzAt=clock;p.FizzSerial=++serial;}
+                else Repeat(p,cue,p.FizzSerial,p.FizzAt,100,160,"fizz");
+            }
+        }
+        for(int i=tails.Count-1;i>=0;i--)
+        {
+            var tail=tails[i];
+            if(clock>=tail.End)tails.RemoveAt(i);
+            else effects.Add(tail.Effect with {AgeSeconds=(float)(clock-tail.Start)});
+        }
+    }
+}

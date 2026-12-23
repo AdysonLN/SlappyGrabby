@@ -5,7 +5,7 @@
 		<Authors>CandyApple</Authors>
 		<Product>Slappy &amp; Grabby</Product>
 		<Title>Slappy &amp; Grabby</Title>
-		<Version>0.1.1780</Version>
+		<Version>0.1.1782</Version>
 		<VersionComponents>3</VersionComponents>
 
 		<TargetFramework>net10.0-windows</TargetFramework>
@@ -70,6 +70,7 @@
 		<EmbeddedResource Include="Sounds\*.ogg" Exclude="Sounds\heart*.ogg" LogicalName="GrabbySlappy.Sounds.%(Filename).ogg"/>
 		<EmbeddedResource Include="Sounds\dps_*.txt" LogicalName="GrabbySlappy.Sounds.%(Filename).txt"/>
 		<EmbeddedResource Include="LeashFiles\*" LogicalName="GrabbySlappy.Leash.%(Filename)%(Extension)"/>
+		<EmbeddedResource Include="RpProps\RpProps.zip" LogicalName="GrabbySlappy.RpProps.zip"/>
 		<EmbeddedResource Include="HeartUi\*.png" LogicalName="GrabbySlappy.Ui.%(Filename).png"/>
 	</ItemGroup>
 </Project>

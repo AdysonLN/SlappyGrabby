@@ -57,6 +57,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool ThighJiggleBones;              // thighs: the iv_daitai_phys soft bones instead of j_asi_a
     public bool ShowCircles;
     public bool ShowHandPreview = true;         // (a ghost of your hand where a grab or slap would land)
+    public Dictionary<string, float[]>? RpEdits;   // (RP props: how you've moved the hand that holds each - by prop and hand)
+    public bool RpNativeEffects;                // (RP props: smoke, pours and bubbles, the game's own kind of effect - RpEffects.cs)
     public bool ShowPosePreview = true;         // (a sign's or a toy's hand lit itself, to move it by - HandleGhost.cs; off: a circle)
     public System.Numerics.Vector3 HandPreviewColor = new(0.28f, 0.65f, 0.88f);      // (the preview's colour)
     public System.Numerics.Vector3 HandPreviewFarColor = new(0.95f, 0.24f, 0.2f);    // (...and out of your arm's reach)
@@ -1085,6 +1087,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(idleFaceWindow);
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
+        windows.AddWindow(rpWindow = new RpPropsWindow(this));
+        RpEffectsCheck();
         faceCaptureWindow = new FaceCaptureWindow(this);
         windows.AddWindow(faceCaptureWindow);
         handDemoWindow = new HandDemoWindow(this);
@@ -1218,6 +1222,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.Toggle();
                 else if(arg.Equals("faces", StringComparison.OrdinalIgnoreCase) || arg.Equals("face", StringComparison.OrdinalIgnoreCase)) idleFaceWindow.Toggle();
                 else if(arg.Equals("signs", StringComparison.OrdinalIgnoreCase)) signsWindow.Toggle();
+                else if(arg.Equals("props", StringComparison.OrdinalIgnoreCase)) rpWindow.Toggle();
                 else if(arg.Equals("photo", StringComparison.OrdinalIgnoreCase)) { if(phoneUp) TakePhonePhoto(); else Say("[Slappy & Grabby] take the phone out first: /slappy phone."); }
                 else if(arg.Equals("signs off", StringComparison.OrdinalIgnoreCase)) LowerSign();
                 else if(arg.StartsWith("face ", StringComparison.OrdinalIgnoreCase) && !arg.Equals("face record", StringComparison.OrdinalIgnoreCase) &&
@@ -1306,6 +1311,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
         Step(UnhookRender);
         Step(() => nativeGhostHost?.Dispose());
+        Step(RpDispose);
         Step(PovHeadBack);   // (your head, shrunk in first person: as it was)
         Step(() => ResetCharacterEffects(true));
         Step(RestoreDpsSpeed);
@@ -1426,6 +1432,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         LetGoOfEverything("plugin turned off");
         try { StopToys(); } catch(Exception) { }
         try { PutToysAway(); } catch(Exception) { }
+        try { RpClear(); } catch(Exception) { }
         try { HugRelease(); } catch(Exception) { }
         try { RemoteStop(null); } catch(Exception) { }
         void Try(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[off] {ex.Message}"); } }
@@ -1579,7 +1586,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("render order", KeepRenderOrder);
         Step("phone", UpdatePhone);
         Step("toybox", UpdateToybox);
-        Step("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); EndHandles(); });
+        Step("rp props", () => { UpdateRpPairs(); UpdateRpProps(); }, RpClear);
+        Step("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); EndHandles(); });
         Step("face pose export", UpdateFacePoseExport);
         Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
         Step("zoom lock", UpdateZoomLock);
@@ -1680,7 +1688,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("dangle")) ApplyDangle(false);
             using(Time("limits")) ApplyJointLimits();
             HeadTrace("dangle+limits");
-            using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyRemoteToys(); ApplyToybox(); }
+            using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyRemoteToys(); ApplyToybox(); ApplyRpProps(); }
             HeadTrace("dps");
             using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); ApplyRemoteClamps(); ApplyPatKicks(); }
             HeadTrace("jiggle");

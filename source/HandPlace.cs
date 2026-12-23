@@ -405,6 +405,18 @@ internal sealed class HandPlaceArm {
         return (new Vector3(row[8], row[9], row[10]), new Vector3(row[11], row[12], row[13]));
     }
 
+    /// <summary>How uneasy a hand turned so would be at a place (a few: easy) - without moving there.</summary>
+    internal float Try(Vector3 at, Vector3 fingers, Vector3 palm) {
+        Span<float> row = stackalloc float[HandPlace.Columns], q = stackalloc float[N];
+        var table = side >= 0 && HandPlace.Near(side, at) ? side : HandPlace.Near(0, at) ? 0 : 1;
+        HandPlace.Look(table, at, null, row);
+        HandPlace.Give(at, row, fingers, palm, 60 * D, 0, 0, q, out var cost);
+        // (what the wrist can't do counts for more here than where it's put: that's to be chosen)
+        var p = HandPlace.Pose(q);
+        var off = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(fingers), p.Fingers), -1, 1)) + MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(palm), p.Palm), -1, 1));
+        return cost + .25f * off / D;
+    }
+
     // (a near look first, 35 degrees either way; all the way round only when that breaks something)
     private static float Place(Vector3 at, ReadOnlySpan<float> row, Vector3 fingers, Vector3 palm, float was, float keep, Span<float> q, out float cost) {
         static float Of(ReadOnlySpan<float> q) { var (c, deep) = HandPlace.Uneasy(q); return c + 3000 * MathF.Max(0, deep - .004f); }
