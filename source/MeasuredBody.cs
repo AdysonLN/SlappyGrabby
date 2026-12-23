@@ -71,10 +71,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where an opening's skin is, in the hip bone's own space: at rest and as last drawn closed. Start: the StartBy a
-    /// spot comes with, there (it's At and StartBy together that sit on the opening).</summary>
-    private sealed class OpeningPlace(Vector3 rest, Vector3 now, Vector3 start) {
+    /// spot comes with, there (it's At and StartBy together that sit on the opening). Canal: the way its canal runs in from
+    /// there, as last drawn closed (none: this body has none that tells).</summary>
+    private sealed class OpeningPlace(Vector3 rest, Vector3 now, Vector3 start, Vector3 canal) {
         public readonly Vector3 Rest = rest, Start = start;
-        public Vector3 Now = now;
+        public Vector3 Now = now, Canal = canal;
     }
 
     /// <summary>What's worked out once from what was measured, for everyone who wears the same. A spot's bones: their places in
@@ -95,7 +96,7 @@ public sealed partial class Plugin {
             for(var i = 0; i < 4; i++) Balls[i] = balls[i] is { } b ? Of([b.Middle, b.Front]) : [];
             for(var i = 0; i < 2; i++) {
                 Fronts[i] = balls[i] is { } b ? Of([b.Front]) : [];
-                Holes[i] = holes[i] is { } h ? Of([h.Spot, .. h.Left, .. h.Right]) : [];
+                Holes[i] = holes[i] is { } h ? Of([h.Spot, .. h.Left, .. h.Right, h.Inner ?? h.Spot]) : [];
                 Hip[i] = body.BoneNamed(DpsBone(i));
             }
             Shaft = body.Parts.Shaft is { } shaft ? Of([.. shaft.Rings.Select(r => r.Middle), shaft.Tip]) : [];
@@ -107,7 +108,8 @@ public sealed partial class Plugin {
                 if(holes[i] is { } h && Hip[i] >= 0 && Matrix4x4.Decompose(body.Bones[Hip[i]].Reference, out _, out var turn, out var bone)) {
                     var undo = Quaternion.Inverse(turn);
                     var at = Vector3.Transform(h.Spot.Rest - bone, undo);
-                    if(float.IsFinite(at.X + at.Y + at.Z)) Rest[i] = new(at, at, Vector3.Transform(DpsDefault(i).StartBy, undo));
+                    if(float.IsFinite(at.X + at.Y + at.Z)) Rest[i] = new(at, at, Vector3.Transform(DpsDefault(i).StartBy, undo),
+                        h.Inner is { } inner ? Vector3.Transform(Vector3.Normalize(inner.Rest - h.Spot.Rest), undo) : default);
                 }
                 if(body.Parts.Ear(i == 0) is { Bones.Length: > 0 } ear && Matrix4x4.Invert(body.Bones[ear.Bones[0]].Reference, out var back))
                     Ears[i] = (body.Bones[ear.Bones[0]].Name, Vector3.Transform(ear.Tip.Rest, back));
@@ -417,12 +419,26 @@ public sealed partial class Plugin {
         return MeasuredAsk(actor)?.Openings[which] is { } at ? (atRest ? at.Rest : at.Now) - at.Start : hole.At;
     }
 
+    /// <summary>The way the canal runs in from a spot left as it comes, on a measured body, in the hip bone's own space - for a
+    /// middle point left as it comes too. False: one set by hand, or no canal that tells.</summary>
+    private bool MeasuredCanal(nint actor, int which, DpsHole hole, out Vector3 way) {
+        way = default;
+        if(!config.MeasuredSpots || !HoleLeftAlone(hole, which) || MathF.Abs(hole.MidAlong - dpsDefaults[which].MidAlong) >= 0.001f ||
+           Vector3.Distance(hole.Mid, dpsDefaults[which].Mid) >= 0.001f || MeasuredAsk(actor)?.Openings[which] is not { } place) return false;
+        way = place.Canal;
+        return way != default;
+    }
+
+    /// <summary>How far a spot's middle point is moved off the line, as it is on that body now: as set, or onto its canal.</summary>
+    internal Vector3 HoleMid(nint actor, int which, DpsHole hole) =>
+        DpsHoleWorld(actor, which, hole, out _, out _, out _, out _, out var moved) ? moved : hole.Mid;
+
     /// <summary>Where a body's openings are. They go with the hip bone alone, as the spots do: the opening's own bones are moved
     /// by what goes in (HolePose), and where that goes would follow them. (Measured again: as far off its rest as it was till now.)</summary>
     private static OpeningPlace?[] MeasuredOpenings(MeasuredOutfit outfit, OpeningPlace?[] before) {
         var found = new OpeningPlace?[2];
         for(var which = 0; which < 2; which++)
-            if(outfit.Rest[which] is { } at) found[which] = new(at.Rest, before[which] is { } was ? at.Rest + was.Now - was.Rest : at.Rest, at.Start);
+            if(outfit.Rest[which] is { } at) found[which] = new(at.Rest, before[which] is { } was ? at.Rest + was.Now - was.Rest : at.Rest, at.Start, at.Canal);
         return found;
     }
 
@@ -431,8 +447,11 @@ public sealed partial class Plugin {
         for(var which = 0; which < 2; which++) {
             if(m.Openings[which] is not { } place || (which == 0 ? m.Parts!.Front : m.Parts!.Rear) is not { } opening ||
                !Matrix4x4.Decompose(m.Seen[m.Outfit!.Hip[which]], out _, out var turn, out var bone)) continue;
-            var at = Vector3.Transform(opening.Spot.At(m.Seen).At - bone, Quaternion.Inverse(turn));
-            if(float.IsFinite(at.X + at.Y + at.Z) && Vector3.DistanceSquared(at, place.Now) > 1e-8f) place.Now = at;
+            var undo = Quaternion.Inverse(turn);
+            var at = Vector3.Transform(opening.Spot.At(m.Seen).At - bone, undo);
+            if(!float.IsFinite(at.X + at.Y + at.Z)) continue;
+            if(Vector3.DistanceSquared(at, place.Now) > 1e-8f) place.Now = at;
+            if(opening.Inner is { } inner) place.Canal = SafeNormal(Vector3.Transform(inner.At(m.Seen).At - bone, undo) - at, place.Canal);
         }
     }
 

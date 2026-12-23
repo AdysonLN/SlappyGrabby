@@ -69,7 +69,8 @@ public sealed partial class Plugin {
         if(!HoleLeftAlone(hole, which))
             return MeasuredAim(who, which, hole) is { } at ? $"where it was put by hand, {Vector3.Distance(at, aim) * 100:0.0} cm from the measured spot" : "where it was put by hand";
         if(!config.MeasuredSpots) return "usual spot (Fit to each body is off)";
-        return MeasuredAsk(who)?.Openings[which] == null ? "usual spot (not measured)" : $"measured, {LineUpHoleShift(who, which).Length() * 100:0.0} cm from the usual spot";
+        return MeasuredAsk(who)?.Openings[which] == null ? "usual spot (not measured)" :
+            $"measured, {LineUpHoleShift(who, which).Length() * 100:0.0} cm from the usual spot{(MeasuredCanal(who, which, hole, out _) ? ", the middle along its canal" : string.Empty)}";
     }
 
     private sealed unsafe class BodyView(Plugin plugin) {

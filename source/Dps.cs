@@ -997,8 +997,13 @@ public sealed partial class Plugin {
 
     /// <summary>...and the two points it goes by after the spot (world): the one between, and the one inside (as far
     /// in as it goes).</summary>
-    private unsafe bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 midAt, out Vector3 insideAt) {
+    private bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 midAt, out Vector3 insideAt) =>
+        DpsHoleWorld(actor, which, hole, out at, out way, out midAt, out insideAt, out _);
+
+    /// <summary>...and how far the one between is moved off the line (as DpsHole.Mid).</summary>
+    private unsafe bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 midAt, out Vector3 insideAt, out Vector3 midBy) {
         at = way = midAt = insideAt = default;
+        midBy = hole.Mid;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         if(!Read(pose, BoneIndex(HandBody(actor), pose, DpsBone(which)), out var boneAt, out var boneTurn)) return false;
@@ -1049,7 +1054,11 @@ public sealed partial class Plugin {
         // part of the way there, moved off the line as set)
         var deep = hasInside ? MathF.Max(Vector3.Distance(inside, spot), 0.03f) : which == DpsTits ? 0.35f : 0.12f;
         var modelInside = model + modelWay * deep;
-        var modelMid = Vector3.Lerp(model, modelInside, Math.Clamp(hole.MidAlong, 0.05f, 0.95f)) + Vector3.Transform(hole.Mid, lean);
+        var toMid = modelWay * (deep * Math.Clamp(hole.MidAlong, 0.05f, 0.95f));
+        // (left as it comes, on a body with a canal of its own: as far in as ever, but along that - MeasuredBody.cs)
+        if(MeasuredCanal(actor, which, hole, out var canal))
+            midBy = Vector3.Transform(Vector3.Transform(canal, boneTurn) * (toMid + Vector3.Transform(hole.Mid, lean)).Length() - toMid, Quaternion.Inverse(lean));
+        var modelMid = model + toMid + Vector3.Transform(midBy, lean);
         insideAt = rootAt + Vector3.Transform(modelInside * rootScale, rootTurn);
         midAt = rootAt + Vector3.Transform(modelMid * rootScale, rootTurn);
         way = SafeNormal(Vector3.Transform(modelWay, rootTurn), Vector3.UnitZ);
