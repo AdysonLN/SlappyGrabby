@@ -3034,9 +3034,8 @@ public sealed partial class Plugin {
                 var analTurn = Quaternion.Identity;
                 var analTilt = Quaternion.Identity;
                 Vector3 analPivot = Vector3.Zero, analShift = Vector3.Zero, analTip = Vector3.Zero;
-                Vector3 Mine(Vector3 world) => Vector3.Transform(world - rootAt, toMine) / rootScale;
-                var frontSeen = DpsHoleWorld(hold.Actor, 0, DpsHoleFor(hold.Actor, 0), out var frontWorld, out _);
-                if(hold.FingerWhich == 1 && frontSeen && DpsHoleWorld(hold.Actor, 1, hold.FingerHole, out var backWorld, out _)) {
+                if(hold.FingerWhich == 1 && DpsHoleWorld(hold.Actor, 0, DpsHoleFor(hold.Actor, 0), out var frontWorld, out _) && DpsHoleWorld(hold.Actor, 1, hold.FingerHole, out var backWorld, out _)) {
+                    Vector3 Mine(Vector3 world) => Vector3.Transform(world - rootAt, toMine) / rootScale;
                     var spine = Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_sebo_c"), out var herChest, out _) ? herChest - kosiAt : Vector3.UnitY;
                     var upMine = SafeNormal(Vector3.Transform(Vector3.Transform(spine, herTurn), toMine), Vector3.UnitY);
                     analTurn = Quaternion.CreateFromAxisAngle(upMine, MathF.PI);
@@ -3060,24 +3059,11 @@ public sealed partial class Plugin {
                 var shapeT = Math.Clamp(hold.GripT, 0f, 1f) * Math.Clamp(hold.StrokeAmount, 0.1f, 1f);
                 var rub = FingerRubbing;
                 var inside = FingerInside;
-                // (her body measured: all the way to her opening. The shapes were made with her pussy's spot on it, and that spot's
-                // start lies 2.5 cm behind it: the fingertip came down that far in front of her pussy, and from behind - turned about
-                // that start - as far behind her butthole. So the hand comes to her opening as it goes in, and from behind it's on
-                // her butthole all along: rubbing, the tip half a cm out of it)
-                var going = Math.Clamp(hold.GripT, 0f, 1f);
-                Vector3 toEntry = Vector3.Zero, rubToEntry = Vector3.Zero;
-                if(openingShift != Vector3.Zero && frontSeen) {
-                    var spotCm = new Vector3(dpsDefaults[0].At.X, dpsDefaults[0].At.Y, dpsDefaults[0].At.Z * mirrorZ) * 100f;   // (KosiAt mirrors it back)
-                    toEntry = Mine(frontWorld) - KosiAt(spotCm);
-                    if(hold.FingerWhich == 1) rubToEntry = KosiAt(spotCm + new Vector3(0.5f, 0f, 0f)) - KosiAt(rub.Tip);
-                }
-                Vector3 ToEntry(float gone, float shape) => hold.FingerWhich == 1 ? toEntry + rubToEntry * (1f - shape) : toEntry * gone;
-                var entered = moved + ToEntry(going, shapeT);
-                if(hold.FingerWhich == 1) analTip = AnalTurned(KosiAt(Vector3.Lerp(rub.Tip, inside.Tip, shapeT)) + entered);
-                var knuckleAt = Anal(KosiAt(Vector3.Lerp(rub.Knuckle, inside.Knuckle, shapeT)) + entered);
-                var middleAt = Anal(KosiAt(Vector3.Lerp(rub.Middle, inside.Middle, shapeT)) + entered);
-                var lastAt = Anal(KosiAt(Vector3.Lerp(rub.Last, inside.Last, shapeT)) + entered);
-                var tipAt = Anal(KosiAt(Vector3.Lerp(rub.Tip, inside.Tip, shapeT)) + entered);
+                if(hold.FingerWhich == 1) analTip = AnalTurned(KosiAt(Vector3.Lerp(rub.Tip, inside.Tip, shapeT)) + moved);
+                var knuckleAt = Anal(KosiAt(Vector3.Lerp(rub.Knuckle, inside.Knuckle, shapeT)) + moved);
+                var middleAt = Anal(KosiAt(Vector3.Lerp(rub.Middle, inside.Middle, shapeT)) + moved);
+                var lastAt = Anal(KosiAt(Vector3.Lerp(rub.Last, inside.Last, shapeT)) + moved);
+                var tipAt = Anal(KosiAt(Vector3.Lerp(rub.Tip, inside.Tip, shapeT)) + moved);
                 // (the joints and tip off the knuckle as far as your own middle finger's long against the pose's (as drawn:
                 // knuckle to middle joint, to the last, and on to its tip - FingerTip): a longer, shorter hand's tip lands too)
                 float myLength = 0;
@@ -3102,8 +3088,8 @@ public sealed partial class Plugin {
                 fingerGraspDepth = (GraspRubDepth + (GraspInDepth - GraspRubDepth) * shapeT) * raceScale * herScale.Y;
                 // (and what the body bends forward to reach, if it has to: the further of the two knuckles - the same all
                 // through the stroke, so the arm does the in and out, not the body - FingerReachBend)
-                var reachRub = Anal(KosiAt(rub.Knuckle) + moved + ToEntry(0f, 0f));
-                var reachInside = Anal(KosiAt(inside.Knuckle) + moved + ToEntry(1f, 1f));
+                var reachRub = Anal(KosiAt(rub.Knuckle) + moved);
+                var reachInside = Anal(KosiAt(inside.Knuckle) + moved);
                 hold.FingerReachWorld = ToWorld(Vector3.Distance(shoulder, reachRub) >= Vector3.Distance(shoulder, reachInside) ? reachRub : reachInside);
                 hold.FingerReachFrame = renderFrame;
                 surface = fingerTipAt;
