@@ -41,24 +41,33 @@ public sealed partial class Plugin {
 
     private static readonly int[] DpsAims = { 0, 1, 2, DpsTits };
 
-    /// <summary>The spots DPS aims for on someone, as it would right now - and, a grey ring, where it'd aim for one that's been
-    /// measured if it weren't.</summary>
+    /// <summary>The spots DPS aims for on someone, as it would right now - and, a grey ring, the usual spot of one that's measured,
+    /// or the measured spot of one that was moved by hand.</summary>
     private void DrawDpsAims(ImDrawListPtr list, nint who) {
         foreach(var which in DpsAims) {
             var hole = DpsHoleFor(who, which);
             DrawDpsMarker(list, who, which, hole);
             var shift = LineUpHoleShift(who, which);
-            if(shift != Vector3.Zero && DpsHoleWorld(who, which, hole, out var at, out _) && GameGui.WorldToScreen(at - shift, out var usual)) list.AddCircle(usual, 5 * UiScale, 0xFFC0C0C0, 16, 2f);
+            var other = shift != Vector3.Zero && DpsHoleWorld(who, which, hole, out var at, out _) ? at - shift : MeasuredAim(who, which, hole);
+            if(other is not { } ring || !GameGui.WorldToScreen(ring, out var seen)) continue;
+            list.AddCircle(seen, 5 * UiScale, 0xFFC0C0C0, 16, 2f);
+            list.AddText(seen + new Vector2(8, 5) + new Vector2(1, 1), 0xE0000000, shift != Vector3.Zero ? "usual" : "measured");
+            list.AddText(seen + new Vector2(8, 5), 0xFFC0C0C0, shift != Vector3.Zero ? "usual" : "measured");
         }
     }
+
+    /// <summary>Where DPS would aim (world) if a spot moved by hand were left to the measuring. Null: not moved, or not measured.</summary>
+    private Vector3? MeasuredAim(nint who, int which, DpsHole hole) =>
+        which is 0 or 1 && !HoleLeftAlone(hole, which) && MeasuredOpeningAt(who, which, out _) && DpsHoleWorld(who, which, dpsDefaults[which], out var at, out _) ? at : null;
 
     /// <summary>What a spot DPS aims for on someone goes by.</summary>
     private string DpsAimNote(nint who, int which) {
         var hole = DpsHoleFor(who, which);
-        if(!DpsHoleWorld(who, which, hole, out _, out _)) return "not found right now";
+        if(!DpsHoleWorld(who, which, hole, out var aim, out _)) return "not found right now";
         if(which == 2) return MouthMiddle(who, out _) ? "middle of the lips" : "usual spot";
         if(which == DpsTits) return "between the breasts";
-        if(!HoleLeftAlone(hole, which)) return "where it was put by hand";
+        if(!HoleLeftAlone(hole, which))
+            return MeasuredAim(who, which, hole) is { } at ? $"where it was put by hand, {Vector3.Distance(at, aim) * 100:0.0} cm from the measured spot" : "where it was put by hand";
         if(!config.MeasuredSpots) return "usual spot (Fit to each body is off)";
         return MeasuredAsk(who)?.Openings[which] == null ? "usual spot (not measured)" : $"measured, {LineUpHoleShift(who, which).Length() * 100:0.0} cm from the usual spot";
     }
@@ -212,7 +221,7 @@ public sealed partial class Plugin {
                 if(showAims && !guarded) {
                     ImGui.Text("Where DPS aims");
                     foreach(var which in DpsAims) { ImGui.Bullet(); ImGui.TextWrapped($"{DpsNames[which]}: {plugin.DpsAimNote(who, which)}"); }
-                    ImGui.TextDisabled("Grey ring: the usual spot, where a measured one differs.");
+                    ImGui.TextWrapped("One put by hand stays there. To go by the measured spot, press Clear for it in Settings, DPS, DPS configurations.");
                     if(!ofTarget && plugin.MeasuredNote is { Length: > 0 } note) ImGui.TextDisabled(note);
                     ImGui.Separator();
                 }
