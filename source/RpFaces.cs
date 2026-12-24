@@ -1,0 +1,42 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using SlappyProps;
+
+namespace GrabbySlappy;
+
+// The face with a prop: lips to a glass's rim and round a cigarette, cheeks drawn in on a drag, blown out after, the mouth
+// stretched for lipstick and pressed together when it's on, a smile over flowers. What the scene says each moment; worn as a
+// sign's face is, over the idle one (a DPS's own goes first).
+public sealed partial class Plugin {
+    private static class RpFaceLayers {
+        public static readonly FaceDelta[] Pucker = Array.FindAll(IdlePose.PuckerUp(), d => PreviewRegion(d.Bone) == FaceRegion.Mouth);
+        public static readonly FaceDelta[] Smile = Array.FindAll(FaceSmile, d => PreviewRegion(d.Bone) is FaceRegion.Cheeks or FaceRegion.Brows);
+        public static readonly FaceDelta[] SmileLips = IdleLips(.85f, .95f);
+        /// <summary>Lips parted round something and closed on it: how far each part goes, by how thick that is - ahead, up or down
+        /// out of its way, in from the corners.</summary>
+        public static readonly (string Bone, float Ahead, float Off, float In)[] Round = {
+            ("ulip_01", .16f, .20f, .14f), ("ulip_02", .16f, .36f, .14f), ("umlip_01", .16f, -.02f, .42f), ("umlip_02", .16f, -.16f, .42f), ("uslip", .06f, 0, .34f),
+            ("dlip_01", .16f, -.32f, .14f), ("dlip_02", .16f, -.46f, .14f), ("dmlip_01", .16f, 0, .42f), ("dmlip_02", .16f, .14f, .42f), ("dslip", .06f, 0, .34f),
+        };
+    }
+
+    private FaceCue? RpFaceOf(nint actor) {
+        if(rpScene is not { } scene || rpItems.Count == 0) return null;
+        FaceCue? most = null;
+        foreach(var cue in scene.Faces) if(cue.Actor == actor && cue.Show > .001f && (most is not { } had || cue.Show > had.Show)) most = cue;
+        return most;
+    }
+
+    private const float RpHollowMost = .3f;                // (a drag: the cheeks only a little in)
+
+    /// <summary>A face for this moment, as a sign's: null - none.</summary>
+    private SignExpression? RpFaceFor(nint actor) {
+        if(RpFaceOf(actor) is not { } cue || !float.IsFinite(cue.Mouth + cue.Pucker + cue.Inhale + cue.Lids + cue.Smile + cue.Show)) return null;
+        return new SignExpression(Gesture.None, Math.Clamp(cue.Show, 0, 1), 0, 0, Math.Clamp(cue.Lids, 0, 1), Math.Clamp(cue.Smile, 0, 1), Math.Clamp(cue.Mouth, 0, 1), 0, 0, 0, 0) {
+            Prop = true, Pucker = Math.Clamp(cue.Pucker, 0, 1), Hollow = Math.Clamp(cue.Inhale, 0, 1) * RpHollowMost, Swallow = Math.Clamp(cue.Swallow, 0, 1),
+            // (as much as it is, however little of the face is shown; the body's own metres)
+            Round = float.IsFinite(cue.Round) ? Math.Clamp(cue.Round / MathF.Max(rpLips.TryGetValue(actor, out var mouth) ? mouth.Scale : 1, .05f) / MathF.Max(cue.Show, .2f), 0, .012f) : 0,
+        };
+    }
+}

@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using SlappyProps;
+
+namespace GrabbySlappy;
+
+// How a hand holds something is looked for - a pack, a cigarette between the fingertips: thousands of ways the fingers could
+// be, ten thousandths of a second each. Once for a hand and a thing, on another thread; kept from then on.
+public sealed partial class Plugin {
+    private sealed class RpGripKept {
+        public RpHow How;
+        public required RpHandForm Hand;
+        public float Palm, Size, Spot;
+        public volatile RpGripped? Grip;
+        public volatile bool Failed;
+        public long Used;
+        public bool For(in RpHow how, RpHandForm hand, float palm, float size, float spot) => How == how && MathF.Abs(Size - size) < .005f * size &&
+            MathF.Abs(Palm - palm) <= .01f * palm && MathF.Abs(Spot - spot) < 1e-5f && (ReferenceEquals(Hand, hand) || Hand.Like(hand));
+    }
+
+    private const int RpGripsMost = 160;                   // (kept at once: those of a good dozen hands)
+    private static readonly List<RpGripKept> rpGripsKept = new();
+    private static Task rpGripsWork = Task.CompletedTask;  // (one after another: never a burst of them)
+    private static long rpGripsUsed;
+
+    private static RpGripKept? RpGripKnown(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
+        lock(rpGripsKept) {
+            foreach(var kept in rpGripsKept) if(kept.For(how, hand, palm, size, spot)) { kept.Used = ++rpGripsUsed; return kept; }
+            return null;
+        }
+    }
+
+    private static RpGripKept RpGripAdd(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
+        lock(rpGripsKept) {
+            if(rpGripsKept.Count >= RpGripsMost) {
+                var oldest = 0;
+                for(var i = 1; i < rpGripsKept.Count; i++) if(rpGripsKept[i].Used < rpGripsKept[oldest].Used) oldest = i;
+                rpGripsKept.RemoveAt(oldest);
+            }
+            var kept = new RpGripKept { How = how, Hand = hand, Palm = palm, Size = size, Spot = spot, Used = ++rpGripsUsed };
+            rpGripsKept.Add(kept);
+            return kept;
+        }
+    }
+
+    /// <summary>How that hand holds that: as kept - or worked out here and now.</summary>
+    private static RpGripped RpGripFor(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
+        palm = MathF.Max(palm, .01f);
+        var kept = RpGripKnown(how, hand, palm, size, spot);
+        if(kept?.Grip is { } known) return known;
+        kept ??= RpGripAdd(how, hand, palm, size, spot);
+        return kept.Grip = RpGripWork(how, hand, palm, size, spot);
+    }
+
+    /// <summary>Is it known by now? Not yet: it's being worked out.</summary>
+    private static bool RpGripReady(RpHow how, RpHandForm hand, float palm, float size, float spot) {
+        palm = MathF.Max(palm, .01f);
+        if(RpGripKnown(how, hand, palm, size, spot) is { } kept) return kept.Grip != null || kept.Failed;
+        kept = RpGripAdd(how, hand, palm, size, spot);
+        lock(rpGripsKept) rpGripsWork = rpGripsWork.ContinueWith(_ => {
+            try { kept.Grip ??= RpGripWork(how, hand, palm, size, spot); } catch(Exception) { kept.Failed = true; }
+        }, TaskScheduler.Default);
+        return false;
+    }
+
+    /// <summary>The ways a prop's held that are needed now. A cigarette's in every pose come along: held another way, that's there too.</summary>
+    private static bool RpGripsReady(RpItem item, RpArm arm, float scale) {
+        if(rpGripsAtOnce || arm.Form is not { } form) return true;
+        var p = item.P;
+        var palm = arm.HandLength * scale;
+        var spot = p.Rig.Anchor.Z;
+        bool Has(RpHow how) => RpGripReady(how, form, palm, p.Size, spot);
+        if(p.Rig.Kind != "smoke") return Has(RpHowOf(p));
+        var plain = RpHowOf(p.Type, p.Rig);
+        var ready = true;
+        void Pose(int pose) {
+            var how = pose is 2 or 4 ? plain with { Kind = RpHoldKind.Dart, Pose = pose } : plain with { Pose = pose };
+            var (held, lips) = RpSmokeHolds(how, pose);
+            var both = Has(held) & Has(lips);
+            if(pose == p.Pose) ready &= both;
+        }
+        Pose(p.Pose);
+        if(p.Pack != null || p.Goal != null) ready &= Has(RpPluckOf(plain));
+        // (the rest once it's in the hand)
+        if(ready && arm.Weight >= 1) for(var pose = 0; pose < PropScene.SmokePoses; pose++) if(pose != p.Pose) Pose(pose);
+        return ready;
+    }
+
+    private static bool rpGripsAtOnce;                     // (tests: no other thread)
+
+    /// <summary>How one's held, and how it's held at the lips.</summary>
+    private static (RpHow Held, RpHow Lips) RpSmokeHolds(RpHow how, int pose) {
+        var held = pose < 2 ? how with { Pose = 5 + pose } : how;
+        return (held, pose is < 2 or 4 ? how with { Pose = pose == 4 ? 7 : 4 } : held);
+    }
+    private static RpHow RpPluckOf(RpHow how) => how with { Kind = RpHoldKind.Dart, Pose = 8 };
+}

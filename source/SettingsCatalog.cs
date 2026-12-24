@@ -47,7 +47,7 @@ public sealed partial class Plugin {
 
         private static Option PreviewColour(string id, string label, string description, Tint field) =>
             new(Page.Grab, "Preview", id, label, description, "hand preview ghost color hue red blue", Kind: Control.Colour,
-                Requires: c => c.ShowHandPreview ? null : "Enable Show hand preview.", Colour: field);
+                Requires: c => c.ShowHandPreview || c.ShowPosePreview ? null : "Enable a hand preview.", Colour: field);
 
         private static Option Note(string id, string label, string description, Settings.NoteWays way) =>
             new(Page.Notifications, "Keybind status", id, label, description, "mirror hands hand lock status notes",
@@ -147,11 +147,10 @@ public sealed partial class Plugin {
             Binding(24,"DPS","ToyMotionKey","Toy motion","Toys: the toy in your hand goes in and out of the nearest spot.",c=>ref c.ToyMotionKey),
             Binding(18,"Other","PhoneAimKey","Aim selfie camera","Hold to aim. Tap to face yourself.",c=>ref c.PhoneAimKey),
             Binding(17,"Other","ToysStopKey","Stop all toys","Stops all devices and disables toys.",c=>ref c.ToysStopKey),
-            Toggle(Page.Grab,"Preview","ShowHandPreview","Show hand preview","", "ghost hover slap",c=>ref c.ShowHandPreview,
-                "Show hand outlines while aiming a grab or slap.",requires:c=>c.UseHands ? null : "Enable Grab with hands."),
-            Toggle(Page.Grab,"Preview","HandPreviewGpu","Draw preview on GPU","Draws the hand in the game world instead of as an overlay.", "ghost graphics card renderer",c=>ref c.HandPreviewGpu,
-                warning:"Experimental. It may not show properly until you grab or slap once.",
-                requires:c=>!c.UseHands ? "Enable Grab with hands." : c.ShowHandPreview ? null : "Enable Show hand preview."),
+            Toggle(Page.Grab,"Preview","ShowHandPreview","Hand preview for grabs","Shows where your hand would land while you aim a grab or slap.", "ghost hover slap gpu graphics card",c=>ref c.ShowHandPreview,
+                warning:"Uses more performance. Still in development.",requires:c=>c.UseHands ? null : "Enable Grab with hands."),
+            Toggle(Page.Grab,"Preview","ShowPosePreview","Hand preview for pose adjust","Lights up a sign or toy hand when you hover it, so you can drag it. Off: a circle instead.", "ghost hover sign toy hand handle circle edit pose gpu",c=>ref c.ShowPosePreview,
+                warning:"Still in development."),
             PreviewColour("HandPreviewColor","Preview colour","",c=>ref c.HandPreviewColor),
             PreviewColour("HandPreviewFarColor","Out of reach colour","The preview pulses in this colour.",c=>ref c.HandPreviewFarColor),
             Toggle(Page.Grab,"Movement","GrabCrouchOn","Crouch to reach","Crouch or kneel when a grab is out of reach.", "kneel",c=>ref c.GrabCrouchOn,warning:"Experimental. Your character may step closer."),
@@ -210,6 +209,7 @@ public sealed partial class Plugin {
             new(Page.Toys,"Devices","Devices","Device connection and routing","Requires Intiface Central running locally.", "address server connect remote maximum intensity vibration strength depth slaps impact",Kind:Control.Editor),
             Toggle(Page.Sound,"Effects","SoundLeash","Leash and chain","", "audio mute",c=>ref c.SoundLeash),
             Toggle(Page.Sound,"Effects","SoundSlaps","Slaps","", "audio mute",c=>ref c.SoundSlaps),
+            Toggle(Page.Sound,"Effects","RpSounds","RP Props","A lighter's click, smoke breathed out.", "smoke lighter cigarette rp audio mute",c=>ref c.RpSounds),
             Toggle(Page.Sound,"Effects","SoundKiss","Kisses","", "audio mute",c=>ref c.SoundKiss),
             Toggle(Page.Sound,"Effects","SoundDps","DPS sounds","Play interaction sounds.", "audio mute moan impacts",c=>ref c.SoundDps),
             Toggle(Page.Sound,"Effects","SoundDpsOthers","Other pairs","Hear nearby DPS interactions outside your own scene.", "audio mute",c=>ref c.SoundDpsOthers,requires:SoundRequired),

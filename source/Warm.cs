@@ -7,62 +7,71 @@ using System.Threading;
 
 namespace GrabbySlappy;
 
-// The hands' code compiled ahead, on a quiet thread of its own as the plugin loads: .NET compiles a method the first time
-// it's run, and the big ones took so long that the first grab (or the first ghost hand) froze the game for a moment. A
-// plugin's code is compiled whole the first time, so what's made here is what runs. Nothing is run, only compiled; one
-// that can't be is left for its first use, as before.
+// The plugin's code compiled ahead, on a few quiet threads as it loads: .NET compiles a method the first time it's run -
+// left to that, the first frame froze the game for up to half a second, and the first use of anything else (a window, a
+// kiss, a cigarette...) again. The game's tables looked things up in are read in then too. Our part of the frame waits
+// until it's all there (a second or two). A plugin's code is compiled whole the first time, so what's made here is what
+// runs. Nothing is run, only compiled; one that can't be is left for its first use, as before. (By AdysonLN)
 public sealed partial class Plugin {
     private volatile string warmNote = "not yet";
-    private volatile bool warmStop;
+    private volatile bool warmStop, warmDone;
+    private readonly long warmFrom = Stopwatch.GetTimestamp();
 
-    // (the ones a first grab, slide or ghost hand runs that take the longest to compile - their local functions with them)
-    private static readonly string[] WarmNames = {
-        "ApplyHandSet", "ElbowSwingFor", "Release", "KissLegsApply", "WrapFingers", "CaptureGhostHand", "MeshPick", "TryPlanHands", "UpdateDelta",
-        "Signature", "CancelAfterUs", "SkinBoneNow", "AnchorHand", "AddTargets", "ApplyChain", "FingerReachBend", "HandsLegs", "StepAndApply", "DrawFrom",
-        "ShaftGripFromArm", "TableGrip", "JointLimitsOne", "SolveHandPreview", "MakeGhostSkin", "TryDrawNativeGhost", "BlendArm", "HandsTwist", "WrapJoint",
-        "NaturalArmRest", "AddTorsoOf", "GhostSkinBonesOf", "ApplyHands", "PoseFingers", "SideSolve", "Run", "RequestSkin", "PartFrame", "Follow", "FingerFollow",
-        "DropGoneHolds", "SkinNow", "GripFrame", "ModelFiles", "PresetFor", "ClearPole", "Read", "CrouchShownBone", "PoseNaturalArm", "SlapOne", "SlapBoth",
-        "UpdatePartners", "FrameTurn", "CaptureGhostSkin", "ShaftRing", "KeepHeadOnTarget", "HandMeet", "TurnFrame", "UpdateHandPreview", "PickHands", "PickSkin",
-        "PickBonesNear", "SideReach", "CompleteHand", "DragOne", "HandsBack", "ResetToReference", "PalmDepth", "PoseSkin", "UploadSkin", "ShaftFrame", "RecordPre",
-        "PenisRing", "PrepareNativeGhost", "Search", "AnchorNow", "BuildTorso", "FindTargets", "UpdateInteraction", "NewPlannedHold", "StartGrip", "HandPointNow",
-        "HandSkinOn", "SkinPointNow", "NearestSkin", "SkinGap", "RotateSubtree", "PalmNormal", "FingersSeen", "TryStartHands", "BoneIndex", "InitializeShaders",
-        "InitializeStates", "InitializeTargets", "OnTargets", "SkinTarget", "Pose",
-    };
+    /// <summary>Our part of the frame can run: the code's compiled - or it's taking too long (a very busy start).</summary>
+    private bool CodeReady => warmDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 10;
 
     private void WarmUp() {
-        var thread = new Thread(() => {
-            var started = Stopwatch.GetTimestamp();
-            int done = 0, failed = 0;
+        static Thread Quiet(ThreadStart work) {
+            var thread = new Thread(work) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Slappy & Grabby warm-up" };
+            thread.Start();
+            return thread;
+        }
+        Quiet(() => {
             try {
-                foreach(var method in WarmMethods()) {
-                    if(warmStop) return;
-                    try { RuntimeHelpers.PrepareMethod(method.MethodHandle); done++; } catch(Exception) { failed++; }
+                var methods = WarmMethods();
+                int next = -1, failed = 0;
+                void Compile() {
+                    for(int i; !warmStop && (i = Interlocked.Increment(ref next)) < methods.Count;)
+                        try { RuntimeHelpers.PrepareMethod(methods[i].MethodHandle); } catch(Exception) { Interlocked.Increment(ref failed); }
                 }
-                warmNote = FormattableString.Invariant($"{done} methods in {Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms, on another thread{(failed > 0 ? $" ({failed} left for later)" : "")}");
+                var others = new Thread[Math.Clamp(Environment.ProcessorCount / 2, 1, 4) - 1];
+                for(var i = 0; i < others.Length; i++) others[i] = Quiet(Compile);
+                HandPlace.Load();
+                WarmTables();
+                Compile();
+                foreach(var other in others) other.Join();
+                warmNote = FormattableString.Invariant($"{methods.Count} methods in {Stopwatch.GetElapsedTime(warmFrom).TotalMilliseconds:0} ms, on {others.Length + 1} other threads{(failed > 0 ? $" ({failed} left for later)" : "")}");
+                if(LoggingOn) Log.Warning($"[warm] {warmNote}");
             } catch(Exception ex) { warmNote = $"stopped ({ex.Message})"; }
-        }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Slappy & Grabby warm-up" };
-        thread.Start();
+            finally { warmDone = true; }
+        });
+    }
+
+    /// <summary>The game's tables gone through whole at the first look (30 - 80 ms each): done before anything asks.
+    /// (Nothing else uses them yet: our part of the frame isn't running.)</summary>
+    private void WarmTables() {
+        if(warmStop) return;
+        // (each on its own: one that can't be read yet is read when it's asked for, as before)
+        void One(Action read) { try { read(); } catch(Exception ex) { if(LoggingOn) Log.Warning($"[warm] a table left for later: {ex.Message}"); } }
+        One(() => TimelineKey(0));
+        One(() => SweepTimelines());
+        One(() => Faces());
+        One(() => KeyJobs());
+        One(LoadWearables);
+        One(() => { if(mainConfig.Cages.Exists(c => c.On)) _ = invisibleModels.Value; });   // (the English names: read only for a cage)
     }
 
     private static List<MethodBase> WarmMethods() {
-        var wanted = new HashSet<string>(WarmNames, StringComparer.Ordinal);
-        var found = new List<MethodBase>();
+        var found = new List<(MethodBase Method, int Size)>();
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-        void From(Type type) {
-            if(type.ContainsGenericParameters) return;
-            foreach(var method in type.GetMethods(all)) {
-                // ("<WrapFingers>g__Gap|12_3": a function inside WrapFingers)
-                var name = method.Name;
-                if(name.Length > 1 && name[0] == '<' && name.IndexOf('>') is > 1 and var end) name = name[1..end];
-                if(wanted.Contains(name) && !method.ContainsGenericParameters && !method.IsAbstract && method.GetMethodBody() != null) found.Add(method);
-            }
+        foreach(var type in typeof(Plugin).Assembly.GetTypes()) {
+            if(type.ContainsGenericParameters) continue;
+            foreach(var member in type.GetMembers(all))
+                if(member is MethodBase { IsAbstract: false, ContainsGenericParameters: false } method && method.GetMethodBody()?.GetILAsByteArray() is { } code)
+                    found.Add((method, code.Length));
         }
-        From(typeof(Plugin));
-        // (its own small types: the lambdas' too, and the arm solver)
-        foreach(var nested in typeof(Plugin).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)) From(nested);
-        From(typeof(NaturalArm));
-        // (the biggest first: a quick first grab waits for the least)
-        found.Sort((a, b) => (b.GetMethodBody()?.GetILAsByteArray()?.Length ?? 0).CompareTo(a.GetMethodBody()?.GetILAsByteArray()?.Length ?? 0));
-        return found;
+        // (the biggest first: the threads end together)
+        found.Sort((a, b) => b.Size.CompareTo(a.Size));
+        return found.ConvertAll(f => f.Method);
     }
 }

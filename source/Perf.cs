@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // much longer than usual is a spike, and gets a cause. The log's lines are here; the recorder and its report are in
 // PerfRecord.cs, the window in PerfWindow.cs. Off: one check of a bool per step.
 public sealed partial class Plugin {
-    internal const string PerfBuild = "gpu7";
+    internal const string PerfBuild = "gpu13";
     private volatile bool perfOn;                    // (this frame's: set once a frame, so no step starts timed and ends not)
     private readonly object perfGate = new();
     private readonly Dictionary<string, PerfStep> perf = new(StringComparer.Ordinal);
@@ -50,7 +50,7 @@ public sealed partial class Plugin {
     }
     private SolveCosts solving, worstSolve;
     private bool measuredPreview;
-    private long initTicks, firstDrawTicks, uploadTicks;
+    private long initTicks, firstDrawTicks;
     private long targetCalls, targetSampled, targetSampledTicks;   // (the graphics hook: calls, and one in 16 of them timed)
 
     private readonly struct PerfScope : IDisposable {
@@ -402,9 +402,8 @@ public sealed partial class Plugin {
         var submits = Interlocked.Exchange(ref previewSubmits, 0);
         var submitTicks = Interlocked.Exchange(ref previewSubmitTicks, 0);
         perfSubmitAt = 0;
-        var pixels = Interlocked.Exchange(ref previewRasterPixels, 0);
         if(submits > 0)
-            Log.Warning(FormattableString.Invariant($"[perf] ghost hand drawn on the graphics card: {submitTicks / ms / submits:0.000} ms of CPU each, {submits} draws, {pixels / submits} pixels each, posed by the {(nativeGhostHost?.SkinnedOnGpu == true ? "graphics card" : "processor")}"));
+            Log.Warning(FormattableString.Invariant($"[perf] ghost hand drawn on the graphics card: {submitTicks / ms / submits:0.000} ms of CPU each, {submits} draws"));
         if(perfTargetCalls > 0) Log.Warning(FormattableString.Invariant($"[perf] graphics hook: {perfTargetCalls / (double)frames:0} calls a frame"));
         perfTargetCalls = 0;
         if(slideSearches + slideReuses > 0)
@@ -416,9 +415,8 @@ public sealed partial class Plugin {
             Log.Warning(FormattableString.Invariant($"[perf] slowest ghost pose {solve.Total / ms:0.00} ms{(solve.First ? " (the first)" : "")}: plan {solve.Plan / ms:0.00} ({solve.Attempts} tries), copy {solve.Copy / ms:0.00}, prepare {solve.Prepare / ms:0.00}, apply {solve.Apply / ms:0.00} (capture {solve.Capture / ms:0.00}), publish {solve.Publish / ms:0.00}; compiling {solve.Jit / (double)TimeSpan.TicksPerMillisecond:0.0} of it, garbage {solve.Bytes / 1024.0:0} KB"));
         var init = Interlocked.Exchange(ref initTicks, 0);
         var first = Interlocked.Exchange(ref firstDrawTicks, 0);
-        var uploads = Interlocked.Exchange(ref uploadTicks, 0);
-        if(init != 0 || first != 0 || uploads != 0)
-            Log.Warning(FormattableString.Invariant($"[perf] graphics start-up: {init / ms:0.00} ms, first draw with it {first / ms:0.00}, uploads this window {uploads / ms:0.00}"));
+        if(init != 0 || first != 0)
+            Log.Warning(FormattableString.Invariant($"[perf] graphics start-up: {init / ms:0.00} ms, first draw with it {first / ms:0.00}"));
         try { Log.Warning("[perf] about: " + PerfScene(frames)); } catch(Exception ex) { Log.Warning($"[perf] about: {ex.Message}"); }
         perfPairsFull = perfPairsCheap = 0;
         if(pickCalls > 0) Log.Warning(FormattableString.Invariant($"[perf] picks: {pickCalls} ({pickCalls / (double)frames * 100:0}% of frames), {pickBodiesSeen / (double)pickCalls:0.0} bodies and {pickPointsSeen / (double)pickCalls:0} skin points looked at each ({pickPatchesNear / (double)pickCalls:0} of {pickPatchesAll / (double)pickCalls:0} patches near the mouse)"));

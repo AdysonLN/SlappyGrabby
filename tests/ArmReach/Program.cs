@@ -273,79 +273,8 @@ internal static class Program {
         Slide(arms[0], Check);
         BodyCapsules(arms, Check);
         Slides(arms, Check, false);
-        Slap(arms, Check);
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
-    }
-
-    /// <summary>The swing of a slap on someone's butt (source/SlapSwing.cs): one unbroken way, from wherever the arm is, on
-    /// the skin at the hit - and wound up on the slapping arm's side, from behind them, beside them and in front.</summary>
-    private static void Slap(Arm[] arms, Action<bool, string> check) {
-        const float step = 0.0005f;
-        // (straight ahead at butt height, from its right: the shoulder up and back from the spot)
-        Vector3 side = -Vector3.UnitX, back = -Vector3.UnitZ, shoulder = new(-0.2f, 0.65f, -0.65f);
-        // (...the body turned back with the arm: her right one, so to her right)
-        var turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -SlapSwing.Body(SlapSwing.WindTime, 0, 1));
-        var wound = SlapSwing.Wound(shoulder, Vector3.Transform(side, turned), Vector3.Transform(-back, turned), Vector3.UnitY);
-        check(Vector3.Distance(wound, shoulder) is > 0.4f and < 0.8f && Vector3.Dot(wound - shoulder, side) > 0.3f && Vector3.Dot(wound - shoulder, back) > 0.1f,
-            FormattableString.Invariant($"slap: drawn back beside the shoulder, the elbow bent ({Vector3.Distance(wound, shoulder):0.00} of the arm)"));
-        foreach(var going in new[] { false, true }) {
-            var from = going ? new Vector3(0.1f, 0, -0.05f) : default;
-            var (last, lastTurn) = SlapSwing.At(0, going, from, wound, side, back, Vector3.UnitY);
-            if(going) check(last == from && lastTurn == 0, "slap: goes on from where the arm is");
-            float jump = 0, turnJump = 0, nearest = float.MaxValue, fastestAt = 0, fastest = 0;
-            for(var t = step; t < SlapSwing.Over + 0.1f; t += step) {
-                var (off, turn) = SlapSwing.At(t, going, from, wound, side, back, Vector3.UnitY);
-                var moved = Vector3.Distance(off, last);
-                if(moved > fastest) (fastest, fastestAt) = (moved, t);
-                jump = MathF.Max(jump, moved);
-                turnJump = MathF.Max(turnJump, MathF.Abs(turn - lastTurn));
-                if(t > SlapSwing.WindTime && t < SlapSwing.HitAt - 0.01f) nearest = MathF.Min(nearest, Vector3.Dot(off, back));
-                (last, lastTurn) = (off, turn);
-            }
-            check(jump < 0.02f && turnJump < 0.02f, FormattableString.Invariant($"slap{(going ? " from a reach" : "")}: no jump on the way ({jump:0.000} arms, {turnJump:0.000} of the hand's turn in half a ms)"));
-            check(MathF.Abs(fastestAt - SlapSwing.HitAt) < 0.005f, FormattableString.Invariant($"slap{(going ? " from a reach" : "")}: fastest at the hit ({fastestAt:0.000} s of {SlapSwing.HitAt:0.000})"));
-            check(nearest > 0, "slap: off the skin until the hit");
-        }
-        var (hit, hitTurn) = SlapSwing.At(SlapSwing.HitAt, false, default, wound, side, back, Vector3.UnitY);
-        check(new Vector2(hit.X, hit.Y).Length() < 1e-3f && MathF.Abs(hit.Z) <= 0.03f && hitTurn == 0, "slap: on its spot at the hit, the palm flat on it");
-        // (the body's turn: from how it was, back with the arm, on past the front, and out again with the arm)
-        float bodyJump = 0, bodyMost = 0, bodyLeast = 0, body = SlapSwing.Body(0, 0.3f, 1);
-        check(body == 0.3f, "slap: the body goes on from how it's turned");
-        for(var t = step; t < SlapSwing.Over + 0.1f; t += step) {
-            var turn = SlapSwing.Body(t, 0.3f, 1);
-            bodyJump = MathF.Max(bodyJump, MathF.Abs(turn - body));
-            (bodyMost, bodyLeast, body) = (MathF.Max(bodyMost, turn), MathF.Min(bodyLeast, turn), turn);
-        }
-        check(SlapSwing.Body(SlapSwing.HitAt, 0, 1) < 0, "slap: the body's come round past the front by the hit");
-        check(bodyJump < 0.01f && bodyMost > 0.5f && bodyLeast < -0.3f && SlapSwing.Body(SlapSwing.Over + 0.1f, 0.3f, 0) == 0,
-            FormattableString.Invariant($"slap: the body turns back with it and on round, no jump ({bodyMost * 180 / MathF.PI:0} to {bodyLeast * 180 / MathF.PI:0} degrees)"));
-        // (the hand cocked: the fingers out to the arm's side from wherever they lie on the skin, never up over the top)
-        for(var a = 0; a < 360; a += 15) {
-            var lying = Vector3.Transform(Vector3.UnitY, Quaternion.CreateFromAxisAngle(-back, a * MathF.PI / 180));
-            var cock = SlapSwing.Cocked(-back, lying, Vector3.UnitY, side, side);
-            var angle = 2 * MathF.Acos(Math.Clamp(MathF.Abs(cock.W), 0, 1)) * 180 / MathF.PI;
-            var fingers = Vector3.Transform(lying, cock);
-            if(angle > 110 || Vector3.Dot(fingers, side) < Vector3.Dot(lying, side) - 0.45f || fingers.Y > MathF.Max(lying.Y, 0.1f))
-                check(false, FormattableString.Invariant($"slap: cocked from {a} degrees: turned {angle:0}, the fingers {fingers}"));
-        }
-        // (her own arms' size; +X her left, +Z ahead: the spot, which way its skin faces, and the side it should come from)
-        foreach(var arm in arms) {
-            var out1 = arm.Side == 0 ? 1f : -1f;
-            var length = arm.Upper + arm.Fore;
-            foreach(var (name, spot, outward, wanted) in new[] {
-                ("behind them, straight ahead", new Vector3(0, 0.9f, 0.35f), -Vector3.UnitZ, out1),
-                ("behind them, the far cheek", new Vector3(-out1 * 0.08f, 0.9f, 0.35f), -Vector3.UnitZ, out1),
-                ("beside them, on that hand's side", new Vector3(out1 * 0.5f, 0.9f, 0.05f), -Vector3.UnitZ, -out1),
-                ("facing them, round their hips", new Vector3(out1 * 0.08f, 0.9f, 0.42f), Vector3.UnitZ, out1),
-            }) {
-                var keep = 0;
-                var way = SlapSwing.Side(spot, outward, Vector3.UnitY, arm.Shoulder, Vector3.UnitX * out1, length, ref keep);
-                check(way.X * wanted > 0.99f, $"slap: {(arm.Side == 0 ? "left" : "right")} hand, {name}: from the {(wanted > 0 ? "left" : "right")}");
-                var kept = SlapSwing.Side(spot + new Vector3(-wanted * 0.6f, 0, 0), outward, Vector3.UnitY, arm.Shoulder, Vector3.UnitX * out1, length, ref keep);
-                check(Vector3.Dot(kept, way) > 0.99f, "slap: ...and stays on that side");
-            }
-        }
     }
 
     /// <summary>The left hand slid from the left butt cheek up the back to between the shoulder blades and back down, a

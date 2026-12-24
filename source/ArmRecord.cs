@@ -422,7 +422,7 @@ public sealed partial class Plugin {
                     Num(w, "shoulderPast", hold.ShoulderGuess);
                     Num(w, "cost", hold.ElbowSwingCost);
                     Vec(w, "costParts", hold.ElbowSwingParts);
-                    WriteSwing(w, "swingAfter", hold.Swing);
+                    WriteSwing(w, "swingAfter", hold.ElbowWay);
                     w.WriteEndObject();
                     w.WriteStartObject("predicted");
                     Vec(w, "shoulder", ask.Shoulder);
@@ -887,7 +887,7 @@ public sealed partial class Plugin {
             Vec(w, "pole", hold.Pole);
             Vec(w, "chestPole", hold.ChestPole);
             Quat(w, "collar", hold.Shoulder);
-            WriteSwing(w, "swing", hold.Swing);
+            WriteSwing(w, "swing", hold.ElbowWay);
             Vec(w, "smoothFace", hold.SmoothFace);
             Vec(w, "smoothFingers", hold.SmoothFingers);
             Vec(w, "spotLag", hold.SpotLag);

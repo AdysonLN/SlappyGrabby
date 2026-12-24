@@ -28,6 +28,12 @@ public sealed partial class Plugin {
         float Lids, float Smile, float Open, float Clearance, float Reach, float Curl, float Side) {
         public float PullLeft { get; init; }
         public float PullRight { get; init; }
+        // (a prop's: RpFaces.cs)
+        public bool Prop { get; init; }
+        public float Pucker { get; init; }
+        public float Hollow { get; init; }
+        public float Swallow { get; init; }
+        public float Round { get; init; }                  // (the lips round something so thick - half of it, metres)
         public static SignExpression Sample(SignArm arm) {
             static float Ramp(float x) => SmoothStep(Math.Clamp(x, 0, 1));
             var kind = arm.Choice.Kind;

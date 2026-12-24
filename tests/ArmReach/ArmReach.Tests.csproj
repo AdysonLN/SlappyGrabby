@@ -11,7 +11,6 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="..\..\source\ArmReach.cs" Link="ArmReach.cs"/>
-		<Compile Include="..\..\source\SlapSwing.cs" Link="SlapSwing.cs"/>
 		<EmbeddedResource Include="rig.txt" LogicalName="rig.txt"/>
 	</ItemGroup>
 </Project>

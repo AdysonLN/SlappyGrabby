@@ -21,6 +21,18 @@ public sealed partial class Plugin {
     // (each stick as held this frame: its far end, and the phone on it - the world's)
     private readonly Dictionary<nint, (Vector3 End, Vector3 PhoneAt, Quaternion PhoneTurn)> stickEnds = new();
 
+    // (each fist on a stick, and the stick's far end off it, as last moved on: sixty times a second, as the body it's on is)
+    private readonly Dictionary<nint, (int Frame, Vector3 Grip, Vector3 End, float Swing)> stickHeld = new();
+
+    /// <summary>A stick's fist and far end (the body's frame) and its elbow's swing, moved on no more often than the game moves
+    /// the body: smoother than that, the arm looked as if it slid about on it.</summary>
+    private (Vector3 Grip, Vector3 End, float Swing) StickAtPace(nint actor, Vector3 grip, Vector3 end, float swing) {
+        if(!tick60 && stickHeld.TryGetValue(actor, out var held) && renderFrame - held.Frame <= 3) (grip, end, swing) = (held.Grip, held.End, held.Swing);
+        if(stickHeld.Count > 64) stickHeld.Clear();
+        stickHeld[actor] = (renderFrame, grip, end, swing);
+        return (grip, end, swing);
+    }
+
     /// <summary>Your phone's on the stick (Selfie and Me - not the rear lens, nor the toy remote's phone).</summary>
     private bool SelfieStickOn => config.PhoneStick && !PhoneFilming && !PhoneForRemote;
     private float SelfieStickLength => Math.Clamp(config.PhoneStickLength, SelfieStickLeast, SelfieStickMost);

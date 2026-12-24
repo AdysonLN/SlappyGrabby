@@ -155,6 +155,7 @@ public sealed partial class Plugin {
 
     /// <summary>The files a look's collection gets: the leash's, with its type's model and its skin's material.</summary>
     private Dictionary<string, string> PathsFor(string key) {
+        if(RpPaths(key) is { } props) return props;   // (an RP prop: RpProps.cs)
         var paths = new Dictionary<string, string>(leashPaths);
         if(SkinPart(key) != LeashSkinClassic) paths[LeashMaterialPath] = WriteSkinMaterial(key);
         var type = TypePart(key);
@@ -367,7 +368,7 @@ public sealed partial class Plugin {
             }
             // (a blob or strand stand-in drawn with the leash's 16-bone skeleton - its files mixed up with another's: its
             // pieces past the 16th would sit where the model was built, in a heap. Hidden till it has them all)
-            if(!leashModAll && !config.LeashVanillaTest && CumBigType(TypePart(a.Skin))) {
+            if(!leashModAll && !config.LeashVanillaTest && (CumBigType(TypePart(a.Skin)) || RpBigType(TypePart(a.Skin)))) {
                 unsafe {
                     var pose = MinionPose(a.Address, out _);
                     if(pose == null || LeashBoneN(pose, CumBones - 1) < 0) return false;
@@ -380,7 +381,7 @@ public sealed partial class Plugin {
 
     /// <summary>A stand-in that's a prop of yours, not a leash on someone (the phone, the test toy, the drips): its "leashed" half
     /// a number of its own, not a character.</summary>
-    private static bool PropStandInSlot(nint leashed) => leashed == PhoneSlot || leashed == StickSlot || RemoteToySlot(leashed) || ToyHandSlot(leashed) || leashed == DpsPropSlot || leashed == DripSlot || leashed == PullRopeSlot || leashed == SquirtSlot || leashed == MilkSlot || leashed == DroolSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);
+    private static bool PropStandInSlot(nint leashed) => RpSlot(leashed) || leashed == PhoneSlot || leashed == StickSlot || RemoteToySlot(leashed) || ToyHandSlot(leashed) || leashed == DpsPropSlot || leashed == DripSlot || leashed == PullRopeSlot || leashed == SquirtSlot || leashed == MilkSlot || leashed == DroolSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);
 
     /// <summary>Every frame (UI): leashes made for those who need one, and taken away when they don't any more.</summary>
     private unsafe void UpdateLeashActors() {
@@ -399,6 +400,8 @@ public sealed partial class Plugin {
             leashSkinsFailed.Clear();
         }
         LeashModAllExpire();
+        // (yours before anyone's: what room there is, for what you hold)
+        if(SelfActor()?.Address is { } self) wanted.Sort((a, b) => (a.Holder == self ? 0 : 1).CompareTo(b.Holder == self ? 0 : 1));
         foreach(var key in wanted) {
             var skin = skins[key];
             var isPhone = PropStandInSlot(key.Leashed);
@@ -432,7 +435,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(key.Holder) || BetweenAreas || LeashOwnFailed || !PrepareLeashFiles()) continue;
             var asked = skin;
             if(!leashModAll) TakeLook(key.Holder, skin);
-            if(!leashModAll && !PrepareLeashSkin(skin)) { if(isPhone) continue; skin = LeashSkinClassic; }
+            if(!leashModAll && !PrepareLeashSkin(skin)) { if(RpSlot(key.Leashed) && !LeashSkinFailed(skin)) RpNoRoom(key.Holder); if(isPhone) continue; skin = LeashSkinClassic; }
             MakeLeashActor(key, now, territory, skin, asked);
         }
         foreach(var (key, a) in leashActors.ToList()) {
@@ -564,6 +567,7 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } you) return;   // (set up from you, below - logging out: no leash made)
         var com = ClientObjectManager.Instance();
         var index = MakeCharacter(com);
+        if(index == 0xFFFFFFFF && RpSlot(key.Leashed)) { RpNoRoom(holder); return; }
         if(index == 0xFFFFFFFF) { Log.Warning("[leash] no free object slot for a leash"); return; }
         cloneIndices.Add((ushort)index);
         var made = com->GetObjectByIndex((ushort)index);

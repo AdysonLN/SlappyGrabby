@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 
 // The ghost hand posed by the graphics card: its mesh (cut at the wrist, which only the rest pose decides) made once and
 // kept there, and each pose sent as its bones alone. The same points as SkinGhostHand makes on the processor, in the same
-// order - that one still draws the overlay, and stands in when this can't.
+// order - that one stands in when this can't.
 public sealed partial class Plugin {
     /// <summary>A point of the ghost: one of the mesh's, or part way (Cut) between two of them at the wrist.</summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -26,6 +26,7 @@ public sealed partial class Plugin {
         public Vector3[] Middle = Array.Empty<Vector3>(), Reach = Array.Empty<Vector3>();
         public GhostSkinVertex[] Vertices = Array.Empty<GhostSkinVertex>();
         public int[] Indices = Array.Empty<int>();
+        public float Fade;                              // (a band's: Opacity is how far along it, -1 to 1 - faded this steeply at its ends; 0: a hand's)
     }
 
     private sealed record GhostSkinPose(GhostSkinMesh Mesh, Matrix4x4[] Bones);
@@ -39,8 +40,21 @@ public sealed partial class Plugin {
         return true;
     }
 
-    /// <summary>The ghost's mesh for these hands - null: more than the card's side takes (the processor poses it then).</summary>
-    private static unsafe GhostSkinMesh? MakeGhostSkin(List<GhostSkin> skins) {
+    /// <summary>Each point's way out of the skin (points at the same place - a seam - all the same way: it stays shut).</summary>
+    private static Dictionary<Vector3, Vector3> GhostOutward(GhostHandMesh mesh) {
+        var outward = new Dictionary<Vector3, Vector3>(mesh.Vertices.Length);
+        for(var i = 0; i + 2 < mesh.Indices.Length; i += 3) {
+            Vector3 a = mesh.Vertices[mesh.Indices[i]].Rest, b = mesh.Vertices[mesh.Indices[i + 1]].Rest, c = mesh.Vertices[mesh.Indices[i + 2]].Rest;
+            var n = Vector3.Cross(b - a, c - a);
+            outward[a] = outward.GetValueOrDefault(a) + n;
+            outward[b] = outward.GetValueOrDefault(b) + n;
+            outward[c] = outward.GetValueOrDefault(c) + n;
+        }
+        return outward;
+    }
+
+    /// <summary>The ghost's mesh for these hands (grown this much past the skin, metres) - null: more than the card's side takes (the processor poses it then).</summary>
+    private static unsafe GhostSkinMesh? MakeGhostSkin(List<GhostSkin> skins, float grow = 0f) {
         var bones = new List<(int, string, Matrix4x4)>();
         var least = new List<Vector3>();
         var most = new List<Vector3>();
@@ -66,10 +80,11 @@ public sealed partial class Plugin {
                 // (each point's bones and weights, the ones not in the pose left out and the rest made whole again)
                 var points = new GhostSkinVertex[mesh.Vertices.Length];
                 var there = new bool[mesh.Vertices.Length];
+                var outward = grow > 0f ? GhostOutward(mesh) : null;
                 for(var i = 0; i < points.Length; i++) {
                     var point = mesh.Vertices[i];
                     ref var made = ref points[i];
-                    made.RestA = point.Rest;
+                    made.RestA = outward == null ? point.Rest : point.Rest + SafeNormal(outward.GetValueOrDefault(point.Rest), Vector3.Zero) * grow;
                     var n = 0;
                     var total = 0f;
                     for(var k = 0; k < point.Bones.Length; k++) {
@@ -78,8 +93,8 @@ public sealed partial class Plugin {
                         made.BonesA[n] = (byte)slot;
                         made.WeightsA[n++] = point.Weights[k];
                         total += point.Weights[k];
-                        least[slot] = Vector3.Min(least[slot], point.Rest);
-                        most[slot] = Vector3.Max(most[slot], point.Rest);
+                        least[slot] = Vector3.Min(least[slot], made.RestA);
+                        most[slot] = Vector3.Max(most[slot], made.RestA);
                     }
                     if(total <= 0) continue;
                     for(var k = 0; k < n; k++) made.WeightsA[k] /= total;
@@ -97,7 +112,7 @@ public sealed partial class Plugin {
                         if(a >= 0) {
                             if(mapped[p] == 0) {
                                 var whole = points[p];
-                                whole.Opacity = GhostWristOpacity(a, mesh.FadeLength);
+                                whole.Opacity = mesh.Along != null ? mesh.Along[p] : GhostWristOpacity(a, mesh.FadeLength);
                                 vertices.Add(whole);
                                 mapped[p] = vertices.Count;
                             }
@@ -131,7 +146,8 @@ public sealed partial class Plugin {
             middle[b] = any ? (least[b] + most[b]) / 2 : Vector3.Zero;
             reach[b] = any ? (most[b] - least[b]) / 2 : new Vector3(-1);   // (moves nothing)
         }
-        return new GhostSkinMesh { From = from, Bones = bones.ToArray(), BonesKnown = known, Middle = middle, Reach = reach, Vertices = vertices.ToArray(), Indices = indices.ToArray() };
+        return new GhostSkinMesh { From = from, Bones = bones.ToArray(), BonesKnown = known, Middle = middle, Reach = reach, Vertices = vertices.ToArray(), Indices = indices.ToArray(),
+            Fade = skins[0].Meshes[0].Along != null ? skins[0].Meshes[0].FadeLength : 0f };
     }
 
     /// <summary>The bones of a pose, each from the rest pose to the world round the anchor. False: not a number in it.</summary>

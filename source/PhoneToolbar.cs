@@ -120,10 +120,7 @@ public sealed partial class Plugin {
             var tab = new Vector2(unit, height);
             var canSwap = PhoneHandCanSwap;
             ImGui.BeginDisabled(!canSwap);
-            if(PhoneButton(config.PhoneRightHand ? "R" : "L", new Vector2(height))) {
-                config.PhoneRightHand = !config.PhoneRightHand;
-                Save();
-            }
+            if(PhoneButton(config.PhoneRightHand ? "R" : "L", new Vector2(height))) SwapPhoneHand();
             ImGui.EndDisabled();
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(canSwap ? "Switch the hand holding the phone." : "Your other hand is holding someone. Let go to switch hands.");
             ImGui.SameLine();

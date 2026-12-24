@@ -186,7 +186,7 @@ public sealed partial class Plugin {
         if(to.Length == 0) Say($"[Slappy & Grabby] remote on {(who == self.Address ? "your own toys" : "your test copy's toys")}. /slappy remote stop ends it.");
         else Say($"[Slappy & Grabby] asking {NameOf(who)} for their toys' remote...");
         // (the phone in your hand while it's on - a remote's screen on it)
-        if(config.RemoteToyPhone && !phoneUp && !leashCarry) { phoneUp = true; phoneCam = 2; remotePhoneOut = true; KeepFaceForPhone(); }
+        if(config.RemoteToyPhone && !phoneUp && !leashCarry) { PhoneMakeRoom(); phoneUp = true; phoneCam = 2; remotePhoneOut = true; KeepFaceForPhone(); }
     }
 
     internal void RemoteStop(string? why) {

@@ -62,6 +62,11 @@ public sealed partial class Plugin {
     private const float WandNeck = 0.216f;               // (the wand: past here it buzzes)
     private const float ToyGripGap = 0.008f;             // (the fingers' thickness between the palm and the toy)
     private const float ToyCupGap = 0.004f;              // (a cupped base off the palm)
+    private const float ToyFreeArch = 2f;                // (Arch as sent: the toy goes just as the hand has it - an older plugin takes it for its most)
+    private const float ToyRound = 105f * MathF.PI / 180f;   // (the hand comes at a spot from this far off its way in at most)
+    private const float ToyShared = 45f * MathF.PI / 180f;   // (...further off than this the hand's turned out some)
+    private const float ToyTurned = 85f * MathF.PI / 180f;   // (...and is turned this far off the way to it at most: past that the toy'd loop)
+    private const float ToyCatch = 0.05f, ToyDrop = 0.07f;   // (by hand: the toy this near an opening goes in; pulled out this far past its tip it's free)
     private const float ToyArcMost = 110f * MathF.PI / 180f;   // (into a spot: curved at most this much (Arch 1), from the way it's held to the way in)
     private const float ToyApproachMost = 75f * MathF.PI / 180f;   // (the hand comes at a spot from in front of it - at most this far round)
     private const float ToyLeaveMost = 80f * MathF.PI / 180f;      // (the toy leaves the hand at most this far off the way to the spot)
@@ -76,10 +81,15 @@ public sealed partial class Plugin {
         return SafeNormal(Vector3.Transform(toward, Quaternion.CreateFromAxisAngle(Vector3.Normalize(round), most)), toward);
     }
 
+    /// <summary>How far a curve's end runs on its own way before it turns to the other, of the straight line between them: more
+    /// the further off that it points, so it bends round (a circle's arc) and not all in one place.</summary>
+    private static float ToyRounding(Vector3 way, Vector3 apart) =>
+        Math.Clamp(0.6667f / (1f + Math.Clamp(Vector3.Dot(way, apart), -0.6f, 1f)), 0.4f, 0.85f);
+
     /// <summary>The curve into a spot (as ArcToyInto makes it, unbowed): how long it is against the straight line between
     /// its ends - leaving along one way, arriving along another, its ends that way apart.</summary>
     private static float ToyCurveRatio(Vector3 leave, Vector3 arrive, Vector3 apart) {
-        Vector3 p1 = leave * 0.4f, p2 = apart - arrive * 0.4f, was = Vector3.Zero;
+        Vector3 p1 = leave * ToyRounding(leave, apart), p2 = apart - arrive * ToyRounding(arrive, apart), was = Vector3.Zero;
         var length = 0f;
         for(var k = 1; k <= 24; k++) {
             float t = k / 24f, u = 1 - t;
@@ -104,6 +114,8 @@ public sealed partial class Plugin {
         public bool Fixed;           // (...or a spot this screen can't name - an NPC's: where it is, as sent)
         public Vector3 FixedAt, FixedWay;
         public nint[]? WandOn;       // (a pair's wand: who may feel it here - yours goes by the spots yours may go for)
+        /// <summary>The same, just held: not going in and out, not buzzing, at nobody.</summary>
+        public ToyHeld PutAway() { var left = (ToyHeld)MemberwiseClone(); (left.Motion, left.Vibe, left.Target, left.Fixed, left.WandOn) = (false, 0, 0, false, null); return left; }
     }
 
     /// <summary>(The bone update) one hand's toy as it goes.</summary>
@@ -112,8 +124,17 @@ public sealed partial class Plugin {
         public float Weight;                   // (into the motion: 0 held where set, 1 going)
         public nint Target; public int Spot = -1, End = 1;
         public bool Fixed; public Vector3 FixedAt, FixedWay;
-        public Vector3 GizmoAt, GizmoElbow; public Quaternion GizmoHeading = Quaternion.Identity; public float GizmoLength; public int GizmoFrame = -100;
+        public ArmJoints Joints;               // (the arm as posed: for the elbow's handle)
+        public Vector3 GizmoAt; public Quaternion GizmoHeading = Quaternion.Identity; public float GizmoLength; public int GizmoFrame = -100;
         public HandHold Wrist = null!;
+        public readonly PlacedHand Placed = new();   // (the arm that goes with the hand - HandPlaceArm.cs)
+        public readonly ArmRise Rise = new();  // (up with it, and down again: ArmLife.cs)
+        public readonly HandLife Life = new();
+        public (Vector3 Wrist, Quaternion Hand) From; public float Over = 1;   // (in the place of a prop: over from where that had the hand - the chest's frame, arm lengths)
+        public ToyHeld? Last; public bool Mine, Leaving;   // (put away: on its way down with the hand)
+        public bool Engaged; public float HandIn;   // (at an opening - its tip caught, or further in: how much it's bent to go there)
+        public Vector3 GripOwn, AimOwn; public bool WantKnown;   // (where the motion last had the hand, the chest's frame: eased back from as it stops)
+        public Vector3 GripHeld, GripNow, Approach; public float DepthSpan;   // (for the handle: the grip as put and as the motion has it, the way in from there, how long the whole depth is - model space)
         public int Kind = -1;
         public Vector3[]? TipAt, TipSpeed, TipWas;   // (each free end: where it's swung to, how fast, where it'd be if hard last frame)
         public bool Pressing; public Vector3 PressWay;
@@ -160,7 +181,7 @@ public sealed partial class Plugin {
     private void SetMyToyEdit(int kind, int side, SignEditData edit) {
         if(SignEditClamp(edit) is not { } e) return;
         config.ToyEdits ??= new();
-        config.ToyEdits[ToyEditKey(kind, side)] = new[] { e.Move.X, e.Move.Y, e.Move.Z, e.Turn.X, e.Turn.Y, e.Turn.Z, e.Turn.W, e.Elbow.X, e.Elbow.Y, e.Elbow.Z };
+        config.ToyEdits[ToyEditKey(kind, side)] = SignEditKept(e);
         toyEditDirty = true;
     }
     private bool toyEditDirty;
@@ -206,6 +227,7 @@ public sealed partial class Plugin {
         if(side is < 0 or > 1) { for(var s = 0; s < 2; s++) if(toyInHand[s] == kind) toyInHand[s] = -1; return; }
         if(toyInHand[side] == kind) { toyInHand[side] = -1; return; }
         ResetToyHand(kind, side);
+        if(SelfActor() is { } me && RpHeld(me.Address, side) is { } prop) RpRemove(prop.P.Id);   // (one thing in a hand)
         toyInHand[side] = kind;
     }
 
@@ -226,7 +248,7 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's toy going in you (as they say).</summary>
     private static bool ToyInMe(RemotePlayer remote, string mine) =>
-        mine.Length > 0 && Array.Exists(remote.Toybox, t => t is { Motion: true } && t.TargetIdent == mine);
+        mine.Length > 0 && Array.Exists(remote.Toybox, t => t != null && t.TargetIdent == mine);
 
     /// <summary>A toy's look: its type, its second colour as the "skin" (t + hex - LeashSkins.cs), its colour as the handle's.</summary>
     internal static string ToyLook(int kind, Vector3 color, Vector3 accent, float clear) {
@@ -270,7 +292,7 @@ public sealed partial class Plugin {
             var want = (ToyColor(k), ToyAccent(k), ToyClear(k));
             if(toyShown[k] != want && now - toyLookChangedAt[k] > 0.35) toyShown[k] = want;
         }
-        if(toyEditDirty && toyGizmoDrag < 0) { toyEditDirty = false; Save(); }
+        if(toyEditDirty && toyGizmoDrag < 0 && elbowDrag == null) { toyEditDirty = false; Save(); }
         var list = new List<(nint, bool, ToyHeld)>();
         if(on) {
             var motion = ToyMotionOn;
@@ -278,7 +300,7 @@ public sealed partial class Plugin {
                 var kind = toyInHand[side];
                 if(kind < 0 || kind >= ToyKinds) continue;
                 list.Add((me!.Address, true, new ToyHeld {
-                    Kind = kind, Side = side, Color = toyShown[kind].Color, Accent = toyShown[kind].Accent, Clear = toyShown[kind].Clear, Arch = Math.Clamp(config.ToyArch, 0f, 1f), Pattern = Toys[kind].Form == ToyForm.Wand ? 0 : Math.Clamp(config.ToyPattern, 0, ToyPatternNames.Length - 1), Length = ToyLength(kind), Width = ToyWidth(kind), Edit = MyToyEdit(kind, side),
+                    Kind = kind, Side = side, Color = toyShown[kind].Color, Accent = toyShown[kind].Accent, Clear = toyShown[kind].Clear, Arch = ToyFreeArch, Pattern = Toys[kind].Form == ToyForm.Wand ? 0 : Math.Clamp(config.ToyPattern, 0, ToyPatternNames.Length - 1), Length = ToyLength(kind), Width = ToyWidth(kind), Edit = MyToyEdit(kind, side),
                     Motion = motion, Speed = Math.Clamp(config.ToySpeed, 5f, 150f), DepthMin = Math.Clamp(config.ToyDepthMin, 0f, 1f), DepthMax = Math.Clamp(config.ToyDepth, 0.05f, 1f),
                     Vibe = Toys[kind].Form == ToyForm.Wand ? Math.Clamp(config.ToyVibe, 0f, 2f) : 0f, Flop = ToyFlop,
                 }));
@@ -306,13 +328,15 @@ public sealed partial class Plugin {
                 if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || DrawnLalafell(remote.Owner)) continue;
                 foreach(var sent in remote.Toybox) {
                     if(sent == null || sent.Kind < 0 || sent.Kind >= ToyKinds) continue;
-                    var toy = new ToyHeld { Kind = sent.Kind, Side = sent.Side, Color = sent.Color, Accent = sent.Accent, Clear = 0f, Arch = sent.Arch, Pattern = sent.Pattern, Length = sent.Length, Width = sent.Width, Edit = sent.Edit,
-                        Motion = sent.Motion, Speed = sent.Speed, DepthMin = sent.DepthMin, DepthMax = sent.DepthMax, Spot = sent.Spot, End = sent.End, Vibe = sent.Vibe, Flop = sent.Flop };
-                    if(sent.Motion && sent.TargetIdent.Length > 0 && sent.Spot is >= 0 and <= 2 or ToySpotShaft) {
+                    var glide = remote.ToyGlides[sent.Side].Now(sent, sent.Kind, new(sent.Edit.Move, sent.Edit.Turn, sent.Edit.Elbow, sent.Length, sent.Width, sent.Speed, sent.DepthMin, sent.DepthMax,
+                        sent.Arch, sent.Vibe, sent.Fixed, sent.FixedAt, sent.FixedWay, sent.Edit.Swing), now);
+                    var toy = new ToyHeld { Kind = sent.Kind, Side = sent.Side, Color = sent.Color, Accent = sent.Accent, Clear = 0f, Arch = glide.Arch, Pattern = sent.Pattern, Length = glide.Length, Width = glide.Width, Edit = new(glide.Move, glide.Turn, sent.Edit.Swing != 0 ? Vector3.Zero : glide.Elbow, glide.Swing),
+                        Motion = sent.Motion, Speed = glide.Speed, DepthMin = glide.DepthMin, DepthMax = glide.DepthMax, Spot = sent.Spot, End = sent.End, Vibe = glide.Vibe, Flop = sent.Flop };
+                    if(sent.TargetIdent.Length > 0 && sent.Spot is >= 0 and <= 2 or ToySpotShaft) {
                         var target = ToyTargetFor(sent.TargetIdent);
                         if(target != 0 && !DrawnLalafell(target) && ToyTargetAllowed(remote, target)) toy.Target = target;
-                    } else if(sent.Motion && sent.Fixed && sent.Spot is >= 0 and <= 2) {
-                        toy.Fixed = true; toy.FixedAt = sent.FixedAt; toy.FixedWay = sent.FixedWay;
+                    } else if(sent.Fixed && sent.Spot is >= 0 and <= 2) {
+                        toy.Fixed = true; toy.FixedAt = glide.FixedAt; toy.FixedWay = glide.FixedWay;
                     }
                     // (a pair's wand: felt here by whoever it's allowed on - as on their screen: themselves, you if you've let
                     // them, the pairs who've let them, the NPCs and actors near them)
@@ -439,7 +463,7 @@ public sealed partial class Plugin {
     private unsafe void ApplyToybox() {
         var list = toyboxNow;
         var now = clock.Elapsed.TotalSeconds;
-        if(list.Length == 0 || toyboxBroken) {
+        if(list.Length == 0 && toyboxRuns.Count == 0 || toyboxBroken) {
             if(toyboxRuns.Count > 0) toyboxRuns.Clear();
             if(toyboxStandIns.Length > 0) toyboxStandIns = Array.Empty<nint>();
             myToyPick[0] = myToyPick[1] = default;
@@ -453,10 +477,29 @@ public sealed partial class Plugin {
                     if(!ObjectAlive(actor)) continue;
                     seen.Add((actor, toy.Side));
                     if(!toyboxRuns.TryGetValue((actor, toy.Side), out var run))
+                    {
                         toyboxRuns[(actor, toy.Side)] = run = new ToyboxRun { Wrist = new HandHold { Side = toy.Side } };
+                        // (in the place of a prop: the arm's up already)
+                        if(rpArms.TryGetValue((actor, toy.Side), out var had) && had.Frame >= renderFrame - 2 && had.Hold != null) (run.Rise.At, run.From, run.Over) = (had.Weight, (had.WristOwn, RpFrame(had.Fingers, had.Palm)), 0);
+                    }
+                    (run.Last, run.Mine, run.Leaving) = (toy, mine, false);
                     try {
                         if(ApplyOneToy(actor, mine, toy, run, now, out var prop, out var armPosed) && prop != 0) standIns.Add(prop);
                         if(armPosed && !posed.Contains(actor)) posed.Add(actor);
+                    } catch(Exception ex) {
+                        if(LoggingOn) Log.Warning($"[toybox] {ex.Message}");
+                    }
+                }
+                // (put away: down with the hand, and gone by then - unless that's got something else to hold)
+                if(toyboxRuns.Count > seen.Count) foreach(var (key, run) in new List<KeyValuePair<(nint Actor, int Side), ToyboxRun>>(toyboxRuns)) {
+                    if(seen.Contains(key) || run.Last is not { } last || run.Rise.At <= 0 || now - run.LastAt > .5 || !ObjectAlive(key.Actor)) continue;
+                    // (a prop in its place: down till that's ready to be held, then the arm's its - RpProps.cs)
+                    if(rpArms.TryGetValue(key, out var taken) && taken.Weight > 0) continue;
+                    if(!run.Leaving) (run.Leaving, run.Last) = (true, last = last.PutAway());
+                    seen.Add(key);
+                    try {
+                        if(ApplyOneToy(key.Actor, run.Mine, last, run, now, out var prop, out var armPosed) && prop != 0) standIns.Add(prop);
+                        if(armPosed && !posed.Contains(key.Actor)) posed.Add(key.Actor);
                     } catch(Exception ex) {
                         if(LoggingOn) Log.Warning($"[toybox] {ex.Message}");
                     }
@@ -496,7 +539,7 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0) return false;
         // (the phone in this hand: no toy in it)
         var onPhone = mine ? phoneUp : RemoteFor(actor)?.PhoneUp == true;
-        if(onPhone && side == PhoneSideOf(actor)) return false;
+        if(onPhone && side == PhoneSideOf(actor)) { run.Rise.At = 0; return false; }
         var body = HandBody(actor);
         var s = SideName[side];
         int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
@@ -516,7 +559,9 @@ public sealed partial class Plugin {
         // ---- the arm (a hand doing something else - a grab: the toy stays in it as it is)
         run.Pressing = false;
         run.HandKnown = false;
-        if(HandsPosed(actor, hand) || HandsPosed(actor, fore)) run.Weight = 0;
+        var elsewhere = HandsPosed(actor, hand) || HandsPosed(actor, fore);
+        run.Rise.Step(MathF.Min(dt, .05f), !run.Leaving && !elsewhere, run.Leaving ? .54f : elsewhere ? .25f : .56f);
+        if(elsewhere) run.Weight = 0;
         else armPosed = PoseToyArm(actor, body, pose, side, outward, def, toy, run, lenM, widM, dt, mine, ModelOf, WorldOf);
 
         // ---- the toy in the hand, as the hand is now: gripped across the palm - or a one-sided one's base on it, cupped
@@ -598,12 +643,13 @@ public sealed partial class Plugin {
 
         // ---- into the spot: the leading end bent along its way in, as a body's shaft is
         Vector3 entry = default, wayIn = default, midAt = default, insideAt = default;
-        var spotOk = run.Weight > 0.01f && def.Form is ToyForm.Single or ToyForm.Double && ToySpotWorld(run, out entry, out wayIn, out midAt, out insideAt);
+        var bend = MathF.Max(SmoothStep(run.HandIn), SmoothStep(run.Weight));
+        var spotOk = bend > 0.01f && def.Form is ToyForm.Single or ToyForm.Double && ToySpotWorld(run, out entry, out wayIn, out midAt, out insideAt);
         if(spotOk) {
             var e = def.Form == ToyForm.Double && run.End < 0 ? 1 : 0;
             var first = 0;
             for(var i = 0; i < count; i++) if(i * step <= (def.Form == ToyForm.Double ? halfHand / lenM : def.HandAt + 1e-4f)) first = i;
-            if(ArcToyInto(points[e], turns[e], ref tips[e], first, entry, wayIn, midAt, insideAt, run.WantInside, out var far, out var length, out var weight)) {
+            if(ArcToyInto(points[e], turns[e], ref tips[e], first, entry, wayIn, midAt, insideAt, run.WantInside, bend, out var far, out var length, out var weight)) {
                 var inside = length - far;
                 var girth = def.Radius / 0.0175f * toy.Width;
                 if(!run.Fixed && run.Target != 0) {
@@ -678,6 +724,8 @@ public sealed partial class Plugin {
         Quaternion standTurn = root.Rotation;
         var standScale = MathF.Max(root.Scale.Y, 0.01f);
         var toStand = Quaternion.Inverse(standTurn);
+        var there = elsewhere && !run.Leaving ? 1 : MathF.Max(.0001f, SmoothStep(Math.Clamp((run.Rise.Share - .02f) / .30f, 0, 1)));
+        var heldAt = WorldOf(gripModel);
         for(var k = 0; k <= 15; k++) {
             Vector3 jointAt, jointRest;
             Quaternion jointTurn;
@@ -694,6 +742,11 @@ public sealed partial class Plugin {
                 jointRest = new Vector3(0, 0, (e == 0 ? 1 : -1) * i * step);
                 along = lenW * shrink[e][i];
                 if(def.Form == ToyForm.Sleeve && run.Expand != null && run.Expand[i] > 0) round = widW * run.Expand[i];
+            }
+            // (from nothing as the hand sets off with it, to nothing as it's down again)
+            if(there < 1) {
+                jointAt = heldAt + (jointAt - heldAt) * there;
+                (along, round) = (along * there, round * there);
             }
             var index = LeashBone(standPose, $"j_leash_{k:00}");
             var bone = BoneAt(standPose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -767,7 +820,7 @@ public sealed partial class Plugin {
     /// leaves the hand, an arc to the spot that ends along its way in - then on inside, by the point between and the point
     /// inside (rounded, as a body's shaft goes). Blended in as it nears. False if it's nowhere near.</summary>
     private static bool ArcToyInto(Vector3[] points, Quaternion[] turns, ref Vector3 tipAt, int first, Vector3 entry, Vector3 way, Vector3 midAt, Vector3 insideAt,
-        float wantInside, out float far, out float length, out float weight) {
+        float wantInside, float share, out float far, out float length, out float weight) {
         var J = points.Length;
         var along = new float[J + 1];
         var dirs = new Vector3[J];
@@ -781,23 +834,23 @@ public sealed partial class Plugin {
         far = Vector3.Distance(entry, start);
         weight = 0f;
         if(length <= 0.01f || far <= 1e-4f || !float.IsFinite(far)) return false;
-        weight = SmoothStep(Math.Clamp((2.2f * length - far) / (0.95f * length), 0f, 1f));
+        weight = SmoothStep(Math.Clamp((2.2f * length - far) / (0.95f * length), 0f, 1f)) * share;
         if(weight <= 0.001f) return true;
         // (the arc: a curve leaving along the toy, arriving along the way in - its length measured as it goes)
         way = SafeNormal(way, SafeNormal(entry - start, Vector3.UnitZ));
         var leave = dirs[first];
-        var handle = far * 0.4f;
         const int N = 32;
         var curve = new Vector3[N + 1];
         var curveAt = new float[N + 1];
         // (bowed out to one side, if the hand's nearer than the depth set wants - it can't reach back: the toy bends out
         // between rather than going in deeper)
         var chordWay = SafeNormal(entry - start, way);
+        float leaving = far * ToyRounding(leave, chordWay), arriving = far * ToyRounding(way, chordWay);
         var bowWay = leave - chordWay * Vector3.Dot(leave, chordWay);
         if(bowWay.LengthSquared() < 0.04f) bowWay = Vector3.Cross(chordWay, MathF.Abs(chordWay.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX);
         bowWay = SafeNormal(bowWay, Vector3.UnitY);
         float Build(float bow) {
-            Vector3 p1 = start + leave * handle + bowWay * bow, p2 = entry - way * handle + bowWay * bow;
+            Vector3 p1 = start + leave * leaving + bowWay * bow, p2 = entry - way * arriving + bowWay * bow;
             for(var k = 0; k <= N; k++) {
                 float t = k / (float)N, u = 1 - t;
                 curve[k] = start * (u * u * u) + p1 * (3 * u * u * t) + p2 * (3 * u * t * t) + entry * (t * t * t);
@@ -907,6 +960,11 @@ public sealed partial class Plugin {
         var top = ArmTop(body, pose, side, upper);
         var touched = new HashSet<int>();
         var starts = new Dictionary<int, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf>();
+        // (the upper body helps a hand held out - not one going in and out: what it goes into may be on that body)
+        var placed = run.Placed;
+        var bodyHelps = run.Weight <= 0 && run.HandIn <= 0 && UpperBodyFree(actor, body, pose, side);
+        var bodyTurns = placed.Body > 0 || bodyHelps && placed.Share > 0;
+        var bodyTurned = Quaternion.Identity;
         foreach(var index in Subtree(body, pose, top)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
@@ -914,6 +972,9 @@ public sealed partial class Plugin {
             *bone = start;
             starts[index] = start;
         }
+        if(bodyTurns) StartUpperBody(actor, body, pose, starts);
+        var animated = Read(pose, upper, out var animUpper, out _) && Read(pose, hand, out var animHand, out _) ? animHand - animUpper : Vector3.Zero;
+        var risen = run.Rise.Share;
         ResetToReference(body, pose, upper, touched);
         if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wristRest, out _)) return false;
         var heading = Quaternion.Identity;
@@ -946,14 +1007,18 @@ public sealed partial class Plugin {
             cupFingers = SafeNormal(cupFingers - axis * Vector3.Dot(cupFingers, axis), Chest(Vector3.UnitZ));
             spot = shoulder + Chest(new Vector3(outward * 0.12f, -0.55f, 0.55f)) * length;
         }
-        var edit = toy.Edit;
+        var want = toy.Edit;
+        EaseEdit(placed, want, Vector3.Transform(spot - shoulder, Quaternion.Inverse(heading)) / MathF.Max(length, .001f));
+        // (an elbow set by its own handle, on an older plugin: as they have it)
+        EaseShare(placed, want.Elbow.LengthSquared() > 4e-4f ? 0 : 1, bodyHelps);
+        var edit = placed.Shown;
         spot += Chest(edit.Move) * length;
         var twist = Quaternion.Normalize(heading * edit.Turn * Quaternion.Inverse(heading));
         axis = Vector3.Transform(axis, twist);
         palmWay = Vector3.Transform(palmWay, twist);
         cupFingers = Vector3.Transform(cupFingers, twist);
         var reach = spot - shoulder;
-        if(reach.Length() > length * 0.97f) spot = shoulder + Vector3.Normalize(reach) * length * 0.97f;
+        if(reach.Length() > length * ReachMost(placed)) spot = shoulder + Vector3.Normalize(reach) * length * ReachMost(placed);
         // (the fingers' way for that: across the toy, slanted toward the thumb as the shaft grip is)
         Vector3 FingersFor(Vector3 a, Vector3 palm) {
             if(cup) return SafeNormal(cupFingers - a * Vector3.Dot(cupFingers, a), Chest(Vector3.UnitZ));
@@ -973,13 +1038,29 @@ public sealed partial class Plugin {
             _ => gripHeld + axis * ((def.Tip - zHand) * lenM),
         };
 
-        // ---- motion: the spot - yours: the nearest to the toy as held (kept till it's far); a pair's: as sent
-        if(mine) {
-            if(!toy.Motion || def.Form == ToyForm.Wand) { run.Target = 0; run.Spot = -1; run.Fixed = false; }
-            else {
-                if(run.Target != 0 && (!ObjectAlive(run.Target) || !ToyTargetStill(run.Target, run.Spot) || ToySpotDistance(run.Target, run.Spot, worldOf(Lead(run.End))) > ToyLetGo)) {
-                    run.Target = 0; run.Spot = -1;
-                }
+        // ---- the spot. Yours, in motion: the nearest to the toy as held (kept till it's far); by hand: the opening it's put
+        // to - in and out as you move it. A pair's: as sent
+        var wand = def.Form == ToyForm.Wand;
+        var inHand = cup ? def.HandAt * lenM : halfHand;   // (past the grip, still in the hand)
+        var free = MathF.Max(0.02f, (def.Form == ToyForm.Double ? def.Tip : def.Tip - zHand) * lenM - inHand);   // (what sticks out of it)
+        if(!mine) {
+            var said = !wand && (toy.Target != 0 || toy.Fixed) && run.Rise.At > .92f;   // (up there first)
+            run.Engaged = said;
+            if(said) {   // (none any more: let go of once it's eased out, below)
+                run.Target = toy.Target;
+                run.Spot = toy.Spot;
+                run.End = toy.End < 0 ? -1 : 1;
+                run.Fixed = toy.Fixed;
+                run.FixedAt = toy.FixedAt;
+                run.FixedWay = toy.FixedWay;
+            }
+        } else {
+            run.Fixed = false;
+            var gone = run.Target != 0 && (!ObjectAlive(run.Target) || !ToyTargetStill(run.Target, run.Spot));
+            if(wand || gone) { run.Engaged = false; run.Target = 0; run.Spot = -1; }
+            else if(run.Leaving || run.Rise.At <= .92f) run.Engaged = false;
+            else if(toy.Motion) {
+                if(run.Target != 0 && ToySpotDistance(run.Target, run.Spot, worldOf(Lead(run.End))) > ToyLetGo) { run.Target = 0; run.Spot = -1; }
                 if(run.Target == 0) {
                     var best = ToyNear;
                     foreach(var (who, which) in toyTargetsNow) {
@@ -989,20 +1070,17 @@ public sealed partial class Plugin {
                             if(far < best) { best = far; run.Target = who; run.Spot = which; run.End = end; }
                         }
                     }
-                    if(run.Target != 0) run.Phase = 0;
                 }
-                run.Fixed = false;
-            }
-        } else {
-            run.Target = toy.Motion && def.Form != ToyForm.Wand ? toy.Target : 0;
-            run.Spot = toy.Spot;
-            run.End = toy.End < 0 ? -1 : 1;
-            run.Fixed = toy.Motion && toy.Fixed && def.Form != ToyForm.Wand;
-            run.FixedAt = toy.FixedAt;
-            run.FixedWay = toy.FixedWay;
+                run.Engaged = run.Target != 0;
+            } else run.Engaged = ToyByHand(run, def, run.Engaged, gripHeld, axis, inHand, free, modelOf);
         }
+        run.HandIn = Math.Clamp(run.HandIn + dt / 0.18f * (run.Engaged ? 1 : -1), 0f, 1f);
+        if(!run.Engaged && run.HandIn <= 0f && run.Weight <= 0f) { run.Target = 0; run.Spot = -1; run.Fixed = false; }
         var lead = def.Form == ToyForm.Double && run.End < 0 ? -1f : 1f;
-        var going = (run.Target != 0 || run.Fixed) && ToyGoesIn(def, run.Spot);
+        var going = toy.Motion && run.Engaged && ToyGoesIn(def, run.Spot);
+        if(going && run.Weight <= 0f) run.Phase = 0;
+        run.GripHeld = gripHeld;
+        run.DepthSpan = 0f;
         run.WasAtBase = run.AtBase;
         run.Weight = Math.Clamp(run.Weight + dt / 0.6f * (going ? 1 : -1), 0f, 1f);
         Vector3 gripWant = default, axisWant = default;
@@ -1074,33 +1152,38 @@ public sealed partial class Plugin {
                     run.Pressing = run.Weight > 0.5f;
                     run.PressWay = wayW;
                 } else {
-                    // (it leaves the hand the way it's held and curves into the spot along its way in - Arch: at most so
-                    // much of a curve, 0 straight in. Where the hand was put says which way it comes at the spot from: it's
-                    // taken in and out along that line, the curve the same shape all the way - moving the hand moves it
-                    // round the spot, turning it changes the curve)
-                    var held = SafeNormal(axis * lead, wayIn);
-                    var tipFromGrip = (def.Form == ToyForm.Double ? def.Tip : def.Tip - zHand) * lenM;
-                    var inHand = cup ? def.HandAt * lenM : halfHand;   // (past the grip, still in the hand)
-                    var leavesHeld = gripHeld + held * inHand;
-                    var fromWay = entry - leavesHeld;
-                    var approach = TurnWithin(fromWay.LengthSquared() > 0.0004f ? Vector3.Normalize(fromWay) : wayIn, wayIn, ToyApproachMost);
-                    var aim = TurnWithin(held, wayIn, Math.Clamp(toy.Arch, 0f, 1f) * ToyArcMost);
-                    aim = TurnWithin(aim, approach, ToyLeaveMost);   // (never leaving the hand away from the spot: no loop)
-                    var free = MathF.Max(0.02f, tipFromGrip - inHand);
+                    // (it goes in from wherever the hand's been put, pointing at the spot - and the hand turned from there bends
+                    // it. An older plugin's: curved from the way it's held, by its Arch)
                     var most = MathF.Max(0.02f, free - 0.012f * lenM) * (run.Spot == 2 ? 0.6f : 1f);
                     var depth = -0.03f * lenM + (most + 0.03f * lenM) * depthNow;
                     var outside = MathF.Max(0.004f, free - depth);
+                    var held = SafeNormal(axis * lead, wayIn);
+                    Vector3 approach, aim;
+                    if(toy.Arch > 1f) (approach, aim) = ToyAim(entry - gripHeld, wayIn, twist, outside / (def.Radius * widM * 2.1f));
+                    else {
+                        var fromWay = entry - gripHeld - held * inHand;
+                        approach = TurnWithin(fromWay.LengthSquared() > 0.0004f ? Vector3.Normalize(fromWay) : wayIn, wayIn, ToyApproachMost);
+                        aim = TurnWithin(TurnWithin(held, wayIn, Math.Clamp(toy.Arch, 0f, 1f) * ToyArcMost), approach, ToyLeaveMost);   // (never leaving the hand away from the spot: no loop)
+                    }
                     run.WantInside = depth * holderScale;
                     var chord = outside / ToyCurveRatio(aim, wayIn, approach);   // (the curve's ends this far apart, for that much of it outside)
-                    var leaves = entry - approach * chord;
                     axisWant = aim;
-                    gripWant = leaves - aim * inHand;
+                    gripWant = entry - approach * chord - aim * inHand;
+                    // (for the handle: the line it was put on - not the one it's brought to, nearly all of it in)
+                    run.Approach = TurnWithin(SafeNormal(entry - gripHeld, wayIn), wayIn, ToyRound);
+                    run.GripNow = entry - run.Approach * Vector3.Distance(entry, gripWant);
+                    run.DepthSpan = most + 0.03f * lenM;
                 }
                 haveWant = true;
                 if(mine) myToyPick[side] = (run.Target, run.Spot, (int)lead, entryW, wayW);
             }
         }
-        if(mine && !haveWant) myToyPick[side] = default;
+        if(mine && !haveWant)
+            myToyPick[side] = run.Engaged && ToySpotWorld(run, out var byHandAt, out var byHandWay, out _, out _) ? (run.Target, run.Spot, (int)lead, byHandAt, byHandWay) : default;
+        // (stopped: the hand eased back to where it was put, not there at once)
+        if(haveWant) { run.GripOwn = Vector3.Transform(gripWant - shoulder, Quaternion.Inverse(heading)); run.AimOwn = Vector3.Transform(axisWant, Quaternion.Inverse(heading)); run.WantKnown = true; }
+        else if(run.Weight > 0f && run.WantKnown) { gripWant = shoulder + Chest(run.GripOwn); axisWant = Chest(run.AimOwn); haveWant = true; }
+        else run.WantKnown = false;
         if(haveWant) {
             var turnTo = FromTo(axis * lead, axisWant);
             var w = SmoothStep(run.Weight);
@@ -1116,7 +1199,30 @@ public sealed partial class Plugin {
             if(reach.Length() > length * 0.99f) spot = shoulder + Vector3.Normalize(reach) * length * 0.99f;
         }
 
-        // ---- the arm reaching it (as a hand sign's)
+        // ---- the arm reaching it: the elbow, the collarbone and the upper body as they go for a hand there
+        var arm = placed.Share <= 0 ? null : PlaceHand(placed, shoulder, spot, FingersFor(axis, palmWay), palmWay, heading, length, outward, mine && run.Weight <= 0f);
+        var share = arm != null ? placed.Share : 0;
+        if(arm is { } goes && bodyTurns && placed.Body > 0) bodyTurned = TurnUpperBody(actor, body, pose, heading, goes.Body * (placed.Body * risen), outward, starts, touched);
+        // (the little it moves by itself, while it's only held: on top of where it's been put - that's where the handle stays)
+        var putAt = spot;
+        var loose = risen * (1 - SmoothStep(run.Weight)) * (1 - SmoothStep(run.HandIn)) * (wand ? .5f : 1);
+        if(length > .01f && Root(actor, out var standsAt, out var standsTurn, out var standsScale)) {
+            var bodyWay = Quaternion.Inverse(heading);
+            var (move, turned) = run.Life.Step(MathF.Min(dt, .1f), loose, (uint)(80 + side), toy.Edit, (standsAt + Vector3.Transform(shoulder * standsScale, standsTurn)) * (HandPlace.Arm / (length * MathF.Max(standsScale.Y, .05f))),
+                Quaternion.Normalize(standsTurn * heading), Vector3.Transform(animated, bodyWay) * (HandPlace.Arm / length), outward, false, RpClock);
+            spot += Chest(move * length);
+            reach = spot - shoulder;
+            if(reach.Length() > length * 0.99f) spot = shoulder + Vector3.Normalize(reach) * length * 0.99f;
+            var by = Quaternion.Normalize(heading * turned * bodyWay);
+            (axis, palmWay, cupFingers) = (Vector3.Transform(axis, by), Vector3.Transform(palmWay, by), Vector3.Transform(cupFingers, by));
+        }
+        if(run.Over < 1) {
+            run.Over = MathF.Min(1, run.Over + dt / .42f);
+            var over = SmoothStep(run.Over);
+            spot = Vector3.Lerp(shoulder + Chest(run.From.Wrist) * length, spot, over);
+            var back = Quaternion.Slerp(Quaternion.Normalize(heading * run.From.Hand * Quaternion.Inverse(RpFrame(FingersFor(axis, palmWay), palmWay))), Quaternion.Identity, over);
+            (axis, palmWay, cupFingers) = (Vector3.Transform(axis, back), Vector3.Transform(palmWay, back), Vector3.Transform(cupFingers, back));
+        }
         var local = Vector3.Transform(spot - shoulder, Quaternion.Inverse(heading)) / MathF.Max(length, .001f);
         run.GizmoHeading = heading;
         run.GizmoLength = length;
@@ -1125,9 +1231,13 @@ public sealed partial class Plugin {
         if(edit.Elbow != Vector3.Zero) pole = SafeNormal(pole, Chest(-Vector3.UnitY)) + Chest(edit.Elbow);
         if(top != upper && Read(pose, top, out var collar, out _)) {
             var swing = SignShoulder(local.Y, local.Z, outward, false);
-            RotateSubtree(body, pose, top, collar, heading * swing * Quaternion.Inverse(heading), touched);
-            if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
+            if(arm is { } lifts) swing = Quaternion.Slerp(swing, lifts.Collar, share);
+            var frame = Quaternion.Normalize(bodyTurned * heading);
+            RotateSubtree(body, pose, top, collar, frame * swing * Quaternion.Inverse(frame), touched);
         }
+        if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
+        if(arm is { } bends) pole = ElbowBetween(pole, bends.Elbow, spot - shoulder, share);
+        if(edit.Swing != 0) pole = ElbowSwung(pole, spot - shoulder, edit.Swing, outward);
         ReachArm(body, pose, upper, fore, hand, spot, pole, touched);
         if(Read(pose, fore, out var bentAt, out _) && Read(pose, hand, out var reached, out _)) {
             AlignElbow(body, pose, upper, fore, shoulder, bentAt, reached, touched);
@@ -1140,27 +1250,74 @@ public sealed partial class Plugin {
             if(Read(pose, fore, out var elbowNow, out _)) WristLimited(body, pose, side, fore, hand, elbowNow, wristNow, orient, touched, run.Wrist);
             else RotateSubtree(body, pose, hand, wristNow, orient, touched);
         }
-        if(Read(pose, fore, out var elbowSeen, out _)) run.GizmoElbow = elbowSeen;
-        run.GizmoAt = spot;
+        run.GizmoAt = putAt;
+        run.Joints = ArmJointsOf(pose, upper, fore, hand, heading);
         // (the fingers round it: from the grip opened up, each curled in till it touches - round the toy, or up round a base)
         // (the hand's shape for its size - from the tables - then each finger settled onto it: a small touch pass)
         if(!TableGrip(actor, body, pose, side, touched, gripDiameter, cup, dt)) GripFingersPose(body, pose, side, touched, cup ? 1f : 0.8f);
         if(ToyInHand(body, pose, side, def, lenM, widM, out var lineAt, out var lineWay, out _, out _))
             ToyWrapFingers(body, pose, side, touched, run, cup ? lineAt - lineWay * (def.Bottom * lenM) : lineAt, lineWay,
                 cup ? def.Cup * widM : def.Radius * widM, cup ? -0.002f : float.NegativeInfinity, dt, -0.6f, 0.6f);
+        // (on its way up, or down)
+        if(run.Rise.At < 1) BlendArmRise(pose, Subtree(body, pose, top), fore, hand, starts, touched, run.Rise.At);
         // (the toy where this hand holds it, as posed - before Customize+ & co's turns on the arm are undone below, which
         // leaves the bones set so that it's drawn just here; the toy placed from this, it sits in the hand as drawn)
         run.HandKnown = ToyInHand(body, pose, side, def, lenM, widM, out run.HandAt, out run.HandAxis, out run.HandUp, out run.HalfHand);
-        if(config.CancelArmChanges && BodyFor(actor).LocalDelta != null && CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out _, fingers: false))
+        if(config.CancelArmChanges && BodyFor(actor).LocalDelta != null && CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out _, fingers: false, share: risen))
             foreach(var index in Subtree(body, pose, upper)) touched.Add(index);
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             RememberAfterHands(body, actor, index, start, *bone, touched.Contains(index));
         }
-        if(!handsPosedNow.TryGetValue(actor, out var posedNow)) handsPosedNow[actor] = posedNow = new HashSet<int>();
-        posedNow.UnionWith(touched);
+        NotePlaced(actor, body, pose, top, touched, bodyTurns);
         return true;
+    }
+
+    /// <summary>In motion: the way the hand comes at a spot - from where it's been put - and the way the toy leaves it: straight
+    /// at the spot, turned as the hand's been turned. <paramref name="bend"/>: how far what's left outside bends at most
+    /// (radians) - nearly all of it in, the hand's in line with the way in.</summary>
+    private static (Vector3 Approach, Vector3 Aim) ToyAim(Vector3 toSpot, Vector3 wayIn, Quaternion turned, float bend) {
+        var most = Math.Clamp(bend, 0.15f, MathF.PI);
+        // (both bends together: the angle it's put at first, then as much of the hand's turn as that leaves)
+        var approach = TurnWithin(SafeNormal(toSpot, wayIn), wayIn, MathF.Min(ToyRound, most * 0.75f));
+        var off = MathF.Acos(Math.Clamp(Vector3.Dot(approach, wayIn), -1f, 1f));
+        // (from well round to the side: the hand turned out a little, the bend shared along the toy - not all at the opening)
+        var aim = approach;
+        var round = Vector3.Cross(wayIn, approach);
+        if(off > ToyShared && round.LengthSquared() > 1e-6f)
+            aim = Vector3.Transform(approach, Quaternion.CreateFromAxisAngle(Vector3.Normalize(round), (off - ToyShared) * 0.7f));
+        return (approach, TurnWithin(Vector3.Transform(aim, turned), approach, Math.Clamp(most - off, 0f, ToyTurned)));
+    }
+
+    /// <summary>By hand: the opening your toy's at - the nearest its shaft or its tip is put to, kept while it reaches there and
+    /// points anywhere near it. (Model space.)</summary>
+    private bool ToyByHand(ToyboxRun run, ToyDef def, bool had, Vector3 grip, Vector3 axis, float inHand, float free, Func<Vector3, Vector3> modelOf) {
+        if(def.Form is not (ToyForm.Single or ToyForm.Double)) return false;
+        bool At(nint who, int spot, int end, float room, out float gap) {
+            gap = float.MaxValue;
+            if(spot is < 0 or > 2 || !DpsHoleWorld(who, spot, DpsHoleFor(who, spot), out var atW, out var wayW)) return false;
+            Vector3 at = modelOf(atW), way = SafeNormal(modelOf(atW + wayW) - at, Vector3.UnitZ);
+            return ToyReaches(grip + axis * (end * inHand), axis * end, free, at, way, room, out gap);
+        }
+        if(had) return At(run.Target, run.Spot, run.End, ToyDrop, out _);
+        var best = float.MaxValue;
+        foreach(var (who, which) in toyTargetsNow) {
+            if(!ToyGoesIn(def, which)) continue;
+            for(var end = 1; end >= (def.Form == ToyForm.Double ? -1 : 1); end -= 2)
+                if(At(who, which, end, ToyCatch, out var gap) && gap < best) (best, run.Target, run.Spot, run.End) = (gap, who, which, end);
+        }
+        return best < float.MaxValue;
+    }
+
+    /// <summary>Does a toy leaving the hand here, this way, this much of it, reach an opening - and from its outside.</summary>
+    private static bool ToyReaches(Vector3 from, Vector3 way, float free, Vector3 opening, Vector3 wayIn, float room, out float gap) {
+        var to = opening - from;
+        // (caught by any of it being near; once in, held on to as long as it's not pulled out past its tip)
+        gap = room > ToyCatch ? MathF.Max(0f, to.Length() - free) : DistanceToSegment(opening, from, from + way * free);
+        if(gap > room) return false;
+        var toward = SafeNormal(to, wayIn);
+        return Vector3.Dot(toward, wayIn) > (room > ToyCatch ? -0.35f : -0.1f) && Vector3.Dot(way, toward) > (room > ToyCatch ? -0.1f : 0.3f);
     }
 
     // ---- the wand: whoever its head is held against - near a pussy, on a shaft, on breasts - feels it, as the toy remote's
@@ -1487,7 +1644,8 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the hand's handles (yours, while the Toybox is open - gone once Motion's on)
 
-    private int toyGizmoDrag = -1;      // (side * 2 + (elbow ? 1 : 0))
+    private int toyGizmoDrag = -1;      // (which hand's)
+    private bool toyGizmoFresh;         // (...just taken: not moved yet)
     private bool toyGizmoTurning;
 
     private void DrawToyGizmos() {
@@ -1505,39 +1663,45 @@ public sealed partial class Plugin {
             var frame = Quaternion.Normalize(rootTurn * run.GizmoHeading);
             var edit = MyToyEdit(kind, side);
             var handAt = rootAt + Vector3.Transform(run.GizmoAt * rootScale, rootTurn);
-            var elbowAt = rootAt + Vector3.Transform(run.GizmoElbow * rootScale, rootTurn);
-            anyHeld |= Handle(side, false, handAt, 22f * scale, 0xFF40D8FF);
-            anyHeld |= Handle(side, true, elbowAt, 17f * scale, 0xFFFFB040);
+            anyHeld |= Handle(side, handAt, 22f * scale, 0xFF40D8FF);
 
-            bool Handle(int s, bool isElbow, Vector3 world, float radius, uint lit) {
+            bool Handle(int s, Vector3 world, float radius, uint lit) {
                 if(!GameGui.WorldToScreen(world, out var screen)) return false;
-                var id = s * 2 + (isElbow ? 1 : 0);
-                var mine = toyGizmoDrag == id;
-                if(!mine && Vector2.Distance(io.MousePos, screen) > radius + 50 * scale) return false;   // (shown only while the mouse is near)
-                ImGui.SetNextWindowPos(screen - new Vector2(radius), ImGuiCond.Always);
+                var mine = toyGizmoDrag == s;
+                // (the hand itself lit, the preview on - else a circle; either only while the mouse is near)
+                var off = Vector2.Distance(io.MousePos, screen) - radius;
+                var ownHand = HandleReady(me.Address, s, PosePart.Hand) && MouseOffHand(me.Address, s, io.MousePos, out off);
+                var circle = !ownHand || !HandleSeen(me.Address, s, PosePart.Hand);
+                if(!mine && off > 50 * scale) return false;
+                if(ownHand) {
+                    LightHandle(me.Address, s, PosePart.Hand, off, off <= 3 * scale, mine);
+                    if(!mine && off > 3 * scale && !circle) return false;
+                }
+                // (what takes the mouse: under it, on the hand)
+                ImGui.SetNextWindowPos((ownHand && (mine || off <= 3 * scale) ? io.MousePos : screen) - new Vector2(radius), ImGuiCond.Always);
                 ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
                 ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
                 var flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings |
                             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse;
                 var held = false;
                 var hovered = false;
-                if(ImGui.Begin($"##toygizmo{id}", flags)) {
+                if(ImGui.Begin($"##toygizmo{s}", flags)) {
                     ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
                     hovered = ImGui.IsItemHovered();
-                    if(ImGui.IsItemActivated()) { toyGizmoDrag = id; toyGizmoTurning = ImGui.IsMouseDown(ImGuiMouseButton.Right); mine = true; }
+                    if(ImGui.IsItemActivated()) { toyGizmoDrag = s; toyGizmoFresh = true; toyGizmoTurning = ImGui.IsMouseDown(ImGuiMouseButton.Right); mine = true; }
                     held = ImGui.IsItemActive() && mine;
                     if(hovered || held) {
                         signGizmoBusy = true;
-                        if(isElbow) PluginTip.Show("Elbow", null, ("Swing elbow", "Drag"));
-                        else PluginTip.Show("Toy hand", null, ("Move", "LMB + drag"), ("Rotate", "RMB + drag"), ("Roll", "Shift + RMB"), ("Depth", "Wheel"));
+                        if(run.DepthSpan > 0f) PluginTip.Show("Toy hand", "Drag round for the angle, closer or further for the depth.", ("Move", "LMB + drag"), ("Bend", "RMB + drag"), ("Roll", "Shift + RMB"), ("Depth", "Wheel"));
+                        else PluginTip.Show("Toy hand", "Push it in by hand, or start Motion.", ("Move", "LMB + drag"), ("Rotate", "RMB + drag"), ("Roll", "Shift + RMB"), ("Closer or further", "Wheel"));
                     }
                     if(held && io.MouseDelta != Vector2.Zero) {
-                        if(isElbow) {
-                            if(ScreenMove(world, io.MouseDelta, out var move))
-                                SetMyToyEdit(kind, s, edit with { Elbow = edit.Elbow + ToyInBody(run, move, rootTurn, rootScale) * 3f });
-                        } else if(!toyGizmoTurning) {
-                            if(ScreenMove(world, io.MouseDelta, out var move))
-                                SetMyToyEdit(kind, s, edit with { Move = edit.Move + ToyInBody(run, move, rootTurn, rootScale) });
+                        // (taken from where the hand really is, and the arm going by itself from now on)
+                        edit = edit with { Move = toyGizmoFresh ? run.Placed.Taken(edit.Move) : edit.Move, Elbow = Vector3.Zero };
+                        var first = toyGizmoFresh;
+                        toyGizmoFresh = false;
+                        if(!toyGizmoTurning) {
+                            if(ScreenMove(world, io.MouseDelta, out var move)) MoveToyHand(run, kind, s, edit, move, rootTurn, rootScale, first);
                         } else if(ScreenWays(world, out var right, out var down)) {
                             var camRight = Vector3.Normalize(right);
                             var sight = Vector3.Normalize(Vector3.Cross(right, down));
@@ -1549,13 +1713,15 @@ public sealed partial class Plugin {
                             var inBody = Quaternion.Inverse(frame) * turn * frame;
                             SetMyToyEdit(kind, s, edit with { Turn = Quaternion.Normalize(inBody * edit.Turn) });
                         }
-                    } else if(hovered && !isElbow && io.MouseWheel != 0 && CameraPosition(out var camera) && (world - camera).LengthSquared() > 1e-6f) {
-                        SetMyToyEdit(kind, s, edit with { Move = edit.Move + ToyInBody(run, Vector3.Normalize(world - camera) * (io.MouseWheel * 0.02f), rootTurn, rootScale) });
+                    } else if(hovered && io.MouseWheel != 0 && CameraPosition(out var camera) && (world - camera).LengthSquared() > 1e-6f) {
+                        if(run.DepthSpan > 0f) (config.ToyDepthMin, config.ToyDepth) = ShiftDepth(config.ToyDepthMin, config.ToyDepth, io.MouseWheel * 0.04f);
+                        else MoveToyHand(run, kind, s, edit with { Move = run.Placed.Taken(edit.Move), Elbow = Vector3.Zero }, Vector3.Normalize(world - camera) * (io.MouseWheel * 0.02f), rootTurn, rootScale, true);
                         Save();
                     }
                 }
                 ImGui.End();
                 ImGui.PopStyleVar();
+                if(!circle) return held;
                 var draw = ImGui.GetForegroundDrawList();
                 draw.AddCircleFilled(screen, radius, held ? (lit & 0x00FFFFFFu) | 0x70000000u : hovered ? 0x50FFFFFFu : 0x30FFFFFFu);
                 draw.AddCircle(screen, radius, held || hovered ? lit : 0xE0FFFFFFu, 0, 2.5f * scale);
@@ -1563,6 +1729,36 @@ public sealed partial class Plugin {
             }
         }
         if(!anyHeld) toyGizmoDrag = -1;
+        // (the elbows: once no hand's under the mouse)
+        for(var side = 0; side < 2; side++) {
+            var kind = toyInHand[side];
+            if(kind < 0 || !toyboxRuns.TryGetValue((me.Address, side), out var run)) continue;
+            var edit = MyToyEdit(kind, side);
+            if(ElbowHandle("toy", me.Address, side, run.Joints, edit.Swing, run.Placed.Shown.Swing, false, out var swing)) SetMyToyEdit(kind, side, edit with { Swing = swing, Elbow = Vector3.Zero });
+        }
+    }
+
+    /// <summary>A toy's hand moved (world). In motion: round the spot - and nearer it or further off, the strokes deeper or
+    /// shallower, as wide as they are.</summary>
+    private void MoveToyHand(ToyboxRun run, int kind, int side, SignEditData edit, Vector3 move, Quaternion rootTurn, Vector3 rootScale, bool first) {
+        if(run.DepthSpan > 0f) {
+            // (from where the motion has the hand: the same line to the spot as where it was put, only nearer - what's dragged is
+            // what moves)
+            if(first) edit = edit with { Move = edit.Move + Vector3.Transform(run.GripNow - run.GripHeld, Quaternion.Inverse(run.GizmoHeading)) / MathF.Max(run.GizmoLength, 0.001f) };
+            var inModel = Vector3.Transform(move, Quaternion.Inverse(rootTurn)) / rootScale;
+            var nearer = Vector3.Dot(inModel, run.Approach);
+            (config.ToyDepthMin, config.ToyDepth) = ShiftDepth(config.ToyDepthMin, config.ToyDepth, nearer / run.DepthSpan);
+            move -= Vector3.Transform(run.Approach * nearer * rootScale, rootTurn);
+        }
+        SetMyToyEdit(kind, side, edit with { Move = edit.Move + ToyInBody(run, move, rootTurn, rootScale) });
+    }
+
+    /// <summary>The strokes' two depths moved together, stopping where either's at its end.</summary>
+    private static (float Shallow, float Deep) ShiftDepth(float shallow, float deep, float by) {
+        shallow = Math.Clamp(shallow, 0f, 1f);
+        deep = Math.Clamp(deep, MathF.Max(0.05f, shallow), 1f);
+        by = Math.Clamp(by, -shallow, 1f - deep);
+        return (shallow + by, deep + by);
     }
 
     private static Vector3 ToyInBody(ToyboxRun run, Vector3 worldMove, Quaternion rootTurn, Vector3 rootScale) {
@@ -1596,18 +1792,24 @@ public sealed partial class Plugin {
         if(HoldingToys && me != null) {
             text.Append(",\"tyb\":[");
             var first = true;
+            var swings = new float[2];
             foreach(var (actor, mine, toy) in toyboxNow) {
                 if(!mine) continue;
                 var pick = myToyPick[toy.Side];
-                // (into you or a pair: who; into anyone else - an NPC, an actor: where)
+                // (into you or a pair: who; into anyone else - an NPC, an actor: where. Motion off: put there by hand)
                 var to = string.Empty;
                 var place = false;
-                if(toy.Motion && pick.Actor != 0) {
+                if(pick.Actor != 0) {
                     if(pick.Actor == me.Address) to = MyIdent();
                     else if(RemoteFor(pick.Actor) != null) to = IdentOf(pick.Actor);
                     else if(pick.Spot is >= 0 and <= 2) place = true;
                 }
                 var e = toy.Edit;
+                if(toyboxRuns.TryGetValue((actor, toy.Side), out var run) && run.Kind == toy.Kind) {
+                    e = e with { Move = run.Placed.Taken(e.Move) };
+                    if(e.Swing != 0) e = e with { Elbow = ElbowPull(run.Joints.Way) };
+                }
+                swings[toy.Side] = e.Swing;
                 void N(float v) => text.Append(',').Append(F(v));
                 text.Append(first ? "[" : ",[").Append(toy.Kind).Append(',').Append(toy.Side);
                 N(toy.Color.X); N(toy.Color.Y); N(toy.Color.Z); N(toy.Accent.X); N(toy.Accent.Y); N(toy.Accent.Z); N(toy.Length); N(toy.Width); N(toy.Vibe);
@@ -1619,6 +1821,7 @@ public sealed partial class Plugin {
                 first = false;
             }
             text.Append(']');
+            SwingState(text, "tyw", swings[0], swings[1]);
         }
         // (whose toys may go into you: the pairs about whom you allow DPS with)
         var ok = new StringBuilder();
@@ -1636,6 +1839,7 @@ public sealed partial class Plugin {
     private static void ReceiveToybox(RemotePlayer remote, JsonElement d) {
         Array.Clear(remote.Toybox);
         remote.ToyboxOk.Clear();
+        (remote.ToySwing[0], remote.ToySwing[1]) = ReceiveSwing(d, "tyw");
         if(d.TryGetProperty("tyb", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach(var one in list.EnumerateArray()) {
                 if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != ToySentLength || one[ToySentIdent].ValueKind != JsonValueKind.String) continue;
@@ -1648,6 +1852,7 @@ public sealed partial class Plugin {
                 if(bad || v[0] < 0 || v[0] >= ToyKinds || v[1] is < 0 or > 1) continue;
                 var edit = SignEditClamp(new SignEditData(new Vector3(v[11], v[12], v[13]), new Quaternion(v[14], v[15], v[16], v[17]), new Vector3(v[18], v[19], v[20]))) ?? SignEditData.None;
                 var side = (int)v[1];
+                edit = edit with { Swing = remote.ToySwing[side] };
                 var spot = (int)v[26];
                 remote.Toybox[side] = new ToySent {
                     Kind = (int)v[0], Side = side,
@@ -1657,205 +1862,12 @@ public sealed partial class Plugin {
                     TargetIdent = one[ToySentIdent].GetString() is { Length: <= 96 } t ? t : string.Empty,
                     Spot = spot is >= 0 and <= 2 or ToySpotShaft ? spot : -1, End = v[27] < 0 ? -1 : 1, Fixed = v[28] != 0,
                     FixedAt = new Vector3(v[29], v[30], v[31]), FixedWay = new Vector3(v[32], v[33], v[34]), Flop = Math.Clamp(v[35], 0f, 2f),
-                    Pattern = Math.Clamp((int)v[36], 0, ToyPatternNames.Length - 1), Clear = Math.Clamp(v[37], 0f, 0.85f), Arch = Math.Clamp(v[38], 0f, 1f),
+                    Pattern = Math.Clamp((int)v[36], 0, ToyPatternNames.Length - 1), Clear = Math.Clamp(v[37], 0f, 0.85f), Arch = v[38] > 1.5f ? ToyFreeArch : Math.Clamp(v[38], 0f, 1f),
                 };
             }
         remote.ToyAskTo = d.TryGetProperty("tya", out var asks) && asks.ValueKind == JsonValueKind.String && asks.GetString() is { Length: > 0 and <= 96 } asked ? asked : string.Empty;
         if(d.TryGetProperty("tyk", out var ok) && ok.ValueKind == JsonValueKind.Array)
             foreach(var one in ok.EnumerateArray())
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && remote.ToyboxOk.Count < 16) remote.ToyboxOk.Add(ident);
-    }
-
-    // ---------------------------------------------------------------- the window
-
-    internal ToyboxWindow? toyboxWindow;
-
-    internal sealed class ToyboxWindow : Window {
-        private readonly Plugin plugin;
-
-        public ToyboxWindow(Plugin plugin) : base("Toys (Experimental)###GrabbySlappyToybox", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize) {
-            this.plugin = plugin;
-        }
-
-        private bool colourAccent;
-
-        public override void Draw() {
-            var p = plugin;
-            var config = p.config;
-            var scale = UiScale;
-            var changed = false;
-            if(SelfLalafell) {
-                ImGui.TextDisabled("Not for Lalafell.");
-                return;
-            }
-            if(!config.DpsOn) {
-                ImGui.TextDisabled("Turn DPS on to use toys.");
-                return;
-            }
-            // ---- the toys: their colours at the left (click one to pick it), the name (click: which hand), Put down once held
-            var swatch = new Vector2(ImGui.GetFrameHeight());
-            var nameWidth = 140 * scale;
-            ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, new Vector2(0f, 0.5f));
-            for(var k = 0; k < ToyKinds; k++) {
-                bool inLeft = p.toyInHand[0] == k, inRight = p.toyInHand[1] == k, held = inLeft || inRight;
-                if(ToyHidden(k) && !held) continue;
-                ImGui.PushID(k);
-                var def = Toys[k];
-                var rowX = ImGui.GetCursorPosX();
-                if(ImGui.ColorButton("##main", new Vector4(p.ToyColor(k), 1), ImGuiColorEditFlags.NoTooltip, swatch)) { colourAccent = false; ImGui.OpenPopup("##colours"); }
-                ImGui.SameLine(0, 2 * scale);
-                if(ImGui.ColorButton("##accent", new Vector4(p.ToyAccent(k), 1), ImGuiColorEditFlags.NoTooltip, swatch)) { colourAccent = true; ImGui.OpenPopup("##colours"); }
-                if(ImGui.BeginPopup("##colours")) {
-                    changed |= ColourRow(colourAccent ? def.AccentName : "Colour", k, colourAccent, colourAccent ? def.Accent : def.Color);
-                    ImGui.EndPopup();
-                }
-                ImGui.SameLine();
-                if(ImGui.Selectable($"{def.Name}##toyname", p.toyPicked == k, ImGuiSelectableFlags.None, new Vector2(nameWidth, swatch.Y))) {
-                    p.toyPicked = k;
-                    ImGui.OpenPopup("##toyhand");
-                }
-                if(ImGui.BeginPopup("##toyhand")) {
-                    for(var side = 0; side < 2; side++)
-                        if(ImGui.Selectable(ToyHandNames[side], p.toyInHand[side] == k)) p.HoldToy(k, side);
-                    ImGui.EndPopup();
-                }
-                var after = rowX + swatch.X * 2f + 2 * scale + ImGui.GetStyle().ItemSpacing.X + nameWidth + 8 * scale;
-                if(held) {
-                    ImGui.SameLine(after);
-                    ImGui.AlignTextToFramePadding();
-                    ImGui.TextDisabled(inLeft && inRight ? "Both" : inLeft ? "Left" : "Right");
-                    ImGui.SameLine(after + 44 * scale);
-                    if(ImGui.Button("Put down", new Vector2(80 * scale, 0))) p.HoldToy(k, -1);
-                } else {
-                    ImGui.SameLine(after + 124 * scale);
-                    ImGui.Dummy(Vector2.Zero);
-                }
-                ImGui.PopID();
-            }
-            ImGui.PopStyleVar();
-            // ---- the one picked: its size - the wand's buzz
-            var kind = Math.Clamp(p.toyPicked, 0, ToyKinds - 1);
-            if(ToyHidden(kind) && p.toyInHand[0] != kind && p.toyInHand[1] != kind) kind = p.toyPicked = 0;
-            var picked = Toys[kind];
-            var wand = picked.Form == ToyForm.Wand;
-            ImGui.Spacing();
-            ImGui.TextUnformatted(picked.Name);
-            ImGui.Separator();
-            if(wand) {
-                var size = p.ToyLength(kind);
-                ImGui.SetNextItemWidth(200 * scale);
-                if(ImGui.SliderFloat("Size##toysize", ref size, 0.5f, 4f, "%.2fx")) { p.SetToyScale(kind, size, false); p.SetToyScale(kind, size, true); }
-                if(ImGui.IsItemDeactivatedAfterEdit()) changed = true;
-                var vibe = config.ToyVibe;
-                ImGui.SetNextItemWidth(200 * scale);
-                if(ImGui.SliderFloat("Vibration##toyvibe", ref vibe, 0f, 2f, vibe <= 0.001f ? "off" : "%.2f")) config.ToyVibe = vibe;
-                if(ImGui.IsItemDeactivatedAfterEdit()) changed = true;
-                // (your own body trembling with a toy on it - the wand, a pair's, the toy remote's: My toys' setting)
-                var tremble = config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) * 100f : 0f;
-                ImGui.SetNextItemWidth(200 * scale);
-                if(ImGui.SliderFloat("Body tremble##toytremble", ref tremble, 0f, 300f, tremble < 0.5f ? "off" : "%.0f%%")) {
-                    config.RemoteToyShake = tremble >= 0.5f;
-                    if(config.RemoteToyShake) config.RemoteToyShakeStrength = Math.Clamp(tremble / 100f, 0f, 3f);
-                }
-                if(ImGui.IsItemDeactivatedAfterEdit()) changed = true;
-            } else {
-                var length = p.ToyLength(kind);
-                ImGui.SetNextItemWidth(200 * scale);
-                if(ImGui.SliderFloat("Length##toylength", ref length, 0.5f, 4f, "%.2fx")) p.SetToyScale(kind, length, false);
-                if(ImGui.IsItemDeactivatedAfterEdit()) changed = true;
-                var width = p.ToyWidth(kind);
-                ImGui.SetNextItemWidth(200 * scale);
-                if(ImGui.SliderFloat("Width##toywidth", ref width, 0.5f, 4f, "%.2fx")) p.SetToyScale(kind, width, true);
-                if(ImGui.IsItemDeactivatedAfterEdit()) changed = true;
-            }
-            // ---- Motion: its button, its key (pressed on and off, or held) - then how it goes in and out
-            ImGui.Spacing();
-            ImGui.TextUnformatted("Motion");
-            ImGui.Separator();
-            var on = p.ToyMotionOn;
-            ImGui.BeginDisabled(!p.HoldingToys);
-            if(ImGui.Button((on ? "On" : "Off") + "###toymotion", new Vector2(60 * scale, 0))) p.ToggleToyMotion();
-            ImGui.EndDisabled();
-            ImGui.SameLine();
-            p.settingsWindow.BindingButton(24, config.ToyMotionKey, 130 * scale);
-            ImGui.SameLine();
-            if(ImGui.Button((config.ToyMotionToggle ? "Toggle" : "Hold") + "###toymotionmode", new Vector2(70 * scale, 0))) { config.ToyMotionToggle = !config.ToyMotionToggle; changed = true; }
-            if(ImGui.IsItemHovered()) PluginTip.Text("Toggle: press once on, once off. Hold: on while held.");
-            if(config.ToyMotionKey != 0) {
-                ImGui.SameLine();
-                if(ImGui.SmallButton("Clear##toymotionkey")) { config.ToyMotionKey = 0; p.NoteCombos(); changed = true; }
-            }
-            if(p.CapturingKey == 24 || p.CaptureMouseGuard > 0) p.settingsWindow.UpdateKeyCapture(config);
-            if(!wand) {
-                ImGui.SetNextItemWidth(200 * scale);
-                var pattern = Math.Clamp(config.ToyPattern, 0, ToyPatternNames.Length - 1);
-                if(ImGui.BeginCombo("Pattern##toypattern", ToyPatternNames[pattern])) {
-                    for(var i = 0; i < ToyPatternNames.Length; i++) {
-                        if(ImGui.Selectable(ToyPatternNames[i], i == pattern)) { config.ToyPattern = i; changed = true; }
-                        if(ImGui.IsItemHovered()) PluginTip.Text(ToyPatternTips[i]);
-                    }
-                    ImGui.EndCombo();
-                }
-                var arch = config.ToyArch;
-                ImGui.SetNextItemWidth(200 * scale);
-                if(ImGui.SliderFloat("Arch##toyarch", ref arch, 0f, 1f, arch < 0.01f ? "straight" : "%.2f")) config.ToyArch = arch;
-                if(ImGui.IsItemDeactivatedAfterEdit()) changed = true;
-                var speed = config.ToySpeed;
-                ImGui.SetNextItemWidth(200 * scale);
-                if(ImGui.SliderFloat("Speed##toyspeed", ref speed, 5f, 150f, "%.0f / min")) config.ToySpeed = speed;
-                if(ImGui.IsItemDeactivatedAfterEdit()) changed = true;
-                float shallow = config.ToyDepthMin, deep = config.ToyDepth;
-                ImGui.SetNextItemWidth(200 * scale);
-                if(ImGui.DragFloatRange2("Depth##toydepth", ref shallow, ref deep, 0.005f, 0f, 1f, "Min %.2f", "Max %.2f", ImGuiSliderFlags.AlwaysClamp)) {
-                    config.ToyDepthMin = Math.Clamp(MathF.Min(shallow, deep), 0f, 1f);
-                    config.ToyDepth = Math.Clamp(MathF.Max(deep, 0.05f), 0.05f, 1f);
-                }
-                if(ImGui.IsItemDeactivatedAfterEdit()) changed = true;
-            }
-            if(colourDirty && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { colourDirty = false; changed = true; }
-            if(changed) p.Save();
-        }
-
-        private bool colourDirty;
-
-        // (skin tones, pinks and a few more - and any colour at all in Dalamud's own picker)
-        private static readonly (string Name, Vector3 Colour)[] Presets = {
-            ("Pale", new(0.96f, 0.84f, 0.76f)), ("Fair", new(0.92f, 0.74f, 0.62f)), ("Tan", new(0.80f, 0.58f, 0.42f)),
-            ("Brown", new(0.58f, 0.38f, 0.25f)), ("Dark", new(0.33f, 0.21f, 0.14f)),
-            ("Light pink", new(1f, 0.76f, 0.83f)), ("Pink", new(1f, 0.46f, 0.68f)), ("Hot pink", new(1f, 0.18f, 0.55f)),
-            ("Purple", new(0.58f, 0.38f, 0.92f)), ("Blue", new(0.30f, 0.55f, 0.95f)), ("Black", new(0.07f, 0.07f, 0.08f)), ("White", new(0.94f, 0.94f, 0.95f)),
-        };
-
-        private bool ColourRow(string label, int kind, bool accent, Vector3 fallback) {
-            var p = plugin;
-            var scale = UiScale;
-            var now = accent ? p.ToyAccent(kind) : p.ToyColor(kind);
-            var changed = false;
-            ImGui.PushID(accent ? "accent" : "main");
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted(label);
-            ImGui.SameLine(90 * scale);
-            var size = new Vector2(ImGui.GetFrameHeight());
-            for(var i = 0; i < Presets.Length; i++) {
-                if(i > 0) ImGui.SameLine(0, 3 * scale);
-                var (name, colour) = Presets[i];
-                var at = ImGui.GetCursorScreenPos();
-                if(ImGui.ColorButton($"##preset{i}", new Vector4(colour, 1), ImGuiColorEditFlags.NoTooltip | ImGuiColorEditFlags.NoPicker, size)) {
-                    p.SetToyColor(kind, colour, accent);
-                    changed = true;
-                }
-                if(ImGui.IsItemHovered()) PluginTip.Text(name);
-                if(Vector3.Distance(colour, now) < 0.01f)
-                    ImGui.GetWindowDrawList().AddRect(at - new Vector2(1), at + size + new Vector2(1), ImGui.GetColorU32(new Vector4(1f, 0.85f, 0.3f, 1f)), 0, 0, 2 * scale);
-            }
-            ImGui.SameLine(0, 8 * scale);
-            var custom = ImGuiComponents.ColorPickerWithPalette(accent ? 2 : 1, $"Custom {label.ToLowerInvariant()}", new Vector4(now, 1), ImGuiColorEditFlags.NoAlpha);
-            var picked = new Vector3(custom.X, custom.Y, custom.Z);
-            if(Vector3.Distance(picked, now) > 0.001f) { p.SetToyColor(kind, picked, accent); colourDirty = true; }
-            ImGui.SameLine();
-            if(ImGui.SmallButton("Default")) { p.SetToyColor(kind, fallback, accent); changed = true; }
-            ImGui.PopID();
-            return changed;
-        }
     }
 }

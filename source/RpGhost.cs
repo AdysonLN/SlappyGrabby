@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Threading;
+using System.Threading.Tasks;
+using Dalamud.Bindings.ImGui;
+using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
+using SlappyProps;
+
+namespace GrabbySlappy;
+
+// A prop being put down: a ghost of it - the hand previews' own - where the mouse is, as it'll stand or lie there. On anything
+// flat: a wall or a table's edge goes to what's under it. The wheel turns it, a click puts it down, a right-click doesn't.
+public sealed partial class Plugin {
+    private readonly Dictionary<string, Task<GhostSkinMesh?>> rpGhosts = new();
+    private NativeGhostFrame? rpGhostFrame;
+    private float rpPlaceYaw;
+    private long rpGhostSince;
+
+    private void DropRpGhost() {
+        rpGhostSince = 0;
+        if(rpGhostFrame != null) Volatile.Write(ref rpGhostFrame, null);
+    }
+
+    /// <summary>A prop's own shape as a ghost's - as it is shut and full, one bone to it.</summary>
+    private static unsafe GhostSkinMesh? RpGhostFrom(byte[] data, PropRig rig, float grow = .0008f) {
+        int declarations = BitConverter.ToUInt16(data, 12), strings = 68 + 136 * declarations;
+        var head = strings + 8 + BitConverter.ToInt32(data, strings + 4);
+        var mesh = head + 56 + BitConverter.ToUInt16(data, head + 24) * 32 + 180;
+        int vertices = BitConverter.ToInt32(data, 16), indices = BitConverter.ToInt32(data, 28);
+        // (each mesh numbers its bones its own way: which they are is in its table)
+        int U(int at) => BitConverter.ToUInt16(data, at);
+        var tables = mesh + 36 * declarations + 16 * U(head + 8) + 4 * U(head + 10) + 4 * U(head + 12);
+        var parts = new Part[16];
+        rig.Sample(parts, 0, 1);
+        var many = rig.Kind == "drink";   // (its bones as they're numbered; the drink's own left as it's made)
+        var points = new List<GhostSkinVertex>();
+        var triangles = new List<int>();
+        Vector3 least = new(float.MaxValue), most = new(float.MinValue);
+        float F(int at) => BitConverter.ToSingle(data, at);
+        for(var m = 0; m < declarations; m++, mesh += 36) {
+            int count = BitConverter.ToUInt16(data, mesh), corners = BitConverter.ToInt32(data, mesh + 4), start = BitConverter.ToInt32(data, mesh + 16);
+            int one = vertices + BitConverter.ToInt32(data, mesh + 20), two = vertices + BitConverter.ToInt32(data, mesh + 24);
+            var from = points.Count;
+            var table = tables + 4 * U(mesh + 14);
+            table += 4 * U(table);
+            for(var i = 0; i < count; i++) {
+                var at = new Vector3(F(one + 28 * i), F(one + 28 * i + 4), F(one + 28 * i + 8));
+                var sum = Vector3.Zero;
+                for(var k = 0; k < 4; k++) {
+                    int weight = data[one + 28 * i + 12 + k], bone = many ? U(table + 2 * data[one + 28 * i + 20 + k]) : data[one + 28 * i + 20 + k];
+                    if(weight != 0) sum += (many ? bone < 16 && bone != 14 ? parts[bone] : Part.Identity : parts[bone switch { 14 => 0, 15 => 15, _ => Math.Min(bone + 1, 15) }]).Apply(at) * (weight / 255f);
+                }
+                sum += new Vector3(F(two + 28 * i), F(two + 28 * i + 4), F(two + 28 * i + 8)) * grow;
+                var made = new GhostSkinVertex { RestA = sum, Opacity = 1 };
+                made.WeightsA[0] = 1;
+                points.Add(made);
+                least = Vector3.Min(least, sum);
+                most = Vector3.Max(most, sum);
+            }
+            // (a drink's skin goes up to the rim as it's made: left out, the glass is there)
+            for(var i = 0; i < corners; i++) triangles.Add(from + BitConverter.ToUInt16(data, indices + 2 * (start + i)));
+        }
+        if(triangles.Count == 0 || !float.IsFinite(least.LengthSquared() + most.LengthSquared())) return null;
+        return new GhostSkinMesh { Bones = new[] { (0, "prop", Matrix4x4.Identity) }, BonesKnown = new[] { 1 }, Middle = new[] { (least + most) / 2 }, Reach = new[] { (most - least) / 2 },
+            Vertices = points.ToArray(), Indices = triangles.ToArray() };
+    }
+
+    private GhostSkinMesh? RpGhostOf(string type) {
+        if(!rpGhosts.TryGetValue(type, out var work)) {
+            if(rpRigs is not { } rigs || !rigs.TryGetValue(type, out var rig)) return null;
+            var file = Path.Combine(rpFolder, "assets", type, $"m8146b0001_{type}.mdl");
+            rpGhosts[type] = work = Task.Run(() => RpGhostFrom(File.ReadAllBytes(file), rig));
+        }
+        return work.IsCompletedSuccessfully ? work.Result : null;
+    }
+
+    /// <summary>The ghost where the prop would be. False: it can't be drawn (yet) - a ring, then.</summary>
+    private bool ShowRpGhost(Prop p, Pose at, bool can) {
+        var now = Environment.TickCount64;
+        if(!(config.ShowPosePreview || config.ShowHandPreview) || !GhostHostReady(now) || RpGhostOf(p.Type) is not { } mesh) return false;
+        if(rpGhostSince == 0) rpGhostSince = now;
+        var bones = new[] { Matrix4x4.CreateTranslation(-p.Rig.Anchor) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn) };
+        var colour = can ? config.HandPreviewColor : new Vector3(1, .32f, .28f);
+        Volatile.Write(ref rpGhostFrame, new NativeGhostFrame(new NativeGhostGeometry(HandlePose, -1, new GhostSkinPose(mesh, bones)),
+            at.At, new Vector4(colour, .62f), now, AtOnce: true));
+        return nativeGhostHost is { } host && (now - host.LastDraw < 300 || now - rpGhostSince < 300);
+    }
+
+    /// <summary>Under the mouse: a flat spot - the one there, or what's straight under it.</summary>
+    private static unsafe bool RpSpotUnder(Vector2 mouse, out Vector3 spot) {
+        spot = default;
+        if(!GameGui.ScreenToWorld(mouse, out var seen, 30f) || !CameraPosition(out var camera)) return false;
+        spot = seen;
+        var way = seen - camera;
+        if(way.LengthSquared() < 1e-4f) return false;
+        way = Vector3.Normalize(way);
+        if(BGCollisionModule.RaycastMaterialFilter(camera, way, out var hit, 40f)) {
+            var normal = RpNormal(hit, way);
+            spot = hit.Point;
+            if(normal.Y > .93f) return true;
+            // (a wall, a slope's side, an edge: down from just before it)
+            var from = spot + SafeNormal(new Vector3(normal.X, 0, normal.Z), -way) * .07f + Vector3.UnitY * .05f;
+            if(BGCollisionModule.RaycastMaterialFilter(from, -Vector3.UnitY, out var under, 6f)) { spot = under.Point; return RpNormal(under, -Vector3.UnitY).Y > .80f; }
+            return normal.Y > .80f;
+        }
+        return true;
+    }
+
+    private static Vector3 RpNormal(in RaycastHit hit, Vector3 way) {
+        Vector3 a = hit.V1, b = hit.V2, c = hit.V3;
+        var n = SafeNormal(Vector3.Cross(b - a, c - a), Vector3.UnitY);
+        return Vector3.Dot(n, way) > 0 ? -n : n;
+    }
+
+    /// <summary>The mouse while something's being put down: on the world and not on a window, its clicks kept from the game.</summary>
+    private static (bool Over, bool Click, bool Cancel, float Wheel) RpPlaceMouse() {
+        // (asked of the windows, not WantCaptureMouse: that's what's set here)
+        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) return default;
+        ImGui.SetNextFrameWantCaptureMouse(true);
+        return (true, ImGui.IsMouseClicked(ImGuiMouseButton.Left), ImGui.IsMouseClicked(ImGuiMouseButton.Right), ImGui.GetIO().MouseWheel);
+    }
+
+    private void RpPlaceClick(nint me) {
+        if(rpScene is not { } scene || !scene.Props.TryGetValue(rpPlacing, out var p) || p.Placed || p.Owner != me) { rpPlacing = 0; DropRpGhost(); return; }
+        var io = ImGui.GetIO();
+        var mouse = RpPlaceMouse();
+        if(mouse.Cancel || ImGui.IsKeyPressed(ImGuiKey.Escape)) { rpPlacing = 0; rpSaid = string.Empty; DropRpGhost(); return; }
+        if(!mouse.Over) { DropRpGhost(); return; }
+        rpPlaceYaw += mouse.Wheel * 15 * MathF.PI / 180;
+        signGizmoBusy = true;
+        if(!Root(me, out var rootAt, out _, out _)) return;
+        var flat = RpSpotUnder(io.MousePos, out var spot);
+        var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
+        // (its front to you, to begin with)
+        var toMe = rootAt - spot;
+        var yaw = MathF.Atan2(toMe.X, toMe.Z) + rpPlaceYaw;
+        var can = flat && near && !p.Busy;
+        if(!ShowRpGhost(p, PropScene.Resting(p.Rig, p.Size, spot, yaw), can)) {
+            var draw = ImGui.GetForegroundDrawList();
+            Vector2? was = null;
+            for(var i = 0; i <= 24; i++) {
+                var a = i * MathF.Tau / 24;
+                if(!GameGui.WorldToScreen(spot + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * .06f, out var on)) { was = null; continue; }
+                if(was is { } from) draw.AddLine(from, on, can ? 0xFF80FF80u : 0xFF6060FFu, 2.5f * UiScale);
+                was = on;
+            }
+        }
+        if(!mouse.Click) return;
+        if(!near) rpSaid = "Too far away. Step closer.";
+        else if(!flat) rpSaid = "That isn't flat enough.";
+        else if(!scene.Place(me, p.Id, spot, yaw)) rpSaid = scene.Reason;
+        else { rpSaid = string.Empty; rpPlacing = 0; DropRpGhost(); }
+    }
+}

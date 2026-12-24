@@ -4,6 +4,8 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Aftertouch.Render;
+using Aftertouch.Scheduler;
 using Dalamud.Hooking;
 using KernelDevice = FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Device;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
@@ -12,9 +14,8 @@ using TerraFX.Interop.DirectX;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private sealed record NativeGhostGeometry(HandPreviewResult Pose, int Generation, GhostVertex[] Vertices, int[] Indices,
-        Vector3 Min, Vector3 Max, GhostSkinPose? Skin = null);
-    private sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At);
+    private sealed record NativeGhostGeometry(HandPreviewResult Pose, int Generation, GhostSkinPose Skin);
+    private sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, bool AtOnce = false);
     private NativeGhostFrame? nativeGhostFrame;
     private NativeGhostGeometry? nativeGhostGeometry;
     private Task<NativeGhostGeometry?>? nativeGhostWork;
@@ -22,11 +23,16 @@ public sealed partial class Plugin {
     private int nativeGhostQueuedGeneration;
     private NativeGhostHost? nativeGhostHost;
     private long nativeGhostRetryAt;
+    private int nativeGhostGeneration;
+    // What went wrong drawing it, one after another with none drawn between: so many, and it's turned off (GhostTrouble).
+    private int ghostTroubles;
+    private string? ghostDrawProblem;                 // (from the graphics hook: said by the UI)
+    private const int GhostTroublesMost = 4;
     private long nativeGhostWaitingSince;
     // The D3D hook runs outside the UI profiler. Drain its counters in PerfFrame.
-    private long previewSubmitTicks, previewSubmits, previewRasterPixels;
+    private long previewSubmitTicks, previewSubmits;
     private readonly GhostMesh nativePosed = new();
-    private GhostSkinMesh? nativeSkinMesh;           // (the worker's: the mesh as it stays on the card)
+    private GhostSkinMesh? nativeSkinMesh, nativePlainMesh;   // (the worker's: the mesh as it stays on the card)
 
     private void HideNativeGhost() {
         nativeGhostWaitingSince = 0;
@@ -35,8 +41,9 @@ public sealed partial class Plugin {
 
     // (turned off in any window: the hooks go too)
     private void DropUnusedNativeGhost() {
-        if(nativeGhostHost == null || (config.HandPreviewGpu && config.ShowHandPreview)) return;
+        if(nativeGhostHost == null || config.ShowHandPreview || config.ShowPosePreview || SmokeNow != null) return;
         HideNativeGhost();
+        Volatile.Write(ref handleGhostFrame, null);
         nativeGhostHost.Dispose();
         nativeGhostHost = null;
         nativeGhostGeometry = null;
@@ -44,53 +51,69 @@ public sealed partial class Plugin {
         nativeGhostRetryAt = 0;
     }
 
-    private bool TryDrawNativeGhost(HandPreviewResult pose, long now) {
-        if(!config.HandPreviewGpu || now < nativeGhostRetryAt) return false;
-        if(nativeGhostHost == null) {
-            try {
-                nativeGhostHost = NativeGhostHost.TryCreate(this);
-                if(nativeGhostHost == null) { nativeGhostRetryAt = now + 1000; return false; }
-            } catch(Exception ex) {
-                Log.Warning(ex, "[hands] couldn't start the native preview renderer");
-                nativeGhostRetryAt = now + 5000;
-                return false;
-            }
-        }
+    /// <summary>The ghost couldn't be drawn, and why. A few times running (or something that won't change): the preview's
+    /// turned off, and you're told - there's no other way it's drawn.</summary>
+    private void GhostTrouble(string why, long now, bool forGood = false) {
+        HideNativeGhost();
+        nativeGhostRetryAt = now + 5000;
+        ghostTroubles++;
+        Log.Warning($"[hands] preview, {ghostTroubles} of {GhostTroublesMost}: {why}");
+        if(!forGood && ghostTroubles < GhostTroublesMost) return;
+        ghostTroubles = 0;
+        config.ShowHandPreview = mainConfig.ShowHandPreview = config.ShowPosePreview = mainConfig.ShowPosePreview = false;
+        Save();
+        Chat.Print($"[Slappy & Grabby] The hand previews turned themselves off because they couldn't be drawn: {why} You can turn them back on in the settings.");
+    }
+
+    /// <summary>The drawing in place, or put there. False: not now - or it's gone wrong, and that's been said.</summary>
+    private bool GhostHostReady(long now) {
+        if(Interlocked.Exchange(ref ghostDrawProblem, null) is { } problem) { GhostTrouble(problem, now, problem == GhostNoSmoothing); return false; }
+        if(now < nativeGhostRetryAt) return false;
+        if(nativeGhostHost != null) return true;
+        try {
+            nativeGhostHost = NativeGhostHost.TryCreate(this);
+            if(nativeGhostHost != null) return true;
+            nativeGhostRetryAt = now + 1000;   // (the game's own not ready yet)
+        } catch(Exception ex) { GhostTrouble($"its drawing couldn't be started ({ex.Message}).", now); }
+        return false;
+    }
+
+    private void DrawNativeGhost(HandPreviewResult pose, long now) {
+        if(!GhostHostReady(now)) return;
         if(nativeGhostWork is { IsCompleted: true } completed) {
             nativeGhostWork = null;
             try {
-                if(completed.GetAwaiter().GetResult() is { } geometry && geometry.Generation == ghostImageGeneration)
+                if(completed.GetAwaiter().GetResult() is { } geometry && geometry.Generation == nativeGhostGeneration)
                     nativeGhostGeometry = geometry;
             } catch(Exception ex) {
-                Log.Warning(ex, "[hands] couldn't prepare native preview geometry");
-                nativeGhostRetryAt = now + 5000;
-                HideNativeGhost();
-                return false;
+                GhostTrouble($"the hand's shape couldn't be made ready ({ex.Message}).", now);
+                return;
             }
         }
-        var generation = ghostImageGeneration;
+        var generation = nativeGhostGeneration;
         var current = nativeGhostGeometry;
         if(nativeGhostWork == null && (!ReferenceEquals(nativeGhostQueued, pose) || nativeGhostQueuedGeneration != generation)) {
             nativeGhostQueued = pose;
             nativeGhostQueuedGeneration = generation;
-            var byCpu = ghostPosedByCpu;
-            nativeGhostWork = Task.Run(() => PrepareNativeGhost(pose, generation, current, byCpu));
+            nativeGhostWork = Task.Run(() => PrepareNativeGhost(pose, generation, current));
         }
         if(current == null || current.Generation != generation || now - current.Pose.Request.At > 350) {
             HideNativeGhost();
-            return false;
+            return;
         }
-        if(NativeGhostTimedOut(now, nativeGhostHost.LastDraw)) {
-            HideNativeGhost();
-            nativeGhostRetryAt = now + 5000;
-            return false;
+        if(now - nativeGhostHost!.LastDraw < 150) ghostTroubles = 0;
+        // (the moment to draw it came, but there was nothing to see - off the screen: no trouble)
+        if(NativeGhostTimedOut(now, Math.Max(nativeGhostHost.LastDraw, nativeGhostHost.LastReached))) {
+            GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
+            return;
         }
         Volatile.Write(ref nativeGhostFrame, new NativeGhostFrame(current, handPreviewAnchor, PreviewTint(current.Pose.OutOfReach, now), now));
-        return now - nativeGhostHost.LastDraw < 150;
     }
 
+    private const string GhostNoSmoothing = "the game's picture is drawn in a way it can't be put into (multisampled).";
+
     private bool NativeGhostTimedOut(long now, long lastDraw) {
-        // Allow hook warmup, but don't keep preparing two meshes if the game never draws one.
+        // Allow hook warmup, then stop preparing meshes if the game never draws one.
         if(now - lastDraw < 150) nativeGhostWaitingSince = 0;
         else if(nativeGhostWaitingSince == 0) nativeGhostWaitingSince = now;
         return nativeGhostWaitingSince != 0 && now - nativeGhostWaitingSince >= 500;
@@ -104,15 +127,16 @@ public sealed partial class Plugin {
         var mesh = nativeSkinMesh;
         if(mesh == null || !GhostSkinFits(mesh, skins)) nativeSkinMesh = mesh = MakeGhostSkin(skins);
         if(mesh == null || !GhostSkinBonesOf(mesh, skins, pose.Anchor, out var bones)) return null;
-        if(previous is { Skin: { } had } && previous.Generation == generation && ReferenceEquals(had.Mesh, mesh) && had.Bones.AsSpan().SequenceEqual(bones))
-            return previous with { Pose = pose };
-        GhostSkinBox(mesh, bones, out var min, out var max);
-        return new NativeGhostGeometry(pose, generation, Array.Empty<GhostVertex>(), Array.Empty<int>(), min, max, new GhostSkinPose(mesh, bones));
+        return GhostPosed(pose, generation, previous, mesh, bones);
     }
 
-    private NativeGhostGeometry? PrepareNativeGhost(HandPreviewResult pose, int generation, NativeGhostGeometry? previous, bool byCpu = false) {
-        if(!byCpu && PrepareSkinnedGhost(pose, generation, previous) is { } skinned) return skinned;
-        if(previous?.Skin != null) previous = null;
+    // (the same pose again: the same bones handed over, nothing's sent for it)
+    private static NativeGhostGeometry GhostPosed(HandPreviewResult pose, int generation, NativeGhostGeometry? previous, GhostSkinMesh mesh, Matrix4x4[] bones) =>
+        previous != null && previous.Generation == generation && ReferenceEquals(previous.Skin.Mesh, mesh) && previous.Skin.Bones.AsSpan().SequenceEqual(bones)
+            ? previous with { Pose = pose } : new NativeGhostGeometry(pose, generation, new GhostSkinPose(mesh, bones));
+
+    private NativeGhostGeometry? PrepareNativeGhost(HandPreviewResult pose, int generation, NativeGhostGeometry? previous) {
+        if(PrepareSkinnedGhost(pose, generation, previous) is { } skinned) return skinned;
         var mesh = nativePosed;
         mesh.Vertices.Clear();
         mesh.Indices.Clear();
@@ -120,23 +144,33 @@ public sealed partial class Plugin {
         mesh.Indices.AddRange(pose.Mesh.Indices);
         foreach(var skin in pose.Mesh.Skins) SkinGhostHand(mesh, skin, nativeScratch);
         if(mesh.Indices.Count == 0) return null;
-        var min = new Vector3(float.PositiveInfinity);
-        var max = new Vector3(float.NegativeInfinity);
-        for(var i = 0; i < mesh.Vertices.Count; i++) {
-            var vertex = mesh.Vertices[i];
-            var at = vertex.At - pose.Anchor;
-            min = Vector3.Min(min, at);
-            max = Vector3.Max(max, at);
-            mesh.Vertices[i] = vertex with { At = at };
+        nativePlainMesh = PlainGhost(mesh, pose.Anchor, nativePlainMesh, out var bones);
+        return GhostPosed(pose, generation, previous, nativePlainMesh, bones);
+    }
+
+    /// <summary>A shape there are no bones for (the plain tubes, a hand whose skin can't be read), for the card all the same: every four
+    /// of its points on a bone of their own - a corner and the ends of its three edges, wherever those are. So the mesh stays there, and
+    /// each pose is only bones, eased into as any. Too many points for that: on one bone, made anew each time.</summary>
+    private static unsafe GhostSkinMesh PlainGhost(GhostMesh mesh, Vector3 anchor, GhostSkinMesh? had, out Matrix4x4[] bones) {
+        var points = CollectionsMarshal.AsSpan(mesh.Vertices);
+        var whole = points.Length > GhostSkinBones * 4;
+        bones = new Matrix4x4[whole ? 1 : (points.Length + 3) / 4];
+        if(whole) bones[0] = Matrix4x4.Identity;
+        else for(var b = 0; b < bones.Length; b++) {
+            var first = points[b * 4].At - anchor;
+            Vector3 Edge(ReadOnlySpan<GhostVertex> all, int n) => b * 4 + n < all.Length ? all[b * 4 + n].At - anchor - first : Vector3.Zero;
+            Vector3 x = Edge(points, 1), y = Edge(points, 2), z = Edge(points, 3);
+            bones[b] = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, first.X, first.Y, first.Z, 1);
         }
-        // Published arrays are immutable. Compare here, off the render thread, before copying.
-        var sameIndices = previous != null && previous.Generation == generation &&
-            CollectionsMarshal.AsSpan(mesh.Indices).SequenceEqual(previous.Indices);
-        if(sameIndices && previous!.Pose.SkinRead == pose.SkinRead &&
-           CollectionsMarshal.AsSpan(mesh.Vertices).SequenceEqual(previous.Vertices))
-            return previous with { Pose = pose };
-        return new NativeGhostGeometry(pose, generation, mesh.Vertices.ToArray(),
-            sameIndices ? previous!.Indices : mesh.Indices.ToArray(), min, max);
+        if(!whole && had != null && had.Vertices.Length == points.Length && had.Bones.Length == bones.Length && CollectionsMarshal.AsSpan(mesh.Indices).SequenceEqual(had.Indices)) return had;
+        var made = new GhostSkinVertex[points.Length];
+        for(var i = 0; i < made.Length; i++) {
+            made[i].RestA = whole ? points[i].At - anchor : (i % 4) switch { 0 => Vector3.Zero, 1 => Vector3.UnitX, 2 => Vector3.UnitY, _ => Vector3.UnitZ };
+            made[i].BonesA[0] = (byte)(whole ? 0 : i / 4);
+            made[i].WeightsA[0] = 1;
+            made[i].Opacity = points[i].Opacity;
+        }
+        return new GhostSkinMesh { Bones = new (int, string, Matrix4x4)[bones.Length], Vertices = made, Indices = mesh.Indices.ToArray() };
     }
 
     private sealed unsafe class NativeGhostHost : IDisposable {
@@ -152,15 +186,18 @@ public sealed partial class Plugin {
         private Hook<Present>? presentHook;
         private Hook<Resize>? resizeHook;
         private NativeGhostGpu? gpu;
-        private bool disposed, resizing, drew, sawScene, inBackbuffer, recording;
-        private long lastDraw, retryAt;
+        private readonly LatestJob<NativeGhostGpu> making = new(unwanted => unwanted.Dispose());   // (on another thread: shaders, textures, buffers - it held up a frame)
+        private readonly ScenePasses passes = new();       // (the moment for it: the scene on the screen, the game's windows not yet)
+        private bool disposed, resizing, recording;
+        private volatile bool looked;                      // (something of this frame noted)
+        private long lastDraw, lastReached, retryAt;
         private nint backbufferAddress;
         private volatile bool lastDepth;
         private bool logged;
 
         public long LastDraw => Volatile.Read(ref lastDraw);
+        public long LastReached => Volatile.Read(ref lastReached);   // (when it last came to drawing one, drawn or not)
         public bool LastDepth => lastDepth;
-        public bool SkinnedOnGpu { get; private set; }   // (the last one drawn: posed by the card)
 
         private NativeGhostHost(Plugin plugin, nint contextAddress, nint chainAddress) {
             this.plugin = plugin;
@@ -196,31 +233,28 @@ public sealed partial class Plugin {
             var timed = 0L;
             if(plugin.perfOn && (Interlocked.Increment(ref plugin.targetCalls) & 15) == 0) timed = Stopwatch.GetTimestamp();
             var ran = false;
-            // Before the scene only depth bindings matter. After it, wait for a single
-            // colour target. Once inside the backbuffer pass we must see its exit.
-            var candidate = count == 1 && depth == null && targets != null;
-            if((nint)context == contextAddress && Volatile.Read(ref plugin.nativeGhostFrame) is { } frame &&
-               !Volatile.Read(ref drew) && (Volatile.Read(ref inBackbuffer) ||
-                   (Volatile.Read(ref sawScene) ? candidate : depth != null))) {
+            var frame = plugin.GhostFrameNow;
+            var smoke = plugin.SmokeNow;
+            if((nint)context == contextAddress && (frame != null || smoke != null) && passes.Wants(count, targets, depth)) {
                 lock(gate) {
-                    if(!disposed && !resizing && !recording && !drew) {
+                    // (drawing sets targets itself, and comes by here again: those let through)
+                    if(!disposed && !resizing && !recording) {
                         var device = KernelDevice.Instance();
                         if(device != null && device->RequestResolutionChange == 0 && device->SwapChain != null &&
                            (nint)device->SwapChain->DXGISwapChain == chainAddress) {
-                            var backbuffer = (candidate || inBackbuffer) ? GetBackbuffer() : null;
-                            bool backbufferPass = candidate && backbuffer != null &&
-                                IsResource(targets[0], backbuffer);
+                            var backbuffer = GetBackbuffer();
                             var scene = RenderTargetManager.Instance();
                             var solid = scene == null || scene->DepthStencil == null ? null : (ID3D11Texture2D*)scene->DepthStencil->D3D11Texture2D;
-                            var scenePass = depth != null && solid != null && IsResource((ID3D11View*)depth, solid);
-                            if(scenePass) { sawScene = true; inBackbuffer = false; }
-                            else if(inBackbuffer && !backbufferPass) {
-                                inBackbuffer = false;
-                                if(Environment.TickCount64 - frame.At < 150) {
+                            looked = true;
+                            if(backbuffer != null && passes.Next(count, targets, depth, solid, backbuffer)) {
+                                var late = Environment.TickCount64 - 150;
+                                if(frame != null && frame.At <= late) frame = null;
+                                if(smoke != null && smoke.At <= late) smoke = null;
+                                if(frame != null || smoke != null) {
                                     ran = true;   // (timed by itself)
-                                    Run(context, backbuffer, solid, scene, frame);
+                                    Run(context, backbuffer, solid, scene, frame, smoke);
                                 }
-                            } else if(sawScene && backbufferPass) inBackbuffer = true;
+                            }
                         }
                     }
                 }
@@ -243,41 +277,36 @@ public sealed partial class Plugin {
             return (ID3D11Texture2D*)buffer;
         }
 
-        private static bool IsResource(ID3D11RenderTargetView* view, ID3D11Texture2D* texture) => IsResource((ID3D11View*)view, texture);
-
-        private static bool IsResource(ID3D11View* view, ID3D11Texture2D* texture) {
-            if(view == null) return false;
-            ID3D11Resource* resource = null;
-            view->GetResource(&resource);
-            var match = resource == (ID3D11Resource*)texture;
-            if(resource != null) resource->Release();
-            return match;
-        }
-
         private void Run(ID3D11DeviceContext* context, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth,
-            RenderTargetManager* scene, NativeGhostFrame frame) {
+            RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke) {
             var now = Environment.TickCount64;
             if(now < retryAt || backbuffer == null) return;
+            if(frame != null) Volatile.Write(ref lastReached, now);
             recording = true;
             var started = plugin.perfOn ? Stopwatch.GetTimestamp() : 0;
             try {
-                if(gpu == null) {
-                    gpu = new NativeGhostGpu(context);
-                    if(started != 0) Interlocked.Add(ref plugin.initTicks, Stopwatch.GetTimestamp() - started);
+                if(gpu == null && !making.TryTake(out gpu)) {
+                    if(making.Busy) return;
+                    var device = (nint)NativeGhostGpu.DeviceOf(context);
+                    making.TryStart(() => {
+                        var from = Stopwatch.GetTimestamp();
+                        var made = new NativeGhostGpu((ID3D11Device*)device) { Seen = plugin.SmokeViewSeen };
+                        if(plugin.perfOn) Interlocked.Add(ref plugin.initTicks, Stopwatch.GetTimestamp() - from);
+                        return made;
+                    });
+                    return;
                 }
-                if(gpu.Draw(context, backbuffer, sceneDepth, scene == null ? 0u : (uint)scene->Resolution_Width,
-                    scene == null ? 0u : (uint)scene->Resolution_Height, frame, started != 0)) {
-                    drew = true;
+                var sceneSize = scene == null ? Vector2.Zero : new Vector2(scene->Resolution_Width, scene->Resolution_Height);
+                if(smoke != null && gpu!.DrawSmoke(context, backbuffer, sceneDepth, sceneSize, smoke)) passes.Done();
+                if(frame != null && gpu!.Draw(context, backbuffer, sceneDepth, sceneSize, frame)) {
+                    passes.Done();
                     if(started != 0) {
                         var elapsed = Stopwatch.GetTimestamp() - started;
                         if(!logged) Interlocked.Exchange(ref plugin.firstDrawTicks, elapsed);
-                        if(gpu.UploadTicks != 0) Interlocked.Add(ref plugin.uploadTicks, gpu.UploadTicks);
                         Interlocked.Add(ref plugin.previewSubmitTicks, elapsed);
-                        Interlocked.Add(ref plugin.previewRasterPixels, gpu.RasterPixels);
                         Interlocked.Increment(ref plugin.previewSubmits);
                     }
                     lastDepth = gpu.HasSceneDepth;
-                    SkinnedOnGpu = frame.Geometry.Skin != null;
                     Volatile.Write(ref lastDraw, now);
                     if(!logged) {
                         logged = true;
@@ -287,6 +316,7 @@ public sealed partial class Plugin {
                 }
             } catch(Exception ex) {
                 Log.Warning(ex, "[hands] native preview drawing failed");
+                Volatile.Write(ref plugin.ghostDrawProblem, ex.Message);
                 retryAt = now + 5000;
                 gpu?.Dispose();
                 gpu = null;
@@ -296,10 +326,11 @@ public sealed partial class Plugin {
 
         private int OnPresent(IDXGISwapChain* chain, uint sync, uint flags) {
             // Idle frames have no pass state to reset. Still finish a frame hidden mid-pass.
-            if((nint)chain == chainAddress && (Volatile.Read(ref plugin.nativeGhostFrame) != null ||
-                Volatile.Read(ref backbufferAddress) != 0 || Volatile.Read(ref sawScene))) lock(gate) {
+            if((nint)chain == chainAddress && (plugin.GhostFrameNow != null || plugin.SmokeNow != null ||
+                Volatile.Read(ref backbufferAddress) != 0 || looked)) lock(gate) {
                 backbufferAddress = 0;
-                sawScene = inBackbuffer = drew = false;
+                passes.EndFrame();
+                looked = false;
             }
             return presentHook!.Original(chain, sync, flags);
         }
@@ -310,10 +341,9 @@ public sealed partial class Plugin {
             lock(gate) {
                 resizing = true;
                 backbufferAddress = 0;
-                sawScene = inBackbuffer = drew = false;
+                passes.EndFrame();
                 Volatile.Write(ref lastDraw, 0);
-                gpu?.Dispose();
-                gpu = null;
+                gpu?.ReleaseTargets();   // (all but the game's own pictures stays: on with it right after)
             }
             try { return original(chain, count, width, height, format, flags); }
             finally {
@@ -332,7 +362,12 @@ public sealed partial class Plugin {
             targetHook?.Dispose();
             presentHook?.Dispose();
             resizeHook?.Dispose();
-            lock(gate) { gpu?.Dispose(); gpu = null; }
+            lock(gate) {
+                gpu?.Dispose();
+                gpu = null;
+                // (one on its way: waited for, and let go of)
+                making.Drain(TimeSpan.FromSeconds(5));
+            }
         }
     }
 }

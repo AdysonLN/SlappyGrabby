@@ -146,7 +146,7 @@ public sealed partial class Plugin {
             hold.ReachOut = wasOut ? reach.Score > ArmReaching.CalmUnder : reach.Score > ArmReaching.OutPast;
             if(hold.ReachOut && !wasOut) hold.ReachWhy = ArmReaching.Why(ask, reach);
         }
-        var step = ArmReaching.Follow(ask, ref hold.Swing, pole, lastPole, chestTurn, hold.Weight, hold.Releasing || hold.Away, handsCheapNow, hold.ReachOut, dt);
+        var step = ArmReaching.Follow(ask, ref hold.ElbowWay, pole, lastPole, chestTurn, hold.Weight, hold.Releasing || hold.Away, handsCheapNow, hold.ReachOut, dt);
         hold.ElbowSwing = step.Off;
         hold.ShoulderGuess = step.Shoulder;
         hold.SwingFrame = renderFrame;

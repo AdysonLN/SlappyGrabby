@@ -531,9 +531,7 @@ public sealed partial class Plugin {
         var ok = bone < state.Known.Length && PickBone(pick.Who, pick.Body, pick.Cloud, state, bone);
         pick.BoneOk[bone] = ok;
         // (as PickSkin moves a point: into the bone's own rest space, grown as it is now, to where it is now - then the body's root)
-        if(ok) pick.Bone[bone] = Matrix4x4.CreateTranslation(-state.RestAt[bone]) * Matrix4x4.CreateFromQuaternion(state.RestUndo[bone]) *
-                                 Matrix4x4.CreateScale(state.Grow[bone]) * Matrix4x4.CreateFromQuaternion(state.Turn[bone]) *
-                                 Matrix4x4.CreateTranslation(state.At[bone]) * pick.Root;
+        if(ok) pick.Bone[bone] = state.Move[bone] * pick.Root;
         return ok;
     }
 

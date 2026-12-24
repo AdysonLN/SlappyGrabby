@@ -57,6 +57,7 @@ public sealed partial class Plugin {
     }
 
     private void OnFrameworkUpdate(Dalamud.Plugin.Services.IFramework framework) {
+        if(!CodeReady) return;   // (loading - Warm.cs)
         using var allUpdate = Time("all: update");
         StandInKindsBack();   // (first: before the game's own update - LeashActor.cs)
         EnsurePhoneMouse();   // (the selfie's right mouse button kept from the game: put on from the window's own thread)
