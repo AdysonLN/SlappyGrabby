@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     private const float HandleNear = .32f, HandleOver = .8f, HandleHeld = 1f;   // (how lit: the mouse near it, on it, dragging it)
     private static readonly HandPreviewResult HandlePose = new(null!, new GhostMesh(), 0, 0, Vector3.Zero, false);
 
-    private enum PosePart { Hand, Elbow }
+    private enum PosePart { Hand, Elbow, Foot, Knee }
     private (nint Who, int Side, PosePart Part, float Lit, float Gap)? handleWant;   // (this frame's: the one the mouse is on, or nearest)
     private (nint Who, int Side, PosePart Part) handleShown;
     private float handleLit;
@@ -23,15 +23,15 @@ public sealed partial class Plugin {
     private long handleSince, handleAt;
     private NativeGhostFrame? handleGhostFrame;
     // (each hand's and elbow's mesh, once made: going from one to another makes nothing again)
-    private readonly GhostSkinMesh?[] handleMeshes = new GhostSkinMesh?[4];
+    private readonly GhostSkinMesh?[] handleMeshes = new GhostSkinMesh?[8];
     private Task<GhostSkinMesh?>? handleMeshWork;
     private GhostHandMesh[]? handleMeshOf;
     private int handleMeshFor;
-    private readonly GhostHandMesh[]?[] handleMeshNone = new GhostHandMesh[4][];   // (...one that can't be made: not tried again - a circle)
+    private readonly GhostHandMesh[]?[] handleMeshNone = new GhostHandMesh[8][];   // (...one that can't be made: not tried again - a circle)
     private readonly GhostMesh handleCapture = new();
 
     /// <summary>What the graphics hook draws now: the hand in hand, else the preview.</summary>
-    private NativeGhostFrame? GhostFrameNow => Volatile.Read(ref handleGhostFrame) ?? Volatile.Read(ref rpGhostFrame) ?? Volatile.Read(ref nativeGhostFrame);
+    private NativeGhostFrame? GhostFrameNow => Volatile.Read(ref handleGhostFrame) ?? Volatile.Read(ref rpGhostFrame) ?? Volatile.Read(ref leanGhostFrame) ?? Volatile.Read(ref nativeGhostFrame);
 
     private void BeginHandles() {
         handleWant = null;
@@ -66,11 +66,13 @@ public sealed partial class Plugin {
         }
     }
 
+    private static GhostHandMesh[][] GhostOf(SkinCloud cloud, PosePart part) => part switch { PosePart.Elbow => cloud.GhostElbow, PosePart.Foot => cloud.GhostFoot, PosePart.Knee => cloud.GhostKnee, _ => cloud.GhostHand };
+
     /// <summary>Can this hand (this elbow) be lit itself: the preview's on, and its skin read (asked for, if not).</summary>
     private bool HandleReady(nint who, int side, PosePart part) {
         if(!config.ShowPosePreview || Environment.TickCount64 < nativeGhostRetryAt) return false;
         RequestSkin(who, ghostHand: true);
-        return skins.TryGetValue(who, out var cloud) && cloud.Done && (part == PosePart.Elbow ? cloud.GhostElbow : cloud.GhostHand)[side].Length > 0;
+        return skins.TryGetValue(who, out var cloud) && cloud.Done && GhostOf(cloud, part)[side].Length > 0;
     }
 
     /// <summary>Is it seen: drawn a moment ago, or only just asked for.</summary>
@@ -129,8 +131,8 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0 || !Root(who, out var rootAt, out var rootTurn, out var rootScale) || !skins.TryGetValue(who, out var cloud) || !cloud.Done) return;
         var body = HandBody(who);
         handleCapture.Skins.Clear();
-        if(!Read(pose, BoneIndex(body, pose, (part == PosePart.Elbow ? "j_ude_b_" : "j_te_") + SideName[side]), out var wrist, out _) ||
-           !CaptureGhostSkin(handleCapture, (part == PosePart.Elbow ? cloud.GhostElbow : cloud.GhostHand)[side], cloud, body, pose, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true)) return;
+        if(!Read(pose, BoneIndex(body, pose, (part switch { PosePart.Elbow => "j_ude_b_", PosePart.Foot => "j_asi_d_", PosePart.Knee => "j_asi_b_", _ => "j_te_" }) + SideName[side]), out var wrist, out _) ||
+           !CaptureGhostSkin(handleCapture, GhostOf(cloud, part)[side], cloud, body, pose, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true)) return;
         // (the mesh: made once for a hand, off this thread)
         if(handleMeshWork is { IsCompleted: true } made) {
             handleMeshWork = null;

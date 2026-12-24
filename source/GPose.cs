@@ -75,7 +75,6 @@ public sealed partial class Plugin {
         if(now != 0 && gposeHands.Remove(now, out var theirs)) { hands[0] = theirs[0]; hands[1] = theirs[1]; }
         else hands[0] = hands[1] = null;
         press = null;
-        worldGrabSide = -1;
         if(now != was) { kissMine = null; kissLocked = false; kissTilt = default; }   // (the same one still - your own actor, named as the target: its kiss stays)
         Log.Warning($"[gpose] your hands are {(now == 0 ? "nobody's" : NameOf(now))} now");
     }

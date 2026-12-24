@@ -103,9 +103,9 @@ public sealed partial class Plugin {
         var mouse = MoodMouse(io.MousePos);
         // (being slid along)
         if(rpSliding != 0) {
-            if(!rpItems.TryGetValue(rpSliding, out var slid) || !slid.P.Placed || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { rpSliding = 0; return; }
+            if(!rpItems.TryGetValue(rpSliding, out var slid) || !slid.P.Placed || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { rpSliding = 0; DropSurface(); return; }
             ImGui.SetNextFrameWantCaptureMouse(true);
-            var flat = RpSpotUnder(mouse, out var spot);
+            var flat = RpSpotFor(mouse, rootAt, slid.P, true, out var spot, out _);
             var can = flat && Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f && MathF.Abs(spot.Y - slid.P.PutAt.Y) < .12f;
             if(can) scene.Put(slid.P.Id, Vector3.Lerp(slid.P.PutAt, spot, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 16)), slid.P.PutYaw + io.MouseWheel * 15 * MathF.PI / 180);
             ShowRpGhost(slid.P, slid.P.Grip, can);

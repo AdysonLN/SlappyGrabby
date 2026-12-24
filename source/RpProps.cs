@@ -385,7 +385,7 @@ public sealed partial class Plugin {
     }
 
     private void PoseRpProps() {
-        if(rpScene is not { } scene || rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && !RpSmokeAny) return;
+        if(rpScene is not { } scene || rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && leans.Count == 0 && !RpSmokeAny) return;
         try { StepRpProps(scene); } catch(Exception ex) {
             // (never the whole bone update with it: these put away, and that's that)
             Log.Error(ex, "[props] put away - something went wrong");
@@ -399,6 +399,7 @@ public sealed partial class Plugin {
         foreach(var item in rpItems.Values) owners.Add((nint)item.P.Owner);
         foreach(var key in rpArms.Keys) owners.Add(key.Who);
         foreach(var who in rpHeads.Keys) owners.Add(who);
+        foreach(var key in leans.Keys) owners.Add(key.Who);
         RpLookWho(owners);
         foreach(var who in owners) {
             if(ObjectAlive(who)) { if(!RpUnseen(who)) { RpTiltHead(who); RpTrack(who, true); } continue; }
@@ -419,6 +420,7 @@ public sealed partial class Plugin {
             var item = RpHeld(key.Who, key.Side);
             // (round a flame, whatever's its own; else its own; else on what's in the other)
             var helps = RpHelped(key.Who, key.Side, item == null);
+            var lean = item == null && helps == null && leans.TryGetValue(key, out var onIt) ? onIt : null;
             // (how it's held still being worked out: a hand that's down waits for it, one that's up stays as it is)
             var unseen = RpUnseen(key.Who);
             var ready = unseen || item == null || helps != null || arm.Length < .01f || RpGripsReady(item, arm, arm.WorldScale);
@@ -427,13 +429,16 @@ public sealed partial class Plugin {
             if(!ready && arm.Weight <= 0) { RpArmBack(key.Who, arm); continue; }
             if(unseen) arm.Missed = MathF.Min(arm.Missed + Math.Clamp(lastDt, 0, .1f), 2);
             if(ready && !unseen && (helps != null || item != null)) RpAim(key.Who, key.Side, arm, item, helps);
-            arm.Weight = Math.Clamp(arm.Weight + Math.Clamp(lastDt, 0, .1f) * ((item == null || item.Going) && PhoneIn(key.Who, key.Side) ? -4f : item is { Going: true } ? -1.6f : item != null && helps == null && RpPackRate(item.P) is { } packed ? packed : item is { P: { Mouth: true, AtLips: true } } && helps == null ? 1.25f : item != null ? item.P.Busy ? 2.6f : 1.55f : helps is { } on ? on.Type == "cap" ? 1.25f : 1.75f : arm.Type == "cap" ? -1.05f : -1.5f), 0, 1);
-            if(arm.Frame != renderFrame) { if(item == null && helps == null) rpArms.Remove(key); continue; }
+            // (round a bar: how, still being worked out)
+            if(lean is { Thick: > 0 } round && arm.Form is { } theirHand && !LeanRoundReady(round.Thick, theirHand, arm.HandLength * arm.WorldScale)) { if(arm.Weight <= 0) RpArmBack(key.Who, arm); continue; }
+            if(!unseen && lean != null) LeanAim(key.Who, key.Side, arm, lean);
+            arm.Weight = Math.Clamp(arm.Weight + Math.Clamp(lastDt, 0, .1f) * (lean != null ? lean.Going ? -1.9f : arm.Weight < .3f && leanBodies.TryGetValue(key.Who, out var goes) && goes.ToGo > .20f ? -.4f : 1.9f : (item == null || item.Going) && PhoneIn(key.Who, key.Side) ? -4f : item is { Going: true } ? -1.6f : item != null && helps == null && RpPackRate(item.P) is { } packed ? packed : item is { P: { Mouth: true, AtLips: true } } && helps == null ? 1.25f : item != null ? item.P.Busy ? 2.6f : 1.55f : helps is { } on ? on.Type == "cap" ? 1.25f : 1.75f : arm.Type == "cap" ? -1.05f : -1.5f), 0, 1);
+            if(arm.Frame != renderFrame) { if(item == null && helps == null && lean == null) rpArms.Remove(key); continue; }
             if(RpPoseArm(key.Who, key.Side, arm, helps == null ? item : null)) {
                 if(!posed.Contains(key.Who)) posed.Add(key.Who);
                 RpCarryPhone(key.Who, key.Side, arm);
             } else RpArmBack(key.Who, arm);
-            if(item == null && helps == null && arm.Weight <= 0) rpArms.Remove(key);
+            if(item == null && helps == null && (lean == null || lean.Going) && arm.Weight <= 0) rpArms.Remove(key);
         }
         lastDtRp = Math.Clamp(lastDt, 0, .1f);
         // (a hand that's down again: what it had's put away)
@@ -479,7 +484,7 @@ public sealed partial class Plugin {
             var held = RpHeld(who, side);
             if(!rpArms.TryGetValue((who, side), out var arm)) {
                 arm = new RpArm();
-                if(held != null || !posing || RpHelped(who, side, true) != null) rpArms[(who, side)] = arm;
+                if(held != null || !posing || RpHelped(who, side, true) != null || leans.ContainsKey((who, side))) rpArms[(who, side)] = arm;
             }
             arm.Has = held != null;
             // (a hand doing something else - a sign, a grab, the phone: the prop stays in it, the arm's theirs)

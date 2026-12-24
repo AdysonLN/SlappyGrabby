@@ -109,6 +109,7 @@ public sealed partial class Plugin {
         public readonly List<HandPoint>[] Hand = { new(), new() };
         public readonly GhostHandMesh[][] GhostHand = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };
         public readonly GhostHandMesh[][] GhostElbow = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };   // (ElbowHandle.cs)
+        public readonly GhostHandMesh[][] GhostFoot = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() }, GhostKnee = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };   // (LegHandle.cs)
         public bool IncludeGhostHand;
         public string Note = string.Empty;
         public volatile bool Done;
@@ -363,6 +364,7 @@ public sealed partial class Plugin {
         var ghostFound = new[] { new Dictionary<string, List<GhostHandMesh>>(), new Dictionary<string, List<GhostHandMesh>>() };
         // (every piece worn there: what's under another isn't seen - the ghost's hidden behind it as the piece is)
         var elbows = new[] { new List<GhostHandMesh>(), new List<GhostHandMesh>() };
+        List<GhostHandMesh>[] feet = { new(), new() }, knees = { new(), new() };
         var handBones = new Dictionary<string, int>();
         for(var side = 0; side < 2; side++) {
             var sn = side == 0 ? "l" : "r";
@@ -403,14 +405,15 @@ public sealed partial class Plugin {
                 var slot = SlotOf(Path.GetFileName(Known(file)));
                 var handModel = slot is "glv" or "top" or "body";
                 var ghostModel = cloud.IncludeGhostHand && handModel;
+                var legModel = cloud.IncludeGhostHand && (slot is "sho" or "dwn" or "top" or "body");
                 var masked = cloud.Masks.TryGetValue(file, out var mask);
                 MdlReader mdl;
                 try {
                     var bytes = ReadModelBytes(file);
                     if(bytes == null) { report.Add($"{shortName}: not found ({file})"); continue; }
                     mdl = masked
-                        ? MdlReader.Read(bytes, shown: mask, keepTriangles: cloud.Mesh != null ? _ => true : bone => IsDroolBone(bone) || (ghostModel && (handBones.ContainsKey(bone) || ElbowBone(bone))))
-                        : MdlReader.Read(bytes, keepTriangles: ghostModel ? bone => handBones.ContainsKey(bone) || ElbowBone(bone) : null);
+                        ? MdlReader.Read(bytes, shown: mask, keepTriangles: cloud.Mesh != null ? _ => true : bone => IsDroolBone(bone) || (ghostModel && (handBones.ContainsKey(bone) || ElbowBone(bone))) || legModel && LegBone(bone))
+                        : MdlReader.Read(bytes, keepTriangles: ghostModel || legModel ? bone => ghostModel && (handBones.ContainsKey(bone) || ElbowBone(bone)) || legModel && LegBone(bone) : null);
                 } catch(Exception ex) {
                     report.Add($"{shortName}: unreadable ({ex.GetType().Name}: {file})");
                     Log.Warning($"[skin] couldn't read {file}: {ex}");
@@ -438,6 +441,11 @@ public sealed partial class Plugin {
                     if(ghostModel && !mesh.Hidden && mesh.Triangles is { Count: > 0 })
                         for(var side = 0; side < 2; side++)
                             if(CollectGhostElbow(cloud, mesh, side, reshape) is { } band) elbows[side].Add(band);
+                    if(legModel && !mesh.Hidden && mesh.Triangles is { Count: > 0 })
+                        for(var side = 0; side < 2; side++) {
+                            if(CollectGhostLeg(cloud, mesh, side, true, reshape) is { } foot) feet[side].Add(foot);
+                            if(CollectGhostLeg(cloud, mesh, side, false, reshape) is { } knee) knees[side].Add(knee);
+                        }
                     if(mesh.Hidden) continue;   // (none of it drawn - every piece hidden by an attribute, as partial undress does: not on the body now)
                     // each mesh on its own (a model can hold the body and an accessory - a chain, a piercing - side by side)
                     var group = $"{file}#{meshNo}";
@@ -586,6 +594,8 @@ public sealed partial class Plugin {
                     .FirstOrDefault();
                 if(visibleHand.Value != null) cloud.GhostHand[side] = visibleHand.Value.ToArray();
                 if(elbows[side].Sum(mesh => mesh.Indices.Length) <= 27_000) cloud.GhostElbow[side] = elbows[side].ToArray();
+                if(feet[side].Sum(mesh => mesh.Indices.Length) <= 60_000) cloud.GhostFoot[side] = feet[side].ToArray();
+                if(knees[side].Sum(mesh => mesh.Indices.Length) <= 27_000) cloud.GhostKnee[side] = knees[side].ToArray();
 
                 string? bestFile = null;
                 foreach(var (file, list) in handFound[side]) if(bestFile == null || list.Count > handFound[side][bestFile].Count) bestFile = file;

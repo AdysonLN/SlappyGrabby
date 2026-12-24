@@ -237,12 +237,12 @@ public sealed partial class Plugin {
         foreach(var obj in Objects) present.Add(obj.Address);
         bool Gone(nint actor) => actor != 0 && !present.Contains(actor) && CloneOf(actor) == null && !IsStandIn(actor) && PropShaftOf(actor) == null;
         for(var s = 0; s < hands.Length; s++)
-            if(hands[s] is { World: false } mine && Gone(mine.Actor)) {
+            if(hands[s] is { } mine && Gone(mine.Actor)) {
                 partners.Remove(mine.Actor);
                 led.Remove(mine.Actor);
                 hands[s] = null;
             }
-        void Drop(HandHold?[] set) { for(var s = 0; s < set.Length; s++) if(set[s] is { World: false } h && Gone(h.Actor)) set[s] = null; }
+        void Drop(HandHold?[] set) { for(var s = 0; s < set.Length; s++) if(set[s] is { } h && Gone(h.Actor)) set[s] = null; }
         foreach(var remote in remotes.Values) {
             if(Gone(remote.Owner)) { remote.Hands[0] = remote.Hands[1] = null; continue; }   // (their arm isn't here either)
             Drop(remote.Hands);

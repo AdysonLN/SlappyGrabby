@@ -22,6 +22,8 @@ public sealed partial class Plugin {
     private void DropRpGhost() {
         rpGhostSince = 0;
         if(rpGhostFrame != null) Volatile.Write(ref rpGhostFrame, null);
+        // (not while a hand's looking for something to take hold of: this comes by every frame with the window shut)
+        if(Environment.TickCount64 - leanLooks > 200) DropSurface();
     }
 
     /// <summary>A prop's own shape as a ghost's - as it is shut and full, one bone to it.</summary>
@@ -132,7 +134,7 @@ public sealed partial class Plugin {
         rpPlaceYaw += mouse.Wheel * 15 * MathF.PI / 180;
         signGizmoBusy = true;
         if(!Root(me, out var rootAt, out _, out _)) return;
-        var flat = RpSpotUnder(io.MousePos, out var spot);
+        var flat = RpSpotFor(MoodMouse(io.MousePos), rootAt, p, false, out var spot, out var why);
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
         // (its front to you, to begin with)
         var toMe = rootAt - spot;
@@ -150,7 +152,7 @@ public sealed partial class Plugin {
         }
         if(!mouse.Click) return;
         if(!near) rpSaid = "Too far away. Step closer.";
-        else if(!flat) rpSaid = "That isn't flat enough.";
+        else if(!flat) rpSaid = why;
         else if(!scene.Place(me, p.Id, spot, yaw)) rpSaid = scene.Reason;
         else { rpSaid = string.Empty; rpPlacing = 0; DropRpGhost(); }
     }

@@ -41,7 +41,7 @@ public sealed partial class Plugin {
 
     // (turned off in any window: the hooks go too)
     private void DropUnusedNativeGhost() {
-        if(nativeGhostHost == null || config.ShowHandPreview || config.ShowPosePreview || SmokeNow != null || PourNow != null || MoodNow != null) return;
+        if(nativeGhostHost == null || config.ShowHandPreview || config.ShowPosePreview || SmokeNow != null || PourNow != null || MoodNow != null || SurfaceWanted != null) return;
         HideNativeGhost();
         Volatile.Write(ref handleGhostFrame, null);
         nativeGhostHost.Dispose();
@@ -237,7 +237,8 @@ public sealed partial class Plugin {
             var smoke = plugin.SmokeNow;
             var liquid = plugin.PourNow;
             var mood = plugin.MoodNow;
-            if((nint)context == contextAddress && (frame != null || smoke != null || liquid != null || mood != null) && passes.Wants(count, targets, depth)) {
+            var wish = plugin.SurfaceWanted;
+            if((nint)context == contextAddress && (frame != null || smoke != null || liquid != null || mood != null || wish != null) && passes.Wants(count, targets, depth)) {
                 lock(gate) {
                     // (drawing sets targets itself, and comes by here again: those let through)
                     if(!disposed && !resizing && !recording) {
@@ -254,9 +255,10 @@ public sealed partial class Plugin {
                                 if(smoke != null && smoke.At <= late) smoke = null;
                                 if(liquid != null && liquid.At <= late) liquid = null;
                                 if(mood != null && mood.At <= late) mood = null;
-                                if(frame != null || smoke != null || liquid != null || mood != null) {
+                                if(wish != null && wish.Asked <= late) wish = null;
+                                if(frame != null || smoke != null || liquid != null || mood != null || wish != null) {
                                     ran = true;   // (timed by itself)
-                                    Run(context, backbuffer, solid, scene, frame, smoke, liquid, mood);
+                                    Run(context, backbuffer, solid, scene, frame, smoke, liquid, mood, wish);
                                 }
                             }
                         }
@@ -282,7 +284,7 @@ public sealed partial class Plugin {
         }
 
         private void Run(ID3D11DeviceContext* context, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth,
-            RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke, PourFrame? liquid, ScreenMood? mood) {
+            RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke, PourFrame? liquid, ScreenMood? mood, SurfaceWish? wish) {
             var now = Environment.TickCount64;
             if(now < retryAt || backbuffer == null) return;
             if(frame != null) Volatile.Write(ref lastReached, now);
@@ -301,6 +303,15 @@ public sealed partial class Plugin {
                     return;
                 }
                 var sceneSize = scene == null ? Vector2.Zero : new Vector2(scene->Resolution_Width, scene->Resolution_Height);
+                // (what's under the mouse, for a prop that's put down: RpSurface.cs)
+                if(wish != null && !plugin.surfaceBroken) try {
+                    if(gpu!.Probe(context, backbuffer, sceneDepth, sceneSize, wish) is { } patch) Volatile.Write(ref plugin.surfaceSeen, new SurfaceSeen(patch, now));
+                    if(gpu.Wide is { } wide) Volatile.Write(ref plugin.surfaceWide, new SurfaceSeen(wide, now));
+                    passes.Done();
+                } catch(Exception ex) {
+                    plugin.surfaceBroken = true;
+                    Log.Warning(ex, "[props] what's under the mouse can't be read here: by the game's collision instead");
+                }
                 if(smoke != null && gpu!.DrawSmoke(context, backbuffer, sceneDepth, sceneSize, smoke)) passes.Done();
                 if(frame != null && gpu!.Draw(context, backbuffer, sceneDepth, sceneSize, frame)) {
                     passes.Done();
@@ -337,7 +348,7 @@ public sealed partial class Plugin {
 
         private int OnPresent(IDXGISwapChain* chain, uint sync, uint flags) {
             // Idle frames have no pass state to reset. Still finish a frame hidden mid-pass.
-            if((nint)chain == chainAddress && (plugin.GhostFrameNow != null || plugin.SmokeNow != null || plugin.PourNow != null || plugin.MoodNow != null ||
+            if((nint)chain == chainAddress && (plugin.GhostFrameNow != null || plugin.SmokeNow != null || plugin.PourNow != null || plugin.MoodNow != null || plugin.SurfaceWanted != null ||
                 Volatile.Read(ref backbufferAddress) != 0 || looked)) lock(gate) {
                 backbufferAddress = 0;
                 passes.EndFrame();

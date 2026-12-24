@@ -86,6 +86,8 @@ public sealed partial class Plugin {
             if(!ActorLed(controlled.Address)) controlled.Crouch = CrouchWheel(controlled.Crouch, -notches * CrouchStep);
             return;
         }
+        // (a hand on a counter, a wall: how far you're bent over it - SurfaceBody.cs)
+        if(LeanWheel(who, held ? notches : 0f)) return;
         // (down already - a kiss, a mouth's DPS, a grab got you there: the wheel goes on from as low as that)
         if(held && notches != 0f && crouchLevel <= 0.001f && selfLegsLevelFrame >= renderFrame - 2 && selfLegsLevel > 0.02f)
             crouchLevel = selfLegsLevel > CrouchMost ? CrouchRisen + MathF.Round((selfLegsLevel - CrouchRisen) / CrouchStep) * CrouchStep : MathF.Round(selfLegsLevel / CrouchStep) * CrouchStep;

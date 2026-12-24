@@ -46,6 +46,7 @@ public sealed partial class Plugin {
             var (from, to) = move;
             if(from == 0 || to == 0 || from == to) continue;
             if(kissStances.Remove(from, out var stance)) kissStances[to] = stance;
+            if(leanBodies.Remove(from, out var stood)) { stood.Frame = renderFrame; leanBodies[to] = stood; }   // (stepped up to something: there on the copy too)
             if(oralLegs.Remove(from, out var legs)) oralLegs[to] = legs;
             List<(nint From, nint On)>? keys = null;
             foreach(var key in oralRuns.Keys) if(key.From == from || key.On == from) (keys ??= new()).Add(key);

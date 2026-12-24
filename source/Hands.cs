@@ -221,7 +221,6 @@ public sealed partial class Plugin {
         public double StrokePhase;                // (...how far into its stroke: a pair's is run here, frame by frame)
         public double StrokePhaseFix;             // (...and what's left to make up to theirs - taken in gently)
         public bool StrokeRunHere;                // (a pair's stroke run on this screen, not glided after their spot)  // (a pair's stroking hand: their own grip slant - the same on every screen; NaN: yours)               // a hand DPS's (HandDps.cs): the shaft isn't stilled by it - it moves as animated and is tugged by the strokes
-        public bool World;                  // resting on the world (a wall, a table, the floor) - not on anyone: SurfaceWorld stays put
         public bool Loose;                  // an ear / the tail: GripPointWorld / ShaftDirWorld are where the hand holds it (not the penis's chain)
         public DateTime LooseAt;            // (...when that was last found: not found for a moment, the last one's kept)
         public float TailFitRadius = float.NaN;   // (...the tail: how thick its skin is there, measured (world, m - TailFit.cs); NaN: not known)
@@ -801,10 +800,12 @@ public sealed partial class Plugin {
             hold.Releasing = true;
         }
         if(press is { Hands: true }) press = null;
+        LeansLetGo();
     }
 
     private void Unlock() {
         handLock = false;
+        LeansLetGo();
         foreach(var hold in hands) if(hold is { Test: false }) LetPartGo(hold);
         ReleaseHands(locked: true);
         if(press is { Hands: true }) press = null;
@@ -922,7 +923,7 @@ public sealed partial class Plugin {
 
     private void RefreshHold(HandHold? hold) {
         {
-            if(hold == null || hold.Releasing || hold.World) return;
+            if(hold == null || hold.Releasing) return;
             // (an ear / the tail / a lock of hair: its bones are ours while a hand has it - BendLooseChain holds it still and
             // pulls it to the hand. Only a mouse press made that before: a hand on it from anything else - /slappy tail, a
             // pair's - left it playing its own sway, and the hand chased it)
@@ -3441,7 +3442,7 @@ public sealed partial class Plugin {
                 hold.MeetElbow = meetElbow;
                 hold.MeetOnBody = meetShape != null && meetKind >= 0 && HoldKinds[meetKind].OnBody;
             }
-            if(config.SnapToSkin && !hold.World && (grip || partGrip != null || touch) && skins.TryGetValue(hold.Actor, out var skinCloud) && skinCloud.Done &&
+            if(config.SnapToSkin && (grip || partGrip != null || touch) && skins.TryGetValue(hold.Actor, out var skinCloud) && skinCloud.Done &&
                 Root(hold.Actor, out var tAt, out var tTurn, out var tScale)) {
                 var toMineTurn = Quaternion.Inverse(rootTurn);
                 Vector3 ToMine(Vector3 targetModel) => Vector3.Transform(tAt + Vector3.Transform(targetModel * tScale, tTurn) - rootAt, toMineTurn) / rootScale;

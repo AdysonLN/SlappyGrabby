@@ -30,6 +30,11 @@ public sealed partial class Plugin {
         private EffectRenderer? effects;
         private readonly LatestJob<ScreenRenderer> makingScreen = new(unwanted => unwanted.Dispose());
         private ScreenRenderer? screen;
+        private readonly LatestJob<DepthProbe> makingProbe = new(unwanted => unwanted.Dispose());
+        private DepthProbe? probe;
+        private readonly LatestJob<DepthProbe> makingWide = new(unwanted => unwanted.Dispose());
+        private DepthProbe? wideProbe;
+        public DepthPatch? Wide { get; private set; }      // (a second, wider look: SurfaceWish.Wide)
         private readonly List<Card> cards = new();
         private long uses;
         private NativeGhostFrame? shown;
@@ -157,11 +162,40 @@ public sealed partial class Plugin {
             }) || drew;
         }
 
+        /// <summary>What the scene is there, as asked a few frames ago - and asked again.</summary>
+        public DepthPatch? Probe(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, SurfaceWish wish) {
+            if(probe == null && !makingProbe.TryTake(out probe)) {
+                var on = (nint)device;
+                makingProbe.TryStart(() => new DepthProbe((ID3D11Device*)on));
+                return null;
+            }
+            var seen = probe!.Read(immediate);
+            D3D11_TEXTURE2D_DESC back;
+            backbuffer->GetDesc(&back);
+            var size = new Vector2(back.Width, back.Height);
+            if(GameControl.Instance() is var control && control != null)
+                probe.Ask(immediate, sceneDepth, sceneSize, size, wish.At * size, wish.Radius * size.Y, wish.Near, control->ViewProjectionMatrix);
+            else return seen;
+            Wide = null;
+            if(wish.Wide is { } wide) {
+                if(wideProbe == null && !makingWide.TryTake(out wideProbe)) {
+                    var on = (nint)device;
+                    makingWide.TryStart(() => new DepthProbe((ID3D11Device*)on));
+                    return seen;
+                }
+                Wide = wideProbe!.Read(immediate);
+                wideProbe.Ask(immediate, sceneDepth, sceneSize, size, wide.At * size, wide.Radius * size.Y, wish.Near, control->ViewProjectionMatrix);
+            }
+            return seen;
+        }
+
         /// <summary>The game's own pictures let go of: before it makes them anew at another size.</summary>
         public void ReleaseTargets() {
             overlay.ReleaseTargets();
             effects?.ReleaseTargets();
             screen?.ReleaseTargets();
+            probe?.ReleaseTargets();
+            wideProbe?.ReleaseTargets();
         }
 
         public void Dispose() {
@@ -179,6 +213,12 @@ public sealed partial class Plugin {
             done &= makingScreen.Drain(Patience);
             screen?.Dispose();
             screen = null;
+            done &= makingProbe.Drain(Patience);
+            probe?.Dispose();
+            probe = null;
+            done &= makingWide.Drain(Patience);
+            wideProbe?.Dispose();
+            wideProbe = null;
             overlay.Dispose();
             if(done) device->Release();
             device = null;

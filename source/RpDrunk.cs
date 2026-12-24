@@ -23,6 +23,8 @@ public sealed partial class Plugin {
         public bool Walks = true;
         public readonly RpTipsyWalk Walk = new();
         public float Lids;
+        public bool OnlyLeans;                             // (here for that alone)
+        public bool Leant;                                 // (gone up to something a hand's on, leant to it: SurfaceBody.cs)
         public bool Leg0;                                  // (the legs' pose has been ours: put back as it was once more)
     }
     private readonly Dictionary<nint, Tipsy> tipsies = new();
@@ -37,7 +39,7 @@ public sealed partial class Plugin {
         if(SelfActor() is { } me) Shown(me.Address, config.RpTipsyBody ? tipsy.Drunk : 0, config.RpTipsyBody ? tipsy.High : 0, tipsySeed, config.RpTipsyWalk);
         foreach(var remote in remotes.Values) if(remote.Owner != 0) Shown(remote.Owner, remote.Drunk, remote.High, remote.TipsySeed, remote.TipsyWalks);
         List<nint>? gone = null;
-        foreach(var (who, t) in tipsies) if(!ObjectAlive(who) || t.Drunk <= 0 && t.High <= 0 && t.Weight <= 0) (gone ??= new()).Add(who);
+        foreach(var (who, t) in tipsies) if(!ObjectAlive(who) || t.Drunk <= 0 && t.High <= 0 && t.Weight <= 0 && !t.Leant) (gone ??= new()).Add(who);
         if(gone != null) foreach(var who in gone) tipsies.Remove(who);
         UpdateMood(dt);
 
