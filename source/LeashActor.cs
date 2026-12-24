@@ -394,6 +394,7 @@ public sealed partial class Plugin {
         if(com == null) return;
         if(penumbraStarted) {
             penumbraStarted = false;
+            looseAgain = true;                           // (the props' too: RpWeapon.cs)
             Log.Warning("[leash] Penumbra started again - every stand-in made again");
             RemoveAllLeashActors();
             LeashOwnFailed = false;

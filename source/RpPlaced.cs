@@ -115,7 +115,7 @@ public sealed partial class Plugin {
         var way = SafeNormal(seen - camera, Vector3.UnitZ);
         var all = new List<RpItem>();
         foreach(var item in rpItems.Values)
-            if(item.P is { Placed: true, Busy: false } && item.Shown && LeashActorOf((nint)item.P.Owner, item.Slot) != 0 && (item.From.Length == 0 || item.Key.Length > 0) && Vector3.Distance(item.P.Grip.At, rootAt) < PropScene.PutReach) all.Add(item);
+            if(item.P is { Placed: true, Busy: false } && item.Shown && RpModelOf((nint)item.P.Owner, item.Slot) != 0 && (item.From.Length == 0 || item.Key.Length > 0) && Vector3.Distance(item.P.Grip.At, rootAt) < PropScene.PutReach) all.Add(item);
         var boxes = all.Select(i => new RpPlacedPick.Box(i.P.Grip.At - Vector3.Transform(i.P.Rig.Anchor * i.P.Size, i.P.Grip.Turn), i.P.Grip.Turn,
             new Vector3(i.P.Rig.Box[0], i.P.Rig.Box[1], i.P.Rig.Box[2]) * i.P.Size, new Vector3(i.P.Rig.Box[3], i.P.Rig.Box[4], i.P.Rig.Box[5]) * i.P.Size)).ToArray();
         var on = RpPlacedPick.On(camera, way, .82f / MathF.Max(ImGui.GetMainViewport().Size.Y, 1), boxes);

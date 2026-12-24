@@ -91,19 +91,4 @@ internal sealed class RpTipsy {
         Vector2 eyes = (Lean(t - .85) - head) * (4.5f * much);
         return new(h, pelvis, waist, upper, throat, top, Math.Clamp(lids, 0, 1), eyes, breath);
     }
-
-    // ---- the screen: what the shader does to a pixel (MoodCore.hlsli, MoodWarp), for the mouse
-    internal static Vector2 Warp(Vector2 uv, float aspect, float drunk, float high, float time) {
-        Vector2 c = (uv - new Vector2(.5f)) * new Vector2(aspect, 1);
-        var edge = Math.Clamp(c.Length() * 1.25f, 0, 1);
-        var roll = drunk * drunk * .020f * (MathF.Sin(time * .41f) + .5f * MathF.Sin(time * .23f + 1.7f));
-        var close = 1 - (.066f * drunk * drunk + .030f * high) - .006f * drunk * MathF.Sin(time * .37f + .6f);
-        var (s, k) = MathF.SinCos(roll);
-        c = new Vector2(c.X * k - c.Y * s, c.X * s + c.Y * k) * close;
-        var swim = new Vector2(MathF.Sin(c.Y * 3.1f + time * .57f) + .6f * MathF.Sin(c.Y * 6.7f - time * .43f + 2), MathF.Cos(c.X * 2.7f + time * .49f) + .6f * MathF.Cos(c.X * 5.9f + time * .38f + 1));
-        c += swim * (.0062f * drunk * drunk * (.35f + .65f * edge));
-        var cell = new Vector2(MathF.Sin(c.X * 9 + 1.3f * MathF.Sin(c.Y * 5 + time * .31f)), MathF.Sin(c.Y * 10 + 1.3f * MathF.Sin(c.X * 6 - time * .27f)));
-        c += cell * (.0040f * high * (.6f + .4f * MathF.Sin(time * .7f)) * (.30f + .70f * edge));
-        return c / new Vector2(aspect, 1) + new Vector2(.5f);
-    }
 }

@@ -60,6 +60,7 @@ public sealed partial class Plugin {
         if(!CodeReady) return;   // (loading - Warm.cs)
         using var allUpdate = Time("all: update");
         StandInKindsBack();   // (first: before the game's own update - LeashActor.cs)
+        UpdateLoose();        // (the props' models: RpWeapon.cs)
         EnsurePhoneMouse();   // (the selfie's right mouse button kept from the game: put on from the window's own thread)
         FightKeysTick();      // (a fight's keys: read, and kept from the game, before it reads them)
         PhotoKeyTick();       // (the phone out: Space held - PhoneSnap.cs)

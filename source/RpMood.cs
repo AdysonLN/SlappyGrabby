@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         var shut = moodDrunk > .5f ? Math.Clamp((RpTipsy.Body(RpClock, (uint)tipsySeed, tipsy.Drunk, 0).Lids - .42f) / .5f, 0, 1) * .5f * Math.Clamp((moodDrunk - .5f) / .3f, 0, 1) : 0;
         moodShut += (shut - moodShut) * (1 - MathF.Exp(-MathF.Min(dt, .1f) * 6));
         moodShown = (moodDrunk, moodHigh, t);
-        Volatile.Write(ref moodFrame, new MoodFrame(moodDrunk, moodHigh, t, moodFocus, moodShut, config.RpScreenCalm ? 1 : 0, near, now));
+        Volatile.Write(ref moodFrame, new ScreenMood(moodDrunk, moodHigh, t, moodFocus, moodShut, config.RpScreenCalm ? 1 : 0, near, now));
     }
 
     /// <summary>Where the mouse is in the world as it's drawn: through the same bend as the picture.</summary>
@@ -48,7 +48,8 @@ public sealed partial class Plugin {
         var viewport = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         var uv = (mouse - viewport.Pos) / viewport.Size;
         if(!(uv.X is >= 0 and <= 1 && uv.Y is >= 0 and <= 1)) return mouse;
-        var to = RpTipsy.Warp(uv, viewport.Size.X / MathF.Max(viewport.Size.Y, 1), m.Drunk, m.High, m.Time);
+        var to = new Aftertouch.Render.MoodFrame { Drunk = m.Drunk, High = m.High, Time = m.Time, Focus = 1, Near = default, ViewProjection = default }
+            .Source(uv, viewport.Size.X / MathF.Max(viewport.Size.Y, 1));
         return float.IsFinite(to.X + to.Y) ? viewport.Pos + to * viewport.Size : mouse;
     }
 }

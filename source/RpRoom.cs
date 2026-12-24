@@ -38,7 +38,7 @@ public sealed partial class Plugin {
             if(away > (item.Near ? RpModelsUntil : RpModelsWithin)) { item.Near = false; continue; }
             rpSharing.Add((item, away));
         }
-        RpShare(rpSharing, Math.Max(0, rpModelsNow - mine));
+        RpShare(rpSharing, Math.Max(0, RpRoomFor() - mine));
     }
 
     /// <summary>No object left for a prop's model. One of yours: two of the furthest pairs' go for it.</summary>
@@ -48,7 +48,7 @@ public sealed partial class Plugin {
         if(now - rpNoRoomAt < 700) return;
         rpNoRoomAt = now;
         int mine = 0, theirs = 0;
-        foreach(var item in rpItems.Values) if(item.From.Length == 0) mine++; else if(LeashActorOf((nint)item.P.Owner, item.Slot) != 0) theirs++;
+        foreach(var item in rpItems.Values) if(item.From.Length == 0) mine++; else if(LeashActorOf((nint)item.P.Owner, item.Slot) != 0) theirs++;   // (stand-ins only: a loose one takes no room)
         rpModelsNow = RpRoomLeft(mine, theirs, SelfActor()?.Address == holder);
         Log.Warning($"[props] no object free for a prop: {theirs} of pairs' shown, {Math.Max(0, rpModelsNow - mine)} from now on");
     }

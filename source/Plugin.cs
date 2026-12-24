@@ -66,6 +66,7 @@ public sealed class Settings : IPluginConfiguration {
     public List<Plugin.RpKeptMix> RpMixes = new();        // (drinks of your own: mixed and kept)
     public bool RpShare = true;                   // (what you put down: your pairs may take it up)
     public bool RpBubble = true;                  // (the little bubble for what you hold: PropBubble.cs)
+    public bool RpLoose = true;                                  // (the props' models with no character to them: RpWeapon.cs)
     public float RpBubbleScale = 1, RpBubbleOpacity = 1;
     public System.Numerics.Vector2 RpBubbleAt = new(-1, -1);      // (...where it was left; -1: not placed yet)
     public bool RpIce = true;                     // (a glass taken out that comes with ice: with it)
@@ -1146,6 +1147,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 if(arg.Equals("floor", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) StartFloorProbe(); }
                 else if(arg.Equals("tuning", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) tuningWindow.Toggle(); }
                 else if(arg.Equals("freeze", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) ToggleFreezeTest(); }
+                else if(arg.Equals("prop dev", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("prop dev ", StringComparison.OrdinalIgnoreCase)) LooseCommand(arg[8..].Trim());
                 else if(arg.Equals("cumactors", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) SayCumActors(); }
                 else if(arg.Equals("sticks", StringComparison.OrdinalIgnoreCase)) { if(IsDev()) { collideShown = !collideShown; Chat.Print($"[Slappy & Grabby] the bodies' sticks {(collideShown ? "shown" : "hidden")}"); } }
                 else if(arg.Equals("perf", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("perf ", StringComparison.OrdinalIgnoreCase)) PerfCommand(arg[4..].Trim());
@@ -1338,6 +1340,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         objectsGoing = true;   // (unloading: our objects go at once, not queued for a bone update that won't come)
         // (each step on its own: one that fails doesn't leave a hook or a handler behind in code that's gone)
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
+        Step(DisposeLoose);   // (while the game's thread still runs ours)
         Step(UnhookRender);
         Step(() => nativeGhostWork?.Wait(TimeSpan.FromSeconds(5)));   // (none of ours left running in code that's gone)
         Step(() => nativeGhostHost?.Dispose());

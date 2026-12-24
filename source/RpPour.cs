@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Aftertouch.Render;
 using System.Threading;
 using SlappyProps;
 
@@ -16,7 +17,7 @@ public sealed partial class Plugin {
     private const float RpStripFar = 8;                   // (metres from the camera: further off the old strip does)
     private static float RpFallen(float seconds) => seconds <= 0 ? 0 : 4.9f * seconds * seconds + .35f * seconds;
 
-    /// <summary>A colour in one number, as the shader takes it.</summary>
+    /// <summary>A colour in one number, as the smoke's shader takes it.</summary>
     private static float RpTint(Vector3 linear) {
         static int One(float v) => (int)MathF.Round(MathF.Pow(Math.Clamp(v, 0, 1), 1 / 2.2f) * 255);
         return One(linear.X) << 16 | One(linear.Y) << 8 | One(linear.Z);
@@ -32,10 +33,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One drink's way down, bit by bit.</summary>
-    private sealed class Pouring { public RpStream Stream = new(); public Vector3 Lip, Way = -Vector3.UnitY, Middle; public float Ml, Wide, Tint, Froth, Floor, Over, Across, Size = 1, Time; public bool On; }
+    private sealed class Pouring { public RpStream Stream = new(); public Vector3 Lip, Way = -Vector3.UnitY, Middle, Tint; public float Ml, Wide, Froth, Floor, Over, Across, Size = 1, Time; public bool On; }
     private readonly Dictionary<long, Pouring> rpRuns = new();
     private readonly List<RpStream.Bit> rpLine = new();
-    private readonly SmokePuff[][] rpBits = { new SmokePuff[LiquidMost], new SmokePuff[LiquidMost], new SmokePuff[LiquidMost] };
+    private readonly LiquidPiece[][] rpBits = { new LiquidPiece[LiquidMost], new LiquidPiece[LiquidMost], new LiquidPiece[LiquidMost] };
     private int rpBitsTurn;
 
     private void RpPourStep(PropScene scene, float dt) {
@@ -77,13 +78,13 @@ public sealed partial class Plugin {
         if(!rpRuns.TryGetValue(from.Id, out var run)) { if(rpRuns.Count > 8) return; rpRuns[from.Id] = run = new Pouring(); }
         var way = PropScene.PourWay(turn);
         run.Way = run.On || run.Over > 0 || run.Stream.Count == 0 ? way : SafeNormal(Vector3.Lerp(run.Way, way, 1 - MathF.Exp(-dt * 14)), way);
-        (run.On, run.Lip, run.Ml, run.Wide, run.Tint, run.Middle, run.Across, run.Floor, run.Size) = (true, lip, ml, wide, RpTint(from.Liquid), middle, across, floor, size);
+        (run.On, run.Lip, run.Ml, run.Wide, run.Tint, run.Middle, run.Across, run.Floor, run.Size) = (true, lip, ml, wide, Vector3.Clamp(RpShown(from.Liquid), Vector3.Zero, Vector3.One), middle, across, floor, size);
         run.Froth = from.Fizzy || from.Type is "rp_champagne" or "rp_can_cola" or "rp_can_citrus" or "rp_can_energy" ? .6f : .10f;
     }
 
-    /// <summary>All of them as the card takes them (RpShaders/Liquid.hlsl): where they land, their pieces, their drops.</summary>
+    /// <summary>All of them as the card takes them: where they land, their pieces, their drops.</summary>
     private void RpRunsPublish() {
-        if(rpRuns.Count == 0 || rpScreenBroken) { if(liquidFrame != null) Volatile.Write(ref liquidFrame, null); return; }
+        if(rpRuns.Count == 0 || rpScreenBroken) { if(pourFrame != null) Volatile.Write(ref pourFrame, null); return; }
         var now = Environment.TickCount64;
         if(!GhostHostReady(now)) return;
         var to = rpBits[rpBitsTurn = (rpBitsTurn + 1) % rpBits.Length];
@@ -93,19 +94,17 @@ public sealed partial class Plugin {
             var from = anchor ??= run.Lip;
             var stream = run.Stream;
             if(stream.Lands.Hard > .02f || stream.Lands.Froth > .02f)
-                to[n++] = new SmokePuff { At = stream.Lands.At + Vector3.UnitY * .0005f - from, Size = MathF.Min(run.Across * .97f, .05f * run.Size), Thick = stream.Lands.Hard * .8f, Turn = stream.Lands.Froth, Own = run.Tint, Stretch = 0, Hot = 8 };
+                to[n++] = LiquidPiece.Landing(stream.Lands.At + Vector3.UnitY * .0005f - from, MathF.Min(run.Across * .97f, .05f * run.Size), stream.Lands.Hard * .8f, stream.Lands.Froth, run.Tint);
             stream.Line(rpLine, run.Lip, run.Way, run.Ml, run.Wide, 3);
             for(var i = 1; i < rpLine.Count && n < LiquidMost - 60; i++) {
                 var (low, high) = (rpLine[i - 1], rpLine[i]);
                 if(!high.Joined) continue;
-                var down = low.At - high.At;
-                if(down.LengthSquared() < 1e-9f) continue;
-                to[n++] = new SmokePuff { At = high.At - from, Size = high.R, Thick = low.R, Turn = down.X, Tile = down.Y, Own = run.Tint, Stretch = down.Z,
-                    Light = MathF.Round(MathF.Max(0, high.Age) * 1000) + Math.Clamp(low.Age - high.Age, 0, .99f), Hot = 6, Spare = high.Born };
+                if(Vector3.DistanceSquared(low.At, high.At) < 1e-9f) continue;
+                to[n++] = LiquidPiece.Stream(high.At - from, low.At - from, high.R, low.R, high.Age, low.Age, high.Born, run.Tint);
             }
-            foreach(var drop in stream.Drops) { if(n >= LiquidMost) break; to[n++] = new SmokePuff { At = drop.At - from, Size = drop.R, Own = run.Tint, Hot = 7 }; }
+            foreach(var drop in stream.Drops) { if(n >= LiquidMost) break; to[n++] = LiquidPiece.Drop(drop.At - from, drop.R, run.Tint); }
         }
-        Volatile.Write(ref liquidFrame, n == 0 ? null : new LiquidFrame(to, n, anchor!.Value, rpSmokeTime, now, SmokeView()));
+        Volatile.Write(ref pourFrame, n == 0 ? null : new PourFrame(to, n, anchor!.Value, rpSmokeTime, now, SmokeView()));
     }
 
     private void RpStrip(Prop from, Vector3 lip, float drop, float wide, float size, bool floor) {

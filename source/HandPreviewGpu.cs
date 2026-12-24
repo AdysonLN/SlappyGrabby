@@ -28,8 +28,8 @@ public sealed partial class Plugin {
         private readonly OverlayRenderer overlay;
         private readonly LatestJob<EffectRenderer> makingEffects = new(unwanted => unwanted.Dispose());
         private EffectRenderer? effects;
-        private readonly LatestJob<RpScreenGpu> makingScreen = new(unwanted => unwanted.Dispose());
-        private RpScreenGpu? screen;
+        private readonly LatestJob<ScreenRenderer> makingScreen = new(unwanted => unwanted.Dispose());
+        private ScreenRenderer? screen;
         private readonly List<Card> cards = new();
         private long uses;
         private NativeGhostFrame? shown;
@@ -138,18 +138,23 @@ public sealed partial class Plugin {
         }
 
         /// <summary>A drink on its way down, and what a few do to the screen (RpScreen.cs).</summary>
-        public bool DrawScreen(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, LiquidFrame? liquid, MoodFrame? mood) {
+        public bool DrawScreen(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, PourFrame? liquid, ScreenMood? mood) {
             var control = GameControl.Instance();
             return control != null && DrawScreenFrom(immediate, backbuffer, sceneDepth, sceneSize, liquid, mood, control->ViewProjectionMatrix);
         }
 
-        internal bool DrawScreenFrom(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, LiquidFrame? liquid, MoodFrame? mood, Matrix4x4 matrix) {
+        internal bool DrawScreenFrom(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, PourFrame? liquid, ScreenMood? mood, Matrix4x4 matrix) {
             if(screen == null && !makingScreen.TryTake(out screen)) {
                 var on = (nint)device;
-                makingScreen.TryStart(() => new RpScreenGpu((ID3D11Device*)on));
+                makingScreen.TryStart(() => new ScreenRenderer((ID3D11Device*)on, LiquidMost));
                 return false;
             }
-            return screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, liquid, mood, matrix);
+            var drew = liquid != null && screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new LiquidFrame {
+                Pieces = liquid.Pieces.AsSpan(0, liquid.Count), Anchor = liquid.Anchor, ViewProjection = liquid.Through ?? matrix, Time = liquid.Time,
+            });
+            return mood != null && screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, new MoodFrame {
+                Drunk = mood.Drunk, High = mood.High, Time = mood.Time, Focus = mood.Focus, Near = mood.Near, ViewProjection = matrix, Eyelids = mood.Shut, Calm = mood.Calm,
+            }) || drew;
         }
 
         /// <summary>The game's own pictures let go of: before it makes them anew at another size.</summary>

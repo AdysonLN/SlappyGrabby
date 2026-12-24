@@ -6,7 +6,6 @@ using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Kernel;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using SlappyProps;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -33,7 +32,7 @@ public sealed partial class Plugin {
     private void RpLiveColour(RpItem item) {
         var p = item.P;
         if(rpLiveBroken || p.Rig.Kind != "drink" || p.Rig.Can || !item.Shown || item.Hidden) return;
-        var stand = LeashActorOf((nint)p.Owner, item.Slot);
+        var stand = RpModelOf((nint)p.Owner, item.Slot);
         if(stand == 0) { item.LiveOn = 0; return; }
         // (made in this colour: nothing to do till it's another)
         if(item.LiveOn != stand || item.LiveLook != item.Look) (item.LiveOn, item.LiveLook, item.LiveTint, item.LiveOk) = (stand, item.Look, p.Liquid, true);
@@ -49,8 +48,8 @@ public sealed partial class Plugin {
     }
 
     private unsafe bool RpRetint(nint stand, string type, Vector3 linear) {
-        var draw = ((GameObjectStruct*)stand)->DrawObject;
-        if(draw == null || !draw->IsVisible || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
+        var draw = (DrawObject*)stand;
+        if(draw == null || !ModelShown(stand) || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
         var model = (CharacterBase*)draw;
         if(model->ColorTableTextures == null || model->Materials == null || model->SlotCount < 1) return false;
         var textures = model->ColorTableTexturesSpan;

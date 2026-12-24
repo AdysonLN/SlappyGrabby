@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using SlappyProps;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -22,9 +21,7 @@ public sealed partial class Plugin {
     /// <summary>A prop out of sight: its stand-in not shown.</summary>
     private unsafe void RpHide(RpItem item) {
         if(!item.Shown && item.Hidden) return;
-        var prop = LeashActorOf((nint)item.P.Owner, item.Slot);
-        if(prop == 0) return;
-        var draw = ((GameObjectStruct*)prop)->DrawObject;
+        var draw = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)RpModelOf((nint)item.P.Owner, item.Slot);
         if(draw == null) return;
         draw->IsVisible = false;
         (item.Shown, item.Hidden) = (false, true);

@@ -272,12 +272,14 @@ public sealed partial class Plugin {
     }
 
     private void RpRemove(long id) {
+        if(rpItems.TryGetValue(id, out var gone)) LooseDrop((nint)gone.P.Owner, gone.Slot);
         rpScene?.Remove(id);
         rpItems.Remove(id);
     }
 
     /// <summary>All of them gone - yours, everyone's.</summary>
     private void RpClear() {
+        foreach(var item in rpItems.Values) LooseDrop((nint)item.P.Owner, item.Slot);
         rpItems.Clear();
         rpScene?.Clear();
         rpArms.Clear();
@@ -325,14 +327,14 @@ public sealed partial class Plugin {
             // (there to be seen first: a stand-in takes a moment)
             var waited = clock.Elapsed.TotalSeconds - next.Since;
             if(!rpItems.TryGetValue(next.One, out var one) || !rpItems.TryGetValue(next.With, out var with)) rpLightNext = null;
-            else if(LeashActorOf((nint)with.P.Owner, with.Slot) != 0 && waited > .25 || waited > 3) { rpLightNext = null; RpDo(one, Use.LightUp, next.With); }
+            else if(RpModelOf((nint)with.P.Owner, with.Slot) != 0 && waited > .25 || waited > 3) { rpLightNext = null; RpDo(one, Use.LightUp, next.With); }
         }
         if(RpPuffDue() is { } puffed) RpDo(puffed, Use.Puff);
         if(me != null) RpAutoPuffs(me.Address);
         if(rpTakeNext is { } take) {
             var waited = clock.Elapsed.TotalSeconds - take.Since;
             if(!rpItems.TryGetValue(take.One, out var one) || !rpItems.TryGetValue(take.Pack, out var pack)) rpTakeNext = null;
-            else if(LeashActorOf((nint)pack.P.Owner, pack.Slot) != 0 && LeashActorOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
+            else if(RpModelOf((nint)pack.P.Owner, pack.Slot) != 0 && RpModelOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
                 rpTakeNext = null;
                 RpDo(one, Use.TakeOne, take.Pack);
                 if(!one.P.Busy) rpScene?.Untuck(take.One);
@@ -347,12 +349,12 @@ public sealed partial class Plugin {
             RpLiveColour(item);
             RpLookOf(item);
             if(!item.Near) continue;
-            WantLeashActor((nint)item.P.Owner, item.Slot, item.Look);
+            WantRpModel((nint)item.P.Owner, item.Slot, item.Look);
             if(item.P.Rig.Kind is "smoke" or "vape") RpMouthWanted((nint)item.P.Owner);
             // (the flash's own stand-in: ready before it's needed)
             var owner = (nint)item.P.Owner;
             if(item.P.Placed) continue;
-            if(item.P.Rig.Kind == "camera") WantLeashActor(owner, RpFlashSlot, LookKey("rp_flash", LeashSkinClassic, null));
+            if(item.P.Rig.Kind == "camera") WantRpModel(owner, RpFlashSlot, LookKey("rp_flash", LeashSkinClassic, null));
         }
     }
 
@@ -377,6 +379,12 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the bone update
 
     private void ApplyRpProps() {
+        loosePosed.Clear();
+        PoseRpProps();
+        LooseUnposed();
+    }
+
+    private void PoseRpProps() {
         if(rpScene is not { } scene || rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && !RpSmokeAny) return;
         try { StepRpProps(scene); } catch(Exception ex) {
             // (never the whole bone update with it: these put away, and that's that)
@@ -1060,9 +1068,9 @@ public sealed partial class Plugin {
         (item.DrawnAt, item.DrawnTurn) = (at, turn);
         RpTurnedOver(item, turn, lastDtRp);
         var parts = RpDrink(item, at, turn);
-        var prop = LeashActorOf(who, item.Slot);
-        if(prop == 0) return;
-        RpPutBones(item, prop, p.Rig, parts, at, turn, p.Size * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
+        var model = RpModelOf(who, item.Slot);
+        if(model == 0) return;
+        RpPutBones(item, model, LeashActorOf(who, item.Slot), p.Rig, parts, at, turn, p.Size * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
     }
 
     /// <summary>How far off it's come out, for the next frame: what's at the lips by its mouth end, anything else by where it's held.</summary>
@@ -1114,23 +1122,41 @@ public sealed partial class Plugin {
 
     private static float lastDtRp;
 
-    /// <summary>A stand-in's bones set so its prop's grip is there, turned so. (Integration.md's adapter.)</summary>
-    private static unsafe bool RpPutBones(RpItem kept, nint prop, PropRig rig, Part[] parts, Vector3 grip, Quaternion turn, float size) {
-        var pose = MinionPose(prop, out var skeleton);
+    /// <summary>A model's bones set so its prop's grip is there, turned so. (Integration.md's adapter.)</summary>
+    private unsafe bool RpPutBones(RpItem kept, nint model, nint stand, PropRig rig, Part[] parts, Vector3 grip, Quaternion turn, float size) {
+        var pose = ModelPose(model, out var skeleton);
         if(pose == null || skeleton == null || pose->Skeleton == null || !float.IsFinite(grip.LengthSquared() + turn.LengthSquared())) return false;
-        if(kept.Skeleton != (nint)pose->Skeleton || kept.Bones.Length != parts.Length) {
-            kept.Bones = new int[parts.Length];
-            kept.Rest = new Part[parts.Length];
-            for(var i = 0; i < parts.Length; i++) {
-                kept.Bones[i] = LeashBone(pose, $"j_leash_{i:00}");
-                if(kept.Bones[i] < 0) { kept.Skeleton = 0; kept.Bones = Array.Empty<int>(); return false; }
-                var rest = RestTransform(pose, kept.Bones[i]);
-                kept.Rest[i] = new Part(rest.At, rest.Turn, rest.Scale);
-            }
-            kept.Skeleton = (nint)pose->Skeleton;
+        if(!RpKnowBones(kept, pose, parts.Length)) return false;
+        var shown = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)model;
+        var at = rig.Kind == "rope" ? grip + Vector3.UnitY * (.6f * size) : grip;
+        if(stand != 0 && (nint)((GameObjectStruct*)stand)->DrawObject is var its && its == model) PlaceStandIn(stand, skeleton, at, 3f);
+        else {
+            // (a stand-in that's on its way out: not both of them)
+            if(stand != 0 && ((GameObjectStruct*)stand)->DrawObject is var old && old != null) old->IsVisible = false;
+            PlaceModel(model, skeleton, at, 3f);
+            loosePosed.Add(model);
         }
-        if(((GameObjectStruct*)prop)->DrawObject is var shown && shown != null && !shown->IsVisible) shown->IsVisible = true;
-        PlaceStandIn(prop, skeleton, rig.Kind == "rope" ? grip + Vector3.UnitY * (.6f * size) : grip, 3f);
+        shown->IsVisible = true;
+        RpSetBones(kept, pose, skeleton, rig, parts, grip, turn, size);
+        return true;
+    }
+
+    /// <summary>The bones a prop has in that skeleton, and where they are at rest.</summary>
+    private static unsafe bool RpKnowBones(RpItem kept, hkaPose* pose, int count) {
+        if(kept.Skeleton == (nint)pose->Skeleton && kept.Bones.Length == count) return true;
+        kept.Bones = new int[count];
+        kept.Rest = new Part[count];
+        for(var i = 0; i < count; i++) {
+            kept.Bones[i] = LeashBone(pose, $"j_leash_{i:00}");
+            if(kept.Bones[i] < 0) { kept.Skeleton = 0; kept.Bones = Array.Empty<int>(); return false; }
+            var rest = RestTransform(pose, kept.Bones[i]);
+            kept.Rest[i] = new Part(rest.At, rest.Turn, rest.Scale);
+        }
+        kept.Skeleton = (nint)pose->Skeleton;
+        return true;
+    }
+
+    private static unsafe void RpSetBones(RpItem kept, hkaPose* pose, FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton* skeleton, PropRig rig, Part[] parts, Vector3 grip, Quaternion turn, float size) {
         var root = skeleton->Transform;
         Quaternion rootTurn = root.Rotation;
         var back = Quaternion.Inverse(rootTurn);
@@ -1139,12 +1165,11 @@ public sealed partial class Plugin {
         var q = Quaternion.Normalize(back * turn);
         for(var i = 0; i < parts.Length; i++) {
             var bone = BoneAt(pose, kept.Bones[i], hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) return false;
+            if(bone == null) return;
             var b = rig.Bone(kept.Rest[i], parts[i], anchor, q, size / scale);
             bone->Translation.X = b.Offset.X; bone->Translation.Y = b.Offset.Y; bone->Translation.Z = b.Offset.Z; bone->Translation.W = 1;
             bone->Rotation.X = b.Turn.X; bone->Rotation.Y = b.Turn.Y; bone->Rotation.Z = b.Turn.Z; bone->Rotation.W = b.Turn.W;
             bone->Scale.X = b.Scale.X; bone->Scale.Y = b.Scale.Y; bone->Scale.Z = b.Scale.Z; bone->Scale.W = 1;
         }
-        return true;
     }
 }
