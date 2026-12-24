@@ -481,6 +481,7 @@ public sealed class Settings : IPluginConfiguration {
     public int StatImpactsGiven, StatImpactsTaken;
     public int StatFilled, StatCame, StatClimaxes;   // (filled up by a pair; came yourself (shot); climaxes of any kind)
     public int StatSucksGiven, StatSucksTaken, StatUndressed, StatKills, StatDeaths, StatHugsGiven, StatHugsTaken, StatStrokesGiven, StatStrokesTaken;   // (DPS impacts - saved now and then, not on each one)
+    public int CountsReset;                     // (how often they've been put back to 0: CountsFile.cs)
     public bool PhoneGrid = true, PhonePortrait, PhoneSquare;   // (the last two: from before there were more shapes - read once, into the one below)
     public string PhoneShape = "16:9";          // (the shot's shape - PhoneCaption.cs)
     public float PhoneTextAt = .62f, PhoneTextTall = 1f;   // (the text on the shot: how far down it, how tall its bar - times the text's own)
@@ -642,6 +643,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     public Plugin() {
         mainConfig = Interface.GetPluginConfig() as Settings ?? new Settings();
         LoadKnownCodes();
+        LoadCounts();
         if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = mainConfig.IdleFaceMouth = 0;
         // (a cigarette held reversed: up by the shoulder now by itself - what it was moved by before, dropped once)
         if(config.RpHolds < 1) {
@@ -1366,6 +1368,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (each step on its own: one that fails doesn't leave a hook or a handler behind in code that's gone)
         void Step(Action step) { try { step(); } catch(Exception ex) { try { Log.Warning($"[unload] {ex.Message}"); } catch(Exception) { } } }
         Step(DisposeLoose);   // (while the game's thread still runs ours)
+        Step(() => { if(!filesAhead.Stop(TimeSpan.FromSeconds(5))) Log.Warning("[props] still writing files"); });
         Step(UnhookRender);
         Step(() => nativeGhostWork?.Wait(TimeSpan.FromSeconds(5)));   // (none of ours left running in code that's gone)
         Step(() => nativeGhostHost?.Dispose());
@@ -1379,7 +1382,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(StopIpc);
         Step(ActorAnimsUnlisten);   // (Penumbra's file loads: not into code that's gone)
         Step(PenumbraStartUnlisten);
-        Step(() => { if(statsUnsaved) Save(); });
         Step(() => PutPartsBack());   // (partial undressing: our temporary mod settings don't outlive us)
         Step(StopWalkHook);
         Step(StopLookAtHook);

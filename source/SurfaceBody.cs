@@ -799,7 +799,7 @@ public sealed partial class Plugin {
             var now = Environment.TickCount64;
             if(!ReferenceEquals(leanFront.Patch, wide.Patch) && now - leanFront.At > 120 || Vector3.DistanceSquared(leanFront.For, at) > .0025f) {
                 var skin = LeanSkinOf(me);
-                var places = new Vector3?[Aftertouch.Render.DepthProbe.Side * Aftertouch.Render.DepthProbe.Side];
+                var places = leanPlaces;
                 for(var y = 0; y < Aftertouch.Render.DepthProbe.Side; y++) for(var x = 0; x < Aftertouch.Render.DepthProbe.Side; x++) places[y * Aftertouch.Render.DepthProbe.Side + x] = wide.Patch[x, y];
                 leanFront = (wide.Patch, at, LeanFrontOf(places, hips, rootAt.Y, at, CameraPosition(out var eye) ? eye : hips, scale, p => LeanMine(skin, p, .045f * scale)), now);
             }

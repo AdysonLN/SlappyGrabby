@@ -344,6 +344,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame, UI, before anything asks) the measured bodies kept up: read, measured, their bones as drawn now.</summary>
     private void UpdateMeasured() {
+        if(!LibrariesReady) return;   // (loading: its code's still being compiled - Warm.cs)
         if(!config.Enabled || !config.MeasuredSpots) { MeasuredDrop(); measuredCapture = null; return; }
         // (between areas, or in another one: an address could be someone else's now)
         var area = (uint)Client.TerritoryType;

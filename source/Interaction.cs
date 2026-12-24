@@ -948,17 +948,51 @@ public sealed partial class Plugin {
     /// <summary>Every stat back to 0 (yours - and the GPose actor's, if that's who's set).</summary>
     internal void ResetStats() {
         foreach(var settings in new[] { mainConfig, config })
-            foreach(var f in typeof(Settings).GetFields())
-                if(f.FieldType == typeof(int) && f.Name.StartsWith("Stat", StringComparison.Ordinal)) f.SetValue(settings, 0);
+            foreach(var f in CountFields) f.SetValue(settings, 0);
+        mainConfig.CountsReset++;
         Save();
+        (statsDirty, statsSavedAt) = (true, default);   // (in their file too, at once)
+    }
+
+    // ---- the stats' own file: CountsFile.cs
+    private static readonly System.Reflection.FieldInfo[] CountFields = Array.FindAll(typeof(Settings).GetFields(), f => f.FieldType == typeof(int) && f.Name.StartsWith("Stat", StringComparison.Ordinal));
+    private System.Threading.Tasks.Task countsWriting = System.Threading.Tasks.Task.CompletedTask;
+    private volatile bool countsFailed;
+    private bool countsAhead;                   // (the settings have fewer than their file)
+    private static string StatsFile => System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "stats.json");
+    private CountsFile.Kept CountsNow() {
+        var counts = new Dictionary<string, int>(CountFields.Length);
+        foreach(var f in CountFields) counts[f.Name] = (int)f.GetValue(mainConfig)!;
+        return new(mainConfig.CountsReset, counts);
+    }
+
+    /// <summary>(Loading) as many as the settings or the file have.</summary>
+    private void LoadCounts() {
+        var kept = CountsFile.Together(CountsNow(), CountsFile.Read(StatsFile));
+        mainConfig.CountsReset = kept.Resets;
+        foreach(var f in CountFields) f.SetValue(mainConfig, kept.Counts[f.Name]);
+    }
+
+    /// <summary>Written off this thread, as they are now. False: the last ones are still being written.</summary>
+    private bool WriteCounts(bool wait = false) {
+        if(!wait && !countsWriting.IsCompleted) return false;
+        statsDirty = statsUnsaved = false;
+        countsAhead = true;
+        statsSavedAt = DateTime.UtcNow;
+        var (path, counts) = (StatsFile, CountsNow());
+        countsWriting = countsWriting.ContinueWith(_ => {
+            try { CountsFile.Write(path, counts); }
+            catch(Exception ex) { countsFailed = true; Log.Warning($"[stats] couldn't be written, in the settings instead: {ex.Message}"); }
+        }, System.Threading.Tasks.TaskScheduler.Default);
+        if(wait && !countsWriting.Wait(TimeSpan.FromSeconds(5))) countsFailed = true;
+        return true;
     }
     /// <summary>Every frame: the counts saved now and then (not on every slap).</summary>
     private void SaveStats(bool now = false) {
         SaveKnownCodes(now, now);
-        if(!statsDirty || (!now && (DateTime.UtcNow - statsSavedAt).TotalSeconds < 60)) return;
-        statsDirty = false;
-        statsSavedAt = DateTime.UtcNow;
-        Save();
+        if(now ? statsDirty || statsUnsaved || !countsWriting.IsCompleted : statsDirty && (DateTime.UtcNow - statsSavedAt).TotalSeconds >= 60) WriteCounts(now);
+        // (unloading: in the settings as well - an older version run next knows only those)
+        if(countsFailed || now && countsAhead) { countsFailed = countsAhead = false; Save(); }
     }
 
     private void SlapBoth(Target t, Target both, double now, float boost = 1f) {

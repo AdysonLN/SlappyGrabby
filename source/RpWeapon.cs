@@ -180,8 +180,27 @@ public sealed partial class Plugin {
         return made;
     }
 
-    /// <summary>A look's files, for a loose weapon - its material written out, its pictures noted.</summary>
-    private Dictionary<string, string> LoosePaths(string look) {
+    private AskedAhead<LookFiles>? looseFiles;
+    /// <summary>A look's files for a loose weapon. Pictures: every prop's, if they haven't been given yet. Ms: how long that took.</summary>
+    private sealed record LookFiles(Dictionary<string, string> Paths, Dictionary<string, string>? Pictures, double Ms);
+
+    /// <summary>A look's files, written off the game's thread. Null: not yet.</summary>
+    private LookFiles? LooseFilesOf(string look, double now, nint owner = 0) => (looseFiles ??= new(filesAhead)).Take(look, now, () => {
+        // (one of the new looks they can have at once, from here: someone going through colours had a file written for every one of them)
+        if(owner != 0 && !RpType(TypePart(look))) TakeLook(owner, look);
+        // (its colours by the settings, as they are now: made here)
+        var prop = RpType(TypePart(look));
+        var pictures = prop && !looseTextures;
+        var bytes = prop || SkinPart(look) == LeashSkinClassic ? null : SkinMaterialBytes(look);
+        return () => {
+            var from = System.Diagnostics.Stopwatch.GetTimestamp();
+            var paths = LoosePaths(look, bytes);
+            return new(paths, pictures && rpRigs is { } rigs ? LoosePictures(rpFolder, rigs) : null, System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds);
+        };
+    });
+
+    /// <summary>(Off the game's thread) a look's files, for a loose weapon - its material (none: the leash's own) written out.</summary>
+    private Dictionary<string, string> LoosePaths(string look, byte[]? skin) {
         if(RpType(TypePart(look))) return RpPaths(look) ?? throw new InvalidOperationException($"no such prop: {look}");
         var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash", "loose");
         Directory.CreateDirectory(folder);
@@ -189,11 +208,16 @@ public sealed partial class Plugin {
             looseOldGone = true;
             foreach(var old in Directory.GetFiles(folder, "loose_*.mtrl")) try { if(File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1)) File.Delete(old); } catch(Exception) { }
         }
-        var bytes = LooseRenamed(SkinPart(look) == LeashSkinClassic ? File.ReadAllBytes(leashPaths[LeashMaterialPath]) : SkinMaterialBytes(look));
+        var bytes = LooseRenamed(skin ?? File.ReadAllBytes(leashPaths[LeashMaterialPath]));
         var material = Path.Combine(folder, $"loose_{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..16].ToLowerInvariant()}.mtrl");
         if(!File.Exists(material)) File.WriteAllBytes(material, bytes);
         var paths = PathsFor(look, material);
         paths[LeashMaterialPath] = material;
+        return paths;
+    }
+
+    /// <summary>A look's pictures noted, by the names they have for us.</summary>
+    private void LooseNote(Dictionary<string, string> paths) {
         foreach(var (game, file) in paths) {
             if(!game.EndsWith(".tex", StringComparison.Ordinal) || !game.Contains(LooseNamed, StringComparison.Ordinal)) continue;
             var ours = game.Replace(LooseNamed, LooseName);
@@ -201,13 +225,12 @@ public sealed partial class Plugin {
             looseSkinPictures[ours] = file;
             looseSkinsIn = false;
         }
-        return paths;
     }
 
     /// <summary>Our pictures given to every collection, any that aren't yet.</summary>
-    private bool LoosePicturesIn(string look) {
+    private bool LoosePicturesIn(string look, Dictionary<string, string>? pictures = null) {
         if(RpType(TypePart(look))) {
-            if(!looseTextures && rpRigs is { } rigs) looseTextures = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", LooseTag, LoosePictures(rpFolder, rigs), string.Empty, 99) == 0;
+            if(!looseTextures && rpRigs is { } rigs) looseTextures = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", LooseTag, pictures ?? LoosePictures(rpFolder, rigs), string.Empty, 99) == 0;
             return looseTextures;
         }
         if(!looseSkinsIn) looseSkinsIn = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", LooseSkinTag, new Dictionary<string, string>(looseSkinPictures), string.Empty, 99) == 0;
@@ -233,7 +256,10 @@ public sealed partial class Plugin {
         if(now - looseTriedAt < 10 && looseTriedAt >= 0) return false;
         if(!PrepareLeashFiles()) return false;
         try {
-            LoosePaths(LeashSkinClassic);
+            if(looseSkinPictures.Count == 0) {
+                if(LooseFilesOf(LeashSkinClassic, now) is not { } classic) return false;   // (being written)
+                LooseNote(classic.Paths);
+            }
             if(!looseSkinsIn) looseAddedAt = now;
             var there = LoosePicturesIn(LeashSkinClassic);
             var (game, file) = looseSkinPictures.First();
@@ -260,6 +286,7 @@ public sealed partial class Plugin {
         if(!config.Enabled || !config.RpLoose || BetweenAreas || Objects.LocalPlayer == null) { LooseNone(false); return; }
         if(looseIn != Client.TerritoryType) { LooseNone(true); looseIn = Client.TerritoryType; return; }
         if(looseAgain) { looseAgain = false; LooseForget(); }
+        looseFiles?.Tidy(now, 2);                            // (what nobody's asked for since: they've gone, or want another)
         KeyValuePair<(nint Owner, nint Slot), Loose>[] all;
         lock(looseLock) all = loose.ToArray();               // (asked for by the bone update too)
         foreach(var (key, one) in all) {
@@ -302,16 +329,20 @@ public sealed partial class Plugin {
         if(slot.Look != one.Look) {
             // (too many new looks at once - someone going through colours: what there is stays for now)
             var skin = !RpType(TypePart(one.Look));
-            if(skin && LooksLeft(owner, one.Look) < 1) return;
-            var paths = LoosePaths(one.Look);
-            if(!LoosePicturesIn(one.Look)) { LooseFails(one.Look, now, "Penumbra didn't take its pictures"); return; }
-            if(skin) TakeLook(owner, one.Look);
+            if(skin && looseFiles?.Has(one.Look) != true && LooksLeft(owner, one.Look) < 1) return;
+            // (written first, a frame or a few: asked for again as long as it's this one that's wanted)
+            if(LooseFilesOf(one.Look, now, owner) is not { } written) return;
+            var from = System.Diagnostics.Stopwatch.GetTimestamp();
+            var paths = written.Paths;
+            if(skin) LooseNote(paths);
+            if(!LoosePicturesIn(one.Look, written.Pictures)) { LooseFails(one.Look, now, "Penumbra didn't take its pictures"); return; }
             var files = LooseFiles(paths, slot.Weapon);
             (slot.File, slot.Material) = (FileNameOf(paths[LeashModelPath]), skin ? FileNameOf(paths[LeashMaterialPath]) : string.Empty);
             slot.Look = string.Empty;
             var added = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", $"{LooseTag}{slot.Weapon}", files, string.Empty, 99);
             if(added != 0) { LooseFails(one.Look, now, $"Penumbra didn't take its files ({added})"); return; }
             (slot.Look, slot.Model, slot.UsedAt, slot.FiledAt) = (one.Look, files[LooseModelPath(slot.Weapon)], now, now);
+            if(LoggingOn) Log.Warning(FormattableString.Invariant($"[props] {one.Look}: files in {written.Ms:0.0} ms off the game's thread, Penumbra's part {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ms on it"));
         }
         // (in place at once - or a moment later, if Penumbra's at something)
         if(slot.Model.Length > 0) {

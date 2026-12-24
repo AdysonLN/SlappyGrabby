@@ -93,6 +93,7 @@ public sealed partial class Plugin {
     private Dictionary<string, string>? RpPaths(string key) {
         var type = TypePart(key);
         if(rpRigs is not { } rigs || !RpType(type)) return null;
+        using var alone = lookFilesLock.EnterScope();
         var paths = new Dictionary<string, string>(leashPaths);
         Vector3? tint = HandlePart(key) is { } c ? new Vector3(MathF.Pow(c.X, 2.2f), MathF.Pow(c.Y, 2.2f), MathF.Pow(c.Z, 2.2f)) : null;
         foreach(var (game, file) in PropFiles.Stage(rpFolder, rpLooks, key, ++rpLookVersion, rigs, tint)) paths[game] = file;
