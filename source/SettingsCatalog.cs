@@ -92,7 +92,7 @@ public sealed partial class Plugin {
         private static readonly Option AnimOption = new(Page.Consent, "Default permissions", "AnimSync", "Animation Sync",
             "Respond to partner animations others start with you through Plappy.", "plappy pair animation emote dance pose allow ask deny block",
             c => (int)c.AnimSync, (c,v) => c.AnimSync = (Settings.EmotePolicy)(int)v, Control.Permission,
-            Tip: "Allow joins automatically. Ask shows a request. Deny declines silently. Needs the Plappy plugin on both sides. Individual permissions take priority.");
+            Tip: "Allow joins automatically, but still asks if that would end an animation you're already in. Ask shows a request. Deny declines silently. Needs the Plappy plugin on both sides. Individual permissions take priority.");
 
         private static readonly Option[] Catalog = {
             Toggle(Page.General, "Plugin", "Enabled", "Enable plugin", "Turning this off ends interactions and disconnects Sync.", "on off pause", c => ref c.Enabled,

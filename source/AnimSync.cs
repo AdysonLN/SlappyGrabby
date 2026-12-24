@@ -152,6 +152,9 @@ public sealed partial class Plugin {
     /// <summary>What someone says about it to you, if they do.</summary>
     private AnimTold? AnimToMe(RemotePlayer r) => syncUid.Length > 0 && r.Anim.Told is { } told && told.To.Contains(syncUid) ? told : null;
 
+    /// <summary>Theirs would end the one you're in: you're asked, also when they're allowed.</summary>
+    private bool AnimEnds(string uid) => AnimStatus.Ends(uid, animMine?.To, animMine == null ? null : AnimRead(animMine.Data));
+
     /// <summary>Every frame: who's let through is handed on, who asks is answered - by what you've set, or by you.</summary>
     private void UpdateAnimSync() {
         var now = Environment.TickCount64;
@@ -178,6 +181,7 @@ public sealed partial class Plugin {
         }
 
         var asked = false;
+        var joined = false;   // (one a frame: only by the next does Plappy say you're in it, and the others' would end it)
         foreach(var r in remotes.Values.ToList()) {
             foreach(var (to, token) in r.Anim.No)
                 if(to == syncUid && animMine is { } mine && mine.Token == token && mine.To.Contains(r.Uid) && animNoHeard.Add((r.Uid, token))) {
@@ -192,20 +196,24 @@ public sealed partial class Plugin {
             }
             var policy = AnimPolicy(r.Uid);
             if(policy == Settings.EmotePolicy.Deny || (animMuted.TryGetValue(r.Uid, out var until) && now < until)) { AnimRefuse(r, told.Token); continue; }
-            if(!TryGetAuthorizedOwner(r.Uid, out var owner) || owner != r.BoundActor || !AnimNear(owner) || FightActive) continue;
-            if(policy == Settings.EmotePolicy.Allow) { AnimPass(r, told); continue; }
+            if(!TryGetAuthorizedOwner(r.Uid, out var owner) || owner != r.BoundActor || !AnimNear(owner) || FightActive || joined) continue;
+            var ends = AnimEnds(r.Uid);
+            if(policy == Settings.EmotePolicy.Allow && !ends) { AnimPass(r, told); joined = true; continue; }
             if(asked || phoneUp) continue;
             asked = true;
             var name = NameOf(owner);
-            switch(ConsentPrompt("anim", r, name, $"wants to play \"{told.Title}\" with you.", told.Token == 0 ? 1 : told.Token)) {
+            var message = $"wants to play \"{told.Title}\" with you.{(ends ? $" This ends {AnimQuoted(animMine!.Title)}." : string.Empty)}";
+            switch(ConsentPrompt("anim", r, name, message, told.Token == 0 ? 1 : told.Token)) {
                 case ConsentChoice.Always:
                     if(config.SyncPairs.Find(p => p.Uid == r.Uid) is { } pair) pair.AnimSync = Settings.EmotePolicy.Allow;
                     else if(AutoPrefMakeForUid(r.Uid, name) is { } pref) pref.AnimSync = Settings.EmotePolicy.Allow;
                     Save();
                     AnimPass(r, told);
+                    joined = true;
                     break;
                 case ConsentChoice.Once:
                     AnimPass(r, told);
+                    joined = true;
                     break;
                 case ConsentChoice.Deny:
                     AnimDeny(r, told.Token);
@@ -300,7 +308,7 @@ public sealed partial class Plugin {
                (animAnswered.TryGetValue(r.Uid, out var answered) && answered == told.Token) ||
                AnimPolicy(r.Uid) is var policy && policy == Settings.EmotePolicy.Deny || !TryGetAuthorizedOwner(r.Uid, out var owner)) continue;
             var waits = FightActive ? "waits for your fight to end" : !AnimNear(owner) ? $"stand within {AnimReach:0} m of them" :
-                policy == Settings.EmotePolicy.Allow ? "starting" : phoneUp ? "put your phone away to answer" : "waiting for your answer";
+                policy == Settings.EmotePolicy.Allow && !AnimEnds(r.Uid) ? "starting" : phoneUp ? "put your phone away to answer" : "waiting for your answer";
             asks.Add((r, told.Token, $"{AnimName(r.Uid)}: {AnimQuoted(told.Title)}, {waits}"));
         }
         return asks;

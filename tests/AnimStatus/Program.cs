@@ -51,6 +51,15 @@ internal static class Program {
         Check("three play", Rows("Hug", Join(3), true, Person("Ann", true, Host(5, 4))), "[Playing] Animation: \"Hug\": playing with Ann and 2 more");
         Check("you couldn't", Rows("Hug", Join(4, "Your partner is busy."), false, Person("Ann", true, Host(0))), "[Over] Animation: \"Hug\" didn't start");
 
+        string Ends(string uid, string[]? to, string? mine) => AnimStatus.Ends(uid, to, mine == null ? null : AnimStatus.Read(mine)) ? "asks" : "no";
+        Check("theirs, nothing on", Ends("C", null, null), "no");
+        Check("theirs, you play someone's", Ends("C", ["A"], Join(3)), "asks");
+        Check("theirs, you play yours", Ends("C", ["A", "B"], Host(5, 3)), "asks");
+        Check("theirs, you've asked others", Ends("C", ["A"], Host(0)), "asks");
+        Check("theirs, you've asked them", Ends("C", ["C"], Host(0)), "no");
+        Check("theirs, yours didn't start", Ends("C", ["A"], Join(4)), "no");
+        Check("theirs, in one this doesn't know", Ends("C", ["A"], "{\"v\":3}"), "asks");
+
         // (a Plappy whose packets this doesn't know)
         Check("unknown, asked", Rows("Hug", "{\"v\":3}", false, Person("Ann", false)), "[Asked] You asked: \"Hug\": Ann hasn't answered yet");
         Check("unknown, on", Rows("Hug", "{\"v\":3}", true, Person("Ann", true, "{\"v\":3}")), "[Playing] Animation: \"Hug\": on with Ann");
