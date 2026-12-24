@@ -154,10 +154,10 @@ public sealed partial class Plugin {
     private string PickedLook() => KnownSkin(LookKey(KnownType(config.LeashType), SkinPart(KnownSkin(config.LeashSkin)), config.LeashHandleColor));
 
     /// <summary>The files a look's collection gets: the leash's, with its type's model and its skin's material.</summary>
-    private Dictionary<string, string> PathsFor(string key) {
+    private Dictionary<string, string> PathsFor(string key, string? material = null) {
         if(RpPaths(key) is { } props) return props;   // (an RP prop: RpProps.cs)
         var paths = new Dictionary<string, string>(leashPaths);
-        if(SkinPart(key) != LeashSkinClassic) paths[LeashMaterialPath] = WriteSkinMaterial(key);
+        if(SkinPart(key) != LeashSkinClassic) paths[LeashMaterialPath] = material ?? WriteSkinMaterial(key);
         var type = TypePart(key);
         if(type != LeashTypeChain) {
             var resource = $"m8146b0001_{type}.mdl";
@@ -304,13 +304,14 @@ public sealed partial class Plugin {
     };
 
     /// <summary>(Bone update) this one needs a leash of their own - made (UI thread) if there isn't one.</summary>
-    private void WantLeashActor(nint holder, nint leashed, string skin) {
+    private void WantStandIn(nint holder, nint leashed, string skin) {
         lock(leashActorsLock) leashActorsWanted[(holder, leashed)] = skin;
     }
 
     /// <summary>Your leash hidden right now - before anything lets go of it (putting it away, let go of everything).</summary>
     private unsafe void HideMyLeashNow() {
         if(Objects.LocalPlayer is not { } me) return;
+        LooseHide(me.Address, 0);
         lock(leashActorsLock)
             if(leashActors.TryGetValue((me.Address, 0), out var a) && a.Stage == 2 && ((GameObjectStruct*)a.Address)->DrawObject is var draw && draw != null)
                 draw->IsVisible = false;
@@ -329,6 +330,13 @@ public sealed partial class Plugin {
                 var draw = ((GameObjectStruct*)a.Address)->DrawObject;
                 if(draw != null && draw->IsVisible) shown++;
             }
+        lock(looseLock) foreach(var (key, one) in loose) if(CumType(TypePart(one.Look))) {
+            made++;
+            if(KeptSlot(key.Slot)) kept++;
+            if(one.Now is not { Model: not 0 } now) continue;
+            ready++;
+            if(ModelShown(now.Model)) shown++;
+        }
         int flying = 0, settling = 0, strands = 0;
         foreach(var p in shotPieces) { if(p.Stage == 1) flying++; else if(p.Stage is 2 or 3 or 4 or 5) settling++; }
         foreach(var s in cumStrands) if(s.On) strands++;
@@ -336,13 +344,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Their own leash object, if it's made and drawn.</summary>
-    private nint LeashActorOf(nint holder, nint leashed) {
+    private nint StandInOf(nint holder, nint leashed) {
         lock(leashActorsLock) return leashActors.TryGetValue((holder, leashed), out var a) && a.Stage == 2 ? a.Address : 0;
     }
 
     /// <summary>A cum stand-in's model checked to be its own (one that took another's slot can come out with the other's
     /// files - blobs drawn as strands are long thin lines across the floor): only then is it shown.</summary>
     private bool StandInChecked(nint holder, nint leashed) {
+        if(RpIsLoose(holder, leashed)) return true;          // (looked at as it came: LooseArrives)
         lock(leashActorsLock) {
             if(!leashActors.TryGetValue((holder, leashed), out var a) || a.Stage != 2) return false;
             // (a cum stand-in's model looked at again and again, not just once: one checked fine and then drawn again with

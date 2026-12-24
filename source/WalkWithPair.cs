@@ -820,7 +820,7 @@ public sealed partial class Plugin {
 
     private unsafe bool ObjectAlive(nint address) {
         foreach(var o in Objects) if(o.Address == address) return true;
-        return false;
+        return IsLooseBody(address) && ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)address)->DrawObject != null;   // (a toy of ours: there as long as it's drawn)
     }
 
     // ---- the game's walk toggle: on while holding hands (leading), matched to the leader's while following - and

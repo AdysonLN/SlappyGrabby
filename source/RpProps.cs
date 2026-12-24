@@ -105,9 +105,9 @@ public sealed partial class Plugin {
     // ---- the props
 
     private const int RpPoseFirst = 4;                     // (how a cigarette, a joint are held till you've chosen: Reversed)
-    private const int RpMost = 8;                          // (one character's at once: two in hand, the rest put down)
-    private const int RpSlotFirst = 100, RpSlots = 32;     // (their stand-ins: their "leashed" half a number of its own)
-    private const int RpFlashSlot = 140;
+    private const int RpMost = 40;                         // (one character's at once: two in hand, the rest put down - a bar's worth)
+    private const int RpSlotFirst = 100, RpSlots = 64;     // (their models: their "leashed" half a number of its own)
+    private const int RpFlashSlot = 170;
     private static bool RpSlot(nint leashed) => leashed is >= RpSlotFirst and < RpSlotFirst + RpSlots or RpFlashSlot;
 
     private sealed class RpItem {
@@ -137,6 +137,8 @@ public sealed partial class Plugin {
         public float Stands, StrawBy;                      // (put down: its saucer in under it; which way round its straw is)
         public bool Flipped, Spilling, Dropped;            // (a glass turned over: its drink running out - and what floated in it gone too)
         public float SaidFill = -1; public string SaidDrink = string.Empty;
+        public string? Split; public (string Drink, string More) Parted; public RpMoreSaid Tells;   // (what a pair says is in it, taken apart: once, not every frame)
+        public string Told = string.Empty; public int ToldTimes; public double ToldAt, ToldNew, ToldLast;   // (yours, as pairs are told of it: RpTold.cs)
         public bool WasIn, Fresh;                          // (in its pack; just out of it, not lit yet)
         public bool WasMouth, Lent;                        // (between the lips; a lighter only there to light one with: put away after)
         public Hand? Was;                                  // (whose hand it was in, last frame - let go, or picked up: over to there, not all at once)
@@ -232,13 +234,10 @@ public sealed partial class Plugin {
     private RpItem? RpHeld(nint who, int side) => rpScene?.Held(who, RpHand(side)) is { } p && rpItems.TryGetValue(p.Id, out var item) ? item : null;
 
     private nint RpFreeSlot(nint who) {
-        for(var i = 0; i < RpSlots; i++) {
-            var slot = (nint)(RpSlotFirst + i);
-            var used = false;
-            foreach(var item in rpItems.Values) used |= item.Slot == slot && item.P.Owner == who;
-            if(!used) return slot;
-        }
-        return 0;
+        var used = 0UL;
+        foreach(var item in rpItems.Values) if(item.P.Owner == who && item.Slot - RpSlotFirst is >= 0 and < RpSlots and var at) used |= 1UL << (int)at;
+        var free = BitOperations.TrailingZeroCount(~used);
+        return free < RpSlots ? RpSlotFirst + free : 0;
     }
 
     /// <summary>A prop taken in a hand. Null: it couldn't be (said why).</summary>
@@ -396,9 +395,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the bone update
 
     private void ApplyRpProps() {
-        loosePosed.Clear();
         PoseRpProps();
-        LooseUnposed();
     }
 
     private void PoseRpProps() {
@@ -470,7 +467,7 @@ public sealed partial class Plugin {
         }
         foreach(var item in rpItems.Values) {
             if(!item.P.Placed && RpUnseen((nint)item.P.Owner)) RpHide(item);
-            else { item.Hidden = false; if(item.P.Pack == null) RpPlace(item); }
+            else { item.Hidden = false; if(item.P.Pack == null && !RpRests(item)) RpPlace(item); }
         }
         foreach(var item in rpItems.Values) if(item.P.Pack != null && !item.Hidden) RpPlace(item);   // (as its pack's drawn)
         RpEffects(scene);
@@ -1127,6 +1124,10 @@ public sealed partial class Plugin {
         if(arm.DrawnForm is not { } had || !had.Like(form)) arm.DrawnForm = form;
     }
 
+    /// <summary>Put down, too far off for a model, and just as it was: nothing to do for it.</summary>
+    private static bool RpRests(RpItem item) =>
+        item is { Near: false, Shown: true, Spilling: false, Over: >= 1, WasMouth: false, WasIn: false, Was: null } && item.P is { Placed: true, Busy: false, Pack: null } p && p.Grip.At == item.DrawnAt && p.Grip.Turn == item.DrawnTurn;
+
     /// <summary>The prop put where it is: in the hand as that's ended up, or where it was put down.</summary>
     private unsafe void RpPlace(RpItem item) {
         var p = item.P;
@@ -1177,7 +1178,7 @@ public sealed partial class Plugin {
         var parts = RpDrink(item, at, turn);
         var model = RpModelOf(who, item.Slot);
         if(model == 0) return;
-        RpPutBones(item, model, LeashActorOf(who, item.Slot), p.Rig, parts, at, turn, p.Size * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
+        RpPutBones(item, model, StandInOf(who, item.Slot), p.Rig, parts, at, turn, p.Size * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
     }
 
     /// <summary>How far off it's come out, for the next frame: what's at the lips by its mouth end, anything else by where it's held.</summary>

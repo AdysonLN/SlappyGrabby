@@ -68,6 +68,7 @@ public sealed partial class Plugin {
         public LeanSaid[]? Leans;                         // (their hands on things: SurfaceHands.cs)
         public bool TipsyWalks = true;
         public List<RpSaid> RpProps = new();   // (what they hold: RpSync.cs)
+        public Dictionary<int, (int As, RpSaid Said)>? RpKnown;   // (...each as last heard of: RpTold.cs)
         public readonly float[] SignSwing = new float[2], ToySwing = new float[2];   // (their elbows', by hand: ElbowHandle.cs)
         public readonly ToyGlide[] ToyGlides = { new(), new() };  // (...as they're drawn: between one word of them and the next)
         public readonly HashSet<string> ToyboxOk = new();         // (whose toys may go into them)
@@ -451,6 +452,8 @@ public sealed partial class Plugin {
             ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty;
         var room = MaxStateLength - built.Length - stamp.Length;
         var page = room >= 0 ? KeptSyncState(room) : string.Empty;
+        // (what you've put down, a few at a time, in what's left of it: RpTold.cs)
+        if(room > page.Length) page += RpTellSome(room - page.Length);
         // (the same as last sent - as good as every frame: told by looking, not made a string first)
         if(page.Length == 0 && built.Equals(lastSentState.AsSpan())) return;
         if(room < 0) {

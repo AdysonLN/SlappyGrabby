@@ -34,7 +34,7 @@ public sealed partial class Plugin {
         if(model == 0) return;
         var draw = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)model;
         if(effect is { } e && rpRigs is { } rigs && rigs.TryGetValue(type, out var rig)) {
-            if(rig.Sample(rpEffectParts, e.AgeSeconds) && RpPutBones(stand, model, LeashActorOf(holder, slot), rig, rpEffectParts, e.Cue.Position, e.Cue.Turn, e.Cue.Scale)) return;
+            if(rig.Sample(rpEffectParts, e.AgeSeconds) && RpPutBones(stand, model, StandInOf(holder, slot), rig, rpEffectParts, e.Cue.Position, e.Cue.Turn, e.Cue.Scale)) return;
         }
         draw->IsVisible = false;
     }

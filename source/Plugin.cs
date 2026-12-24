@@ -1396,6 +1396,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(StopSounds);
         Step(ActorsRemoveAll);   // (actors: their collections, Customize+ profiles and Glamourer state with them)
         Step(RemoveAllLeashActors);
+        Step(LooseBodiesGone);
         objectsGoing = true;   // (the bone update's off now: anything still waiting goes at once)
         Step(DeleteQueuedObjects);
         Step(() => { SequenceStop(); CaptureStop(); if(TimelinePausedNow) TimelinePause(false); });   // (an animation held on the timeline: played on)
@@ -1715,6 +1716,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private nint OnRenderBones(nint a1, nint a2, nint a3, int a4) {
         if(WorldSteady()) try {
             renderFrame++;
+            loosePosed.Clear();
             using var allBones = Time("all: bone update");
             // (the plugin off: no bones touched - a moment after, once everything's let go)
             if(config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 0.5) {
@@ -1791,6 +1793,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             HeadWatchEnd(frozenStartsNow, frozenAfterOthersNow);   // (debug logging on: the head shaking while sucking - HeadWatch.cs)
             WatchFingers();
             ArmJitterSay();
+            LooseUnposed();   // (what nobody's put anywhere this frame: not seen - RpWeapon.cs)
             ApplyPovHead();   // (a test: your head shrunk in first person - last, after everything that poses it)
             FluidRecordPre();   // (the liquids' spots: Customize+ measured against the body as we leave it)
             }

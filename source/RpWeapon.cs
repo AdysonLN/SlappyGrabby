@@ -12,29 +12,33 @@ using SceneObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object;
 
 namespace GrabbySlappy;
 
-// The props as the game's own loose weapons - the ones that stand about as scenery: a model in the world with no character to it, so none of
+// Everything of ours that's seen in the world - the props, the phone and its stick, toys, leashes, the liquids - as the game's own loose weapons: the ones that stand about as scenery: a model in the world with no character to it, so none of
 // the few character slots is taken. Its bones are ours to move, as a stand-in's (LeashActor.cs): that's what's fallen back on where this can't be.
 // A model that's nobody's gets the files of Penumbra's default collection: so ours go to every collection, on weapons nothing in the
-// game uses. Made and taken away as the game does with its own (CreatePrimary, DestroyPrimary): only in its own tick, on its main thread.
+// game uses. What poses them knows each by a body of its own (LooseBody): laid out as a character is, with nothing in it but where it is and
+// its model - ours, in none of the game's lists, never a character. Made and taken away as the game does with its own (CreatePrimary, DestroyPrimary): only in its own tick, on its main thread.
 public sealed partial class Plugin {
     // (no item's, no NPC's, in no zone's scenery; one material, no animation or physics of their own. Lent to one look after another: whose
     // files a model has is settled as it's loaded, so a weapon's only taken for that long)
     private static readonly ushort[] LooseWeapons = { 1964, 1965, 1966, 1968, 1970, 1972, 1975, 1976, 1960, 1961, 1951, 1948, 1945, 1933, 1925, 1921, 1919, 1916, 1914, 1910, 1907, 1799, 1707, 509, 619, 690, 693, 1301, 5461, 5521, 551, 1908, 1917, 1918, 1944 };
-    private const string LooseTag = "SlappyProps";
+    private const string LooseTag = "SlappyProps", LooseSkinTag = "SlappyPropSkins";
     private const byte LooseLoaded = 3, LooseFailed = 4;         // (as the game asks it: IsPrimaryLoaded)
 
     /// <summary>A weapon lent to a look: its files are that look's.</summary>
-    internal sealed class LooseSlot { public required ushort Weapon; public string Look = string.Empty, Model = string.Empty; public double UsedAt, FiledAt; public int Loading; }
+    internal sealed class LooseSlot { public required ushort Weapon; public string Look = string.Empty, Model = string.Empty, File = string.Empty, Material = string.Empty; public double UsedAt, FiledAt; public int Loading; }
 
     private sealed class LooseModel {
         public required string Look;
         public nint Model;
         public LooseSlot? Slot;                                  // (while it loads)
+        public string File = string.Empty, Material = string.Empty;   // (what it's to come as)
         public double MadeAt;
     }
     private sealed class Loose {
         public string Look = string.Empty;                       // (wanted now)
         public double WantedAt;
+        public nint Body;                                        // (what it's known by to what poses it - the RP props have none)
+        public int WantedIn;                                     // (...in which frame last)
         public LooseModel? Now, Next;                            // (Next: another look's, on its way - what there is stays till it's there)
     }
 
@@ -49,32 +53,77 @@ public sealed partial class Plugin {
 
     /// <summary>(The UI, every frame) that look wanted for them: a loose weapon, or a stand-in where that can't be.</summary>
     private void WantRpModel(nint owner, nint slot, string look) {
-        if(config.RpLoose) {
+        if(config.RpLoose && !config.LeashVanillaTest) {
             var now = clock.Elapsed.TotalSeconds;
             bool there, can;
             lock(looseLock) {
                 can = (looseWorks || now - looseTriedAt > 10 || looseTriedAt < 0) && !(looseBad.TryGetValue(look, out var till) && now < till);
-                if(!loose.TryGetValue((owner, slot), out var one)) { if(can) loose[(owner, slot)] = one = new Loose(); }
+                if(!loose.TryGetValue((owner, slot), out var one)) { if(can) loose[(owner, slot)] = one = new Loose { Body = RpSlot(slot) ? 0 : LooseBody() }; }
                 there = one?.Now != null;
-                if(one != null && (can || there)) (one.Look, one.WantedAt) = (can ? look : one.Now!.Look, now);
+                if(one != null && (can || there)) (one.Look, one.WantedAt, one.WantedIn) = (can ? look : one.Now!.Look, now, renderFrame);
             }
             // (a stand-in that's there already stays till the other is)
-            if(there || can && LeashActorOf(owner, slot) == 0) return;
+            if(there || can && StandInOf(owner, slot) == 0) return;
         }
-        WantLeashActor(owner, slot, look);
+        WantStandIn(owner, slot, look);
+    }
+
+    /// <summary>(Bone update) this one needs something of its own - a leash, a phone, a toy, a liquid.</summary>
+    private void WantLeashActor(nint holder, nint leashed, string look) => WantRpModel(holder, leashed, look);
+
+    /// <summary>What that's posed by, once it's there: a loose weapon's body, or its stand-in. 0: nothing yet.</summary>
+    private nint LeashActorOf(nint holder, nint leashed) {
+        lock(looseLock) if(loose.TryGetValue((holder, leashed), out var one) && one.Now is { } now) return TypePart(now.Look) == TypePart(one.Look) ? one.Body : 0;
+        return StandInOf(holder, leashed);
+    }
+
+    // (never given back while the plugin runs: one that's remembered somewhere a frame too long is still only an empty body)
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<nint, bool> looseBodies = new();
+    private static readonly Queue<nint> looseSpare = new();
+
+    private static bool IsLooseBody(nint actor) => actor != 0 && looseBodies.ContainsKey(actor);
+
+    /// <summary>(Held: looseLock) one not used for the longest while, or a new one.</summary>
+    private static unsafe nint LooseBody() {
+        const int Size = 0x4000;                                 // (more than any character there is)
+        if(looseSpare.Count > 16) return looseSpare.Dequeue();
+        var body = (nint)System.Runtime.InteropServices.NativeMemory.AllocZeroed(Size);
+        ((GameObjectStruct*)body)->ObjectIndex = ushort.MaxValue;
+        looseBodies[body] = true;
+        return body;
+    }
+
+    /// <summary>What it's drawn with from now on.</summary>
+    private unsafe void LooseIs(Loose one, LooseModel? now) {
+        lock(looseLock) {
+            one.Now = now;
+            if(one.Body != 0) ((GameObjectStruct*)one.Body)->DrawObject = (DrawObject*)(now?.Model ?? 0);
+        }
+    }
+
+    /// <summary>Its body let go of: another's, in a while.</summary>
+    private void LooseLeaves(Loose one) {
+        LooseIs(one, null);
+        lock(looseLock) { if(one.Body != 0) looseSpare.Enqueue(one.Body); one.Body = 0; }
+    }
+
+    /// <summary>(Unloading, the bone update off) the bodies freed.</summary>
+    private static unsafe void LooseBodiesGone() {
+        looseSpare.Clear();
+        foreach(var body in looseBodies.Keys.ToArray()) { looseBodies.TryRemove(body, out _); System.Runtime.InteropServices.NativeMemory.Free((void*)body); }
     }
 
     /// <summary>What a prop's drawn with now: the loose weapon, or its stand-in's model. 0: nothing yet.</summary>
     private unsafe nint RpModelOf(nint owner, nint slot) {
         lock(looseLock) if(loose.TryGetValue((owner, slot), out var one) && one.Now is { } now) return TypePart(now.Look) == TypePart(one.Look) ? now.Model : 0;
-        var actor = LeashActorOf(owner, slot);
+        var actor = StandInOf(owner, slot);
         return actor == 0 ? 0 : (nint)((GameObjectStruct*)actor)->DrawObject;
     }
 
     private bool RpIsLoose(nint owner, nint slot) { lock(looseLock) return loose.TryGetValue((owner, slot), out var one) && one.Now != null; }
 
     /// <summary>How many props there's room for: a stand-in's one of the few characters there can be.</summary>
-    private int RpRoomFor() => looseWorks && config.RpLoose ? 80 : rpModelsNow;
+    private int RpRoomFor() => looseWorks && config.RpLoose ? 200 : rpModelsNow;
 
     internal static Dictionary<string, string> LooseFiles(Dictionary<string, string> files, ushort weapon) {
         var root = $"chara/weapon/w{weapon:0000}/";
@@ -102,6 +151,58 @@ public sealed partial class Plugin {
         return to;
     }
 
+    // ---- the phone, toys, leashes, liquids: the same files their stand-ins get. Those have pictures the real Wind-Up Leviathan has too: given to
+    // every collection it'd be drawn with them - so ours go by another name (as long, put in the material in its place)
+    private const string LooseName = "/slp_m8146b0001_", LooseNamed = "/v01_m8146b0001_";
+    private readonly Dictionary<string, string> looseSkinPictures = new();
+    private bool looseSkinsIn, looseOldGone;
+
+    /// <summary>A material's pictures by the names they have here.</summary>
+    internal static byte[] LooseRenamed(byte[] material) {
+        byte[] from = System.Text.Encoding.ASCII.GetBytes(LooseNamed), to = System.Text.Encoding.ASCII.GetBytes(LooseName);
+        var made = (byte[])material.Clone();
+        for(var at = made.AsSpan().IndexOf(from); at >= 0; ) {
+            to.CopyTo(made, at);
+            var next = made.AsSpan(at + to.Length).IndexOf(from);
+            at = next < 0 ? -1 : at + to.Length + next;
+        }
+        return made;
+    }
+
+    /// <summary>A look's files, for a loose weapon - its material written out, its pictures noted.</summary>
+    private Dictionary<string, string> LoosePaths(string look) {
+        if(RpType(TypePart(look))) return RpPaths(look) ?? throw new InvalidOperationException($"no such prop: {look}");
+        var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash", "loose");
+        Directory.CreateDirectory(folder);
+        if(!looseOldGone) {
+            looseOldGone = true;
+            foreach(var old in Directory.GetFiles(folder, "loose_*.mtrl")) try { if(File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1)) File.Delete(old); } catch(Exception) { }
+        }
+        var bytes = LooseRenamed(SkinPart(look) == LeashSkinClassic ? File.ReadAllBytes(leashPaths[LeashMaterialPath]) : SkinMaterialBytes(look));
+        var material = Path.Combine(folder, $"loose_{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..16].ToLowerInvariant()}.mtrl");
+        if(!File.Exists(material)) File.WriteAllBytes(material, bytes);
+        var paths = PathsFor(look, material);
+        paths[LeashMaterialPath] = material;
+        foreach(var (game, file) in paths) {
+            if(!game.EndsWith(".tex", StringComparison.Ordinal) || !game.Contains(LooseNamed, StringComparison.Ordinal)) continue;
+            var ours = game.Replace(LooseNamed, LooseName);
+            if(looseSkinPictures.TryGetValue(ours, out var had) && had == file) continue;
+            looseSkinPictures[ours] = file;
+            looseSkinsIn = false;
+        }
+        return paths;
+    }
+
+    /// <summary>Our pictures given to every collection, any that aren't yet.</summary>
+    private bool LoosePicturesIn(string look) {
+        if(RpType(TypePart(look))) {
+            if(!looseTextures && rpRigs is { } rigs) looseTextures = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", LooseTag, LoosePictures(rpFolder, rigs), string.Empty, 99) == 0;
+            return looseTextures;
+        }
+        if(!looseSkinsIn) looseSkinsIn = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", LooseSkinTag, new Dictionary<string, string>(looseSkinPictures), string.Empty, 99) == 0;
+        return looseSkinsIn;
+    }
+
     /// <summary>A weapon for that look: the one that has it, else the one unused the longest - none that's being loaded from.</summary>
     internal static LooseSlot? LooseSlotFor(LooseSlot[] slots, string look) {
         LooseSlot? oldest = null;
@@ -119,13 +220,14 @@ public sealed partial class Plugin {
     private bool LooseReady(double now) {
         if(looseWorks) return true;
         if(now - looseTriedAt < 10 && looseTriedAt >= 0) return false;
-        if(!RpReady() || rpRigs is not { } rigs || !PrepareLeashFiles()) return false;
+        if(!PrepareLeashFiles()) return false;
         try {
-            var pictures = LoosePictures(rpFolder, rigs);
-            if(!looseTextures) (looseTextures, looseAddedAt) = (PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", LooseTag, pictures, string.Empty, 99) == 0, now);
-            var (game, file) = pictures.First();
-            looseWorks = looseTextures && LooseGives(game, file);
-            if(!looseWorks && looseTextures && now - looseAddedAt < 1) return false;   // (not in place yet)
+            LoosePaths(LeashSkinClassic);
+            if(!looseSkinsIn) looseAddedAt = now;
+            var there = LoosePicturesIn(LeashSkinClassic);
+            var (game, file) = looseSkinPictures.First();
+            looseWorks = there && LooseGives(game, file);
+            if(!looseWorks && there && now - looseAddedAt < 1) return false;   // (not in place yet)
             looseTriedAt = now;
         } catch(Exception ex) { looseTriedAt = now; Log.Warning($"[props] loose models: {ex.Message}"); }
         if(!looseWorks) Log.Warning("[props] Penumbra's default collection doesn't take our files: stand-ins instead");
@@ -147,27 +249,48 @@ public sealed partial class Plugin {
         if(!config.Enabled || !config.RpLoose || BetweenAreas || Objects.LocalPlayer == null) { LooseNone(false); return; }
         if(looseIn != Client.TerritoryType) { LooseNone(true); looseIn = Client.TerritoryType; return; }
         if(looseAgain) { looseAgain = false; LooseForget(); }
-        foreach(var (key, one) in loose.ToArray()) {
-            if(now - one.WantedAt > .3 || !ObjectAlive(key.Owner)) {
+        KeyValuePair<(nint Owner, nint Slot), Loose>[] all;
+        lock(looseLock) all = loose.ToArray();               // (asked for by the bone update too)
+        foreach(var (key, one) in all) {
+            // (on someone: gone with them)
+            if(now - one.WantedAt > .3 || !ObjectAlive(key.Owner) || key.Slot > 0xFFFF && !ObjectAlive(key.Slot)) {
                 lock(looseLock) loose.Remove(key);
-                LooseAway(one.Now);
-                LooseAway(one.Next);
+                var (had, coming) = (one.Now, one.Next);
+                LooseLeaves(one);
+                LooseAway(had);
+                LooseAway(coming);
                 continue;
             }
             // (another prop where one was: that one's not to be seen as this)
-            if(one.Now is { } other && TypePart(other.Look) != TypePart(one.Look)) { lock(looseLock) one.Now = null; LooseAway(other); }
+            if(one.Now is { } other && TypePart(other.Look) != TypePart(one.Look)) { LooseIs(one, null); LooseAway(other); }
             if(one.Next is { } late && late.Look != one.Look) { one.Next = null; LooseAway(late); }
             if(one.Now?.Look == one.Look && one.Next == null) continue;
+            // (the leash that was in the hands, just clipped on - or unclipped again: the same one carries on)
+            if(one.Now == null && one.Body != 0 && all.FirstOrDefault(o => o.Key.Owner == key.Owner && o.Value != one && o.Value.Body != 0 && o.Value.WantedIn < one.WantedIn && o.Value.Now?.Look == one.Look) is { Value: { Now: { } spare } was }) {
+                LooseIs(was, null);
+                LooseIs(one, spare);
+                if(one.Next is { } late2) { one.Next = null; LooseAway(late2); }
+                continue;
+            }
+            // (not wanted any more, only not gone yet: nothing made for it)
+            if(one.Next == null && one.WantedIn < renderFrame - 2) continue;
             if(!LooseReady(now)) continue;
-            if(one.Next == null) LooseMake(one, now); else LooseArrives(one, one.Next, now);
+            if(one.Next == null) LooseMake(key.Owner, one, now); else LooseArrives(one, one.Next, now);
         }
     }
 
-    private unsafe void LooseMake(Loose one, double now) {
+    private unsafe void LooseMake(nint owner, Loose one, double now) {
         if(looseBad.TryGetValue(one.Look, out var till) && now < till) return;
         if(LooseSlotFor(looseSlots, one.Look) is not { } slot) return;   // (all loading: a moment)
         if(slot.Look != one.Look) {
-            var files = LooseFiles(RpPaths(one.Look) ?? throw new InvalidOperationException($"no such prop: {one.Look}"), slot.Weapon);
+            // (too many new looks at once - someone going through colours: what there is stays for now)
+            var skin = !RpType(TypePart(one.Look));
+            if(skin && LooksLeft(owner, one.Look) < 1) return;
+            var paths = LoosePaths(one.Look);
+            if(!LoosePicturesIn(one.Look)) { LooseFails(one.Look, now, "Penumbra didn't take its pictures"); return; }
+            if(skin) TakeLook(owner, one.Look);
+            var files = LooseFiles(paths, slot.Weapon);
+            (slot.File, slot.Material) = (FileNameOf(paths[LeashModelPath]), skin ? FileNameOf(paths[LeashMaterialPath]) : string.Empty);
             slot.Look = string.Empty;
             var added = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", $"{LooseTag}{slot.Weapon}", files, string.Empty, 99);
             if(added != 0) { LooseFails(one.Look, now, $"Penumbra didn't take its files ({added})"); return; }
@@ -187,7 +310,7 @@ public sealed partial class Plugin {
         draw->Object.Rotation = Quaternion.Identity;
         slot.Loading++;
         looseMade++;
-        one.Next = new LooseModel { Look = one.Look, Model = (nint)made, Slot = slot, MadeAt = now };
+        one.Next = new LooseModel { Look = one.Look, Model = (nint)made, Slot = slot, MadeAt = now, File = slot.File, Material = slot.Material };
     }
 
     private unsafe void LooseArrives(Loose one, LooseModel next, double now) {
@@ -196,12 +319,13 @@ public sealed partial class Plugin {
         if(next.Slot is { } slot) { slot.Loading--; next.Slot = null; }
         var file = state == LooseLoaded ? LooseModelFile(next.Model) : null;
         var why = state != LooseLoaded ? $"not loaded ({state})"
-            : file == null || !FileNameOf(file).Equals($"m8146b0001_{TypePart(next.Look)}.mdl", StringComparison.OrdinalIgnoreCase) ? $"came as {(file == null ? "nothing" : FileNameOf(file))}"
-            : ModelPose(next.Model, out _) is var pose && (pose == null || LeashBone(pose, "j_leash_00") < 0) ? "none of our bones" : null;
+            : file == null || !FileNameOf(file).Equals(next.File, StringComparison.OrdinalIgnoreCase) ? $"came as {(file == null ? "nothing" : FileNameOf(file))}"
+            : next.Material.Length > 0 && LooseMaterialFile(next.Model) is { } material && !FileNameOf(material).Equals(next.Material, StringComparison.OrdinalIgnoreCase) ? $"came in {FileNameOf(material)}"
+            : ModelPose(next.Model, out _) is var pose && (pose == null || LeashBone(pose, "j_leash_00") < 0 || CumBigType(TypePart(next.Look)) && LeashBoneN(pose, CumBones - 1) < 0) ? "none of our bones" : null;
         one.Next = null;
         if(why != null) { LooseAway(next); LooseFails(next.Look, now, why); return; }
         var had = one.Now;
-        lock(looseLock) one.Now = next;
+        LooseIs(one, next);
         LooseAway(had);
     }
 
@@ -231,6 +355,7 @@ public sealed partial class Plugin {
         lock(looseLock) { all = loose.Values.ToArray(); loose.Clear(); }
         var there = moved ? InTheWorld() ?? new() : null;
         foreach(var one in all) foreach(var model in new[] { one.Now, one.Next }) {
+            LooseLeaves(one);
             if(model != null && there != null && !there.Contains(model.Model)) model.Model = 0;
             LooseAway(model);
         }
@@ -238,7 +363,7 @@ public sealed partial class Plugin {
 
     /// <summary>Penumbra's started again: it has none of our files any more.</summary>
     private void LooseForget() {
-        (looseTextures, looseWorks, looseTriedAt) = (false, false, -99);
+        (looseTextures, looseSkinsIn, looseWorks, looseTriedAt) = (false, false, false, -99);
         foreach(var slot in looseSlots) slot.Look = string.Empty;
         lock(looseLock) looseBad.Clear();
     }
@@ -270,6 +395,28 @@ public sealed partial class Plugin {
         return string.IsNullOrEmpty(name) ? null : name;
     }
 
+    private static unsafe string? LooseMaterialFile(nint model) {
+        var characterBase = (CharacterBase*)model;
+        if(characterBase->SlotCount <= 0 || characterBase->Models == null) return null;
+        var first = characterBase->Models[0];
+        if(first == null || first->MaterialCount <= 0 || first->Materials == null) return null;
+        var material = first->Materials[0];
+        if(material == null || material->MaterialResourceHandle == null) return null;
+        var name = ResourcePath(ref ((FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle*)material->MaterialResourceHandle)->FileName);
+        return string.IsNullOrEmpty(name) ? null : name;
+    }
+
+    /// <summary>A look tuned: made again, what has it.</summary>
+    private void LooseAgain(string look) {
+        foreach(var slot in looseSlots) if(slot.Look == look) slot.Look = string.Empty;
+        lock(looseLock) foreach(var one in loose.Values) if(one.Now is { } now && now.Look == look) now.Look = look + " ";
+    }
+
+    /// <summary>Hidden this moment.</summary>
+    private unsafe void LooseHide(nint owner, nint slot) {
+        lock(looseLock) if(loose.TryGetValue((owner, slot), out var one) && one.Now is { Model: not 0 } now) ((DrawObject*)now.Model)->IsVisible = false;
+    }
+
     /// <summary>Where a prop's model is, for the game: what of it's in sight goes by that, and by how big it's said to be.</summary>
     private static unsafe void PlaceModel(nint model, Skeleton* skeleton, Vector3 at, float size) {
         var draw = (DrawObject*)model;
@@ -282,9 +429,9 @@ public sealed partial class Plugin {
         skeleton->Transform.Scale = new Vector3(size);
     }
 
-    private readonly HashSet<nint> loosePosed = new();           // (this frame)
+    private static readonly HashSet<nint> loosePosed = new();    // (this frame)
 
-    /// <summary>(The bone update, after the props) one nobody's put anywhere now isn't seen: put away, it's there a moment longer - its
+    /// <summary>(The bone update, last of all) one nobody's put anywhere now isn't seen: put away, it's there a moment longer - its
     /// bones as they come, three times too big.</summary>
     private unsafe void LooseUnposed() {
         if(loose.Count == 0) return;
@@ -305,12 +452,12 @@ public sealed partial class Plugin {
 
     /// <summary>(Unloading) gone, on the game's own thread.</summary>
     private void DisposeLoose() {
-        if(loose.Count == 0 && !looseTextures) return;
+        if(loose.Count == 0 && !looseTextures && !looseSkinsIn) return;
         void Gone() {
             LooseNone(false);
-            if(!looseTextures) return;
-            looseTextures = false;
-            foreach(var tag in looseSlots.Where(s => s.Look.Length > 0).Select(s => $"{LooseTag}{s.Weapon}").Append(LooseTag))
+            if(!looseTextures && !looseSkinsIn) return;
+            looseTextures = looseSkinsIn = false;
+            foreach(var tag in looseSlots.Where(s => s.Look.Length > 0).Select(s => $"{LooseTag}{s.Weapon}").Append(LooseTag).Append(LooseSkinTag))
                 try { PenumbraFunc<string, int, int>("Penumbra.RemoveTemporaryModAll.V5", tag, 99); } catch(Exception) { }
         }
         if(!Framework.RunOnFrameworkThread(Gone).Wait(2000)) Log.Warning("[props] loose models couldn't be taken away");
@@ -319,10 +466,10 @@ public sealed partial class Plugin {
     /// <summary>(Dev) /slappy prop dev: what they're drawn with now. old: the other way, or back.</summary>
     private void LooseCommand(string arg) {
         if(!IsDev()) return;
-        if(arg.Equals("old", StringComparison.OrdinalIgnoreCase)) { config.RpLoose = !config.RpLoose; Save(); Chat.Print($"[Slappy & Grabby] props as {(config.RpLoose ? "weapon models" : "stand-in characters")}"); return; }
-        int weapons = 0, coming = 0, stand = 0;
+        if(arg.Equals("old", StringComparison.OrdinalIgnoreCase)) { config.RpLoose = !config.RpLoose; Save(); Chat.Print($"[Slappy & Grabby] props, toys, leashes, liquids as {(config.RpLoose ? "weapon models" : "stand-in characters")}"); return; }
+        int weapons = 0, coming = 0, stand;
         lock(looseLock) foreach(var one in loose.Values) { if(one.Now != null) weapons++; else coming++; }
-        foreach(var item in rpItems.Values) if(!RpIsLoose((nint)item.P.Owner, item.Slot) && LeashActorOf((nint)item.P.Owner, item.Slot) != 0) stand++;
-        Chat.Print($"[Slappy & Grabby] props: {rpItems.Count}. Weapon models {weapons}{(coming > 0 ? $" ({coming} coming)" : "")}, stand-in characters {stand}. {looseSlots.Count(s => s.Look.Length > 0)} of {looseSlots.Length} weapons lent, {looseMade} made so far{(looseBad.Count > 0 ? $", {looseBad.Count} looks failed" : "")}. {(!config.RpLoose ? "Off." : looseWorks ? "Penumbra gives our files." : "Not checked yet, or Penumbra's default collection is None.")}");
+        lock(leashActorsLock) stand = leashActors.Count;
+        Chat.Print($"[Slappy & Grabby] RP props: {rpItems.Count}. All of ours: weapon models {weapons}{(coming > 0 ? $" ({coming} coming)" : "")}, stand-in characters {stand}. {looseSlots.Count(s => s.Look.Length > 0)} of {looseSlots.Length} weapons lent, {looseMade} made so far{(looseBad.Count > 0 ? $", {looseBad.Count} looks failed" : "")}. {(!config.RpLoose ? "Off." : looseWorks ? "Penumbra gives our files." : "Not checked yet, or Penumbra's default collection is None.")}");
     }
 }

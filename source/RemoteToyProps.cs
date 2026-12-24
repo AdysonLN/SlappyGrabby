@@ -103,7 +103,7 @@ public sealed partial class Plugin {
         skeleton = null;
         var key = (actor, RemoteToySlots[kind]);
         var prop = LeashActorOf(actor, RemoteToySlots[kind]);
-        if(prop == 0 && !toyStandInsAsked.Contains(key)) {
+        if(prop == 0 && !(looseWorks && config.RpLoose) && !toyStandInsAsked.Contains(key)) {
             // (made one at a time, each once the one before is drawn: several made at once loaded each other's models - a
             // whole leash drawn for each toy, the phone drawn as a plug)
             var now = clock.Elapsed.TotalSeconds;

@@ -363,12 +363,15 @@ public sealed partial class Plugin {
             // ---- the ones put down
             var placed = p.rpItems.Values.Where(i => i.P.Owner == me.Address && i.P.Placed).ToArray();
             if(placed.Length > 0) {
-                PanelHeading("Put down", FontAwesomeIcon.ChevronCircleDown, width);
+                PanelHeading(placed.Length > 5 ? $"Put down ({placed.Length})" : "Put down", FontAwesomeIcon.ChevronCircleDown, width);
+                // (a bar's worth: the last few, the others scrolled to)
+                var many = placed.Length > 5;
+                if(many) { Array.Reverse(placed); ImGui.BeginChild("##down", new Vector2(width, 5 * ImGui.GetFrameHeightWithSpacing())); }
                 foreach(var down in placed) {
                     ImGui.PushID((int)down.P.Id);
                     ImGui.AlignTextToFramePadding();
                     ImGui.TextUnformatted(down.P.Capacity > 0 ? $"{RpName(down.P.Type)}, {down.P.Fill * 100:0}%" : RpName(down.P.Type));
-                    ImGui.SameLine(width - 2 * (ImGui.GetFrameHeight() + gap) + ImGui.GetStyle().WindowPadding.X);
+                    ImGui.SameLine(width - 2 * (ImGui.GetFrameHeight() + gap) + (many ? -ImGui.GetStyle().ScrollbarSize : ImGui.GetStyle().WindowPadding.X));
                     ImGui.BeginDisabled(item != null || down.P.Busy || hand == 2);
                     if(OptionsWindow.ToolButton("Pick up", FontAwesomeIcon.HandHolding, ImGui.GetFrameHeight(), PanelAccent, true, item != null ? "That hand is full" : "Pick up"))
                         p.RpTakeUp(down, hand);
@@ -377,6 +380,7 @@ public sealed partial class Plugin {
                     if(OptionsWindow.ToolButton("Remove", FontAwesomeIcon.Times, ImGui.GetFrameHeight(), SettingsWindow.Coral, true)) p.RpRemove(down.P.Id);
                     ImGui.PopID();
                 }
+                if(many) ImGui.EndChild();
             }
 
             Feeling();

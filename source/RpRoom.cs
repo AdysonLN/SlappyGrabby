@@ -20,24 +20,32 @@ public sealed partial class Plugin {
         for(var i = 0; i < pairs.Count; i++) pairs[i].Item.Near = i < room;
     }
 
-    private readonly List<(RpItem, float)> rpSharing = new();
+    private readonly List<(RpItem, float)> rpSharing = new(), rpMineSharing = new();
 
     private void RpWhoHasModels() {
         // (it was full: a little more tried again after a while)
         var now = Environment.TickCount64;
         if(rpModelsNow < RpModelsMost && now - rpNoRoomAt > 15000 && now - rpRoomAt > 5000) { rpModelsNow++; rpRoomAt = now; }
         rpSharing.Clear();
+        rpMineSharing.Clear();
         var mine = 0;
+        var seen = looseWorks && config.RpLoose ? RpPlacedSeen : RpPlacedSeenStand;
         var here = SelfActor() is { } me && Root(me.Address, out var at, out _, out _) ? at : (Vector3?)null;
         foreach(var item in rpItems.Values) {
             // (put down: only while you're near enough to make it out)
-            if(item.P.Placed && here is { } from && Vector3.Distance(from, item.P.PutAt) > (item.Near ? RpPlacedSeenUntil : RpPlacedSeen)) { item.Near = false; continue; }
-            if(item.From.Length == 0) { item.Near = true; mine++; continue; }
+            if(item.P.Placed && here is { } from && Vector3.Distance(from, item.P.PutAt) > (item.Near ? seen * 1.125f : seen)) { item.Near = false; continue; }
+            if(item.From.Length == 0) {
+                if(item.P.Placed && here is { } by) rpMineSharing.Add((item, Vector3.Distance(by, item.P.PutAt))); else { item.Near = true; mine++; }
+                continue;
+            }
             var spot = item.P.Placed ? item.P.PutAt : Root((nint)item.P.Owner, out var theirs, out _, out _) ? theirs : (Vector3?)null;
             var away = here is { } h && spot is { } s ? Vector3.Distance(h, s) : float.MaxValue;
             if(away > (item.Near ? RpModelsUntil : RpModelsWithin)) { item.Near = false; continue; }
             rpSharing.Add((item, away));
         }
+        // (yours: all of them, if there's room for so many at all)
+        RpShare(rpMineSharing, Math.Max(0, RpRoomFor() - mine));
+        mine += Math.Min(rpMineSharing.Count, Math.Max(0, RpRoomFor() - mine));
         RpShare(rpSharing, Math.Max(0, RpRoomFor() - mine));
     }
 
@@ -48,7 +56,7 @@ public sealed partial class Plugin {
         if(now - rpNoRoomAt < 700) return;
         rpNoRoomAt = now;
         int mine = 0, theirs = 0;
-        foreach(var item in rpItems.Values) if(item.From.Length == 0) mine++; else if(LeashActorOf((nint)item.P.Owner, item.Slot) != 0) theirs++;   // (stand-ins only: a loose one takes no room)
+        foreach(var item in rpItems.Values) if(item.From.Length == 0) mine += !item.P.Placed || StandInOf((nint)item.P.Owner, item.Slot) != 0 ? 1 : 0; else if(StandInOf((nint)item.P.Owner, item.Slot) != 0) theirs++;   // (stand-ins only: a loose one takes no room)
         rpModelsNow = RpRoomLeft(mine, theirs, SelfActor()?.Address == holder);
         Log.Warning($"[props] no object free for a prop: {theirs} of pairs' shown, {Math.Max(0, rpModelsNow - mine)} from now on");
     }
