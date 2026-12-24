@@ -1726,6 +1726,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             EmoteRecordFrame();
             TimelineRecordFrame();
             FaceRecordFrame();
+            using(Time("weapons")) WeaponsNote();   // (first: how each sits where the game's put it)
             LegTrace("start");
             HeadTrace("start");
             using(Time("hair start")) HairStart();   // (first: the hair as the game left it)
@@ -1793,6 +1794,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             HoldFrozenFacing();
             HoldHeldFacing();
             HeadTrace("facing");
+            using(Time("weapons")) WeaponsFollow();   // (last: the hands, the back, the hips as they've ended up)
             HeadWatchEnd(frozenStartsNow, frozenAfterOthersNow);   // (debug logging on: the head shaking while sucking - HeadWatch.cs)
             WatchFingers();
             ArmJitterSay();

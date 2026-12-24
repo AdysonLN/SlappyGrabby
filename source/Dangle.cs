@@ -495,8 +495,6 @@ public sealed partial class Plugin {
         }
         // (the face's, the hair's, a hat's skeleton: along with the bone each hangs on)
         if(looseTouched.Count > 0) MoveHungSkeletons(actor, pose, looseStarts);
-        // (a weapon on a limb that moved: along with it)
-        if(looseTouched.Count > 0) WeaponsFollow(actor, pose, looseStarts, rootAt, rootTurn, rootScale);
     }
 
     // (logging the head and the back: what each frame does to them - a jump called out the frame it happens)
