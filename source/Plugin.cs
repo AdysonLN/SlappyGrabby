@@ -16,7 +16,7 @@ public sealed class Settings : IPluginConfiguration {
     /// <summary>These, with another set of spots: to look at only (the rest is the same, not a copy).</summary>
     internal Settings WithSpots(DpsHole[] spots) { var s = (Settings)MemberwiseClone(); s.DpsHoles = spots; return s; }
 
-    public int Version { get; set; } = 49;
+    public int Version { get; set; } = 50;
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
     public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start)
@@ -71,9 +71,9 @@ public sealed class Settings : IPluginConfiguration {
     public System.Numerics.Vector3 HandPreviewColor = new(0.28f, 0.65f, 0.88f);      // (the preview's colour)
     public System.Numerics.Vector3 HandPreviewFarColor = new(0.95f, 0.24f, 0.2f);    // (...and out of your arm's reach)
     public bool MeshPick = true;               // pick parts on the body's real skin (circles only where it isn't known)
-    public bool SurfaceSkin = true;            // (being built) pick, land and keep out on the mesh's triangles rather than the skin's points
-    public bool ArmRebuild;                    // (settings: New arm movement) a hand on skin, yours or someone else's: the arm worked out anew, kept out of both bodies (ArmHold.cs)
-    public bool MeasuredSpots;                 // (settings: Fit to each body) the breasts, butt, nipples, openings, shaft, tail and ears as APE measures them on the body (MeasuredBody.cs)
+    public bool SurfaceSkin = true;            // (Dev) pick, land and keep out on the mesh's triangles rather than the skin's points
+    public bool ArmRebuild = true;             // (settings: New arm movement) a hand on skin, yours or someone else's: the arm worked out anew, kept out of both bodies (ArmHold.cs)
+    public bool MeasuredSpots = true;          // (settings: Fit to each body) the breasts, butt, nipples, openings, shaft, tail and ears as APE measures them on the body (MeasuredBody.cs)
     public int DpsRestHands;                   // your free hands resting on who you're in a DPS with: 0 not, 1 hips, 2 thighs, 3 butt, 4 breasts (DpsRestHands.cs)
     public float PickDistance = 48f;           // how near the mouse a skin dot has to be to be picked (pixels)
     // grab with hands: your character reaches out with a hand (out of reach: the normal grab)
@@ -1067,6 +1067,13 @@ public sealed partial class Plugin : IDalamudPlugin {
             // (the hand previews, two of them now: both on for everyone to begin with)
             config.ShowHandPreview = config.ShowPosePreview = true;
             config.Version = 49;
+            Save();
+        }
+        if(config.Version < 50) {
+            // (the mesh's surface, the rebuilt arm and the measured spots: what everyone has now - on once, for those who
+            // had them saved as off while they were being built; turned off after this, they stay off)
+            config.SurfaceSkin = config.ArmRebuild = config.MeasuredSpots = true;
+            config.Version = 50;
             Save();
         }
         GiveAutoPrefsCodes();
