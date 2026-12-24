@@ -61,7 +61,10 @@ public sealed partial class Plugin {
 
     /// <summary>How big a prop is for someone: by their arm, as it's drawn.</summary>
     private float RpSizeFor(nint who, int side) =>
-        Root(who, out _, out _, out var scale) && rpArms.TryGetValue((who, side), out var arm) && arm.Length > .01f ? Math.Clamp(scale.Y * arm.Length / .46f, .5f, 1.6f) : 1f;
+        Root(who, out _, out _, out var scale) && rpArms.TryGetValue((who, side), out var arm) && arm.Length > .01f ? RpSizeBy(who, scale.Y * arm.Length) : 1f;
+
+    /// <summary>...for an arm so long. A Lalafell's things are everyone's: small people in a big people's world.</summary>
+    private static float RpSizeBy(nint who, float arm) => DrawnLalafell(who) ? 1 : Math.Clamp(arm / .46f, .5f, 1.6f);
 
     /// <summary>(What the models are against how big it looks right in a hand and in the lips: true to life, a cigarette was a cigar on them)</summary>
     private static float RpTypeSize(string type) => type switch { "rp_cigarette" => .66f, "rp_joint" => .72f, "rp_pack" => .72f, _ => 1 };

@@ -42,7 +42,7 @@ public sealed partial class Plugin {
     private double bubbleOpenAt;
     private float bubbleShift, bubbleLinkOut;
     private (long Id, int Kind, int Index, double At, Vector2 From)? bubblePress;
-    private bool bubbleDragged, bubbleHolds, bubbleInput, bubblePicks;
+    private bool bubbleDragged, bubbleHolds, bubbleInput, bubblePicks, bubbleMenu;
     private (string Text, Vector2 At, int Side, bool Grey)? bubbleTip;
 
     private static float BubbleEase(float x) => x * x * (3 - 2 * x);
@@ -285,7 +285,10 @@ public sealed partial class Plugin {
         if(ImGui.Begin("##slappypropbubbles", flags)) {
             const ImGuiHoveredFlags any = ImGuiHoveredFlags.AllowWhenBlockedByActiveItem;
             var free = ImGui.IsWindowHovered(any) || bubblePress != null || !ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | any | ImGuiHoveredFlags.AllowWhenBlockedByPopup);
-            BubbleFrame(me.Address, centre, k, now, Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f), free && rpPlacing == 0 ? ImGui.GetMousePos() : new Vector2(-1e5f));
+            // (a menu of its own up: that has the mouse. The bubble's shut and still till it's gone - it folded in and out under it)
+            bubbleMenu = bubbleMakes || bubbleMores || bubblePicks || ImGui.IsPopupOpen("##bubblemake") || ImGui.IsPopupOpen("##bubblemore") || ImGui.IsPopupOpen("##bubblecolour");
+            if(bubbleMenu) bubblePress = null;
+            BubbleFrame(me.Address, centre, k, now, Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f), free && rpPlacing == 0 && !bubbleMenu ? ImGui.GetMousePos() : new Vector2(-1e5f));
         }
         ImGui.End();
         ImGui.PopStyleVar(3);
@@ -337,7 +340,8 @@ public sealed partial class Plugin {
             b.Dim += ((dims ? .45f : 1) - b.Dim) * Follow(12);
             var doing = rpScene!.Doing(p.Id);
             var goes = b.Item.Auto || BubbleAtBar(b) is { Goes: true } || rpMaking?.Glass == p.Id || doing is { } d && BubbleGoesOn(d.Action);
-            if(on || b.Armed || p.Busy || goes) b.Last = now;
+            if(on || b.Armed || p.Busy || goes || bubbleMenu && b.Id == bubblePickFor) b.Last = now;
+            if(b.Id == bubblePickFor) bubbleMenuBy = (at, size);
             var alpha = pop * b.Dim * (1 - .45f * BubbleEase((float)Math.Clamp((now - b.Last - 3.5) / 1.2, 0, 1))) * (rpPlacing == p.Id ? .55f : 1);
             var main = BubbleMainOf(b);
             if(b.Open > .02f && b.Gone < 0) BubbleRound(draw, b, me, at, k, now, mouse, Follow); else b.Fan = 0;
@@ -539,10 +543,19 @@ public sealed partial class Plugin {
     }
 
     private bool bubbleMores, bubbleMakes;
+    private (Vector2 At, float Size) bubbleMenuBy;
+    /// <summary>A menu of a bubble's: beside it, on the side with more room, never off the screen's top or bottom.</summary>
+    private void BubbleBeside() {
+        var view = ImGui.GetMainViewport();
+        var (at, size) = bubbleMenuBy;
+        var right = at.X - view.Pos.X < view.Size.X * .6f;
+        ImGui.SetNextWindowPos(new Vector2(at.X + (right ? .62f : -.62f) * size, at.Y), ImGuiCond.Appearing, new Vector2(right ? 0 : 1, Math.Clamp((at.Y - view.Pos.Y) / MathF.Max(view.Size.Y, 1), 0, 1)));
+    }
     /// <summary>What can be made in the glass there is.</summary>
     private void BubbleMake() {
         if(bubbleMakes) { ImGui.OpenPopup("##bubblemake"); bubbleMakes = false; }
         ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 1f);
+        if(ImGui.IsPopupOpen("##bubblemake")) BubbleBeside();
         if(PluginTip.BeginPopup("##bubblemake")) {
             if(rpItems.TryGetValue(bubblePickFor, out var item) && !item.Going) {
                 if(RpDrawFor(item.P.Type, ImGui.GetFontSize()) is { } made) {
@@ -558,6 +571,7 @@ public sealed partial class Plugin {
     private void BubbleMore(nint me) {
         if(bubbleMores) { ImGui.OpenPopup("##bubblemore"); bubbleMores = false; }
         ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 1f);
+        if(ImGui.IsPopupOpen("##bubblemore")) BubbleBeside();
         if(PluginTip.BeginPopup("##bubblemore")) {
             if(rpItems.TryGetValue(bubblePickFor, out var item) && item.P.Placed && !item.Going) RpDrinkMore(item, me); else ImGui.CloseCurrentPopup();
             PluginTip.EndPopup();
@@ -570,6 +584,7 @@ public sealed partial class Plugin {
     private void BubblePicker(nint me) {
         if(bubblePicks) { ImGui.OpenPopup("##bubblecolour"); bubblePicks = false; }
         ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 1f);
+        if(ImGui.IsPopupOpen("##bubblecolour")) BubbleBeside();
         if(PluginTip.BeginPopup("##bubblecolour")) {
             if(rpScene?.Props.TryGetValue(bubblePickFor, out var p) == true && p.Owner == me) {
                 var shown = RpShown(p.Liquid);

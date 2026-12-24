@@ -71,7 +71,7 @@ public sealed partial class Plugin {
         var palm = arm.HandLength * scale;
         var spot = p.Rig.Anchor.Z;
         bool Has(RpHow how) => RpGripReady(how, form, palm, p.Size, spot);
-        if(p.Rig.Kind != "smoke") return Has(RpHowOf(p));
+        if(p.Rig.Kind != "smoke") return Has(RpHowOf(p)) & Has(RpNearNeck(p, RpHowOf(p), arm.Length * scale).How);
         var plain = RpHowOf(p.Type, p.Rig);
         var ready = true;
         void Pose(int pose) {

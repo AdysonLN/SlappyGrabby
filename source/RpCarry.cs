@@ -78,6 +78,10 @@ public sealed partial class Plugin {
                 var (inHand_, atMouth) = smoke ? RpSmokeHolds(how, p.Pose) : (how, how);
                 HeldBy = RpGripFor(inHand_, form, palm, p.Size, p.Rig.Anchor.Z);
                 LipsBy = taking ? RpGripFor(RpPluckOf(RpHowOf(p.Type, p.Rig)), form, palm, p.Size, p.Rig.Anchor.Z) : atMouth == inHand_ ? HeldBy : RpGripFor(atMouth, form, palm, p.Size, p.Rig.Anchor.Z);
+                if(glass && !taking && RpNearNeck(p, how, HandPlace.Arm / toTable) is { Up: > 0 } neck) {
+                    var by = RpGripFor(neck.How, form, palm, p.Size, p.Rig.Anchor.Z);
+                    LipsBy = by with { At = by.At - by.Axis * (neck.Up / palm) };
+                }
                 RpHandGrip Of(RpGripped g) => new(g.At * (palm * toTable), g.Axis, g.Side);
                 (held, atLips) = (Of(HeldBy), Of(LipsBy));
                 var size = p.Size * b.ToTable;

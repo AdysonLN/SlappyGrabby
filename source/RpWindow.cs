@@ -154,7 +154,7 @@ public sealed partial class Plugin {
         if(!rpArrived && use is Use.Pour or Use.Stir or Use.Tap or Use.StubOut or Use.Kindle && target != 0 && scene.Props.TryGetValue(target, out var stands) && stands.Placed && item.P.Side is { } with) {
             RpUpTo(stands.Grip.At, RpSide(with), () => {
                 rpArrived = true;
-                try { RpDo(item, use, target, side, fast, hold && Dalamud.Bindings.ImGui.ImGui.IsMouseDown(Dalamud.Bindings.ImGui.ImGuiMouseButton.Left), ml); } finally { rpArrived = false; }
+                try { RpDo(item, use, target, side, fast, hold && (rpAddPours?.From == item.P.Id || Dalamud.Bindings.ImGui.ImGui.IsMouseDown(Dalamud.Bindings.ImGui.ImGuiMouseButton.Left)), ml); } finally { rpArrived = false; }
             });
             return;
         }
@@ -165,7 +165,7 @@ public sealed partial class Plugin {
         }
         if(!scene.Start(new Request(me.Address, item.P.Id, use, target, Into: RpHand(side), Ml: ml, Fast: fast, Hold: hold))) { rpSaid = scene.Reason; return; }
         item.Said++;
-        if(hold) rpHeldOn = item.P.Id;
+        if(hold && rpAddPours?.From != item.P.Id) rpHeldOn = item.P.Id;
     }
 
     /// <summary>One of its buttons pressed - in the window, on its bubble. <paramref name="hand"/>: the one it's in. Which hand it, or what
@@ -710,7 +710,7 @@ public sealed partial class Plugin {
                         Next();
                         if(PanelChoice("Add", third, false, FontAwesomeIcon.EyeDropper)) ImGui.OpenPopup("##rpadd");
                         PanelOutline(false);
-                        if(ImGui.IsItemHovered()) PluginTip.Text("Anything from the bar or the kitchen: your other hand pours in a measure of it.");
+                        if(ImGui.IsItemHovered()) PluginTip.Text("Anything from the bar or the kitchen: your other hand pours it in. The longer you hold one down, the more.");
                         if(PluginTip.BeginPopup("##rpadd")) { if(p.RpDrawAdd(em, out var slowly) is { } thing) p.RpAdd(held, thing, slowly); PluginTip.EndPopup(); }
                         if(prop.Fill > 0) {
                             Next();

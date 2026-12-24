@@ -154,6 +154,7 @@ public sealed class Prop
     public bool Gently {get;internal set;}                       // poured slowly: what it's poured on stays under it, or over
     /// <summary>Where it's drawn, in the hand as that's ended up (the host's; null: nobody's said).</summary>
     public Pose? Seen {get;set;}
+    public Vector3? OtherWay {get;internal set;}               // cradled in both hands: which way the other one's palm is to it
     public Vector3? HandWay {get;internal set;}                 // which side of it the hand's on there (the fingers' way), if that's told
     public float? Turned {get;set;}                             // one with a handle: which way round it is in a left hand (degrees; the host's hold)
     public bool Placing {get;internal set;}                     // moved by the scene for all that: poured from, put down
@@ -386,7 +387,7 @@ public sealed partial class PropScene
     internal static Quaternion IdleTurn(Prop p,float s)=>TwoHands.Idle.TryGetValue(p.Type,out var idle)?Mir(idle.Turn,s):Upright;
     void Rest(Prop p)
     {
-        p.Open=p.Uncapped?1:0;p.CapTurn=p.CapUp=0;p.CapHeld=false;p.Action=0;p.Flame=0;p.Second=false;p.AtLips=false;p.Lipped=false;p.Placing=false;p.Away=0;p.HandWay=null;p.ToBe=null;
+        p.Open=p.Uncapped?1:0;p.CapTurn=p.CapUp=0;p.CapHeld=false;p.Action=0;p.Flame=0;p.Second=false;p.OtherWay=null;p.AtLips=false;p.Lipped=false;p.Placing=false;p.Away=0;p.HandWay=null;p.ToBe=null;
         p.Goal=null;p.Reaching=false;p.Leaving=false;p.Show=p.Brought||p.Spent?0:1;p.HoldOpen=0;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;
         if(p.Rig.Kind=="match"&&p.Lit)p.Flame=Ease((float)(clock-p.LitAt)/.10f)*Ease(p.Fill/.05f);
         if(p.Pack!=null){p.Rise=0;p.Grip=InPack(p,p.Pack.Grip);return;}

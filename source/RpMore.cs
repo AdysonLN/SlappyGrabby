@@ -144,14 +144,15 @@ public sealed partial class Plugin {
     private void RpMoreStep(float dt) {
         RpStepOn();
         RpBarOn();
-        RpAddOn();
+        RpAddOn(dt);
         RpMakingOn();
         if(rpWithNext is { } next) {
             var waited = clock.Elapsed.TotalSeconds - next.Since;
             if(!rpItems.TryGetValue(next.One, out var one) || !rpItems.TryGetValue(next.With, out var with)) (rpWithNext, rpCutNext) = (null, 0);
             else if(RpModelOf((nint)with.P.Owner, with.Slot) != 0 && RpModelOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
                 rpWithNext = null;
-                RpDo(one, next.Use, next.With, fast: next.Use == Use.Pour && rpPourMl > 90, ml: next.Use == Use.Pour ? rpPourMl : 0);
+                var add = next.Use == Use.Pour && rpAddPours?.From == next.One ? rpAddPours : null;
+                RpDo(one, next.Use, next.With, fast: next.Use == Use.Pour && (add != null ? RpAddRuns(with.P, add.Slowly) > PropScene.Runs : rpPourMl > 90), hold: add != null, ml: next.Use == Use.Pour && add == null ? rpPourMl : 0);
                 if(!one.P.Busy && rpStep == null) { rpCutNext = 0; if(next.Use == Use.TakeFrom) RpRemove(next.One); }
             }
         }

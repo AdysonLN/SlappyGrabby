@@ -139,6 +139,7 @@ public sealed partial class Plugin {
         public float SaidFill = -1; public string SaidDrink = string.Empty;
         public string? Split; public (string Drink, string More) Parted; public RpMoreSaid Tells;   // (what a pair says is in it, taken apart: once, not every frame)
         public string Told = string.Empty; public int ToldTimes; public double ToldAt, ToldNew, ToldLast;   // (yours, as pairs are told of it: RpTold.cs)
+        public bool Cradled;                               // (in both hands, as a shaker's shaken)
         public bool WasIn, Fresh;                          // (in its pack; just out of it, not lit yet)
         public bool WasMouth, Lent;                        // (between the lips; a lighter only there to light one with: put away after)
         public Hand? Was;                                  // (whose hand it was in, last frame - let go, or picked up: over to there, not all at once)
@@ -540,9 +541,9 @@ public sealed partial class Plugin {
             if(held != null) rest = RpHeldClear(who, side, held.P, rest, outward, arm.Length, rootScale.Y, Vector3.Transform(shoulder - RpMidShoulders(body, pose, shoulder), Quaternion.Inverse(heading)));
             if(held != null) rest += RpEditOf(held).Move;
             if(rest.Length() > .98f) rest = Vector3.Normalize(rest) * .98f;
-            if(held is { Resize: true }) (held.P.Size, held.Resize) = (Math.Clamp(rootScale.Y * arm.Length / .46f, .5f, 1.6f) * RpTypeSize(held.P.Type), false);
+            if(held is { Resize: true }) (held.P.Size, held.Resize) = (RpSizeBy(who, rootScale.Y * arm.Length) * RpTypeSize(held.P.Type), false);
             // (one in the lips: in neither hand, but as big)
-            if(side == 0) foreach(var item in rpItems.Values) if(item.Resize && item.P.Owner == who && item.P is { Mouth: true, Side: null }) (item.P.Size, item.Resize) = (Math.Clamp(rootScale.Y * arm.Length / .46f, .5f, 1.6f) * RpTypeSize(item.P.Type), false);
+            if(side == 0) foreach(var item in rpItems.Values) if(item.Resize && item.P.Owner == who && item.P is { Mouth: true, Side: null }) (item.P.Size, item.Resize) = (RpSizeBy(who, rootScale.Y * arm.Length) * RpTypeSize(item.P.Type), false);
             shoulders[side] = World(shoulder);
             grips[side] = World(shoulder + Vector3.Transform(rest, heading) * arm.Length);
             reach = MathF.Max(reach, arm.Length * 1.14f * rootScale.Y);
@@ -663,7 +664,7 @@ public sealed partial class Plugin {
         // (a bottle's cap: where that's drawn)
         if(scene.CapOf(who, RpHand(side)) is { } cap && rpItems.TryGetValue(cap.Item, out var bottle))
             return new RpOn(bottle.Shown ? bottle.DrawnAt + Vector3.Transform(((cap.Local ?? new Vector3(bottle.P.Rig.Cap) + new Vector3(0, 0, .014f + bottle.P.CapUp)) - bottle.P.Rig.Anchor) * bottle.P.Size, bottle.DrawnTurn) : cap.At, cap.Axis, RpOnHow(cap.How), cap.How ?? "cap", cap.Size, cap.Toward, false, cap.Open);
-        return empty && RpHeld(who, 1 - side) is { P: { Second: true } p } ? new RpOn(p.World(new Vector3(0, 0, PropScene.ShakeSecond)), -p.Grip.Axis(Vector3.UnitZ), RpSecondHow, p.Type + "+", p.Size, null, true) : null;
+        return empty && RpHeld(who, 1 - side) is { P: { Second: true } p } ? new RpOn(p.World(new Vector3(0, 0, PropScene.ShakeSecond)), p.Grip.Axis(Vector3.UnitZ), RpSecondHow, p.Type + "+", p.Size, p.OtherWay, true) : null;
     }
 
     /// <summary>Where the hand goes for a prop as the scene has it now. <paramref name="on"/>: on that, instead.</summary>
@@ -723,7 +724,7 @@ public sealed partial class Plugin {
         }
         var again = arm.Type != type || arm.Hold == null || arm.HoldFor != (size, scale, arm.Form) || MathF.Abs(arm.HoldPalm - arm.HandLength) > .01f * arm.HandLength;
         if(arm.Form == null) return;
-        if(again) { arm.Hold = RpGripFor(on?.How ?? RpHowOf(p), arm.Form, arm.HandLength * scale, size, second ? 0 : p.Rig.Anchor.Z); arm.HoldFor = (size, scale, arm.Form); arm.HoldPalm = arm.HandLength; }
+        if(again) { arm.Hold = RpGripFor(on?.How ?? RpHowOf(p), arm.Form, arm.HandLength * scale, size, second ? on!.Value.How.Kind == RpHoldKind.Cradle ? PropScene.ShakeSecond : 0 : p.Rig.Anchor.Z); arm.HoldFor = (size, scale, arm.Form); arm.HoldPalm = arm.HandLength; }
         var hold = arm.Hold!;
         arm.Type = type;
         arm.Second = second;
@@ -1160,6 +1161,9 @@ public sealed partial class Plugin {
             if(item.Was == null && p.Side != null && !item.WasMouth && !item.WasIn) RpLookTo(who, item.FromAt, .7f);
             if(p.AsGripped == null) item.Over = 0;
         }
+        // (taken another way in the same hands: over to that with them)
+        if(item.Shown && item.Cradled != (p.OtherWay != null)) item.Over = 0;
+        item.Cradled = p.OtherWay != null;
         if(item.WasIn && p.Pack == null) item.Fresh = true;
         (item.Was, item.WasMouth, item.WasIn) = (p.Side, p.Mouth, p.Pack != null);
         if(p.Lit) item.Fresh = false;

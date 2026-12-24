@@ -17,7 +17,8 @@ public sealed partial class PropScene
         internal readonly Queue<(double At,float Ml)> Falling=new();
         internal bool Ends;
     }
-    const float Measure=45, Runs=30, RunsFast=62, FallsFor=.20f, FallsFrom=.20f;   // (ml: a tap's worth; ml a second; s and m from the lip down)
+    internal const float Runs=30, RunsFast=62;
+    const float Measure=45, FallsFor=.20f, FallsFrom=.20f;   // (ml: a tap's worth; ml a second; s and m from the lip down)
     // How each kind of glass lets it out - worked out once.
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PropRig,RpFlow> flows=new();
     static RpFlow FlowOf(PropRig rig)=>rig.Kind=="drink"&&rig.Inner.Length>1?flows.GetValue(rig,r=>new RpFlow(r)):null;
@@ -76,7 +77,7 @@ public sealed partial class PropScene
         if(!j.Held&&float.IsPositiveInfinity(f.Want))f.Want=f.Sent<=0?Measure:f.Sent;
         float falling=0;foreach(var one in f.Falling)falling+=one.Ml;
         float room=t.Capacity*(1-t.Fill)-falling;
-        if(p.Ml<.5f||room<.12f||f.Sent>=f.Want-.01f)f.Ends=true;
+        if(p.Ml<.5f||room<.12f||f.Sent>=f.Want-.01f){f.Ends=true;j.Held=false;}
         // the tilt: over till it runs as it should, back to stop it
         float to=f.Ends?MathF.Max(.4f,TiltOf(p,1,p.Fill)-.45f):TiltOf(p,most,p.Fill);
         float first=TiltOf(p,1,p.Fill)-.10f;

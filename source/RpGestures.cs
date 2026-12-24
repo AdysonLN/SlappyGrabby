@@ -7,8 +7,8 @@ namespace SlappyProps;
 
 public sealed partial class PropScene
 {
-    // Up the shaker: its middle, and where the second hand holds it.
-    public const float ShakeMiddle=.118f, ShakeSecond=.180f;
+    // Up the shaker: where it's cradled, a hand on either side.
+    public const float ShakeMiddle=.118f, ShakeSecond=.085f, ShakeBeat=.565f;
     static Pose Mirror(Prop p,Pose mouth)
     {
         var q=mouth.Turn*Rot(Y,MathF.PI)*Upright;
@@ -20,6 +20,12 @@ public sealed partial class PropScene
     {
         var z=Unit(top,Y);var y=Unit(back-z*Vector3.Dot(back,z),X);var x=Vector3.Cross(y,z);
         return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new Matrix4x4(x.X,x.Y,x.Z,0,y.X,y.Y,y.Z,0,z.X,z.Y,z.Z,0,0,0,0,1)));
+    }
+    /// <summary>As near there as an arm goes, with no stop to it: slower and slower over its last bit.</summary>
+    static Vector3 Within(Vector3 from,Vector3 to,float reach)
+    {
+        var off=to-from;float far=off.Length(),free=.82f*reach,rest=.12f*reach;
+        return far<=free?to:from+off*((free+rest*(1-MathF.Exp(-(far-free)/rest)))/far);
     }
     bool Gesture(Job j,ActorPose actor,float time,float age,float window,float gate,bool active)
     {
@@ -33,18 +39,30 @@ public sealed partial class PropScene
         switch(j.R.Action)
         {
             case Use.Shake:
-                float phase=time*MathF.Tau*3.5f;
-                float beat=MathF.Sin(phase)*Ease(time/.3f)*Ease((j.Hold-time)/.3f);
+                // As a bartender does it (measured off one, frame by frame): beside the face, over the shoulder. Thrown out high, back in by the
+                // cheek, thrown out low, back in - its far end dropping behind each time it's thrown.
+                float round=MathF.Max(0,time)*MathF.Tau/ShakeBeat,on=Ease(time/.30f)*Ease((j.Hold-time)/.55f);
+                float high=.30f+(.20f-.5f*MathF.Cos(round))*on, thrown=.35f+(.15f+.5f*MathF.Cos(2*round-.6f))*on;
+                float big=Math.Clamp(actor.Reach/.53f,.35f,1.7f);
                 p.Second=Held(p.Owner,p.Side==Hand.Left?Hand.Right:Hand.Left)==null;
+                // (both hands: lying in them, its cap back at the face, its bottom out ahead. One: stood up more, further out)
+                var along=p.Second?Unit(-outward*.56f+Y*(-.06f+.26f*thrown)-forward*.70f,Y):Unit(-outward*.55f+Y*(.62f+.24f*thrown)-forward*.12f,Y);
+                // (not so far ahead up there: an arm's only so long)
+                var middle=m.At+(forward*(.125f+(.205f-.060f*high)*thrown)+outward*((p.Second?.105f:.165f)+.018f*thrown)+Y*(-.110f+.225f*high))*big;
+                goal=AtSocket(p,new Vector3(0,0,ShakeMiddle),middle,Aimed(along,-forward));
                 if(p.Second)
                 {
-                    // Both hands: on its side before the chest, the other hand over the cap, thrown end to end and rocked.
-                    var along=Unit(-outward*(.86f-.05f*beat)+Y*(.40f+.16f*beat)+forward*.16f,Y);
-                    var middle=m.At+forward*(.255f+.030f*beat)-Y*(.175f-.018f*beat)+outward*.015f+along*(.048f*beat);
-                    goal=AtSocket(p,new Vector3(0,0,ShakeMiddle),middle,Aimed(along,-forward));
+                    // (a palm on either side of it, a little from under: the wrists below, the fingers up over it)
+                    var level=Unit(Vector3.Cross(along,Y),outward);if(Vector3.Dot(level,outward)>0)level=-level;
+                    p.HandWay=Unit(level*.86f+Y*.50f,Y);p.OtherWay=Unit(-level*.86f+Y*.50f,Y);
                 }
-                else goal=new(ahead+outward*.10f-forward*.03f+(forward+Y)*(.055f*beat),
-                    Aimed(Y*(.75f+.2f*beat)-outward*.6f+forward*(.25f-.2f*beat),-forward));
+                // (as far as both hands go, slowing up to that: neither comes off it)
+                if(p.Second)
+                {
+                    var cap=EffectCues.Socket(p.Rig,goal.At,goal.Turn,p.Size,new Vector3(0,0,ShakeSecond));
+                    goal=goal with {At=goal.At+Within(actor.Shoulder(p.Side==Hand.Left?Hand.Right:Hand.Left),cap,actor.Reach)-cap};
+                }
+                goal=goal with {At=Within(actor.Shoulder(p.Side.Value),goal.At,actor.Reach)};
                 faces.Add(new(p.Owner,Use.Shake,0,0,0,0,0,0,.45f,window));
                 break;
             case Use.Present:case Use.Reveal:
@@ -107,7 +125,7 @@ public sealed partial class PropScene
             default:return false;
         }
         // (these are held out into the air: as far as the arm goes, not given up on)
-        if(j.R.Action is Use.Shake or Use.Present or Use.Reveal or Use.Film or Use.Photo or Use.Tug)
+        if(j.R.Action is Use.Present or Use.Reveal or Use.Film or Use.Photo or Use.Tug)
         {
             var from=actor.Shoulder(p.Side.Value);var off=goal.At-from;
             if(off.Length()>.94f*actor.Reach)goal=goal with {At=from+Unit(off,Z)*(.94f*actor.Reach)};

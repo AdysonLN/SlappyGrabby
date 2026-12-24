@@ -112,9 +112,9 @@ public sealed partial class Plugin {
     internal static float RpRollIn(Vector3 side, Quaternion turn) { var q = Quaternion.Normalize(Quaternion.Inverse(RpCarry.Turned(Vector3.UnitY, side)) * turn); return SwingWrap(2 * MathF.Atan2(q.Z, q.W)); }
 
     /// <summary>How thick it is where it's held (half), as a hand can be closed round.</summary>
-    internal static float RpRound(Prop p) {
+    internal static float RpRound(Prop p) => RpRound(p, p.Rig.Anchor.Z);
+    private static float RpRound(Prop p, float z) {
         var inner = p.Rig.Inner;
-        var z = p.Rig.Anchor.Z;
         var r = inner.Length == 0 ? .02f : inner[^1][1];
         for(var i = 1; i < inner.Length; i++) if(z <= inner[i][0]) { r = inner[i - 1][1] + (inner[i][1] - inner[i - 1][1]) * Math.Clamp((z - inner[i - 1][0]) / MathF.Max(inner[i][0] - inner[i - 1][0], 1e-6f), 0, 1); break; }
         return Math.Clamp((r + p.Rig.Shell) * p.Size, .006f, .048f);
@@ -173,7 +173,17 @@ public sealed partial class Plugin {
 
     // ---- some more of something: out of its bottle, by the other hand
 
-    private readonly Queue<(long Into, string Thing, bool Slowly)> rpAdds = new();
+    /// <summary>Something to go in a glass: for as long as it was pressed, that much of it.</summary>
+    private sealed class RpAdding {
+        public long Into, From;                              // (From: the bottle out for it)
+        public required string Thing;
+        public bool Slowly, Pressed = true, Bare;            // (Bare: no hand to pour it)
+        public float Ml = RpSplash, Had, Since, In;          // (how much, how much there'll be in it before; In: gone in with no hand)
+    }
+    private const float RpSplash = 15;                       // (ml: a click's worth)
+    private readonly Queue<RpAdding> rpAdds = new();
+    private RpAdding? rpAddNow, rpAddPours;                  // (the one pressed, the one being poured)
+    private static bool RpPressed => ImGui.IsMouseDown(ImGuiMouseButton.Left);
 
     /// <summary>What it comes out of.</summary>
     internal static string RpComesIn(string thing) => thing switch {
@@ -193,34 +203,70 @@ public sealed partial class Plugin {
         rpSaid = string.Empty;
         if(into.P.Fill >= .995f) { rpSaid = "It's full."; return; }
         // (no hand for it: it's in there all the same)
-        if(rpAdds.Count == 0 && !into.P.Busy && RpAddHand(me.Address, into) < 0) { if(!scene.AddTo(me.Address, into.P.Id, thing, 30, slowly)) rpSaid = scene.Reason; return; }
-        if(rpAdds.Count < 8) rpAdds.Enqueue((into.P.Id, thing, slowly));
+        var had = into.P.Ml;
+        foreach(var one in rpAdds) if(one.Into == into.P.Id) had += one.Ml;
+        if(rpAddPours is { } pours && pours.Into == into.P.Id) had += MathF.Max(0, pours.Ml - scene.PouredMl(pours.From));
+        if(had > into.P.Capacity - 1) { rpSaid = "It's full."; return; }
+        var add = new RpAdding { Into = into.P.Id, Thing = thing, Slowly = slowly, Had = had, Bare = rpAdds.Count == 0 && rpAddPours == null && !into.P.Busy && RpAddHand(me.Address, into) < 0 };
+        add.Ml = MathF.Min(RpSplash, into.P.Capacity - had);
+        if(!add.Bare) { if(rpAdds.Count >= 8) return; rpAdds.Enqueue(add); }
+        rpAddNow = add;
     }
+
+    /// <summary>How fast it goes in (ml a second): a lot at once into a big one, a thread of it into a shot or down the side.</summary>
+    private static float RpAddRuns(Prop into, bool slowly) => slowly || into.Capacity < 150 ? PropScene.Runs : PropScene.RunsFast;
+
+    /// <summary>(The UI, every frame) the one that's pressed: more and more of it, how full that makes it by the mouse. Let go of: that much.</summary>
+    private void RpAddHolds(nint me, PropScene scene, float dt) {
+        if(rpAddNow is { } now) {
+            if(!rpItems.TryGetValue(now.Into, out var into) || into.Going) { rpAddNow = null; now.Pressed = false; return; }
+            var p = into.P;
+            now.Pressed = RpPressed;
+            // (a click's a click)
+            if(now.Pressed && (now.Since += dt) > .25f) now.Ml = MathF.Min(now.Ml + RpAddRuns(p, now.Slowly) * dt, p.Capacity - now.Had);
+            if(now.Bare && now.Ml - now.In is var owed && (owed >= 1.5f || !now.Pressed && owed >= .5f)) {
+                if(!scene.AddTo(me, now.Into, now.Thing, owed, now.Slowly)) { rpSaid = scene.Reason; rpAddNow = null; return; }
+                now.In = now.Ml;
+            }
+            var full = Math.Clamp((now.Had + now.Ml) / p.Capacity, 0, 1);
+            if(now.Pressed) RpAddSays(FormattableString.Invariant($"{RpRecipes.Things[now.Thing].Name}: {full * 100:0}% full"), full >= .995f ? "To the brim" : "Let go when it's enough");
+            else rpAddNow = null;
+        }
+        // (its bottle: poured till that much is in, however long it took to get there)
+        if(rpAddPours is not { } pours || rpWithNext?.One == pours.From || rpStep != null) return;
+        if(rpItems.TryGetValue(pours.From, out var from) && !from.Going && scene.Doing(pours.From) is { Action: Use.Pour }) { scene.PourUpto(pours.From, pours.Pressed ? float.PositiveInfinity : pours.Ml); pours.In = scene.PouredMl(pours.From); return; }
+        rpAddPours = null;
+        // (it ran out before that: another one)
+        if(from is { P.Ml: < 1 } && pours.Ml - pours.In > 2) { pours.Ml -= pours.In; pours.Had += pours.In; pours.In = 0; pours.From = 0; rpAdds.Enqueue(pours); }
+    }
+    private static void RpAddSays(string much, string what) => PluginTip.Show(much, what);
     private int RpAddHand(nint me, RpItem into) => into.P.Side is { } hand ? RpFreeHand(me, 1 - RpSide(hand)) ? 1 - RpSide(hand) : -1 : RpHandFor(me, into.P.Grip.At);
 
     /// <summary>(The UI, every frame) the next of them, once the last's put away.</summary>
-    private void RpAddOn() {
-        if(rpAdds.Count == 0 || rpWithNext != null || rpStep != null) return;
+    private void RpAddOn(float dt) {
+        if(rpAddNow != null || rpAddPours != null) { if(SelfActor() is { } self && rpScene is { } on) RpAddHolds(self.Address, on, dt); else rpAddNow = rpAddPours = null; }
+        if(rpAdds.Count == 0 || rpWithNext != null || rpStep != null || rpAddPours != null) return;
         if(SelfActor() is not { } me || rpScene is not { } scene) { rpAdds.Clear(); return; }
         if(rpItems.Values.Any(i => i.Lent && i.P.Owner == me.Address)) return;
-        var (id, thing, slowly) = rpAdds.Peek();
-        if(!rpItems.TryGetValue(id, out var into) || into.Going || into.P.Owner != me.Address && !into.P.Placed || into.P.Fill >= .995f) { rpAdds.Dequeue(); return; }
+        var add = rpAdds.Peek();
+        if(!rpItems.TryGetValue(add.Into, out var into) || into.Going || into.P.Owner != me.Address && !into.P.Placed || into.P.Fill >= .995f) { rpAdds.Dequeue(); return; }
         if(into.P.Busy) return;
         rpAdds.Dequeue();
-        RpPourSome(me.Address, scene, into, thing, 30, slowly);
+        RpPourSome(me.Address, scene, into, add.Thing, add.Ml, add.Slowly, add);
     }
 
     private float rpPourMl;                                  // (how much of it the next one lent pours)
 
-    /// <summary>So much of something out of its bottle, by the hand that's free. No hand for it: it's in there all the same.</summary>
-    private void RpPourSome(nint me, PropScene scene, RpItem into, string thing, float ml, bool slowly) {
+    /// <summary>So much of something out of its bottle, by the hand that's free. add: as much as it's pressed for. No hand for it: it's in there all the same.</summary>
+    private void RpPourSome(nint me, PropScene scene, RpItem into, string thing, float ml, bool slowly, RpAdding? add = null) {
         var side = RpAddHand(me, into);
         if(side < 0 || into.P.Placed && !RpAdopt(into)) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
         RpHandOff(me, side);
-        if(RpEquip(me, side, RpComesIn(thing), ml > 60 ? 1 : .7f, out rpSaid) is not { } from) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
+        if(RpEquip(me, side, RpComesIn(thing), ml > 60 || add != null ? 1 : .7f, out rpSaid) is not { } from) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
         from.Lent = true;
         scene.Holds(from.P.Id, thing, slowly);
         rpPourMl = ml;
+        if(add != null) (add.From, rpAddPours) = (from.P.Id, add);
         rpWithNext = (from.P.Id, into.P.Id, Use.Pour, true, clock.Elapsed.TotalSeconds);
     }
 

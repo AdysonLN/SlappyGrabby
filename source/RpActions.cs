@@ -235,6 +235,9 @@ public sealed partial class PropScene
     // (put on what stands there: with which hand)
     public (int Pace,bool Held) Going(long item){foreach(var j in jobs)if(j.P.Id==item&&j.R.Action==Use.Dress&&j.P.Placed)return (j.R.Into==Hand.Left?2:1,true);foreach(var j in jobs)if(j.P.Id==item&&j.R.Action is (Use.Finish or Use.Pour or Use.Uncap or Use.Recap))return (j.R.Fast?2:1,j.Held);return default;}
     /// <summary>How much is to be poured out of it, if that's settled (0: for as long as it's held).</summary>
+    /// <summary>How much has run out of it so far, this pour; and how much there's to be, held or not.</summary>
+    internal float PouredMl(long item){foreach(var j in jobs)if(j.P.Id==item&&j.Flow!=null)return j.Flow.Sent;return 0;}
+    internal void PourUpto(long item,float ml){foreach(var j in jobs)if(j.P.Id==item&&j.Flow is {Ends:false} f)f.Want=MathF.Max(f.Sent,ml);}
     public float PourMl(long item){foreach(var j in jobs)if(j.P.Id==item&&j.Flow!=null)return j.R.Ml;return 0;}
     // What's gone down (ml), a drag that's been breathed in: as it happens.
     public event Action<Prop,float> Drank;

@@ -85,16 +85,19 @@ public sealed partial class Plugin {
     };
     private int rpAddShelf;
 
-    /// <summary>One more thing for a glass there is, by its shelf. The one clicked. slowly: so it stays in a layer. menus: in a menu - each shelf one of its own.</summary>
+    /// <summary>One more thing for a glass there is, by its shelf. The one just pressed. slowly: so it stays in a layer. menus: in a menu - each shelf one of its own.</summary>
     private string? RpDrawAdd(float em, out bool slowly, bool menus = false) {
         string? picked = null;
         UiToggle("Pour slowly, in layers", ref rpSlowly);
         slowly = rpSlowly;
+        ImGui.TextDisabled("Hold one down for more. A click adds a splash.");
         void One(string id, float wide) {
             var t = RpRecipes.Things[id];
             ImGui.ColorButton("##c" + id, new Vector4(t.Colour, 1), ImGuiColorEditFlags.NoTooltip, new Vector2(em));
             ImGui.SameLine();
-            if(ImGui.Selectable(t.Name + "##" + id, false, ImGuiSelectableFlags.DontClosePopups, new Vector2(wide, 0))) picked = id;
+            // (from when it's pressed: poured for as long as it is)
+            ImGui.Selectable(t.Name + "##" + id, false, ImGuiSelectableFlags.DontClosePopups, new Vector2(wide, 0));
+            if(ImGui.IsItemActivated()) picked = id;
         }
         if(menus) {
             foreach(var (name, things) in RpShelves) {

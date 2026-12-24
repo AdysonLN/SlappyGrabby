@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // grip tables, as the toys. Thin ones (a stem, a vape, a rose): the thumb's pad on one side, the index's and middle's on the
 // other - each put there. A cigarette: in the gap there really is between the index and the middle.
 public sealed partial class Plugin {
-    private enum RpHoldKind { Wrap, Cup, Pinch, Between, Palm, Dart, Strike, Shield, Box, Slab, Rings }
+    private enum RpHoldKind { Wrap, Cup, Pinch, Between, Palm, Dart, Strike, Shield, Box, Slab, Rings, Cradle }
 
     /// <summary>A prop's hold: how thick it is where it's held (metres, half); FromEnd: how far the held spot is from its flat
     /// end (a cup). Faces: it's to face as the scene has it (a camera, a mirror) - else the hand goes round it, any
@@ -20,7 +20,8 @@ public sealed partial class Plugin {
     /// where a round one's is (that side's way, then a quarter turn on; metres) - looked for on hands as they're drawn.</summary>
     private readonly record struct RpHow(RpHoldKind Kind, float Radius, bool Faces = false, bool Along = false, bool Second = false, bool Flat = false, int Pose = 0, float? Turned = null, float OverX = 0, float OverY = 0, bool Barred = false, float Cone = 0, bool Points = false, bool Upended = false);   // (Upended: its top is by the little finger. Points: its front, -Y, is to be ahead of the fingers. Barred: held by a bar that goes across it, along its X. Cone: how much thinner it gets going up)
 
-    private static readonly RpHow RpSecondHow = new(RpHoldKind.Wrap, .0385f, Second: true);   // (a shaker's cap end)
+    private static readonly RpHow RpShakeHow = new(RpHoldKind.Cradle, .0405f);                // (a shaker being shaken: a hand on either side)
+    private static readonly RpHow RpSecondHow = RpShakeHow with { Second = true };            // (a shaker's other side)
 
     private static readonly RpHow RpCapHow = new(RpHoldKind.Cup, .0165f, Second: true);        // (a bottle's cap, from above)
 
@@ -34,14 +35,26 @@ public sealed partial class Plugin {
     /// <summary>A cigarette as it's posed.</summary>
     private static RpHow RpHowOf(Prop p) {
         if(p.AsGripped != null) return RpCupHow(p);
+        if(p.OtherWay != null) return RpShakeHow;
         var how = RpHowOf(p.Type, p.Rig);
         return p.Rig.Kind != "smoke" ? how : p.Pose is 2 or 4 ? how with { Kind = RpHoldKind.Dart, Pose = p.Pose } : how with { Pose = p.Pose };
     }
 
     /// <summary>What an arm's hold goes by: the prop, and how it's posed.</summary>
     /// <summary>A hand round its body, as round a pole that stands there (SurfaceHands.cs).</summary>
+    /// <summary>A bottle that's long for the arm that has it - a Lalafell's: drunk from, it's held nearer its neck, by so much (the world's
+    /// metres). Held as low as in the hand, no wrist that short of an arm had it over at the lips.</summary>
+    private static (RpHow How, float Up) RpNearNeck(Prop p, in RpHow how, float arm) {
+        if(p.Rig.Kind != "drink" || p.Rig.Cap.Length == 0 || p.Rig.Inner.Length == 0 || p.ByStraw || how.Kind != RpHoldKind.Wrap || arm < .01f || p.Size * .46f < arm * 1.15f) return (how, 0);
+        var along = (p.Rig.Rim[2] - p.Rig.Anchor.Z) * p.Size;
+        var up = Math.Clamp(along - RpNeckReach * arm, 0, MathF.Max(0, along - .05f));
+        if(up < .004f) return (how, 0);
+        return (how with { Radius = MathF.Max(.012f, how.Radius * RpRound(p, p.Rig.Anchor.Z + up / p.Size) / RpRound(p)) }, up);
+    }
+    private const float RpNeckReach = .36f;                // (of the arm: from the hand to the lips)
+
     private static RpHow RpCupHow(Prop p) => new(RpHoldKind.Wrap, LeanRoundHow(RpRound(p)).Radius / p.Size);
-    private static string RpHoldType(Prop p) => p.AsGripped != null ? p.Type + ".cup" : p.Pose == 0 ? p.Type : $"{p.Type}.{p.Pose}";
+    private static string RpHoldType(Prop p) => p.AsGripped != null ? p.Type + ".cup" : p.OtherWay != null ? p.Type + ".shake" : p.Pose == 0 ? p.Type : $"{p.Type}.{p.Pose}";
 
     private static RpHow RpHowOf(string type, PropRig rig) => type switch {
         "rp_rocks" => new(RpHoldKind.Wrap, .0374f), "rp_highball" => new(RpHoldKind.Wrap, .0303f), "rp_shot" => new(RpHoldKind.Pinch, .0180f),
@@ -145,6 +158,7 @@ public sealed partial class Plugin {
             case RpHoldKind.Slab: { var held = RpPinch(how, hand, radius); return held with { Side = Vector3.Normalize(Vector3.Cross(held.Axis, RpPress - held.Axis * Vector3.Dot(RpPress, held.Axis))) }; }
             case RpHoldKind.Rings: return RpInRings(how, hand, size / palm);
             case RpHoldKind.Shield: return RpShield(how, size / palm);
+            case RpHoldKind.Cradle: return RpCradle(how, hand, size / palm, spot);
             default: {
                 var held = RpWrap(how, hand, radius);
                 return RpOver(how, how.Upended ? held with { Axis = -held.Axis } : held, size / palm);
@@ -485,6 +499,80 @@ public sealed partial class Plugin {
         }
         RpSetThumb(shape, hand, thumb.First, thumb.Second, thumb.Press);
         return new(how, shape, at, axis, RpAcross(axis, Vector3.UnitY, Vector3.UnitX));
+    }
+
+    // (a shaker, up from its bottom: how wide it is there - metres)
+    private static readonly (float Up, float Wide)[] RpShakerWide = { (0, .0300f), (.150f, .0418f), (.170f, .0430f), (.180f, .0407f), (.190f, .0350f), (.200f, .0272f), (.210f, .0227f), (.245f, .0190f) };
+    private static float RpWideAt(float up) {
+        for(var i = 1; i < RpShakerWide.Length; i++) if(up < RpShakerWide[i].Up) { var (a, b) = (RpShakerWide[i - 1], RpShakerWide[i]); return a.Wide + (b.Wide - a.Wide) * Math.Clamp((up - a.Up) / (b.Up - a.Up), 0, 1); }
+        return RpShakerWide[^1].Wide;
+    }
+    /// <summary>How near two straight bits come to each other (looked at along the first).</summary>
+    private static float RpApart(Vector3 a, Vector3 b, Vector3 c, Vector3 d) {
+        var least = float.MaxValue;
+        for(var k = 0; k <= 5; k++) { var at = Vector3.Lerp(a, b, k / 5f); var line = d - c; least = MathF.Min(least, Vector3.Distance(at, c + line * Math.Clamp(Vector3.Dot(at - c, line) / MathF.Max(line.LengthSquared(), 1e-6f), 0, 1))); }
+        return least;
+    }
+
+    private const float RpCradleUp = .112f, RpCradleSlant = 34;   // (how far up it the hand is; how far off straight across it lies in the palm, degrees)
+
+    /// <summary>A shaker lying in the hand: across the palm at a slant, the fingers round it toward its bottom - each bent till its
+    /// middle and its pad are on it - and the thumb beside the index, as easy as a thumb is, its pad on it as well.</summary>
+    private static RpGripped RpCradle(in RpHow how, RpHandForm hand, float metre, float spot) {
+        const float rad = MathF.PI / 180;
+        var p = GripPlaceAt(false, Math.Clamp(2 * how.Radius * metre / 2.11f, .03f, 4f));
+        var (sin, cos) = MathF.SinCos(RpCradleSlant * rad);
+        // (it widens toward its top: its side flat on the palm, its middle's that much further off up there)
+        var axis = Vector3.Normalize(new Vector3(-sin, .078f, cos));
+        var at = new Vector3(p[0], p[1] + RpWideAt(RpCradleUp) * metre, 0);
+        float Up(Vector3 v) => RpCradleUp + Vector3.Dot(v - at, axis) / metre;
+        float Off(Vector3 v) { var d = v - at; var along = Vector3.Dot(d, axis); return (d - axis * along).Length() - RpWideAt(RpCradleUp + along / metre) * metre; }
+        const float skin = RpHandForm.Skin;
+        var shape = new float[84];
+        for(var f = 1; f < 5; f++) {
+            var swing = 7f - 4 * f;
+            (float A, float M) best = (0, 30);
+            var least = float.MaxValue;
+            for(var pass = 0; pass < 2; pass++) {
+                var (a0, m0) = best;
+                for(var a = pass == 0 ? -12f : a0 - 3; a <= (pass == 0 ? 72 : a0 + 3); a += pass == 0 ? 4 : 1) for(var m = pass == 0 ? 12f : m0 - 3; m <= (pass == 0 ? 80 : m0 + 3); m += pass == 0 ? 4 : 1) {
+                    float b = a + m, c = b + m * .5f;
+                    Vector3 one = RpFingerAt(hand, f, a, b, c, swing, 0), two = RpFingerAt(hand, f, a, b, c, swing, 1), three = RpFingerAt(hand, f, a, b, c, swing, 2), end = RpFingerAt(hand, f, a, b, c, swing, 3);
+                    var through = 0f;
+                    for(var k = 1; k <= 4; k++) through += MathF.Max(0, skin * 1.02f - Off(Vector3.Lerp(one, two, k / 4f))) + MathF.Max(0, skin * 1.02f - Off(Vector3.Lerp(two, three, k / 4f))) + MathF.Max(0, skin * .98f - Off(Vector3.Lerp(three, end, k / 4f)));
+                    // (its bottom end's no place for a fingertip)
+                    var cost = through * 9 + 2.2f * MathF.Abs(Off(Vector3.Lerp(three, end, .65f)) - skin * 1.02f) + 1.0f * MathF.Abs(Off(Vector3.Lerp(two, three, .5f)) - skin * 1.06f) + .0045f * MathF.Abs(m - 38) + MathF.Max(0, .012f - Up(end)) * 20;
+                    if(cost < least) (least, best) = (cost, (a, m));
+                }
+            }
+            RpSetFinger(shape, hand, f, best.A, best.A + best.M, best.A + best.M * 1.5f, swing);
+        }
+        var root = hand.Root[0];
+        var outAway = RpAcross(axis, -Vector3.UnitX, -Vector3.UnitZ);
+        var front = SafeNormal(Vector3.Cross(axis, outAway), Vector3.UnitY);
+        if(front.Y < 0) front = -front;
+        (Vector3 First, Vector3 Second, Vector3 Press) thumb = default;
+        var fewest = float.MaxValue;
+        var (nearA, nearB) = (hand.Root[1], hand.Root[1] + new Vector3(shape[12], shape[13], -shape[14]) * hand.Part[1, 0]);   // (the index's first part: not through it)
+        // (under it, on its own side: past that is the other hand's thumb)
+        for(var turn = -110; turn <= -38; turn += 4) for(var up = -.010f; up <= .070f; up += .008f) {
+            var (s, c) = MathF.SinCos(turn * rad);
+            var way = outAway * c + front * s;
+            var on = at + axis * (up * metre) + way * (RpWideAt(RpCradleUp + up) * metre + skin * 1.50f);       // (a thumb's thicker than a finger)
+            var (first, second, off) = RpThumbTo(hand, on, -way);
+            var knee = root + first * hand.Part[0, 0];
+            var tip = knee + second * hand.Part[0, 1];
+            var through = 0f;
+            for(var k = 2; k <= 6; k++) through += MathF.Max(0, skin * 1.0f - Off(Vector3.Lerp(root, knee, k / 6f))) + MathF.Max(0, skin * 1.38f - Off(Vector3.Lerp(knee, tip, k / 6f)));
+            var bent = MathF.Acos(Math.Clamp(Vector3.Dot(first, second), -1, 1)) / rad;
+            var swung = MathF.Acos(Math.Clamp(Vector3.Dot(first, hand.ThumbWay), -1, 1)) / rad;
+            var cost = off * 6 + through * 13 + MathF.Max(0, MathF.Abs(bent - 24) - 8) * .016f + MathF.Max(0, bent - 46) * .05f + MathF.Max(0, swung - 14) * .010f + MathF.Max(0, .17f - RpApart(knee, tip, nearA, nearB)) * 5 + MathF.Max(0, Off(tip) - skin * 1.7f) * 2;
+            if(cost >= fewest) continue;
+            fewest = cost;
+            thumb = (first, second, -way);
+        }
+        RpSetThumb(shape, hand, thumb.First, thumb.Second, thumb.Press);
+        return new(how, shape, at + axis * ((spot - RpCradleUp) * metre), axis, RpAcross(axis, Vector3.UnitY, Vector3.UnitX));
     }
 
     /// <summary>A small thing cupped from its bottom end: the thumb's, the index's and the middle's pads round it just above
