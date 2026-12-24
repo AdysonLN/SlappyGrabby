@@ -287,8 +287,7 @@ public sealed partial class Plugin {
 
     private unsafe string IdentOf(nint actor) {
         if(PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
-        foreach(var obj in Objects) {
-            if(obj.Address != actor) continue;
+        if(ObjectPlace(actor) is >= 0 and var place && Objects[place] is { } obj && obj.Address == actor) {
             if(obj.ObjectIndex >= 200 || obj is not IPlayerCharacter pc) return string.Empty;   // (GPose copies, NPCs: not shared)
             var world = pc.HomeWorld.RowId;
             if(identCache.TryGetValue(actor, out var known) && known.World == world &&

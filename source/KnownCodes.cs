@@ -73,9 +73,10 @@ public sealed partial class Plugin {
             codesSavedAt = DateTime.UtcNow;
             if(!Settings.CodesApart) Save();
             else {
-                var (path, text) = (KnownCodesFile, JsonSerializer.Serialize(mainConfig.CodePins, SyncFileJson));
+                // (as they are now: they go on changing meanwhile. Each is only ever put another in place of, never changed itself)
+                var (path, codes) = (KnownCodesFile, new Dictionary<string, CodePin>(mainConfig.CodePins));
                 codesWriting = codesWriting.ContinueWith(_ => {
-                    try { WriteKnownCodes(path, text); }
+                    try { WriteKnownCodes(path, JsonSerializer.Serialize(codes, SyncFileJson)); }
                     catch(Exception ex) { codesFailed = true; Log.Warning($"[sync] the known codes couldn't be written, tried again: {ex.Message}"); }
                 }, TaskScheduler.Default);
             }

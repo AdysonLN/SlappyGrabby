@@ -1748,6 +1748,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             renderFrame++;
             loosePosed.Clear();
             using var allBones = Time("all: bone update");
+            TidySkins();
             // (the plugin off: no bones touched - a moment after, once everything's let go)
             if(config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 0.5) {
             EmoteRecordFrame();

@@ -187,6 +187,33 @@ public sealed partial class Plugin {
         return name.Contains("_iri") || name.Contains("_etc") || name.Contains("eye") || name.Contains("teeth") || name.Contains("tongue");
     }
 
+    private const long SkinKeptMs = 120_000;       // (nobody's asked for it this long: every hold, every look of the mouse asks...)
+    private const float SkinKeptWithin = 15f;      // (...and they're gone, or further from the camera than this)
+    private long skinsTidiedAt;
+
+    /// <summary>Skins let go of, of those who've gone or are far off: some MB each. Wanted again, they're read again.</summary>
+    private void TidySkins() {
+        var now = Environment.TickCount64;
+        if(now - skinsTidiedAt is >= 0 and < 5000) return;
+        skinsTidiedAt = now;
+        foreach(var (who, cloud) in skins) {
+            if(!cloud.Done || now - cloud.CheckedAt < SkinKeptMs || ObjectAlive(who) && !FarAway(who, SkinKeptWithin)) continue;
+            if(!skins.TryRemove(new KeyValuePair<nint, SkinCloud>(who, cloud))) continue;
+            // (and what was made from it: they'd keep it)
+            skinUpgrades.Remove(who);
+            armTubeRest.Remove(who);
+            dpsTips.Remove(who);
+            toyNippleRest.Remove(who);
+            ringSkins.Remove(who);
+            hairSets.TryRemove(who, out _);
+            collideSkins.Remove(cloud);
+            if(handBodies.TryGetValue(who, out var hands)) hands.SkinPlaces = null;
+            if(bodies.TryGetValue(who, out var body)) body.SkinPlaces = null;
+        }
+        // (an arm as it was last drawn holds on to its hold, and that to the skin it's on: no use after 3 frames - ComeFromLast)
+        foreach(var (arm, drawn) in drawnArms) if(renderFrame - drawn.Frame > 3) drawnArms.Remove(arm);
+    }
+
     internal void ForgetSkins() { skins.Clear(); skinUpgrades.Clear(); tailKnown.Clear(); SkinNote = string.Empty; }
 
     /// <summary>The bones whose skin we want: the butt, breast and penis parts and what they carry.</summary>

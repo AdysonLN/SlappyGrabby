@@ -35,7 +35,7 @@ public sealed partial class Plugin {
     private int PenisModeRead(nint actor) {
         if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
             // (worked out once per read - not counted over the whole skin each time it's asked)
-            if(penisModes.TryGetValue(actor, out var known) && known.Cloud == cloud) return known.Mode;
+            if(penisModes.TryGetValue(actor, out var known) && known.Read == cloud.Read) return known.Mode;
             int erect = 0, flaccid = 0;
             foreach(var v in cloud.Vertices) {
                 if(v.Kind != ZoneKind.Penis) continue;
@@ -43,14 +43,14 @@ public sealed partial class Plugin {
             }
             var mode = erect == 0 && flaccid == 0 ? PenisNone : flaccid > erect ? PenisFlaccid : PenisErect;   // (both, or a tie: erect)
             MakeRoom(penisModes, 64);
-            penisModes[actor] = (cloud, mode);
+            penisModes[actor] = (cloud.Read, mode);
             return mode;
         }
         // (being read again - gear, mods, a redraw: as it was till that's done, not taken for erect in the meantime)
         if(penisModes.TryGetValue(actor, out var was)) return was.Mode;
         return PenisZone >= 0 ? PenisErect : PenisNone;
     }
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, (SkinCloud Cloud, int Mode)> penisModes = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, (int Read, int Mode)> penisModes = new();
 
     /// <summary>You wear a penis now (taking it and coming, you shoot).</summary>
     internal bool MeHasPenis => SelfActor() is { } self && PenisZone >= 0 && PenisModeOf(self.Address) != PenisNone;

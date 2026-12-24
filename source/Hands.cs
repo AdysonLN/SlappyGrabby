@@ -2828,8 +2828,11 @@ public sealed partial class Plugin {
         var reference = pose->Skeleton->ReferencePose;
         var tree = Subtree(body, pose, root);
         // (each bone against its parent as they are now - read all before any is moved)
-        var kept = new Dictionary<int, (Vector3 At, Vector3 Scale)>(tree.Length);
-        foreach(var index in tree) {
+        // (by its place in the tree, nothing made for it: this runs some 10 times for each hand every frame)
+        var kept = tree.Length <= 256 ? stackalloc (Vector3 At, Vector3 Scale)[tree.Length] : new (Vector3 At, Vector3 Scale)[tree.Length];
+        for(var i = 0; i < tree.Length; i++) {
+            var index = tree[i];
+            kept[i].Scale.X = float.NaN;   // (not read)
             int parentIndex = parents[index];
             if(parentIndex < 0 || index >= reference.Length) continue;
             var parent = BoneAt(pose, parentIndex, hkaPose.PropagateOrNot.DontPropagate);
@@ -2838,10 +2841,11 @@ public sealed partial class Plugin {
             var parentTurn = new Quaternion(parent->Rotation.X, parent->Rotation.Y, parent->Rotation.Z, parent->Rotation.W);
             var parentScale = Vector3.Max(ToVector(parent->Scale), new Vector3(1e-4f));
             var at = Vector3.Transform(ToVector(bone->Translation) - ToVector(parent->Translation), Quaternion.Inverse(parentTurn)) / parentScale;
-            kept[index] = (at, ToVector(bone->Scale) / parentScale);
+            kept[i] = (at, ToVector(bone->Scale) / parentScale);
         }
-        foreach(var index in tree) {
-            if(!kept.TryGetValue(index, out var own)) continue;
+        for(var i = 0; i < tree.Length; i++) {
+            var (index, own) = (tree[i], kept[i]);
+            if(float.IsNaN(own.Scale.X)) continue;
             var parent = BoneAt(pose, parents[index], hkaPose.PropagateOrNot.DontPropagate);
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(parent == null || bone == null) continue;
