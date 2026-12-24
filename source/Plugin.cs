@@ -1787,6 +1787,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             HeadTrace("pet");
             using(Time("dangle")) ApplyDangle(false);
             using(Time("limits")) ApplyJointLimits();
+            using(Time("tipsy")) TipsyLate();
             HeadTrace("dangle+limits");
             using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyRemoteToys(); ApplyToybox(); ApplyRpProps(); }
             HeadTrace("dps");

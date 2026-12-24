@@ -251,9 +251,9 @@ public sealed partial class Plugin {
                             var scene = RenderTargetManager.Instance();
                             var solid = scene == null || scene->DepthStencil == null ? null : (ID3D11Texture2D*)scene->DepthStencil->D3D11Texture2D;
                             looked = true;
-                            // (onto the picture the game's windows are drawn on next, before they are. None of those in this frame: onto the screen itself)
+                            // (onto the picture the game's windows are drawn on, over the nameplates and under all the rest. None of those in this frame: onto the screen itself)
                             ID3D11Texture2D* on = null;
-                            if(backbuffer != null && !passes.BeforeUi(context, count, targets, depth, solid, backbuffer, out on) && passes.Next(count, targets, depth, solid, backbuffer)) on = backbuffer;
+                            if(backbuffer != null && !passes.BeforeUi(context, count, targets, depth, solid, backbuffer, out on, overNames: true) && passes.Next(count, targets, depth, solid, backbuffer)) on = backbuffer;
                             if(on != null) {
                                 var late = Environment.TickCount64 - 150;
                                 if(frame != null && frame.At <= late) frame = null;

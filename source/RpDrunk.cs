@@ -14,11 +14,13 @@ public sealed partial class Plugin {
     private readonly RpTipsy tipsy = new();
     private readonly int tipsySeed = Random.Shared.Next(1, 60000);   // (whose sway it is: every screen works out the same from it)
     private double tipsyAt;
-    private volatile bool tipsyOffNow;
+    private volatile bool tipsyOffNow;                     // (the screen)
+    private volatile bool tipsyStill, tipsySwims;          // (the bodies: everywhere but against other players and in a cutscene)
 
     /// <summary>One person's, as it's shown: gone over to bit by bit.</summary>
     private sealed class Tipsy {
-        public float Drunk, High, Weight;
+        public float Drunk, High, Weight, Top;             // (Weight: the hips and the legs, where they're its to move. Top: the back, the neck, the head)
+        public float Back = 1, Held;                       // (how much of the back's its to move, how far the head has to stay where it is: eased)
         public int Seed = 1, Seen;
         public bool Walks = true;
         public readonly RpTipsyWalk Walk = new();
@@ -41,10 +43,11 @@ public sealed partial class Plugin {
         tipsy.Step(dt, 1, config.RpWears);
         tipsyOffNow = TipsyOff(Conditions[ConditionFlag.InCombat] || Conditions[ConditionFlag.Casting], InDuty, InPvPMatch,
             Conditions[ConditionFlag.Mounted] || Conditions[ConditionFlag.Swimming] || Conditions[ConditionFlag.Diving] || InCutscene);
+        (tipsyStill, tipsySwims) = (InPvPMatch || InCutscene, Conditions[ConditionFlag.Swimming] || Conditions[ConditionFlag.Diving]);
         if(SelfActor() is { } me) Shown(me.Address, config.RpTipsyBody ? tipsy.Drunk : 0, config.RpTipsyBody ? tipsy.High : 0, tipsySeed, config.RpTipsyWalk);
         foreach(var remote in remotes.Values) if(remote.Owner != 0) Shown(remote.Owner, remote.Drunk, remote.High, remote.TipsySeed, remote.TipsyWalks);
         List<nint>? gone = null;
-        foreach(var (who, t) in tipsies) if(!ObjectAlive(who) || t.Drunk <= 0 && t.High <= 0 && t.Weight <= 0 && !t.Leant) (gone ??= new()).Add(who);
+        foreach(var (who, t) in tipsies) if(!ObjectAlive(who) || t.Drunk <= 0 && t.High <= 0 && t.Weight <= 0 && t.Top <= 0 && !t.Leant) (gone ??= new()).Add(who);
         if(gone != null) foreach(var who in gone) tipsies.Remove(who);
         UpdateMood(dt);
 
@@ -91,7 +94,7 @@ public sealed partial class Plugin {
     }
 
     // ---- the lids: heavier the more there is in you
-    private float TipsyLids(nint actor) => tipsies.TryGetValue(actor, out var t) ? t.Lids * t.Weight : 0;
+    private float TipsyLids(nint actor) => tipsies.TryGetValue(actor, out var t) ? t.Lids * MathF.Max(t.Weight, t.Top) : 0;
 
     /// <summary>A face with heavy lids: on whatever there is of one.</summary>
     private SignExpression TipsyFace(nint actor, SignExpression face) {

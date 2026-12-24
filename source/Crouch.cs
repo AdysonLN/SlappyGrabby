@@ -211,6 +211,7 @@ public sealed partial class Plugin {
         if(Client.IsGPosing)
             foreach(var (actor, level) in gposeCrouchLevels)
                 if(!crouchedEarly.Contains(actor) && ObjectAlive(actor) && gposeHands.TryGetValue(actor, out var held) && Stroking(held)) { NoteCrouchPosed(actor, CrouchOne(actor, level, now, true)); crouchedEarly.Add(actor); }
+        foreach(var (who, t) in tipsies) if((t.Drunk > 0 || t.High > 0 || t.Top > 0) && !LeansOn(who)) LooseEarly(who);   // (drunk: down first, then swaying from there - RpTipsyBody.cs)
         LowerPhoneHolders(LooseEarly);   // (a phone out: held from where the crouch has them - PhoneCrouch.cs)
     }
 
@@ -219,13 +220,13 @@ public sealed partial class Plugin {
     // to standing height on a crouched body. And which bones the crouch moved: their record's under them)
     private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> crouchPosed = new();
 
-    private void NoteCrouchPosed(nint who, bool posed) {
+    private void NoteCrouchPosed(nint who, bool posed, bool more = false) {   // (more: on top of what it's been already this frame)
         if(!posed) return;   // (nothing put back or crouched: the hands start as ever)
         if(!crouchPosed.TryGetValue(who, out var had)) {
             MakeRoom(crouchPosed, 32);
             had = (0, new HashSet<int>());
         }
-        had.Bones.Clear();
+        if(!more || had.Frame != renderFrame) had.Bones.Clear();
         if(BodyFor(who).KissPosedFrame == renderFrame) had.Bones.UnionWith(kissTouched);
         crouchPosed[who] = (renderFrame, had.Bones);
     }
