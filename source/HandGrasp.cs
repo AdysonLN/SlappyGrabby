@@ -175,7 +175,7 @@ public sealed partial class Plugin {
         if(hold.GraspTold is not { } told || ToldBody(actor, pose, out _) is not var (made, sides)) return false;
         var arm = sides[side];
         if(arm.Frame < renderFrame - 1 || arm.Hold != hold) {
-            (arm.Hold, arm.Arm, arm.From, arm.Weight, arm.Off) = (hold, null, null, 0, false);
+            (arm.Hold, arm.Arm, arm.From, arm.Weight, arm.Off, arm.Eased) = (hold, null, null, 0, false, null);
             arm.Way.Release();
         }
         arm.Frame = renderFrame;
@@ -187,11 +187,17 @@ public sealed partial class Plugin {
         var rig = arm.Rig;
         var frame = rig.Read(made.Model, metres);
         if(!hold.Releasing) {
+            // (their choices come some ten times a second, in steps of a degree to four: gone toward at a held arm's own speeds, and
+            // the fingers at theirs, so the arm moves here as smoothly as it does for them. The first one: at once)
+            var eased = arm.Eased is { } sofar ? ArmGrasp.Ease(sofar, told.Value.Setting, dt) : told.Value.Setting;
+            arm.Eased = eased;
+            var value = told.Value with { Setting = eased };
+            var before = arm.Arm ?? default;
             SolvedArm here = default;
             if(fingering) {
-                if(MeasuredGraspOpening(hold.Actor, hold.FingerWhich, rootAt, rootTurn, out var opening)) here = ArmGrasp.Build(rig, frame, opening, depth, deepest, told.Value);
+                if(MeasuredGraspOpening(hold.Actor, hold.FingerWhich, rootAt, rootTurn, out var opening)) here = ArmGrasp.Build(rig, frame, opening, depth, deepest, value, before, dt);
             } else if(MeasuredShaftTube(hold.Actor, arm.Tube, rootAt, rootTurn, config.PenisFit, hold.StrokeThick, hold.GripPointWorld, out var share))
-                here = ArmGrasp.Build(rig, frame, arm.Tube, share, told.Value);
+                here = ArmGrasp.Build(rig, frame, arm.Tube, share, value, before, dt);
             // (they stand or are built otherwise here: an arm past what may be kept isn't shown - taken again only well inside it)
             arm.Off = !here.Reaches || !(ArmLimits.Keep(here.Angles).Most < (arm.Off ? 1.2f : 1.35f));
             if(arm.Off) {

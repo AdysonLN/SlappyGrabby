@@ -107,6 +107,7 @@ public sealed partial class Plugin {
         public Quaternion Hand;
         public float Swing, Raise, Forward;
         public Grip Fingers;
+        public GraspSetting? Eased;    // a told grasp's choices as far as they've got here (HandGrasp.cs)
         public SolvedArm? Arm;         // the arm to show: the last one that was good, on its way back
         public SolvedArm Shown;
         public SolvedArm? From;        // the arm it goes over from, while it does
