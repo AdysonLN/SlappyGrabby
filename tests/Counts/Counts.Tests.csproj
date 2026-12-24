@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- Offline checks of the stats' file (source/CountsFile.cs): dotnet run. No game. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
+		<AssemblyName>Counts.Tests</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\..\source\CountsFile.cs" Link="CountsFile.cs"/>
+	</ItemGroup>
+</Project>

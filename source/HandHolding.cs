@@ -225,6 +225,8 @@ public sealed partial class Plugin {
             if(partners[who][0] == null && partners[who][1] == null) partners.Remove(who);
     }
 
+    [ThreadStatic] private static HashSet<nint>? holdsPresent;   // (filled again each time - the UI and the bone update each their own)
+
     /// <summary>(The bone update, before the hands) a hand on someone gone from the game - out of range, teleported, an
     /// actor deleted - dropped at once: yours, a pair's (even letting go), GPose's, and the arm of one held. The UI pass lets
     /// go of them only after this frame's hands, and reading a gone character's skeleton crashed the game. Copies of
@@ -233,7 +235,8 @@ public sealed partial class Plugin {
         var any = AnyHand || gposeHands.Count > 0 || partners.Count > 0;
         if(!any) foreach(var r in remotes.Values) if(r.Hands[0] != null || r.Hands[1] != null) { any = true; break; }
         if(!any) return;
-        var present = new HashSet<nint>();
+        var present = holdsPresent ??= new();
+        present.Clear();
         foreach(var obj in Objects) present.Add(obj.Address);
         bool Gone(nint actor) => actor != 0 && !present.Contains(actor) && CloneOf(actor) == null && !IsStandIn(actor) && PropShaftOf(actor) == null;
         for(var s = 0; s < hands.Length; s++)
