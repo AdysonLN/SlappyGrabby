@@ -158,7 +158,7 @@ public sealed partial class Plugin {
             plugin.requestedStatsTab = showAdultStats;
             plugin.statsWindow.IsOpen = true;
         }
-        private readonly (int Value, string? Text)[] statNumbers = new (int, string?)[12];
+        private readonly (int Value, string? Text)[] statNumbers = new (int, string?)[12 + TitleStats.Length];   // (the Honorific page's after the statistics')
 
         private string StatNumber(int slot, int value) {
             ref var entry = ref statNumbers[slot];

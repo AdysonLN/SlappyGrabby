@@ -5,13 +5,14 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     private sealed partial class OptionsWindow {
-        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats, Dependencies }
+        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Honorific, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats, Dependencies }
         private static readonly (Page Page, string Chapter, string Label, FontAwesomeIcon Icon)[] Pages = {
             (Page.Favorites, "", "Favorites", FontAwesomeIcon.Star),
             (Page.General, "General", "General", FontAwesomeIcon.Cog),
             (Page.Interface, "General", "Interface", FontAwesomeIcon.Desktop),
             (Page.Notifications, "General", "Notifications", FontAwesomeIcon.Bell),
             (Page.Keybinds, "General", "Keybinds", FontAwesomeIcon.Keyboard),
+            (Page.Honorific, "General", "Honorific", FontAwesomeIcon.IdBadge),
             (Page.Grab, "Interactions", "Grab", FontAwesomeIcon.HandPointer),
             (Page.Walking, "Interactions", "Walking", FontAwesomeIcon.Walking),
             (Page.Consent, "Interactions", "Consent", FontAwesomeIcon.UserShield),
@@ -27,7 +28,7 @@ public sealed partial class Plugin {
         private sealed record Option(Page Page, string Group, string Id, string Title, string Description, string Keywords,
             Func<Settings, float>? Read = null, Action<Settings, float>? Write = null, Control Kind = Control.Toggle,
             float Min = 0, float Max = 1, string Format = "", string Tip = "", string Warning = "",
-            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null, string[]? Choices = null) {
+            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null, string[]? Choices = null, Func<Settings, bool>? Shown = null) {
             internal readonly string Index = $"{Page} {Group} {Title} {Description} {Keywords} {Tip} {Warning}";
             internal readonly string Heading = $"{Page}  /  {Group}";
         }
@@ -220,8 +221,32 @@ public sealed partial class Plugin {
             Toggle(Page.Stats,"Tracking","StatsOn","Track statistics","Keep counts locally on this computer.", "history counters stats",c=>ref c.StatsOn,
                 "Turning this off stops counting and keeps your existing statistics."),
             new(Page.Stats,"Activity","Stats","Interaction counts","","history counters reset stats statistics sfw nsfw",Kind:Control.Editor),
+            Toggle(Page.Honorific,"Title","HonorificOn","Show stats as your title","Honorific shows the stats you pick on your nameplate.", "honorific nameplate stats statistics counter",c=>ref c.HonorificOn,
+                "", "Players synced with you can see it. It takes the place of your own Honorific title while it shows.", HonorificRequired),
+            new(Page.Honorific,"Title","HonorificAlways","When to show","Always gives each stat 10 seconds in turn.","honorific title trigger always rotate counter",c=>c.HonorificAlways ? 1 : 0,(c,v)=>c.HonorificAlways=v!=0,
+                Control.Choice,Requires:TitleRequired,Choices:new[]{"When a count goes up","Always, one after another"}),
+            new(Page.Honorific,"Title","HonorificSeconds","Show for","Counted from the last time it went up.","honorific title trigger seconds time duration",c=>c.HonorificSeconds,(c,v)=>c.HonorificSeconds=(int)MathF.Round(v),
+                Control.Slider,1,5,"%.0f s",Requires:TitleRequired,Tip:"Very short titles may not reach your pairs in time.",Shown:c=>!c.HonorificAlways),
+            new(Page.Honorific,"Title","HonorificStats","Stats and messages","Turn on the ones you want, each with its own message.","honorific nameplate stats statistics counter text",Kind:Control.Editor,Requires:TitleRequired),
+            new(Page.Honorific,"Style","HonorificUnder","Position","","honorific title nameplate prefix suffix",c=>c.HonorificUnder ? 1 : 0,(c,v)=>c.HonorificUnder=v!=0,
+                Control.Choice,Requires:TitleRequired,Choices:new[]{"Over your name","Under your name"}),
+            Toggle(Page.Honorific,"Style","HonorificColourOn","Custom text colour","Off, the title has the game's own colour.", "honorific title nameplate color",c=>ref c.HonorificColourOn,requires:TitleRequired),
+            new(Page.Honorific,"Style","HonorificColour","Text colour","","honorific title nameplate color",Kind:Control.Colour,Requires:TitleRequired,Colour:c=>ref c.HonorificColour,
+                Shown:c=>c.HonorificColourOn),
+            new(Page.Honorific,"Style","HonorificGlowKind","Glow","","honorific title nameplate outline gradient rainbow",c=>c.HonorificGlowKind,(c,v)=>c.HonorificGlowKind=(int)v,
+                Control.Choice,Requires:TitleRequired,Choices:new[]{"None","One colour","Gradient"}),
+            Toggle(Page.Honorific,"Style","HonorificSupporter","Honorific supporter","Gradients are for those who support Honorific's author on Ko-fi, as in Honorific itself.", "gradient rainbow kofi",c=>ref c.HonorificSupporter,
+                requires:TitleRequired) with { Shown = ShowsGradient },
+            new(Page.Honorific,"Style","HonorificGradient","Gradient","","honorific title glow rainbow pride two colours",c=>c.HonorificGradient+1,(c,v)=>c.HonorificGradient=(int)v-1,
+                Control.Choice,Requires:GradientRequired,Choices:StatTitle.GradientNames,Shown:ShowsGradient),
+            new(Page.Honorific,"Style","HonorificMotion","Animation","","honorific title glow gradient wave pulse static",c=>c.HonorificMotion,(c,v)=>c.HonorificMotion=(int)v,
+                Control.Choice,Requires:GradientRequired,Choices:StatTitle.Motions,Shown:ShowsGradient),
+            new(Page.Honorific,"Style","HonorificGlow","Glow colour","","honorific title nameplate outline color",Kind:Control.Colour,Requires:TitleRequired,Colour:c=>ref c.HonorificGlow,
+                Shown:c=>c.HonorificGlowKind==GlowOne || ShowsTwoColours(c)),
+            new(Page.Honorific,"Style","HonorificGlow2","Second glow colour","","honorific title nameplate outline color gradient",Kind:Control.Colour,Requires:GradientRequired,Colour:c=>ref c.HonorificGlow2,
+                Shown:ShowsTwoColours),
             new(Page.Dependencies,"Other plugins","Dependencies","Plugins Slappy works with","Each is optional. Without one, only what it is for is missing.",
-                "installed plappy penumbra glamourer customize+ simple heels simpleheels",Kind:Control.Editor),
+                "installed plappy penumbra glamourer customize+ simple heels simpleheels honorific",Kind:Control.Editor),
         };
     }
 }

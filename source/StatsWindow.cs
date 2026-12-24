@@ -6,7 +6,7 @@ using T = GrabbySlappy.Plugin.SettingsWindow;
 
 namespace GrabbySlappy;
 
-// Your stats: counted on your own game only, never sent anywhere - a card each, given and taken side by side.
+// Your stats: counted on your own game only, never sent anywhere (but for your Honorific title, if you've one of them) - a card each, given and taken side by side.
 public sealed partial class Plugin {
     internal Window statsWindow = null!;
     private bool? requestedStatsTab;
@@ -76,7 +76,8 @@ public sealed partial class Plugin {
                 ImGui.Dummy(new Vector2(width, height));
                 ImGui.Dummy(new Vector2(1, 2 * s));
             }
-            ImGui.TextColored(T.Muted, "Counted on your own game only - never sent anywhere.");
+            ImGui.TextColored(T.Muted, plugin.mainConfig.HonorificOn ? "Counted on your own game only. Your Honorific title shows the ones in it."
+                : "Counted on your own game only - never sent anywhere.");
         }
     }
 }

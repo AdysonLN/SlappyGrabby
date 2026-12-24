@@ -22,6 +22,7 @@ public sealed partial class Plugin {
         ("CustomizePlus", "Customize+", "Your body's sizes on copies of you."),
         ("SimpleHeels", "Simple Heels", "Lines you up with your partner before a DPS."),
         (Plappy, "Plappy", "A library of partner animations to play with your pairs, by your Animation Sync permission."),
+        (Honorific, "Honorific", "Your stats as the title on your nameplate. Set it up in Basics, Honorific."),
     };
 
     private readonly Dictionary<string, (PluginState State, string Version, bool Opens)> pluginsHere = new();

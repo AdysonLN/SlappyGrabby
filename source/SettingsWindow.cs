@@ -125,6 +125,7 @@ public sealed partial class Plugin {
             ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy faces - or /slappy face <name>)"),
             ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.characterSign.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
             ("props", FontAwesomeIcon.GlassMartiniAlt, "RP Props", plugin.RpAnyMine, plugin.rpWindow.Toggle, "Drinks, smokes, flowers, a microphone, a camera: hold them and use them.  (/slappy props)"),
+            ("status", FontAwesomeIcon.CommentDots, "Status", plugin.myStatus != 0, plugin.statusWindow.Toggle, "Show a status over your name: AFK, Chilling and more. Pairs near you see it too.  (/slappy status - or /slappy status <name>)"),
         };
 
         /// <summary>A button as it is now: waiting for an answer - or missing a target.</summary>
@@ -141,7 +142,7 @@ public sealed partial class Plugin {
             return ("?", DpsNames[which]);
         }
 
-        internal static bool TileOnTarget(string id) => id is not ("phone" or "dangle" or "leash" or "face" or "signs" or "props");
+        internal static bool TileOnTarget(string id) => id is not ("phone" or "dangle" or "leash" or "face" or "signs" or "props" or "status");
 
         internal static int TileKeyCombo(Plugin plugin, string id) => id switch {
             "hold" => plugin.config.HoldHandsKey, "carry" => plugin.config.CarryKey, "tail" => plugin.config.TailDragKey, "kiss" => plugin.config.LipKissKey,
@@ -152,10 +153,6 @@ public sealed partial class Plugin {
             var config = plugin.config;
             var changed = false;
             var style = ImGui.GetStyle();
-            if(!string.IsNullOrEmpty(plugin.hookProblem)) {
-                ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), plugin.hookProblem);
-                ImGui.Spacing();
-            }
             // ---- the window: as wide as it's dragged - what fits shows more (icons; their names too; then Together
             // and Fun side by side), as tall as what's in it. The text: Dalamud's own size - and Ctrl + the wheel on top, kept
             // (none kept yet: the size last picked for any window, as the other windows open)
@@ -190,6 +187,10 @@ public sealed partial class Plugin {
             var sideWide = MathF.Max(togetherWide + BlockGap + funWide, least);
             var layout = Math.Clamp(size.X - padding.X * 2, least, sideWide);
             plugin.layoutLeft = left;
+            if(!string.IsNullOrEmpty(plugin.hookProblem)) {
+                ExpressionNotice(layout, "Grabbing is off", plugin.hookProblem);
+                ImGui.Spacing();
+            }
             // (a key being set from a button's right-click: caught here, the keybinds tab not open - and a mouse button just
             // set let go of: till then no key's button takes a click)
             if(plugin.CapturingKey != 0 || plugin.CaptureMouseGuard > 0) UpdateKeyCapture(config);
@@ -314,8 +315,8 @@ public sealed partial class Plugin {
                 }
             }
 
-            // (your own character's: the face and the signs - a row of its own under Fun, its own colour)
-            void DrawCharacter() => TileRow("character", "CHARACTER", Violet, VioletLit, character, layout, true);
+            // (your own character's: the face, the signs, the props, the status - a row of its own under Fun, its own colour)
+            void DrawCharacter() => TileRow("character", "CHARACTER", Violet, VioletLit, character, layout, layout >= TileRowWidth(character, true) - 1f);
 
             void DrawActions(MainSection section, float width) {
                 if(section == MainSection.Together)
@@ -912,7 +913,7 @@ public sealed partial class Plugin {
         private static int TileKey(string id) => id switch { "hold" => 5, "carry" => 13, "tail" => 23, "kiss" => 15, "hug" => 16, "leash" => 14, _ => 0 };
         private static string TileCommand(string id) => id switch {
             "hold" => "/slappy hold", "carry" => "/slappy carry", "tail" => "/slappy tail", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
-            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon", "face" => "/slappy faces", "signs" => "/slappy signs", "props" => "/slappy props", "plappy" => "/plappy", _ => string.Empty,
+            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon", "face" => "/slappy faces", "signs" => "/slappy signs", "props" => "/slappy props", "status" => "/slappy status", "plappy" => "/plappy", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
             $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", DpsTits => "tits", _ => "rhand" })}";

@@ -475,12 +475,19 @@ public sealed class Settings : IPluginConfiguration {
     public string SignFile = string.Empty;                      // (dev: the Blender export to try signs from)
     // (below: the phone's settings from before each mode had its own - read once, into the three above; the camera's,
     // the limits, the guides, the size and the case are still used from here)
-    // (counted on your own game only - never sent)
+    // (counted on your own game only - never sent, but for what you put in your Honorific title)
     public bool StatsOn = true;                 // (counting your stats - off: nothing counted)
     public int StatSlapsGiven, StatSlapsTaken, StatHandsHeld, StatLeashesClipped, StatTimesLeashed, StatKissesGiven, StatKissesTaken;
     public int StatImpactsGiven, StatImpactsTaken;
     public int StatFilled, StatCame, StatClimaxes;   // (filled up by a pair; came yourself (shot); climaxes of any kind)
     public int StatSucksGiven, StatSucksTaken, StatUndressed, StatKills, StatDeaths, StatHugsGiven, StatHugsTaken, StatStrokesGiven, StatStrokesTaken;   // (DPS impacts - saved now and then, not on each one)
+    public bool HonorificOn, HonorificUnder, HonorificColourOn, HonorificSupporter;   // (your stats as your title: HonorificTitle.cs)
+    public Dictionary<string, HonorificStat> HonorificStats = new();
+    public string HonorificLast = string.Empty;   // (the stat last shown)
+    public bool HonorificAlways;                  // (one after another all the time - off: only what just went up, this many seconds)
+    public int HonorificSeconds = 5;
+    public System.Numerics.Vector3 HonorificColour = new(1f, 1f, 1f), HonorificGlow = new(1f, 0.45f, 0.7f), HonorificGlow2 = new(0.45f, 0.72f, 1f);
+    public int HonorificGlowKind, HonorificGradient, HonorificMotion = 1;   // (the glow: none, one colour, a gradient - which: -1 two colours of your own; how it moves: StatTitle.cs)
     public int CountsReset;                     // (how often they've been put back to 0: CountsFile.cs)
     public bool PhoneGrid = true, PhonePortrait, PhoneSquare;   // (the last two: from before there were more shapes - read once, into the one below)
     public string PhoneShape = "16:9";          // (the shot's shape - PhoneCaption.cs)
@@ -1141,6 +1148,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(idleFaceWindow);
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
+        windows.AddWindow(statusWindow = new StatusWindow(this));
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
         QuickBarStart();
         faceCaptureWindow = new FaceCaptureWindow(this);
@@ -1161,6 +1169,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         WarmUp();   // (all our code compiled ahead - Warm.cs)
         ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation, Actors.cs)
         PenumbraStartListen();
+        HonorificListen();
         Client.Logout += OnLogout;
         ContextMenu.OnMenuOpened += OnPairMenuOpened;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
@@ -1278,6 +1287,8 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("dangle", StringComparison.OrdinalIgnoreCase)) dangleWindow.Toggle();
                 else if(arg.Equals("faces", StringComparison.OrdinalIgnoreCase) || arg.Equals("face", StringComparison.OrdinalIgnoreCase)) idleFaceWindow.Toggle();
                 else if(arg.Equals("signs", StringComparison.OrdinalIgnoreCase)) signsWindow.Toggle();
+                else if(arg.Equals("status", StringComparison.OrdinalIgnoreCase)) statusWindow.Toggle();
+                else if(arg.StartsWith("status ", StringComparison.OrdinalIgnoreCase)) StatusByName(arg[7..].Trim());
                 else if(arg.Equals("props", StringComparison.OrdinalIgnoreCase)) rpWindow.Toggle();
                 else if(arg.Equals("bar", StringComparison.OrdinalIgnoreCase)) QuickBarToggle();
                 else if(arg.Equals("bar settings", StringComparison.OrdinalIgnoreCase)) quickBarWindow.OpenFor(-1);
@@ -1333,7 +1344,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("settings", StringComparison.OrdinalIgnoreCase) || arg.Equals("config", StringComparison.OrdinalIgnoreCase)) optionsWindow.IsOpen = true;
                 else if(arg.Equals("intro", StringComparison.OrdinalIgnoreCase) || arg.Equals("introduction", StringComparison.OrdinalIgnoreCase)) introWindow.IsOpen = true;
                 else if(arg.Length == 0) settingsWindow.Toggle();
-                else Chat.Print("[Slappy & Grabby] /slappy - settings. /slappy leash [type] - a leash in your hands. /slappy leashes - who's on them. /slappy phone - the phone. /slappy cpose - the leash pose, or (holding hands / carrying) the next way of it. /slappy carry - pick your target up (a pair, or an NPC; up to 4), on them again: put down. /slappy carries - who you carry. /slappy tail - a hand takes your target's tail and, walking off, you drag them along by it (a pair, or an NPC; one at a time), on them again: let go. /slappy kiss target - a short kiss on your target (a pair is asked first). /slappy hug - your arms round your target (again: let go). /slappy balloon - your target goes on your retractable leash and floats above your hand like a balloon (again: back down; no target: everyone on your leash). /slappy sync (or animsync) - everyone in a DPS around you: their animations started over together. /slappy intro - the introduction again. /slappy gpose - the GPose window (your GPose target grabs and kisses; export the pose for Brio). /slappy handhold (or hold) - as the hold hands key on toggle: your target's hand taken, again on them: let go. /slappy yank - yank your leash. /slappy stop (or letgo) - let go of everything. /slappy unleash - slip off a pair's leash. /slappy move - drag the status notes where you want them. /slappy redress - back on, what the undress key took off. /slappy dangle - loose limbs on yourself. /slappy dress target - asks your target (a pair) to get dressed again. /slappy top <pussy | butthole | mouth> - DPS: yours into your target's (a pair); /slappy bot <...> - theirs into yours. /slappy dps - its settings (and, in GPose, who gives and receives). /slappy remote - the toy remote: buzz your target's toys (a pair is asked first) or set up your own; /slappy remote stop - your remote off. /slappy fight - invites your target (a pair) to a fight; /slappy fight leave - out of it. /slappy on / off / toggle - the whole plugin on or off. /slappy toys on / off - your toys (Intiface Central - the settings' Toys tab); /slappy toys stop - every toy stops at once, toys off. /slappy debug - logging for a bug report.");
+                else Chat.Print("[Slappy & Grabby] /slappy - settings. /slappy leash [type] - a leash in your hands. /slappy leashes - who's on them. /slappy phone - the phone. /slappy cpose - the leash pose, or (holding hands / carrying) the next way of it. /slappy carry - pick your target up (a pair, or an NPC; up to 4), on them again: put down. /slappy carries - who you carry. /slappy tail - a hand takes your target's tail and, walking off, you drag them along by it (a pair, or an NPC; one at a time), on them again: let go. /slappy kiss target - a short kiss on your target (a pair is asked first). /slappy hug - your arms round your target (again: let go). /slappy balloon - your target goes on your retractable leash and floats above your hand like a balloon (again: back down; no target: everyone on your leash). /slappy sync (or animsync) - everyone in a DPS around you: their animations started over together. /slappy intro - the introduction again. /slappy gpose - the GPose window (your GPose target grabs and kisses; export the pose for Brio). /slappy handhold (or hold) - as the hold hands key on toggle: your target's hand taken, again on them: let go. /slappy yank - yank your leash. /slappy stop (or letgo) - let go of everything. /slappy unleash - slip off a pair's leash. /slappy move - drag the status notes where you want them. /slappy status - a status over your name (/slappy status <name>, /slappy status off). /slappy redress - back on, what the undress key took off. /slappy dangle - loose limbs on yourself. /slappy dress target - asks your target (a pair) to get dressed again. /slappy top <pussy | butthole | mouth> - DPS: yours into your target's (a pair); /slappy bot <...> - theirs into yours. /slappy dps - its settings (and, in GPose, who gives and receives). /slappy remote - the toy remote: buzz your target's toys (a pair is asked first) or set up your own; /slappy remote stop - your remote off. /slappy fight - invites your target (a pair) to a fight; /slappy fight leave - out of it. /slappy on / off / toggle - the whole plugin on or off. /slappy toys on / off - your toys (Intiface Central - the settings' Toys tab); /slappy toys stop - every toy stops at once, toys off. /slappy debug - logging for a bug report.");
             }) {
                 HelpMessage = "Open Slappy & Grabby settings. /slappy on | off: the whole plugin. /slappy stop (or letgo): let go of everything. /slappy clean: wipe all the cum around away (clean me: just you). /slappy climax: the heart's buttons out (again: away). /slappy cum: climax now. /slappy soft | hard: your penis (/slappy penis 0-100: how hard). /slappy flood (extreme) (pussy | anus): let it out. /slappy unleash: slip off a pair's leash. /slappy move: drag the status notes where you want them.",
                 ShowInHelp = name == CommandNames[0],
@@ -1342,13 +1353,14 @@ public sealed partial class Plugin : IDalamudPlugin {
             var address = Scanner.ScanText(RenderSignature);
             HookRender(address);
         } catch(Exception ex) {
-            hookProblem = "Couldn't hook into the game's rendering (a game update may have moved it). Grabbing is off.";
+            hookProblem = "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
             Log.Error(ex, "Render hook failed.");
         }
         StartWalkHook();
         StartCrashTrace();
         StartLookAtHook();
         StartIpc();
+        NamePlates.OnNamePlateUpdate += WriteStatusLines;   // (first: a hidden one shows none)
         NamePlates.OnNamePlateUpdate += HideHiddenNamePlates;
         NamePlates.OnPostDataUpdate += HideHiddenPlateNodes;
         AddonLifecycle.RegisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PreDraw, new[] { "_TargetCursor", "_TargetCursorGround" }, TargetArrowPreDraw);
@@ -1382,6 +1394,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(StopIpc);
         Step(ActorAnimsUnlisten);   // (Penumbra's file loads: not into code that's gone)
         Step(PenumbraStartUnlisten);
+        Step(HonorificStop);   // (your own title back)
         Step(() => PutPartsBack());   // (partial undressing: our temporary mod settings don't outlive us)
         Step(StopWalkHook);
         Step(StopLookAtHook);
@@ -1408,6 +1421,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(RestoreLegacyMovement);
         Step(RestoreWalkToggle);   // (your walk / run as it was)
         Step(DisposeFreezeTest);
+        Step(() => NamePlates.OnNamePlateUpdate -= WriteStatusLines);
         Step(() => NamePlates.OnNamePlateUpdate -= HideHiddenNamePlates);
         Step(() => NamePlates.OnPostDataUpdate -= HideHiddenPlateNodes);
         Step(() => AddonLifecycle.UnregisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PreDraw, new[] { "_TargetCursor", "_TargetCursorGround" }, TargetArrowPreDraw));
@@ -1587,6 +1601,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("toys", UpdateToys, StopToys);   // (on or off: toys off with the plugin)
         Step("measured bodies", UpdateMeasured, MeasuredDrop);   // (off: let go of; before anything that asks for one)
         Step("status notes", UpdateStatusNotes, () => { CloseNoteToasts(); RemoveNoteBars(); });
+        Step("statuses", UpdateStatusLines);   // (on or off: off with the plugin)
+        Step("honorific title", UpdateHonorificTitle);   // (so too)
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
         if(!config.Enabled) {
             duoState = null;

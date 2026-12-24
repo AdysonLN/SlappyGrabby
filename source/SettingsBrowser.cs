@@ -171,6 +171,7 @@ public sealed partial class Plugin {
                 Page.Interface => new Vector4(0.75f,0.65f,1,1),
                 Page.Notifications => new Vector4(1,0.79f,0.47f,1),
                 Page.Keybinds => new Vector4(0.47f,0.84f,1,1),
+                Page.Honorific => new Vector4(1,0.72f,0.62f,1),
                 Page.Grab => SettingsWindow.Coral,
                 Page.Walking => SettingsWindow.Teal,
                 Page.Consent => new Vector4(0.56f,0.88f,0.66f,1),
@@ -230,6 +231,7 @@ public sealed partial class Plugin {
 
         private bool Content(Settings c) {
             var page = Current;
+            honorificRuns = plugin.PluginHere(Honorific).State == PluginState.Running;
             var searching = search.Length != 0;
             var results = searching || modified || page == Page.Favorites;
             var changed = false;
@@ -267,6 +269,7 @@ public sealed partial class Plugin {
             for(var k = 0; k < count; k++) {
                 var o = searching ? matches[k] : Catalog[k];
                 if(!searching && !modified && (page == Page.Favorites ? !c.FavoriteSettings.Contains(o.Id) : page != o.Page)) continue;
+                if(!results && o.Shown?.Invoke(c) == false) continue;
                 if(modified && !IsModified(o,c)) continue;
                 visible.Add(o);
             }
@@ -303,6 +306,10 @@ public sealed partial class Plugin {
             if(o.Read != null) return o.Read(c) != o.Read(SettingsDefaults);
             if(o.Colour != null) return o.Colour(c) != o.Colour(SettingsDefaults);
             if(o.Id == "Layers") return c.UnderwearOn;
+            if(o.Id == "HonorificStats") {
+                foreach(var stat in c.HonorificStats.Values) if(stat.On || stat.Text != null) return true;
+                return false;
+            }
             if(o.Kind == Control.Jobs) return c.KeybindJobs.Count != 0;
             if(o.Id == "Devices") {
                 foreach(var field in ToyFields)
@@ -321,6 +328,7 @@ public sealed partial class Plugin {
                 transitions.Remove(o.Id);
             } else if(o.Colour != null) o.Colour(c) = o.Colour(SettingsDefaults);
             else if(o.Id == "Layers") c.UnderwearOn = SettingsDefaults.UnderwearOn;
+            else if(o.Id == "HonorificStats") c.HonorificStats.Clear();
             else if(o.Kind == Control.Jobs) c.KeybindJobs.Clear();
             else if(o.Id == "Devices") {
                 if(c.ToysOn) plugin.StopToys();
@@ -451,6 +459,7 @@ public sealed partial class Plugin {
             switch(o.Id) {
                 case "Layers": return Undress(c);
                 case "Devices": return plugin.DrawToys();
+                case "HonorificStats": return HonorificEditor(c);
                 case "Stats":
                     if(search.Length != 0 || modified || Current == Page.Favorites)
                         if(ToolButton("Open in separate window",FontAwesomeIcon.ExternalLinkAlt,ImGui.GetContentRegionAvail().X,PageColour(Page.Stats))) OpenStats();
