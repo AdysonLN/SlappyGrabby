@@ -22,6 +22,10 @@ public sealed partial class Plugin {
         /// <summary>What a click does right now, for the tooltip ("Puff"). None: its label.</summary>
         public Func<string>? PressName { get; init; }
         public string? StopName { get; init; }
+        /// <summary>Shift and a right click, while it's on: something else it does (a smoke: into the lips and out). OtherName:
+        /// what that is right now, for the tooltip - null: nothing at the moment.</summary>
+        public Action? Other { get; init; }
+        public Func<string?>? OtherName { get; init; }
         /// <summary>The keybind it has already, if any (as Plugin.ComboLabel takes it).</summary>
         public Func<int>? Key { get; init; }
         /// <summary>A letter on its icon, where others have the same one.</summary>

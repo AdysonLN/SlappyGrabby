@@ -92,7 +92,8 @@ public sealed partial class Plugin {
                 if(Seen(id) is not { } t) return;
                 QuickLookAgain();
                 t.Do();
-            }) { Tip = tile.Tip, Key = () => SettingsWindow.TileKeyCombo(this, id), OnTarget = SettingsWindow.TileOnTarget(id) };
+            }) { Tip = tile.Tip, Key = () => SettingsWindow.TileKeyCombo(this, id), OnTarget = SettingsWindow.TileOnTarget(id),
+                Other = id == "phone" ? TakePhonePhoto : null, OtherName = id == "phone" ? () => phoneUp && !Snapping ? "Take photo" : null : null };
         }
     }
 
@@ -118,6 +119,8 @@ public sealed partial class Plugin {
             PressName = () => QuickPropPressName(type),
             Stop = () => { if(SelfActor() is { } me && QuickHeld(me.Address, type) is { } item) { QuickLookAgain(); RpLetGo(item.P.Id); } },
             StopName = "Put away",
+            Other = () => QuickPropOtherPress(type),
+            OtherName = () => QuickPropOther(type)?.Name,
         };
 
     // (told apart by what they're for, where the group's own icon is another prop's; one not here has the group's)
@@ -194,6 +197,47 @@ public sealed partial class Plugin {
                 break;
             case { } use: RpDo(item, use); break;
         }
+    }
+
+    /// <summary>What else one of yours does, by how things are right now (Shift and a right click): its name and the doing of it.
+    /// Null: nothing - none there, or it's in the middle of something.</summary>
+    private (string Name, Action Do)? QuickPropOther(string type) {
+        if(SelfActor() is not { } self || rpScene is not { } scene) return null;
+        var me = self.Address;
+        // (one in the lips and one in a hand: the lips' one, or it could never be taken out)
+        var item = RpInMouth(me) is { Going: false, Lent: false } lips && lips.P.Type == type ? lips : QuickHeld(me, type);
+        if(item == null) return null;
+        var prop = item.P;
+        if(prop.Rig.Kind == "vape") return item.Auto ? ("Stop auto puff", () => RpAutoSet(item, false)) : ("Start auto puff", () => RpAutoStart(item));
+        if(type == "rp_lighter") {
+            if(!RpLighterReady(item)) return null;
+            foreach(var one in rpItems.Values)
+                if(one.P is { Rig.Kind: "smoke", Lit: false, Busy: false, Placed: false, Pack: null } && !one.Going && one.P.Owner == me)
+                    return ("Light " + RpName(one.P.Type).ToLowerInvariant(), () => RpDo(one, Use.LightUp, prop.Id));
+            return null;
+        }
+        // (still in its pack, about to be lit or puffed on: let be)
+        if(prop.Busy || prop.Pack != null || rpPuffNext == prop.Id || rpLightNext?.One == prop.Id) return null;
+        if(prop.Rig.Kind == "smoke") {
+            if(!prop.Mouth) return ("Put in lips", () => RpDo(item, Use.ToLips));
+            return ("Take out of lips", () => {
+                if(QuickFreeHand(me) is var hand and >= 0) RpDo(item, Use.TakeOut, 0, hand);
+                else rpSaid = "Both hands are full.";
+            });
+        }
+        if(type is "rp_bottle" or "rp_decanter" or "rp_shaker")
+            foreach(var glass in scene.PourTargets(me, prop.Id))
+                if(glass.Owner == me) return (RpUse(Use.Pour).Name, () => RpDo(item, Use.Pour, glass.Id));
+        foreach(var use in PropScene.Actions(prop)) if(use is Use.Finish or Use.Present or Use.Photo) return (RpUse(use).Name, () => RpDo(item, use));
+        return null;
+    }
+
+    private void QuickPropOtherPress(string type) {
+        if(QuickPropOther(type) is not { } other) return;
+        QuickLookAgain();
+        rpSaid = string.Empty;
+        other.Do();
+        if(rpSaid.Length > 0) Say("[Slappy & Grabby] " + rpSaid);
     }
 
     // ---------------------------------------------------------------- signs

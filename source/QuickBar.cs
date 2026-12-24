@@ -94,7 +94,7 @@ public sealed partial class Plugin {
         // and Ctrl, the wheel's key here, is one of them)
         const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoMove |
                                        ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav;
-        int hovered = -1, clicked = -1, droppedOn = -1;
+        int hovered = -1, clicked = -1, rightClicked = -1, droppedOn = -1;
         var gripHovered = false;
         try {
             if(ImGui.Begin("##slappyquickbar", flags)) {
@@ -131,6 +131,7 @@ public sealed partial class Plugin {
         else if(gripHovered) PluginTip.Show(null, null, ("Move", "LMB + drag"), ("Settings", "RMB"));
         // (last: what it does may open a window or change the slots)
         if(clicked >= 0) QuickPress(clicked, kept.Slots[clicked]);
+        else if(rightClicked >= 0) QuickRightPress(rightClicked, kept.Slots[rightClicked]);
 
         // The end it's held by: dragged, it moves. Locked: only the main window's strip of colour.
         bool Grip(ImDrawListPtr draw) {
@@ -169,7 +170,7 @@ public sealed partial class Plugin {
                 draw.AddText(ImGui.GetFont(), px, corner + new Vector2(slot - wide - 4 * s, slot - px - 2 * s), ImGui.GetColorU32(SettingsWindow.White with { W = dim ? 0.5f : 0.95f }), letter);
             }
             if(ImGui.IsItemHovered()) hovered = i;
-            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) quickBarWindow.OpenFor(i);
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) rightClicked = i;
             if(QuickSlotPicking == i) draw.AddRect(corner, corner + area, ImGui.GetColorU32(SettingsWindow.White), 5 * s, ImDrawFlags.None, 1.5f * s);
             // (picked up off the bar: onto another slot - or off it)
             if(id != null && quickDrag == null && !bar.Locked && ImGui.IsItemActive() && !ImGui.IsItemHovered() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 8 * s)) { quickDrag = id; quickDragSlot = i; }
@@ -212,6 +213,12 @@ public sealed partial class Plugin {
         } catch(Exception ex) { Log.Error(ex, $"Slappy & Grabby: the quick bar's {id} failed."); }
     }
 
+    private void QuickRightPress(int slot, string? id) {
+        // (on, but nothing else to do with it this moment - in the middle of a puff: nothing, not its settings in your face)
+        if(!ImGui.GetIO().KeyShift || id == null || QuickFind(id) is not { Other: { } other } action || action.Now().State != QuickState.On) { quickBarWindow.OpenFor(slot); return; }
+        try { other(); } catch(Exception ex) { Log.Error(ex, $"Slappy & Grabby: the quick bar's {id} failed."); }
+    }
+
     private void SlotTip(int slot, string? id) {
         if(id == null) { PluginTip.Show($"Slot {slot + 1}", "Or drag a button here from the main, Signs or RP Props window.", ("Add", "LMB"), ("Settings", "RMB")); return; }
         if(QuickFind(id) is not { } action) { PluginTip.Show(QuickLabel(id), "Not available right now.", ("Change", "LMB")); return; }
@@ -224,9 +231,10 @@ public sealed partial class Plugin {
             _ => null,
         };
         var press = action.PressName?.Invoke() ?? action.Label;
-        var actions = new System.Collections.Generic.List<(string, string)>(4);
+        var actions = new System.Collections.Generic.List<(string, string)>(5);
         if(now.State != QuickState.Unavailable) actions.Add((press, "LMB"));
         if(action.Stop != null && now.State is (QuickState.On or QuickState.Waiting)) actions.Add((action.StopName ?? "Stop", "Shift + LMB"));
+        if(now.State == QuickState.On && action.OtherName?.Invoke() is { } otherName) actions.Add((otherName, "Shift + RMB"));
         if(action.Key?.Invoke() is { } key and not 0) actions.Add(("Keybind", ComboLabel(key)));
         actions.Add(("Settings", "RMB"));
         PluginTip.Show(title, why, actions.ToArray());
