@@ -68,6 +68,9 @@ public sealed partial class Plugin {
         public int Nth;                          // (its place in its group - KeptGroup.Add)
         public float Spacing = 0.04f;
         public KeptPoint[] P = Array.Empty<KeptPoint>();
+        public double DrawnAt = -1;              // (when it was last drawn on a body, which way that was turned - and then, each point:)
+        public Quaternion DrawnTurn = Quaternion.Identity;
+        public (Vector3 From, Vector3 Off, Vector3 Up)[] Drawn = Array.Empty<(Vector3, Vector3, Vector3)>();   // (where it'd be not pulled, how far off that it was, and its facing)
     }
 
     private sealed class KeptGroup {
@@ -118,6 +121,9 @@ public sealed partial class Plugin {
     }
 
     private const uint KeptNoIdOwner = 0xF1000000;
+
+    /// <summary>Drawn as a Lalafell right now (not just not drawn for a moment, with a Lalafell's settings under another look).</summary>
+    private static bool KeptLeftOut(nint actor) => DrawOf(actor) != 0 && DrawnLalafell(actor);
 
     private KeptGroup KeptGroupFor(string key, uint owner, Vector3 anchor) {
         if(!keptGroups.TryGetValue(key, out var g)) keptGroups[key] = g = new KeptGroup { Owner = owner, Anchor = anchor, Born = clock.Elapsed.TotalSeconds };
@@ -239,7 +245,7 @@ public sealed partial class Plugin {
         var rootTurn = Quaternion.Identity;
         var size = 1f;
         if(body != 0 && Root(body, out _, out var turnNow, out var scaleNow)) { hasRoot = true; rootTurn = turnNow; size = MathF.Max(scaleNow.Y, 0.01f); }
-        var k = new KeptStrand { Look = CumLookOf(s.From), Shooter = ShooterOf(s.From), Where = s.P[0].At, Spacing = s.Spacing, Count = last + 1, P = new KeptPoint[last + 1], Points = cloud?.Vertices.Count ?? 0, Read = cloud?.Read ?? 0, Race = cloud?.Race ?? 0 };
+        var k = new KeptStrand { Look = CumLookOf(s.From), Shooter = ShooterOf(s.From), Where = s.P[0].At, Spacing = s.Spacing, Count = last + 1, P = new KeptPoint[last + 1], Drawn = new (Vector3, Vector3, Vector3)[last + 1], DrawnAt = clock.Elapsed.TotalSeconds, Points = cloud?.Vertices.Count ?? 0, Read = cloud?.Read ?? 0, Race = cloud?.Race ?? 0 };
         for(var i = 0; i <= last; i++) {
             var p = s.P[i];
             var kp = new KeptPoint { Width = p.Width, Normal = p.Normal, At = p.At, State = 3 };
@@ -258,6 +264,7 @@ public sealed partial class Plugin {
                 }
             }
             k.P[i] = kp;
+            k.Drawn[i] = (p.At, Vector3.Zero, p.State is 2 or 3 ? p.Normal : Vector3.UnitY);   // (as it is right now: from there on, KeptStrandSwing)
         }
         var key = owner != 0 ? $"b{owner}" : FloorKey(s.P[0].At);
         KeptGroupFor(key, owner, s.P[0].At).Add(k);
@@ -533,6 +540,7 @@ public sealed partial class Plugin {
             var bodyAt = g.Anchor;
             if(g.Owner != 0) {
                 if(!at.TryGetValue(g.Owner, out body) || body == 0 || !Root(body, out bodyAt, out _, out _)) continue;   // (not around now: waits)
+                if(KeptLeftOut(body)) continue;   // (never shown on a Lalafell)
                 bodiesNow.Add(body);
             }
             foreach(var b in g.Blobs) {
@@ -765,6 +773,38 @@ public sealed partial class Plugin {
             for(var k = 0; k < StrandPoints; k++) PutStrandBone(pose, t * 5 + k, standAt, toModel, standScale, spot, Quaternion.Identity, 0.0001f, k);
     }
 
+    private const float KeptSwingSpeed = 0.8f;   // (m/s: a pulled strand's point, on top of how fast the skin it's on moves)
+    private const float KeptSwingTurn = 6f;      // (radians a second: its facing)
+
+    /// <summary>A strand pulled along by its skin: where what it's tied to passes under where it lay, it turns from up to down
+    /// all at once, and one stretched between two bodies as it settled is back to its length at once - it swings over there in
+    /// a moment instead, its facing too. Come to rest it's just where it was pulled to.</summary>
+    private void KeptStrandSwing(KeptStrand s, Quaternion turned, Vector3[] from, Vector3[] points, Vector3[] normals) {
+        var now = clock.Elapsed.TotalSeconds;
+        if(s.Drawn.Length != s.Count) s.Drawn = new (Vector3, Vector3, Vector3)[s.Count];
+        var dt = now - s.DrawnAt;
+        if(dt is >= 0 and < 0.25) {   // (not drawn a while: from here on)
+            var most = KeptSwingSpeed * (float)dt;
+            var round = turned * Quaternion.Inverse(s.DrawnTurn);
+            var skin = 0f;
+            for(var n = 0; n < s.Count; n++) if(s.P[n].State == 2) skin = MathF.Max(skin, Vector3.Distance(from[n], s.Drawn[n].From));
+            for(var n = 0; n < s.Count; n++) {
+                if(s.P[n].State == 2) continue;
+                var was = s.Drawn[n];
+                if(s.P[n].State == 4) was.Off = Vector3.Transform(was.Off, round);   // (hanging off the body: turned with it)
+                var step = points[n] - from[n] - was.Off;
+                var far = step.Length();
+                if(far > most + skin) points[n] = from[n] + was.Off + step * ((most + skin) / far);
+                var turn = MathF.Acos(Math.Clamp(Vector3.Dot(was.Up, normals[n]), -1f, 1f));
+                var part = KeptSwingTurn * (float)dt;
+                if(turn > part && turn < 3f) normals[n] = SafeNormal(was.Up * MathF.Sin(turn - part) + normals[n] * MathF.Sin(part), normals[n]);   // (the other way up: looks the same)
+            }
+        }
+        for(var n = 0; n < s.Count; n++) s.Drawn[n] = (from[n], points[n] - from[n], normals[n]);
+        s.DrawnAt = now;
+        s.DrawnTurn = turned;
+    }
+
     /// <summary>One kept stand-in: its blobs and its strands - put in the middle of them all, big enough to take them in.</summary>
     private unsafe void DrawKept(nint me, nint slot, List<(KeptGroup G, KeptBlob B, nint Body, float Far)> blobs, int blobFirst,
                                  List<(KeptGroup G, KeptStrand S, nint Body, float Far)> strands, int strandFirst, double now, string look) {
@@ -859,6 +899,7 @@ public sealed partial class Plugin {
                                         List<(KeptGroup G, KeptStrand S, nint Body, float Far)> near, int first) {
         var points = new Vector3[StrandPoints];
         var normals = new Vector3[StrandPoints];
+        var from0 = new Vector3[StrandPoints];
         for(var tube = 0; tube < StrandTubes; tube++) {
             var i = first + tube;
             KeptStrand? s = null;
@@ -893,6 +934,7 @@ public sealed partial class Plugin {
             // (a strand's never longer than it is: what isn't on the skin is pulled along after the skin it's tied to - a
             // body walked off from where part of it lay on the floor drags it along, not out into a rope metres long)
             if(ok && body != 0) {
+                points.CopyTo(from0, 0);
                 var most = MathF.Max(s!.Spacing, 0.01f) * 1.05f;
                 for(var pass = 0; pass < 2; pass++)
                     for(var n0 = 0; n0 < s.Count; n0++) {
@@ -912,6 +954,7 @@ public sealed partial class Plugin {
                         if(s.P[n].State == 3) points[n].Y = MathF.Max(points[n].Y, s.P[n].At.Y - 2f * MathF.Max(0f, s.P[n].At.Y - points[tied].Y));
                         normals[n] = Vector3.UnitY;
                     }
+                KeptStrandSwing(s, rootTurn, from0, points, normals);
             }
             for(var k = 0; k < StrandPoints; k++) {
                 var bone = tube * 5 + k;

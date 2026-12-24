@@ -129,6 +129,7 @@ public sealed partial class Plugin {
         if(floodActor == 0 && SelfLalafell) { EndFlood(); return; }
         if(floodActor != 0 && !ObjectAlive(floodActor)) { EndFlood(); return; }
         var me = floodActor != 0 ? floodActor : self.Address;
+        if(KeptLeftOut(me)) { EndFlood(); return; }   // (your GPose copy too)
         var t = now - floodAt;
         var flow = FloodFlow(t);
         // the hole: open while it pours (more the harder), closing as it runs dry

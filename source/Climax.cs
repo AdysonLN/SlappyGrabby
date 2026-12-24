@@ -563,8 +563,33 @@ public sealed partial class Plugin {
             if(strand.On && Array.Exists(strand.P, p => p.State == 2 && p.Actor != 0 && !here.Contains(p.Actor))) strand.On = false;
     }
 
+    private readonly Dictionary<nint, bool> leftOutNow = new();
+
+    /// <summary>(The bone update, before any of it's stepped, kept or drawn) someone drawn as a Lalafell now: what's on them and
+    /// not kept yet let go at once - and the stand-ins it was on hidden, not only once they're let go (the ones still used are
+    /// shown again as they're drawn). What's kept on them: ApplyKeptCum.</summary>
+    private unsafe void DropLeftOut() {
+        leftOutNow.Clear();
+        var any = false;
+        foreach(var p in shotPieces)
+            if(p.Stage is 4 or 5 && Left(p.OnActor)) { p.Stage = 0; p.Strand = -1; p.Next = -1; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); any = true; }
+        foreach(var s in cumStrands)
+            if(s.On && Array.Exists(s.P, x => x.State == 2 && Left(x.Actor))) { s.On = false; any = true; }
+        if(!any || SelfActor() is not { } self) return;
+        foreach(var slot in CumShotSlots.Concat(OtherLiveSlots))
+            if(LeashActorOf(self.Address, slot) is var actor and not 0 && ((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) shown->IsVisible = false;
+
+        // (each body looked up once - gone already: not touched)
+        bool Left(nint actor) {
+            if(actor == 0) return false;
+            if(!leftOutNow.TryGetValue(actor, out var left)) leftOutNow[actor] = left = ObjectAlive(actor) && KeptLeftOut(actor);
+            return left;
+        }
+    }
+
     /// <summary>Emit and simulate from the finished pose.</summary>
     private unsafe void ApplyClimax() {
+        DropLeftOut();
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(climaxLastAt > 0 ? now - climaxLastAt : 0, 0, 0.05);
         climaxLastAt = now;

@@ -28,6 +28,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update) something of the cum landed on someone's skin here: an eye there shut, or squinting.</summary>
     private void CumEyeHit(nint actor, Vector3 at) {
+        KeptSyncTouched(actor);   // (a pair's: something's on them again - CumKeepSync.cs)
         if(!config.CumEyeClose || actor == 0 || DrawnLalafell(actor)) return;
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootSize)) return;
         var size = MathF.Max(rootSize.Y, 0.3f);
@@ -44,6 +45,7 @@ public sealed partial class Plugin {
             }
             c.Want[side] = MathF.Max(c.Want[side], shut);
             c.HitAt[side] = now;
+            KeptSyncEyeHit(actor, side);   // (a pair's, cleaned off here before: shut again - CumKeepSync.cs)
             // (staying: shut till it's cleaned off; not: as long as the piece lies there)
             c.Until = CumStays ? double.MaxValue : now + 9;
         }
@@ -76,6 +78,8 @@ public sealed partial class Plugin {
         foreach(var (actor, c) in eyeCovers) {
             if(!ObjectAlive(actor) || !config.Enabled) { (gone ??= new()).Add(actor); continue; }
             var open = now > c.Until || !config.CumEyeClose;
+            // (drawn as a Lalafell now: open at once - shut again once they aren't, if it still should be)
+            if(KeptLeftOut(actor)) { c.Shown[0] = c.Shown[1] = 0f; if(open) (gone ??= new()).Add(actor); continue; }
             var any = false;
             var amount = new float[2];
             for(var side = 0; side < 2; side++) {
