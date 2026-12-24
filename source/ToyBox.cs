@@ -1335,8 +1335,9 @@ public sealed partial class Plugin {
     private const float WandBall = 0.022f;   // (a ball's size round its bone)
 
     /// <summary>How far a point (world) is off a breast's surface, about: off the line from its bone out to its tip, less
-    /// how thick it is round that. False: no breast bone.</summary>
+    /// how thick it is round that - measured: off the ball it is (MeasuredBody.cs). False: no breast bone.</summary>
     private unsafe bool BreastGap(nint actor, int side, Vector3 point, out float gap) {
+        if(MeasuredBreastGap(actor, side, point, out gap)) return true;
         gap = float.MaxValue;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -1348,6 +1349,14 @@ public sealed partial class Plugin {
         var thick = Math.Clamp(Vector3.Distance(baseAt, tipAt) * 0.8f, 0.035f, 0.12f);
         gap = (DistanceToSegment(local, baseAt, tipAt) - thick) * MathF.Max(rootScale.Y, 0.3f);
         return float.IsFinite(gap);
+    }
+
+    /// <summary>How far a point (world) is off one of the balls, round its bone - measured: off its skin. False: no such bone.</summary>
+    private bool BallGap(nint actor, int side, Vector3 point, float body, out float gap) {
+        if(MeasuredBreastGap(actor, side, point, out gap, testicle: true)) return true;
+        if(!ToyBoneWorld(actor, BallBoneNames[side], out var ball)) return false;
+        gap = Vector3.Distance(point, ball) - WandBall * body;
+        return true;
     }
 
     /// <summary>A bone (the first of these it has) in the world.</summary>
@@ -1397,11 +1406,11 @@ public sealed partial class Plugin {
                 if(near > 0.05f) toyTakenSeen[(actor, ToySpotBreasts)] = now;
                 most = MathF.Max(most, near);
             }
-            // (the balls: round each)
+            // (the balls: round each - measured: off its skin)
             if(PenisShown(actor) == true)
                 for(var side = 0; side < 2; side++)
-                    if(ToyBoneWorld(actor, BallBoneNames[side], out var ball)) {
-                        var near = Near(Vector3.Distance(head, ball) - WandBall * body, WandBallArea);
+                    if(BallGap(actor, side, head, body, out var off)) {
+                        var near = Near(off, WandBallArea);
                         if(near > 0.05f) toyTakenSeen[(actor, ToySpotShaft)] = now;
                         most = MathF.Max(most, near);
                     }

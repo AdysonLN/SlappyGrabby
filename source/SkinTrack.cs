@@ -19,18 +19,8 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- what Customize+ & co do after us
 
-    // (scale x turn x place, put together directly: the same numbers as the three multiplied, without the two products.
-    // Anything in it not a number or endless: multiplied, as ever - that spreads it over the matrix the way it always did)
-    private static Matrix4x4 ToMatrix(Vector3 at, Quaternion turn, Vector3 scale) {
-        var m = Matrix4x4.CreateFromQuaternion(turn);
-        if(!float.IsFinite(at.X + at.Y + at.Z + scale.X + scale.Y + scale.Z + m.M11 + m.M12 + m.M13 + m.M21 + m.M22 + m.M23 + m.M31 + m.M32 + m.M33))
-            return Matrix4x4.CreateScale(scale) * m * Matrix4x4.CreateTranslation(at);
-        m.M11 *= scale.X; m.M12 *= scale.X; m.M13 *= scale.X;
-        m.M21 *= scale.Y; m.M22 *= scale.Y; m.M23 *= scale.Y;
-        m.M31 *= scale.Z; m.M32 *= scale.Z; m.M33 *= scale.Z;
-        m.M41 = at.X; m.M42 = at.Y; m.M43 = at.Z;
-        return m;
-    }
+    private static Matrix4x4 ToMatrix(Vector3 at, Quaternion turn, Vector3 scale) =>
+        Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at);
 
     /// <summary>Bone update (end): the bones as we leave them, to compare with how they're drawn.</summary>
     private unsafe void RecordPre(nint actor) {
@@ -46,13 +36,12 @@ public sealed partial class Plugin {
         }
         body.PreSkeleton = (nint)pose->Skeleton;
         body.Pre = pre;
+        MeasuredRecorded(actor);
     }
 
     private const float LocalDeltaEase = 0.25f;   // (each frame's measure of Customize+'s turns: this much of the new one)
-    // (UpdateDelta's own, UI thread only: each bone's turn and place before / after, and their undoing)
-    private Matrix4x4[] rigidPre = Array.Empty<Matrix4x4>(), rigidPost = Array.Empty<Matrix4x4>(),
-        rigidPreUndo = Array.Empty<Matrix4x4>(), rigidPostUndo = Array.Empty<Matrix4x4>();
-    private bool[] rigidOk = Array.Empty<bool>();
+
+    private Quaternion[] turnsLeft = [], turnsDrawn = [];   // (UpdateDelta's own: each bone's turn as we left it and as drawn)
 
     /// <summary>UI thread: each bone's change from how we left it to how it's drawn (Customize+ scaling and the like).</summary>
     private unsafe void UpdateDelta(nint actor) {
@@ -73,10 +62,12 @@ public sealed partial class Plugin {
         if(handBodies.TryGetValue(actor, out var handBody)) handBody.Drawn = drawnRaw;
         var delta = body.DeltaTurns.Next(pre.Length);
         var posts = body.PostTurns.Next(pre.Length);
+        if(turnsLeft.Length < pre.Length) (turnsLeft, turnsDrawn) = (new Quaternion[pre.Length], new Quaternion[pre.Length]);
         for(var i = 0; i < pre.Length; i++) {
             var t = (*model)[i];
             var post = ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));
             posts[i] = post;
+            (turnsLeft[i], turnsDrawn[i]) = (RigidTurn(pre[i]), RigidTurn(post));
             delta[i] = Matrix4x4.Invert(pre[i], out var undo) ? undo * post : Matrix4x4.Identity;
             if(!float.IsFinite(delta[i].M11) || !float.IsFinite(delta[i].M41)) delta[i] = Matrix4x4.Identity;
         }
@@ -84,27 +75,18 @@ public sealed partial class Plugin {
         // the same whatever the pose, unlike the change in model space (which carries everything above it)
         var parents = pose->Skeleton->ParentIndices;
         var local = body.LocalTurns.Next(pre.Length);
-        // (turns and shifts only: Customize+'s sizes don't carry to a bone's children - unless propagated, and then
-        // they show up as moved children - so with sizes left in, a child against a stretched parent comes out skewed.
-        // Each bone's, and their undoing, worked out once: a parent's were worked out again for each of its children)
-        if(rigidPre.Length < pre.Length) {
-            rigidPre = new Matrix4x4[pre.Length]; rigidPost = new Matrix4x4[pre.Length];
-            rigidPreUndo = new Matrix4x4[pre.Length]; rigidPostUndo = new Matrix4x4[pre.Length];
-            rigidOk = new bool[pre.Length];
-        }
-        for(var i = 0; i < pre.Length; i++) {
-            rigidPre[i] = Rigid(pre[i]);
-            rigidPost[i] = Rigid(posts[i]);
-            rigidOk[i] = Matrix4x4.Invert(rigidPre[i], out rigidPreUndo[i]) & Matrix4x4.Invert(rigidPost[i], out rigidPostUndo[i]);
-        }
         for(var i = 0; i < pre.Length; i++) {
             local[i] = Matrix4x4.Identity;
             int parent = i < parents.Length ? parents[i] : -1;
-            if(parent < 0 || parent >= pre.Length || !rigidOk[parent]) continue;
-            var localPre = rigidPre[i] * rigidPreUndo[parent];
-            var localPost = rigidPost[i] * rigidPostUndo[parent];
-            if(!Matrix4x4.Invert(localPre, out var localPreUndo)) continue;
-            var d = localPost * localPreUndo;
+            if(parent < 0 || parent >= pre.Length) continue;
+            // (turns and shifts only: Customize+'s sizes don't carry to a bone's children - unless propagated, and then
+            // they show up as moved children - so with sizes left in, a child against a stretched parent comes out skewed)
+            // (with turns, not matrices turned round: this goes over every bone of everyone with a hand on someone, each frame)
+            var leftBack = Quaternion.Conjugate(turnsLeft[parent]);
+            var drawnBack = Quaternion.Conjugate(turnsDrawn[parent]);
+            var undo = Quaternion.Conjugate(leftBack * turnsLeft[i]);
+            var d = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(undo * (drawnBack * turnsDrawn[i])));
+            d.Translation = Vector3.Transform(Vector3.Transform(posts[i].Translation - posts[parent].Translation, drawnBack) - Vector3.Transform(pre[i].Translation - pre[parent].Translation, leftBack), undo);
             if(float.IsFinite(d.M11) && float.IsFinite(d.M41)) local[i] = d;
         }
         // (eased too: undoing Customize+ by what was measured, and measuring what that gives, went back and forth every
@@ -134,22 +116,14 @@ public sealed partial class Plugin {
         if(local == null || root < 0 || share <= .001f) return false;
         var parents = pose->Skeleton->ParentIndices;
         var tree = Subtree(body, pose, root);
-        // (by the bone's index; rigid: its turn and place only, and that undone - once a bone, its children all want it)
-        if(cancelRound.Length < local.Length) {
-            cancelRound = new int[local.Length]; cancelWanted = new Matrix4x4[local.Length]; cancelWritten = new Matrix4x4[local.Length];
-            cancelRigid = new Matrix4x4[local.Length]; cancelUndo = new Matrix4x4[local.Length]; cancelUndoOk = new bool[local.Length];
-        }
-        var round = ++cancelRounds;
+        var wanted = new Dictionary<int, Matrix4x4>(tree.Length);
         foreach(var index in tree) {
             if(index >= local.Length) return false;
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return false;
-            cancelRound[index] = round;
-            cancelWanted[index] = ToMatrix(ToVector(bone->Translation), new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W), ToVector(bone->Scale));
-            cancelRigid[index] = Rigid(cancelWanted[index]);
-            cancelUndoOk[index] = Matrix4x4.Invert(cancelRigid[index], out cancelUndo[index]);
+            wanted[index] = ToMatrix(ToVector(bone->Translation), new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W), ToVector(bone->Scale));
         }
-        if(handRoot >= 0 && handRoot < local.Length && cancelRound[handRoot] == round) wantedHand = cancelWanted[handRoot];
+        if(handRoot >= 0 && wanted.TryGetValue(handRoot, out var hand)) wantedHand = hand;
         // Customize+ works on the bones as we leave them: its turns (and shifts) on a bone, carried down to its children;
         // its sizes on each bone itself. Measured per bone against its parent (turns and shifts only), it's
         //   drawn (against its parent as drawn) = (its change) x (ours against our parent)
@@ -161,28 +135,26 @@ public sealed partial class Plugin {
         // shook them)
         var fingerBones = !fingers && handRoot >= 0 ? new HashSet<int>(Subtree(body, pose, handRoot)) : null;
         fingerBones?.Remove(handRoot);
-        var sets = cancelSets;
-        sets.Clear();
+        var written = new Dictionary<int, Matrix4x4>(tree.Length);
+        var sets = new List<(int Index, Vector3 At, Quaternion Turn, Vector3 Scale)>(tree.Length);
         foreach(var index in tree) {
             int parent = parents[index];
-            Matrix4x4 parentUndo, parentSet;
-            bool undoOk;
-            if(parent >= 0 && parent < local.Length && cancelRound[parent] == round) { parentUndo = cancelUndo[parent]; undoOk = cancelUndoOk[parent]; parentSet = cancelWritten[parent]; }
+            Matrix4x4 parentWanted, parentSet;
+            if(wanted.TryGetValue(parent, out var pw)) { parentWanted = Rigid(pw); parentSet = written[parent]; }
             else {
                 var p = BoneAt(pose, parent, hkaPose.PropagateOrNot.DontPropagate);
                 if(p == null) return false;
-                parentSet = ToMatrix(ToVector(p->Translation), Quaternion.Normalize(new Quaternion(p->Rotation.X, p->Rotation.Y, p->Rotation.Z, p->Rotation.W)), Vector3.One);
-                undoOk = Matrix4x4.Invert(parentSet, out parentUndo);
+                parentSet = parentWanted = ToMatrix(ToVector(p->Translation), Quaternion.Normalize(new Quaternion(p->Rotation.X, p->Rotation.Y, p->Rotation.Z, p->Rotation.W)), Vector3.One);
             }
             var own = fingerBones != null && fingerBones.Contains(index) ? Matrix4x4.Identity : local[index];
             if(share < .999f) own = ToMatrix(own.Translation * share, Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, RigidTurn(own), share)), Vector3.One);
-            if(!Matrix4x4.Invert(own, out var undo) || !undoOk) return false;
-            var set = undo * cancelRigid[index] * parentUndo * parentSet;
+            if(!Matrix4x4.Invert(own, out var undo) || !Matrix4x4.Invert(parentWanted, out var parentUndo)) return false;
+            var set = undo * Rigid(wanted[index]) * parentUndo * parentSet;
             var turn = RigidTurn(set);
             var at = set.Translation;
             if(!float.IsFinite(at.X) || !float.IsFinite(turn.W)) return false;
-            cancelWritten[index] = ToMatrix(at, turn, Vector3.One);
-            var w = cancelWanted[index];
+            written[index] = ToMatrix(at, turn, Vector3.One);
+            var w = wanted[index];
             var size = new Vector3(new Vector3(w.M11, w.M12, w.M13).Length(), new Vector3(w.M21, w.M22, w.M23).Length(), new Vector3(w.M31, w.M32, w.M33).Length());
             sets.Add((index, at, turn, size));
         }
@@ -195,13 +167,6 @@ public sealed partial class Plugin {
         }
         return true;
     }
-
-    // (CancelAfterUs' own, bone update only)
-    private int cancelRounds;
-    private int[] cancelRound = Array.Empty<int>();
-    private Matrix4x4[] cancelWanted = Array.Empty<Matrix4x4>(), cancelWritten = Array.Empty<Matrix4x4>(), cancelRigid = Array.Empty<Matrix4x4>(), cancelUndo = Array.Empty<Matrix4x4>();
-    private bool[] cancelUndoOk = Array.Empty<bool>();
-    private readonly List<(int Index, Vector3 At, Quaternion Turn, Vector3 Scale)> cancelSets = new();
 
     /// <summary>A bone's turn and place only (its size taken out).</summary>
     private static Matrix4x4 Rigid(Matrix4x4 m) => ToMatrix(m.Translation, RigidTurn(m), Vector3.One);
@@ -254,7 +219,7 @@ public sealed partial class Plugin {
         if(cloud.FrameStamp[slot] == renderFrame) { m = CrouchShownBone(body, pose, cloud, slot, cloud.FrameMats[slot]); return cloud.FrameOk[slot]; }
         cloud.FrameStamp[slot] = renderFrame;
         cloud.FrameOk[slot] = false;
-        var index = SkinBonePlace(body, pose, cloud, slot);
+        var index = BoneIndex(body, pose, cloud.BoneNames[slot]);
         var inBody = index >= 0;
         var bonePose = pose;
         // (not in the body's skeleton: the ears' / tail's, in the others)
@@ -326,104 +291,13 @@ public sealed partial class Plugin {
         return true;
     }
 
-    // a skin's points all in a row, and what a hand landing on them asks of each, told once: reading thousands of them, every new spot a
-    // hand slid to and some every frame, was mostly waiting for each point's own little arrays and its bone's name looked up
-    private sealed class SkinFlat {
-        public readonly BoundPoints Points;                                    // (their bones: into SkinCloud.BoneNames)
-        public readonly Vector3[] Normal;
-        public readonly (ZoneKind Kind, sbyte Arm, bool ArmEnd, bool OnTail)[] Is;   // (ArmOrHandSide; the tail itself, where it comes out)
-        public readonly int[] Piece, Cube, CubeSeen;                           // (each one's SurfaceCube of its piece; when that was last taken: SurfaceNear)
-        public readonly int Pieces;                                            // (how many: Piece is 0 up to that)
-        public int Taking;
-        public readonly int[] Trunk;                                           // (what your outline's read from: ArmOutline.cs)
-        public readonly int[] Torso;                                           // (...and your torso, the breasts with it: ReadTorsoBones)
-        public readonly (int Point, sbyte Leg)[] Round;                        // (...and BodyRoundNow's, ReachRound.cs: which leg bar's - a foot's -1, none OffLeg)
-        public readonly (int Point, float T)[][] Shaft;                        // (...by penis chain: its own, and how far along it each is - PenisRing)
-        public readonly Dictionary<(int Approach, bool Other, int Side), (TouchPreset? Shape, sbyte Side, bool Known)[]> Shapes = new();   // (each one's hand shape, as asked for: PresetWayAround)
-        public const sbyte OffLeg = -2;
-
-        public SkinFlat(SkinCloud cloud) {
-            var all = cloud.Vertices;
-            Points = BoundPoints.Of(all.ConvertAll(v => (v.Rest, v.Bones, v.Weights)));
-            Normal = new Vector3[all.Count];
-            Is = new (ZoneKind, sbyte, bool, bool)[all.Count];
-            (Piece, Cube) = (new int[all.Count], new int[all.Count]);
-            var cubes = new Dictionary<(long, int), int>();
-            var pieces = new Dictionary<int, int>();
-            var trunk = new List<int>();
-            var torso = new List<int>();
-            var round = new List<(int, sbyte)>();
-            var chains = new List<List<(int, float)>>();
-            for(var i = 0; i < all.Count; i++) {
-                var v = all[i];
-                var arm = ArmOrHandSide(v.PartBone);
-                Normal[i] = v.RestNormal;
-                if(v.Kind is ZoneKind.Body or ZoneKind.Breasts) torso.Add(i);
-                while(chains.Count <= v.Chain) chains.Add(new());
-                if(v.Chain >= 0) chains[v.Chain].Add((i, v.T));
-                if(!pieces.TryGetValue(v.Model, out Piece[i])) pieces[v.Model] = Piece[i] = pieces.Count;
-                Is[i] = (v.Kind, (sbyte)arm, v.ArmEnd, v.TwoSided && v.PartBone.StartsWith("n_sippo", StringComparison.Ordinal));
-                var cube = (GridKey((int)MathF.Floor(v.Rest.X / SurfaceCube), (int)MathF.Floor(v.Rest.Y / SurfaceCube), (int)MathF.Floor(v.Rest.Z / SurfaceCube)), v.Model);
-                if(!cubes.TryGetValue(cube, out Cube[i])) cubes[cube] = Cube[i] = cubes.Count;
-                // (not the arms, the tail or the ears, nor hair that hangs off your head: long hair down your back read as your back
-                // 22 cm further out, and a hand goes under it anyway)
-                if(v.TwoSided || arm >= 0 || v.PartBone.Contains("sippo", StringComparison.Ordinal) || v.PartBone.Contains("mimi", StringComparison.Ordinal) ||
-                   (v.Area == TouchArea.Hair && v.PartBone != "j_kao")) continue;
-                bool shaft = v.Kind is ZoneKind.Penis or ZoneKind.Balls, leg = v.PartBone.StartsWith("j_asi_", StringComparison.Ordinal);
-                if(i % 3 == 0) round.Add((i, leg && !shaft ? (sbyte)LegBar(v.PartBone) : OffLeg));   // (a third of the points will do)
-                if(!leg && !shaft) trunk.Add(i);                                                     // (your legs: bars of their own)
-            }
-            CubeSeen = new int[cubes.Count];
-            Pieces = pieces.Count;
-            (Trunk, Torso, Round) = (trunk.ToArray(), torso.ToArray(), round.ToArray());
-            Shaft = chains.ConvertAll(c => c.ToArray()).ToArray();
-        }
-    }
-
-    private static SkinFlat RowOf(SkinCloud cloud) => cloud.Row ??= new SkinFlat(cloud);
-
-    /// <summary>SkinPointNow's spot, of a point by its place - in the bone update.</summary>
-    private unsafe bool RowAt(Body body, hkaPose* pose, SkinCloud cloud, SkinFlat row, int i, out Vector3 at) {
-        at = default;
-        var points = row.Points;
-        Vector4 sum = default;
-        var rest = points.Rest[i];
-        var total = 0f;
-        var end = points.From[i + 1];
-        for(var k = points.From[i]; k < end; k++) {
-            var bone = points.Bones[k];
-            if((uint)bone >= (uint)cloud.FrameStamp.Length || cloud.FrameStamp[bone] != renderFrame) SkinBoneNow(body, pose, cloud, bone, out _);
-            if(!cloud.FrameOk[bone]) continue;
-            var weight = points.Weights[k];
-            sum += Moved(rest, ref cloud.FrameMats[bone]) * weight;
-            total += weight;
-        }
-        if(total < 0.01f) return false;
-        at = (sum / total).AsVector3();
-        return true;
-    }
-
-    /// <summary>...and its facing: after RowAt, that reads its bones.</summary>
-    private static Vector3 RowFacing(SkinCloud cloud, SkinFlat row, int i) {
-        var points = row.Points;
-        Vector4 sum = default;
-        var normal = row.Normal[i];
-        var end = points.From[i + 1];
-        for(var k = points.From[i]; k < end; k++) {
-            var bone = points.Bones[k];
-            if(cloud.FrameOk[bone]) sum += TurnedBy(normal, ref cloud.FrameMats[bone]) * points.Weights[k];
-        }
-        var facing = sum.AsVector3();
-        return facing.LengthSquared() > 1e-10f ? Vector3.Normalize(facing) : Vector3.Zero;
-    }
-
     /// <summary>The skin point nearest another (at rest) that can be read right now and a hand can rest on - within 15 cm.</summary>
     private unsafe bool NearestReadable(Body body, hkaPose* pose, SkinCloud cloud, SkinVertex of, out Vector3 at, out float restOff) {
         at = default;
         restOff = 0.15f * 0.15f;
         var found = false;
         foreach(var v in cloud.Vertices) {
-            if(v == of || (v.ArmEnd && !of.ArmEnd) || ArmApart(v, of) || !(ZoneDef.Touchable(v.Kind) || (ZoneDef.GlidesOver(v.Kind) && ZoneDef.GlidesOver(of.Kind)))) continue;
+            if(v == of || !ZoneDef.Touchable(v.Kind)) continue;
             var d = Vector3.DistanceSquared(v.Rest, of.Rest);
             if(d >= restOff || !SkinPointNow(body, pose, cloud, v, out var there, out var facing) || facing == Vector3.Zero) continue;
             restOff = d;
@@ -448,16 +322,15 @@ public sealed partial class Plugin {
         // each point counts by how near it is to that spot along the shaft (fading out over the band) - so sliding along
         // it, points fade in and out instead of popping: no jumps
         var band = 0.02f / cloud.ChainLength[chain];
-        var row = RowOf(cloud);
-        var points = chain < row.Shaft.Length ? row.Shaft[chain] : Array.Empty<(int Point, float T)>();
         bool Ring(float t, out Vector3 middle, List<(Vector3 At, float Weight)>? keep) {
             middle = Vector3.Zero;
             var total = 0f;
             var n = 0;
-            foreach(var (i, along) in points) {
-                var near = 1 - MathF.Abs(along - t) / band;
+            foreach(var v in cloud.Vertices) {
+                if(v.Chain != chain) continue;
+                var near = 1 - MathF.Abs(v.T - t) / band;
                 if(near <= 0) continue;
-                if(!RowAt(body, pose, cloud, row, i, out var at)) continue;
+                if(!SkinPointNow(body, pose, cloud, v, out var at, out _)) continue;
                 var w = near * near;
                 middle += at * w;
                 total += w;
@@ -495,17 +368,6 @@ public sealed partial class Plugin {
     // Scratch for sequential hand landings in the bone hook. Only the final
     // anchor and contact arrays escape to HandHold.
     private readonly List<(int Index, Vector3 At, Vector3 Normal)> landingPoints = new();
-    private readonly List<(int Index, Vector3 At, Vector3 Normal)> landingInner = new(12);
-    private float[] sortBy = Array.Empty<float>();   // (SortBy's)
-    private int[] sortAt = Array.Empty<int>();
-
-    /// <summary>The places 0 to <paramref name="count"/>, sorted by what's been put in sortBy for each.</summary>
-    private ReadOnlySpan<int> SortBy(int count) {
-        for(var k = 0; k < count; k++) sortAt[k] = k;
-        Array.Sort(sortBy, sortAt, 0, count);
-        return sortAt.AsSpan(0, count);
-    }
-    private void SortRoom(int count) { if(sortBy.Length < count) (sortBy, sortAt) = (new float[count * 2], new int[count * 2]); }
     private float[] landingDistances = Array.Empty<float>();
 
     // Keep the entire order for the 450-point finger sample, including points beyond the anchor.
@@ -523,6 +385,7 @@ public sealed partial class Plugin {
     private SkinCloud? previewLandingCloud;
     private ZoneKind previewLandingKind;
     private Vector3 previewLandingSum;
+    private readonly List<(int Index, Vector3 At, Vector3 Normal)> landingInner = new(12);
     private readonly List<int> landingNear = new();
     private readonly Dictionary<string, Vector3?> landingBones = new();
     private int[] landingByVertex = Array.Empty<int>();
@@ -579,20 +442,31 @@ public sealed partial class Plugin {
         landingWords = words;
     }
 
-    private int LandingNeighbours(Vector3 at, out Vector3 around) {
+    private int LandingNeighbours(Vector3 at, out Vector3 around) => LandingNeighbours(at, default, out around, out _);
+
+    /// <summary>The landing's skin points within <see cref="LocalReach"/> of a point: how many, and their sum. With the
+    /// point's own facing given, also whether skin right by it (2.5 cm) faces the other way - a lining, a hem's inside.</summary>
+    private int LandingNeighbours(Vector3 at, Vector3 normal, out Vector3 around, out bool opposed) {
         around = Vector3.Zero;
+        opposed = false;
         var count = 0;
+        int close = 0, against = 0;
+        var facings = normal != Vector3.Zero;
+        const float closeBy = 0.025f * 0.025f;
         var words = landingWords;
-        if(words < 0) {
+        if(words < 0 && !facings) {
             around = landingSum;
             return landingPoints.Count;
         }
-        if(words == 0) {
+        if(words <= 0) {
             foreach(var q in landingPoints) {
-                if(Vector3.DistanceSquared(q.At, at) > LocalReach * LocalReach) continue;
+                var d = Vector3.DistanceSquared(q.At, at);
+                if(d > LocalReach * LocalReach) continue;
                 around += q.At;
                 count++;
+                if(facings && d < closeBy) { close++; if(Vector3.Dot(q.Normal, normal) < -0.3f) against++; }
             }
+            opposed = against * 5 > close;
             return count;
         }
         var x = LandingBin(at.X) * words;
@@ -604,11 +478,14 @@ public sealed partial class Plugin {
             while(bits != 0) {
                 var q = landingPoints[(w << 6) + BitOperations.TrailingZeroCount(bits)];
                 bits &= bits - 1;
-                if(Vector3.DistanceSquared(q.At, at) > LocalReach * LocalReach) continue;
+                var d = Vector3.DistanceSquared(q.At, at);
+                if(d > LocalReach * LocalReach) continue;
                 around += q.At;
                 count++;
+                if(facings && d < closeBy) { close++; if(Vector3.Dot(q.Normal, normal) < -0.3f) against++; }
             }
         }
+        opposed = against * 5 > close;
         return count;
     }
 
@@ -649,9 +526,8 @@ public sealed partial class Plugin {
         var body = BodyFor(hold.Actor);
         var also = kind == ZoneKind.Butt ? ZoneKind.Thighs : kind;
         var touch = kind == ZoneKind.Skin;   // resting anywhere: any touchable skin, near the spot
-        // (a breast, the butt: more skin like the rest on yourself; on someone else once a hand's slid onto one)
-        var glides = touch && !LalaGuard(hold.Actor) && (hold.OwnBody || (hold.ClickedCloud == cloud && OnGlided(hold)));
-        var on = hold.OwnBody && hold.ClickedCloud == cloud && hold.SpotVertex >= 0 && hold.SpotVertex < cloud.Vertices.Count ? cloud.Vertices[hold.SpotVertex] : null;
+        // (a rebuilt arm's hand, yours or a pair's, slid onto a breast or the butt: that's skin like the rest)
+        var glides = touch && hold.Told != null && hold.ClickedCloud == cloud && SlidOnto(hold) != ZoneKind.Skin && !LalaGuard(hold.Actor);
         var points = landingPoints;
         points.Clear();
         var part = Time("landing: skin now");
@@ -662,23 +538,19 @@ public sealed partial class Plugin {
             points.AddRange(previewLandingPoints);
             middle = previewLandingSum;
         } else {
-            var row = RowOf(cloud);
-            var onSide = on == null ? int.MinValue : ArmOrHandSide(on.PartBone);
             // (resting anywhere: whole patches of skin too far from the spot aren't worked out - the skin not cut into
             // patches yet: all of it)
             var patches = touch && cloud.Patches != null ? cloud.PatchBoxes.Length : 0;
             if(landingPatches.Length < patches) landingPatches = new byte[patches];
             Array.Clear(landingPatches, 0, patches);
-            for(var i = 0; i < row.Is.Length; i++) {
-                ref readonly var v = ref row.Is[i];
-                if(touch ? !(ZoneDef.Touchable(v.Kind) || (glides && ZoneDef.GlidesOver(v.Kind))) : v.Kind != kind && v.Kind != also) continue;
-                // (on your own body: not the touching arm's own skin - it's right by the hand, but not what it rests on. Nor an arm's end: ArmApart)
-                if(touch && ((hold.OwnBody && v.Arm == hold.Side) || (v.ArmEnd && v.Arm != onSide))) continue;
-                if(glides && v.OnTail) continue;
-                if(patches > 0 && cloud.Vertices[i].MainBone is var patch && patch >= 0 && patch < patches && PatchTooFar(body, pose, cloud, patch, spot)) continue;
-                if(!RowAt(body, pose, cloud, row, i, out var at) || (touch && Vector3.DistanceSquared(at, spot) > LandingReach * LandingReach)) continue;
-                var normal = RowFacing(cloud, row, i);
-                if(normal == Vector3.Zero) continue;
+            for(var i = 0; i < cloud.Vertices.Count; i++) {
+                var v = cloud.Vertices[i];
+                if(touch ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind && v.Kind != also) continue;
+                // (on your own body: not the touching arm's own skin - it's right by the hand, but not what it rests on)
+                if(touch && hold.OwnBody && ArmSide(v.PartBone) == hold.Side) continue;
+                if(v.MainBone >= 0 && v.MainBone < patches && PatchTooFar(body, pose, cloud, v.MainBone, spot)) continue;
+                if(!SkinPointNow(body, pose, cloud, v, out var at, out var normal) || normal == Vector3.Zero) continue;
+                if(touch && Vector3.DistanceSquared(at, spot) > LandingReach * LandingReach) continue;
                 points.Add((i, at, normal));
                 middle += at;
             }
@@ -696,7 +568,7 @@ public sealed partial class Plugin {
         part = Time("landing: sort");
         SortLandingPoints(spot);
         part.Dispose();
-        if(!touch) using(Time("landing: index")) BuildLandingMasks();   // (LandingNeighbours is only asked for a part)
+        using(Time("landing: index")) BuildLandingMasks();
         part = Time("landing: edges, near");
         // the deadzone: not on the part's very edge (the skin round a point there is all to one side - which way is
         // out can't be told, the palm would flip) - the hand lands on the nearest skin a little way in from it
@@ -712,14 +584,14 @@ public sealed partial class Plugin {
         // point against every other: that was millions of checks each time a hand landed - every frame, dragging one)
         var inner = points;
         if(!touch) {
-            var clear = landingInner;
-            clear.Clear();
+            var found = landingInner;
+            found.Clear();
             foreach(var p in points) {
                 if(Edge(p.At, p.Normal)) continue;
-                clear.Add(p);
-                if(clear.Count >= 12) break;
+                found.Add(p);
+                if(found.Count >= 12) break;
             }
-            if(clear.Count >= 12) inner = clear;
+            if(found.Count >= 12) inner = found;
         }
         var anchor = new int[12];
         var anchorAt = Vector3.Zero;
@@ -729,8 +601,6 @@ public sealed partial class Plugin {
         var near = landingNear;
         near.Clear();
         var reach = 0.16f * 0.16f;
-        if(surfaceOn && touch && hold.OwnBody) SurfaceNear(body, pose, cloud, points, anchorAt, near, glides);   // (SkinSurface.cs: all of it near enough, what's worn over it counted)
-        else {
         foreach(var p in points) if(Vector3.DistanceSquared(p.At, anchorAt) < reach) near.Add(p.Index);
         if(near.Count > 450) {
             var step = near.Count / 450f;
@@ -738,21 +608,17 @@ public sealed partial class Plugin {
             for(var f = 0f; f < near.Count; f += step) near[kept++] = near[(int)f];
             near.RemoveRange(kept, near.Count - kept);
         }
-        }
-        // each point's outside (its facing's sign): away from the bone inside it where that's clear, else its own normal
-        // (one guess for the whole part goes wrong on its far sides)
+        // each point's outside, from its own neighbourhood: a breast / cheek / shaft bulges, so the outside is away from
+        // the middle of the skin round it (one guess for the whole part goes wrong on its far sides)
         // Only indices from this landing's points are queried.
         if(landingByVertex.Length < cloud.Vertices.Count) landingByVertex = new int[cloud.Vertices.Count];
         for(var i = 0; i < points.Count; i++) landingByVertex[points[i].Index] = i;
-        // (a breast / cheek: away from its own bone inside it, where that's clear - right to its edges; resting anywhere:
-        // only the head has one, the head bone - the face's own little bones sit just under its skin, the limbs' at
-        // their joints)
+        // (a breast / cheek: away from its own bone inside it, where that's clear - right to its edges)
         var boneAt = landingBones;
         boneAt.Clear();
         Vector3? BoneOf(int index) {
             var name = cloud.Vertices[index].PartBone;
-            if(touch) name = HeadBone(name) ? "j_kao" : string.Empty;
-            if(string.IsNullOrEmpty(name)) return null;
+            if(touch || string.IsNullOrEmpty(name)) return null;
             if(boneAt.TryGetValue(name, out var known)) return known;
             Vector3? found = Read(pose, BoneIndex(body, pose, name), out var b, out _) ? b : null;
             boneAt[name] = found;
@@ -781,10 +647,6 @@ public sealed partial class Plugin {
         float SignOf(int index) {
             var (_, at, normal) = points[landingByVertex[index]];
             if(touch) {
-                // (your own skin, and anyone's breasts and butt: as the model has it. By the bone, one point in ten of a butt was inside
-                // out - its bone's near the skin - and one in three round the root of a tail: the hand turned over there. Not a top's
-                // with an inside to it: as many of those face in as out)
-                if(cloud.Vertices[index] is { TwoSided: false, Lined: false } plain && ((surfaceOn && hold.OwnBody) || ZoneDef.GlidesOver(plain.Kind))) return 1;
                 if(BoneLine(index) is { } line && normal.LengthSquared() > 1e-8f) {
                     var along = line.B - line.A;
                     var t = along.LengthSquared() > 1e-8f ? Math.Clamp(Vector3.Dot(at - line.A, along) / along.LengthSquared(), 0f, 1f) : 0f;
@@ -803,11 +665,16 @@ public sealed partial class Plugin {
                     if(MathF.Abs(lean) > 0.25f) return lean < 0 ? -1 : 1;
                 }
             }
-            // else its own normal (the game lights it by it): the skin round it says "in" for every hollow - round the
-            // eyes, by the nose, between the breasts - and turned the hand over there. Only a two-sided sheet's (a hair
-            // card's) can face either way: that one by the skin round it
-            if(!cloud.Vertices[index].TwoSided) return 1;
-            var count = LandingNeighbours(at, out var around);
+            // resting on the skin: the skin's own facing is its outside. Told from the skin round it (below), every hollow
+            // came out inside out - the small of the back, an armpit, between the breasts: a fifth of the back's points, half
+            // the chest's sides (measured) - and the hand lay palm up, inside the body. So the body's own skin as it faces;
+            // something worn too, unless skin right by it faces the other way (a lining, a hem's inside: those from the skin
+            // round them, as before - and hair, whose cards face anywhere)
+            var vertex = cloud.Vertices[index];
+            var faced = touch && vertex.Area != TouchArea.Hair;
+            if(faced && vertex.OwnSkin) return 1;
+            var count = LandingNeighbours(at, faced ? normal : default, out var around, out var opposed);
+            if(faced && !opposed) return 1;
             if(count < 4) return Vector3.Dot(normal, at - middle) < 0 ? -1 : 1;
             return Vector3.Dot(normal, at - around / count) < 0 ? -1 : 1;
         }
@@ -818,7 +685,6 @@ public sealed partial class Plugin {
         hold.AnchorSign = Array.ConvertAll(anchor, SignOf);
         hold.Near = near.ToArray();
         hold.NearSign = Array.ConvertAll(hold.Near, SignOf);
-        hold.NearPatches = surfaceOn && touch && hold.OwnBody ? SkinPatchesNear(body, pose, cloud, anchorAt, hold.Side, on != null && ArmOrHandSide(on.PartBone) == 1 - hold.Side) : null;
         hold.AnchorCloud = cloud;
         part.Dispose();
         return true;
@@ -846,11 +712,14 @@ public sealed partial class Plugin {
         // on a back that's into the body, and the palm turned over for that frame)
         if(facing.Length() / n > 0.35f) hold.AnchorFacing = facing = Vector3.Normalize(facing);
         else facing = hold.AnchorFacing != Vector3.Zero ? hold.AnchorFacing : facing.LengthSquared() > 1e-10f ? Vector3.Normalize(facing) : Vector3.UnitZ;
-        if(hold.NearRow is not { } near || !ReferenceEquals(near.Of, hold.Near)) hold.NearRow = near = new NearPoints(RowOf(cloud), hold.Near);
-        foreach(var bone in near.Bones) SkinBoneNow(body, pose, cloud, bone, out _);
-        contactOwed = (hold, toMine, turnToMine);
-        if(!surfaceOn || hold.NearPatches is not { Patches.Length: > 0 }) ContactsAll();   // (no triangles: the hand goes by these)
-        SkinUnder(body, pose, cloud, surfaceOn ? hold.NearPatches : null);
+        contactAt.Clear();
+        contactNormal.Clear();
+        for(var k = 0; k < hold.Near.Length; k++) {
+            if(!SkinPointNow(body, pose, cloud, cloud.Vertices[hold.Near[k]], out var at, out var normal) || normal == Vector3.Zero) continue;
+            contactAt.Add(toMine(at));
+            contactNormal.Add(SafeNormal(turnToMine(normal * (hold.NearSign?[k] ?? 1)), Vector3.UnitZ));
+        }
+        contactVersion++;   // (the grid for finding the nearest of them is made again when next asked)
         return true;   // (the spot's found - few points round it for the fingers or not: that sent the hand off the skin)
     }
 
@@ -949,8 +818,10 @@ public sealed partial class Plugin {
         // (whether it would have been made: its first 30 points. Then every bone its points hang off, each once - which
         // order they're read in changes nothing, only which are)
         var made = 0;
-        var row = RowOf(cloud);
-        foreach(var i in row.Torso) if(RowAt(body, pose, cloud, row, i, out _) && RowFacing(cloud, row, i) != Vector3.Zero && ++made >= 30) break;
+        foreach(var v in cloud.Vertices) {
+            if(v.Kind is not (ZoneKind.Body or ZoneKind.Breasts)) continue;
+            if(SkinPointNow(body, pose, cloud, v, out _, out var normal) && normal != Vector3.Zero && ++made >= 30) break;
+        }
         foreach(var bone in cloud.TorsoBones ??= TorsoBonesOf(cloud, half: false)) SkinBoneNow(body, pose, cloud, bone, out _);
         return made >= 30;
     }

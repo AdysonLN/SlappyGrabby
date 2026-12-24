@@ -26,15 +26,16 @@ public sealed partial class Plugin {
     };
     private static readonly string[] EyeBoneNames = { "j_f_eye_l", "j_f_eye_r" };
 
-    /// <summary>(The bone update) something of the cum landed on someone's skin here: an eye there shut, or squinting.</summary>
-    private void CumEyeHit(nint actor, Vector3 at) {
+    /// <summary>(The bone update) something of the cum landed on someone's skin here: an eye there shut, or squinting.
+    /// <paramref name="measured"/>: met on their measured surface - the eyes taken as that has the face.</summary>
+    private void CumEyeHit(nint actor, Vector3 at, bool measured) {
         KeptSyncTouched(actor);   // (a pair's: something's on them again - CumKeepSync.cs)
         if(!config.CumEyeClose || actor == 0 || DrawnLalafell(actor)) return;
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootSize)) return;
         var size = MathF.Max(rootSize.Y, 0.3f);
         var now = clock.Elapsed.TotalSeconds;
         for(var side = 0; side < 2; side++) {
-            if(!EyeAt(actor, side, rootAt, rootTurn, rootSize, out var eye)) continue;
+            if(!EyeAt(actor, side, rootAt, rootTurn, rootSize, measured, out var eye)) continue;
             var far = Vector3.Distance(eye, at) / size;
             // (right on it: shut; a little off: a squint, less the further - past 3.5 cm nothing)
             var shut = far < 0.016f ? 1f : far < 0.035f ? 0.75f * (1f - (far - 0.016f) / 0.019f) + 0.25f : 0f;
@@ -52,13 +53,16 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where one of their eyes is (world): the face's eye bone, in the body's space, out to the world.</summary>
-    private static unsafe bool EyeAt(nint actor, int side, Vector3 rootAt, Quaternion rootTurn, Vector3 rootSize, out Vector3 at) {
+    private unsafe bool EyeAt(nint actor, int side, Vector3 rootAt, Quaternion rootTurn, Vector3 rootSize, bool measured, out Vector3 at) {
         at = default;
         var pose = FacePose(actor);
         if(pose == null) return false;
         var index = FaceBone(pose, EyeBoneNames[side]);
         if(!PeekModel(pose, index, out var t)) return false;
-        at = rootAt + Vector3.Transform(new Vector3(t.Translation.X, t.Translation.Y, t.Translation.Z) * rootSize, rootTurn);
+        var eye = new Vector3(t.Translation.X, t.Translation.Y, t.Translation.Z);
+        var body = Pose(actor, out _);
+        if(measured && body != null) eye = Vector3.Transform(eye, HungShift(BodyFor(actor), body, pose));
+        at = rootAt + Vector3.Transform(eye * rootSize, rootTurn);
         return float.IsFinite(at.X + at.Y + at.Z);
     }
 

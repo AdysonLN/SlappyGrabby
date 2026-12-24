@@ -101,7 +101,7 @@ public sealed partial class Plugin {
             if(ObjectAlive(actor)) fresh.Add(actor);
         }
         foreach(var gone in dpsDraws.Where(e => at - e.Value.Seen >= 2).Select(e => e.Key).ToList()) dpsDraws.Remove(gone);
-        if(alignOpen && config.AutoAlign && lineUp == null) alignDrawerOpen = true;
+        if(alignOpen && config.AutoAlign && lineUp == null && !AnimHeld(me)) alignDrawerOpen = true;   // (another plugin places you: nothing to nudge)
         if(fresh.Count == 0 || lineUp != null || !config.AutoAlign) return;
         // (a chain the climax sequence is playing: left to it)
         var sequenced = SequenceOn ? new HashSet<nint>(TimelineGroup(SequenceLead())) : null;
@@ -114,7 +114,7 @@ public sealed partial class Plugin {
             var started = 0;
             foreach(var actor in chain) {
                 if(!synced.Add(actor)) continue;
-                if(dpsPoseByIpc.Any(k => k.Giver == actor || k.Receiver == actor)) continue;
+                if(dpsPoseByIpc.Any(k => k.Giver == actor || k.Receiver == actor) || TimedByIpc(actor)) continue;
                 animSyncs.Enqueue((actor, 0));
                 started++;
             }
@@ -130,6 +130,8 @@ public sealed partial class Plugin {
         var who = new HashSet<nint>();
         foreach(var (from, on, _, _) in dpsNow) { who.Add(from); who.Add(on); }
         if(who.Count == 0) { Say("[Slappy & Grabby] nobody around you is in a DPS."); return; }
+        who.RemoveWhere(TimedByIpc);
+        if(who.Count == 0) { Say("[Slappy & Grabby] not synced: another plugin plays their animations now."); return; }
         foreach(var actor in who) animSyncs.Enqueue((actor, 0));
         Say($"[Slappy & Grabby] synced: {who.Count} in a DPS started over together.");
     }
@@ -199,7 +201,8 @@ public sealed partial class Plugin {
         foreach(var (from, on, _, _) in dpsNow) if((from == me && on != who) || (on == me && from != who)) { another = true; break; }
         // (a hand: the arm reaches it - nothing to line up; the mouth, the breasts: the body goes to it itself - the head
         // leans in, you crouch to it - so neither's moved)
-        if(!config.AutoAlign || another || DpsHand(which) || which == 2 || which == DpsTits) {
+        // (another plugin's animation on either of you: placed by it - AnimSync.cs)
+        if(!config.AutoAlign || another || DpsHand(which) || which == 2 || which == DpsTits || AnimHeld(me) || AnimHeld(who)) {
             if(which == 2 && bottom) Targets.Target = null;
             DpsBegin(who, ident, which, bottom);
             return;
@@ -248,7 +251,7 @@ public sealed partial class Plugin {
     private (Vector3 Auto, float Rotation)? alignLeft;   // (not lined up now, but still where an earlier line-up or nudge put you: on from there)
     private double alignDpsSeenAt = double.MinValue;     // (a DPS with you last seen - yours, or one someone else started)
     // (usable in any DPS with you in it, whoever started it: on top of the line-up's offset - or, none, from where you are)
-    internal bool AlignNudgeReady => lineUp == null && (linedUpFor != null || AlignInDps);
+    internal bool AlignNudgeReady => lineUp == null && (linedUpFor != null || AlignInDps) && !AnimHeld(Objects.LocalPlayer?.Address ?? 0);
     private bool AlignInDps => myDps.Count > 0 || clock.Elapsed.TotalSeconds - alignDpsSeenAt < 2;   // (gone a moment isn't over)
 
     /// <summary>The nudge as set now, on top of the line-up's offset (none: from nothing).</summary>
@@ -398,6 +401,9 @@ public sealed partial class Plugin {
         if(seen.Frame < job.ReadyFrame) return;
         if(!seen.Ok) { Fail(job.Bottom ? $"{NameOf(job.Partner)}'s body has no shaft bones - or yours has no {DpsNames[job.Which]} bone." : $"your body has no shaft bones - or {NameOf(job.Partner)}'s has no {DpsNames[job.Which]} bone."); return; }
         if(!job.Zeroed) { job.Zeroed = true; job.ReadyFrame = seen.Frame + LineUpSettleFrames; return; }
+        // (a measured body: the spot's side moved as far as its own is off the usual one - MeasuredBody.cs HoleAt, MeasuredRests)
+        if(job.Bottom) seen.From += LineUpShift(me.Address, job.Which);
+        else seen.To += LineUpShift(job.Partner, job.Which);
 
         var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, seen.TheirYaw);
         var target = job.Which == DpsTits ? (job.Bottom ? seen.To + Vector3.Transform(TitsData.LineUpOffset, turn) : seen.To - Vector3.Transform(TitsData.LineUpOffset, turn))
@@ -474,6 +480,33 @@ public sealed partial class Plugin {
             if(LoggingOn) Log.Debug($"[lineup] done: offset {j.Auto} rotate {j.AutoRotation:0.00} in {j.Passes} passes");
             DpsBegin(j.Partner, j.Ident, j.Which, j.Bottom);
         }
+    }
+
+    /// <summary>How far (world) the bend's way into a pussy / butthole is from where it'd be on a body not measured: its spot
+    /// left as it comes put on the measured opening (HoleAt). None for the other spots, a spot moved, or not measured.
+    /// <paramref name="given"/>: that spot's, instead of the one it has.</summary>
+    private Vector3 LineUpHoleShift(nint actor, int which, DpsHole? given = null) {
+        if(!config.MeasuredSpots || which is not (0 or 1)) return Vector3.Zero;
+        var hole = given ?? DpsHoleFor(actor, which);
+        return LineUpTurned(actor, which, HoleAt(actor, which, hole) - hole.At);
+    }
+
+    /// <summary>The same for a mouth and breasts too: how far (world) the measured ones are from where the bones they're lined up
+    /// by have them.</summary>
+    private Vector3 LineUpShift(nint actor, int which) => which switch {
+        0 or 1 => LineUpHoleShift(actor, which),
+        2 => LineUpTurned(actor, which, MeasuredAsk(actor)?.Rests?.LipsBy ?? Vector3.Zero),
+        DpsTits => LineUpTurned(actor, which, MeasuredAsk(actor)?.Rests?.BreastsBy ?? Vector3.Zero),
+        _ => Vector3.Zero,
+    };
+
+    /// <summary>A way in the space of a spot's bone, as that bone's turned now (world) - none over 10 cm.</summary>
+    private unsafe Vector3 LineUpTurned(nint actor, int which, Vector3 moved) {
+        if(moved.LengthSquared() < 1e-8f) return Vector3.Zero;
+        var pose = Pose(actor, out _);
+        if(pose == null || !Read(pose, BoneIndex(HandBody(actor), pose, DpsBone(which)), out _, out var boneTurn) || !Root(actor, out _, out var rootTurn, out var rootScale)) return Vector3.Zero;
+        var shift = Vector3.Transform(Vector3.Transform(moved, boneTurn) * rootScale, rootTurn);
+        return float.IsFinite(shift.X + shift.Y + shift.Z) && shift.Length() < 0.1f ? shift : Vector3.Zero;
     }
 
     private static float AngleDelta(float a, float b) {

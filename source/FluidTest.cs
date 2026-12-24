@@ -73,7 +73,7 @@ public sealed partial class Plugin {
     }
 
     private FluidLook FluidLookOf(nint who) {
-        if(who == (SelfActor()?.Address ?? 0)) return FluidLookFrom(mainConfig);
+        if(who == (SelfActor()?.Address ?? 0)) return FluidLookFrom(SettingsFor(who));   // (yours - or, posed as an actor with its own, those)
         if(FluidActor(who)) return FluidLookFrom(SettingsFor(who));   // (an actor of yours: its own settings)
         return RemoteFor(who)?.Fluids ?? new FluidLook();
     }
@@ -102,8 +102,9 @@ public sealed partial class Plugin {
 
     /// <summary>Squirting: a few gushes out of the pussy (false: its hole isn't set up, or not now).</summary>
     internal bool SquirtStart() {
-        var caged = SelfActor() is { } me && CageSquirtMode(me.Address) != 0;   // (in a cage set to squirt: out of its hole)
-        if(SelfLalafell || !CumOn || (!caged && !mainConfig.SquirtSpotSet && MyHole(0) is not { Set: true })) return false;
+        var me = SelfActor()?.Address ?? 0;
+        var caged = me != 0 && CageSquirtMode(me) != 0;   // (in a cage set to squirt: out of its hole)
+        if(SelfLalafell || !CumOn || (!caged && !SettingsFor(me).SquirtSpotSet && DpsHoleFor(me, 0) is not { Set: true })) return false;
         RunStart(squirtRun);
         squirtSent++;   // (sent: your pairs see it too)
         return true;
@@ -156,9 +157,10 @@ public sealed partial class Plugin {
     internal void FluidsOnClimax(double delay) {
         if(SelfLalafell || !CumOn || SelfActor() is not { } me) return;
         var at = clock.Elapsed.TotalSeconds + delay;
-        if(mainConfig.SquirtOnClimax && FingeredInWords(me.Address) && !squirtRun.Flowing(at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
+        var s = SettingsFor(me.Address);
+        if(s.SquirtOnClimax && FingeredInWords(me.Address) && !squirtRun.Flowing(at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
         // (milk: with coming as it builds, or together - not from the heart's Cum / Squirt: there it's its own button, Shoot milk)
-        if(mainConfig.LactateOnClimax && !fromHeartButton && !milkRun.Flowing(at - delay) && milkPendingAt < 0) milkPendingAt = at;
+        if(s.LactateOnClimax && !fromHeartButton && !milkRun.Flowing(at - delay) && milkPendingAt < 0) milkPendingAt = at;
     }
 
     private double pussyFingeredSince = -1, dpsMilkSince = -1;
@@ -193,18 +195,19 @@ public sealed partial class Plugin {
             if(milkPendingAt >= 0 && t >= milkPendingAt) { milkPendingAt = -1; MilkStart(); }
             // (dripping on and on: milk while your breasts are round a shaft; your pussy once fingered half a minute)
             var me = SelfActor()?.Address ?? 0;
+            var s = SettingsFor(me);
             var ok = me != 0 && config.Enabled && CumOn && !SelfLalafell;
-            var titjob = ok && mainConfig.MilkDrips && TakingTits(me);
-            var inDps = ok && mainConfig.MilkDripsDps && InOwnDps(me);
+            var titjob = ok && s.MilkDrips && TakingTits(me);
+            var inDps = ok && s.MilkDripsDps && InOwnDps(me);
             if(!inDps) dpsMilkSince = -1;
             else if(dpsMilkSince < 0) dpsMilkSince = t;
             milkRun.Steady = titjob || (inDps && t - dpsMilkSince >= 30);
             if(milkRun.Steady) milkRun.DripUntil = Math.Max(milkRun.DripUntil, t + 0.5);
-            var fingered = ok && mainConfig.PussyDrips && MeHasPussy && PussyFingered(me);
+            var fingered = ok && s.PussyDrips && MeHasPussy && PussyFingered(me);
             if(!fingered) pussyFingeredSince = -1;
             else if(pussyFingeredSince < 0) pussyFingeredSince = t;
             squirtRun.Steady = fingered && t - pussyFingeredSince >= 30;
-            if(squirtRun.Steady && (mainConfig.SquirtSpotSet || MyHole(0) is { Set: true })) squirtRun.DripUntil = Math.Max(squirtRun.DripUntil, t + 0.5);
+            if(squirtRun.Steady && (s.SquirtSpotSet || DpsHoleFor(me, 0) is { Set: true })) squirtRun.DripUntil = Math.Max(squirtRun.DripUntil, t + 0.5);
         }
         ApplyMilkHands();   // (the Milk key: the breasts held, milked - MilkKey.cs)
         ApplyFluid(squirtRun, squirtLoop);
@@ -217,7 +220,7 @@ public sealed partial class Plugin {
         var using_ = fluidPicking != 0 || dpsDevWindow.IsOpen || renderFrame - fluidSpotsShownFrame < 10 || squirtRun.Busy(now) || milkRun.Busy(now);
         // (kept in a list of their own: the hands' list is made again each frame without them - measured only now and then, off)
         var measured = new System.Collections.Generic.List<nint>(2);
-        if(using_ && (mainConfig.SquirtSpotSet || mainConfig.MilkSpotSet || fluidPicking != 0) && SelfActor() is { } self) measured.Add(self.Address);
+        if(using_ && SelfActor() is { } self && (SettingsFor(self.Address) is { SquirtSpotSet: true } or { MilkSpotSet: true } || fluidPicking != 0)) measured.Add(self.Address);
         // (the actor being edited: its spots measured the same, while they're picked or shown)
         if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) measured.Add(edited);
         // (whoever's legs are posed - crouched, knelt: measured too - where their feet and knees are really drawn, KissLegs.cs)
@@ -236,9 +239,17 @@ public sealed partial class Plugin {
             if(!ObjectAlive(actor)) continue;
             // (posed legs: always taken here, at the very end - the hands' own record is from the middle of the frame)
             var legs = legMeasure.Contains(actor);
-            if(legs || Array.IndexOf(followed, actor) < 0) RecordPre(actor);
+            // (one of the hands' list from before, with no hand on anyone now: theirs isn't taken any more)
+            if(legs || Array.IndexOf(followed, actor) < 0 || MeasuredUnrecorded(actor)) RecordPre(actor);
             if(legs) BodyFor(actor).LegPreFrame = renderFrame;
         }
+        // (spots measured: whoever has a remote's nipple clamps on - and whose measured spots something went by this frame -
+        // MeasuredBody.cs. Whoever took their bones earlier: these go on once the breasts have bounced)
+        if(config.MeasuredSpots)
+            foreach(var run in toyRuns)
+                if(run.Gear[RemoteClamps] is { On: true, Own: false }) MeasuredRecord(run.Receiver);
+        foreach(var actor in measuredUsed) MeasuredRecord(actor);
+        measuredUsed.Clear();
     }   // (measured for the liquids' spots - Customize+: the draw step's, with the hands')
 
     /// <summary>Where it comes out (world) and which way, by source: the pussy's opening - or a nipple (0 left, 1 right).</summary>
@@ -287,6 +298,13 @@ public sealed partial class Plugin {
             var outward = SafeNormal(-way, -Vector3.UnitY);
             at = opening + outward * 0.004f * scale.Y;
             dir = FluidAim(run, look, forward);
+            return float.IsFinite(at.X + dir.X);
+        }
+        // (milk, with no spot picked, on a measured body: out of the nipple, as out of a picked one - MeasuredBody.cs)
+        if(!look.MilkSet && MeasuredNipple(who, source, 0.003f, out var front, out var skinOut)) {
+            measuredUsed.Add(who);
+            at = front;
+            dir = FluidAim(run, look, SafeNormal(skinOut + forward, forward));
             return float.IsFinite(at.X + dir.X);
         }
         var pose = Pose(who, out _);

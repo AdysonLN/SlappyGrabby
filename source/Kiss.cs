@@ -268,7 +268,7 @@ public sealed partial class Plugin {
                     bool picked;
                     nint actor;
                     int vertex;
-                    try { picked = MeshPick(mouse, camera, actors, out actor, out _, out _, out vertex); }
+                    try { picked = MeshPick(mouse, camera, actors, out actor, out _, out _, out vertex, out _); }
                     finally { pickNoHair = false; }
                     if(picked && vertex >= 0 && actor != self.Address) {
                         if(!slide || pressed || kissMine == null) kissPressMouse = mouse;
@@ -317,7 +317,7 @@ public sealed partial class Plugin {
         var asking = string.Empty;
         var now = DateTime.UtcNow;
         var kisser = SelfActor()?.Address ?? self.Address;   // (GPose: your GPose copy - or your GPose target: GPose.cs)
-        if(kissMine is { } mineNow && !SelfLalafell) {
+        if(kissMine is { } mineNow && !LalaGuard(mineNow.Actor) && !DrawnLalafell(kisser)) {
             // (a pair: only once they've said yes - asked on their side as your lips go for them; said no: off, and not
             // tried again for a while. An NPC, your test copy: nobody to ask)
             if(RemoteFor(mineNow.Actor) is not { } theirs) (all ??= new()).Add((kisser, mineNow.Actor, mineNow.Vertex, kissTilt, KissHow));
@@ -921,13 +921,19 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The lips against the head's joint (the head's own turned axes): where the face's own lip joints are,
-    /// right now (the face as it's drawn) - none found: about where a face has them.</summary>
-    private unsafe Vector3 KissLipsOf(nint actor, hkaPose* pose, int head, Quaternion restHead, float unit) {
-        var lips = KissLipsBase(actor, pose, head, restHead, unit);
+    /// right now (the face as it's drawn) - none found: about where a face has them. <paramref name="measured"/>: nobody
+    /// clicked them - on a measured face, the middle of its lips.</summary>
+    private unsafe Vector3 KissLipsOf(nint actor, hkaPose* pose, int head, Quaternion restHead, float unit, bool measured = true) {
         // (moved by where they clicked their own lips - theirs as sent, yours as set)
         var off = MineFor(actor) ? (config.LipsOffsetSet ? config.LipsOffset : Vector3.Zero) : StyleFor(actor) is { LipsOffset: { } theirs } ? theirs : Vector3.Zero;
+        if(measured && off == Vector3.Zero && KissLipsMeasured(actor, restHead) is { } own) return own;
+        var lips = KissLipsBase(actor, pose, head, restHead, unit);
         return off == Vector3.Zero ? lips : lips + off * unit;
     }
+
+    /// <summary>The same as measured (MeasuredBody.cs) - as the lips rest: read as drawn, they'd have what the mouth did last
+    /// frame in them, and the head going by them would bob with it.</summary>
+    private Vector3? KissLipsMeasured(nint actor, Quaternion restHead) => MeasuredMouth(actor) is { } mouth ? Vector3.Transform(mouth.Rest * mouth.Size, restHead) : null;
 
     private static long lipsUnreadSaid;
 
@@ -1015,9 +1021,9 @@ public sealed partial class Plugin {
     internal bool lipsPicking;
     private bool lipsMouseWas = true;
 
-    /// <summary>Your head as it is now: where it is, how it's turned off its rest (model), your size, the lips found.</summary>
-    private unsafe bool MyHeadFrame(nint me, out Vector3 rootAt, out Quaternion rootTurn, out Vector3 rootScale, out Vector3 headAt, out Quaternion turned, out float unit, out Vector3 lipsBase) {
-        rootAt = headAt = lipsBase = rootScale = default; rootTurn = turned = Quaternion.Identity; unit = 0f;
+    /// <summary>Your head as it is now: where it is, how it's turned off its rest (model), your size, the lips found - and as measured.</summary>
+    private unsafe bool MyHeadFrame(nint me, out Vector3 rootAt, out Quaternion rootTurn, out Vector3 rootScale, out Vector3 headAt, out Quaternion turned, out float unit, out Vector3 lipsBase, out Vector3? lipsMeasured) {
+        rootAt = headAt = lipsBase = rootScale = default; rootTurn = turned = Quaternion.Identity; unit = 0f; lipsMeasured = null;
         var pose = Pose(me, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null || !Root(me, out rootAt, out rootTurn, out rootScale)) return false;
         var body = HandBody(me);
@@ -1029,6 +1035,7 @@ public sealed partial class Plugin {
         var restHead = RestTransform(pose, head).Turn;
         turned = Quaternion.Normalize(headTurn * Quaternion.Inverse(restHead));
         lipsBase = KissLipsBase(me, pose, head, restHead, unit);
+        lipsMeasured = KissLipsMeasured(me, restHead);
         return true;
     }
 
@@ -1044,9 +1051,11 @@ public sealed partial class Plugin {
         const string hint = "Click the middle of your lips (Esc: cancel)";
         draw.AddText(mouse + new Vector2(19, 9), 0xE0000000, hint);
         draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
-        if(!MyHeadFrame(self.Address, out var rootAt, out var rootTurn, out var rootScale, out var headAt, out var turned, out var unit, out var lipsBase)) return true;
+        if(!MyHeadFrame(self.Address, out var rootAt, out var rootTurn, out var rootScale, out var headAt, out var turned, out var unit, out var lipsBase, out var lipsMeasured)) return true;
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
-        var lipsNow = World(headAt + Vector3.Transform(lipsBase + (config.LipsOffsetSet ? config.LipsOffset * unit : Vector3.Zero), turned));
+        // (never clicked: where a kiss goes then - as measured, if they are)
+        var clicked = config.LipsOffsetSet ? config.LipsOffset * unit : Vector3.Zero;
+        var lipsNow = World(headAt + Vector3.Transform(clicked == Vector3.Zero && lipsMeasured is { } own ? own : lipsBase + clicked, turned));
         if(GameGui.WorldToScreen(lipsNow, out var nowDot)) { draw.AddCircleFilled(nowDot, 4 * UiScale, 0xFFFFB040, 16); draw.AddCircle(nowDot, 6.5f * UiScale, 0xFFFFFFFF, 20, 1.2f); }
         if(ImGui.GetIO().WantCaptureMouse) return true;
         // (the point on a flat front through where the lips are found, facing the way the face does, under the mouse)

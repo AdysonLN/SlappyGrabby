@@ -466,8 +466,22 @@ public sealed partial class Plugin {
         var outward = new Vector3(MathF.Sin(tilt), -MathF.Cos(tilt), 0f);
         var up = new Vector3(outward.Y, -outward.X, 0f);
         if(up.X > 0f) up = -up;
-        var cm = middle + outward * ((run.Set.Tongue ? OralLickNear : OralLickNearBare) + run.Gap);
-        var hers = kosiAt + Vector3.Transform(cm * (raceScale / 100f), kosiTurn);
+        var off = outward * ((run.Set.Tongue ? OralLickNear : OralLickNearBare) + run.Gap);
+        Vector3 lips;
+        var measured = true;
+        // (her body measured: off her clit's own skin - MeasuredBody.cs)
+        if(MeasuredAsk(from)?.Openings[0] is { } its && its.Clit != default) lips = its.Clit + off * (raceScale / 100f);
+        else {
+            // (none that tells: along her skin to where her pussy really is, as the fingers are - not out of it: how far the
+            // lips keep off her stays)
+            var shift = MeasuredOpeningShift(from, raceScale);
+            measured = shift != Vector3.Zero;
+            shift -= outward * Vector3.Dot(shift, outward);
+            lips = (middle + off) * (raceScale / 100f) + shift;
+        }
+        // (either was measured against her hips as they're drawn: from there too - Customize+ can have them moved by a cm)
+        if(measured && MeasuredHip(from, out var hipAt, out var hipTurn)) (kosiAt, kosiTurn) = (hipAt, hipTurn);
+        var hers = kosiAt + Vector3.Transform(lips, kosiTurn);
         goal = herAt + Vector3.Transform(hers * herScale, herTurn);
         facing = Vector3.Transform(Vector3.Transform(outward, kosiTurn), herTurn);
         // (the lick's length goes by her height - not her race's, as fingering's nudge)

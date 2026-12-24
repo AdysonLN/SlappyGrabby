@@ -43,22 +43,7 @@ public sealed partial class Plugin {
     /// <paramref name="turn"/> under a parent at <paramref name="upTurn"/>, its rest (local) turn <paramref name="rest"/>.</summary>
     private static float JointOverTurn(int entry, Quaternion rest, Quaternion upTurn, Quaternion turn, float room) {
         var (_, twistMin, twistMax, bendMin, bendMax) = JointLimitTable[entry];
-        var off = Quaternion.Normalize(Quaternion.Inverse(rest) * Quaternion.Inverse(upTurn) * turn);
-        if(off.W < 0) off = Quaternion.Negate(off);
-        var twistQ = new Quaternion(off.X, 0f, 0f, off.W);
-        if(twistQ.LengthSquared() < 1e-10f) return 0f;
-        twistQ = Quaternion.Normalize(twistQ);
-        var twist = 2f * MathF.Atan2(twistQ.X, twistQ.W) * 180f / MathF.PI;
-        if(twist > 180f) twist -= 360f;
-        if(twist < -180f) twist += 360f;
-        var bendQ = Quaternion.Normalize(off * Quaternion.Inverse(twistQ));
-        if(bendQ.W < 0) bendQ = Quaternion.Negate(bendQ);
-        var bendAngle = 2f * MathF.Acos(Math.Clamp(bendQ.W, -1f, 1f));
-        var bs = MathF.Sqrt(MathF.Max(1f - bendQ.W * bendQ.W, 0f));
-        var bend = (bs > 1e-6f ? new Vector3(bendQ.X, bendQ.Y, bendQ.Z) / bs * bendAngle : Vector3.Zero) * (180f / MathF.PI);
-        static float Past(float v, float lo, float hi) => v < lo ? lo - v : v > hi ? v - hi : 0f;
-        var over = MathF.Max(Past(twist, twistMin - room, twistMax + room), MathF.Max(Past(bend.Y, bendMin.X - room, bendMax.X + room), Past(bend.Z, bendMin.Y - room, bendMax.Y + room)));
-        return float.IsFinite(over) ? over : 0f;
+        return ArmReaching.JointOver(new JointBox(twistMin, twistMax, bendMin, bendMax), rest, upTurn, turn, room);   // (the sum's there: the reach is judged by it too)
     }
 
     /// <summary>How near and far a wrist may be from its shoulder, for an arm of these two lengths (pose units): false for

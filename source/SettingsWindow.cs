@@ -308,6 +308,9 @@ public sealed partial class Plugin {
                 if(plugin.leashLines.Count == 0 && plugin.leashCarry) { if(NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null, "leashcarry")) { plugin.HideMyLeashNow(); plugin.leashCarry = false; } anything = true; }
                 if(plugin.fightOn) { if(NowRow(FontAwesomeIcon.FistRaised, "Fight", "you're in one", null, "fightnow")) plugin.FightCommand("leave"); anything = true; }
                 if(plugin.phoneUp) { if(NowRow(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", null, "phonenow")) plugin.PutPhoneAway(); anything = true; }
+                var animOn = plugin.AnimOn;
+                var animShown = NowAnimation(animOn);
+                anything |= animOn;
                 if(plugin.RpMineNamed() is { Length: > 0 } props) { if(NowRow(FontAwesomeIcon.Smoking, "Props", props, null, "propsnow")) plugin.PutPropsAway(false); anything = true; }
                 if(plugin.HoldingToys) { if(NowRow(FontAwesomeIcon.HandHolding, "Toys", plugin.toyInHand[0] >= 0 && plugin.toyInHand[1] >= 0 ? "in both hands" : "in your hand", null, "toysnow")) plugin.toyInHand[0] = plugin.toyInHand[1] = -1; anything = true; }
                 var remoteRow = 0;
@@ -319,10 +322,13 @@ public sealed partial class Plugin {
                         foreach(var pair in plugin.dpsNow)
                             if(pair.From == me.Address || pair.On == me.Address) { dps = true; break; }
                     }
-                    ImGui.AlignTextToFramePadding();
-                    ImGui.TextColored(dps ? Amber : Muted, dps ? "DPS active" : "No active interactions");
+                    if(dps || !animShown) {
+                        ImGui.AlignTextToFramePadding();
+                        ImGui.TextColored(dps ? Amber : Muted, dps ? "DPS active" : "No active interactions");
+                    }
                     anything = dps;
                 }
+                if(!animShown && plugin.AnimIdle() is { } idle) NowRow(FontAwesomeIcon.Film, "Animation", idle, null);
                 var rowsEnd = ImGui.GetCursorPosY();
                 var height = MathF.Max(rowsEnd - cardStartY - style.ItemSpacing.Y, 30 * Scale);
                 ImGui.SetCursorPos(new Vector2(CardInsetLeft + layout - CardInset * 2 - stopWidth, cardStartY));
@@ -717,10 +723,12 @@ public sealed partial class Plugin {
 
         private static float RoleWidth => MathF.Max(ImGui.CalcTextSize("TOP").X, ImGui.CalcTextSize("BOT").X) + 12 * Scale;
         private static float DpsControls => ActionLead + 38 * Scale + 2 * RoleWidth + 10 * Scale;
-        private static float DpsRowWidth(bool names) {
+        // (the buttons at the DPS row's right: its settings - and Plappy's library, only while it runs)
+        private float DpsRight => (plugin.PluginHere(Plappy).Opens ? 76 : 42) * Scale;
+        private float DpsRowWidth(bool names) {
             var cell = 24 * Scale;
-            if(names) foreach(var spot in DpsShortSpots) cell = MathF.Max(cell, ImGui.CalcTextSize(spot).X + 10 * Scale);
-            return DpsControls + CompactSpots.Length * cell + (CompactSpots.Length - 1) * 4 * Scale + 42 * Scale;
+            if(names) foreach(var spot in DpsShortSpots) cell = MathF.Max(cell, ImGui.CalcTextSize(spot).X + 6 * Scale);
+            return DpsControls + CompactSpots.Length * cell + (CompactSpots.Length - 1) * 4 * Scale + DpsRight;
         }
 
         private static bool CompactRoleSwitch(Vector2 at, float height, ref bool bottom) {
@@ -771,7 +779,7 @@ public sealed partial class Plugin {
                 var bottom = config.CompactBottom;
                 var key = bottom ? "r" : "g";
                 var gap = 4 * Scale;
-                var cell = (width - DpsControls - 42 * Scale - (CompactSpots.Length - 1) * gap) / CompactSpots.Length;
+                var cell = (width - DpsControls - DpsRight - (CompactSpots.Length - 1) * gap) / CompactSpots.Length;
                 for(var i = 0; i < CompactSpots.Length; i++) {
                     var (which, letter, name) = CompactSpots[i];
                     var lit = (bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);
@@ -782,6 +790,12 @@ public sealed partial class Plugin {
                     BindPopup($"{key}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }
                 DpsPartPicker();
+            }
+            if(plugin.PluginHere(Plappy).Opens) {
+                ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 70 * Scale, top));
+                if(ActionTile("plappy", FontAwesomeIcon.Film, null, new Vector2(height), plugin.AnimOn || plugin.AnimAsks().Count > 0, Amber, AmberLit)) OpenPlugin(Plappy);
+                if(ImGui.IsItemHovered()) PluginTip.Show("Plappy", "Plappy's library: pick a partner animation and play it with your pairs - again: away.  (/plappy)", ("Plappy", "LMB"), ("Command", "RMB"));
+                BindPopup("plappy", "Plappy", 0, TileCommand("plappy"));
             }
             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 36 * Scale, top));
             if(ActionTile("dpssettings", FontAwesomeIcon.SlidersH, null, new Vector2(height), false, Amber, AmberLit)) plugin.OpenDps(true);
@@ -866,7 +880,7 @@ public sealed partial class Plugin {
         private static int TileKey(string id) => id switch { "hold" => 5, "carry" => 13, "tail" => 23, "kiss" => 15, "hug" => 16, "leash" => 14, _ => 0 };
         private static string TileCommand(string id) => id switch {
             "hold" => "/slappy hold", "carry" => "/slappy carry", "tail" => "/slappy tail", "kiss" => "/slappy kiss target", "hug" => "/slappy hug",
-            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon", "face" => "/slappy faces", "signs" => "/slappy signs", "props" => "/slappy props", _ => string.Empty,
+            "leash" => "/slappy leash", "fight" => "/slappy fight", "phone" => "/slappy phone", "dangle" => "/slappy dangle", "balloon" => "/slappy balloon", "face" => "/slappy faces", "signs" => "/slappy signs", "props" => "/slappy props", "plappy" => "/plappy", _ => string.Empty,
         };
         private static string DpsCommandText(int which, bool bottom) =>
             $"/slappy {(bottom ? "bot" : "top")} {(which switch { 0 => "pussy", 1 => "butthole", 2 => "mouth", DpsLeftHand => "lhand", DpsTits => "tits", _ => "rhand" })}";
@@ -1024,8 +1038,29 @@ public sealed partial class Plugin {
             return any;
         }
 
+        /// <summary>Plappy's: who asks you, then the one that's on or asked for and everyone's part in it, or how it ended.
+        /// Whether there was any of it.</summary>
+        private bool NowAnimation(bool on) {
+            var asks = plugin.AnimAsks();
+            foreach(var (from, token, text) in asks)
+                if(NowRow(FontAwesomeIcon.QuestionCircle, "Asks you", text, null, $"animask{from.Uid}", endTip: "Say no")) plugin.AnimDeny(from, token);
+            var rows = plugin.AnimRows();
+            for(var i = 0; i < rows.Count; i++) {
+                var icon = rows[i].Mark switch {
+                    AnimMark.Asked => FontAwesomeIcon.Clock,
+                    AnimMark.Working => FontAwesomeIcon.HourglassHalf,
+                    AnimMark.Ready => FontAwesomeIcon.Check,
+                    AnimMark.Over => FontAwesomeIcon.InfoCircle,
+                    _ => FontAwesomeIcon.Film,
+                };
+                // (the first is the animation's own: its x ends it)
+                if(NowRow(icon, rows[i].What, rows[i].Rest, null, i == 0 && on ? "animnow" : null)) plugin.AnimStop();
+            }
+            return asks.Count + rows.Count > 0;
+        }
+
         /// <summary>One row: its icon, what (muted), the rest - a depth bar if there is one - and an x if it can end.</summary>
-        private bool NowRow(FontAwesomeIcon icon, string what, string rest, float? deep, string? endId = null, (int Current, Action<int> Switch)? pick = null) {
+        private bool NowRow(FontAwesomeIcon icon, string what, string rest, float? deep, string? endId = null, (int Current, Action<int> Switch)? pick = null, string endTip = "End this one") {
             var draw = ImGui.GetWindowDrawList();
             var at = ImGui.GetCursorScreenPos();
             var line = ImGui.GetTextLineHeight();
@@ -1057,7 +1092,7 @@ public sealed partial class Plugin {
                 ended = ImGui.SmallButton(FontAwesomeIcon.Times.ToIconString() + "##" + endId);
                 ImGui.PopFont();
                 ImGui.PopStyleColor();
-                Tip("End this one");
+                Tip(endTip);
             }
             if(deep is { } inside) {
                 // (how deep: a bar under it, and the centimetres)
@@ -1537,7 +1572,7 @@ public sealed partial class Plugin {
         private readonly Dictionary<int, (string[] Names, int Current, Action<int> Set)> rowPicks = new();
         private readonly Dictionary<int, Action> rowCogs = new();
         private readonly Dictionary<int, (string[] Names, int Current, Action<int> Set)> rowModes = new();   // (a row's modes: where the depth goes - Grab Tits)
-        private static string[] CarryOrderNames => carryOrderNames ??= Array.ConvertAll(CarryData.Order, k => CarryData.Names[k]);
+        internal static string[] CarryOrderNames => carryOrderNames ??= Array.ConvertAll(CarryData.Order, k => CarryData.Names[k]);
         private static string[]? carryOrderNames;
         private static readonly string[] DpsWindowSpots = { "Pussy", "Anus", "Oral", "Left hand", "Right hand", "Titjob" };
         private static readonly int[] DpsTileOrder = { 0, 1, 2, DpsTits, DpsLeftHand, DpsRightHand };

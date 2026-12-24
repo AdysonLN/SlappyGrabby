@@ -92,6 +92,7 @@ public sealed partial class Plugin {
         remote.PointAim = remote.RaisedSign?.Kind == Gesture.Point ? ReadPoint(d) : null;
         remote.Duo = ReceiveDuo(d, remote.Duo, autoReplaying || directReplaying);
         if (LoggingOn) TraceDuoReceived(remote, d);
+        ReceiveAnim(remote, d, autoReplaying || directReplaying);
         ReceiveSignEdit(remote, d);
         remote.Sign = 0;
         if(!d.TryGetProperty("sg", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() < 1) return;
@@ -237,7 +238,7 @@ public sealed partial class Plugin {
                     var rest = RestTurn(pose, headIndex);
                     face = Quaternion.Normalize(headTurn * Quaternion.Inverse(rest));
                     var unit = KissUnit(body, pose, pose->Skeleton->ReferencePose.Length);
-                    var anchor = KissLipsOf(actor, pose, headIndex, rest, unit);
+                    var anchor = KissLipsOf(actor, pose, headIndex, rest, unit, measured: false);   // (the signs are made to the lips' joints)
                     var kind = raised.Choice.Kind;
                     if(kind is Gesture.Shush or Gesture.Salute or Gesture.Thinking or Gesture.CallMe or Gesture.CheekHook) {
                         // Face landmarks scale with the head, independently of the size of the hand.

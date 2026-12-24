@@ -55,6 +55,7 @@ public sealed partial class Plugin {
             Say("[Slappy & Grabby] only yourself and your pairs can be undressed.");
             return;
         }
+        if(LalaGuard(who)) return;
         undressCount++;
         undressTo = ident;
         undressSlot = slot;
@@ -87,18 +88,19 @@ public sealed partial class Plugin {
         if(kind == ZoneKind.Hand) { slot = 5; return true; }
         if(kind == ZoneKind.Breasts) { slot = 4; return true; }
         if(kind is ZoneKind.Butt or ZoneKind.Thighs or ZoneKind.Penis or ZoneKind.Balls) { slot = 7; return true; }
+        // (a resting hand slides: by where it is now, not by where it was first put)
+        if(kind == ZoneKind.Skin && SlidOnto(hold) is var part and not ZoneKind.Skin) { slot = part == ZoneKind.Breasts ? 4 : 7; return true; }
         if(!ObjectAlive(hold.Actor) || !Root(hold.Actor, out var at, out var turn, out var scale)) return false;
         var body = BodyFor(hold.Actor);
         var size = MathF.Max(scale.Y, 0.01f);
         var spot = Vector3.Transform(hold.SurfaceWorld - at, Quaternion.Inverse(turn)) / size;
+        if(kind == ZoneKind.Skin && hold.ClickedCloud is { } cloud && (uint)hold.ClickedVertex < (uint)cloud.Vertices.Count && Pose(hold.Actor, out _) is var pose && pose != null &&
+           SkinPointNow(body, pose, cloud, cloud.Vertices[hold.ClickedVertex], out var there, out _)) spot = there;
         if(!float.IsFinite(spot.X) || !float.IsFinite(spot.Y) || !float.IsFinite(spot.Z)) return false;
         if(!ModelPoint(hold.Actor, body, "j_kubi", out var neck) || !ModelPoint(hold.Actor, body, "j_kosi", out var pelvis)) return false;
-        // a hand / wrist: gloves (on yourself: not by your own hand that's resting there - its wrist is always right by
-        // where it rests, so your face came out as gloves)
-        for(var side = 0; side < 2; side++) {
-            if(hold.OwnBody && hands[side] is { OwnBody: true } own && own.Actor == hold.Actor) continue;
-            if(ModelPoint(hold.Actor, body, $"j_te_{SideName[side]}", out var wrist) && Vector3.Distance(wrist, spot) < 0.13f) { slot = 5; return true; }
-        }
+        // a hand / wrist: gloves (not the one that touches)
+        foreach(var bone in new[] { "j_te_l", "j_te_r" })
+            if(!(hold.OwnBody && bone.EndsWith(SideName[hold.Side], StringComparison.Ordinal)) && ModelPoint(hold.Actor, body, bone, out var wrist) && Vector3.Distance(wrist, spot) < 0.13f) { slot = 5; return true; }
         if(spot.Y > neck.Y + 0.03f) { slot = 3; return true; }
         var shin = ModelPoint(hold.Actor, body, "j_asi_c_l", out var calf) ? calf.Y : pelvis.Y * 0.3f;
         if(spot.Y < shin) { slot = 8; return true; }

@@ -30,7 +30,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private sealed record HandPreviewRequest(nint Actor, Target Target, Target? Partner, int Vertex, int PreferredSide, Vector3 Contact, Vector2 Mouse, long At, bool OnlySide = false) {
+    private sealed record HandPreviewRequest(nint Actor, Target Target, Target? Partner, int Vertex, int PreferredSide, Vector3 Contact, Vector2 Mouse, long At, bool OnlySide = false, SurfaceHit Hit = default) {
         public bool SameSubject(HandPreviewRequest other) => Actor == other.Actor && Target.Actor == other.Target.Actor &&
             (Partner != null) == (other.Partner != null);
 
@@ -104,7 +104,7 @@ public sealed partial class Plugin {
         handPreviewVelocity = Vector3.Zero;
     }
 
-    private void UpdateHandPreview(Target? target, Target? partner, int vertex) {
+    private void UpdateHandPreview(Target? target, Target? partner, int vertex, SurfaceHit hit) {
         using var time = Time("preview: all UI");
         var now = Environment.TickCount64;
         HandPreviewRequest? request = null;
@@ -116,7 +116,7 @@ public sealed partial class Plugin {
                 if(hovered.Zone != ZoneDef.SkinZone && vertex >= 0 && SkinTarget(hovered.Actor, vertex, out var skin))
                     contact = skin.Centre;
             }
-            request = new HandPreviewRequest(self.Address, hovered, partner, vertex, PreviewHand, contact, ImGui.GetMousePos(), now, OnlySide: phoneUp && partner == null);
+            request = new HandPreviewRequest(self.Address, hovered, partner, vertex, PreviewHand, contact, ImGui.GetMousePos(), now, OnlySide: phoneUp && partner == null, Hit: hit);
         }
         Volatile.Write(ref handPreviewRequest, request);
 
@@ -176,10 +176,11 @@ public sealed partial class Plugin {
     }
 
     private void DrawHandPreviewRender() {
-        if(Volatile.Read(ref handPreviewRequest) == null) return;
+        if(Volatile.Read(ref handPreviewRequest) == null) { DropArmLooks(); return; }
         try {
             SolveHandPreview();
         } catch(Exception ex) {
+            PutSkinFramesBack();
             handPreviewResult = null;
             var now = Environment.TickCount64;
             if(now - handPreviewErrorAt > 5000) {
@@ -187,6 +188,45 @@ public sealed partial class Plugin {
                 Log.Error(ex, "Slappy & Grabby: hand preview failed.");
             }
         }
+        DropArmLooks();
+    }
+
+    // The skin's bones are taken once a frame, by whoever asks first - and the ghost, worked out before the hands, asked
+    // before the legs and the lean had moved the body: a real hand on it then went where the skin would be without them.
+    // So what the ghost took is taken back when it's done.
+    private readonly List<(SkinCloud Cloud, int[] Stamps, Matrix4x4[] Mats, bool[] Ok)> skinFramesKept = new();
+
+    private void KeepSkinFrame(nint actor) {
+        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return;
+        var stamps = cloud.FrameStamp;
+        // (nothing taken this frame yet - as good as always: nothing to copy)
+        var any = Array.IndexOf(stamps, renderFrame) >= 0;
+        skinFramesKept.Add(any ? (cloud, (int[])stamps.Clone(), (Matrix4x4[])cloud.FrameMats.Clone(), (bool[])cloud.FrameOk.Clone())
+            : (cloud, Array.Empty<int>(), Array.Empty<Matrix4x4>(), Array.Empty<bool>()));
+    }
+
+    private void PutSkinFramesBack() {
+        foreach(var (cloud, stamps, mats, ok) in skinFramesKept) {
+            if(stamps.Length == 0 || stamps.Length != cloud.FrameStamp.Length) { Array.Fill(cloud.FrameStamp, -1); continue; }
+            stamps.CopyTo(cloud.FrameStamp, 0);
+            mats.CopyTo(cloud.FrameMats, 0);
+            ok.CopyTo(cloud.FrameOk, 0);
+        }
+        skinFramesKept.Clear();
+        torsoMadeOf = 0;
+        torsoMadeFrom = null;
+        torsoOthersFrame = -1;
+    }
+
+    private const float PreviewSameSpot = 0.008f;   // (m: the mouse as good as still - as Near has it)
+
+    /// <summary>The ghost at a new spot, eased over from how it was drawn: its seat, the collarbone and the fingers' curl.
+    /// Not its turn: the way it's in use is fallen back on where the arm comes straight at the skin (HandWay.OnSkin).</summary>
+    private static void EaseGhostFrom(HandHold hold, HandHold before) {
+        (hold.SeatLift, hold.SeatSlope, hold.Shoulder) = (before.SeatLift, before.SeatSlope, before.Shoulder);
+        before.Curl.CopyTo(hold.Curl, 0);
+        before.CurlGoal.CopyTo(hold.CurlGoal, 0);
+        (hold.PreviewWrappedAt, hold.PreviewWrapContact) = (before.PreviewWrappedAt, before.PreviewWrapContact);
     }
 
     private unsafe void SolveHandPreview() {
@@ -200,8 +240,8 @@ public sealed partial class Plugin {
         var previous = handPreviewResult;
         // expensive grips leave more time between solves; the display keeps gliding between them
         var interval = Math.Clamp(handPreviewSolveMs * (request.Partner == null ? 12.0 : 30.0), 90.0, 230.0);
-        if(now - handPreviewSolvedAt < interval ||
-           (previous != null && now - handPreviewSolvedAt < 200 && request.Near(previous.Request)) ||
+        if(!ArmGhostDue(request, previous) && (now - handPreviewSolvedAt < interval ||
+           previous != null && now - handPreviewSolvedAt < 200 && request.Near(previous.Request)) ||
            !ObjectAlive(request.Actor) || !ObjectAlive(request.Target.Actor)) return;
         var step = Math.Clamp((now - handPreviewSolvedAt) * 0.001f, 0.016f, 0.1f);
         handPreviewSolvedAt = now;
@@ -223,8 +263,12 @@ public sealed partial class Plugin {
         var followed = previewFollowed;
         var sideMask = 0;
         var far = false;
-        if(previous == null || !request.SameSubject(previous.Request) || now - previous.Request.At > 350)
+        if(previous == null || !request.SameSubject(previous.Request) || now - previous.Request.At > 350) {
             Array.Clear(previewHolds);
+            ForgetArmFound();
+        }
+        KeepSkinFrame(request.Actor);
+        if(request.Target.Actor != request.Actor) KeepSkinFrame(request.Target.Actor);
         fixed(hkQsTransformf* storage = copy) {
             var scratch = *source;
             scratch.ModelPose.Data = storage;
@@ -245,12 +289,20 @@ public sealed partial class Plugin {
                     var continuing = previewHolds[hand];
                     if(continuing != null && (continuing.Actor != target.Actor || continuing.Zone != target.Zone ||
                         (target.Lock != null && continuing.HairLock != target.Lock))) continuing = null;
-                    var hold = NewPlannedHold(target, hand, plan.LooseAt[i], request.Vertex, i != 0, 1f, preview: true, continuing);
+                    // (moved on: a new hold, as a click there makes - gone on with, it was a hand slid there, which keeps the
+                    // way and shape it had where the mouse came from. Only what's eased for the eye is taken along)
+                    var before = continuing;
+                    if(before != null && Vector3.DistanceSquared(before.PreviewFrom, request.Contact) > PreviewSameSpot * PreviewSameSpot) continuing = null;
+                    var hold = NewPlannedHold(target, hand, plan.LooseAt[i], request.Vertex, i != 0, 1f, preview: true, continuing, request.Hit);
+                    if(continuing == null) {
+                        hold.PreviewFrom = request.Contact;
+                        if(before != null) EaseGhostFrom(hold, before);
+                    }
                     hold.PreviewStep = step;
                     // Track cumulative movement since the last contact solve. Changing
                     // vertex IDs on a dense mesh need not refit ten fingers at once.
                     var distance = request.Partner == null ? 0.006f : 0.015f;
-                    hold.PreviewWrapNow = continuing == null || now - hold.PreviewWrappedAt >= 220 ||
+                    hold.PreviewWrapNow = before == null || now - hold.PreviewWrappedAt >= 220 ||
                         Vector3.DistanceSquared(hold.PreviewWrapContact, request.Contact) >= distance * distance;
                     if(hold.PreviewWrapNow) {
                         hold.PreviewWrappedAt = now;
@@ -264,7 +316,7 @@ public sealed partial class Plugin {
                 // use private model transforms; native bone access can dirty the live pose's other arrays
                 handPreviewPose = scratchPose;
                 previewLandingCloud = null;
-                KeepFrameForGhost();
+                (armGhostWaits, armGhostFar, armGhostAt) = (false, false, null);
                 try {
                     using(Time("preview: apply"))
                         ApplyHandSet(request.Actor, holds, false, followed, false, false, scratchPose, mesh, step);
@@ -273,9 +325,8 @@ public sealed partial class Plugin {
                     handPreviewPose = null;
                     wrapHold = null;
                     tubeOn = contactOn = false;
-                    PutFrameBackAfterGhost();
                 }
-                if(mesh.Count == start) return false;
+                if(mesh.Count == start && !armGhostWaits) return false;
                 for(var i = 0; i < plan.Sides.Length; i++) {
                     var hand = plan.Sides[i];
                     sideMask |= 1 << hand;
@@ -306,6 +357,7 @@ public sealed partial class Plugin {
                 }
             }
         }
+        PutSkinFramesBack();
         using var publish = Time("preview: publish");
         for(var hand = 0; hand < previewHolds.Length; hand++)
             if((sideMask & (1 << hand)) == 0) previewHolds[hand] = null;
@@ -317,7 +369,11 @@ public sealed partial class Plugin {
             anchor += placed.IntendedPalm;
             anchors++;
         }
-        handPreviewResult = new HandPreviewResult(request, mesh, sideMask, skinRead, anchors > 0 ? anchor / anchors : request.Target.Centre, far);
+        // (its arm's still being looked for - ArmPreview.cs: the last ghost of that hand on them meanwhile, or none yet)
+        handPreviewResult = armGhostWaits && previous is { Mesh.Count: > 0 } last && last.Sides == sideMask && request.SameSubject(last.Request)
+            ? last with { Request = last.Request with { At = request.At } }
+            : new HandPreviewResult(armGhostAt is { } at ? request with { Contact = at } : request, mesh, sideMask, skinRead,
+                anchors > 0 ? anchor / anchors : request.Target.Centre, far || armGhostFar);
         var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         handPreviewSolveMs += (elapsed - handPreviewSolveMs) * 0.35;
     }

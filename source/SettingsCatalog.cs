@@ -5,7 +5,7 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     private sealed partial class OptionsWindow {
-        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats }
+        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats, Dependencies }
         private static readonly (Page Page, string Chapter, string Label, FontAwesomeIcon Icon)[] Pages = {
             (Page.Favorites, "", "Favorites", FontAwesomeIcon.Star),
             (Page.General, "General", "General", FontAwesomeIcon.Cog),
@@ -20,13 +20,14 @@ public sealed partial class Plugin {
             (Page.Toys, "Advanced", "Toys", FontAwesomeIcon.Plug),
             (Page.Sound, "System", "Sound", FontAwesomeIcon.VolumeUp),
             (Page.Stats, "System", "Statistics", FontAwesomeIcon.ChartBar),
+            (Page.Dependencies, "System", "Dependencies", FontAwesomeIcon.PuzzlePiece),
         };
 
-        private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor, Colour }
+        private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor, Colour, Choice }
         private sealed record Option(Page Page, string Group, string Id, string Title, string Description, string Keywords,
             Func<Settings, float>? Read = null, Action<Settings, float>? Write = null, Control Kind = Control.Toggle,
             float Min = 0, float Max = 1, string Format = "", string Tip = "", string Warning = "",
-            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null) {
+            Func<Settings, string?>? Requires = null, int Detail = -1, int Key = 0, Tint? Colour = null, string[]? Choices = null) {
             internal readonly string Index = $"{Page} {Group} {Title} {Description} {Keywords} {Tip} {Warning}";
             internal readonly string Heading = $"{Page}  /  {Group}";
         }
@@ -87,6 +88,11 @@ public sealed partial class Plugin {
             "Respond to incoming pair emote invitations.", "signs gestures auto join invite allow ask deny block",
             c => (int)c.PairEmotes, (c,v) => c.PairEmotes = (Settings.EmotePolicy)(int)v, Control.Permission,
             Tip: "Allow joins automatically when your hands are free. Ask shows a request. Deny declines silently. Individual permissions take priority.");
+
+        private static readonly Option AnimOption = new(Page.Consent, "Default permissions", "AnimSync", "Animation Sync",
+            "Respond to partner animations others start with you through Plappy.", "plappy pair animation emote dance pose allow ask deny block",
+            c => (int)c.AnimSync, (c,v) => c.AnimSync = (Settings.EmotePolicy)(int)v, Control.Permission,
+            Tip: "Allow joins automatically. Ask shows a request. Deny declines silently. Needs the Plappy plugin on both sides. Individual permissions take priority.");
 
         private static readonly Option[] Catalog = {
             Toggle(Page.General, "Plugin", "Enabled", "Enable plugin", "Turning this off ends interactions and disconnects Sync.", "on off pause", c => ref c.Enabled,
@@ -158,6 +164,11 @@ public sealed partial class Plugin {
             Toggle(Page.Grab,"Movement","GrabObjects","Hands on objects","Grab walls, tables and other things around you. Crouch key + scroll wheel: bend over it. Hover your feet or knees there to pose your legs.", "surface wall table furniture lean touch rail",c=>ref c.GrabObjects),
             Toggle(Page.Grab,"Movement","GrabApproach","Walk into reach","Move closer to a target you cannot reach.", "approach",c=>ref c.GrabApproach),
             Toggle(Page.Grab,"Movement","GrabTwist","Turn toward target","Face the point you are grabbing.", "rotation twist",c=>ref c.GrabTwist),
+            Toggle(Page.Grab,"Body fit","ArmRebuild","New arm movement","Arms bend like real ones and stay out of bodies.", "rebuilt arm elbow shoulder clipping ape ik",c=>ref c.ArmRebuild,
+                "If your arm can't get somewhere, the hand doesn't go there. Counts from your next grab.",
+                requires:c=>c.UseHands ? null : "Enable Grab with hands."),
+            Toggle(Page.Grab,"Body fit","MeasuredSpots","Fit to each body","Grabs, clamps and DPS go by the shape of the body someone wears, mods included.", "measured spots dps pussy butthole anus breasts butt shaft tail ears ape",c=>ref c.MeasuredSpots,
+                "DPS spots you moved yourself stay where you put them. Until a body is measured, the usual spots are used."),
             Toggle(Page.Grab,"Hair","HairOff","Prevent hair pulling","Redirect grabs to your head.", "ignore hair",c=>ref c.HairOff),
             Toggle(Page.Walking,"Hand holding","DelayedFollowing","Delay following","Start, turn and stop slightly after your partner.", "random walking",c=>ref c.DelayedFollowing,
                 "The delay varies slightly. Only your character is affected.", "Experimental. Works with hand holding only, not leashes."),
@@ -172,6 +183,7 @@ public sealed partial class Plugin {
             Permission("Undress","Undress","Remove clothing through Glamourer.",c=>ref c.DefUndressOk,c=>ref c.AutoDenyUndress),
             Permission("DPS","DPS","Start a DPS interaction.",c=>ref c.DefDpsOk,c=>ref c.AutoDenyDps),
             EmoteOption,
+            AnimOption,
             Permission("Touch","Touch","Receive grabs and slaps without a prompt.",c=>ref c.DefTouchOk),
             Toggle(Page.Undress,"Clothing","PartialUndress","Partial undressing","Hide just the part under the hand.", "glamourer mod",c=>ref c.PartialUndress,
                 warning:"Requires a matching option in your clothing mod."),
@@ -179,6 +191,10 @@ public sealed partial class Plugin {
             Toggle(Page.DPS,"Behavior","AutoAlign","Auto align","Align partners when giving or receiving.", "simpleheels",c=>ref c.AutoAlign,
                 "Uses SimpleHeels and restarts the animations together."),
             Toggle(Page.DPS,"Behavior","DpsAutoOpen","Open DPS automatically","Show the DPS window when an interaction starts.", "window",c=>ref c.DpsAutoOpen),
+            new(Page.DPS,"Behavior","DpsRestHands","Rest your hands on them","Where your free hands go during DPS.","hips thighs butt breasts hold arms",
+                c=>Math.Clamp(c.DpsRestHands,0,DpsRestNames.Length-1),(c,v)=>c.DpsRestHands=(int)v,Control.Choice,
+                Tip:"Each hand goes to the side nearer it. A hand you take off stays off until the DPS is over.",Warning:"Experimental.",
+                Requires:c=>c.ArmRebuild && c.MeasuredSpots ? null : "Enable New arm movement and Fit to each body under Grab.",Choices:DpsRestNames),
             new(Page.DPS,"Setup","Setup","DPS configurations","Adjust positions and test alignment.","presets gpose give receive poses group spots",Kind:Control.Editor),
             Detail(0,"Hands","stroke finger tapping motion speed offset thumb grip thickness left right"),
             Detail(3,"Jiggle","physics reactions strength"),
@@ -211,6 +227,8 @@ public sealed partial class Plugin {
             Toggle(Page.Stats,"Tracking","StatsOn","Track statistics","Keep counts locally on this computer.", "history counters stats",c=>ref c.StatsOn,
                 "Turning this off stops counting and keeps your existing statistics."),
             new(Page.Stats,"Activity","Stats","Interaction counts","","history counters reset stats statistics sfw nsfw",Kind:Control.Editor),
+            new(Page.Dependencies,"Other plugins","Dependencies","Plugins Slappy works with","Each is optional. Without one, only what it is for is missing.",
+                "installed plappy penumbra glamourer customize+ simple heels simpleheels",Kind:Control.Editor),
         };
     }
 }

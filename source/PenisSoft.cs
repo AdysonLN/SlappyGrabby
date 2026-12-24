@@ -442,6 +442,7 @@ public sealed partial class Plugin {
     private const float ShaftRadius = 0.012f;   // (m, model: how thick the shaft is round its bones - on the thin side)
     private const float BallRadius = 0.018f;    // (each ball - round a point a little below its bone)
     private const float ThighRadius = 0.045f;   // (the upper leg, hip to knee)
+    private const float SoftOnBall = 0.003f;    // (measured balls and shaft: its skin this far off theirs - about what the usual ones come to)
     private readonly List<(Vector3 A, Vector3 B, float R, float R2)> softObstacles = new();   // (a rounded stick: as thick as R at A, R2 at B)
 
     /// <summary>A pair's soft shaft: how far up and down it may swing off where it'd point hard (deg), how loose it is,
@@ -846,7 +847,12 @@ public sealed partial class Plugin {
         for(var side = 0; side < 2; side++) {
             var ball = BoneIndex(body, pose, BallBoneNames[side][0]);
             if(ball < 0) ball = BoneIndex(body, pose, BallBoneNames[side][1]);
-            if(balls && ball >= 0 && Read(pose, ball, out var at, out _)) {
+            // (measured: off the ball it is, by the shaft as thick as it is - what's kept off everything here (ShaftRadius, SoftGap)
+            // is for the usual ones, and taken off again)
+            if(balls && MeasuredPosedBall(body, pose, side, out var its, out var shaft)) {
+                var off = shaft > 0f ? its.Radius + shaft + SoftOnBall - ShaftRadius - SoftGap : its.Radius;
+                softObstacles.Add((its.At, its.At, off, off));
+            } else if(balls && ball >= 0 && Read(pose, ball, out var at, out _)) {
                 var centre = at + down * 0.022f;
                 softObstacles.Add((centre, centre, BallRadius, BallRadius));
             }

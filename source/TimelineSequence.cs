@@ -143,6 +143,7 @@ public sealed partial class Plugin {
         // they came apart from the head held at another time)
         var controls = new List<nint>();
         foreach(var actor in group) {
+            if(TimedByIpc(actor)) continue;   // (its playing's the other plugin's: it comes, at that speed)
             var lead = TimelineBase(actor, out _, out var leadLength);
             foreach(var pointer in AnimationControls(actor)) {
                 var c = (hkaDefaultAnimationControl*)pointer;

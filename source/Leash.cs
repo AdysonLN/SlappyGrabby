@@ -629,6 +629,7 @@ public sealed partial class Plugin {
     /// <summary>Clipping the carried leash on someone: the clip hand reaches to their throat first, then it's on.</summary>
     private unsafe void StartLeashReach(nint who) {
         if(who == 0 || (leashReachTo != 0 && !leashReachClipped)) return;
+        if(!leashCarryBalloon && DrawnLalafell(who)) return;   // (AttachLeash wouldn't clip it on)
         // (only someone right by you - within arm's reach, near enough)
         if(Objects.LocalPlayer is { } self && LeashApart(self.Position, who) > config.LeashReach) {
             if((DateTime.UtcNow - leashTooFarSaid).TotalSeconds > 3) {
@@ -931,7 +932,7 @@ public sealed partial class Plugin {
     private unsafe void AttachLeash(nint who, int side = -1, string? skin = null, bool balloon = false) {
         if(who == 0 || Objects.LocalPlayer is not { } self || LeashLineOf(who) != null) return;
         // (a balloon: Lalafell too - who doesn't want a balloon Lalafell)
-        if(!balloon && !IsCompanion(who) && DrawnLalafell(who)) return;   // (left out - like grabs)
+        if(!balloon && DrawnLalafell(who)) return;   // (left out - like grabs; a minion drawn as one too)
         if(!balloon && !IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] your leash only goes on a minion."); return; }
         // (other players: your pairs only - the dev test aside; and not one who just said no)
         if(IsPlayer(who) && !IsPair(who) && !StrangersTest) { Say("[Slappy & Grabby] leashes only go on your synced pairs."); return; }
@@ -1277,6 +1278,14 @@ public sealed partial class Plugin {
         if(Client.IsGPosing) foreach(var (_, line) in poseLeashesNow) if(line.SpotRest != null && !withLeash.Contains(line.Actor)) withLeash.Add(line.Actor);
         foreach(var remote in remotes.Values)
             foreach(var line in remote.LeashLines) if((line.SpotRest != null || line.NippleRest != null) && line.Actor != 0 && !withLeash.Contains(line.Actor) && !LeashFar(remote.Owner, line.Actor)) withLeash.Add(line.Actor);
+        // (spots measured: every nipple chain's wearer - its clamps go by the skin on their default spot too,
+        // MeasuredBody.cs: only the bones there, not all of theirs. GPose: the copy they're drawn on there)
+        if(config.MeasuredSpots) {
+            void Clamped(nint who, LeashLine line) { if(who != 0 && line.Skin.StartsWith("nipple/", StringComparison.Ordinal) && !withLeash.Contains(who)) MeasuredRecord(who); }
+            foreach(var line in leashLines) Clamped(InGPose(line.Actor), line);
+            if(Client.IsGPosing) foreach(var (_, line) in poseLeashesNow) Clamped(line.Actor, line);
+            else foreach(var remote in remotes.Values) foreach(var line in remote.LeashLines) if(!LeashFar(remote.Owner, line.Actor)) Clamped(line.Actor, line);
+        }
         if(withLeash.Count > 0) {
             var all = new List<nint>(deltaActors);
             foreach(var who in withLeash) {
@@ -1764,7 +1773,7 @@ public sealed partial class Plugin {
         if(minionPicked is { } onMinion && onMinion.Actor == actor && MinionSpotNow(actor, onMinion.Spot, out point, out _)) return true;
         switch(type) {
             case "cockring":
-                if(!ShaftRing(actor, out point, out _)) break;
+                if(!ShaftRing(actor, out point, out _, MyTune)) break;
                 return true;
             case "nipple":
                 // (the spot picked for the clamps - or the tips)
@@ -1830,14 +1839,17 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where the penis ring goes (world) - on the erect shaft, a little way along from its base (or the flaccid
-    /// one, or the crotch) - and the way along the shaft there.</summary>
+    /// one, or the crotch) - and the way along the shaft there. (With a <paramref name="tuned"/> that leaves how far along as it
+    /// comes, on a measured shaft: in its middle as measured - MeasuredBody.cs.)</summary>
     private unsafe bool ShaftRing(nint actor, out Vector3 point, out Vector3 shaft, LeashTune? tuned = null) {
         var tune = tuned ?? MyTune;
         point = shaft = default;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         Vector3 local, way;
-        if(ShowingChain(actor, pose, ErectBones, out var a, out var b) || ShowingChain(actor, pose, FlaccidBones, out a, out b)) {
+        var erect = ShowingChain(actor, pose, ErectBones, out var a, out var b);
+        if(erect || ShowingChain(actor, pose, FlaccidBones, out a, out b)) {
+            if(tuned != null && MathF.Abs(tune.RingAlong - DefaultTune.RingAlong) < 0.0001f && MeasuredShaftRing(actor, tune.RingAlong, !erect, out point, out shaft, out _)) return true;
             way = Vector3.Normalize(b - a);
             local = a + (b - a) * Math.Clamp(tune.RingAlong, 0f, 1f);
         } else {
@@ -1850,8 +1862,10 @@ public sealed partial class Plugin {
         return float.IsFinite(point.X);
     }
 
-    /// <summary>Where the plug sits (world), the way out of the body there, and the body's left.</summary>
-    private unsafe bool PlugPoint(nint actor, out Vector3 point, out Vector3 outWay, out Vector3 leftWay) {
+    /// <summary>Where the plug sits (world), the way out of the body there, and the body's left. (Measured: in the butthole, the
+    /// way its canal runs - MeasuredBody.cs. Not one that's been <paramref name="moved"/> by hand, nor with its place tuned: that's
+    /// from the hip joints.)</summary>
+    private unsafe bool PlugPoint(nint actor, out Vector3 point, out Vector3 outWay, out Vector3 leftWay, bool moved = false) {
         point = outWay = leftWay = default;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -1860,19 +1874,27 @@ public sealed partial class Plugin {
            !Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _)) return false;
         var left = SafeNormal(l - r, Vector3.UnitX);
         var up = SafeNormal(hips - (l + r) / 2, Vector3.UnitY);
-        var back = SafeNormal(Vector3.Cross(left, up), -Vector3.UnitZ);   // (model: left x up = back)
-        if(Vector3.Dot(back, -Vector3.UnitZ) < 0) back = -back;
+        // (model: up x left = back. Not turned to the model's back: lying on a side, the hips face the other way round)
+        var back = SafeNormal(Vector3.Cross(up, left), -Vector3.UnitZ);
         var local = (l + r) / 2 + back * config.LeashPlugBack - up * config.LeashPlugDown;
         var inWay = SafeNormal(-back + up * config.LeashPlugTilt, Vector3.UnitZ);
         point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
         outWay = Vector3.Normalize(Vector3.Transform(-inWay, rootTurn));
         leftWay = Vector3.Normalize(Vector3.Transform(left, rootTurn));
+        if(!moved && config is { LeashPlugBack: 0.07f, LeashPlugDown: 0.04f, LeashPlugTilt: 0.4f } && MeasuredPlug(actor, out var opening, out var canal)) {
+            point = opening;
+            if(canal != default) {
+                outWay = -canal;
+                leftWay = SafeNormal(leftWay - outWay * Vector3.Dot(leftWay, outWay), leftWay);   // (square to it)
+            }
+        }
         return float.IsFinite(point.X);
     }
 
     /// <summary>A nipple (world: 0 left, 1 right) - the breast's tip bone if there is one, a little out on from it - and
-    /// the way out there.</summary>
-    private unsafe bool NipplePoint(nint actor, int side, out Vector3 point, out Vector3 outWay) {
+    /// the way out there. (Measured: the nipple on the skin instead, or with <paramref name="front"/> the breast's front there - MeasuredBody.cs.)</summary>
+    private unsafe bool NipplePoint(nint actor, int side, out Vector3 point, out Vector3 outWay, bool front = false) {
+        if(MeasuredNipple(actor, side, config.LeashNippleSkinOut, out point, out outWay, front)) return true;
         point = outWay = default;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -2200,6 +2222,8 @@ public sealed partial class Plugin {
         var local = neck + way * radius - up * config.LeashClipDown;
         point = rootAt + Vector3.Transform(local * rootScale, rootTurn);
         facing = Vector3.Normalize(Vector3.Transform(way, rootTurn));
+        // (measured, and the clip left as it comes: on the neck's own skin, all the way round)
+        if(config is { LeashClipForward: 0.044f, LeashClipDown: -0.004f, LeashClipBack: 0.07f } && MeasuredCollar(actor, rope != null && config.LeashRingSlides ? way : default, out var onSkin)) point = onSkin;
         return float.IsFinite(point.X);
     }
 

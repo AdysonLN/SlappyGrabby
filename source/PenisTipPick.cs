@@ -108,7 +108,8 @@ public sealed partial class Plugin {
         var up = Root(whose, out _, out var turn, out _) ? Vector3.Transform(Vector3.UnitY, turn) : Vector3.UnitY;
         up = SafeNormal(up - outward * Vector3.Dot(up, outward), Vector3.UnitY);
         var set = EditingSettings;
-        var at = tip + outward * (set.DripTipAlong / 100f) + up * (set.DripTipUp / 100f) + Vector3.Cross(outward, up) * (set.DripTipSide / 100f);
+        var at = MeasuredTip(whose, TipSettingsOf(whose), out _) ? tip + outward * TipOut :
+            tip + outward * (set.DripTipAlong / 100f) + up * (set.DripTipUp / 100f) + Vector3.Cross(outward, up) * (set.DripTipSide / 100f);
         if(!GameGui.WorldToScreen(at, out var screen)) return;
         var draw = ImGui.GetForegroundDrawList();
         draw.AddCircleFilled(screen, 4f * UiScale, 0xFFFFB040, 16);

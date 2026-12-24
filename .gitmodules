@@ -1,3 +1,6 @@
 [submodule "Aftertouch"]
 	path = Aftertouch
 	url = https://github.com/AdysonLN/Aftertouch.git
+[submodule "Ape"]
+	path = Ape
+	url = https://github.com/link-0402/AnatomyPhysicsPosingEngine.git

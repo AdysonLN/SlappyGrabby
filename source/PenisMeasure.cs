@@ -18,8 +18,12 @@ public sealed partial class Plugin {
     private readonly ConcurrentDictionary<nint, byte> measuring = new();
     internal string measureNote = string.Empty;
 
-    /// <summary>The measured radius for that character, if it has been measured (0 = not yet / nothing found).</summary>
-    private float MeasuredRadius(nint actor) => measuredRadius.TryGetValue(actor, out var r) ? r : 0;
+    /// <summary>The measured radius for that character, if it has been measured (0 = not yet / nothing found). Its whole body
+    /// measured (MeasuredBody.cs): its shaft's from there.</summary>
+    private float MeasuredRadius(nint actor) {
+        if(MeasuredShaft(actor, true) is { Radius: >= 0.004f and <= 0.1f } shaft) return shaft.Radius;   // (a big body's is over 5 cm, and it's no guess)
+        return measuredRadius.TryGetValue(actor, out var r) ? r : 0;
+    }
 
     internal void ForgetMeasurements() { measuredRadius.Clear(); penisShown.Clear(); penisAskedAt.Clear(); oralPenisWas.Clear(); measureNote = string.Empty; }
 
@@ -35,6 +39,7 @@ public sealed partial class Plugin {
         // (asked often - a second apart is enough to see an outfit change: the signature goes over every model)
         var now = Environment.TickCount64;
         if(!penisAskedAt.TryGetValue(actor, out var at) || now - at >= 1000) { penisAskedAt[actor] = now; RequestMeasure(actor); }
+        if(MeasuredShaft(actor, false) != null) return true;
         return penisShown.TryGetValue(actor, out var shown) ? shown : null;
     }
 

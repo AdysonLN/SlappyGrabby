@@ -263,7 +263,7 @@ public sealed partial class Plugin {
     private const float RemotePlugFlange = 0.0086f;   // (the model: from its base's face to the flange's inside)
 
     private unsafe void PlacePlugToy(nint actor, RemoteToyGear gear, float felt) {
-        if(!PlugPoint(actor, out var point, out var outWay, out var leftWay)) return;
+        if(!PlugPoint(actor, out var point, out var outWay, out var leftWay, moved: gear.Offset != Vector3.Zero)) return;
         var prop = ToyStandIn(actor, RemotePlug, RemoteLook(RemotePlug, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
         var body = LeashBodyScale(actor);
@@ -290,7 +290,9 @@ public sealed partial class Plugin {
         var body = MathF.Max(bodyScale.Y, 0.3f);
         var length = ShaftLineWorld(actor, out var line, out var lineRadius) ? LineLength(line) : 0f;
         var alongShaft = Math.Clamp(RemoteRingAlong + (length > 0.02f ? gear.Offset.Z * body / length : 0f), 0f, 0.92f);
-        if(!ShaftSkinRing(actor, alongShaft, out var centre, out var way, out var radius)) {
+        // (measured, and not moved by hand: round it as measured - MeasuredBody.cs)
+        if(!(gear.Offset == Vector3.Zero && MeasuredShaftRing(actor, RemoteRingAlong, PenisModeOf(actor) == PenisFlaccid, out var centre, out var way, out var radius)) &&
+           !ShaftSkinRing(actor, alongShaft, out centre, out way, out radius)) {
             if(length > 0.02f) { LineAt(line, alongShaft * length, out centre, out way); radius = lineRadius; }
             else if(ShaftRing(actor, out centre, out way)) radius = config.PenisRadius * body;
             else return;
@@ -375,7 +377,8 @@ public sealed partial class Plugin {
     private const int ClampCordJoints = 13;
 
     private unsafe void PlaceClampsToy(nint actor, RemoteToyGear gear, float felt) {
-        if(!ToyNipple(actor, 0, out var left, out var leftOut) || !ToyNipple(actor, 1, out var right, out var rightOut) || !Root(actor, out _, out var bodyTurn, out _)) return;
+        var nudged = gear.Offset != Vector3.Zero;   // (off the breast's front, where that was done)
+        if(!ToyNipple(actor, 0, out var left, out var leftOut, nudged) || !ToyNipple(actor, 1, out var right, out var rightOut, nudged) || !Root(actor, out _, out var bodyTurn, out _)) return;
         var prop = ToyStandIn(actor, RemoteClamps, RemoteLook(RemoteClamps, gear.Color), out var pose, out var skeleton);
         if(prop == 0) return;
         var body = LeashBodyScale(actor);
@@ -428,7 +431,8 @@ public sealed partial class Plugin {
 
     /// <summary>A clamp's place (world: 0 left, 1 right): the breast's tip on its skin - its most forward point at rest (the
     /// nipple), where it is now. (The breast bones' tip sits inside the breast.) No skin read yet: the bones'.</summary>
-    private bool ToyNipple(nint actor, int side, out Vector3 point, out Vector3 outWay) {
+    private bool ToyNipple(nint actor, int side, out Vector3 point, out Vector3 outWay, bool front) {
+        if(MeasuredNipple(actor, side, 0.002f, out point, out outWay, front)) return true;   // (measured: there)
         RequestSkin(actor);
         if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {
             if(!toyNippleRest.TryGetValue(actor, out var known) || known.Cloud != cloud) {
@@ -436,12 +440,12 @@ public sealed partial class Plugin {
                 var rest = Vector3.Zero;
                 foreach(var v in cloud.Vertices)
                     if(v.Kind == ZoneKind.Breasts && v.PartBone.EndsWith("_l", StringComparison.Ordinal) && v.Rest.Z > best) { best = v.Rest.Z; rest = v.Rest; }
-                if(toyNippleRest.Count > 16) toyNippleRest.Clear();
+                if(toyNippleRest.Count > 128) toyNippleRest.Clear();
                 toyNippleRest[actor] = known = (cloud, rest);
             }
             if(known.Tip != Vector3.Zero && NippleSpotNow(actor, known.Tip, side, out point, out outWay, 0.002f)) return true;
         }
-        return NipplePoint(actor, side, out point, out outWay);
+        return NipplePoint(actor, side, out point, out outWay, front);
     }
 
     // ---- your own item: its own bones (any its model's weighted to that aren't the body's) shaken

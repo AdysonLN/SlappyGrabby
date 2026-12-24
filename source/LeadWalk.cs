@@ -194,6 +194,8 @@ public sealed partial class Plugin {
                 led.Remove(gone.Actor);
                 hands[i] = null;
             }
+        // (on someone drawn as a Lalafell or a child since: off)
+        if(leashLines.RemoveAll(line => !line.Balloon && present.Contains(line.Actor) && DrawnLalafell(line.Actor)) > 0) RenumberLeashes();
         // (a leash on someone who's gone: unclipped - back in your hands)
         if(leashLines.RemoveAll(line => !present.Contains(line.Actor) && CloneOf(line.Actor) == null) > 0) {
             RenumberLeashes();
@@ -1600,11 +1602,16 @@ public sealed partial class Plugin {
                 h.Actor = to;
                 h.ClickedVertex = -1;
                 h.ClickedCloud = null;
+                h.ClickedHit = default;
+                h.SurfMesh = null;
+                h.SurfCloud = null;
+                h.SurfNear = null;
                 h.Anchor = h.Near = null;
                 h.AnchorCloud = null;
                 h.AnchorSign = h.NearSign = null;
                 h.Preset = null;
                 h.PresetVertex = -2;
+                (h.Way, h.RoundWayWas) = (default, default);
             }
         if(partners.Remove(from, out var set)) partners[to] = set;
         // (your leashes on them too - the copy's on the leash now, or the real one again)

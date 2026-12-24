@@ -66,6 +66,7 @@ public sealed partial class Plugin {
         PhotoKeyTick();       // (the phone out: Space held - PhoneSnap.cs)
         ComboKeysTick();      // (a key combo held: its key kept from the game - KeyCombos.cs)
         CheckBoneUpdatesPerFrame();
+        IpcTry("changed", IpcGposeTick);
         try {
             if(!config.AutoPair || sync == null || (DateTime.UtcNow - autoQueriedAt).TotalSeconds < 2) return;
             autoQueriedAt = DateTime.UtcNow;
@@ -238,7 +239,7 @@ public sealed partial class Plugin {
 
     /// <summary>Anything set for them that isn't what everyone gets (the Consent tab's defaults).</summary>
     private bool AutoPrefSet(AutoPairPref p) =>
-        p.PairEmotes.HasValue ||
+        p.PairEmotes.HasValue || p.AnimSync.HasValue ||
         p.HandsOk != config.DefHandsOk || p.LeashOk != config.DefLeashOk || p.CarryOk != config.DefCarryOk || p.KissOk != config.DefKissOk ||
         p.UndressOk != config.DefUndressOk || p.DpsOk != config.DefDpsOk || p.TouchOk != config.DefTouchOk;
 

@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using TrunkLean = Ape.TrunkLean;
 
 namespace GrabbySlappy;
 
@@ -34,6 +35,9 @@ public sealed partial class Plugin {
         public bool ThumbToBase;
         public bool Finger;         // (a hand DPS fingering her - no shaft: her pussy's spot)
         public Vector3? Clicked;
+        public ToldArm? Arm;        // (the rebuilt arm: as they told it, "na" - ArmTold.cs)
+        public Vector3 Meet;        // (...on their own other arm: how that comes to meet it, "nm" - ArmMeet.cs)
+        public ToldGrasp? Grasp;    // (a hand DPS by its grasp: as they told it, "ng" - HandGrasp.cs)
         public Vector3 PullOffset, PullTurn;
         public float PullBulge;
         public bool Leash;
@@ -100,8 +104,10 @@ public sealed partial class Plugin {
         public bool RatesTaken;                              // (their plugin takes a hand's, a mouth's speed asked of it - DpsRates.cs)
         public (string To, int Kind, float Value, int N)[]? RateWishes;   // (...and what they've asked of whose)                     // (...the last of those taken on here)
         public string Uid = string.Empty;                    // their sync code
+        public readonly AnimSide Anim = new();               // another plugin's animations with them (AnimSync.cs)
         public bool HairOff;                                 // (their hair can't be grabbed)
         public bool GrabTwist = true;                        // (they turn toward what they grab)
+        public TrunkLean Lean;                               // (their upper body leant for a told arm, "nl")
         public float[]? HoldNudges;                          // (holding hands: where they'd have you stand - hand in hand x/z, face to face x/z)
         public double HoldNudgeAt;                           // (...when they last moved it: unix seconds)
         public double HoldPoseAt;                            // (when they last picked a way of holding hands)
@@ -339,6 +345,12 @@ public sealed partial class Plugin {
                     var rest = cloud.Vertices[hold.ClickedVertex].Rest;
                     text.Append(",\"c\":[").Append(F(rest.X)).Append(',').Append(F(rest.Y)).Append(',').Append(F(rest.Z)).Append(']');
                 }
+                // (a click the rebuilt arm may take: said before it's settled, or the old arm would start on their screens)
+                if((hold.NewArm == null && config.ArmRebuild && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin ? ToldArm.None : hold.Told) is { } arm) {
+                    text.Append(",\"na\":"); arm.Write(text);
+                    if(hold.Meet != default) text.Append(",\"nm\":[").Append(F(hold.Meet.X)).Append(',').Append(F(hold.Meet.Y)).Append(',').Append(F(hold.Meet.Z)).Append(']');   // (your other arm come to meet it: ArmMeet.cs)
+                }
+                if(hold is { Grasp: true, GraspTold: { } grasp }) { text.Append(",\"ng\":"); grasp.Write(text); }   // (a hand DPS held by its grasp: HandGrasp.cs)
                 text.Append(",\"w\":").Append(F(HandDistanceLocked ? LockedHandDistance : config.HandDistance));
                 if(MathF.Round(float.IsNaN(hold.ElbowGoal) ? hold.ElbowTwist : hold.ElbowGoal) is var elbowAt and not 0) text.Append(",\"e\":").Append(F(elbowAt));
                 if(bodies.TryGetValue(hold.Actor, out var body) && body.Springs[hold.Zone] is { } spring && !hold.Away) {
@@ -393,9 +405,11 @@ public sealed partial class Plugin {
         text.Append(TouchState());
         if(config.HairOff) text.Append(",\"nh\":1");
         if(!config.GrabTwist) text.Append(",\"gtw\":0");   // ("gtw": "gt" is Grab Tits' too - sent after this, it was the one read)
+        text.Append(ArmLeanState());
         text.Append(HoldNudgeState());
         text.Append(HoldChainState());   // (your hair: not to be grabbed)
         text.Append(DuoPacket());
+        text.Append(AnimState());
         if(!config.KissCrouch) text.Append(",\"kc\":0");   // (your legs take no part in a kiss on your lips)
         if(config.GrabCrouchOn) text.Append(",\"gc\":1");   // (you crouch and kneel to reach a grab: pairs see you do it)
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
@@ -462,6 +476,7 @@ public sealed partial class Plugin {
         // Timestamp only outgoing snapshots, never the state used for change detection.
         var stamp = duoState is { Preview: null } && config.Enabled
             ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty;
+        stamp += AnimStamp();
         var room = MaxStateLength - built.Length - stamp.Length;
         var page = room >= 0 ? KeptSyncState(room) : string.Empty;
         // (what you've put down, a few at a time, in what's left of it: RpTold.cs)
@@ -513,17 +528,18 @@ public sealed partial class Plugin {
             var tilt = Num(h, "gl", float.NaN);
             w.Tilt = float.IsFinite(tilt) ? Math.Clamp(tilt, 0f, 60f) : float.NaN;
             var thickBy = Num(h, "gk", 0f);
-            w.Thick = float.IsFinite(thickBy) ? Math.Clamp(thickBy, -0.02f, 0.04f) : 0f;
+            // (a hand DPS's offsets: as far as its edit handles take them - HandDpsEdit.cs)
+            w.Thick = float.IsFinite(thickBy) ? Math.Clamp(thickBy, -0.02f, HandEditThick) : 0f;
             if(h.TryGetProperty("gn", out var gn) && gn.ValueKind == JsonValueKind.Array && gn.GetArrayLength() == 2 &&
                gn[0].NumSingle(out var nx) && gn[1].NumSingle(out var ny) && float.IsFinite(nx) && float.IsFinite(ny))
-                w.Nudge = new Vector2(Math.Clamp(nx, -0.1f, 0.1f), Math.Clamp(ny, -0.1f, 0.1f));
+                w.Nudge = new Vector2(Math.Clamp(nx, -HandEditReach, HandEditReach), Math.Clamp(ny, -HandEditReach, HandEditReach));
             w.PatMode = Math.Clamp((int)Num(h, "pk", 0f), 0, 2);
             w.PatTurn = Vector3.Zero;
             if(h.TryGetProperty("pt", out var pt) && pt.ValueKind == JsonValueKind.Array && pt.GetArrayLength() == 3 && pt[0].NumSingle(out var ptx) &&
                pt[1].NumSingle(out var pty) && pt[2].NumSingle(out var ptz) && float.IsFinite(ptx + pty + ptz))
-                w.PatTurn = new Vector3(Math.Clamp(ptx, -90f, 90f), Math.Clamp(pty, -60f, 60f), Math.Clamp(ptz, -90f, 90f));
+                w.PatTurn = new Vector3(Math.Clamp(ptx, -HandEditTurn, HandEditTurn), Math.Clamp(pty, -HandEditTurn, HandEditTurn), Math.Clamp(ptz, -HandEditTurn, HandEditTurn));
             var highBy = Num(h, "gh", 0f);
-            w.FingerHigh = float.IsFinite(highBy) ? Math.Clamp(highBy, -0.05f, 0.05f) : 0f;
+            w.FingerHigh = float.IsFinite(highBy) ? Math.Clamp(highBy, -HandEditReach, HandEditReach) : 0f;
             w.Wheel = Math.Clamp(w.Wheel, HandCloser, HandFurther);
             w.Elbow = Num(h, "e", 0) is var elbow && float.IsFinite(elbow) ? Math.Clamp(elbow, -180f, 180f) : 0;
             w.SlapId = Int(h, "sl", 0);
@@ -531,6 +547,9 @@ public sealed partial class Plugin {
             w.TailDrag = Int(h, "td", 0) == 1 && ZoneDef.All[zone].Kind == ZoneKind.Tail;
             // (every number from a pair: finite and in range, or not taken - nothing they send can put a bone anywhere wild)
             if(h.TryGetProperty("c", out var c) && Vec(c, 0, 3) is { } clicked && clicked.Length() < 5) w.Clicked = clicked;
+            w.Arm = ToldArm.Read(h);
+            w.Meet = ReadMeet(h);
+            w.Grasp = ToldGrasp.Read(h);
             if(Str(h, "hb") is { Length: > 0 and <= 64 } hairLock) w.HairLock = hairLock;
             if(h.TryGetProperty("hd", out var hd) && Vec(hd, 0, 3) is { } heldSpot && heldSpot.Length() < 5) w.HeldSpot = heldSpot;
             w.HasIt = Int(h, "hk", 0) == 1;
@@ -624,6 +643,7 @@ public sealed partial class Plugin {
         try { ReceiveTouch(remote, d); } catch(Exception) { }
         remote.GrabCrouch = Int(d, "gc", 0) == 1;
         remote.HairOff = Int(d, "nh", 0) == 1;
+        remote.Lean = ReadLean(d);
         remote.GrabTwist = Int(d, "gtw", Int(d, "gt", 1)) != 0;   // (an older version's "gt": a number - Grab Tits' is an array)
         try { ReceiveHoldNudge(remote, d); } catch(Exception) { }
         try { ReceiveHoldChain(remote, d); } catch(Exception ex) { Log.Warning($"[hands] a chain swap couldn't be read ({ex.Message})"); }
@@ -776,7 +796,7 @@ public sealed partial class Plugin {
                     else if(w.To == "self") on = remote.Owner;
                     else on = byIdent.TryGetValue(w.To, out var found) ? found : 0;
                     if(on == 0 || on == remote.Owner) continue;
-                    if(w.To != "mself" && !w.Balloon && (DrawnLalafell(on) || (owner != 0 && DrawnLalafell(owner)))) continue;   // (left out - whatever their side sends; a balloon: Lalafell too)
+                    if(!w.Balloon && (DrawnLalafell(on) || (w.To != "mself" && owner != 0 && DrawnLalafell(owner)))) continue;   // (left out - whatever their side sends; a balloon: Lalafell too)
                     if(w.To != "mself" && (on == self ? !IAcceptLeash(remote.Uid, w.Balloon) : !LeashTakenBy(on, w, remote.Uid))) continue;
                     lines.Add(new LeashLine { Actor = on, Side = w.Side, Slot = w.Slot, Skin = w.Skin, CuffFront = w.CuffFront, Balloon = w.Balloon, NippleRest = w.Nipple, NippleOut = w.NippleOut, Length = w.Length, SpotRest = w.To == "mself" ? null : w.Spot, SpotOut = w.SpotOut,
                         Crotch = w.Crotch, MinionRest = w.To == "mself" ? w.Minion : null });
@@ -787,6 +807,8 @@ public sealed partial class Plugin {
                 var w = remote.Owner != 0 && config.Enabled ? remote.Wanted[side] : null;
                 // (a new slap by hand: it goes, even with the last one's hand still on its way back)
                 var newSlap = w is { SlapId: not 0 } && hold?.SlapId != w.SlapId;
+                // (let go, and only kept till their body's back up: the next one goes on from there)
+                if(w != null && hold is { Releasing: true, Told: not null, Weight: <= 0 }) hold = remote.Hands[side] = null;
                 // (the one before is just about to land here - theirs has: that first. Far from it yet: it lands now)
                 if(newSlap && hold is { Slap: true, SlapHit: false } landing) {
                     if((landing.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.SlapT < .16f) continue;
@@ -828,7 +850,7 @@ public sealed partial class Plugin {
                         Side = side, Actor = target, Zone = w.Zone, SurfaceWorld = t.Centre, HasTarget = true,
                         OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation)),
                         UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
-                        Weight = remote.Hands[side] is { } before && before.Actor == target ? before.Weight : 0, Size = t.Size,
+                        Weight = remote.Hands[side] is { } before && before.Actor == target ? before.Weight : 0, Size = t.Size, Told = w.Arm,
                     };
                     if(w.SlapId != 0) {
                         // their slap: the swing played here too - the jolt and the sound when the hand lands
@@ -851,6 +873,7 @@ public sealed partial class Plugin {
                     remote.Hands[side] = hold;
                     StartGrip(hold, t.Centre);
                     if(config.SnapToSkin) RequestSkin(remote.Owner);   // their hands' own skin
+                    if(w.Arm != null) RequestSkin(target);
                     if(!float.IsNaN(w.Grip)) hold.GripT = Math.Clamp(w.Grip, GripMin, GripMax);
                 } else if(!float.IsNaN(w.Speed)) {
                     // (a stroke: run here - its spot not glided after; where in the stroke theirs is: made up to gently)
@@ -866,6 +889,13 @@ public sealed partial class Plugin {
                 } else if(!float.IsNaN(w.Grip) && MathF.Abs(w.Grip - hold.GripT) > 0.001f) {
                     hold.GripGoal = Math.Clamp(w.Grip, GripMin, GripMax);   // glides there (see RefreshHands)
                 }
+                if(!ToldArm.Same(hold.Told, w.Arm)) {
+                    if(w.Arm == null && config.SnapToSkin) RequestSurface(target);
+                    hold.Told = w.Arm;
+                }
+                if(hold is { Told: not null, NewArm: false } && config.SnapToSkin) RequestSurface(target);   // (shown the old way after all)
+                if(!ToldGrasp.Same(hold.GraspTold, w.Grasp)) hold.GraspTold = w.Grasp;
+                hold.Meet = w.Meet;
                 hold.TailDrag = w.TailDrag;
                 hold.Wheel = w.Wheel;
                 if(float.IsNaN(hold.ElbowGoal)) hold.ElbowTwist = w.Elbow;   // (a new hold: there at once; after, on its way - told 10 times a second)
@@ -882,17 +912,24 @@ public sealed partial class Plugin {
                 // (a lock of hair: their hand gone over to another lock - that one's pulled now, unless another hand has this one)
                 if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairLock.Length > 0 && PickHair(target, w.HairLock, hold)) hold.HairLock = w.HairLock;
                 // the clicked spot: the nearest skin point of that part here (their skin and ours are the same models)
-                if(w.Clicked != hold.ClickedRest) { hold.ClickedRest = w.Clicked; hold.ClickedCloud = null; hold.ClickedVertex = -1; }
+                if(w.Clicked != hold.ClickedRest) { hold.ClickedRest = w.Clicked; hold.ClickedCloud = null; hold.ClickedVertex = -1; hold.ClickedHit = default; }
+                // (slid onto a breast or the butt, and one of them is a Lalafell now, or you: looked up again, on plain skin)
+                if(SlidOnto(hold) != ZoneKind.Skin && (LalaGuard(target) || owner != 0 && DrawnLalafell(owner))) {
+                    hold.ClickedCloud = null;
+                    hold.ClickedVertex = -1;
+                    hold.ClickedHit = default;
+                }
                 if(hold.ClickedRest is { } rest && hold.ClickedCloud == null && skins.TryGetValue(target, out var cloud) && cloud.Done) {
                     var kind = ZoneDef.All[hold.Zone].Kind;
                     var sideOfPart = SideOf(hold.Zone);
                     var best = -1;
                     var bestDistance = float.MaxValue;
                     var lalaSkin = DrawnLalafell(target) || (owner != 0 && DrawnLalafell(owner));
+                    // (a rebuilt arm's hand may have slid onto a breast or the butt - where such an arm is shown at all: GoesTold)
+                    var glides = hold.Told != null && !lalaSkin && !LalaGuard(target);
                     foreach(var v in cloud.Vertices) {
-                        if(kind == ZoneKind.Skin ? !(ZoneDef.Touchable(v.Kind) || ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind) continue;
+                        if(kind == ZoneKind.Skin ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind) continue;
                         if(lalaSkin && (LalaOff(v.Kind) || v.Area == TouchArea.Hips)) continue;
-                        if(v.ArmEnd && owner != target) continue;   // (a hand on someone else's: on their wrist, as it's sent)
                         if(sideOfPart >= 0 && !v.PartBone.EndsWith(sideOfPart == 0 ? "_l" : "_r", StringComparison.Ordinal)) continue;
                         var dist = Vector3.DistanceSquared(v.Rest, rest);
                         if(dist < bestDistance) { bestDistance = dist; best = v.Index; }
@@ -900,6 +937,7 @@ public sealed partial class Plugin {
                     if(best >= 0) {
                         hold.ClickedVertex = best;
                         hold.ClickedCloud = cloud;
+                        hold.ClickedHit = default;   // (a rest position, not a hit here: the point's own surface vertex)
                         // land there, gliding over from where it was (the anchor kept: dropping it lost the old spot to
                         // glide from - every update jumped the hand straight over)
                         hold.AnchorWheel = float.NaN;

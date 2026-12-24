@@ -27,7 +27,7 @@ internal sealed class MdlReader {
         public string Material = string.Empty;                   // its material's name (hair meshes say so)
         public int Total;                                        // (how many vertices it has - Vertices: only those drawn, when told what's shown)
         public List<(Vector3 Position, Vector3 Normal, Slots Indices, SlotWeights Weights)> Vertices = new();
-        public List<int>? Triangles; // optional, indexed into the filtered Vertices
+        public List<int>? Triangles; // optional (keepTriangles), indexed into the filtered Vertices (-1: a vertex not read)
         public List<uint> Parts = new();                         // (each kept vertex's piece: its submesh's attributes - when told what's shown)
         public bool Hidden;                                      // (told what's shown: none of its pieces are - Vertices still has them all)
         public List<uint> Pieces = new();                        // (every submesh's attributes, shown or not)
@@ -43,6 +43,8 @@ internal sealed class MdlReader {
     /// <param name="shown">The model's attributes and shape keys switched on as it's drawn: then only the vertices the
     /// shown parts are drawn with are kept - a part hidden (an attribute off) left out, a shape key on (a flat chest made of
     /// the big one, say) as that shape. Without it: every vertex.</param>
+    /// <param name="keepTriangles">A mesh with a bone this says yes to keeps its triangles: the shown ones (with
+    /// <paramref name="shown"/>), else all of them, shape keys not applied.</param>
     public static MdlReader Read(byte[] data, bool rigidToo = false, (uint Attributes, uint Shapes)? shown = null,
         Predicate<string>? keepTriangles = null) {
         var result = new MdlReader();

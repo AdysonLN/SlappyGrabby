@@ -141,7 +141,8 @@ public sealed partial class Plugin {
         private int poseAction;
         // (Type: 0 a shaft in a spot (Hole: which); 1 a hand (Hole: 0 left, 1 right - Kind: 0 a stroke, 1 fingering her pussy, 2 the butthole);
         // 2 carried; 3 a hand held; 4 a leash; 5 a balloon; 6 a rimjob - the giver's mouth)
-        private static readonly (string Label, int Type, int Hole, int Kind)[] PoseActions = {
+        // (IPC gives an action by its place here - IpcGpose.cs: a new one goes last)
+        internal static readonly (string Label, int Type, int Hole, int Kind)[] PoseActions = {
             ("Pussy", 0, 0, 0), ("Anus", 0, 1, 0), ("Oral", 0, 2, 0), ("Rimjob", 6, 0, 0), ("Tits", 0, DpsTits, 0),
             ("R Stroke", 1, 1, 0), ("L Stroke", 1, 0, 0), ("R Finger Pussy", 1, 1, 1), ("L Finger Pussy", 1, 0, 1), ("R Finger Anus", 1, 1, 2), ("L Finger Anus", 1, 0, 2),
             ("Carry", 2, 0, 0), ("Hand hold", 3, 0, 0), ("Leash", 4, 0, 0), ("Balloon", 5, 0, 0),
@@ -731,10 +732,10 @@ public sealed partial class Plugin {
             return changed;
         }
 
-        private static readonly string[] CumStyleNames = { "Ropes", "Ropes+Droplets" };
-        private static readonly string[] CumShapeNames = { "Smooth", "Splats" };
+        internal static readonly string[] CumStyleNames = { "Ropes", "Ropes+Droplets" };
+        internal static readonly string[] CumShapeNames = { "Smooth", "Splats" };
 
-        private static readonly string[] CageSquirtStyles = { "Stream", "Splash" };
+        internal static readonly string[] CageSquirtStyles = { "Stream", "Splash" };
 
         /// <summary>The Penis dropdown - and at its bottom, the cages set up.</summary>
         private bool PenisSettings(Settings config) {
@@ -856,12 +857,18 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(mode == PenisFlaccid) { if(tipSet && ImGui.Button("Clear##cleartip")) { config.PenisTipSetF = false; changed = true; } }
             else if(ImGui.Button("Default##cleartip")) { config.PenisTip = Settings.DefaultPenisTip; config.PenisTipSet = true; changed = true; }
+            // (a tip left as it comes, on a measured body, is where its skin ends: the sliders show it from there, and the first
+            // one moved puts all of it down as it's shown - so what the slider doesn't move stays where it is)
+            var shown = plugin.MeasuredTipAsSet(whose, config);
+            var drip = shown?.Drip ?? new Vector3(config.DripTipAlong, config.DripTipUp, config.DripTipSide);
+            var cum = shown?.Cum ?? (mode == PenisFlaccid ? new Vector3(config.CumTipAlongF, config.CumTipUpF, config.CumTipSideF) : new Vector3(config.CumTipAlong, config.CumTipUp, config.CumTipSide));
+            var tipMoved = false;
             ImGui.TextDisabled("Drip after cumming, moved from the tip (blue dot):");
-            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Along##driptip", ref config.DripTipAlong, -5f, 5f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Along##driptip", ref drip.X, -5f, 5f, "%.1f cm");
             changed |= plugin.ResetIcon("DripTipAlong");
-            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Down / up##driptip", ref config.DripTipUp, -3f, 3f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Down / up##driptip", ref drip.Y, -3f, 3f, "%.1f cm");
             changed |= plugin.ResetIcon("DripTipUp");
-            ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Left / right##driptip", ref config.DripTipSide, -3f, 3f, "%.1f cm");
+            ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Left / right##driptip", ref drip.Z, -3f, 3f, "%.1f cm");
             changed |= plugin.ResetIcon("DripTipSide");
             if(ImGui.Button("Reset##driptip")) { config.DripTipAlong = 1.5f; config.DripTipUp = -0.8f; config.DripTipSide = -0.2f; changed = true; }
             ImGui.Separator();
@@ -870,11 +877,11 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text("A pink dot where the shots come out - with a line the way they go. Only while this is open.");
             changed |= plugin.ResetIcon("CumShowTip");
             if(mode == PenisFlaccid) {
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Along##cumtipf", ref config.CumTipAlongF, -5f, 5f, "%.1f cm");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Along##cumtipf", ref cum.X, -5f, 5f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipAlongF");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Down / up##cumtipf", ref config.CumTipUpF, -3f, 3f, "%.1f cm");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Down / up##cumtipf", ref cum.Y, -3f, 3f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipUpF");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Left / right##cumtipf", ref config.CumTipSideF, -3f, 3f, "%.1f cm");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Left / right##cumtipf", ref cum.Z, -3f, 3f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipSideF");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Aim down / up##cumtipf", ref config.CumTipPitchF, -180f, 180f, "%.0f\u00b0");
                 changed |= plugin.ResetIcon("CumTipPitchF");
@@ -882,17 +889,24 @@ public sealed partial class Plugin {
                 changed |= plugin.ResetIcon("CumTipYawF");
                 if(ImGui.Button("Reset##cumtipf")) { config.CumTipAlongF = config.CumTipUpF = config.CumTipSideF = config.CumTipPitchF = config.CumTipYawF = 0; changed = true; }
             } else {
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Along##cumtip", ref config.CumTipAlong, -5f, 5f, "%.1f cm");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Along##cumtip", ref cum.X, -5f, 5f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipAlong");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Down / up##cumtip", ref config.CumTipUp, -3f, 3f, "%.1f cm");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Down / up##cumtip", ref cum.Y, -3f, 3f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipUp");
-                ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Left / right##cumtip", ref config.CumTipSide, -3f, 3f, "%.1f cm");
+                ImGui.SetNextItemWidth(220 * Scale); tipMoved |= ImGui.SliderFloat("Left / right##cumtip", ref cum.Z, -3f, 3f, "%.1f cm");
                 changed |= plugin.ResetIcon("CumTipSide");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Aim down / up##cumtip", ref config.CumTipPitch, -180f, 180f, "%.0f\u00b0");
                 changed |= plugin.ResetIcon("CumTipPitch");
                 ImGui.SetNextItemWidth(220 * Scale); changed |= ImGui.SliderFloat("Aim left / right##cumtip", ref config.CumTipYaw, -180f, 180f, "%.0f\u00b0");
                 changed |= plugin.ResetIcon("CumTipYaw");
                 if(ImGui.Button("Reset##cumtip")) { config.CumTipAlong = config.CumTipSide = config.CumTipPitch = config.CumTipYaw = 0; config.CumTipUp = 0.5f; changed = true; }
+            }
+            if(tipMoved) {
+                if(shown is { } was) { if(mode == PenisFlaccid) (config.PenisTipF, config.PenisTipSetF) = (was.Tip, true); else (config.PenisTip, config.PenisTipSet) = (was.Tip, true); }
+                (config.DripTipAlong, config.DripTipUp, config.DripTipSide) = (drip.X, drip.Y, drip.Z);
+                if(mode == PenisFlaccid) (config.CumTipAlongF, config.CumTipUpF, config.CumTipSideF) = (cum.X, cum.Y, cum.Z);
+                else (config.CumTipAlong, config.CumTipUp, config.CumTipSide) = (cum.X, cum.Y, cum.Z);
+                changed = true;
             }
             ImGui.TreePop();
             return changed;
@@ -944,6 +958,22 @@ public sealed partial class Plugin {
             return changed;
         }
 
+        // (a spot's place, its middle and its end as they were when the slider was taken hold of)
+        private (Vector3 At, (Vector3 Mid, Vector3 Inside) Inner) spotHeld;
+
+        /// <summary>A slider of one of a spot's points. One left as it comes, on a measured body, is on its opening and its
+        /// canal, or in its mouth: it's moved from there (HoleAt, HoleInner) - so what the slider doesn't move stays where it is.</summary>
+        private bool SpotSlider(string label, ref float value, float least, float most, string format, DpsHole hole, int which) {
+            var moved = ImGui.SliderFloat(label, ref value, least, most, format);
+            if(ImGui.IsItemActivated()) spotHeld = (plugin.HoleAt(plugin.HoleActor, which, hole), plugin.HoleInner(plugin.HoleActor, which, hole));
+            return moved;
+        }
+
+        /// <summary>(Its start moved) the rest kept where it was - but the mouth's: that's where the face has it, wherever the start is.</summary>
+        private void KeepSpot(DpsHole hole, int which) {
+            if(which != 2) (hole.At, hole.Mid) = (spotHeld.At, spotHeld.Inner.Mid);
+        }
+
         /// <summary>The DPS configurations: DPS itself, your spots (and their markers), the test prop.</summary>
         internal bool DpsConfig(Settings config) {
             var changed = false;
@@ -986,38 +1016,38 @@ public sealed partial class Plugin {
                 ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), "Start (the opening)");
                 ImGui.SetNextItemWidth(width);
                 var centimetres = hole.InOut * 100;
-                if(ImGui.SliderFloat($"In / out##dps{i}", ref centimetres, -5f, 5f, "%.1f cm")) { hole.InOut = centimetres / 100; changed = true; }
+                if(SpotSlider($"In / out##dps{i}", ref centimetres, -5f, 5f, "%.1f cm", hole, i)) { KeepSpot(hole, i); hole.InOut = centimetres / 100; changed = true; }
                 // (the start moved a little: left / right, up / down, forward / back)
                 var start = hole.StartBy * 100;
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Left / right##dpsstart{i}", ref start.X, -5f, 5f, "%.1f cm")) { hole.StartBy = start / 100; changed = true; }
+                if(SpotSlider($"Left / right##dpsstart{i}", ref start.X, -5f, 5f, "%.1f cm", hole, i)) { KeepSpot(hole, i); hole.StartBy = start / 100; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Up / down##dpsstart{i}", ref start.Y, -5f, 5f, "%.1f cm")) { hole.StartBy = start / 100; changed = true; }
+                if(SpotSlider($"Up / down##dpsstart{i}", ref start.Y, -5f, 5f, "%.1f cm", hole, i)) { KeepSpot(hole, i); hole.StartBy = start / 100; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Forward / back##dpsstart{i}", ref start.Z, -5f, 5f, "%.1f cm")) { hole.StartBy = start / 100; changed = true; }
+                if(SpotSlider($"Forward / back##dpsstart{i}", ref start.Z, -5f, 5f, "%.1f cm", hole, i)) { KeepSpot(hole, i); hole.StartBy = start / 100; changed = true; }
 
                 // the middle: as deep as it goes - past it, it's pushed into itself
                 ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), "Middle (as deep as it goes - past it, it's pushed into itself)");
                 ImGui.SetNextItemWidth(width);
                 var along = hole.MidAlong * 100;
-                if(ImGui.SliderFloat($"How far to the end##dpsmid{i}", ref along, 5f, 95f, "%.0f%%")) { hole.MidAlong = along / 100; changed = true; }
-                var off = hole.Mid * 100;
+                if(SpotSlider($"How far to the end##dpsmid{i}", ref along, 5f, 95f, "%.0f%%", hole, i)) { hole.Mid = spotHeld.Inner.Mid; hole.MidAlong = along / 100; changed = true; }
+                var (off, by) = plugin.HoleInner(plugin.HoleActor, i, hole);
+                off *= 100; by *= 100;
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Left / right##dpsmid{i}", ref off.X, -15f, 15f, "%.1f cm")) { hole.Mid = off / 100; changed = true; }
+                if(SpotSlider($"Left / right##dpsmid{i}", ref off.X, -15f, 15f, "%.1f cm", hole, i)) { hole.Mid = spotHeld.Inner.Mid with { X = off.X / 100 }; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Up / down##dpsmid{i}", ref off.Y, -15f, 15f, "%.1f cm")) { hole.Mid = off / 100; changed = true; }
+                if(SpotSlider($"Up / down##dpsmid{i}", ref off.Y, -15f, 15f, "%.1f cm", hole, i)) { hole.Mid = spotHeld.Inner.Mid with { Y = off.Y / 100 }; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Forward / back##dpsmid{i}", ref off.Z, -15f, 15f, "%.1f cm")) { hole.Mid = off / 100; changed = true; }
+                if(SpotSlider($"Forward / back##dpsmid{i}", ref off.Z, -15f, 15f, "%.1f cm", hole, i)) { hole.Mid = spotHeld.Inner.Mid with { Z = off.Z / 100 }; changed = true; }
 
                 // the end: where inside the body it heads for
                 ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), i == 2 ? "End (where it heads for - from the neck)" : "End (where it heads for - from the spine's middle)");
-                var by = hole.Inside * 100;
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Left / right##dpsin{i}", ref by.X, -15f, 15f, "%.1f cm")) { hole.Inside = by / 100; changed = true; }
+                if(SpotSlider($"Left / right##dpsin{i}", ref by.X, -15f, 15f, "%.1f cm", hole, i)) { hole.Inside = spotHeld.Inner.Inside with { X = by.X / 100 }; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Up / down##dpsin{i}", ref by.Y, -25f, 25f, "%.1f cm")) { hole.Inside = by / 100; changed = true; }
+                if(SpotSlider($"Up / down##dpsin{i}", ref by.Y, -25f, 25f, "%.1f cm", hole, i)) { hole.Inside = spotHeld.Inner.Inside with { Y = by.Y / 100 }; changed = true; }
                 ImGui.SetNextItemWidth(width);
-                if(ImGui.SliderFloat($"Forward / back##dpsin{i}", ref by.Z, -20f, 20f, "%.1f cm")) { hole.Inside = by / 100; changed = true; }
+                if(SpotSlider($"Forward / back##dpsin{i}", ref by.Z, -20f, 20f, "%.1f cm", hole, i)) { hole.Inside = spotHeld.Inner.Inside with { Z = by.Z / 100 }; changed = true; }
                 ImGui.Unindent();
                 ImGui.Spacing();
             }

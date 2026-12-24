@@ -25,12 +25,12 @@ public sealed partial class Plugin {
         return DpsChain(actor, out _, out var whichChain) && whichChain == 1 ? PenisFlaccid : PenisErect;
     }
 
-    // (yours; an actor's own settings - never someone else's taken for yours)
+    // (yours - or, posed as an actor with settings of its own, those; an actor's own settings - never someone else's taken for yours)
     private bool SaysHasPenis(nint actor) =>
-        actor == (SelfActor()?.Address ?? 0) ? mainConfig.IHavePenis : SceneMode && gposeSettings.TryGetValue(actor, out var own) && own.IHavePenis;
+        actor == (SelfActor()?.Address ?? 0) ? SettingsFor(actor).IHavePenis : SceneMode && gposeSettings.TryGetValue(actor, out var own) && own.IHavePenis;
 
     private bool SaysHasPussy(nint actor) =>
-        actor == (SelfActor()?.Address ?? 0) ? mainConfig.IHavePussy : SceneMode && gposeSettings.TryGetValue(actor, out var own) && own.IHavePussy;
+        actor == (SelfActor()?.Address ?? 0) ? SettingsFor(actor).IHavePussy : SceneMode && gposeSettings.TryGetValue(actor, out var own) && own.IHavePussy;
 
     private int PenisModeRead(nint actor) {
         if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {

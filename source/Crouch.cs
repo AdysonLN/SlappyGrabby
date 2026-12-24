@@ -144,8 +144,13 @@ public sealed partial class Plugin {
     internal static unsafe bool Seated(nint actor) =>
         actor != 0 && ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.InPositionLoop;
 
+    /// <summary>Whose the wheel's level is: yours - in GPose, who you pose as (picked only just: still the one before's, till
+    /// the crouch key's next looked at; just in: yours, going on as your own actor's).</summary>
+    private nint CrouchWheelFor() =>
+        !Client.IsGPosing || crouchFor == 0 || crouchFor == (Objects.LocalPlayer?.Address ?? 0) ? SelfActor()?.Address ?? 0 : crouchFor;
+
     private float CrouchLevelOf(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? crouchLevel : Client.IsGPosing && gposeCrouchLevels.TryGetValue(actor, out var posed) ? posed :
+        actor != 0 && CrouchWheelFor() == actor ? crouchLevel : Client.IsGPosing && gposeCrouchLevels.TryGetValue(actor, out var posed) ? posed :
         IsActor(actor) ? ActorCrouchOf(actor) : RemoteFor(actor)?.Crouch ?? 0f;
 
     private string CrouchState() => crouchLevel > 0.001f ? FormattableString.Invariant($",\"cr\":{crouchLevel:0.##}") : string.Empty;
@@ -249,13 +254,19 @@ public sealed partial class Plugin {
 
     /// <summary>(Off the bone update) a point of theirs (model space) moved as the crouch moved that part of them this frame
     /// - the game's pose has them standing. Not crouched, or in the bone update: as it is.</summary>
-    private Vector3 CrouchShown(nint actor, Vector3 model, int part) {
-        if(OnBoneThread || !crouchShift.TryGetValue(actor, out var s) || renderFrame - s.Frame > 3) return model;
+    private Vector3 CrouchShown(nint actor, Vector3 model, int part) => OnBoneThread ? model : CrouchMoved(actor, model, part, out _);
+
+    /// <summary>...the same whichever thread it's asked on: moved as the last crouch moved it - and turned.</summary>
+    private Vector3 CrouchMoved(nint actor, Vector3 model, int part, out Quaternion turn) {
+        turn = Quaternion.Identity;
+        if(!crouchShift.TryGetValue(actor, out var s) || renderFrame - s.Frame > 3) return model;
         var before = s.Before[part];
         var after = s.After[part];
-        var turn = Quaternion.Normalize(Q(after.Rotation) * Quaternion.Conjugate(Q(before.Rotation)));
-        var moved = V(after.Translation) + Vector3.Transform(model - V(before.Translation), turn);
-        return float.IsFinite(moved.X + moved.Y + moved.Z) ? moved : model;
+        var turned = Quaternion.Normalize(Q(after.Rotation) * Quaternion.Conjugate(Q(before.Rotation)));
+        var moved = V(after.Translation) + Vector3.Transform(model - V(before.Translation), turned);
+        if(!float.IsFinite(moved.X + moved.Y + moved.Z)) return model;
+        turn = turned;
+        return moved;
     }
 
     /// <summary>(The hands) whether this one was put back and crouched just now, before them - and the bones the crouch

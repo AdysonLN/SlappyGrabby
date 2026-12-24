@@ -39,6 +39,8 @@ public sealed partial class Plugin {
                      BonesCenter(job.Other, job.MoverGives ? LineUpHole(job.Which) : LineUpShaft(job.Which), out var to, out var theirYaw);
             var draw = ((GameObjectStruct*)job.Mover)->DrawObject;
             if(!ok || draw == null) { sceneAlignDone.Enqueue((job.Mover, default, 0f, "one of them has no shaft bones, or the other no bone for that spot")); continue; }
+            // (a measured opening: as the line-up has it - LineUp.cs)
+            if(job.MoverGives) to += LineUpHoleShift(job.Other, job.Which); else from += LineUpHoleShift(job.Mover, job.Which);
             Vector3 root = draw->Object.Position;
             var turn = AngleDelta(theirYaw, myYaw);
             var turned = root + Vector3.Transform(from - root, Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn));
@@ -52,6 +54,7 @@ public sealed partial class Plugin {
     /// <summary>(Every frame, UI) what's been measured: put there - its nudge started over.</summary>
     private unsafe void UpdateSceneAlign() {
         while(sceneAlignDone.TryDequeue(out var done)) {
+            if(TimingIsTheirs) continue;   // (asked for just before another plugin took over: it lines them up)
             if(done.Failed != null) { Say($"[Slappy & Grabby] auto align: {done.Failed}."); continue; }
             if(!SceneMovable(done.Mover)) continue;
             var obj = (GameObjectStruct*)done.Mover;

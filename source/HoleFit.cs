@@ -26,7 +26,7 @@ public sealed partial class Plugin {
     private void HoleFitNote(nint on, int which, float radius) {
         if(which is not (0 or 1) || !(radius > 0.002f) || !float.IsFinite(radius)) return;
         if(!holeFitted.TryGetValue((on, which), out var f)) {
-            if(holeFitted.Count > 32) holeFitted.Clear();
+            if(holeFitted.Count > 128) holeFitted.Clear();
             holeFitted[(on, which)] = f = new HoleFitted { Radius = radius };
         }
         f.Radius += (radius - f.Radius) * 0.2f;
@@ -65,21 +65,22 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How far the opening's edge stands off the way in, as drawn now (m): the skin its two side bones carry,
-    /// near the spot - the nearest of each side, the two averaged.</summary>
+    /// near the spot - the nearest of each side, the two averaged. (Its body measured: its opening's sides as they were
+    /// found there - MeasuredBody.cs.)</summary>
     private bool HoleEdgeHalf(nint actor, int which, out float half) {
         half = 0f;
+        if(MeasuredOpening(actor, which, out var m) is { } opening && MeasuredBones(actor, m!, m!.Outfit!.Holes[which]) is { } bones && HoleLine(actor, which, out var from, out var into, out var big) &&
+           opening.HalfWidth(bones, from, into) is > 0f and var wide) {
+            half = wide * big;
+            return float.IsFinite(half);
+        }
         RequestSkin(actor);
         if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done) return false;
         int left = cloud.BoneNames.IndexOf(which == 0 ? "iv_inshin_l" : "iv_koumon_l"), right = cloud.BoneNames.IndexOf(which == 0 ? "iv_inshin_r" : "iv_koumon_r");
         if(left < 0 || right < 0) return false;
         static float On(SkinVertex v, int bone) { var w = 0f; for(var k = 0; k < v.Bones.Length; k++) if(v.Bones[k] == bone) w += v.Weights[k]; return w; }
         if(!SkinNow(actor, cloud, holeFitSkin, which: holeFitVerts, keep: v => On(v, left) + On(v, right) >= 0.35f) || holeFitSkin.Count != holeFitVerts.Count) return false;
-        var hole = DpsHoleFor(actor, which);
-        if(hole is not { Set: true } || !DpsHoleWorld(actor, which, hole, out var spot, out var way) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        var undo = Quaternion.Inverse(rootTurn);
-        var size = MathF.Max(rootScale.Y, 0.01f);
-        var at = Vector3.Transform(spot - rootAt, undo) / size;
-        var along = SafeNormal(Vector3.Transform(way, undo), Vector3.UnitY);
+        if(!HoleLine(actor, which, out var at, out var along, out var size)) return false;
         holeFitLeft.Clear(); holeFitRight.Clear();
         for(var i = 0; i < holeFitSkin.Count; i++) {
             var rel = holeFitSkin[i].Model - at;
@@ -93,5 +94,18 @@ public sealed partial class Plugin {
         holeFitLeft.Sort(); holeFitRight.Sort();
         half = (holeFitLeft[holeFitLeft.Count / 5] + holeFitRight[holeFitRight.Count / 5]) * 0.5f * size;
         return float.IsFinite(half);
+    }
+
+    /// <summary>The spot and the way in there, in its body's own space - and how big that body is.</summary>
+    private bool HoleLine(nint actor, int which, out Vector3 at, out Vector3 along, out float size) {
+        at = along = default;
+        size = 1f;
+        var hole = DpsHoleFor(actor, which);
+        if(hole is not { Set: true } || !DpsHoleWorld(actor, which, hole, out var spot, out var way) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        var undo = Quaternion.Inverse(rootTurn);
+        size = MathF.Max(rootScale.Y, 0.01f);
+        at = Vector3.Transform(spot - rootAt, undo) / size;
+        along = SafeNormal(Vector3.Transform(way, undo), Vector3.UnitY);
+        return true;
     }
 }

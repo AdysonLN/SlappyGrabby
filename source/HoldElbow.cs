@@ -43,7 +43,7 @@ public sealed partial class Plugin {
     private static int ElbowTaken(int button, int over, int holding) =>
         holding < 0 ? over : button == holding ? -1 : over >= 0 ? over : holding;
 
-    private bool HoldElbowFree(int side) => hands[side] is { Releasing: false, Slap: false, Away: false } hold && hold.Here > .9f && renderFrame - hold.Joints.Frame <= 3;
+    private bool HoldElbowFree(int side) => hands[side] is { Releasing: false, Slap: false, Away: false } hold && hold.Weight > .9f && renderFrame - hold.Joints.Frame <= 3;
 
     /// <summary>True: an elbow's under the mouse or in hand - the rest of the grabbing waits.</summary>
     private bool UpdateHoldElbow(Vector2 mouse, bool group, double now, ImDrawListPtr draw) {

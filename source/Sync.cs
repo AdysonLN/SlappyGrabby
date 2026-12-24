@@ -18,7 +18,7 @@ namespace GrabbySlappy;
 [Serializable]
 /// <summary>Your choices for one auto pair (by their character - kept for next time you meet).</summary>
 public sealed class AutoPairPref {
-    public Settings.EmotePolicy? PairEmotes;
+    public Settings.EmotePolicy? PairEmotes, AnimSync;
     public string Ident = string.Empty;  // their character's hash
     public string Uid = string.Empty;    // the sync code these were given to (another code on that character: asked again - CodeTrust.cs)
     public string Name = string.Empty;   // (as last seen - for the list)
@@ -47,7 +47,7 @@ public sealed class CodePin {
 }
 
 public sealed class SyncPair {
-    public Settings.EmotePolicy? PairEmotes;
+    public Settings.EmotePolicy? PairEmotes, AnimSync;
     public string Uid = string.Empty;
     public string Note = string.Empty;
     public bool HandsOk;                 // whitelisted for walking hand in hand (your yes - they still give theirs)
@@ -81,6 +81,7 @@ public sealed partial class Plugin {
     private sealed class PeerInfo {
         public bool Online;
         public string Ident = string.Empty, Zone = string.Empty;
+        public bool AnimReady;   // (a plugin like Plappy runs there - kept here: a remote is dropped with each new body, and their next state may be 30 s off - AnimSync.cs)
     }
 
     /// <summary>Every frame (UI thread): connect / disconnect as the setting says, handle what the server sent.</summary>
@@ -418,6 +419,7 @@ public sealed partial class Plugin {
                         Log.Warning($"[sync] pair {uid} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
                     }
                     peer.Online = true;
+                    if(peer.Ident != ident) peer.AnimReady = false;
                     if(access == PairAccess.Direct && peer.Ident != ident && AudioPrefs.Overrides.ContainsKey(ident)) {
                         PromoteAudio(uid, ident);
                         Save();

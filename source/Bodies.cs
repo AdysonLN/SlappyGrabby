@@ -19,7 +19,6 @@ public sealed partial class Plugin {
         public nint Skeleton;                      // hkaSkeleton*, to notice a redraw
         public int BoneCount;                      // (and its bone count: a new skeleton can be made where the old one was)
         public Dictionary<string, int>? Names;   // every bone's name -> its index, read once per skeleton (null: not yet / a new skeleton)
-        public SkinPlaces? SkinPlaces;            // (its skin's bones in that skeleton - PoseReads.cs)
         public readonly BoneSpring?[] Springs = new BoneSpring?[ZoneDef.All.Length];
         public readonly Dictionary<int, Written> Last = new();   // by bone index
         public readonly Dictionary<int, Written> Jiggled = new();   // (what the jiggle wrote last, by bone index - it comes after everything that starts from StartOf)
@@ -76,12 +75,8 @@ public sealed partial class Plugin {
     private static unsafe hkQsTransformf* BoneAt(hkaPose* pose, int index, hkaPose.PropagateOrNot propagate) {
         if(pose == null || index < 0 || pose->Skeleton == null) return null;
         if(index >= pose->ModelPose.Length || index >= pose->LocalPose.Length || index >= pose->Skeleton->Bones.Length) return null;
-        if(pose == handPreviewPose) return pose->ModelPose.Data + index;   // (the hover preview's own copy: HandPreview.cs)
-        if(pose != openPose || propagate != hkaPose.PropagateOrNot.DontPropagate) return pose->AccessBoneModelSpace(index, propagate);
-        if(openSeen[index] == openRound) return pose->ModelPose.Data + index;   // (asked already, and nothing's changed: PoseReads.cs)
-        var bone = pose->AccessBoneModelSpace(index, propagate);
-        openSeen[index] = openRound;
-        return bone;
+        if(pose == handPreviewPose) return pose->ModelPose.Data + index;
+        return pose->AccessBoneModelSpace(index, propagate);
     }
 
     private static unsafe int BoneIndex(Body body, hkaPose* pose, string name) => BoneNames(body, pose).TryGetValue(name, out var index) ? index : -1;
@@ -601,14 +596,18 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Lalafell are left out (they look like children) - as they're drawn: a Lalafell made another race with
-    /// Glamourer / Mare is drawn as that race (allowed); anyone made a Lalafell that way is drawn as one (left out).</summary>
+    /// Glamourer / Mare is drawn as that race (allowed); anyone made a Lalafell that way is drawn as one (left out).
+    /// Children of any race (NPCs, or anyone drawn with a child's body) are left out just the same: wherever a Lalafell's
+    /// spoken of here or asked about with these, a child is one too.</summary>
     /// <summary>You're drawn as a Lalafell: grabbing, slapping and hand holding only as LalaGuard allows; no leashing anyone - the phone and a
     /// leash on a minion only.</summary>
     private static bool SelfLalafell => Objects.LocalPlayer is { } me && DrawnLalafell(me.Address);
 
     /// <summary>Lalafell (as they're drawn) - or you one: grabs, slaps and hand holding, yes; but nothing of the breasts,
     /// butt, thighs, penis or balls, or the skin round the hips.</summary>
-    private static bool LalaGuard(nint actor) => SelfLalafell || DrawnLalafell(actor);
+    private static bool LalaGuard(nint actor) => SelfLalafell || DrawnLalafell(actor) || ActingLalafell;
+    /// <summary>...or the one whose hands the mouse has instead of yours (Actor Hands; GPose: your target there).</summary>
+    private static bool ActingLalafell => (selfScoped != null || GposePuppetOn) && SelfActor() is { } acting && DrawnLalafell(acting.Address);
     private static bool LalaOff(ZoneKind kind) => kind is ZoneKind.Butt or ZoneKind.Breasts or ZoneKind.Thighs or ZoneKind.Penis or ZoneKind.Balls;
 
     private static unsafe bool Allowed(IGameObject obj) {
@@ -616,8 +615,9 @@ public sealed partial class Plugin {
         return !DrawnLalafell(obj.Address);
     }
 
-    /// <summary>Drawn as a Lalafell: by the body it's drawn with (its skeleton's race - 1101 / 1201 / NPCs' 1104 / 1204 -
-    /// or the drawn body's own settings); not drawn yet: by the character's settings.</summary>
+    /// <summary>Drawn as a Lalafell - or as a child, of any race: by the body it's drawn with (its skeleton's race - 1101 /
+    /// 1201 / NPCs' 1104 / 1204, a child's ends in 04: 0104, 0804, 9104... - or the drawn body's own settings); not drawn
+    /// yet: by the character's settings.</summary>
     private static unsafe bool DrawnLalafell(nint actor) {
         var character = (GameCharacter*)actor;
         var draw = character->GameObject.DrawObject;
@@ -626,10 +626,12 @@ public sealed partial class Plugin {
             if(characterBase->GetModelType() == FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase.ModelType.Human) {
                 var human = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Human*)characterBase;
                 var code = human->RaceSexId;
+                if(code % 100 == 4 || human->Customize.BodyType == ChildBody) return true;
                 if(code >= 101 && code <= 1899) return code / 100 is 11 or 12;
                 return human->Customize.Race == 3;
             }
         }
-        return character->DrawData.CustomizeData.Race == 3;
+        return character->DrawData.CustomizeData.Race == 3 || character->DrawData.CustomizeData.BodyType == ChildBody;
     }
+    private const byte ChildBody = 4;   // (the settings' body type that's a child's)
 }

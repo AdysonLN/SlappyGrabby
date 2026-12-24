@@ -1,852 +1,1229 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using System.Runtime.CompilerServices;
-using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-// The skin under a resting hand as one smooth surface, and the hand laid on it. The skin is a cloud of points; "how far
-// off the skin is this" was the average of the five nearest, which steps each time one of the five changes (measured
-// 2026-12-21 along straight lines over a head: steps of 35-76 mm, the facing turning 100-150 degrees in one). Here every
-// point within reach counts, less the further off it is, down to nothing at its reach: the answer changes smoothly
-// wherever you ask. That's still a few millimetres off for one spot in five: your own skin is read by its drawn triangles
-// where they're kept (SkinMesh.cs). On it: the palm is seated on the skin under the whole of it (turned, lifted, pressed
-// in a little), and each finger bent, all its joints at once, to where its pads come nearest the skin with it still bent
-// as a finger bends - so it follows a curve instead of touching with one point.
-public sealed partial class Plugin {
-    private bool surfaceOn = true;                  // (off: the five nearest points and one curl per finger, as before)
+// The skin as a surface of triangles, beside the points of SkinCloud (SkinPoints.cs): where the surface is, which side of
+// it is outside, what is under a spot on the screen, and which skin is round a spot along the surface. Pure: the models
+// are read and the bones posed in the plugin; tests/SkinSurface runs it on meshes made in code.
+//  - SurfaceSource.Decimate: fewer vertices first (a cell of a few millimetres), each layer and each mesh kept apart.
+//  - Build: vertices at the same rest position are one (welded, across meshes too: the body's top and legs join at the
+//    waist), triangles are joined over the edges they share, and each connected piece is turned outward as a whole by
+//    its volume - not by the files' own normals (inverted in some mods) or by the shape round a spot (that turned over
+//    18% of the lower back, measured 2026-12-20). A piece too flat to tell (hair cards, a lined garment's thin shell)
+//    keeps its winding.
+//  - HitAt: the triangle under a spot on the screen nearest the camera. Closest: the nearest point of the surface.
+//  - Flood: the skin round a spot within a path along the surface - so never the far side of a thin part or a lining,
+//    however near they are in space.
+//  - BodyCapsules: capsules fitted to the skin following each bone, for the arms' model (ArmReach.cs).
 
-    /// <summary>Whether a hold is laid on the skin's surface as here: a hand resting on its owner's own skin. (Not a grip,
-    /// and not a hand on someone else: those are as they were.)</summary>
-    private bool OnSurface(HandHold hold, nint owner) => surfaceOn && hold.Actor == owner && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin;
+/// <summary>What the models give for a character's surface: each vertex drawn, and the triangles (filled by the reader).</summary>
+internal sealed class SurfaceSource {
+    public const int Slots = 8;                                 // (bones a vertex, as the game blends them)
+    public readonly List<Vector3> Rest = new();                 // rest pose (model space), already reshaped to the race
+    public readonly List<ushort> Bones = new();                 // Slots a vertex, into SkinCloud.BoneNames
+    public readonly List<byte> Weights = new();                 // Slots a vertex, out of 255 (0: the slot's unused)
+    public const byte NoKind = 255;                             // (Kind of drawn skin the points leave out: it hides what's behind it, it's never picked)
+    public readonly List<byte> Kind = new(), Area = new();      // (ZoneKind or NoKind, TouchArea: the enums live in the plugin)
+    public readonly List<byte> ArmSide = new();                 // the arm it's on: 0 left, 1 right, 255 neither
+    public readonly List<bool> OwnSkin = new();
+    public readonly List<int> Model = new(), Point = new();     // Point: the kept skin point for it (SkinCloud.Vertices), -1 none
+    public readonly List<int> Tri = new();                      // 3 a triangle, into the lists above
 
-    private const float SurfaceReach = 0.03f;       // a skin point counts this far round it (no further than SkinTrust: the boxes they're sorted into)
-    private const float SurfaceFar = 0.06f;         // (nothing within a box of a point: plainly off the skin - this far, at least)
-    private const float SurfaceNearReach = 0.17f;   // the skin kept under a hand: this far round where it landed (at 13 cm the little finger's tip was past its edge, reading no skin)
-    private const int SurfaceNearMost = 2000;       // (...the nearest this many of it)
-    private const float SurfaceCube = 0.012f;       // (...one point a cube this big, of each piece)
-    private const float CoverLeast = 0.002f, CoverMost = 0.02f, CoverAcross = 0.012f;   // skin with another piece this far over it, this near across: covered
-    private const float CoverFar = CoverMost + CoverAcross;   // (...so none further off than this)
-
-    /// <summary>How far a point is off the skin under the hand (negative: in it), and which way the skin faces there: your
-    /// own by its drawn triangles (SkinMesh.cs), else by its points.</summary>
-    private float SurfaceGap(Vector3 p, out Vector3 normal) {
-        if(underMesh is not { } drawn) return PointsGap(p, out normal);
-        normal = Vector3.UnitZ;
-        return float.IsFinite(p.X + p.Y + p.Z) ? MeshGap(drawn, p, out normal) : SurfaceFar;
+    /// <summary>A vertex; <paramref name="bones"/> / <paramref name="weights"/> up to <see cref="Slots"/> (the rest unused). Its index.</summary>
+    public int AddVertex(Vector3 rest, ReadOnlySpan<ushort> bones, ReadOnlySpan<byte> weights, byte kind, byte area, byte armSide, bool ownSkin,
+        int model, int point) {
+        Rest.Add(rest);
+        for(var k = 0; k < Slots; k++) {
+            var used = k < bones.Length && k < weights.Length;
+            Bones.Add(used ? bones[k] : (ushort)0);
+            Weights.Add(used ? weights[k] : (byte)0);
+        }
+        Kind.Add(kind); Area.Add(area); ArmSide.Add(armSide); OwnSkin.Add(ownSkin); Model.Add(model); Point.Add(point);
+        return Rest.Count - 1;
     }
 
-    /// <summary>...a part of the hand that gives one way only (a finger opening, the palm lifting): how far off the skin along that.</summary>
-    private float SurfaceAlong(Vector3 p, Vector3 way, out Vector3 normal) {
-        if(underMesh is not { } drawn) return PointsGap(p, out normal);
-        normal = way;
-        return float.IsFinite(p.X + p.Y + p.Z + way.X + way.Y + way.Z) ? MeshAlong(drawn, p, way) : SurfaceFar;
-    }
+    public void AddTri(int a, int b, int c) { Tri.Add(a); Tri.Add(b); Tri.Add(c); }
 
-    /// <summary>...a part of a finger: how far off the skin, and which way is out of it.</summary>
-    private float SurfaceOff(Vector3 p, Vector3 way, out Vector3 normal) {
-        if(underMesh is not { } drawn) return PointsGap(p, out normal);
-        normal = way;
-        return float.IsFinite(p.X + p.Y + p.Z + way.X + way.Y + way.Z) ? MeshOff(drawn, p, way, out normal) : SurfaceFar;
-    }
+    private static T At<T>(List<T> list, int i, T missing) => i < list.Count ? list[i] : missing;
 
-    /// <summary>How far a point is off the skin round the hand (negative: in it), and which way the skin faces there.
-    /// Smooth: the skin points within reach of it, each for its own flat patch, the nearer the more.</summary>
-    private float PointsGap(Vector3 p, out Vector3 normal) {
-        normal = Vector3.UnitZ;
-        ContactsAll();
-        if(contactBoxesVersion != contactVersion) BuildContactBoxes();
-        if(!contactBoxesOk || !float.IsFinite(p.X + p.Y + p.Z) || MathF.Abs(p.X) > 1e4f || MathF.Abs(p.Y) > 1e4f || MathF.Abs(p.Z) > 1e4f) return SurfaceFar;
-        const int Most = 256;   // (within reach of one spot: a few dozen a layer, as SurfaceNear thins them)
-        const float reach2 = SurfaceReach * SurfaceReach;
-        Span<int> within = stackalloc int[Most];
-        Span<float> weight = stackalloc float[Most];
-        var count = 0;
-        var first = -1;
-        var firstD = float.MaxValue;
-        int bx = Cell(p.X) - contactBx, by = Cell(p.Y) - contactBy, bz = Cell(p.Z) - contactBz;
-        for(var dx = -1; dx <= 1; dx++) {
-            var x = bx + dx;
-            if(x < 0 || x >= contactNx) continue;
-            for(var dy = -1; dy <= 1; dy++) {
-                var y = by + dy;
-                if(y < 0 || y >= contactNy) continue;
-                for(var dz = -1; dz <= 1; dz++) {
-                    var z = bz + dz;
-                    if(z < 0 || z >= contactNz) continue;
-                    var box = (x * contactNy + y) * contactNz + z;
-                    for(var k = contactBoxStart[box]; k < contactBoxStart[box + 1]; k++) {
-                        var i = contactBoxPoints[k];
-                        var d = Vector3.DistanceSquared(p, contactAt[i]);
-                        if(d < firstD) { firstD = d; first = i; }
-                        if(d >= reach2 || count >= Most) continue;
-                        var u = 1 - d / reach2;
-                        within[count] = i;
-                        weight[count++] = u * u * u;
-                    }
-                }
+    /// <summary>The same surface with fewer vertices (vertex clustering): <see cref="Decimate(float, out int[])"/>.</summary>
+    public SurfaceSource Decimate(float cell) => Decimate(cell, out _);
+
+    /// <summary>
+    /// The same surface with fewer vertices, for picking and landing (measured 2026-12-20: a character's models have
+    /// 190,000 vertices - hair, face and a necklace most of them - against 13,000 kept skin points; all of them would be
+    /// about 25 MB a character and a pick ten times slower). Vertices are grouped by mesh (Model), by the cube of side
+    /// <paramref name="cell"/> they are in at rest, and by the octant their normal points into (from their triangles as
+    /// wound, area-weighted). Two layers nearer than a cell - a cloth and its lining, a hair card's two sides - face
+    /// opposite ways, so they stay two; cloth just over the skin is another mesh, so it never merges with the skin. Each
+    /// group becomes its member nearest the group's middle, taken whole (its own position, bones and weights: real
+    /// weights, not blended ones) - of its members with a kind, if it has any (a group on the rim of the skin the points
+    /// leave out stays pickable, <see cref="NoKind"/>). A vertex at the same spot as another mesh's (the body's top and
+    /// legs meeting at the waist) is kept as it is, so the two still weld there; copies at one spot within a mesh (a UV
+    /// seam) are one.
+    /// Triangles with two corners in one group are left out; each set of three groups is made once, the way most of
+    /// its triangles go round (repeats are one, opposite ways cancel out); a vertex no triangle uses is left out.
+    /// <paramref name="taken"/>: for each vertex of the result, the vertex of this source it is. <paramref name="cellOf"/>:
+    /// each mesh's own cell, by Model (hair coarser than the skin); null: <paramref name="cell"/> for all.
+    /// </summary>
+    public SurfaceSource Decimate(float cell, out int[] taken, Func<int, float>? cellOf = null) {
+        var n = Rest.Count;
+        var cells = new Dictionary<int, float>();
+        float CellOf(int model) {
+            if(cellOf == null) return cell;
+            if(!cells.TryGetValue(model, out var its)) cells[model] = its = cellOf(model);
+            return its;
+        }
+        var count = Tri.Count / 3 * 3;
+        bool Corner(int i) => (uint)Tri[i] < (uint)n;
+        // (copies at one spot - a UV seam's - are one vertex here: grouped apart they'd leave a crack along the seam,
+        // measured on a ball's seam)
+        var rest = Rest.ToArray();
+        var weld = SurfaceMesh.WeldAll(rest);
+        // each vertex's facing from its triangles as they're wound (no turning out yet), and each spot's: its copies'
+        // together - unless they face opposite ways (a two-sided card made of two layers at one spot: each copy then by
+        // its own, or its two sides would be one vertex and cancel out below)
+        var own = new Vector3[n];
+        for(var t = 0; t < count; t += 3) {
+            if(!Corner(t) || !Corner(t + 1) || !Corner(t + 2)) continue;
+            int a = Tri[t], b = Tri[t + 1], c = Tri[t + 2];
+            var cross = Vector3.Cross(Rest[b] - Rest[a], Rest[c] - Rest[a]);
+            if(!float.IsFinite(cross.X + cross.Y + cross.Z)) continue;
+            own[a] += cross; own[b] += cross; own[c] += cross;
+        }
+        var together = new Vector3[n];
+        var size = new float[n];
+        for(var v = 0; v < n; v++) { together[weld[v]] += own[v]; size[weld[v]] += own[v].Length(); }
+        Vector3 Facing(int v) => together[weld[v]].Length() >= 0.5f * size[weld[v]] ? together[weld[v]] : own[v];
+        // (a spot another mesh has a vertex at too: kept whole there, so the meshes still weld)
+        var shared = new bool[n];
+        for(var v = 0; v < n; v++) if(At(Model, v, -1) != At(Model, weld[v], -1)) shared[weld[v]] = true;
+        // the groups
+        var groupOf = new int[n];
+        var groups = new Dictionary<(int, int, int, int, int), int>();
+        var sums = new List<Vector3>();
+        var members = new List<int>();
+        static int Cell(float x, float size) => (int)MathF.Floor(Math.Clamp(x / size, -1e9f, 1e9f));
+        for(var v = 0; v < n; v++) {
+            var p = rest[v];
+            var finite = float.IsFinite(p.X + p.Y + p.Z);
+            var model = At(Model, v, -1);
+            var side = CellOf(model);
+            if(!finite || shared[weld[v]] || !(side > 0)) {
+                groupOf[v] = sums.Count;
+                sums.Add(finite ? p : Vector3.Zero);
+                members.Add(1);
+                continue;
             }
+            var f = Facing(v);
+            var at = rest[weld[v]];
+            var octant = (f.X < 0 ? 1 : 0) | (f.Y < 0 ? 2 : 0) | (f.Z < 0 ? 4 : 0);
+            var key = (model, Cell(at.X, side), Cell(at.Y, side), Cell(at.Z, side), octant);
+            if(!groups.TryGetValue(key, out var group)) { groups[key] = group = sums.Count; sums.Add(Vector3.Zero); members.Add(0); }
+            groupOf[v] = group;
+            sums[group] += p;
+            members[group]++;
         }
-        if(first < 0) return SurfaceFar;
-        // (by its nearest point alone: how far over that point's own flat patch - and, off to its side, half of how far
-        // that is on top: past an edge it reads off the skin, more the further. One number that runs on into the smooth
-        // one below: "this far off" or "that far in" by which side of the patch it was, a finger over thin skin - a
-        // scalp under hair - read 3 cm off, closed, read in, opened, each frame)
-        var facing = contactNormal[first];
-        var distance = MathF.Sqrt(firstD);
-        var over = Vector3.Dot(p - contactAt[first], facing);
-        var plain = over + (distance - MathF.Abs(over)) * 0.5f;
-        normal = facing;
-        if(count == 0) return plain;
-        // (which way the skin faces here: the nearest points', the nearest by far the most. By the single nearest one's
-        // alone it turned all at once wherever that became another - over a crease, round an ear - and everything read
-        // from it stepped with it)
-        var lead = Vector3.Zero;
-        var leadAll = 0f;
-        for(var k = 0; k < count; k++) {
-            var w = weight[k] * weight[k];
-            w *= w;
-            lead += contactNormal[within[k]] * w;
-            leadAll += w;
+        // each group's member nearest its middle - of those with a kind, if any
+        var pick = new int[sums.Count];
+        var nearest = new float[sums.Count];
+        Array.Fill(pick, -1);
+        var kinded = new bool[sums.Count];
+        for(var v = 0; v < n; v++) if(At(Kind, v, (byte)0) != NoKind) kinded[groupOf[v]] = true;
+        for(var v = 0; v < n; v++) {
+            var g = groupOf[v];
+            if(kinded[g] && At(Kind, v, (byte)0) == NoKind) continue;
+            var d = Vector3.DistanceSquared(rest[v], sums[g] / members[g]);
+            if(pick[g] < 0 || d < nearest[g]) { pick[g] = v; nearest[g] = d; }
         }
-        if(lead.LengthSquared() > 0.09f * leadAll * leadAll) facing = Vector3.Normalize(lead);
-        // (only the skin facing that way: the far side of something thin - a hand, an ear - would say "in the skin" for
-        // a point lying on this side of it)
-        float total = 0, gap = 0;
-        var sum = Vector3.Zero;
-        for(var k = 0; k < count; k++) {
-            var n = contactNormal[within[k]];
-            var same = Vector3.Dot(n, facing);
-            if(same <= 0) continue;
-            var w = weight[k] * same * same;
-            total += w;
-            gap += w * Vector3.Dot(p - contactAt[within[k]], n);
-            sum += n * w;
-        }
-        if(total < 1e-6f) return plain;
-        gap /= total;
-        if(sum.LengthSquared() > 1e-10f) normal = Vector3.Normalize(sum);
-        // (well off the skin few points are left within reach: over to the nearest one's say)
-        var t = Math.Clamp((distance - SurfaceReach * 0.5f) / (SurfaceReach * 0.4f), 0f, 1f);
-        t = t * t * (3 - 2 * t);
-        return gap + (plain - gap) * t;
-    }
-
-    // ---------------------------------------------------------------- the skin kept under the hand
-
-    private readonly List<(float D, int At)> surfacePicked = new();
-    private (Vector3 At, Vector3 Normal, int Piece, int Index)[] surfaceLay = Array.Empty<(Vector3, Vector3, int, int)>();
-    private int[] surfaceOfPiece = Array.Empty<int>();
-
-    /// <summary>The skin for the hand to lie on, round where it landed: all of it near enough (not every n-th of a wider
-    /// patch - under the fingers that left a point every few cm), the breasts and the butt too (<paramref name="glides"/>: with the
-    /// points already. No hand comes to rest on a Lalafell's, but they're there under its fingers), and none that another piece lies over (the skin under a top:
-    /// the hand lies on the top).</summary>
-    private unsafe void SurfaceNear(Body body, hkaPose* pose, SkinCloud cloud, List<(int Index, Vector3 At, Vector3 Normal)> points, Vector3 anchorAt, List<int> near, bool glides) {
-        var reach = SurfaceNearReach * SurfaceNearReach;
-        for(var i = 0; i < cloud.Vertices.Count && !glides; i++) {
-            var v = cloud.Vertices[i];
-            if(v.Kind != ZoneKind.Breasts && v.Kind != ZoneKind.Butt) continue;
-            if(!SkinPointNow(body, pose, cloud, v, out var at, out var normal) || normal == Vector3.Zero) continue;
-            if(Vector3.DistanceSquared(at, anchorAt) < reach) points.Add((i, at, normal));
-        }
-        // one point a small cube of each piece (cubes at rest: the same ones wherever it lands, however it's posed) -
-        // a belly has several to the cm, a forearm one: evened out, so no spot counts for more by being crowded
-        var picked = surfacePicked;
-        picked.Clear();
-        var row = RowOf(cloud);
-        row.Taking++;
-        for(var k = 0; k < points.Count; k++) {
-            var d = Vector3.DistanceSquared(points[k].At, anchorAt);
-            if(d >= reach) continue;
-            ref var taken = ref row.CubeSeen[row.Cube[points[k].Index]];
-            if(taken == row.Taking) continue;
-            taken = row.Taking;
-            picked.Add((d, k));
-        }
-        if(picked.Count > SurfaceNearMost) {
-            picked.Sort((a, b) => a.D.CompareTo(b.D));
-            picked.RemoveRange(SurfaceNearMost, picked.Count - SurfaceNearMost);
-        }
-        // (side by side along one line, and each piece's own places in that, a piece at a time: each is only checked against the few next
-        // to it of the other pieces)
-        SortRoom(picked.Count);
-        for(var u = 0; u < picked.Count; u++) sortBy[u] = points[picked[u].At].At.X;
-        var along = SortBy(picked.Count);
-        if(surfaceLay.Length < picked.Count) (surfaceLay, surfaceOfPiece) = (new (Vector3, Vector3, int, int)[SurfaceNearMost], new int[SurfaceNearMost]);
-        var lay = surfaceLay.AsSpan(0, picked.Count);
-        Span<int> from = stackalloc int[row.Pieces + 1], end = stackalloc int[row.Pieces + 1];
-        from.Clear();
-        for(var u = 0; u < lay.Length; u++) {
-            var (index, at, normal) = points[picked[along[u]].At];
-            lay[u] = (at, normal, row.Piece[index], index);
-            from[lay[u].Piece + 1]++;
-        }
-        for(var p = 0; p < row.Pieces; p++) from[p + 1] += from[p];
-        from.CopyTo(end);
-        for(var u = 0; u < lay.Length; u++) surfaceOfPiece[end[lay[u].Piece]++] = u;
-        foreach(var (at, normal, piece, index) in lay) {
-            var covered = false;
-            for(var p = 0; p < row.Pieces && !covered; p++) {
-                if(p == piece) continue;
-                while(from[p] < end[p] && lay[surfaceOfPiece[from[p]]].At.X < at.X - CoverFar) from[p]++;
-                for(var w = from[p]; w < end[p] && !covered; w++) {
-                    ref readonly var other = ref lay[surfaceOfPiece[w]];
-                    var off = other.At - at;
-                    if(off.X > CoverFar) break;
-                    if(off.LengthSquared() > CoverFar * CoverFar) continue;
-                    var over = Vector3.Dot(off, normal);
-                    if(over < CoverLeast || over > CoverMost || Vector3.Dot(other.Normal, normal) < 0.3f) continue;
-                    covered = !((off - normal * over).LengthSquared() > CoverAcross * CoverAcross);
-                }
+        // the triangles between groups, each once
+        var result = new SurfaceSource();
+        var index = new int[sums.Count];
+        Array.Fill(index, -1);
+        var from = new List<int>();
+        var seen = new Dictionary<(int, int, int), int>();
+        var made = new List<((int A, int B, int C) Corners, int Net)>();
+        int Vertex(int g) {
+            if(index[g] >= 0) return index[g];
+            var v = pick[g];
+            result.Rest.Add(rest[v]);
+            for(var k = 0; k < Slots; k++) {
+                result.Bones.Add(At(Bones, v * Slots + k, (ushort)0));
+                result.Weights.Add(At(Weights, v * Slots + k, (byte)0));
             }
-            if(!covered) near.Add(index);
+            result.Kind.Add(At(Kind, v, (byte)0)); result.Area.Add(At(Area, v, (byte)0)); result.ArmSide.Add(At(ArmSide, v, (byte)255));
+            result.OwnSkin.Add(At(OwnSkin, v, false)); result.Model.Add(At(Model, v, -1)); result.Point.Add(At(Point, v, -1));
+            from.Add(v);
+            return index[g] = result.Rest.Count - 1;
         }
-    }
-
-    // ---------------------------------------------------------------- the hand's own pads
-
-    // what of a hand touches first, from its own skin at rest: the palm's skin standing furthest out in each of 3 x 3
-    // patches (along the fingers, across, out of the palm - from the palm's middle), and up to three spots along the
-    // underside of each finger bone
-    private sealed class HandPads {
-        public Vector3[] Palm = Array.Empty<Vector3>();
-        public int Side;
-        public bool Flip;   // (the palm's side as the setting had it when these were found)
-        public readonly (HandPoint Point, int Part)[][] Digit = new (HandPoint, int)[5][];
-    }
-
-    private sealed class LaidHand {
-        public readonly float[] Turn = new float[15];   // each digit's knuckle, middle and tip joint: turned this far off the hand shape's (radians, + onto the skin)
-        public readonly float[] Held = new float[15];    // ...as kept: with the hand at rest it follows only once it's well off
-        public readonly float[] Drawn = new float[15], Speed = new float[15];   // ...as drawn: eased there
-        public float Still;                              // how much at rest the hand is (0 sliding or just come, 1 at rest)
-        public readonly int[] PutOut = new int[5];       // ...and how many times each digit was put out of the skin since it is
-        public readonly float[] Step = new float[15];    // how far each joint may be sent in a frame, with the way it was sent last (its sign)
-        public readonly float[] Bends = Array.ConvertAll(new float[15], _ => float.NaN);   // ...and how far it's bent in all, as drawn (degrees; the fingers')
-        public readonly float[] Most = Array.ConvertAll(new float[15], _ => float.NaN);    // ...and may be, by the fingers beside it
-        public bool Near;                                // (any finger with skin near it, last frame)
-        public Vector3 SeatTurn;                         // the palm's seat on the skin: turned this much off the spot's own facing (a turn's axis times its angle, the hand's model space)
-        public float SeatLift;                           // ...and lifted this far off where the spot alone puts it
-        public Vector3 SeatTurnSpeed;                    // (...how fast either's changing)
-        public float SeatSpeed;
-        public Vector3? SeatAt;                          // ...which was here at the last frame (far from there: another spot)
-        public Vector3 TurnSpeed;                        // the whole hand's turn to a new way: how fast it's going (radians a second)
-        // the hand shape eased from the last one to the one it has now
-        public (string Joint, Quaternion K)[]? ShapeTo, ShapeNow;
-        public readonly Dictionary<string, Quaternion> ShapeFrom = new();
-        public float ShapeT = 1;
-        public float Open, OpenFrom;                     // (how much of it is no shape: 1 all, eased along with it)
-        public bool ShapeSeen;
-    }
-
-    private const float ShapeEase = 0.3f;   // (seconds from one hand shape to the next)
-
-    /// <summary>The hand shape to pose this frame: the hold's, eased over from the one before it - one area's shape to
-    /// the next sliding across them, or no shape (null: the fingers as the animation has them) to one. Set all at once
-    /// a finger joint jumped up to 58 degrees in a frame (measured sliding over a tummy, 2026-12-21).</summary>
-    private unsafe (string Joint, Quaternion K)[]? EasedShape(Body body, hkaPose* pose, int side, HandHold hold, (string Joint, Quaternion K)[]? shape, float dt) {
-        var laid = laidHands.GetOrCreateValue(hold);
-        if(!laid.ShapeSeen) { laid.ShapeSeen = true; laid.ShapeTo = laid.ShapeNow = shape; laid.ShapeT = 1; laid.Open = shape == null ? 1 : 0; }
-        if(!ReferenceEquals(laid.ShapeTo, shape)) {
-            laid.ShapeFrom.Clear();
-            if(laid.ShapeNow != null) foreach(var (joint, k) in laid.ShapeNow) laid.ShapeFrom[joint] = k;
-            laid.ShapeTo = shape;
-            laid.ShapeT = 0;
-            laid.OpenFrom = laid.Open;
+        for(var t = 0; t < count; t += 3) {
+            if(!Corner(t) || !Corner(t + 1) || !Corner(t + 2)) continue;
+            int a = groupOf[Tri[t]], b = groupOf[Tri[t + 1]], c = groupOf[Tri[t + 2]];
+            if(a == b || b == c || c == a) continue;
+            // (its three groups from the smallest, and which way round: one key for all six orders)
+            var (s, x, y) = b < a && b < c ? (b, c, a) : c < a && c < b ? (c, a, b) : (a, b, c);
+            var key = (s, Math.Min(x, y), Math.Max(x, y));
+            var way = x < y ? 1 : -1;
+            if(seen.TryGetValue(key, out var again)) made[again] = (key, made[again].Net + way);
+            else { seen[key] = made.Count; made.Add((key, way)); }
         }
-        if(laid.ShapeT >= 1) return laid.ShapeNow = shape;
-        laid.ShapeT = MathF.Min(1, laid.ShapeT + Math.Clamp(dt, 0, 0.1f) / ShapeEase);
-        var t = laid.ShapeT * laid.ShapeT * (3 - 2 * laid.ShapeT);
-        laid.Open = laid.OpenFrom + ((shape == null ? 1 : 0) - laid.OpenFrom) * t;
-        // (a joint only one of the two sets: from, or to, where the animation has it now. No turn at all isn't that: it
-        // poses the joint as the skeleton rests)
-        var s = SideName[side];
-        var hand = BoneIndex(body, pose, $"j_te_{s}");
-        if(!Read(pose, hand, out _, out var handNow)) return laid.ShapeNow = shape;
-        var back = Quaternion.Inverse(handNow * Quaternion.Inverse(RestTurn(pose, hand)));
-        static bool Sets((string Joint, Quaternion K)[]? shape, string joint) {
-            if(shape != null) foreach(var entry in shape) if(entry.Joint == joint) return true;
-            return false;
+        // each set of three groups once, the way most of its triangles go round: repeats are one, and one way round
+        // against the other cancels out - a fold, where groups crowd (as round a pole: many thin triangles in one cube).
+        // Kept as a sum, every edge stays as often one way round as the other: still closed (measured: dropping only the
+        // repeats, or the triangles turned over, left a pole's fold open)
+        foreach(var ((a, lo, hi), net) in made) {
+            if(net > 0) result.AddTri(Vertex(a), Vertex(lo), Vertex(hi));
+            else if(net < 0) result.AddTri(Vertex(a), Vertex(hi), Vertex(lo));
         }
-        var count = shape?.Length ?? 0;
-        foreach(var joint in laid.ShapeFrom.Keys) if(!Sets(shape, joint)) count++;
-        var mixed = new (string Joint, Quaternion K)[count];
-        var at = 0;
-        if(shape != null)
-            foreach(var (joint, k) in shape)
-                mixed[at++] = (joint, Quaternion.Slerp(laid.ShapeFrom.TryGetValue(joint, out var from) ? from : AsPosed(body, pose, back, $"{joint}_{s}"), k, t));
-        foreach(var (joint, from) in laid.ShapeFrom)
-            if(!Sets(shape, joint)) mixed[at++] = (joint, Quaternion.Slerp(from, AsPosed(body, pose, back, $"{joint}_{s}"), t));
-        return laid.ShapeNow = mixed;
+        taken = from.ToArray();
+        return result;
+    }
+}
+
+/// <summary>A character's skin as a surface (<see cref="Build"/> once per skin read, in the background). Every array is
+/// read only after the build; <see cref="HitAt"/> and <see cref="Closest"/> keep nothing, <see cref="Flood"/> keeps its
+/// own scratch under a lock - any thread may call them.</summary>
+internal sealed class SurfaceMesh {
+    public const int Slots = SurfaceSource.Slots;
+    public const float WeldDistance = 0.0001f;   // (m: vertices this near at rest are one)
+    public const float SheetVolume = 0.02f;      // (a piece holding less than this times its area^1.5 is flat: its winding's kept)
+    public const float PatchSize = 0.09f;        // (m: a patch is the surface following one bone within a cube this big, in that bone's space)
+
+    // per vertex, as many as the source had (triangles never use one of them that had broken data)
+    public Vector3[] Rest = Array.Empty<Vector3>();
+    public Vector3[] Normal = Array.Empty<Vector3>();     // outward, from the turned triangles round it (area-weighted); zero: in no triangle
+    public ushort[] Bones = Array.Empty<ushort>();         // Slots a vertex
+    public byte[] Weights = Array.Empty<byte>();           // Slots a vertex (0: unused)
+    public byte[] Kind = Array.Empty<byte>(), Area = Array.Empty<byte>(), ArmSide = Array.Empty<byte>();
+    public bool[] OwnSkin = Array.Empty<bool>();
+    public int[] Model = Array.Empty<int>(), Point = Array.Empty<int>();
+    public int[] Weld = Array.Empty<int>();                // the first vertex at its rest position facing its way (itself, if none came before it) - see WeldSides
+    public int[] FirstTri = Array.Empty<int>();            // a triangle using it (or another vertex welded to it), -1 none
+    public int[] Piece = Array.Empty<int>();               // its connected piece, -1 none
+    // per triangle: its corners, wound so their normal (b - a) x (c - a) points out - a piece with Sign -1 had its
+    // triangles turned over at the build (nothing walks from triangle to triangle: the triangles over each edge, and
+    // each triangle's piece, are only kept while building - PieceOf for the piece)
+    public int[] Tri = Array.Empty<int>();                 // 3 a triangle
+    // per piece
+    public sbyte[] Sign = Array.Empty<sbyte>();            // -1: its winding pointed in (turned over at the build)
+    public bool[] Sheet = Array.Empty<bool>();             // too flat to tell: its winding kept as it was
+    // patches (for culling, as SkinPoints.cs MakePatches does for the points): each patch's bone, middle and reach in that
+    // bone's rest space, its triangles and their vertices; each bone's patches and a ball round all of them; and what
+    // follows no bone that's known
+    public (int Bone, Vector3 Local, float Radius)[] Patches = Array.Empty<(int, Vector3, float)>();
+    public int[][] PatchTris = Array.Empty<int[]>(), PatchVerts = Array.Empty<int[]>();
+    public int[][] BonePatches = Array.Empty<int[]>();
+    public (Vector3 Local, float Radius)[] BoneBalls = Array.Empty<(Vector3, float)>();
+    public int[] LooseTris = Array.Empty<int>(), LooseVerts = Array.Empty<int>();
+    public int Dropped;                                    // the source's triangles left out (corners out of range, at one spot, no area)
+    public int Backs;                                      // ...and those of two-sided cloth's backs (FindBacks)
+
+    // each welded vertex's neighbours over the triangles' edges: Links[LinkStart[v] .. LinkStart[v + 1]]
+    private int[] linkStart = Array.Empty<int>(), links = Array.Empty<int>();
+    private readonly object floodLock = new();
+    private readonly PriorityQueue<int, float> floodQueue = new();
+    private float[]? floodDistance;
+    private int[]? floodSeen;
+    private int floodRound;
+
+    public int TriCount => Tri.Length / 3;
+    public int PieceCount => Sign.Length;
+
+    private static bool Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
+
+    private static T[] Copy<T>(List<T> list, int count, T missing) {
+        var array = new T[count];
+        for(var i = 0; i < count; i++) array[i] = i < list.Count ? list[i] : missing;
+        return array;
     }
 
-    /// <summary>(A finger joint as it's posed now, as a hand shape would say it: against the hand, off its rest.)</summary>
-    private unsafe Quaternion AsPosed(Body body, hkaPose* pose, Quaternion back, string name) {
-        var bone = BoneIndex(body, pose, name);
-        return Read(pose, bone, out _, out var now) ? Quaternion.Normalize(back * now * Quaternion.Inverse(RestTurn(pose, bone))) : Quaternion.Identity;
-    }
-
-    private readonly ConditionalWeakTable<SkinCloud, HandPads?[]> handPads = new();
-    private readonly ConditionalWeakTable<HandHold, LaidHand> laidHands = new();
-    private static readonly string[] Digits = { "hito", "naka", "kusu", "ko", "oya" };
-
-    private HandPads? PadsOf(nint actor, int side) {
-        if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || cloud.Hand[side].Count <= 20) return null;
-        var both = handPads.GetValue(cloud, _ => new HandPads?[2]);
-        if(both[side] is { } has && has.Flip == config.FlipPalm) return has;
-        return both[side] = MakePads(cloud, side);
-    }
-
-    private HandPads MakePads(SkinCloud cloud, int side) {
-        var pads = new HandPads { Side = side, Flip = config.FlipPalm };
-        for(var i = 0; i < 5; i++) pads.Digit[i] = Array.Empty<(HandPoint, int)>();
-        var s = SideName[side];
-        var hand = $"j_te_{s}";
-        if(!cloud.Rest.TryGetValue(hand, out var wrist) || !cloud.Rest.TryGetValue($"j_naka_a_{s}", out var middle) ||
-           !cloud.Rest.TryGetValue($"j_hito_a_{s}", out var index) || !cloud.Rest.TryGetValue($"j_ko_a_{s}", out var little)) return pads;
-        // (the palm's frame as PalmNormal makes it, on the rest pose)
-        var f = middle.At - wrist.At;
-        var length = f.Length();
-        var n = Vector3.Cross(f, index.At - little.At);
-        if(length < 1e-4f || n.LengthSquared() < 1e-10f) return pads;
-        f /= length;
-        n = Vector3.Normalize(n) * (side == 0 ? 1 : -1) * (config.FlipPalm ? -1 : 1);
-        var across = Vector3.Cross(n, f);
-        var centre = Vector3.Lerp(wrist.At, middle.At, 0.6f);
-        var palm = new List<Vector3>();
-        float y0 = float.MaxValue, y1 = float.MinValue;
-        foreach(var hp in cloud.Hand[side]) {
-            if(hp.Top != hand) continue;
-            var rel = hp.Rest - centre;
-            var at = new Vector3(Vector3.Dot(rel, f), Vector3.Dot(rel, across), Vector3.Dot(rel, n));
-            if(at.Z <= 0 || at.X < -0.6f * length || at.X > 0.45f * length) continue;   // (the palm's side, wrist to knuckles)
-            palm.Add(at);
-            y0 = MathF.Min(y0, at.Y); y1 = MathF.Max(y1, at.Y);
+    /// <summary>The surface of a character's skin. <paramref name="boneRest"/>: a bone's rest position and turn (model
+    /// space), null if not known (its triangles then go in no patch). Broken data (indices past the vertices, positions
+    /// not finite, lists of different lengths) is left out, never thrown on.</summary>
+    public static SurfaceMesh Build(SurfaceSource source, Func<int, (Vector3 At, Quaternion Turn)?> boneRest) {
+        var m = new SurfaceMesh();
+        var n = source.Rest.Count;
+        m.Rest = source.Rest.ToArray();
+        m.Bones = new ushort[n * Slots];
+        m.Weights = new byte[n * Slots];
+        for(var i = 0; i < n * Slots && i < source.Bones.Count && i < source.Weights.Count; i++) { m.Bones[i] = source.Bones[i]; m.Weights[i] = source.Weights[i]; }
+        m.Kind = Copy(source.Kind, n, (byte)0);
+        m.Area = Copy(source.Area, n, (byte)0);
+        m.ArmSide = Copy(source.ArmSide, n, (byte)255);
+        m.OwnSkin = Copy(source.OwnSkin, n, false);
+        m.Model = Copy(source.Model, n, -1);
+        m.Point = Copy(source.Point, n, -1);
+        var spot = WeldAll(m.Rest);
+        // the triangles: none with a corner out of range or not finite, none with two corners at one spot, none without area
+        var kept = new List<int>(source.Tri.Count);
+        for(var t = 0; t + 2 < source.Tri.Count; t += 3) {
+            int a = source.Tri[t], b = source.Tri[t + 1], c = source.Tri[t + 2];
+            if((uint)a >= (uint)n || (uint)b >= (uint)n || (uint)c >= (uint)n) { m.Dropped++; continue; }
+            if(spot[a] == spot[b] || spot[b] == spot[c] || spot[c] == spot[a]) { m.Dropped++; continue; }
+            var cross = Vector3.Cross(m.Rest[b] - m.Rest[a], m.Rest[c] - m.Rest[a]);
+            if(!(cross.LengthSquared() > 1e-20f)) { m.Dropped++; continue; }   // (also not finite)
+            kept.Add(a); kept.Add(b); kept.Add(c);
         }
-        if(palm.Count >= 9 && y1 - y0 > 1e-4f) {
-            var best = new Vector3?[9];
-            foreach(var at in palm) {
-                var cell = Math.Min(2, (int)((at.X + 0.6f * length) / (1.05f * length) * 3)) * 3 + Math.Min(2, (int)((at.Y - y0) / (y1 - y0) * 3));
-                if(best[cell] is not { } has || at.Z > has.Z) best[cell] = at;
+        m.Tri = kept.ToArray();
+        m.Weld = WeldSides(m.Rest, m.Tri, spot);
+        var count = m.TriCount;
+        // the edges, by the welded vertices at their ends: the ones in a row after sorting are one edge
+        var keys = new long[count * 3];
+        var ids = new int[count * 3];
+        for(var e = 0; e < keys.Length; e++) {
+            int wa = m.Weld[m.Tri[e]], wb = m.Weld[m.Tri[e - e % 3 + (e % 3 + 1) % 3]];
+            keys[e] = ((long)Math.Min(wa, wb) << 32) | (uint)Math.Max(wa, wb);
+            ids[e] = e;
+        }
+        Array.Sort(keys, ids);
+        // the connected pieces: triangles joined over every edge they share
+        var up = new int[count];
+        for(var t = 0; t < count; t++) up[t] = t;
+        int Root(int t) {
+            while(up[t] != t) { up[t] = up[up[t]]; t = up[t]; }
+            return t;
+        }
+        for(var s = 0; s < keys.Length;) {
+            var e = s + 1;
+            while(e < keys.Length && keys[e] == keys[s]) e++;
+            for(var i = s + 1; i < e; i++) { int ra = Root(ids[s] / 3), rb = Root(ids[i] / 3); if(ra != rb) up[rb] = ra; }
+            s = e;
+        }
+        var triPiece = new int[count];
+        var pieceOf = new int[count];
+        Array.Fill(pieceOf, -1);
+        var pieces = 0;
+        for(var t = 0; t < count; t++) {
+            var root = Root(t);
+            if(pieceOf[root] < 0) pieceOf[root] = pieces++;
+            triPiece[t] = pieceOf[root];
+        }
+        // each piece turned out as a whole: its signed volume about its own middle (the sum of area * normal * (the
+        // triangle's middle - the piece's) is three times it, positive with the normals pointing out)
+        var area = new double[pieces];
+        var middle = new Vector3[pieces];
+        for(var t = 0; t < count; t++) {
+            var (a, b, c) = m.Corners(t);
+            var size = Vector3.Cross(b - a, c - a).Length() * 0.5f;
+            area[triPiece[t]] += size;
+            middle[triPiece[t]] += (a + b + c) / 3 * size;
+        }
+        for(var p = 0; p < pieces; p++) middle[p] = area[p] > 0 ? middle[p] / (float)area[p] : Vector3.Zero;
+        var volume = new double[pieces];
+        for(var t = 0; t < count; t++) {
+            var (a, b, c) = m.Corners(t);
+            var p = triPiece[t];
+            volume[p] += Vector3.Dot(Vector3.Cross(b - a, c - a) * 0.5f, (a + b + c) / 3 - middle[p]) / 3.0;
+        }
+        // two-sided cloth's backs left out, the pieces numbered anew
+        if(FindBacks(m.Tri, spot, triPiece, volume) is { } back) {
+            var number = new int[pieces];
+            var some = 0;
+            for(var p = 0; p < pieces; p++) {
+                if(back[p]) continue;
+                (area[some], volume[some]) = (area[p], volume[p]);
+                number[p] = some++;
             }
-            var found = new List<Vector3>();
-            foreach(var at in best) if(at is { } pad) found.Add(pad);
-            // (...and the roots of the four fingers: they go where the palm does - left out, the palm came down on a round
-            // shoulder with the little finger's side a centimetre in it)
-            for(var i = 0; i < 4; i++) {
-                string root = $"j_{Digits[i]}_a_{s}", next = $"j_{Digits[i]}_b_{s}";
-                if(!cloud.Rest.TryGetValue(root, out var from) || !cloud.Rest.TryGetValue(next, out var to)) continue;
-                var line = to.At - from.At;
-                Vector3? lowest = null;
-                foreach(var hp in cloud.Hand[side]) {
-                    if(hp.Top != root) continue;
-                    var t = Vector3.Dot(hp.Rest - from.At, line) / MathF.Max(line.LengthSquared(), 1e-8f);
-                    if(t < 0 || t > 0.4f) continue;
-                    var rel = hp.Rest - centre;
-                    var at = new Vector3(Vector3.Dot(rel, f), Vector3.Dot(rel, across), Vector3.Dot(rel, n));
-                    if(at.Z > 0 && (lowest is not { } has || at.Z > has.Z)) lowest = at;
-                }
-                if(lowest is { } pad) found.Add(pad);
+            pieces = some;
+            some = 0;
+            for(var t = 0; t < count; t++) {
+                if(back[triPiece[t]]) continue;
+                for(var k = 0; k < 3; k++) m.Tri[some * 3 + k] = m.Tri[t * 3 + k];
+                triPiece[some++] = number[triPiece[t]];
             }
-            pads.Palm = found.ToArray();
+            m.Backs = count - some;
+            count = some;
+            Array.Resize(ref m.Tri, count * 3);
         }
-        for(var i = 0; i < 5; i++) {
-            string nameA = $"j_{Digits[i]}_a_{s}", nameB = $"j_{Digits[i]}_b_{s}", nameC = $"iv_{Digits[i]}_c_{s}";
-            if(!cloud.Rest.TryGetValue(nameA, out var a) || !cloud.Rest.TryGetValue(nameB, out var b)) continue;
-            var hasC = cloud.Rest.TryGetValue(nameC, out var c);
-            var found = new List<(HandPoint, int)>();
-            for(var part = 0; part < (hasC ? 3 : 2); part++) {
-                var name = part == 0 ? nameA : part == 1 ? nameB : nameC;
-                var from = part == 0 ? a.At : part == 1 ? b.At : c.At;
-                // its line: to the next joint - the last bone's, to its skin furthest from its joint
-                var to = part == 0 ? b.At : c.At;
-                if(part == (hasC ? 2 : 1)) {
-                    var furthest = 0f;
-                    to = from;
-                    foreach(var hp in cloud.Hand[side]) {
-                        if(hp.Top != name) continue;
-                        var d = Vector3.DistanceSquared(hp.Rest, from);
-                        if(d > furthest) { furthest = d; to = hp.Rest; }
-                    }
-                }
-                var line = to - from;
-                var span = line.Length();
-                if(span < 1e-4f) continue;
-                line /= span;
-                // (not the skin right at the knuckle: that sits where the palm is whatever the finger does)
-                var low = part == 0 ? 0.4f : 0.15f;
-                var bins = new (HandPoint? Point, float Out)[3];
-                foreach(var hp in cloud.Hand[side]) {
-                    if(hp.Top != name) continue;
-                    var rel = hp.Rest - from;
-                    var t = Vector3.Dot(rel, line) / span;
-                    if(t < low || t > 1.05f) continue;
-                    var bin = Math.Min(2, (int)((t - low) / (1.05f - low) * 3));
-                    var outOf = Vector3.Dot(rel, n);
-                    if(bins[bin].Point == null || outOf > bins[bin].Out) bins[bin] = (hp, outOf);
-                }
-                foreach(var bin in bins) if(bin.Point != null) found.Add((bin.Point, part));
-            }
-            pads.Digit[i] = found.ToArray();
+        m.Sign = new sbyte[pieces];
+        m.Sheet = new bool[pieces];
+        for(var p = 0; p < pieces; p++) {
+            m.Sheet[p] = Math.Abs(volume[p]) <= SheetVolume * Math.Pow(area[p], 1.5);
+            m.Sign[p] = (sbyte)(m.Sheet[p] || volume[p] > 0 ? 1 : -1);
         }
-        return pads;
-    }
-
-    // ---------------------------------------------------------------- the palm seated on the skin
-
-    /// <summary>Seats the palm on the skin under the whole of it: from where it would go by the spot alone (the palm's
-    /// middle at <paramref name="palmAt"/>, the skin facing <paramref name="outWay"/>), turned to the skin as it lies
-    /// under the palm's pads and lifted (or let down) until they rest on it - <paramref name="lift"/> off it. Kept from
-    /// frame to frame and eased: each frame only what's still wrong is put right, a part of it. Worked out whole each
-    /// frame it came out one way, then the other, the hand shaking on a head at rest - and stepped with every new spot
-    /// slid to. Everything in the hand's model space.</summary>
-    private void SeatPalm(nint actor, int side, HandHold hold, Vector3 fingerWay, float lift, float grow, float dt, ref Vector3 palmAt, ref Vector3 outWay) {
-        if(PadsOf(actor, side) is not { } pads || pads.Palm.Length < 4) return;
-        using var timing = Time("hands: palm on skin");
-        var laid = laidHands.GetOrCreateValue(hold);
-        if(hold.SmoothFingers != Vector3.Zero) fingerWay = hold.SmoothFingers;   // (the fingers as drawn)
-        // (another spot - clicked, or a resting spot picked or hopped to: seated there at once, before the hand sets off
-        // for it. Eased there too, the way's end crept on 2 cm under the hand coming to it, measured)
-        var moved = laid.SeatAt is { } was ? Vector3.Distance(was, palmAt) : float.MaxValue;
-        var fresh = moved > SeatNew;
-        laid.SeatAt = palmAt;
-        laid.Still = fresh || !laid.Near ? 0 : Math.Clamp(laid.Still + (moved > LaySlides * dt ? -dt / LayStirs : dt / LaySettles), 0, 1);
-        if(laid.Still <= 0) Array.Clear(laid.PutOut);
-        laid.Near = false;
-        if(fresh) {
-            (laid.SeatTurn, laid.SeatLift, laid.SeatTurnSpeed, laid.SeatSpeed) = (Vector3.Zero, 0, Vector3.Zero, 0);
-            for(var left = SeatAtOnce; left > 0; left--) SeatStep(pads, laid, fingerWay, lift, grow, 0.5f, palmAt, outWay);
-        } else {
-            // (sprung, not a part of the way each frame: over an ear or a jaw what's wrong changes all at once, and the hand jolted)
-            var (turnWas, liftWas) = (laid.SeatTurn, laid.SeatLift);
-            SeatStep(pads, laid, fingerWay, lift, grow, 1, palmAt, outWay);
-            var (turnTo, liftTo) = (laid.SeatTurn, laid.SeatLift);
-            dt = Math.Clamp(dt, 0, 0.1f);
-            Ease(ref liftWas, ref laid.SeatSpeed, liftTo, SeatRate, dt);
+        for(var t = 0; t < count; t++)
+            if(m.Sign[triPiece[t]] < 0) (m.Tri[t * 3 + 1], m.Tri[t * 3 + 2]) = (m.Tri[t * 3 + 2], m.Tri[t * 3 + 1]);
+        // normals: each welded vertex's from the turned triangles round it, weighted by their area; a triangle at each vertex
+        var sum = new Vector3[n];
+        m.FirstTri = new int[n];
+        Array.Fill(m.FirstTri, -1);
+        var weldTri = new int[n];
+        Array.Fill(weldTri, -1);
+        for(var t = 0; t < count; t++) {
+            var (a, b, c) = m.Corners(t);
+            var cross = Vector3.Cross(b - a, c - a);
             for(var k = 0; k < 3; k++) {
-                float at = turnWas[k], speed = laid.SeatTurnSpeed[k];
-                Ease(ref at, ref speed, turnTo[k], SeatRate, dt);
-                turnWas[k] = at;
-                laid.SeatTurnSpeed[k] = speed;
-            }
-            (laid.SeatTurn, laid.SeatLift) = (turnWas, liftWas);
-        }
-        outWay = SeatTurned(laid, outWay);
-        palmAt += outWay * laid.SeatLift;
-    }
-
-    // (a way, as the palm's seated so far)
-    private static Vector3 SeatTurned(LaidHand laid, Vector3 way) {
-        var angle = laid.SeatTurn.Length();
-        return angle > 1e-5f ? Vector3.Transform(way, Quaternion.CreateFromAxisAngle(laid.SeatTurn / angle, angle)) : way;
-    }
-
-    /// <summary>One step of the palm's seat: <paramref name="part"/> of what's still wrong with it put right.</summary>
-    private void SeatStep(HandPads pads, LaidHand laid, Vector3 fingerWay, float lift, float grow, float part, Vector3 palmAt, Vector3 outWay) {
-        var seated = SeatTurned(laid, outWay);
-        var at = palmAt + seated * laid.SeatLift;
-        var f = fingerWay - seated * Vector3.Dot(fingerWay, seated);
-        if(f.LengthSquared() < 1e-6f) return;
-        f = Vector3.Normalize(f);
-        var n = -seated;
-        var across = Vector3.Cross(n, f);
-        // each pad's gap, and the flat that fits them best: gap = a + b x + c y
-        Span<float> lowest = stackalloc float[16];   // (every pad's gap, the lowest first)
-        var pressed = 0;
-        float count = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0, sg = 0, sgx = 0, sgy = 0;
-        foreach(var pad in pads.Palm) {
-            float x = pad.X * grow, y = pad.Y * grow;
-            var g = SurfaceAlong(at + f * x + across * y + n * (pad.Z * grow), seated, out _);
-            if(g >= SurfaceReach || pressed >= lowest.Length) continue;   // (no skin under that pad: off the body's edge - no say)
-            var slot = pressed++;
-            while(slot > 0 && lowest[slot - 1] > g) { lowest[slot] = lowest[slot - 1]; slot--; }
-            lowest[slot] = g;
-            count++; sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y; sg += g; sgx += g * x; sgy += g * y;
-        }
-        var det = count * (sxx * syy - sxy * sxy) - sx * (sx * syy - sxy * sy) + sy * (sx * sxy - sxx * sy);
-        // (most of the palm with skin under it: half off an edge, or in a fold, the flat through what's left of it says
-        // little - turned by that the palm tipped over as far as it could, and the hand went into the skin fingers first)
-        if(count >= SeatPadsLeast && MathF.Abs(det) > 1e-12f) {
-            var b = (count * (sgx * syy - sxy * sgy) - sg * (sx * syy - sxy * sy) + sy * (sx * sgy - sgx * sy)) / det;
-            var c = (count * (sxx * sgy - sgx * sxy) - sx * (sx * sgy - sgx * sy) + sg * (sx * sxy - sxx * sy)) / det;
-            // (the skin falling away toward the fingers: it faces that way - the palm turns onto it. By 20 degrees at most)
-            laid.SeatTurn += Vector3.Cross(seated, f * Math.Clamp(b, -0.6f, 0.6f) + across * Math.Clamp(c, -0.6f, 0.6f)) * part;
-            var angle = laid.SeatTurn.Length();
-            if(angle > SeatTurnMost) laid.SeatTurn *= SeatTurnMost / angle;
-        } else laid.SeatTurn *= 1 - part;   // (nothing to go by: back to the spot's own facing)
-        if(pressed > 0) {
-            // (seated on its middle pad, by height: on the lowest ones, the ball of the thumb alone held the whole palm a
-            // centimetre off the skin, and the fingers had to reach down for it. The lowest no deeper in than this: on a
-            // head - an ear, a jaw under the palm - it went a centimetre in)
-            var up = lift + MathF.Max(PalmRests - lowest[pressed / 2], -PalmSinks - lowest[0]);
-            // (...but half the pads no further off the skin than this: in a fold - the top of a thigh against the hip - a
-            // corner of the palm is in the one side of it whatever's done, and going by that corner alone the whole
-            // hand hung in the air over the other)
-            up = MathF.Min(up, PalmFloats + lift - lowest[pressed / 2]);
-            laid.SeatLift = Math.Clamp(laid.SeatLift + up * part, -0.025f, 0.025f);
-        } else laid.SeatLift *= 1 - part;
-    }
-
-    /// <summary>The part of a turn of the whole hand taken this frame, sprung: it sets off gently and keeps its speed
-    /// from one frame to the next. Faded in plainly, every new way for the hand (a spot slid to, another way for the
-    /// fingers) began at full speed - a jolt each time.</summary>
-    private Quaternion TurnSprung(HandHold hold, Quaternion whole, float dt) {
-        var laid = laidHands.GetOrCreateValue(hold);
-        whole = Quaternion.Normalize(whole);
-        if(whole.W < 0) whole = Quaternion.Negate(whole);   // (the short way round)
-        var sinHalf = MathF.Sqrt(MathF.Max(0, 1 - whole.W * whole.W));
-        var togo = sinHalf > 1e-6f ? new Vector3(whole.X, whole.Y, whole.Z) / sinHalf * (2 * MathF.Acos(Math.Clamp(whole.W, -1, 1))) : Vector3.Zero;
-        // (a long way round: no faster than a hand turns over - as if only this much were left, till it is)
-        var far = togo.Length();
-        if(far > HandTurnLead) togo *= HandTurnLead / far;
-        // (critically damped, exact over the frame: off the goal by -togo now)
-        var fade = MathF.Exp(-HandTurnSpring * dt);
-        var pull = laid.TurnSpeed - togo * HandTurnSpring;
-        var step = (pull * dt - togo) * fade + togo;
-        laid.TurnSpeed = (laid.TurnSpeed - pull * (HandTurnSpring * dt)) * fade;
-        var size = step.Length();
-        return size > 1e-7f ? Quaternion.CreateFromAxisAngle(step / size, size) : Quaternion.Identity;
-    }
-
-    /// <summary>(The hand's turn set outright: no speed left over from before.)</summary>
-    private void TurnStill(HandHold hold) {
-        if(laidHands.TryGetValue(hold, out var laid)) laid.TurnSpeed = Vector3.Zero;
-    }
-
-    // ---------------------------------------------------------------- the fingers laid on the skin
-
-    // how far each joint turns off the hand shape's own (degrees): the knuckle, the middle joint, the tip
-    private static readonly float[] LayLowFinger = { -20, -20, -8 }, LayHighFinger = { 36, 42, 26 }, LayLowThumb = { -40, -15, -8 }, LayHighThumb = { 32, 36, 32 };
-    private const float LayStepHold = 0.02f;                                        // (a radian of a joint's step counts as a pad this far off)
-    private const float LayStepMore = 1.01f;                                       // (...at rest, this much further each frame it's sent the same way: any faster it ran into the skin again and again)
-    private const float LayStepMost = 0.3f, LayStepLeast = 0.002f;                  // (radians: a joint goes for a place no further off than this)
-    private const float LayChase = 0.015f, LayGiveUp = 0.035f;                      // skin this near is gone for; from here on less, none past this
-    private const float LayPastStraight = 22f;                                      // (degrees a knuckle opens past straight at most)
-    private const float LayDeep = 0.005f;                                          // (a pad this far in: opened, less and less by which way the skin nearest it faces - not at all from twice this)
-    private const float LayGives = 0.0025f;                                        // (how little a pad gives way into the skin for what else the finger wants: none, all but)
-    // with the hand at rest a finger keeps where it is till it's this far off where it'd go (degrees: closed too far, open too far). The body
-    // breathes under it, a millimetre or two: followed, the fingers ticked like a clock
-    private const float LayRestIn = 0.6f, LayRestOut = 3.5f, LayRestSinks = 2.5f;  // (...and goes the rest of the way at this many degrees a second)
-    private const float LayRestShy = 0.25f, LayShoved = 1f;                        // (...this much of that each time it was put out of the skin by more than so many degrees: in a crease it went in and was put out for ever)
-    private const float LaySlides = 0.045f, LayStirs = 0.1f, LaySettles = 0.5f;    // (the palm's spot moving faster than this, m a second: sliding; seconds till it's all that; ...and till it's at rest)
-    private const float LayThumbBehind = 10f, LayThumbOver = 45f;                  // (degrees the thumb opens past the palm's flat at most, and closes over the palm...)
-    private const float LayThumbOut = 45f, LayThumbTip = 40f;                      // (...and stands out from the fingers' way, and its tip bends. The game's own open hands: 38, 26 in nine of ten)
-    // one hand, not four fingers: a joint never closed more than so many degrees further than the same one of the finger beside it (the
-    // knuckle, the middle joint, the tip), and a knuckle no more than this ahead of its own middle joint - as 98 in 100 of the game's own
-    // hands have it. Only ever by opening the one that's closed further: that's off the skin, whatever's under it
-    private static readonly float[] LayApart = { 14, 18, 18 }, LayAcross = { 0, 1, 1.6f, 2.1f };   // (...this many times that to one so many fingers off)
-    private const float LayApartSlack = 3f;                                        // (...let go again only once they've closed by more than this: with none, one finger's small moves were all four's)
-    private const float LayLeads = 40f, LayLeadsArm = 0.05f;                       // (...weighed as a pad this far from the joint, metres)
-    // what holds a joint back: a radian of it counts as a pad this far off the skin (metres)...
-    private const float LayOwnPose = 0.004f;                                       // ...off the hand shape's own bend
-    private const float LayTogether = 0.03f, LayTipShare = 0.5f;                   // ...the tip off this share of the middle joint's
-    private const float LayAlike = 0.04f;                                          // ...off the finger beside it
-    private const float LayDrawRate = 18f;                                         // (the drawn joint's ease to where it's worked out to be)
-    private const float SeatRate = 14f;                                            // (a second: how quickly the palm's seat is put right)
-    private const float LayClearHold = 0.002f;              // (a pad further in than this: out at once; a radian of a joint counts as this far off, doing so)
-    private const int LayClearSteps = 2;
-    private const float LayClearLeast = 0.001f;
-    private const float LayOutMost = 5f;                                                 // (radians a second: ...no quicker than this)
-    private const float LayOutRest = 0.1f;                                         // (...at rest this much of that: put out of a breath's worth of skin at full speed, a finger on a still hand jumped)
-    private const float SeatNew = 0.03f;                                           // (the spot this far from the last frame's: another spot, the palm seated on it at once...)
-    private const int SeatAtOnce = 10;                                             // (...in this many steps, half of what's wrong each)
-    private const float SeatTurnMost = 0.35f;                                      // (radians: turned this far off the spot's own facing at most)
-    private const int SeatPadsLeast = 9;                                           // (of the palm's thirteen pads: this many with skin under them, or it isn't turned by them)
-    private const float PalmFloats = 0.01f;                                        // (half the palm's pads: this far off the skin at most)
-    private const float HandTurnSpring = 22f;                                      // (a second: the whole hand's turn to a new way - your own hand)
-    private const float HandTurnLead = 0.65f;                                      // (radians: ...and further off than this it goes no faster - 300 degrees a second)
-    private const float PalmRests = 0.001f;                                        // (the palm's middle pad, by height: this far off the skin...)
-    private const float PalmSinks = 0.005f;                                        // (...and its lowest this far into it at most)
-    private HandPads? layPads;
-    private LaidHand? layHand;
-
-    /// <summary>Whether this hand's fingers are laid on the skin joint by joint (its own skin read, the hold's kept turns at hand).</summary>
-    private bool LayStart(nint actor, int side, HandHold hold) {
-        layPads = PadsOf(actor, side);
-        if(layPads == null) return false;
-        layHand = laidHands.GetOrCreateValue(hold);
-        return true;
-    }
-
-    /// <summary>A digit as the hand shape has it: its joints, and the axes they bend round.</summary>
-    private struct DigitLine {
-        public Vector3 A, B, C, End, HingeA, HingeB;   // (End: the way its last bone points)
-        public int Joints;
-        public bool Thumb;
-
-        /// <summary>Where its joints and their axes are with each turned so far on, and the way each bone goes as the digit opens (off its back).</summary>
-        public readonly void Turned(float a, float b, float c, Span<Vector3> pivots, Span<Vector3> hinges, Span<Vector3> opens, out Quaternion turnA, out Quaternion turnB, out Quaternion turnC) {
-            turnA = Quaternion.CreateFromAxisAngle(HingeA, a);
-            var atB = A + Vector3.Transform(B - A, turnA);
-            var hingeB = SafeNormal(Vector3.Transform(HingeB, turnA), HingeB);
-            turnB = Quaternion.CreateFromAxisAngle(hingeB, b);
-            var hingeC = SafeNormal(Vector3.Transform(hingeB, turnB), HingeB);
-            turnC = Joints > 2 ? Quaternion.CreateFromAxisAngle(hingeC, c) : Quaternion.Identity;
-            (pivots[0], pivots[1], pivots[2]) = (A, atB, Joints > 2 ? atB + Vector3.Transform(A + Vector3.Transform(C - A, turnA) - atB, turnB) : atB);
-            (hinges[0], hinges[1], hinges[2]) = (HingeA, hingeB, hingeC);
-            var last = Vector3.Transform(Vector3.Transform(Vector3.Transform(End, turnA), turnB), turnC);
-            for(var j = 0; j < Joints; j++) opens[j] = SafeNormal(Vector3.Cross(j < Joints - 1 ? pivots[j + 1] - pivots[j] : last, hinges[j]), Vector3.UnitY);
-        }
-    }
-
-    /// <summary>The best step for three joints (m x = v, m symmetric) with each within what it has left. The limits put on after it
-    /// instead, a finger open as far as it goes had its tip closed to make up for that - further into the skin.</summary>
-    private static Vector3 Within(Vector3 m0, Vector3 m1, Vector3 m2, Vector3 v, Vector3 least, Vector3 most) {
-        var x = Vector3.Zero;
-        for(var round = 0; round < 16; round++) {
-            if(m0.X > 1e-12f) x.X = Math.Clamp((v.X - m0.Y * x.Y - m0.Z * x.Z) / m0.X, least.X, most.X);
-            if(m1.Y > 1e-12f) x.Y = Math.Clamp((v.Y - m1.X * x.X - m1.Z * x.Z) / m1.Y, least.Y, most.Y);
-            if(m2.Z > 1e-12f) x.Z = Math.Clamp((v.Z - m2.X * x.X - m2.Y * x.Y) / m2.Z, least.Z, most.Z);
-        }
-        return x;
-    }
-
-    /// <summary>...with no pad of the digit in the skin, before anything it wants: <paramref name="offs"/>, how far each is off the skin;
-    /// <paramref name="ways"/>, how much further off a radian of each joint takes it. (Weighed against the rest instead, it came to
-    /// lie a little in the skin, was put out of it, went back in: a finger to and fro on a hand at rest.) The joints' limits before that.</summary>
-    private static Vector3 WithinClear(Vector3 m0, Vector3 m1, Vector3 m2, Vector3 v, Vector3 least, Vector3 most, ReadOnlySpan<Vector3> ways, ReadOnlySpan<float> offs) {
-        Vector3 c0 = Vector3.Cross(m1, m2), c1 = Vector3.Cross(m2, m0), c2 = Vector3.Cross(m0, m1);
-        var det = Vector3.Dot(m0, c0);
-        if(!(det > 1e-24f)) return Within(m0, m1, m2, v, least, most);
-        (c0, c1, c2) = (c0 / det, c1 / det, c2 / det);   // (m's inverse, symmetric as well)
-        var x = c0 * v.X + c1 * v.Y + c2 * v.Z;
-        Span<float> push = stackalloc float[ways.Length];
-        Vector3 stop = default;
-        push.Clear();
-        for(var round = 0; round < 12; round++) {
-            // (each pad pushes only as hard as keeps it out, and never pulls)
-            for(var k = 0; k < ways.Length; k++) {
-                var w = ways[k];
-                var moves = c0 * w.X + c1 * w.Y + c2 * w.Z;
-                var was = push[k];
-                push[k] = MathF.Max(0, was - (offs[k] + Vector3.Dot(w, x) + LayGives * was) / (Vector3.Dot(w, moves) + LayGives));
-                x += moves * (push[k] - was);
-            }
-            for(var j = 0; j < 3; j++) {
-                var moves = j == 0 ? c0 : j == 1 ? c1 : c2;
-                var free = x[j] - stop[j] * moves[j];
-                var now = (Math.Clamp(free, least[j], most[j]) - free) / moves[j];
-                x += moves * (now - stop[j]);
-                stop[j] = now;
+                var v = m.Tri[t * 3 + k];
+                sum[m.Weld[v]] += cross;
+                if(m.FirstTri[v] < 0) m.FirstTri[v] = t;
+                if(weldTri[m.Weld[v]] < 0) weldTri[m.Weld[v]] = t;
             }
         }
-        return Vector3.Clamp(x, least, most);
+        m.Normal = new Vector3[n];
+        m.Piece = new int[n];
+        for(var v = 0; v < n; v++) {
+            var s = sum[m.Weld[v]];
+            m.Normal[v] = s.LengthSquared() > 1e-30f ? Vector3.Normalize(s) : Vector3.Zero;
+            if(m.FirstTri[v] < 0) m.FirstTri[v] = weldTri[m.Weld[v]];
+            m.Piece[v] = m.FirstTri[v] >= 0 ? triPiece[m.FirstTri[v]] : -1;
+        }
+        // the walk's links: each edge once, both ways
+        var linkCount = new int[n + 1];
+        for(var s = 0; s < keys.Length;) {
+            var e = s + 1;
+            while(e < keys.Length && keys[e] == keys[s]) e++;
+            linkCount[(int)(keys[s] >> 32)]++;
+            linkCount[(int)(keys[s] & 0xffffffff)]++;
+            s = e;
+        }
+        m.linkStart = new int[n + 1];
+        for(var v = 0; v < n; v++) m.linkStart[v + 1] = m.linkStart[v] + linkCount[v];
+        m.links = new int[m.linkStart[n]];
+        var fill = new int[n];
+        Array.Copy(m.linkStart, fill, n);
+        for(var s = 0; s < keys.Length;) {
+            var e = s + 1;
+            while(e < keys.Length && keys[e] == keys[s]) e++;
+            int a = (int)(keys[s] >> 32), b = (int)(keys[s] & 0xffffffff);
+            m.links[fill[a]++] = b;
+            m.links[fill[b]++] = a;
+            s = e;
+        }
+        m.MakePatches(boneRest);
+        return m;
     }
 
-    /// <summary>How much of being in the skin this far a digit is asked to put right: all of it where bending takes the pad out, none where it only
-    /// goes along the skin (<paramref name="way"/>, how much further off a radian takes it, against <paramref name="moves"/>, how far it goes).
-    /// Beside an edge - in under a sheet of hair, between arm and chest - it flew open for a millimetre no bend of it could put right.</summary>
-    private static float ByBending(float off, Vector3 way, float moves) => off >= 0 ? off : off * SmoothStep(Math.Clamp((way.Length() / MathF.Max(moves, 1e-5f) - 0.2f) / 0.4f, 0, 1));
-
-    /// <summary>A digit as it's about to be drawn, turned out of the skin this frame - as little as takes every pad out of it,
-    /// each joint within what it opens.</summary>
-    private void LayClear(in DigitLine line, (HandPoint Point, int Part)[] pads, ReadOnlySpan<Vector3> padAt, int i, ReadOnlySpan<float> low, Vector3 was, float most) {
-        const float rad = MathF.PI / 180;
-        Span<Vector3> pivots = stackalloc Vector3[3];
-        Span<Vector3> hinges = stackalloc Vector3[3];
-        Span<Vector3> opens = stackalloc Vector3[3];
-        Span<Vector3> ways = stackalloc Vector3[pads.Length];
-        Span<float> offs = stackalloc float[pads.Length];
-        for(var left = LayClearSteps; left > 0; left--) {
-            var x = new Vector3(layHand!.Drawn[i * 3], layHand.Drawn[i * 3 + 1], layHand.Drawn[i * 3 + 2]);
-            line.Turned(x.X, x.Y, x.Z, pivots, hinges, opens, out var turnA, out var turnB, out var turnC);
-            const float hold = LayClearHold * LayClearHold;
-            var any = false;
-            var count = 0;
-            for(var k = 0; k < pads.Length; k++) {
-                var bone = Math.Min(pads[k].Part, line.Joints - 1);
-                if((line.Thumb && bone == 0) || float.IsNaN(padAt[k].X)) continue;
-                var q = line.A + Vector3.Transform(padAt[k] - line.A, turnA);
-                if(bone >= 1) q = pivots[1] + Vector3.Transform(q - pivots[1], turnB);
-                if(bone >= 2) q = pivots[2] + Vector3.Transform(q - pivots[2], turnC);
-                var g = SurfaceOff(Vector3.Transform(q, fingerDelta), SafeNormal(Vector3.TransformNormal(opens[line.Thumb ? 0 : bone], fingerDelta), Vector3.UnitY), out var skinOut) + LayClearLeast;
-                if(g >= LayGiveUp) continue;
-                any |= g < 0;
-                var deep = underMesh != null ? 0 : Math.Clamp((-g - LayDeep) / LayDeep, 0, 1);   // (well inside: opened, whichever way the nearest skin faces)
-                Vector3 way = default;
-                var far = 0f;
-                for(var j = 0; j <= bone; j++) {
-                    var moves = Vector3.Cross(hinges[j], q - pivots[j]);
-                    way[j] = Vector3.Dot(skinOut, moves) * (1 - deep) - moves.Length() * deep;
-                    far += moves.LengthSquared();
-                }
-                g = ByBending(g, way, MathF.Sqrt(far));
-                (ways[count], offs[count++]) = (way, g);
-            }
-            if(!any) return;
-            // (only ever opened)
-            var step = WithinClear(Vector3.UnitX * hold, Vector3.UnitY * hold, Vector3.UnitZ * hold, Vector3.Zero,
-                Vector3.Min(Vector3.Zero, Vector3.Max(new Vector3(low[0], low[1], low[2]) * rad, was - new Vector3(most)) - x), Vector3.Zero, ways[..count], offs[..count]);
-            if(layHand.Still >= 1 && MathF.Min(step.X, MathF.Min(step.Y, step.Z)) < -LayShoved * rad) layHand.PutOut[i]++;
-            for(var j = 0; j < line.Joints; j++) {
-                var at = i * 3 + j;
-                layHand.Drawn[at] = x[j] + step[j];
-                if(step[j] > -1e-5f) continue;
-                layHand.Speed[at] = MathF.Min(layHand.Speed[at], 0);
-                layHand.Held[at] = MathF.Min(layHand.Held[at], layHand.Drawn[at]);   // (and kept there: not straight back in)
-            }
+    /// <summary>The vertices at one spot (<paramref name="spot"/>: WeldAll) welded only as far as they face alike, by the
+    /// triangles as wound. Two-sided cloth is two layers at the same spots, one facing out and one in: welded over both, a
+    /// vertex's normal was what the two left of each other - any way at all - and a hand sliding along such a sleeve was
+    /// turned round from spot to spot (measured on a shirt: 77 degrees each 5 mm).</summary>
+    private static int[] WeldSides(Vector3[] rest, int[] tri, int[] spot) {
+        const float opposite = -0.5f;   // (past 120 degrees: the other side of the cloth, not a sharp edge's copies)
+        var n = rest.Length;
+        var facing = new Vector3[n];
+        for(var t = 0; t < tri.Length; t += 3) {
+            var cross = Vector3.Cross(rest[tri[t + 1]] - rest[tri[t]], rest[tri[t + 2]] - rest[tri[t]]);
+            for(var k = 0; k < 3; k++) facing[tri[t + k]] += cross;
         }
+        for(var v = 0; v < n; v++) if(facing[v].LengthSquared() > 1e-30f) facing[v] = Vector3.Normalize(facing[v]);
+        var weld = new int[n];
+        var next = new int[n];   // (the first vertices of the sides at one spot, one after the other)
+        for(var v = 0; v < n; v++) {
+            weld[v] = v;
+            next[v] = -1;
+            if(spot[v] == v) continue;
+            var best = spot[v];
+            for(var w = best; w >= 0; w = next[w]) if(Vector3.Dot(facing[v], facing[w]) > Vector3.Dot(facing[v], facing[best])) best = w;
+            if(Vector3.Dot(facing[v], facing[best]) > opposite) weld[v] = best;
+            else (next[v], next[spot[v]]) = (next[spot[v]], v);
+        }
+        return weld;
     }
 
-    /// <summary>One digit laid on the skin: its joints turned, together, to where all its pads come nearest the skin with
-    /// it still bent as a finger bends (the tip with the middle joint, like the fingers beside it, no further off the
-    /// hand shape than it has to) - a part of the way there each frame. Each joint for its own bone alone, the knuckle
-    /// gave up on a round tummy and the tips went down by themselves: one finger hooked, the next one straight.
-    /// Nothing near enough to lie on: back to the hand shape's own pose.</summary>
-    private unsafe void LayDigit(Body body, hkaPose* pose, string s, int i, string digit, int a, int b, Vector3 pivotA, Vector3 pivotB,
-        Vector3 hingeA, Vector3 hingeB, HashSet<int> touched, float dt, bool seen) {
-        const float rad = MathF.PI / 180;
-        var turns = layHand!.Turn;
-        var c = BoneIndex(body, pose, $"iv_{digit}_c_{s}");
-        if(!Read(pose, c, out var pivotC, out _)) c = -1;
-        var joints = c >= 0 ? 3 : 2;
-        var thumb = i == 4;
-        Span<float> low = stackalloc float[3], high = stackalloc float[3];
-        (thumb ? LayLowThumb : LayLowFinger).CopyTo(low);
-        (thumb ? LayHighThumb : LayHighFinger).CopyTo(high);
-        static float Bent(Vector3 from, Vector3 to, Vector3 hinge) => MathF.Atan2(Vector3.Dot(Vector3.Cross(from, to), hinge), Vector3.Dot(from, to)) / rad;
-        if(thumb) {
-            // (its tip opens as far as straight, and all of it a little past the palm's flat. By so much off the hand shape it
-            // stood up off the hand, its tip bent back to its nail)
-            var out1 = SafeNormal(pivotB - pivotA, Vector3.UnitX);
-            if(HandFrame(body, pose, layPads!.Side, out _, out var facing, out _)) low[0] = Math.Clamp(-MathF.Asin(Math.Clamp(Vector3.Dot(out1, facing), -1, 1)) / rad - LayThumbBehind, low[0], 0);
-            high[0] = Math.Clamp(LayThumbOver - MathF.Asin(Math.Clamp(Vector3.Dot(out1, facing), -1, 1)) / rad, low[0], high[0]);
-            var tip = Bent(out1, LastWay(pose, b, out1), hingeB);
-            low[1] = Math.Clamp(-tip, low[1], 0);
-            high[1] = Math.Clamp(LayThumbTip - tip, low[1], high[1]);
+    /// <summary>Which pieces are only the back of two-sided cloth: nearly all their triangles lie on another piece's, wound
+    /// the other way. That other piece alone is the cloth. Of two that are each other's back the one wound in goes (the
+    /// smaller <paramref name="volume"/>). Null: none.</summary>
+    private static bool[]? FindBacks(int[] tri, int[] spot, int[] triPiece, double[] volume) {
+        const float nearly = 0.8f;   // (a layer thinned out by itself doesn't meet the other everywhere: 96% on a sleeve)
+        var at = new Dictionary<(int, int, int), List<int>>(triPiece.Length);
+        var ways = new sbyte[triPiece.Length];
+        var keys = new (int, int, int)[triPiece.Length];
+        var size = new int[volume.Length];
+        for(var t = 0; t < triPiece.Length; t++) {
+            int a = spot[tri[t * 3]], b = spot[tri[t * 3 + 1]], c = spot[tri[t * 3 + 2]];
+            var (s, x, y) = b < a && b < c ? (b, c, a) : c < a && c < b ? (c, a, b) : (a, b, c);
+            ways[t] = (sbyte)(x < y ? 1 : -1);
+            keys[t] = (s, Math.Min(x, y), Math.Max(x, y));
+            if(!at.TryGetValue(keys[t], out var list)) at[keys[t]] = list = new List<int>(2);
+            list.Add(t);
+            size[triPiece[t]]++;
         }
-        var leads = float.MaxValue;
-        if(!thumb && c >= 0) {
-            // (a hand shape bent already - cupped over a shoulder: a finger opens as far as straight, however far that is off
-            // it. By so much off the shape alone the little finger stayed bent, 3 cm deep in the shoulder)
-            var along = HandFrame(body, pose, layPads!.Side, out var f, out _, out _) ? f : pivotB - pivotA;
-            low[0] = MathF.Min(0, -Bent(along, pivotB - pivotA, hingeA) - LayPastStraight);
-            Span<float> bent = stackalloc float[3];   // (each joint as the hand shape has it)
-            (bent[0], bent[1], bent[2]) = (Bent(along, pivotB - pivotA, hingeA), Bent(pivotB - pivotA, pivotC - pivotB, hingeA), Bent(pivotC - pivotB, LastWay(pose, c, pivotC - pivotB), hingeA));
-            low[1] = MathF.Min(0, -bent[1]);
-            leads = (LayLeads + bent[1] - bent[0]) * rad;
-            for(var j = 0; j < 3; j++) {
-                var most = float.MaxValue;
-                for(var other = 0; other < 4; other++)
-                    if(other != i && !float.IsNaN(layHand.Bends[other * 3 + j])) most = MathF.Min(most, layHand.Bends[other * 3 + j] + LayApart[j] * LayAcross[Math.Abs(other - i)]);
-                ref var kept = ref layHand.Most[i * 3 + j];
-                kept = float.IsNaN(kept) || most == float.MaxValue ? most : Math.Clamp(kept, most - LayApartSlack, most);
-                high[j] = MathF.Max(MathF.Min(high[j], kept - bent[j]), low[j]);
-                layHand.Bends[i * 3 + j] = bent[j];   // (as drawn: added below)
-            }
+        var order = new int[volume.Length];
+        for(var p = 0; p < order.Length; p++) order[p] = p;
+        Array.Sort((double[])volume.Clone(), order);
+        var ofPiece = new List<int>[volume.Length];
+        for(var p = 0; p < ofPiece.Length; p++) ofPiece[p] = new List<int>();
+        for(var t = 0; t < triPiece.Length; t++) if(at[keys[t]].Count > 1) ofPiece[triPiece[t]].Add(t);
+        bool[]? back = null;
+        foreach(var p in order) {
+            var covered = 0;
+            foreach(var t in ofPiece[p])
+                foreach(var other in at[keys[t]])
+                    if(ways[other] != ways[t] && triPiece[other] != p && back?[triPiece[other]] != true) { covered++; break; }
+            if(covered >= nearly * size[p]) (back ??= new bool[volume.Length])[p] = true;
         }
-        var pads = layPads!.Digit[i];
-        Span<Vector3> padAt = stackalloc Vector3[pads.Length];
-        DigitLine line = default;
-        if(seen && pads.Length > 0) {
-            Span<Vector3> pivots = stackalloc Vector3[3];
-            Span<Vector3> hinges = stackalloc Vector3[3];
-            Span<Vector3> opens = stackalloc Vector3[3];
-            Span<Vector3> ways = stackalloc Vector3[pads.Length + 1];
-            Span<float> offs = stackalloc float[pads.Length + 1];
-            var known = 0;
-            foreach(var (hp, _) in pads) padAt[known++] = HandPointNow(body, pose, hp, out var q, out _) ? q : new Vector3(float.NaN);
-            line = new DigitLine { A = pivotA, B = pivotB, C = pivotC, End = LastWay(pose, c >= 0 ? c : b, c >= 0 ? pivotC - pivotB : pivotB - pivotA), HingeA = hingeA, HingeB = hingeB, Joints = joints, Thumb = thumb };
-            {
-                // (from where it's drawn, each frame. Worked on from its own last answer instead, that came to be on the far side of something
-                // thin - a sheet of hair, a jaw - with the finger on this side of it: drawn into it and put out again, over and over)
-                var x = new Vector3(layHand.Drawn[i * 3], layHand.Drawn[i * 3 + 1], layHand.Drawn[i * 3 + 2]);
-                line.Turned(x.X, x.Y, x.Z, pivots, hinges, opens, out var turnA, out var turnB, out var turnC);
-                // least squares over its joints (one Gauss-Newton step): every pad off the skin to it, against staying bent as a hand bends - and none in it
-                var count = 0;
-                Vector3 m0 = default, m1 = default, m2 = default, v = default;   // (m x = v, m symmetric)
-                void Want(Vector3 way, float off, float weight) {   // (way . x = off)
-                    m0 += way * (way.X * weight); m1 += way * (way.Y * weight); m2 += way * (way.Z * weight);
-                    v += way * (off * weight);
-                }
-                for(var k = 0; k < pads.Length; k++) {
-                    var bone = Math.Min(pads[k].Part, joints - 1);
-                    // (the thumb's first bone is the ball of the thumb: part of the palm, pressed into the skin with it - no
-                    // turn of the thumb takes it out, and going by it the thumb stood straight up off the hand)
-                    if((thumb && bone == 0) || float.IsNaN(padAt[k].X)) continue;
-                    var q = pivotA + Vector3.Transform(padAt[k] - pivotA, turnA);
-                    if(bone >= 1) q = pivots[1] + Vector3.Transform(q - pivots[1], turnB);
-                    if(bone >= 2) q = pivots[2] + Vector3.Transform(q - pivots[2], turnC);
-                    // (a thumb's way out is its lift off the palm: its tip opens sideways, along the skin - well in, going that way
-                    // the thumb sank 5 cm into a hip)
-                    var g = SurfaceOff(Vector3.Transform(q, fingerDelta), SafeNormal(Vector3.TransformNormal(opens[thumb ? 0 : bone], fingerDelta), Vector3.UnitY), out var skinOut);   // (where that pad is drawn)
-                    if(g >= LayGiveUp) continue;
-                    layHand.Near = true;
-                    // (well inside, the nearest skin may be a shoulder's far side: the finger opened, whichever way that takes it)
-                    var deep = underMesh != null ? 0 : Math.Clamp((-g - LayDeep) / LayDeep, 0, 1);
-                    // (far off it: less and less)
-                    var weight = g > LayChase ? 1 - (g - LayChase) / (LayGiveUp - LayChase) : 1;
-                    // (how much further off the skin a radian of each joint takes it: by where it is from the joint and which
-                    // way the skin faces there, not taken as "opening is away from the skin" - in a fold the skin beside a
-                    // finger faces along the palm)
-                    var far = 0f;
-                    float Moves(int j, Span<Vector3> pivots, Span<Vector3> hinges) {
-                        if(j > bone) return 0;
-                        var way = Vector3.Cross(hinges[j], q - pivots[j]);
-                        far += way.LengthSquared();
-                        return Vector3.Dot(skinOut, way) * (1 - deep) - way.Length() * deep;
+        return back;
+    }
+
+    // (a grid of cells as big as the weld distance: a vertex near one before it is in its cell or one next to it)
+    internal static int[] WeldAll(Vector3[] rest) {
+        var n = rest.Length;
+        var weld = new int[n];
+        var next = new int[n];
+        var cells = new Dictionary<(int, int, int), int>();
+        static int Cell(float x) => (int)MathF.Floor(Math.Clamp(x / WeldDistance, -1e9f, 1e9f));
+        for(var v = 0; v < n; v++) {
+            weld[v] = v;
+            next[v] = -1;
+            var p = rest[v];
+            if(!Finite(p)) continue;
+            int cx = Cell(p.X), cy = Cell(p.Y), cz = Cell(p.Z);
+            var found = -1;
+            for(var dx = -1; dx <= 1 && found < 0; dx++)
+                for(var dy = -1; dy <= 1 && found < 0; dy++)
+                    for(var dz = -1; dz <= 1 && found < 0; dz++) {
+                        if(!cells.TryGetValue((cx + dx, cy + dy, cz + dz), out var w)) continue;
+                        for(; w >= 0; w = next[w])
+                            if(Vector3.DistanceSquared(rest[w], p) <= WeldDistance * WeldDistance) { found = w; break; }
                     }
-                    var way = new Vector3(Moves(0, pivots, hinges), Moves(1, pivots, hinges), Moves(2, pivots, hinges));
-                    (ways[count], offs[count++]) = (way, ByBending(g, way, MathF.Sqrt(far)));
-                    if(g > 0) Want(way, -MathF.Min(g, 0.02f), weight);
-                }
-                // (no further than what the skin right there says: beside an edge a millimetre asked for a radian, and past it for the same back)
-                if(count > 0) {
-                    Want(Vector3.UnitX, 0, LayStepHold * LayStepHold);
-                    Want(Vector3.UnitY, 0, LayStepHold * LayStepHold);
-                    Want(Vector3.UnitZ, 0, LayStepHold * LayStepHold);
-                }
-                // (bent as the hand shape has it where nothing asks for more)
-                Want(Vector3.UnitX, -x.X, LayOwnPose * LayOwnPose);
-                Want(Vector3.UnitY, -x.Y, LayOwnPose * LayOwnPose);
-                Want(Vector3.UnitZ, -x.Z, LayOwnPose * LayOwnPose);
-                if(!thumb) {
-                    if(c >= 0) (ways[count], offs[count++]) = (new Vector3(-LayLeadsArm, LayLeadsArm, 0), (leads + x.Y - x.X) * LayLeadsArm);
-                    // (one tendon bends the two end joints: the tip about half of what the middle joint does)
-                    Want(new Vector3(0, -LayTipShare, 1), LayTipShare * x.Y - x.Z, LayTogether * LayTogether);
-                    // (...and a finger doesn't go its own way from the ones beside it)
-                    for(var beside = i - 1; beside <= i + 1; beside += 2) {
-                        if(beside is < 0 or > 3) continue;
-                        Want(Vector3.UnitX, turns[beside * 3] - x.X, LayAlike * LayAlike);
-                        Want(Vector3.UnitY, turns[beside * 3 + 1] - x.Y, LayAlike * LayAlike);
-                        Want(Vector3.UnitZ, turns[beside * 3 + 2] - x.Z, LayAlike * LayAlike);
+            if(found >= 0) { weld[v] = found; continue; }
+            next[v] = cells.TryGetValue((cx, cy, cz), out var head) ? head : -1;
+            cells[(cx, cy, cz)] = v;
+        }
+        return weld;
+    }
+
+    /// <summary>A triangle's corners at rest.</summary>
+    public (Vector3 A, Vector3 B, Vector3 C) Corners(int tri) => (Rest[Tri[tri * 3]], Rest[Tri[tri * 3 + 1]], Rest[Tri[tri * 3 + 2]]);
+
+    /// <summary>The spot at <paramref name="bary"/> (the corners' weights) on a triangle, at rest.</summary>
+    public Vector3 RestAt(int tri, Vector3 bary) => Rest[Tri[tri * 3]] * bary.X + Rest[Tri[tri * 3 + 1]] * bary.Y + Rest[Tri[tri * 3 + 2]] * bary.Z;
+
+    /// <summary>The outward facing at <paramref name="bary"/> on a triangle, at rest: its corners' normals blended.</summary>
+    public Vector3 NormalAt(int tri, Vector3 bary) {
+        var n = Normal[Tri[tri * 3]] * bary.X + Normal[Tri[tri * 3 + 1]] * bary.Y + Normal[Tri[tri * 3 + 2]] * bary.Z;
+        return n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : FaceNormal(tri);
+    }
+
+    /// <summary>A triangle's own outward facing, at rest.</summary>
+    public Vector3 FaceNormal(int tri) {
+        var (a, b, c) = Corners(tri);
+        var n = Vector3.Cross(b - a, c - a);
+        return n.LengthSquared() > 1e-30f ? Vector3.Normalize(n) : Vector3.UnitY;
+    }
+
+    /// <summary>A triangle's piece (its first corner's).</summary>
+    public int PieceOf(int tri) => Piece[Tri[tri * 3]];
+
+    /// <summary>The corner of a triangle weighted most at <paramref name="bary"/> (a vertex index).</summary>
+    public int NearestCorner(int tri, Vector3 bary) =>
+        Tri[tri * 3 + (bary.X >= bary.Y && bary.X >= bary.Z ? 0 : bary.Y >= bary.Z ? 1 : 2)];
+
+    /// <summary>The bone a vertex follows most, -1 none.</summary>
+    public int MainBone(int vertex) {
+        var best = -1;
+        var most = 0;
+        for(var k = 0; k < Slots; k++) {
+            var w = Weights[vertex * Slots + k];
+            if(w > most) { most = w; best = Bones[vertex * Slots + k]; }
+        }
+        return best;
+    }
+
+    // the patches: each triangle goes with the bone its corners follow most, in a cube of that bone's rest space
+    private void MakePatches(Func<int, (Vector3 At, Quaternion Turn)?> boneRest) {
+        var boneCount = 0;
+        for(var i = 0; i < Weights.Length; i++) if(Weights[i] > 0) boneCount = Math.Max(boneCount, Bones[i] + 1);
+        var restAt = new Vector3[boneCount];
+        var undo = new Quaternion[boneCount];
+        var known = new bool[boneCount];
+        for(var b = 0; b < boneCount; b++) {
+            if(boneRest(b) is not { } rest || !Finite(rest.At)) continue;
+            var turn = rest.Turn;
+            if(!float.IsFinite(turn.X + turn.Y + turn.Z + turn.W) || turn.LengthSquared() < 1e-12f) continue;
+            known[b] = true;
+            restAt[b] = rest.At;
+            undo[b] = Quaternion.Inverse(Quaternion.Normalize(turn));
+        }
+        Vector3 Local(int bone, Vector3 p) => Vector3.Transform(p - restAt[bone], undo[bone]);
+        var weight = new float[boneCount];
+        var index = new Dictionary<(int, int, int, int), int>();
+        var bones = new List<int>();
+        var tris = new List<List<int>>();
+        var loose = new List<int>();
+        for(var t = 0; t < TriCount; t++) {
+            var main = -1;
+            var most = 0f;
+            for(var pass = 0; pass < 2; pass++)
+                for(var k = 0; k < 3; k++) {
+                    var v = Tri[t * 3 + k];
+                    for(var s = 0; s < Slots; s++) {
+                        var w = Weights[v * Slots + s];
+                        if(w == 0) continue;
+                        var b = Bones[v * Slots + s];
+                        if(pass == 0) weight[b] += w;
+                        else {
+                            if(weight[b] > most) { most = weight[b]; main = b; }
+                            weight[b] = 0;
+                        }
                     }
                 }
-                var step = WithinClear(m0, m1, m2, v, new Vector3(low[0], low[1], low[2]) * rad - x, new Vector3(high[0], high[1], high[2]) * rad - x, ways[..count], offs[..count]);
-                for(var j = 0; j < joints; j++) {
-                    // (at rest, sent the other way than last frame: half as far. With a pad right at an edge it was wide open to one side of
-                    // it and closed to the other, a degree apart: a thumb trembled there)
-                    ref var last = ref layHand.Step[i * 3 + j];
-                    var most = layHand.Still < 1 || last == 0 ? LayStepMost : Math.Clamp(MathF.Abs(last) * (last * step[j] < 0 ? 0.5f : LayStepMore), LayStepLeast, LayStepMost);
-                    last = MathF.CopySign(most, step[j]);
-                    turns[i * 3 + j] = Math.Clamp(x[j] + Math.Clamp(step[j], -most, most), low[j] * rad, high[j] * rad);
+            // (each bone's sum is looked at on its first slot in the second pass, then cleared - the first bone of the
+            // most wins)
+            if(main < 0 || !known[main]) { loose.Add(t); continue; }
+            var (a, bb, c) = Corners(t);
+            var local = Local(main, (a + bb + c) / 3);
+            if(!Finite(local)) { loose.Add(t); continue; }
+            var key = (main, (int)MathF.Floor(local.X / PatchSize), (int)MathF.Floor(local.Y / PatchSize), (int)MathF.Floor(local.Z / PatchSize));
+            if(!index.TryGetValue(key, out var patch)) { index[key] = patch = bones.Count; bones.Add(main); tris.Add(new List<int>()); }
+            tris[patch].Add(t);
+        }
+        // each patch's vertices (each once), middle and reach
+        var seen = new int[Rest.Length];
+        Array.Fill(seen, -1);
+        var verts = new List<int>();
+        Patches = new (int, Vector3, float)[bones.Count];
+        PatchTris = new int[bones.Count][];
+        PatchVerts = new int[bones.Count][];
+        var members = new int[bones.Count];
+        for(var p = 0; p < bones.Count; p++) {
+            verts.Clear();
+            foreach(var t in tris[p])
+                for(var k = 0; k < 3; k++) { var v = Tri[t * 3 + k]; if(seen[v] != p) { seen[v] = p; verts.Add(v); } }
+            var bone = bones[p];
+            var middle = Vector3.Zero;
+            foreach(var v in verts) middle += Local(bone, Rest[v]);
+            middle /= Math.Max(verts.Count, 1);
+            var reach = 0f;
+            foreach(var v in verts) reach = MathF.Max(reach, Vector3.Distance(Local(bone, Rest[v]), middle));
+            Patches[p] = (bone, middle, reach);
+            PatchTris[p] = tris[p].ToArray();
+            PatchVerts[p] = verts.ToArray();
+            members[p] = verts.Count;
+        }
+        LooseTris = loose.ToArray();
+        verts.Clear();
+        foreach(var t in loose)
+            for(var k = 0; k < 3; k++) { var v = Tri[t * 3 + k]; if(seen[v] != -2) { seen[v] = -2; verts.Add(v); } }
+        LooseVerts = verts.ToArray();
+        // each bone's patches, and a ball round all of them
+        var ofBone = new List<int>?[boneCount];
+        var middles = new Vector3[boneCount];
+        var counts = new int[boneCount];
+        for(var p = 0; p < Patches.Length; p++) {
+            var b = Patches[p].Bone;
+            (ofBone[b] ??= new List<int>()).Add(p);
+            middles[b] += Patches[p].Local * members[p];
+            counts[b] += members[p];
+        }
+        BonePatches = new int[boneCount][];
+        BoneBalls = new (Vector3, float)[boneCount];
+        for(var b = 0; b < boneCount; b++) {
+            BonePatches[b] = ofBone[b]?.ToArray() ?? Array.Empty<int>();
+            if(counts[b] == 0) continue;
+            var middle = middles[b] / counts[b];
+            var reach = 0f;
+            foreach(var p in BonePatches[b]) reach = MathF.Max(reach, Vector3.Distance(Patches[p].Local, middle) + Patches[p].Radius);
+            BoneBalls[b] = (middle, reach);
+        }
+    }
+
+    private static float Cross2(Vector2 a, Vector2 b) => a.X * b.Y - a.Y * b.X;
+
+    /// <summary>
+    /// The triangle under <paramref name="at"/> on the screen nearest the camera, of <paramref name="tris"/>. Each vertex's
+    /// spot on the screen, its distance from the camera and whether it's on the screen at all are in
+    /// <paramref name="screen"/>, <paramref name="depth"/> and <paramref name="ok"/> (by vertex; only the corners of
+    /// <paramref name="tris"/> are read). A triangle with a corner not on the screen is passed over, and so is one
+    /// <paramref name="opaque"/> says no to (asked only of a triangle that would be the nearest yet). The hit's weights
+    /// are the corners' on the screen, its depth blended by them. Allocates nothing.
+    /// </summary>
+    public bool HitAt(Vector2 at, ReadOnlySpan<int> tris, Vector2[] screen, float[] depth, bool[] ok, Func<int, bool>? opaque,
+        out int tri, out Vector3 bary, out float hitDepth) {
+        const float edge = 1e-5f;   // (a spot right on an edge between two triangles is in both - never in neither)
+        tri = -1;
+        bary = default;
+        hitDepth = float.MaxValue;
+        var count = (uint)TriCount;
+        var corners = Tri;
+        foreach(var t in tris) {
+            if((uint)t >= count) continue;
+            int a = corners[t * 3], b = corners[t * 3 + 1], c = corners[t * 3 + 2];
+            if(!ok[a] || !ok[b] || !ok[c]) continue;
+            Vector2 pa = screen[a], pb = screen[b], pc = screen[c];
+            if(at.X < MathF.Min(pa.X, MathF.Min(pb.X, pc.X)) || at.X > MathF.Max(pa.X, MathF.Max(pb.X, pc.X)) ||
+               at.Y < MathF.Min(pa.Y, MathF.Min(pb.Y, pc.Y)) || at.Y > MathF.Max(pa.Y, MathF.Max(pb.Y, pc.Y))) continue;
+            var size = Cross2(pb - pa, pc - pa);
+            if(MathF.Abs(size) < 1e-6f) continue;   // (edge on: nothing to hit)
+            var wa = Cross2(pb - at, pc - at) / size;
+            var wb = Cross2(pc - at, pa - at) / size;
+            var wc = 1 - wa - wb;
+            if(wa < -edge || wb < -edge || wc < -edge) continue;
+            var d = wa * depth[a] + wb * depth[b] + wc * depth[c];
+            if(!(d < hitDepth)) continue;
+            if(opaque != null && !opaque(t)) continue;
+            tri = t;
+            hitDepth = d;
+            wa = MathF.Max(wa, 0); wb = MathF.Max(wb, 0); wc = MathF.Max(wc, 0);
+            var all = wa + wb + wc;
+            bary = new Vector3(wa, wb, wc) / all;
+        }
+        return tri >= 0;
+    }
+
+    /// <summary>The point of <paramref name="tris"/> nearest <paramref name="p"/>, with the corners where they are now
+    /// (<paramref name="now"/>, by vertex): the triangle, its corners' weights there and how far it is. Only triangles
+    /// <paramref name="take"/> says yes to (all: null). Allocates nothing.</summary>
+    public bool Closest(Vector3 p, ReadOnlySpan<int> tris, Vector3[] now, Func<int, bool>? take, out int tri, out Vector3 bary, out float distance) {
+        tri = -1;
+        bary = default;
+        var best = float.MaxValue;
+        var reach = float.MaxValue;   // (the nearest yet: a triangle whose box is further off than that is passed over)
+        var count = (uint)TriCount;
+        var corners = Tri;
+        foreach(var t in tris) {
+            if((uint)t >= count) continue;
+            Vector3 a = now[corners[t * 3]], b = now[corners[t * 3 + 1]], c = now[corners[t * 3 + 2]];
+            if(p.X + reach < MathF.Min(a.X, MathF.Min(b.X, c.X)) || p.X - reach > MathF.Max(a.X, MathF.Max(b.X, c.X)) ||
+               p.Y + reach < MathF.Min(a.Y, MathF.Min(b.Y, c.Y)) || p.Y - reach > MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) ||
+               p.Z + reach < MathF.Min(a.Z, MathF.Min(b.Z, c.Z)) || p.Z - reach > MathF.Max(a.Z, MathF.Max(b.Z, c.Z))) continue;
+            var w = ClosestOn(p, a, b, c);
+            var d = Vector3.DistanceSquared(p, a * w.X + b * w.Y + c * w.Z);
+            if(!(d < best)) continue;
+            if(take != null && !take(t)) continue;
+            best = d;
+            reach = MathF.Sqrt(d);
+            tri = t;
+            bary = w;
+        }
+        distance = tri >= 0 ? MathF.Sqrt(best) : float.MaxValue;
+        return tri >= 0;
+    }
+
+    // (the weights of the point of a triangle nearest p: Ericson, Real-Time Collision Detection 5.1.5)
+    private static Vector3 ClosestOn(Vector3 p, Vector3 a, Vector3 b, Vector3 c) {
+        Vector3 ab = b - a, ac = c - a, ap = p - a;
+        float d1 = Vector3.Dot(ab, ap), d2 = Vector3.Dot(ac, ap);
+        if(d1 <= 0 && d2 <= 0) return new Vector3(1, 0, 0);
+        var bp = p - b;
+        float d3 = Vector3.Dot(ab, bp), d4 = Vector3.Dot(ac, bp);
+        if(d3 >= 0 && d4 <= d3) return new Vector3(0, 1, 0);
+        var vc = d1 * d4 - d3 * d2;
+        if(vc <= 0 && d1 >= 0 && d3 <= 0) { var v = d1 / (d1 - d3); return new Vector3(1 - v, v, 0); }
+        var cp = p - c;
+        float d5 = Vector3.Dot(ab, cp), d6 = Vector3.Dot(ac, cp);
+        if(d6 >= 0 && d5 <= d6) return new Vector3(0, 0, 1);
+        var vb = d5 * d2 - d1 * d6;
+        if(vb <= 0 && d2 >= 0 && d6 <= 0) { var w = d2 / (d2 - d6); return new Vector3(1 - w, 0, w); }
+        var va = d3 * d6 - d5 * d4;
+        if(va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { var w = (d4 - d3) / (d4 - d3 + (d5 - d6)); return new Vector3(0, 1 - w, w); }
+        var all = va + vb + vc;
+        if(!(MathF.Abs(all) > 1e-30f)) return new Vector3(1, 0, 0);
+        float vv = vb / all, ww = vc / all;
+        return new Vector3(1 - vv - ww, vv, ww);
+    }
+
+    /// <summary>
+    /// The vertices reached from the spot at <paramref name="bary"/> on <paramref name="tri"/> by walking along the
+    /// triangles' edges (at rest, over welded vertices) no further than <paramref name="reach"/>, nearest first - one
+    /// vertex for each spot (the first at it, <see cref="Weld"/>). A vertex <paramref name="takeVertex"/> says no to is
+    /// not walked onto, nor past. The far side of a thin part, or a lining, is only reached round its edge.
+    /// <paramref name="vertices"/> is cleared first.
+    /// </summary>
+    public void Flood(int tri, Vector3 bary, float reach, Func<int, bool>? takeVertex, List<int> vertices) {
+        vertices.Clear();
+        if(tri < 0 || tri >= TriCount || !(reach >= 0)) return;
+        lock(floodLock) {
+            var distance = floodDistance ??= new float[Rest.Length];
+            var seen = floodSeen ??= new int[Rest.Length];
+            if(++floodRound == int.MaxValue) { Array.Clear(seen); floodRound = 1; }
+            var round = floodRound;
+            var queue = floodQueue;
+            queue.Clear();
+            void Step(int v, float d) {
+                if(d > reach || seen[v] == round && distance[v] <= d) return;
+                if(takeVertex != null && !takeVertex(v)) return;
+                seen[v] = round;
+                distance[v] = d;
+                queue.Enqueue(v, d);
+            }
+            var start = RestAt(tri, bary);
+            for(var k = 0; k < 3; k++) { var v = Weld[Tri[tri * 3 + k]]; Step(v, Vector3.Distance(start, Rest[v])); }
+            while(queue.TryDequeue(out var v, out var d)) {
+                if(d > distance[v]) continue;   // (reached again by a shorter way after this was queued - or already taken)
+                distance[v] = -1;
+                vertices.Add(v);
+                for(var l = linkStart[v]; l < linkStart[v + 1]; l++) {
+                    var w = links[l];
+                    if(seen[w] == round && distance[w] < 0) continue;
+                    Step(w, d + Vector3.Distance(Rest[v], Rest[w]));
                 }
             }
         }
-        // turned in order: the knuckle, the middle joint round its hinge as the knuckle left it, the tip as both left it
-        // (drawn eased: a joint sets off and stops gently whatever the skin under it does - but never into the skin: eased out of it
-        // as well, rubbing a belly one fingertip in three was 8 mm and more in it, up to 5 cm)
-        var drawn = new Vector3(layHand.Drawn[i * 3], layHand.Drawn[i * 3 + 1], layHand.Drawn[i * 3 + 2]);
-        var rest = layHand.Still * layHand.Still * (3 - 2 * layHand.Still) * rad;
-        var sinks = LayRestSinks * rad * dt * MathF.Pow(LayRestShy, layHand.PutOut[i]);
-        for(var j = 0; j < joints; j++) {
-            ref var held = ref layHand.Held[i * 3 + j];
-            held += Math.Clamp(turns[i * 3 + j] - held, -LayRestSinks * rad * dt, sinks);
-            held = Math.Clamp(held, layHand.PutOut[i] > 0 ? float.MinValue : turns[i * 3 + j] - LayRestOut * rest, turns[i * 3 + j] + LayRestIn * rest);
-            Ease(ref layHand.Drawn[i * 3 + j], ref layHand.Speed[i * 3 + j], held, LayDrawRate, dt);
+    }
+
+    /// <summary>
+    /// A flood (<see cref="Flood"/>: nearest first) thinned to at most <paramref name="most"/> vertices, evenly over its
+    /// whole reach: every so many taken, from the nearest on - so as much of its far edge is left as of its middle (the
+    /// nearest <paramref name="most"/> alone would leave the hand's far side with no skin under it). In place; allocates nothing.
+    /// </summary>
+    public static void Thin(List<int> vertices, int most) {
+        if(most <= 0) { vertices.Clear(); return; }
+        if(vertices.Count <= most) return;
+        var step = (double)vertices.Count / most;
+        var kept = 0;
+        for(var k = 0; k < most; k++) vertices[kept++] = vertices[(int)(k * step)];
+        vertices.RemoveRange(kept, vertices.Count - kept);
+    }
+
+    /// <summary>
+    /// Which way a hand landing on a triangle faces, against the surface's outward there: +1 along it, -1 against. A closed
+    /// piece's outward is its outside, whatever side of it was clicked (the body: one closed piece, measured). A sheet's
+    /// winding says nothing (hair cards, overlays, a lined garment's thin shell: their files' normals agree 70 to 90%), so
+    /// it's the side clicked (<paramref name="side"/>, as <c>SurfaceHit.Side</c>: +1 its outside, -1 its inside) - or, with
+    /// none (0), the side <paramref name="toward"/> points to from the spot (the way to the shoulder the arm comes from)
+    /// against <paramref name="facing"/>, the surface's outward there (as posed, both in one space).
+    /// </summary>
+    public int LandingSign(int tri, int side, Vector3 facing, Vector3 toward) {
+        var piece = (uint)tri < (uint)TriCount ? PieceOf(tri) : -1;
+        if(piece < 0 || piece >= Sheet.Length || !Sheet[piece]) return 1;
+        if(side != 0) return side > 0 ? 1 : -1;
+        return Vector3.Dot(facing, toward) < 0 ? -1 : 1;
+    }
+
+    /// <summary>
+    /// A landing the arm can't reach (too near its shoulder): of the spots round it - <paramref name="along"/> how far each
+    /// is from it along the surface (the landing itself first, at 0), <paramref name="fromShoulder"/> how far from the
+    /// shoulder - the nearest one <paramref name="reaches"/> says yes to. The landing's own first; then ring by ring,
+    /// <paramref name="ring"/> wide, out to <paramref name="most"/>, in each the spot furthest from the shoulder (the one
+    /// likeliest to reach, a tie the first) - one test a ring, so at most 1 + most / ring (<paramref name="tests"/>: how many
+    /// were). -1: none does. The same spots give the same answer.
+    /// </summary>
+    public static int NearestReached(ReadOnlySpan<float> along, ReadOnlySpan<float> fromShoulder, float ring, float most, Func<int, bool> reaches, out int tests) {
+        tests = 0;
+        if(along.Length == 0 || along.Length != fromShoulder.Length || !(ring > 0)) return -1;
+        tests++;
+        if(reaches(0)) return 0;
+        var rings = (int)MathF.Ceiling(most / ring);
+        for(var k = 1; k <= rings; k++) {
+            float low = (k - 1) * ring, high = MathF.Min(k * ring, most);
+            var best = -1;
+            for(var i = 1; i < along.Length; i++) {
+                if(!(along[i] > low && along[i] <= high)) continue;
+                if(best < 0 || fromShoulder[i] > fromShoulder[best]) best = i;
+            }
+            if(best < 0) continue;
+            tests++;
+            if(reaches(best)) return best;
         }
-        if(seen && pads.Length > 0) LayClear(line, pads, padAt, i, low, drawn, LayOutMost * dt * (layHand.Still < 1 ? 1 : LayOutRest));
-        if(!thumb) for(var j = 0; j < 3; j++) layHand.Bends[i * 3 + j] += layHand.Drawn[i * 3 + j] / rad;
-        var carried = Quaternion.Identity;
-        for(var j = 0; j < joints; j++) {
-            var angle = layHand.Drawn[i * 3 + j];
-            var bone = j == 0 ? a : j == 1 ? b : c;
-            if(MathF.Abs(angle) < 1e-4f || !Read(pose, bone, out var pivot, out _)) continue;
-            var turn = Quaternion.CreateFromAxisAngle(j == 0 ? hingeA : SafeNormal(Vector3.Transform(hingeB, carried), hingeB), angle);
-            RotateSubtree(body, pose, bone, pivot, turn, touched);
-            carried = Quaternion.Normalize(turn * carried);
+        return -1;
+    }
+
+    /// <summary>About how much memory the surface holds (bytes).</summary>
+    public long Bytes {
+        get {
+            long bytes = Rest.Length * 24L + Bones.Length * 2L + Weights.Length + Kind.Length * 3L + OwnSkin.Length +
+                         (Model.Length + Point.Length + Weld.Length + FirstTri.Length + Piece.Length) * 4L +
+                         Tri.Length * 4L + Sign.Length + Sheet.Length +
+                         Patches.Length * 24L + BoneBalls.Length * 16L + (LooseTris.Length + LooseVerts.Length) * 4L +
+                         (linkStart.Length + links.Length) * 4L;
+            foreach(var list in PatchTris) bytes += 24 + list.Length * 4L;
+            foreach(var list in PatchVerts) bytes += 24 + list.Length * 4L;
+            foreach(var list in BonePatches) bytes += 24 + list.Length * 4L;
+            if(floodDistance != null) bytes += floodDistance.Length * 8L;
+            return bytes;
         }
+    }
+}
+
+/// <summary>
+/// Seating a hand on the skin round it (D8's second half, D19): a few points of the palm's skin (the heel of the hand, the
+/// four finger bases) against the skin's points round the hand - their spots and outward facings, the hand's model space.
+/// The hand is tilted onto the skin first (a hand resting on it lies along it: the skin under a palm on the back or the
+/// waist slopes some 10 degrees off the spot's own facing), then lifted for what's left - so it bridges a hollow (the small
+/// of the back) instead of sinking its heel and fingers into the rims. No triangles: the skin round the hand is dense
+/// enough (some 450 points over 16 cm).
+/// </summary>
+internal static class HandSeat {
+    private const int Nearest = 4;   // (a sample's height: from this many of the skin's points nearest it)
+    private const float Spread = 0.05f;   // (the samples with skin near: spread over the palm this well at least, for a plane - see Seat)
+
+    /// <summary>How far <paramref name="p"/> is out of the skin (below 0: inside it), from the skin's points within
+    /// <paramref name="reach"/> of it - each one's height along its own facing, the nearest counting most. NaN: none that near.</summary>
+    public static float HeightAbove(ReadOnlySpan<Vector3> at, ReadOnlySpan<Vector3> facing, Vector3 p, float reach) {
+        Span<int> best = stackalloc int[Nearest];
+        Span<float> bestD = stackalloc float[Nearest];
+        var found = 0;
+        var most = reach * reach;
+        // (written out by component: a Debug build calls each Vector3 operator, and this runs some 2000 times a hand)
+        var length = Math.Min(at.Length, facing.Length);
+        for(var i = 0; i < length; i++) {
+            var q = at[i];
+            float dx = p.X - q.X, dy = p.Y - q.Y, dz = p.Z - q.Z;
+            var d2 = dx * dx + dy * dy + dz * dz;
+            if(d2 >= most) continue;
+            // (kept nearest first; all kept: it takes the furthest one's place - nearer than that, as `most` says)
+            var k = found < Nearest ? found++ : Nearest - 1;
+            while(k > 0 && bestD[k - 1] > d2) { best[k] = best[k - 1]; bestD[k] = bestD[k - 1]; k--; }
+            best[k] = i;
+            bestD[k] = d2;
+            if(found == Nearest) most = bestD[Nearest - 1];
+        }
+        if(found == 0) return float.NaN;
+        float sum = 0, weights = 0;
+        for(var k = 0; k < found; k++) {
+            var i = best[k];
+            var w = 1 / (MathF.Sqrt(bestD[k]) + reach * 0.1f);
+            sum += w * Vector3.Dot(p - at[i], facing[i]);
+            weights += w;
+        }
+        return sum / weights;
+    }
+
+    /// <summary>The hand's frame from its palm's facing (toward the skin) and its fingers' way: <paramref name="along"/> the
+    /// fingers (flat to the palm), <paramref name="face"/> the facing, <paramref name="across"/> = face x along.</summary>
+    public static void Frame(Vector3 palmFace, Vector3 fingers, out Vector3 along, out Vector3 face, out Vector3 across) {
+        face = Unit(palmFace, -Vector3.UnitY);
+        along = Unit(fingers - face * Vector3.Dot(fingers, face), Unit(Vector3.Cross(face, Vector3.UnitX), Vector3.UnitZ));
+        across = Vector3.Cross(face, along);
+    }
+
+    /// <summary>A sample of the palm's skin: <paramref name="offset"/> (along the fingers, along the facing, across - from
+    /// the palm's middle on its bones) in the frame (Frame), <paramref name="grow"/> as big, <paramref name="depth"/> off the
+    /// bones toward the skin.</summary>
+    public static Vector3 Place(Vector3 palm, Vector3 along, Vector3 face, Vector3 across, Vector3 offset, float grow, float depth) =>
+        palm + (along * offset.X + face * offset.Y + across * offset.Z) * grow + face * depth;
+
+    /// <summary>A hand tilted onto skin sloping by <paramref name="slope"/> under it (Seat's): its facing and fingers' way
+    /// turned so its palm's outward is the skin's - about the palm's middle, which stays where it is.</summary>
+    public static void Turned(Vector3 palmFace, Vector3 fingers, Vector2 slope, out Vector3 faceTurned, out Vector3 fingersTurned) {
+        if(slope.LengthSquared() < 1e-12f) { (faceTurned, fingersTurned) = (palmFace, fingers); return; }
+        Frame(palmFace, fingers, out var along, out var face, out var across);
+        var turn = TurnOf(along, face, across, slope);
+        faceTurned = Vector3.Transform(palmFace, turn);
+        fingersTurned = Vector3.Transform(fingers, turn);
+    }
+
+    // (the palm's outward, -face, turned to the skin's under it: its slope's sines along the fingers and across are that
+    // outward's parts along them - so the far end of an axis sloping up comes down onto the skin)
+    private static Quaternion TurnOf(Vector3 along, Vector3 face, Vector3 across, Vector2 slope) {
+        var up = -face;
+        var level = MathF.Sqrt(MathF.Max(0, 1 - slope.X * slope.X - slope.Y * slope.Y));
+        var upThere = Unit(along * slope.X + up * level + across * slope.Y, up);
+        var axis = Vector3.Cross(up, upThere);
+        var sin = axis.Length();
+        if(sin < 1e-7f) return Quaternion.Identity;
+        return Quaternion.CreateFromAxisAngle(axis / sin, MathF.Atan2(sin, Vector3.Dot(up, upThere)));
+    }
+
+    /// <summary>
+    /// Seats a hand on the skin. Its samples (<paramref name="offsets"/>, placed round <paramref name="palm"/> as Place does,
+    /// in the frame of <paramref name="palmFace"/> and <paramref name="fingers"/>) are tilted onto the skin first: the
+    /// least-squares plane of their heights over the palm (h = a + b along + c across - over a flat patch b and c are the
+    /// sines of its slope) made level, turned about the palm's middle, <paramref name="tiltMost"/> (radians) at most - that
+    /// slope (b, c) is <paramref name="slope"/>, as Turned takes it. Fewer than three with skin near, or not spread over the
+    /// palm (in a line - the four finger bases alone): not tilted. Then lifted along <paramref name="way"/> till none is
+    /// inside it (Lift, <paramref name="most"/> at most): returned. <paramref name="reach"/>: how far round a sample the skin
+    /// is looked for. <paramref name="tiltFrom"/>: only a hand that would sink is tilted - in full with its deepest sample
+    /// this far inside the skin as posed, less the less it is, not at all with none inside (a hand that fits as it's aimed,
+    /// on a dome, a cheek, stays as aimed); 0: always in full.
+    /// </summary>
+    public static float Seat(ReadOnlySpan<Vector3> at, ReadOnlySpan<Vector3> facing, Vector3 palm, Vector3 palmFace, Vector3 fingers, ReadOnlySpan<Vector3> offsets,
+        float grow, float depth, Vector3 way, float reach, float tiltMost, float most, out Vector2 slope, float tiltFrom = 0) {
+        slope = Vector2.Zero;
+        var lowest = 0f;
+        var count = Math.Min(offsets.Length, 8);
+        Frame(palmFace, fingers, out var along, out var face, out var across);
+        Span<Vector3> placed = stackalloc Vector3[count];
+        Span<float> x = stackalloc float[count], z = stackalloc float[count], h = stackalloc float[count];
+        var n = 0;
+        float mx = 0, mz = 0, mh = 0;
+        for(var k = 0; k < count; k++) {
+            placed[k] = Place(palm, along, face, across, offsets[k], grow, depth);
+            var height = HeightAbove(at, facing, placed[k], reach);
+            if(!float.IsFinite(height)) continue;
+            if(height < lowest) lowest = height;
+            var off = placed[k] - palm;
+            (x[n], z[n], h[n]) = (Vector3.Dot(off, along), Vector3.Dot(off, across), height);
+            (mx, mz, mh) = (mx + x[n], mz + z[n], mh + h[n]);
+            n++;
+        }
+        if(n >= 3) {
+            (mx, mz, mh) = (mx / n, mz / n, mh / n);
+            float xx = 0, xz = 0, zz = 0, xh = 0, zh = 0;
+            for(var k = 0; k < n; k++) {
+                float u = x[k] - mx, w = z[k] - mz, d = h[k] - mh;
+                xx += u * u; xz += u * w; zz += w * w; xh += u * d; zh += w * d;
+            }
+            var det = xx * zz - xz * xz;
+            // (det / (xx + zz)^2: about the narrow way's spread against the wide way's - 0 for samples in a line; the five
+            // 0.19, the four finger bases alone (a shallow arc) about 0.01)
+            if(det > Spread * (xx + zz) * (xx + zz) && det > 1e-20f) {
+                slope = new Vector2((xh * zz - zh * xz) / det, (zh * xx - xh * xz) / det);
+                var sinMost = MathF.Sin(Math.Clamp(tiltMost, 0, MathF.PI / 2));
+                var steep = slope.Length();
+                if(!float.IsFinite(steep)) slope = Vector2.Zero;
+                else if(steep > sinMost) slope *= sinMost / steep;
+                if(tiltFrom > 0) slope *= Math.Clamp(-lowest / tiltFrom, 0, 1);
+            }
+        }
+        if(slope != Vector2.Zero) {
+            var turn = TurnOf(along, face, across, slope);
+            for(var k = 0; k < count; k++) placed[k] = palm + Vector3.Transform(placed[k] - palm, turn);
+        }
+        return Lift(at, facing, placed, way, reach, most);
+    }
+
+    private static Vector3 Unit(Vector3 v, Vector3 fallback) {
+        var l = v.Length();
+        return l > 1e-8f && float.IsFinite(l) ? v / l : fallback;
+    }
+
+    /// <summary>How far to lift a hand along <paramref name="way"/> (its palm's outward) so none of <paramref name="samples"/>
+    /// (points of its palm's skin, as posed) is inside the skin: the deepest one's depth, taken again from where that puts
+    /// them (a groove's sides slope - a few rounds), <paramref name="most"/> at most. <paramref name="reach"/>: how far round
+    /// a sample the skin is looked for (one with none that near counts as out of it).</summary>
+    public static float Lift(ReadOnlySpan<Vector3> at, ReadOnlySpan<Vector3> facing, ReadOnlySpan<Vector3> samples, Vector3 way, float reach, float most) {
+        // (first, for each sample, the skin's points that can be near it however far it's lifted - within reach of the way it
+        // goes up: a few dozen of the 450, so the rounds after look through those only. More than room for: all of them)
+        const int Room = 64;
+        var count = Math.Min(samples.Length, 8);
+        Span<Vector3> nearAt = stackalloc Vector3[8 * Room];
+        Span<Vector3> nearFacing = stackalloc Vector3[8 * Room];
+        Span<int> found = stackalloc int[8];
+        found.Clear();
+        var reach2 = reach * reach;
+        var length = Math.Min(at.Length, facing.Length);
+        float wx = way.X, wy = way.Y, wz = way.Z;
+        for(var k = 0; k < count; k++) {
+            var s = samples[k];
+            float sx = s.X, sy = s.Y, sz = s.Z;
+            var n = 0;
+            for(var i = 0; i < length && n <= Room; i++) {
+                var q = at[i];
+                float ox = q.X - sx, oy = q.Y - sy, oz = q.Z - sz;
+                var t = ox * wx + oy * wy + oz * wz;
+                t = t < 0 ? 0 : t > most ? most : t;
+                float dx = ox - wx * t, dy = oy - wy * t, dz = oz - wz * t;
+                if(dx * dx + dy * dy + dz * dz >= reach2) continue;
+                if(n < Room) { nearAt[k * Room + n] = q; nearFacing[k * Room + n] = facing[i]; }
+                n++;
+            }
+            found[k] = n;
+        }
+        float HeightOf(int k, Vector3 p, ReadOnlySpan<Vector3> allAt, ReadOnlySpan<Vector3> allFacing, Span<Vector3> someAt, Span<Vector3> someFacing, Span<int> some) =>
+            some[k] > Room ? HeightAbove(allAt, allFacing, p, reach) : HeightAbove(someAt.Slice(k * Room, some[k]), someFacing.Slice(k * Room, some[k]), p, reach);
+        var lift = 0f;
+        for(var round = 0; round < 4; round++) {
+            var deepest = 0f;
+            for(var k = 0; k < samples.Length; k++) {
+                var p = samples[k] + way * lift;
+                var h = k < count ? HeightOf(k, p, at, facing, nearAt, nearFacing, found) : HeightAbove(at, facing, p, reach);
+                if(float.IsFinite(h) && -h > deepest) deepest = -h;
+            }
+            if(deepest <= 1e-4f || lift >= most) break;
+            lift = MathF.Min(most, lift + deepest);
+        }
+        return lift;
+    }
+}
+
+/// <summary>A capsule round the skin following a bone: its ends in the bone's own rest space, its radius (model units).</summary>
+internal readonly record struct BoneCapsule(int Bone, Vector3 A, Vector3 B, float Radius);
+
+/// <summary>How well a capsule fits its skin (BodyCapsules.Fit): over the directions round its line that count, the 10th, 50th
+/// and 90th percentile of how far the outermost skin is out past the capsule's surface (m; below 0 the capsule stands out of
+/// the skin there).</summary>
+internal readonly record struct CapsuleFit(float P10, float P50, float P90);
+
+/// <summary>Capsules fitted to a body's surface, one a bone (two side by side for the spine and three for the pelvis, which
+/// are wider than deep), for the arms' model to keep out of.</summary>
+internal static class BodyCapsules {
+    public const int Fewest = 40;   // (a bone with fewer vertices of its own gets none - a half of a split one, half that)
+    private static readonly string[] SideBySide = { "j_kosi", "j_sebo_a", "j_sebo_b", "j_sebo_c" };
+    private const float MergeWithin = 0.03f;   // (m: two halves whose lines are closer than this are one capsule)
+    private const int Round = 16;              // (the envelope's bins round a capsule's line)
+    private const float Slice = 0.025f;        // (m: and along it)
+    // (a capsule's radius: this percentile of its envelope - inside the skin in most directions, the skin a few cm out of it
+    // in the rest; at the 40th the pelvis's middle one stood 2.2 cm out of the crotch in a tenth of them, on a test body)
+    private const float RadiusAt = 0.35f;
+
+    /// <summary>
+    /// The capsules of a surface. Per bone: the vertices that follow it most (its own skin, if it has any; else all);
+    /// the axis the way to its child at rest (<paramref name="childAt"/>: the child's rest position, model space; null:
+    /// the way the vertices spread most); the segment from the 5th to the 95th percentile along it, pulled in by the radius
+    /// at each end (a bone shorter than four radii by a quarter of its length: see FitOne). The axis runs through the
+    /// middle of the vertices' spread across it (5th to 95th percentile) - for a half of the pelvis or the spine, the
+    /// depth's half in from its outer side, so the two round ends fill a body wider than deep (the pelvis a third between
+    /// them; two whose lines are within MergeWithin one). The radius is fitted to the outer skin only (see FitOne).
+    /// <paramref name="countsFor"/>: per bone, the bone its vertices count for (a limb's helper bones: its limb's; null, or
+    /// a bone past its end: each its own). <paramref name="fits"/>: how well each capsule fits its skin, in the same order.
+    /// </summary>
+    public static BoneCapsule[] Fit(SurfaceMesh mesh, IReadOnlyList<string> boneNames, Func<int, (Vector3 At, Quaternion Turn)?> boneRest,
+        Func<int, Vector3?> childAt, IReadOnlyList<int>? countsFor = null, List<CapsuleFit>? fits = null) {
+        var bones = mesh.BonePatches.Length;
+        if(countsFor != null) foreach(var to in countsFor) bones = Math.Max(bones, to + 1);
+        var all = new List<int>?[bones];
+        var own = new List<int>?[bones];
+        for(var v = 0; v < mesh.Rest.Length; v++) {
+            if(mesh.Weld[v] != v || mesh.FirstTri[v] < 0) continue;   // (each spot of the surface once)
+            var bone = mesh.MainBone(v);
+            if(countsFor != null && bone >= 0 && bone < countsFor.Count && countsFor[bone] >= 0) bone = countsFor[bone];
+            if(bone < 0 || bone >= bones) continue;
+            (all[bone] ??= new List<int>()).Add(v);
+            if(mesh.OwnSkin[v]) (own[bone] ??= new List<int>()).Add(v);
+        }
+        var made = new List<(BoneCapsule Capsule, CapsuleFit Fit)>();
+        var points = new List<Vector3>();
+        for(var bone = 0; bone < bones; bone++) {
+            var list = own[bone] is { Count: > 0 } ? own[bone]! : all[bone];
+            if(list == null || list.Count < Fewest || boneRest(bone) is not { } rest) continue;
+            var undo = Quaternion.Inverse(Quaternion.Normalize(rest.Turn));
+            points.Clear();
+            foreach(var v in list) points.Add(mesh.Rest[v]);
+            var axis = childAt(bone) is { } child && Vector3.Distance(child, rest.At) > 0.001f ? Vector3.Normalize(child - rest.At) : Spread(points);
+            // (across: the body's left and right, square to the axis)
+            var across = Vector3.UnitX - axis * Vector3.Dot(Vector3.UnitX, axis);
+            if(across.LengthSquared() < 0.01f) across = Vector3.UnitZ - axis * Vector3.Dot(Vector3.UnitZ, axis);
+            across = Vector3.Normalize(across);
+            var name = bone < boneNames.Count ? boneNames[bone] : "";
+            if(Array.IndexOf(SideBySide, name) >= 0) {
+                for(var side = -1; side <= 1; side += 2) {
+                    var half = new List<Vector3>();
+                    foreach(var p in points) if(Vector3.Dot(p - rest.At, across) >= 0 == side > 0) half.Add(p);
+                    if(half.Count >= Fewest / 2) made.Add(FitOne(bone, half, rest.At, undo, axis, across, side));
+                }
+                if(made.Count < 2 || made[^1].Capsule.Bone != bone || made[^2].Capsule.Bone != bone) continue;
+                var turn = Quaternion.Normalize(rest.Turn);
+                float Line(BoneCapsule c) => Vector3.Dot(Vector3.Transform(c.A, turn), across);
+                float left = Line(made[^2].Capsule), right = Line(made[^1].Capsule);
+                // (two whose lines are this near are one: one round both stands hardly further out of the skin - and each
+                // the arm's model tests costs, measured 2026-12-20)
+                if(right - left < MergeWithin) {
+                    made.RemoveRange(made.Count - 2, 2);
+                    made.Add(FitOne(bone, points, rest.At, undo, axis, across, 0));
+                    continue;
+                }
+                // (the pelvis a third between them, on the skin between their lines, fitted to the front and back only:
+                // the belly and the butt are out past the two round ends in the middle - with two, a fifth of the pelvis's
+                // skin was 3 to 6 cm out of them, measured 2026-12-20 on a test body)
+                if(name == "j_kosi") {
+                    var middle = new List<Vector3>();
+                    foreach(var p in points) {
+                        var a = Vector3.Dot(p - rest.At, across);
+                        if(a > left && a < right) middle.Add(p);
+                    }
+                    if(middle.Count >= Fewest / 2) made.Add(FitOne(bone, middle, rest.At, undo, axis, across, 0, frontAndBack: true));
+                }
+            } else made.Add(FitOne(bone, points, rest.At, undo, axis, across, 0));
+        }
+        var capsules = new BoneCapsule[made.Count];
+        for(var i = 0; i < made.Count; i++) {
+            capsules[i] = made[i].Capsule;
+            fits?.Add(made[i].Fit);
+        }
+        return capsules;
+    }
+
+    /// <summary>
+    /// One capsule round <paramref name="points"/>. The radius is fitted to the outer skin: the envelope round its line -
+    /// in bins round it (Round) and along it (Slice), each the furthest of its vertices from the segment - and the radius
+    /// RadiusAt of the bins that count: a half's, not those facing the midline (the other half is there, and the cut down
+    /// the middle); <paramref name="frontAndBack"/> (the pelvis's middle one), only those facing front and back. Skin
+    /// inside the body is never the furthest out in any direction, so it's left out: fitted to all the vertices, a
+    /// body's crotch, what a body mod models inside it, the butt's cleft and the spine's groove counted as skin (kept
+    /// inside them, the pelvis's capsules came out balls of 3.7 cm, the skin up to 15 cm out of them: measured in game
+    /// 2026-12-20). <paramref name="side"/>: a half's (-1 / +1, the line its depth's half in from its outer side) or 0.
+    /// </summary>
+    private static (BoneCapsule, CapsuleFit) FitOne(int bone, List<Vector3> points, Vector3 at, Quaternion undo, Vector3 axis, Vector3 across, int side,
+        bool frontAndBack = false) {
+        var deep = Vector3.Cross(axis, across);
+        var n = points.Count;
+        float[] along = new float[n], side1 = new float[n], side2 = new float[n];
+        for(var i = 0; i < n; i++) {
+            var d = points[i] - at;
+            along[i] = Vector3.Dot(d, axis);
+            side1[i] = Vector3.Dot(d, across);
+            side2[i] = Vector3.Dot(d, deep);
+        }
+        float acrossLow = Percentile(side1, 0.05f), acrossHigh = Percentile(side1, 0.95f);
+        float deepLow = Percentile(side2, 0.05f), deepHigh = Percentile(side2, 0.95f);
+        var deepMid = (deepLow + deepHigh) / 2;
+        var depth = (deepHigh - deepLow) / 2;
+        var acrossMid = side > 0 ? MathF.Max(acrossHigh - depth, 0) : side < 0 ? MathF.Min(acrossLow + depth, 0) : (acrossLow + acrossHigh) / 2;
+        bool Counts(int k) {
+            var way = (k + 0.5f) * 2 * MathF.PI / Round;
+            return frontAndBack ? MathF.Abs(MathF.Sin(way)) > 0.7f : side * MathF.Cos(way) >= -0.5f;
+        }
+        float low = Percentile(along, 0.05f), high = Percentile(along, 0.95f);
+        var radius = Percentile(Envelope(along, side1, side2, acrossMid, deepMid, low, high, Counts), RadiusAt);
+        // (pulled in by the radius, the round ends end where the skin does - but a bone shorter than four radii (the
+        // spine's, the neck's, the pelvis's: wider than long) only by a quarter of its length, so half of it stays a
+        // segment and its round ends reach into the next bone's: pulled in by the radius each was a ball (measured
+        // 2026-12-20), and between two balls up the spine the skin is a few centimetres out of both)
+        var pull = MathF.Min(radius, MathF.Max(high - low, 0) / 4);
+        low += pull;
+        high -= pull;
+        if(low > high) low = high = (low + high) / 2;
+        // (and again round the segment it ends up with: past its ends the skin is measured from them)
+        var envelope = Envelope(along, side1, side2, acrossMid, deepMid, low, high, Counts);
+        radius = Percentile(envelope, RadiusAt);
+        for(var i = 0; i < envelope.Length; i++) envelope[i] -= radius;
+        var fit = new CapsuleFit(Percentile(envelope, 0.1f), Percentile(envelope, 0.5f), Percentile(envelope, 0.9f));
+        var line = at + across * acrossMid + deep * deepMid;
+        return (new BoneCapsule(bone, Vector3.Transform(line + axis * low - at, undo), Vector3.Transform(line + axis * high - at, undo), radius), fit);
+    }
+
+    // the outer skin round a line (at acrossMid, deepMid across it) from low to high along it: per bin round it and slice
+    // along it, the furthest of the vertices in it from that segment - the bins that count, any with vertices in them
+    // (none counting: all of them)
+    private static float[] Envelope(float[] along, float[] side1, float[] side2, float acrossMid, float deepMid, float low, float high, Func<int, bool> counts) {
+        var first = float.MaxValue;
+        foreach(var a in along) first = MathF.Min(first, a);
+        var bins = new Dictionary<int, float>();
+        for(var i = 0; i < along.Length; i++) {
+            float x = side1[i] - acrossMid, y = side2[i] - deepMid;
+            var way = MathF.Atan2(y, x);
+            if(way < 0) way += 2 * MathF.PI;
+            var k = Math.Min((int)(way / (2 * MathF.PI) * Round), Round - 1);
+            var past = along[i] - Math.Clamp(along[i], low, high);
+            var far = MathF.Sqrt(past * past + x * x + y * y);
+            var key = (int)((along[i] - first) / Slice) * Round + k;
+            bins[key] = bins.TryGetValue(key, out var was) ? MathF.Max(was, far) : far;
+        }
+        var counted = new List<float>();
+        foreach(var (key, far) in bins) if(counts(key % Round)) counted.Add(far);
+        if(counted.Count == 0) counted.AddRange(bins.Values);
+        return counted.ToArray();
+    }
+
+    private static float Percentile(float[] values, float q) {
+        var sorted = (float[])values.Clone();
+        Array.Sort(sorted);
+        return sorted[Math.Clamp((int)MathF.Round(q * (sorted.Length - 1)), 0, sorted.Length - 1)];
+    }
+
+    // the way a set of points spreads most (the covariance's largest axis, by power iteration)
+    private static Vector3 Spread(List<Vector3> points) {
+        var mean = Vector3.Zero;
+        foreach(var p in points) mean += p;
+        mean /= points.Count;
+        float xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+        foreach(var p in points) {
+            var d = p - mean;
+            xx += d.X * d.X; xy += d.X * d.Y; xz += d.X * d.Z; yy += d.Y * d.Y; yz += d.Y * d.Z; zz += d.Z * d.Z;
+        }
+        var way = xx >= yy && xx >= zz ? Vector3.UnitX : yy >= zz ? Vector3.UnitY : Vector3.UnitZ;
+        for(var k = 0; k < 32; k++) {
+            var next = new Vector3(xx * way.X + xy * way.Y + xz * way.Z, xy * way.X + yy * way.Y + yz * way.Z, xz * way.X + yz * way.Y + zz * way.Z);
+            if(next.LengthSquared() < 1e-30f) break;
+            way = Vector3.Normalize(next);
+        }
+        return way;
+    }
+
+    /// <summary>How far <paramref name="p"/> is outside the nearest of the capsules (posed: in one space with it): above 0
+    /// outside, below inside. float.MaxValue with none.</summary>
+    public static float Gap(Vector3 p, ReadOnlySpan<(Vector3 A, Vector3 B, float R)> posed) {
+        var gap = float.MaxValue;
+        foreach(var c in posed) {
+            var ab = c.B - c.A;
+            var l = ab.LengthSquared();
+            var t = l < 1e-12f ? 0 : Math.Clamp(Vector3.Dot(p - c.A, ab) / l, 0, 1);
+            gap = MathF.Min(gap, Vector3.Distance(p, c.A + ab * t) - c.R);
+        }
+        return gap;
     }
 }

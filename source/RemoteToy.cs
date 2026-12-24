@@ -422,7 +422,7 @@ public sealed partial class Plugin {
         RequestSkin(actor);
         if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || !cloud.Rest.TryGetValue("j_kosi", out var hip)) return false;
         var hole = DpsHoleFor(actor, 0) is { Set: true } h ? h : DpsDefault(0);
-        var spot = hip.At + Vector3.Transform(hole.At, hip.Turn) + new Vector3(0f, 0.025f, 0.02f);
+        var spot = hip.At + Vector3.Transform(HoleAt(actor, 0, hole, atRest: true), hip.Turn) + new Vector3(0f, 0.025f, 0.02f);
         var best = 0.08f * 0.08f;
         for(var i = 0; i < cloud.Vertices.Count; i++) {
             var v = cloud.Vertices[i];

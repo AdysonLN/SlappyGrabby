@@ -26,6 +26,17 @@ public sealed partial class Plugin {
         return StyleFor(actor)?.Tip;
     }
 
+    /// <summary>Nothing about that shaft's tip was put anywhere by hand: the tip, and where the cum and the drip start off it, are
+    /// as they come (a pair's come rounded) - or nothing's known of it. Which way it shoots can be set and it's still left alone.</summary>
+    private static bool TipLeftAlone(TipSettings? tips, bool flaccid) {
+        if(tips == null) return true;
+        static bool Same(float a, float b) => MathF.Abs(a - b) < 0.0055f;
+        var usual = SettingsDefaults;
+        return (flaccid ? !tips.SetF && Same(tips.AlongF, usual.CumTipAlongF) && Same(tips.UpF, usual.CumTipUpF) && Same(tips.SideF, usual.CumTipSideF)
+                : Vector3.Distance(tips.Tip, Settings.DefaultPenisTip) < 1e-4f && Same(tips.Along, usual.CumTipAlong) && Same(tips.Up, usual.CumTipUp) && Same(tips.Side, usual.CumTipSide)) &&
+            Same(tips.DripAlong, usual.DripTipAlong) && Same(tips.DripUp, usual.DripTipUp) && Same(tips.DripSide, usual.DripTipSide);
+    }
+
     private const float TipOffsetMost = 30f;     // (cm / deg kept to)
     private const float TipPointMost = 0.3f;     // (the clicked tip: this far from its bone at most, m)
 

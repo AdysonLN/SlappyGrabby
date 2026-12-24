@@ -6,7 +6,8 @@ using Dalamud.Interface.Windowing;
 namespace GrabbySlappy;
 
 // Everything that isn't in the plain settings: grabbing, parts, feel, walking hand in hand, sync tuning, the server,
-// the advanced numbers and the tuning window. Only for the dev's character - it closes for anyone else.
+// the advanced numbers and the tuning window. Only for the dev's character - it closes for anyone else (the tuning window: not
+// in a Debug build).
 public sealed partial class Plugin {
     internal Window devWindow = null!;
 
@@ -52,9 +53,18 @@ public sealed partial class Plugin {
     /// <summary>Every frame: the dev-only windows closed for anyone else.</summary>
     private void KeepDevWindowsClosed() {
         if(!devWindow.IsOpen && !tuningWindow.IsOpen) return;
-        if(IsDev()) return;
-        devWindow.IsOpen = false;
-        tuningWindow.IsOpen = false;
+        if(!IsDev()) devWindow.IsOpen = false;
+        if(!TuningAllowed()) tuningWindow.IsOpen = false;
+    }
+
+    /// <summary>The Tuning window: the dev's - in a Debug build anyone's, for whoever works on the plugin. (Only that window:
+    /// what else the dev key opens stays with it.)</summary>
+    private bool TuningAllowed() {
+#if DEBUG
+        return true;
+#else
+        return IsDev();
+#endif
     }
 
     private sealed class DevWindow : Window {
@@ -416,6 +426,14 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(Width);
                 changed |= ImGui.SliderFloat("Dot pick distance", ref config.PickDistance, 4f, 60f, "%.0f px");
                 if(ImGui.IsItemHovered()) PluginTip.Text("How close the mouse has to be to a skin dot to grab it (pixels, default 48).");
+                ImGui.Unindent();
+            }
+            changed |= UiToggle("Use the mesh's surface", ref config.SurfaceSkin);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Picking, a hand's landing and keeping the arm out of the body on the models' triangles\n" +
+                "instead of the skin's dots.");
+            if(plugin.YourSurfaceNote() is { Length: > 0 } surfaceNote) {
+                ImGui.Indent();
+                ImGui.TextWrapped(surfaceNote);
                 ImGui.Unindent();
             }
             changed |= UiToggle("Show circles", ref config.ShowCircles);

@@ -6,7 +6,8 @@ using Dalamud.Plugin.Ipc;
 namespace GrabbySlappy;
 
 // IPC: another plugin (a timeline, say) sets who's posed into whom in GPose - as the DPS tab does by hand. Characters
-// by their object table index; spots as DpsNames (0-4). Calls come on the framework / draw thread.
+// by their object table index; spots as DpsNames (0-4). Calls come on the framework / draw thread. (Version 1 - version
+// 2, everything the DPS tab does in GPose: IpcGpose.cs, IpcFields.cs, IpcAlign.cs.)
 public sealed partial class Plugin {
     // (pairs put there through IPC: their animations' timing is the other plugin's - not started over when they begin)
     private readonly HashSet<(nint Giver, nint Receiver)> dpsPoseByIpc = new();
@@ -27,7 +28,7 @@ public sealed partial class Plugin {
 
     private void RegisterIpc() {
         ipcVersion = Interface.GetIpcProvider<int>("GrabbySlappy.Api.Version");
-        ipcVersion.RegisterFunc(() => IpcTry("version", () => 1, 1));
+        ipcVersion.RegisterFunc(() => IpcTry("version", () => 2, 2));
         ipcDpsIsOn = Interface.GetIpcProvider<bool>("GrabbySlappy.Dps.IsOn");
         ipcIsEnabled = Interface.GetIpcProvider<bool>("GrabbySlappy.IsEnabled");
         ipcIsEnabled.RegisterFunc(() => IpcTry("is enabled", () => config.Enabled, false));
@@ -43,6 +44,9 @@ public sealed partial class Plugin {
         ipcDpsPoseRemove.RegisterFunc((giver, receiver, spot) => IpcTry("remove", () => IpcDpsPoseRemove(giver, receiver, spot), false));
         ipcDpsPoseClear = Interface.GetIpcProvider<object>("GrabbySlappy.Dps.Pose.Clear");
         ipcDpsPoseClear.RegisterAction(() => IpcTry("clear", () => { dpsPose.Clear(); DpsPoseByIpcPrune(); }));
+        RegisterGposeIpc();
+        RegisterAnimIpc();
+        RegisterLiveIpc();
     }
 
     private void StopIpc() {
@@ -56,6 +60,10 @@ public sealed partial class Plugin {
         Off(() => ipcDpsPoseAdd?.UnregisterFunc());
         Off(() => ipcDpsPoseRemove?.UnregisterFunc());
         Off(() => ipcDpsPoseClear?.UnregisterAction());
+        foreach(var off in ipcGposeOff) Off(off);
+        ipcGposeOff.Clear();
+        externalTiming = false;
+        if(ipcSaveAt >= 0) { ipcSaveAt = -1; Off(Save); }
     }
 
     /// <summary>An IPC call's body: what goes wrong logged, the safe answer given instead.</summary>

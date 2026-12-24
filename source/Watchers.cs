@@ -156,6 +156,7 @@ public sealed partial class Plugin {
     private void LetGoOfEverything(string why) {
         LeansLetGo();
         if(handLock) Unlock();
+        AnimStop();        // (a partner animation - and the DPS it brought - AnimSync.cs)
         EndKissFromUi();   // (a kiss kept on - the hand lock, a kiss key set to toggle - ends too)
         DpsStopAll();
         CancelLineUp(false);
