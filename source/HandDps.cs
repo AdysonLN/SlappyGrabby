@@ -88,7 +88,7 @@ public sealed partial class Plugin {
         }
     }
 
-    // (rubbing her: the user's standing clit rub (docs/fingering-poses, pose 1), the right hand mirrored. Its kosi frame
+    // (rubbing her: a standing clit rub captured in the game (pose 1 of three), the right hand mirrored. Its kosi frame
     // checked against a standing body now: shoulder (-29.6, -6.8, 9.8) against (-28.0, -7.1, 11.4), elbow (-5.3, -4.3, 15.1)
     // against (-4.1, -3.2, 17.5). Poses 2 and 3 don't fit: Ktisis turned kosi without its children)
     private static readonly FingerPose FingerRubbing = new(new(10.19f, -12.63f, 3.41f), new(16.67f, -9.59f, 1.00f), new(18.66f, -6.11f, 0.47f),
