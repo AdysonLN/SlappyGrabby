@@ -397,6 +397,7 @@ public sealed partial class Plugin {
         text.Append(HoldChainState());   // (your hair: not to be grabbed)
         text.Append(DuoPacket());
         text.Append(AnimState());
+        text.Append(",\"ses\":").Append(syncSession);
         if(!config.KissCrouch) text.Append(",\"kc\":0");   // (your legs take no part in a kiss on your lips)
         if(config.GrabCrouchOn) text.Append(",\"gc\":1");   // (you crouch and kneel to reach a grab: pairs see you do it)
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
@@ -463,6 +464,7 @@ public sealed partial class Plugin {
     private void ReceiveState(string uid, nint owner, JsonElement root) {
         if(uid.Length == 0 || !root.TryGetProperty("d", out var d) || d.ValueKind != JsonValueKind.Object) return;
         if(!d.TryGetProperty("h", out var list) || list.ValueKind != JsonValueKind.Array) return;
+        NotePairSession(uid, Int(d, "ses", 0));
         if(remotes.TryGetValue(uid, out var previous) && previous.BoundActor != 0 && previous.BoundActor != owner)
             DropRemote(uid);
         if(!remotes.TryGetValue(uid, out var remote)) remotes[uid] = remote = new RemotePlayer { Uid = uid };

@@ -76,6 +76,11 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, PeerInfo> syncPeers = new();
     private string lastHere = string.Empty;
     private DateTime hereAt, hereSentAt, identsAt;
+    // (another number with each connection, in your state: a pair back within moments - reloaded, updated - was never gone
+    // on your screen, but has nothing of yours any more. Theirs a new one: yours sent again, not up to 30 s later)
+    private int syncSession = NewSyncSession();
+    private readonly Dictionary<string, int> pairSessions = new();   // (0: an older version, which has none)
+    private bool hereAgain;
     private readonly HashSet<string> badStateSaid = new();
 
     private sealed class PeerInfo {
@@ -133,7 +138,9 @@ public sealed partial class Plugin {
         if(syncUid.Length > 0 && Objects.LocalPlayer != null && (DateTime.UtcNow - hereAt).TotalSeconds > 1) {
             hereAt = DateTime.UtcNow;
             var here = HereMessage();
-            if(here != lastHere || (DateTime.UtcNow - hereSentAt).TotalSeconds > 30) {
+            // (several back at once: one for them all)
+            if(here != lastHere || (DateTime.UtcNow - hereSentAt).TotalSeconds > (hereAgain ? 2 : 30)) {
+                hereAgain = false;
                 var moved = here != lastHere;
                 if(moved) Log.Warning($"[sync] you are here: {here}");
                 lastHere = here;
@@ -285,12 +292,24 @@ public sealed partial class Plugin {
     private void ResetSyncSession() {
         syncUid = string.Empty;
         lastHere = lastSentState = string.Empty;
+        syncSession = NewSyncSession();
         syncPeers.Clear();
         directWaiting.Clear();
         DropAllRemotes();
         SayAutoOff();
     }
-    
+
+    private static int NewSyncSession() => Random.Shared.Next(1, int.MaxValue);
+
+    /// <summary>A pair's state, and the connection it's from: a new one has nothing of yours yet. (Someone new to you gets
+    /// it anyway if they're an auto pair - ReceiveAutoPairs.)</summary>
+    private void NotePairSession(string uid, int session) {
+        var known = pairSessions.TryGetValue(uid, out var last);
+        if(known ? last != session : SenderAccess(uid) == PairAccess.Direct) hereAgain = true;
+        if(!known && pairSessions.Count >= 500) pairSessions.Clear();
+        pairSessions[uid] = session;
+    }
+
     private static bool ValidSyncUid(string uid) {
         if(uid.Length != 10) return false;
         foreach(var c in uid)
