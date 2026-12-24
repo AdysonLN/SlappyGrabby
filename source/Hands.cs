@@ -345,7 +345,7 @@ public sealed partial class Plugin {
     /// <summary>The record of what was written to a character's arms (yours, or a paired player's).</summary>
     private Body HandBody(nint actor) {
         if(!handBodies.TryGetValue(actor, out var body)) {
-            if(handBodies.Count > 32) handBodies.Clear();
+            MakeRoom(handBodies, 32);
             handBodies[actor] = body = new Body { Actor = actor };
         }
         return body;

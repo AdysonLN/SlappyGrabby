@@ -39,16 +39,14 @@ public sealed partial class Plugin {
         var root = Path.Combine(Interface.GetPluginConfigDirectory(), "rpprops");
         rpLoading = Task.Run(() => {
             try {
-                using var packed = typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.RpProps.zip") ?? throw new FileNotFoundException("the props are missing from the plugin");
-                using var kept = new MemoryStream();
-                packed.CopyTo(kept);
-                var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(kept.ToArray()))[..12].ToLowerInvariant();
+                using var packed = RpPack() ?? throw new FileNotFoundException("the props are missing from the plugin");
+                var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(packed))[..12].ToLowerInvariant();
                 var folder = Path.Combine(root, id);
                 var done = Path.Combine(folder, "unpacked");
                 if(!File.Exists(done)) {
                     if(Directory.Exists(folder)) Directory.Delete(folder, true);
-                    kept.Position = 0;
-                    using(var zip = new ZipArchive(kept, ZipArchiveMode.Read)) RpUnpack(zip, folder);
+                    packed.Position = 0;
+                    using(var zip = new ZipArchive(packed, ZipArchiveMode.Read)) RpUnpack(zip, folder);
                     File.WriteAllText(done, string.Empty);
                 }
                 // (the packs of versions before: only what this put there itself)
@@ -71,6 +69,12 @@ public sealed partial class Plugin {
             }
         });
         return false;
+    }
+
+    /// <summary>The props' pack: beside the plugin. (Inside it, it was in memory all the time, twice while loading - or if it's still in there, that.)</summary>
+    private static Stream? RpPack() {
+        var file = Path.Combine(Interface.AssemblyLocation.DirectoryName ?? string.Empty, "GrabbySlappy.RpProps.zip");
+        return File.Exists(file) ? File.OpenRead(file) : typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.RpProps.zip");
     }
 
     private static void RpUnpack(ZipArchive zip, string folder) {

@@ -548,7 +548,10 @@ public sealed class Settings : IPluginConfiguration {
     public ulong SyncOwner;                     // the character (content id) SyncKey / SyncPairs are for - 0: the first one you log in with
     public System.Collections.Generic.Dictionary<string, CharacterSync> CharacterSyncs = new();
     // each character's sync code, as first seen (their hash -> code): another code claiming them later isn't taken
+    // (in a file of their own: KnownCodes.cs. Read from here still, from before they were)
     public System.Collections.Generic.Dictionary<string, CodePin> CodePins = new();
+    internal static bool CodesApart;
+    public bool ShouldSerializeCodePins() => !CodesApart;
     // toys (18+, Toys.cs): your own toys through Intiface Central on this PC - off unless turned on
     public bool ToysOn;                         // connected to Intiface Central, toys driven
     public string ToysUrl = Plugin.DefaultToysUrl;   // ...its server's address
@@ -638,6 +641,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     public Plugin() {
         mainConfig = Interface.GetPluginConfig() as Settings ?? new Settings();
+        LoadKnownCodes();
         if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = mainConfig.IdleFaceMouth = 0;
         // (a cigarette held reversed: up by the shoulder now by itself - what it was moved by before, dropped once)
         if(config.RpHolds < 1) {

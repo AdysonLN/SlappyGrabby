@@ -28,4 +28,16 @@ public sealed partial class Plugin {
             return kept[at] is { } had && had.Length == length ? had : kept[at] = new T[length];
         }
     }
+
+    // ---- what's kept for each person
+
+    /// <summary>Room for one more: those who aren't here any more are let go of. Not everyone, as before: with more people about than
+    /// there was room for, all of it was thrown away and made again, for each of them, every frame.</summary>
+    private void MakeRoom<T>(IDictionary<nint, T> kept, int most) {
+        if(kept.Count < most) return;
+        var here = new HashSet<nint>();
+        foreach(var o in Objects) here.Add(o.Address);
+        foreach(var who in new List<nint>(kept.Keys)) if(!here.Contains(who) && !ObjectAlive(who)) kept.Remove(who);
+        if(kept.Count >= Math.Max(most * 4, 1024)) kept.Clear();   // (more than there can be: something's wrong with it)
+    }
 }

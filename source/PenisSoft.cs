@@ -886,7 +886,7 @@ public sealed partial class Plugin {
                 axis = local.X >= local.Y && local.X >= local.Z ? 0 : local.Y >= local.Z ? 1 : 2;
             }
         }
-        if(softAxes.Count > 256) softAxes.Clear();
+        if(softAxes.Count > 2048) softAxes.Clear();
         return softAxes[key] = axis;
     }
 

@@ -343,7 +343,7 @@ public sealed partial class Plugin {
                 }
                 // the mouth: ajar, the tongue out the whole lick - waved down and up with each (MouthFace.cs)
                 if(!mouthStates.TryGetValue(on, out var m)) {
-                    if(mouthStates.Count > 16) mouthStates.Clear();
+                    MakeRoom(mouthStates, 16);
                     mouthStates[on] = m = new MouthState();
                 }
                 m.Want = 0.4f * w;   // (the lips about 2.4 cm apart, as a lick animation has them)

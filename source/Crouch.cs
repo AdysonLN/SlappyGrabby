@@ -222,7 +222,7 @@ public sealed partial class Plugin {
     private void NoteCrouchPosed(nint who, bool posed) {
         if(!posed) return;   // (nothing put back or crouched: the hands start as ever)
         if(!crouchPosed.TryGetValue(who, out var had)) {
-            if(crouchPosed.Count > 32) crouchPosed.Clear();
+            MakeRoom(crouchPosed, 32);
             had = (0, new HashSet<int>());
         }
         had.Bones.Clear();
@@ -239,7 +239,7 @@ public sealed partial class Plugin {
     private unsafe void NoteCrouchShift(nint who, Body body, hkaPose* pose, float level) {
         if(level <= 0.001f) { crouchShift.Remove(who); return; }
         if(!crouchShift.TryGetValue(who, out var s)) {
-            if(crouchShift.Count > 32) crouchShift.Clear();
+            MakeRoom(crouchShift, 32);
             s = (0, new hkQsTransformf[3], new hkQsTransformf[3]);
         }
         for(var k = 0; k < 3; k++) {

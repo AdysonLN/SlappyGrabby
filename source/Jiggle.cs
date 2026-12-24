@@ -263,7 +263,7 @@ public sealed partial class Plugin {
 
     private JiggleRun JiggleRunOf(nint actor, double now) {
         if(!jiggleRuns.TryGetValue(actor, out var run)) {
-            if(jiggleRuns.Count > 32) jiggleRuns.Clear();
+            MakeRoom(jiggleRuns, 32);
             jiggleRuns[actor] = run = new JiggleRun();
         }
         run.Seen = now;
@@ -276,7 +276,7 @@ public sealed partial class Plugin {
     private JiggleRun JiggleSlapped(nint actor) {
         var now = clock.Elapsed.TotalSeconds;
         if(!jiggleRuns.TryGetValue(actor, out var run)) {
-            if(jiggleRuns.Count > 32) jiggleRuns.Clear();
+            MakeRoom(jiggleRuns, 32);
             jiggleRuns[actor] = run = new JiggleRun { SlapOnly = true };
         }
         if(run.SlapOnly) run.Seen = now;

@@ -1120,7 +1120,7 @@ public sealed partial class Plugin {
         }
         var now = clock.Elapsed.TotalSeconds;
         if(!carryDangles.TryGetValue(actor, out var run)) {
-            if(carryDangles.Count > 16) carryDangles.Clear();
+            MakeRoom(carryDangles, 16);
             carryDangles[actor] = run = new DangleRun();
         }
         // (another way of being carried, or not carried a moment: everything hangs still to begin with)

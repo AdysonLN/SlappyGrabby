@@ -243,6 +243,8 @@ public sealed partial class Plugin {
     private const int MaxStateLength = 7900;   // (the relay takes 8 KB at most)
     private bool stateTooBigSaid;
     private DateTime lastStateAt;
+    private long stateLookedAt;
+    private (HandHold?, HandHold?, bool?, bool?) stateHolding;
 
     private bool RemoteHolds(nint actor) {
         foreach(var remote in remotes.Values)
@@ -283,12 +285,15 @@ public sealed partial class Plugin {
         return myIdent;
     }
 
-    private string IdentOf(nint actor) {
+    private unsafe string IdentOf(nint actor) {
         if(PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
         foreach(var obj in Objects) {
             if(obj.Address != actor) continue;
             if(obj.ObjectIndex >= 200 || obj is not IPlayerCharacter pc) return string.Empty;   // (GPose copies, NPCs: not shared)
-            return CharacterIdent(pc.Name.TextValue, pc.HomeWorld.RowId);
+            var world = pc.HomeWorld.RowId;
+            if(identCache.TryGetValue(actor, out var known) && known.World == world &&
+               ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->GetName().AsSpan().SequenceEqual(known.Raw)) return known.Ident;
+            return CharacterIdent(pc.Name.TextValue, world);
         }
         return string.Empty;
     }
@@ -450,6 +455,11 @@ public sealed partial class Plugin {
         if(sync == null || syncUid.Length == 0) return;
         // at most ~10 a second (the last one always goes: it's built and sent once the wait is over)
         if((DateTime.UtcNow - lastStateAt).TotalSeconds < 0.1) return;
+        // (put together to see if anything's new: some 30 times a second, not every frame - it's most of the garbage there is with nothing
+        // going on. A hand that takes hold, lets go or slaps: at once)
+        var holding = (hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing);
+        if(holding == stateHolding && Environment.TickCount64 - stateLookedAt is >= 0 and < 30) return;
+        (stateHolding, stateLookedAt) = (holding, Environment.TickCount64);
         var built = HandsState();
         StateNumbers(built);
         // (more than there's room for: your props left out of it - said, so they stay as they were there - before nothing goes at all)

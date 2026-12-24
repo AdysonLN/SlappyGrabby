@@ -234,7 +234,7 @@ public sealed partial class Plugin {
         var face = style.Face;
         var buffers = mouthPart ? styleNowMouth : styleNow;
         if(!buffers.TryGetValue(actor, out var into) || into.Length != face.Length) {
-            if(buffers.Count > 32) buffers.Clear();
+            MakeRoom(buffers, 32);
             buffers[actor] = into = new FaceDelta[face.Length];
         }
         if(m.Idle && style.Preview is { } idle) {

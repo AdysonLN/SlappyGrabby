@@ -121,7 +121,9 @@ public sealed partial class Plugin {
             identsAt = DateTime.UtcNow;
             RefreshIdents();
         }
-        while(pending-- > 0 && sync.Inbox.TryDequeue(out var message)) TakeSync(message);
+        // (a pile of them, after a loading screen or with a crowd of pairs: over a few frames, not all in this one)
+        var takingFrom = System.Diagnostics.Stopwatch.GetTimestamp();
+        while(pending-- > 0 && (sync.Inbox.Count > 400 || System.Diagnostics.Stopwatch.GetElapsedTime(takingFrom).TotalMilliseconds < 1.5) && sync.Inbox.TryDequeue(out var message)) TakeSync(message);
         UpdateAutoPairs();
         RetryAutoHeld();
         RetryDirectHeld();
@@ -231,7 +233,7 @@ public sealed partial class Plugin {
             return string.Empty;
         }
         var now = DateTime.UtcNow;
-        if(config.CodePins.TryGetValue(ident, out var pin) && pin.Uid != uid && (now - pin.Seen).TotalDays < PinDays) {
+        if(mainConfig.CodePins.TryGetValue(ident, out var pin) && pin.Uid != uid && (now - pin.Seen).TotalDays < PinDays) {
             // (never by itself - one of your own pairs could show up as someone else you'd met: two codes on the one
             // character at once, one of them's pretending; the known one quiet - reinstalled, another PC - you're asked:
             // CodeTrust.cs)
@@ -256,17 +258,17 @@ public sealed partial class Plugin {
     private void PinHere(string uid, string ident) {
         if(ident.Length == 0 || !byIdent.ContainsKey(ident)) return;
         var now = DateTime.UtcNow;
-        var known = config.CodePins.TryGetValue(ident, out var pin) && pin.Uid == uid;
+        var known = mainConfig.CodePins.TryGetValue(ident, out var pin) && pin.Uid == uid;
         if(known && (now - pin!.Seen).TotalDays <= 1) return;
         if(!known) {
             var made = pinsMade.GetValueOrDefault(uid);
             if(made >= PinsMost) return;
             pinsMade[uid] = made + 1;
         }
-        config.CodePins[ident] = new CodePin { Uid = uid, Seen = now };
-        if(config.CodePins.Count > 3000)
-            foreach(var old in config.CodePins.OrderBy(p => p.Value.Seen).Take(500).Select(p => p.Key).ToList()) config.CodePins.Remove(old);
-        statsDirty = true;   // (saved with the counts: within a minute, and on unloading)
+        mainConfig.CodePins[ident] = new CodePin { Uid = uid, Seen = now };
+        if(mainConfig.CodePins.Count > 3000)
+            foreach(var old in mainConfig.CodePins.OrderBy(p => p.Value.Seen).Take(500).Select(p => p.Key).ToList()) mainConfig.CodePins.Remove(old);
+        codesNew = true;   // (written within a minute, and on unloading: KnownCodes.cs)
     }
 
     private const int PinsMost = 20;   // (new characters one code can be written down for, till the plugin's loaded again)
@@ -624,7 +626,7 @@ public sealed partial class Plugin {
             else if(config.SyncPairs.Any(p => p.Uid == uid)) addPairProblem = "Already added.";
             else if(config.SyncPairs.Count >= 200) addPairProblem = "That's the most pairs (200).";
             else {
-                foreach(var (ident, pin) in config.CodePins)
+                foreach(var (ident, pin) in mainConfig.CodePins)
                     if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < PinDays) PromoteAudio(uid, ident);
                 if(autoPairUids.Remove(uid)) ForgetPeer(uid);
                 config.SyncPairs.Add(new SyncPair { Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });   // (starting from your defaults: the cog's Consent tab)

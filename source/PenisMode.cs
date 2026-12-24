@@ -42,7 +42,7 @@ public sealed partial class Plugin {
                 if(v.Chain == 1) flaccid++; else erect++;
             }
             var mode = erect == 0 && flaccid == 0 ? PenisNone : flaccid > erect ? PenisFlaccid : PenisErect;   // (both, or a tie: erect)
-            if(penisModes.Count > 64) penisModes.Clear();
+            MakeRoom(penisModes, 64);
             penisModes[actor] = (cloud, mode);
             return mode;
         }

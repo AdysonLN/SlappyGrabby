@@ -72,7 +72,7 @@ public sealed partial class Plugin {
         if(!float.IsFinite(inside)) return;
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         if(!mouthStates.TryGetValue(on, out var m)) {
-            if(mouthStates.Count > 16) mouthStates.Clear();
+            MakeRoom(mouthStates, 16);
             mouthStates[on] = m = new MouthState();
         }
         inside = MathF.Max(inside, 0f);
@@ -362,7 +362,7 @@ public sealed partial class Plugin {
         var parents = pose->Skeleton->ParentIndices;
         var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
         if(!mouthRows.TryGetValue((nint)pose->Skeleton, out var rows)) {
-            if(mouthRows.Count > 64) mouthRows.Clear();
+            if(mouthRows.Count > 512) mouthRows.Clear();
             rows = new int[MouthShape.Length];
             for(var k = 0; k < rows.Length; k++) rows[k] = FaceBone(pose, MouthShape[k].Bone);
             mouthRows[(nint)pose->Skeleton] = rows;

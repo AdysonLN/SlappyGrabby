@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     private readonly long warmFrom = Stopwatch.GetTimestamp();
 
     /// <summary>Our part of the frame can run: the code's compiled - or it's taking too long (a very busy start).</summary>
-    private bool CodeReady => warmDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 10;
+    private bool CodeReady => warmDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 20;
 
     private void WarmUp() {
         static Thread Quiet(ThreadStart work) {
@@ -44,6 +44,8 @@ public sealed partial class Plugin {
                 if(LoggingOn) Log.Warning($"[warm] {warmNote}");
             } catch(Exception ex) { warmNote = $"stopped ({ex.Message})"; }
             finally { warmDone = true; }
+            // (what comes with us - the drawing into the picture, the bodies' measuring: nothing waits for it, on this one thread)
+            try { WarmLibraries(); } catch(Exception ex) { if(LoggingOn) Log.Warning($"[warm] the libraries left for later: {ex.Message}"); }
         });
     }
 
@@ -61,11 +63,28 @@ public sealed partial class Plugin {
         One(() => { if(mainConfig.Cages.Exists(c => c.On)) _ = invisibleModels.Value; });   // (the English names: read only for a cage)
     }
 
-    private static List<MethodBase> WarmMethods() {
+    /// <summary>The libraries' code compiled too, the ones on the game's own threads first.</summary>
+    private void WarmLibraries() {
+        foreach(var library in new[] { typeof(Aftertouch.Render.ScenePasses).Assembly, typeof(Ape.Game.LiveBody).Assembly, typeof(Ape.BodyShape).Assembly })
+            foreach(var method in WarmMethods(library)) {
+                if(warmStop) return;
+                try { RuntimeHelpers.PrepareMethod(method.MethodHandle); } catch(Exception) { }
+            }
+    }
+
+    // (its arms and hands: not ours to move with, never run)
+    private static bool WarmNotUsed(Type type) {
+        while(type.DeclaringType is { } outer) type = outer;
+        return type.Namespace == "Ape.Posing" || type.Name.StartsWith("Arm", StringComparison.Ordinal) || type.Name.StartsWith("Hand", StringComparison.Ordinal);
+    }
+
+    private static List<MethodBase> WarmMethods() => WarmMethods(typeof(Plugin).Assembly);
+
+    private static List<MethodBase> WarmMethods(Assembly of) {
         var found = new List<(MethodBase Method, int Size)>();
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-        foreach(var type in typeof(Plugin).Assembly.GetTypes()) {
-            if(type.ContainsGenericParameters) continue;
+        foreach(var type in of.GetTypes()) {
+            if(type.ContainsGenericParameters || of == typeof(Ape.BodyShape).Assembly && WarmNotUsed(type)) continue;
             foreach(var member in type.GetMembers(all))
                 if(member is MethodBase { IsAbstract: false, ContainsGenericParameters: false } method && method.GetMethodBody()?.GetILAsByteArray() is { } code)
                     found.Add((method, code.Length));

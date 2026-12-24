@@ -68,7 +68,7 @@ public sealed partial class Plugin {
         var on = hung.SkeletonBoneAttachments[0].BoneIndexMask;
         int bone = on.BoneIdx, count = Math.Min(pose->Skeleton->Bones.Length, pose->Skeleton->ParentIndices.Length);
         if(on.PartialSkeletonIdx != 0 || bone >= count) return -1;
-        for(var k = 0; k < 4 && (pose->Skeleton->Bones[bone].Name.String ?? string.Empty).Contains("buki", StringComparison.Ordinal); k++) {
+        for(var k = 0; k < 4 && BoneName.Has(BoneText(pose, bone), "buki"); k++) {
             int parent = pose->Skeleton->ParentIndices[bone];
             if(parent < 0 || parent >= count) break;
             bone = parent;
@@ -77,10 +77,27 @@ public sealed partial class Plugin {
     }
 
     private static readonly string[] WeaponLimbs = { "j_te_r", "j_te_l", "j_ude_b_r", "j_ude_b_l", "j_sebo_c", "j_kosi" };
-    private static unsafe int WeaponNearest(nint actor, hkaPose* pose, Vector3 at) {
+    private static unsafe byte* BoneText(hkaPose* pose, int bone) => (byte*)((nint)pose->Skeleton->Bones[bone].Name.StringAndFlag & ~1);
+
+    /// <summary>Which bones those are in that skeleton: looked for once, then only that they still are.</summary>
+    private unsafe int[] WeaponLimbsOf(hkaPose* pose) {
+        var (skeleton, count) = ((nint)pose->Skeleton, pose->Skeleton->Bones.Length);
+        if(weaponLimbsIn.TryGetValue(skeleton, out var known) && known.Count == count) {
+            var still = true;
+            foreach(var i in known.Limbs) still &= BoneName.IsOne(BoneText(pose, i), WeaponLimbs);
+            if(still) return known.Limbs;
+        }
+        if(weaponLimbsIn.Count > 1024) weaponLimbsIn.Clear();
+        var limbs = new List<int>();
+        for(var i = 0; i < count; i++) if(BoneName.IsOne(BoneText(pose, i), WeaponLimbs)) limbs.Add(i);
+        weaponLimbsIn[skeleton] = (count, limbs.ToArray());
+        return weaponLimbsIn[skeleton].Limbs;
+    }
+    private readonly Dictionary<nint, (int Count, int[] Limbs)> weaponLimbsIn = new();
+    private unsafe int WeaponNearest(nint actor, hkaPose* pose, Vector3 at) {
         var (best, least) = (-1, .45f);
-        for(var i = 0; i < pose->Skeleton->Bones.Length; i++)
-            if(Array.IndexOf(WeaponLimbs, pose->Skeleton->Bones[i].Name.String ?? string.Empty) >= 0 && WeaponLimbAt(actor, pose, i, out var limb, out _) && Vector3.Distance(limb, at) is var far && far < least) (best, least) = (i, far);
+        foreach(var i in WeaponLimbsOf(pose))
+            if(WeaponLimbAt(actor, pose, i, out var limb, out _) && Vector3.Distance(limb, at) is var far && far < least) (best, least) = (i, far);
         return best;
     }
 
@@ -117,7 +134,9 @@ public sealed partial class Plugin {
                 (seat.At, seat.Turn, seat.Left) = (Vector3.Transform(at - limbAt, back), Quaternion.Normalize(back * turn), false);
             }
         }
-        if(weaponSeats.Count > 256) weaponSeats.Clear();
+        // (put away, or whoever had it gone: only those let go of. All of them at once, past so many, and with more than that about nobody's
+        // weapon went with their hand any more)
+        if(weaponSeats.Count > 256) foreach(var (pointer, seat) in weaponSeats) if(seat.Frame != renderFrame) weaponSeats.Remove(pointer);
     }
 
     /// <summary>Everyone there is.</summary>

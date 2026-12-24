@@ -954,6 +954,7 @@ public sealed partial class Plugin {
     }
     /// <summary>Every frame: the counts saved now and then (not on every slap).</summary>
     private void SaveStats(bool now = false) {
+        SaveKnownCodes(now, now);
         if(!statsDirty || (!now && (DateTime.UtcNow - statsSavedAt).TotalSeconds < 60)) return;
         statsDirty = false;
         statsSavedAt = DateTime.UtcNow;

@@ -33,7 +33,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && remote.Owner != me && (remote.BellyFill > 0f || bellyShown.ContainsKey(remote.Owner)) && ObjectAlive(remote.Owner))
                 BellyEase(remote.Owner, remote.BellyFill, dt, now);
-        if(bellyShown.Count > 32) bellyShown.Clear();
+        MakeRoom(bellyShown, 32);
     }
 
     private void BellyEase(nint actor, float want, float dt, double now) {
