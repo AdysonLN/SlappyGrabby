@@ -62,6 +62,7 @@ public sealed partial class Plugin {
         public readonly ToySent?[] Toybox = new ToySent?[2];      // (their Toybox toys, by hand - ToyBox.cs)
         public float Drunk, High;              // (how drunk, how high they are: RpDrunk.cs)
         public int TipsySeed = 1;
+        public (Vector3 At, int Round)? Stood;            // (...and where they are themselves then, as they say)
         public LeanStood? Stance;                         // (where they've stepped to, no hand on it: SurfaceBody.cs)
         public LegPose[]? Legs;                           // (their legs put by hand there: LegHandle.cs)
         public LeanSaid[]? Leans;                         // (their hands on things: SurfaceHands.cs)
@@ -423,11 +424,26 @@ public sealed partial class Plugin {
         return true;
     }
 
+    private bool rpLeftOut, rpLeftOutSaid;
+    /// <summary>A number that's none, anywhere in it: nobody could read any of it. (Only as a value: a name may have those letters in it.)</summary>
+    internal static void StateNumbers(StringBuilder text) {
+        foreach(var before in StateBefore) foreach(var none in StateNone) text.Replace(before + none, before + "0");
+    }
+    private static readonly string[] StateBefore = { ",", "[", ":" }, StateNone = { "NaN", "-Infinity", "Infinity" };
+
     private void SendHands() {
         if(sync == null || syncUid.Length == 0) return;
         // at most ~10 a second (the last one always goes: it's built and sent once the wait is over)
         if((DateTime.UtcNow - lastStateAt).TotalSeconds < 0.1) return;
         var built = HandsState();
+        StateNumbers(built);
+        // (more than there's room for: your props left out of it - said, so they stay as they were there - before nothing goes at all)
+        if(built.Length > MaxStateLength - 60) {
+            rpLeftOut = true;
+            try { built = HandsState(); } finally { rpLeftOut = false; }
+            StateNumbers(built);
+            if(!rpLeftOutSaid) { rpLeftOutSaid = true; Log.Warning("[sync] too much at once: your props aren't sent for now, the rest is"); }
+        } else rpLeftOutSaid = false;
         // (a page of the cum on you, if one's due and there's room for it beside the rest: it goes even with nothing else
         // changed - CumKeepSync.cs)
         // Timestamp only outgoing snapshots, never the state used for change detection.
@@ -583,6 +599,7 @@ public sealed partial class Plugin {
         try { ReceiveToybox(remote, d); } catch(Exception) { }
         try { ReceiveRpProps(remote, d); } catch(Exception) { }
         try { ReceiveTipsy(remote, d); } catch(Exception) { }
+        try { remote.Stood = ReadStood(d); } catch(Exception) { }
         try { ReceiveLeans(remote, d); } catch(Exception) { }
         try { if(ReadStance(d) is var stood && stood != remote.Stance) remote.Stance = stood; } catch(Exception) { }
         try { if(ReadLegs(d) is var legs && !(legs != null && remote.Legs != null && legs[0] == remote.Legs[0] && legs[1] == remote.Legs[1])) remote.Legs = legs; } catch(Exception) { }

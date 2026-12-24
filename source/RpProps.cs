@@ -149,7 +149,7 @@ public sealed partial class Plugin {
         public float There;                                // (there to be seen: from nothing as it's taken up, to nothing as it's put away)
         public float Idle = 1;                             // (not doing anything: turned as you've set it)
         public float Life = 1;                             // (a pair's: how much it moves by itself, as they've set it)
-        public double WaitsFrom, DoneFrom; public float EmptyFor;   // (a pair's: something new waiting for the last to be over here; that over there; said to be empty, not turned over yet)
+        public double WaitsFrom, DoneFrom, TriesFrom; public float EmptyFor;   // (a pair's: something new waiting for the last to be over here; that over there; said to be empty, not turned over yet)
         public bool Resize;                                // (its holder's another body: as big as that has it)
         public bool Auto, AutoLit;                         // (puffed on by itself, now and then - RpAuto.cs; been lit since)
     }
@@ -248,11 +248,13 @@ public sealed partial class Plugin {
         if(!RpType(type) || rpItems.Values.Count(i => i.P.Owner == who && !i.Going) >= RpMost) { why = $"{RpMost} props at once at most."; return null; }
         var scene = RpSceneNow();
         if(!RpTrack(who)) { why = "Your character isn't ready."; return null; }
-        if(RpHeld(who, side) is { } had) RpRemove(had.P.Id);
+        // (side -1, 2 - a pair's: there already, put down or between the lips)
+        if(side is 0 or 1 && RpHeld(who, side) is { } had) RpRemove(had.P.Id);
         var slot = RpFreeSlot(who);
         if(slot == 0) { why = "Too many props around."; return null; }
         try {
-            var item = new RpItem { P = scene.Equip(who, RpHand(side), type, fill, RpSizeFor(who, side) * RpTypeSize(type)), Slot = slot };
+            var size = RpSizeFor(who, side == 1 ? 1 : 0) * RpTypeSize(type);
+            var item = new RpItem { P = side is 0 or 1 ? scene.Equip(who, RpHand(side), type, fill, size) : scene.Arrive(who, type, fill, size), Slot = slot };
             // (yours as you've last held one, or as they come; a pair's: as they say)
             if(SelfActor()?.Address == who && item.P.Rig.Kind == "smoke") scene.SetPose(who, item.P.Id, config.RpPoses != null && config.RpPoses.TryGetValue(type, out var posed) ? posed : RpPoseFirst);
             if(SelfActor()?.Address == who) scene.SetLips(who, item.P.Id, config.RpLipAt);

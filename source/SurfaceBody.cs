@@ -508,7 +508,7 @@ public sealed partial class Plugin {
         if(!free || body.Fast > .5f || pair == null && leanStayOff) body.Stays = false;
         var wasGoal = body.Goal;
         var put = LeanOverFeet(body.Legs[0], body.Legs[1]);
-        if(held && pair?.Stance is { } with && !Client.IsGPosing && LeanTold(with, toModel, scale * unit) is var its) {
+        if(held && pair?.Stance is { } with && !Client.IsGPosing && LeanTold(with, toModel, scale * unit, LeanTheirs(pair, rootAt) - rootAt) is var its) {
             // (a pair's: where they say they are, a hand on something too)
             if(its.To(body.Goal) > .02f) body.Goal = its;
             body.Faces = its.Yaw;
@@ -537,7 +537,7 @@ public sealed partial class Plugin {
             if(left == null && right == null || body.Fast > .5f || !free) (body.Goal, body.Faces) = (default, 0);
         } else if(pair?.Stance is { } told && !Client.IsGPosing) {
             // (a pair's: where they say they are)
-            var there = LeanTold(told, toModel, scale * unit);
+            var there = LeanTold(told, toModel, scale * unit, LeanTheirs(pair, rootAt) - rootAt);
             if(there.To(body.Goal) > .04f) body.Goal = there;
         } else if(body.Held) {
             // (just let go of: there, that's where they are now. On the way yet: no further than the step they're on)
@@ -645,8 +645,8 @@ public sealed partial class Plugin {
         : wrist with { Y = MathF.Min(wrist.Y, (from.Left.Y + from.Right.Y) / 2 + (.14f - LeanCrouch(level).Down) * from.Unit) };
 
     /// <summary>A pair's place as they've said it: off their own spot, in the body's own way.</summary>
-    private static LeanStance LeanTold(LeanStood told, Quaternion toModel, float size) {
-        var its = Vector3.Transform(new Vector3(told.Off.X, 0, told.Off.Y), toModel) / size;
+    private static LeanStance LeanTold(LeanStood told, Quaternion toModel, float size, Vector3 from = default) {
+        var its = Vector3.Transform(new Vector3(told.Off.X + from.X, 0, told.Off.Y + from.Z), toModel) / size;
         return new(new(its.X, its.Z), told.Yaw);
     }
 
@@ -741,11 +741,23 @@ public sealed partial class Plugin {
     private volatile bool leanStayOff;                           // (yours: not now - switched off, a fight)
 
     private string StanceState() {
-        if(SelfActor() is not { } me || !LeansOn(me.Address) && !LeanStays(me.Address) || !leanBodies.TryGetValue(me.Address, out var body) || !Root(me.Address, out _, out var turn, out var scale)) return string.Empty;
+        if(SelfActor() is not { } me || !LeansOn(me.Address) && !LeanStays(me.Address) || !leanBodies.TryGetValue(me.Address, out var body) || !Root(me.Address, out var at, out var turn, out var scale)) return string.Empty;
         var goal = body.Goal;
         var off = Vector3.Transform(new Vector3(goal.Step.X, 0, goal.Step.Y), turn) * (MathF.Max(scale.Y, .05f) * body.Base.Unit);
-        return FormattableString.Invariant($",\"hss\":[{off.X:0.##},{off.Z:0.##},{goal.Yaw:0},{leanLevel:0.##}]");
+        // ("hsp": where you are yourself, to the millimetre - the game has you a few centimetres off on their screens, more while you're only just
+        // there - and which hand's round something that's no pole)
+        var round = 0;
+        for(var side = 0; side < 2; side++) if(leans.TryGetValue((me.Address, side), out var lean) && !lean.Going && lean.Bar != 0) round |= 1 << side;
+        return FormattableString.Invariant($",\"hss\":[{off.X:0.##},{off.Z:0.##},{goal.Yaw:0},{leanLevel:0.##}],\"hsp\":[{at.X:0.###},{at.Y:0.###},{at.Z:0.###},{round}]");
     }
+    internal static (Vector3 At, int Round)? ReadStood(System.Text.Json.JsonElement d) {
+        if(!d.TryGetProperty("hsp", out var said) || said.ValueKind != System.Text.Json.JsonValueKind.Array || said.GetArrayLength() < 4) return null;
+        var v = new float[4];
+        for(var i = 0; i < 4; i++) if(!said[i].NumSingle(out v[i]) || !float.IsFinite(v[i]) || MathF.Abs(v[i]) > 100000) return null;
+        return (new(v[0], v[1], v[2]), (int)v[3] & 3);
+    }
+    /// <summary>Where a pair who's stood at something is: as they say - never far from where they're seen.</summary>
+    private static Vector3 LeanTheirs(RemotePlayer pair, Vector3 seen) => pair.Stood is { } said && Vector3.Distance(said.At, seen) < 2.5f ? said.At : seen;
     internal static LeanStood? ReadStance(System.Text.Json.JsonElement d) {
         if(!d.TryGetProperty("hss", out var said) || said.ValueKind != System.Text.Json.JsonValueKind.Array || said.GetArrayLength() < 4) return null;
         var v = new float[4];

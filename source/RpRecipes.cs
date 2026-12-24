@@ -151,8 +151,8 @@ internal static class RpRecipes {
         if(p.Rig.Kind != "drink" || p.Rig.Tops.Length == 0 && p.Rig.Straw.Length == 0) return string.Empty;
         static string H(Vector3 l) { static int B(float v) => (int)MathF.Round(255 * Math.Clamp(MathF.Pow(MathF.Max(v, 0), 1 / 2.2f), 0, 1)); return $"{B(l.X):x2}{B(l.Y):x2}{B(l.Z):x2}"; }
         var d = p.Dress;
-        return p.Recipe.Length > 0 ? $"{p.Recipe}|{(int)p.Tops}|{(int)d.Art}" :
-            FormattableString.Invariant($"|{(int)p.Tops}|{(int)d.Art}|{d.Froth * 1000:0.#}|{H(d.Foam)}|{H(d.Slice)}|{H(d.Drizzle)}|{H(d.Straw)}|{(d.Hot ? 1 : 0)}|{p.Inside.Cloud(.5f):0.##}|{p.Inside.Fizz:0.##}");
+        return p.Recipe.Length > 0 ? $"{p.Recipe}|{(int)p.Tops}|{(int)d.Art}" + (p.Fill > 0 && p.Inside.Layers > 1 && p.Inside.Stirred > .9f && Find(p.Recipe) is { Pour: < 1 } ? "|s" : string.Empty) :
+            FormattableString.Invariant($"|{(int)p.Tops}|{(int)d.Art}|{d.Froth * 1000:0.#}|{H(d.Foam)}|{H(d.Slice)}|{H(d.Drizzle)}|{H(d.Straw)}|{(d.Hot ? 1 : 0)}|{p.Inside.Cloud(.5f):0.##}|{p.Inside.Fizz:0.##}") + (p.Fill > 0 && p.Inside.Layers > 1 && p.Inside.Stirred < .9f ? "|" + p.Inside.Tell() : string.Empty);
     }
     internal static void Hear(PropScene scene, Prop p, string said, float fill, Vector3 liquid) {
         var w = said.Split('|');
@@ -161,6 +161,7 @@ internal static class RpRecipes {
         if(w[0].Length > 0) {
             if(p.Recipe != w[0] && (Find(w[0]) is not { } r || !scene.Make(p.Owner, p.Id, r))) return;
             p.Fill = Math.Clamp(fill, 0, 1);
+            if(w.Length > 3 && w[3] == "s" && p.Fill > 0) { p.Inside.Stir(4); p.Liquid = p.Mixed = Middle(p.Mix); }   // (stirred since it was made)
             scene.Dress(p.Id, on, p.Dress with { Art = (Art)art });
             return;
         }
@@ -169,6 +170,7 @@ internal static class RpRecipes {
         if(w.Length < 11) return;
         (p.Recipe, p.Liquid) = (string.Empty, liquid);
         p.Mix = RpMix.Full(new(new(MathF.Pow(liquid.X, 1 / 2.2f), MathF.Pow(liquid.Y, 1 / 2.2f), MathF.Pow(liquid.Z, 1 / 2.2f)), F(w[9], 1), F(w[10], 1)), MathF.Max(p.Capacity * fill, .1f)); p.Mixed = liquid;
+        if(w.Length > 11 && RpMix.Told(w[11]) is { } layers) { p.Mix = layers; if(fill > 0) p.Mix.Be(p.Capacity * fill); }
         scene.Dress(p.Id, on, new(F(w[3], 40) / 1000, X(w[4]), (Art)art, X(w[5]), X(w[6]), X(w[7]), w[8] == "1"));
     }
 }

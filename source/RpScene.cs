@@ -28,7 +28,7 @@ public readonly record struct FaceCue(long Actor,Use Action,float Mouth,float Pu
     Vector3 Look=default,float Looks=0,float Round=0);     // (Look: what they've their eyes on, off the middle of the shoulders, the chest's frame; how much. Round: the lips round something so thick, half of it, metres)
 public readonly record struct FxKey(long Item,long Serial,int Cycle,string Channel);
 public readonly record struct Effect(FxKey Key,Cue Cue,float AgeSeconds);
-public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0,Hand Into=Hand.Right,bool Fast=false,bool Hold=false,Top Top=Top.None);     // (Fast: gulped down, poured quickly, a cap flicked off. Hold: a pour that goes on till it's let go of)
+public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0,Hand Into=Hand.Right,bool Fast=false,bool Hold=false,Top Top=Top.None,bool Sure=false);     // (Sure: a pair's, who got there whatever it looks like from here. Fast: gulped down, poured quickly, a cap flicked off. Hold: a pour that goes on till it's let go of)
 
 public sealed class Prop
 {
@@ -42,7 +42,7 @@ public sealed class Prop
         if(Capacity>0) Liquid=Linear(rig.Kind=="shaker"?"ed9152":rig.Looks);
         Strength=RpStrength.Of(type,rig.Strength);IceOn=rig.Ice.Length>0;
         Tops=GlassTops.Usual(rig);Dress=DrinkDress.Usual;
-        if(RpRecipes.Starts.TryGetValue(type,out var own)&&Capacity>0){Mix=RpMix.Full(RpRecipes.Things[own].Drink,Capacity*fill);Liquid=Mixed=RpRecipes.Middle(Mix);}
+        if(RpRecipes.Starts.TryGetValue(type,out var own)&&Capacity>0){Mix=RpMix.Full(RpRecipes.Things[own].Drink,Capacity);Liquid=Mixed=RpRecipes.Middle(Mix);if(fill>0)Mix.Be(Capacity*fill);else Mix=new();}
     }
     public long Id {get;}
     public string Type {get;}
@@ -143,6 +143,8 @@ public sealed class Prop
     public float Away {get;internal set;}                       // how far from where it's held to what it's doing (0 to 1)
     /// <summary>Taken up as a hand was round it where it stood: held just so, by its body - which way round it is in that hand (radians). Null: held as it's made to be.</summary>
     public float? AsGripped {get;set;}
+    /// <summary>What there is in it, if it's all one thing out of the list: a pair's has the same.</summary>
+    public string Of {get;internal set;}="";
     public bool Gently {get;internal set;}                       // poured slowly: what it's poured on stays under it, or over
     /// <summary>Where it's drawn, in the hand as that's ended up (the host's; null: nobody's said).</summary>
     public Pose? Seen {get;set;}
@@ -218,6 +220,15 @@ public sealed partial class PropScene
            !(fill>=0 && fill<=1) || !(size>=.25f && size<=3))throw new ArgumentException("Invalid prop");
         var p=new Prop(++next,type,rig,actor,hand,size,rig.Kind is "drink" or "shaker"?fill:0);
         items.Add(p.Id,p); Rest(p); Sample(p);return p;
+    }
+    /// <summary>(a pair's, as it's first heard of) there already, in nobody's hand: put down (Put), or between the lips (PutInMouth).</summary>
+    public Prop Arrive(long actor,string type,float fill=1,float size=1)
+    {
+        if(!actors.ContainsKey(actor))throw new InvalidOperationException("Nobody there");
+        if(!catalog.TryGetValue(type,out var rig)||rig.Kind is "fluid" or "flash" or "vapor" or "stream"||
+           !(fill>=0 && fill<=1) || !(size>=.25f && size<=3))throw new ArgumentException("Invalid prop");
+        var p=new Prop(++next,type,rig,actor,Hand.Right,size,rig.Kind is "drink" or "shaker"?fill:0){Side=null};
+        items.Add(p.Id,p); Sample(p);return p;
     }
     static bool Reach(ActorPose a,Hand hand,Vector3 pos)=>Vector3.Distance(pos,a.Shoulder(hand))<=a.Reach;
     bool Allowed(long a,long b,long id,Access op)=>a==b||Permission(a,b,id,op);
@@ -348,7 +359,7 @@ public sealed partial class PropScene
     internal void Holds(long id,string thing,bool gently)
     {
         if(!items.TryGetValue(id,out var p)||p.Capacity<=0||!RpRecipes.Things.TryGetValue(thing,out var of))return;
-        p.Mix=RpMix.Full(of.Drink,MathF.Max(p.Ml,.1f));p.Liquid=p.Mixed=RpRecipes.Middle(p.Mix);p.Strength=of.Strength;p.Recipe="";p.Uncapped=true;p.Open=1;p.Gently=gently;
+        p.Mix=RpMix.Full(of.Drink,MathF.Max(p.Ml,.1f));p.Liquid=p.Mixed=RpRecipes.Middle(p.Mix);p.Strength=of.Strength;p.Recipe="";p.Uncapped=true;p.Open=1;p.Gently=gently;p.Of=thing;
     }
     /// <summary>Stirred till it's all one.</summary>
     public bool StirIt(long actor,long id){if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Fill<=0)return false;p.Inside.Stir(4);p.Dress=p.Dress with {Art=Art.None};p.Liquid=p.Mixed=RpRecipes.Middle(p.Mix);return true;}

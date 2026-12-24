@@ -96,9 +96,12 @@ public sealed partial class PropScene
             if(t.Placed?Vector3.Distance(t.Grip.At,a.Shoulder(p.Side.Value))<2.2f:Reach(a,p.Side.Value,PourFrom(p,t,a,TiltOf(p,Runs,p.Fill),Runs,.10f).At))yield return t;   // (what stands there: gone up to)
         }
     }
+    const float SureReach=4;
     public bool Start(Request r)
     {
         Reason="";
+        // (a pair's: they got there. But not from the other end of the room)
+        if(r.Sure&&r.Target!=0&&items.TryGetValue(r.Target,out var far)&&far.Side==null&&actors.TryGetValue(r.Actor,out var whose)&&Vector3.Distance(far.Grip.At,whose.Shoulder(Hand.Right))>SureReach)return Reject("Too far away");
         if(!items.TryGetValue(r.Item,out var p)||p.Owner!=r.Actor||!Actions(p).Contains(r.Action)&&!(r.Action==Use.Dress&&p.Placed&&!p.Busy&&Open(p.Rig))||
             !float.IsFinite(r.Ml)||r.Ml<0)return Reject("Unavailable action");
         // (a lighter open and burning: one's lit with that very flame)
@@ -128,7 +131,7 @@ public sealed partial class PropScene
         else if(r.Action==Use.TakeFrom)
         {
             if(p.Pack==null||!items.TryGetValue(r.Target,out t)||t!=p.Pack||t.Side!=null&&(t.Busy||t.Owner!=r.Actor))return Reject("Nothing to take it out of");
-            if(!Near(actors[r.Actor],p.Side.Value,InSlot(p,t,t.Grip).At)&&t.Side==null)return Reject("Too far away");
+            if(!r.Sure&&!Near(actors[r.Actor],p.Side.Value,InSlot(p,t,t.Grip).At)&&t.Side==null)return Reject("Too far away");
         }
         else if(r.Action==Use.Snip)
         {
@@ -140,7 +143,7 @@ public sealed partial class PropScene
         }
         else if(r.Action is Use.Tap or Use.StubOut)
         {
-            if(r.Target!=0&&(!items.TryGetValue(r.Target,out t)||t.Rig.Kind!="ashtray"||!Near(actors[r.Actor],p.Side.Value,t.Grip.At)))return Reject("Too far away");
+            if(r.Target!=0&&(!items.TryGetValue(r.Target,out t)||t.Rig.Kind!="ashtray"||!r.Sure&&!Near(actors[r.Actor],p.Side.Value,t.Grip.At)))return Reject("Too far away");
             if(r.Action==Use.StubOut&&t==null)return Reject("No ashtray in reach");
         }
         else if(r.Action==Use.Puff&&p.Rig.Kind=="bong")
@@ -149,11 +152,11 @@ public sealed partial class PropScene
         }
         else if(r.Action==Use.Kindle)
         {
-            if(!items.TryGetValue(r.Target,out t)||t.Rig.Kind!="hookah"||t.Lit||!Near(actors[r.Actor],p.Side.Value,t.World(new(t.Rig.Coals))))return Reject("No hookah in reach");
+            if(!items.TryGetValue(r.Target,out t)||t.Rig.Kind!="hookah"||t.Lit||!r.Sure&&!Near(actors[r.Actor],p.Side.Value,t.World(new(t.Rig.Coals))))return Reject("No hookah in reach");
         }
         else if(r.Action==Use.HangUp)
         {
-            if(p.On==null||!Near(actors[r.Actor],p.Side.Value,p.On.World(new(p.On.Rig.Hooks[p.Notch][0],p.On.Rig.Hooks[p.Notch][1],p.On.Rig.Hooks[p.Notch][2]))))return Reject("Too far away");
+            if(p.On==null||!r.Sure&&!Near(actors[r.Actor],p.Side.Value,p.On.World(new(p.On.Rig.Hooks[p.Notch][0],p.On.Rig.Hooks[p.Notch][1],p.On.Rig.Hooks[p.Notch][2]))))return Reject("Too far away");
         }
         else if(r.Action==Use.Uncap&&r.Target!=0)
         {
@@ -164,14 +167,14 @@ public sealed partial class PropScene
             if(p.Rig.Kind=="spoon")
             {
                 if(!items.TryGetValue(r.Target,out t)||t.Busy||t.Rig.Kind!="drink"||t.Rig.Cap.Length>0||t.Rig.Can||t.Fill<=0||t.Side!=null&&t.Owner!=r.Actor)return Reject("Nothing to stir");
-                if(t.Side==null&&!Near(actors[r.Actor],p.Side.Value,t.Grip.At))return Reject("Too far away");
+                if(!r.Sure&&t.Side==null&&!Near(actors[r.Actor],p.Side.Value,t.Grip.At))return Reject("Too far away");
             }
             else if(!p.ByStraw||Held(r.Actor,Other(p.Side.Value))!=null)return Reject("Nothing to stir it with");
         }
         else if(r.Action==Use.Dress)
         {
             if(Held(r.Actor,p.Side is {} its?Other(its):r.Into)!=null)return Reject("Your other hand is full");
-            if(p.Placed&&!Near(actors[r.Actor],r.Into,p.World(new(p.Rig.Rim))))return Reject("Too far away. Step closer.");
+            if(!r.Sure&&p.Placed&&!Near(actors[r.Actor],r.Into,p.World(new(p.Rig.Rim))))return Reject("Too far away. Step closer.");
         }
         else if(r.Target!=0)return Reject("Unexpected target");
         if(r.Action==Use.ToLips&&InMouth(r.Actor)!=null)return Reject("There's one in your lips already");
@@ -191,7 +194,7 @@ public sealed partial class PropScene
         if(r.Action==Use.Pour)
         {
             var a=actors[r.Actor];
-            foreach(float fill in new[]{p.Fill,Math.Max(.02f,p.Fill-Measure/p.Capacity)})
+            if(!r.Sure)foreach(float fill in new[]{p.Fill,Math.Max(.02f,p.Fill-Measure/p.Capacity)})
                 if(Vector3.Distance(PourFrom(p,t,a,TiltOf(p,Runs,fill),Runs,Falls(p,t,a,TiltOf(p,Runs,fill),Runs,default)).At,a.Shoulder(p.Side.Value))>a.Reach*1.06f)return Reject("Too far away. Step closer.");
             job.Held=r.Hold;if(r.Ml>0){job.Held=false;job.Flow.Want=r.Ml;}
         }
@@ -231,6 +234,8 @@ public sealed partial class PropScene
     public void Release(long item){foreach(var j in jobs)if(j.P.Id==item)j.Held=false;}
     // (put on what stands there: with which hand)
     public (int Pace,bool Held) Going(long item){foreach(var j in jobs)if(j.P.Id==item&&j.R.Action==Use.Dress&&j.P.Placed)return (j.R.Into==Hand.Left?2:1,true);foreach(var j in jobs)if(j.P.Id==item&&j.R.Action is (Use.Finish or Use.Pour or Use.Uncap or Use.Recap))return (j.R.Fast?2:1,j.Held);return default;}
+    /// <summary>How much is to be poured out of it, if that's settled (0: for as long as it's held).</summary>
+    public float PourMl(long item){foreach(var j in jobs)if(j.P.Id==item&&j.Flow!=null)return j.R.Ml;return 0;}
     // What's gone down (ml), a drag that's been breathed in: as it happens.
     public event Action<Prop,float> Drank;
     public event Action<Prop> Dragged;

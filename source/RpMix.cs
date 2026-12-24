@@ -172,6 +172,27 @@ internal sealed class RpMix {
     /// <summary>How many drinks a full glass of what's at the top counts as.</summary>
     internal float Drinks => parts.Count == 0 ? 0 : At(1, 0).Drinks;
 
+    // ---- told to a pair: each layer, the lowest first (ml, its colour, how cloudy, fizzy, heavy), and how far they've run together
+    internal string Tell() {
+        var text = new System.Text.StringBuilder(FormattableString.Invariant($"{Stirred:0.#}"));
+        foreach(var p in parts) { var c = Srgb(Look(p)); static int B(float v) => (int)MathF.Round(255 * Math.Clamp(v, 0, 1)); text.Append(FormattableString.Invariant($"/{p.Ml:0}.{B(c.X):x2}{B(c.Y):x2}{B(c.Z):x2}.{p.Cloud * 100:0}.{p.Fizz * 100:0}.{p.Heavy * 100:0}")); }
+        return text.ToString();
+    }
+    internal static RpMix? Told(string said) {
+        var all = said.Split('/');
+        var by = System.Globalization.CultureInfo.InvariantCulture;
+        if(all.Length is < 3 or > 5 || !float.TryParse(all[0], System.Globalization.NumberStyles.Float, by, out var stirred) || !float.IsFinite(stirred)) return null;
+        var mix = new RpMix();
+        for(var i = 1; i < all.Length; i++) {
+            var w = all[i].Split('.');
+            if(w.Length != 5 || w[1].Length != 6 || !int.TryParse(w[0], out var ml) || ml is < 1 or > 5000 || !int.TryParse(w[1], System.Globalization.NumberStyles.HexNumber, by, out var c) || !int.TryParse(w[2], out var cloud) || !int.TryParse(w[3], out var fizz) || !int.TryParse(w[4], out var heavy)) return null;
+            mix.parts.Add(Of(new Drink(new Vector3(c >> 16 & 255, c >> 8 & 255, c & 255) / 255f, Math.Clamp(cloud, 0, 100) / 100f, Math.Clamp(fizz, 0, 100) / 100f, 1, Math.Clamp(heavy, -100, 100) / 100f), ml));
+            mix.Ml += ml;
+        }
+        mix.Stirred = Math.Clamp(stirred, 0, 1);
+        return mix;
+    }
+
     // (Ottosson's OKLab: even steps of it look even)
     internal static Vector3 Lab(Vector3 c) {
         float l = MathF.Cbrt(.4122214708f * c.X + .5363325363f * c.Y + .0514459929f * c.Z), m = MathF.Cbrt(.2119034982f * c.X + .6806995451f * c.Y + .1073969566f * c.Z), s = MathF.Cbrt(.0883024619f * c.X + .2817188376f * c.Y + .6299787005f * c.Z);

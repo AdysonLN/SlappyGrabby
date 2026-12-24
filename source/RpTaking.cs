@@ -15,7 +15,7 @@ public sealed partial class PropScene
     public bool TuckIn(long id,long from,int slot)
     {
         if(!items.TryGetValue(id,out var p)||!items.TryGetValue(from,out var t)||p.Busy||p.Side==null||t.Rig.Gives!=p.Type&&!(t.Rig.Kind=="hookah"&&p.Rig.Kind=="hose"))return false;
-        if(t.Rig.Kind=="hookah"){if(slot<0||slot>1||(t.Taken>>slot&1)!=0)return false;}
+        if(t.Rig.Kind=="hookah"){if(slot<0||slot>1||p.On!=t&&(t.Taken>>slot&1)!=0)return false;}
         else{if(t.Count<=0)return false;slot=t.Rig.Slots.Length>0?t.Count-1:0;}
         p.Pack=t;p.Slot=slot;p.On=t.Rig.Kind=="hookah"?t:null;p.Notch=slot;Rest(p);return true;
     }

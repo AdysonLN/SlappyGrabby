@@ -274,11 +274,15 @@ public sealed partial class Plugin {
         if(p.On != null && rpItems.TryGetValue(p.On.Id, out var on) && on.Key.Length > 0) Add('o', $"{on.Key}:{p.Notch}");
         // (what's not yours has no number of yours: it's called what it's called everywhere)
         if(target != 0 && rpItems.TryGetValue(target, out var at) && at.Key.Length > 0) Add('t', at.Key);
+        // (what's poured, how much of it if that's settled, and whether slowly)
+        if(p.Of.Length > 0) Add('h', p.Of);
+        if(p.Of.Length > 0 && p.Gently) Add('l', "1");
+        if(rpScene?.PourMl(p.Id) is > 0 and var ml) Add('m', N(MathF.Round(ml)));
         if(rpScene?.TopOf(p.Id) is { } top) Add('p', ((int)top).ToString(CultureInfo.InvariantCulture));
         return text.ToString();
     }
 
-    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null);
+    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0);
 
     private static (string Drink, string More) RpSplit(string said) => said.IndexOf('~') is var i and >= 0 ? (said[..i], said[(i + 1)..]) : (said, string.Empty);
 
@@ -297,6 +301,9 @@ public sealed partial class Plugin {
                 case 'o' when v.Split(':') is [{ Length: > 0 and < 24 } key, { } notch] && int.TryParse(notch, NumberStyles.None, CultureInfo.InvariantCulture, out var at): said = said with { On = key, Notch = Math.Clamp(at, 0, 9) }; break;
                 case 't' when v.Length < 24: said = said with { Target = v }; break;
                 case 'g' when is_: said = said with { Gripped = SwingWrap(n) }; break;
+                case 'h' when RpRecipes.Things.ContainsKey(v): said = said with { Of = v }; break;
+                case 'l': said = said with { Slowly = true }; break;
+                case 'm' when is_: said = said with { Ml = Math.Clamp(n, 0, 2000) }; break;
                 case 'p' when is_: said = said with { Top = (int)n }; break;
             }
         }

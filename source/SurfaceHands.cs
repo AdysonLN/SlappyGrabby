@@ -1146,7 +1146,7 @@ public sealed partial class Plugin {
                 if(has == null || has.Going) leans[(remote.Owner, side)] = has = new LeanHand { Theirs = true };
                 if(ReferenceEquals(has.Said, said)) continue;
                 has.Said = said;
-                (has.At, has.Out, has.Fingers, has.Bends, has.Thick, has.Along, has.Keep, has.Level, has.Pole, has.Wrist) = (theirsAt + said.At, said.Out, said.Fingers, said.Bends, said.Thick, said.Along, said.Keep, said.Level, said.Thick > 0 && MathF.Abs(said.Along.Y) > .6f, Vector3.Zero);
+                (has.At, has.Out, has.Fingers, has.Bends, has.Thick, has.Along, has.Keep, has.Level, has.Pole, has.Wrist) = (LeanTheirs(remote, theirsAt) + said.At, said.Out, said.Fingers, said.Bends, said.Thick, said.Along, said.Keep, said.Level, said.Thick > 0 && MathF.Abs(said.Along.Y) > .6f && ((remote.Stood?.Round ?? 0) >> side & 1) == 0, Vector3.Zero);
                 has.Elbow = said.Elbow;
             }
         }
@@ -1189,6 +1189,8 @@ public sealed partial class Plugin {
                 var back = Vector3.Transform(lean.At - b.Shoulder, Quaternion.Inverse(b.Frame)).Z < -.36f * arm.Length * b.Scale;
                 // (on the way to it yet: it may well be behind)
                 lean.FarFor = lacks > .06f && Environment.TickCount64 - lean.SlidAt > 100 || back && leant is not { ToGo: > .05f } ? lean.FarFor + dt : 0;
+                // (a pair's: they say when it's let go of. Only on their way here yet, as they're seen: it waits)
+                if(lean.Theirs && lacks < .6f * arm.Length * b.Scale) lean.FarFor = 0;
                 if(lean.FarFor > .25f) lean.Going = true;
             }
             if(!lean.Going) continue;
