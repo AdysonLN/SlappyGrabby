@@ -94,6 +94,7 @@ public sealed partial class Plugin {
         public ArmState State;
         public SolvedArm? Pose;       // the arm to show: the held one, or the last one on its way back
         public bool Gone;           // no arm holds it any more: on its way back, while another is looked for
+        public float Twist;         // its elbow swung round by its owner (HoldElbow.cs): as far as that last went, degrees
         public bool Back;           // it was being let go
         public int Frame;
         public Placed Elbow, Wrist; // (as worked out, to be drawn just so: for the game checks)
@@ -400,6 +401,7 @@ public sealed partial class Plugin {
         ArmStart? shownThere = null;
         if(mine.Hold != hold) {
             mine.Wide = false;
+            mine.Twist = 0;
             if(!hold.Releasing && !stale) shownThere = ArmShownFor(hold, side, scene);
         }
         // (another click while it's on its way, there or back: looked for from here. Held: it slides or goes over by itself)
@@ -456,9 +458,12 @@ public sealed partial class Plugin {
         // (none: the weight goes down, or stays down - Away, as for a spot out of reach)
         hold.Away = !hold.Releasing && (mine.Gone || mine.Pose == null);
         if(hold.Away) hold.AwayWhy = $"no arm for it ({mine.State})";
-        if(!hold.Releasing && (hold.Away || frame.IsValid)) hold.Told = hold.Away ? ToldArm.None : TellArm(hold, actor, rig, mine.Pose!.Value.Tell(frame), mine.Slide.Spot, hold.Told);
+        // (its elbow swung round by its owner, HoldElbow.cs: on top of the arm found, the hand where it is - told to pairs so)
+        var posed = mine.Pose;
+        if(posed is { } found && hold.ElbowTwist != 0 && frame.IsValid) posed = ElbowSwungArm(rig, frame, found, hold, mine);
+        if(!hold.Releasing && (hold.Away || frame.IsValid)) hold.Told = hold.Away ? ToldArm.None : TellArm(hold, actor, rig, posed!.Value.Tell(frame), mine.Slide.Spot, hold.Told);
         if(mine.Pose == null) hold.Weight = 0;   // (one it took over from the hold before: this arm comes in from nothing)
-        if(mine.Pose is not { } arm || hold.Weight <= 0 || !frame.IsValid) { mine.Weight = hold.Weight; return true; }
+        if(posed is not { } arm || hold.Weight <= 0 || !frame.IsValid) { mine.Weight = hold.Weight; return true; }
 
         var shown = arm;
         if(mine.From is { } left) {
@@ -490,7 +495,31 @@ public sealed partial class Plugin {
         WriteArmBones(made, pose, tree, touched);
         mine.Elbow = PlacedOf(made.Model[BoneIndex(body, pose, $"j_ude_b_{SideName[side]}")]);
         mine.Wrist = PlacedOf(made.Model[BoneIndex(body, pose, $"j_te_{SideName[side]}")]);
+        // (as posed: for the elbow's handle, HoldElbow.cs)
+        hold.Joints = ArmJointsOf(pose, BoneIndex(body, pose, $"j_ude_a_{SideName[side]}"), BoneIndex(body, pose, $"j_ude_b_{SideName[side]}"),
+            BoneIndex(body, pose, $"j_te_{SideName[side]}"), Quaternion.Identity);
         return true;
+    }
+
+    private const float ArmTwistStrain = 1.2f;   // (how far past easy a joint may go for an elbow swung by hand: what a pair's plugin still shows, ArmTold.cs)
+
+    /// <summary>A held arm with its elbow swung round by its owner (HoldElbow.cs), the hand where it is: as far round as the
+    /// joints go - past that it stays where it last could, and the handle with it.</summary>
+    private static SolvedArm ElbowSwungArm(ArmRig rig, in ArmFrame frame, in SolvedArm found, HandHold hold, ArmHand mine) {
+        var told = found.Tell(frame);
+        var most = MathF.Max(ArmTwistStrain, ArmLimits.Keep(found.Angles).Most);
+        for(var round = 0; round < 2; round++) {
+            var twist = round == 0 ? hold.ElbowTwist : mine.Twist;
+            if(twist == 0) break;
+            // (APE's swing goes the other way round the arm's line than ElbowTwisted's)
+            var swung = rig.Build(frame, told with { Swing = told.Swing - twist }, out var shortBy);
+            if(!swung.Reaches || shortBy > 0.005f || ArmLimits.Keep(swung.Angles).Most > most) continue;
+            mine.Twist = twist;
+            if(round == 1 && float.IsNaN(hold.ElbowGoal)) hold.ElbowTwist = twist;
+            return swung;
+        }
+        if(float.IsNaN(hold.ElbowGoal)) hold.ElbowTwist = 0;
+        return found;
     }
 
     private static unsafe int ArmRoot(Body body, hkaPose* pose, int side) => BoneIndex(body, pose, side == 0 ? "j_sako_l" : "j_sako_r");
