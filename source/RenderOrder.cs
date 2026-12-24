@@ -18,11 +18,25 @@ public sealed partial class Plugin {
     private DateTime renderOnAt;
     private const int RenderHooksMost = 12;   // (never on and on: something keeps getting in front - left at that)
 
+    /// <summary>A hook on what another thread may be calling right now (we're loaded beside the game's own, the drawing has
+    /// its own): the game's function is told to <paramref name="original"/>, for a detour that's run before this returns.</summary>
+    private static Hook<T> Hooked<T>(HookOriginal<T> original, nint address, T detour) where T : Delegate {
+        try {
+            var hook = Interop.HookFromAddress(address, detour);
+            original.Set(hook.Original);
+            return hook;
+        } catch {
+            original.Fail();
+            throw;
+        }
+    }
+
     private void HookRender(nint address) {
         renderAddress = address;
         Hook<RenderDelegate>? mine = null;
-        mine = Interop.HookFromAddress<RenderDelegate>(address, (a1, a2, a3, a4) =>
-            ReferenceEquals(mine, renderHook) ? OnRender(a1, a2, a3, a4) : mine!.Original(a1, a2, a3, a4));
+        var original = new HookOriginal<RenderDelegate>();
+        mine = Hooked(original, address, (a1, a2, a3, a4) =>
+            mine != null && ReferenceEquals(mine, renderHook) ? OnRender(a1, a2, a3, a4) : original.Wait()?.Invoke(a1, a2, a3, a4) ?? 0);
         renderHooks.Add(mine);
         mine.Enable();
         renderHook = mine;

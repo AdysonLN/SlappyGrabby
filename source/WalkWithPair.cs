@@ -39,6 +39,7 @@ public sealed partial class Plugin {
     private const string RmiInputEnabled1Signature = "E8 ?? ?? ?? ?? 84 C0 75 10 38 43 3C";
     private const string RmiInputEnabled2Signature = "E8 ?? ?? ?? ?? 84 C0 75 03 88 47 3F";
     private Hook<RmiWalkDelegate>? walkHook;
+    private readonly HookOriginal<RmiWalkDelegate> walkOriginal = new();
     private RmiWalkIsInputEnabled? walkInput1, walkInput2;
     private string walkProblem = string.Empty;
 
@@ -120,7 +121,7 @@ public sealed partial class Plugin {
         try {
             walkInput1 = Marshal.GetDelegateForFunctionPointer<RmiWalkIsInputEnabled>(Scanner.ScanText(RmiInputEnabled1Signature));
             walkInput2 = Marshal.GetDelegateForFunctionPointer<RmiWalkIsInputEnabled>(Scanner.ScanText(RmiInputEnabled2Signature));
-            unsafe { walkHook = Interop.HookFromSignature<RmiWalkDelegate>(RmiWalkSignature, WalkDetour); }
+            unsafe { walkHook = Hooked(walkOriginal, Scanner.ScanText(RmiWalkSignature), WalkDetour); }
             walkHook.Enable();
         } catch(Exception ex) {
             walkProblem = "Couldn't find the game's movement input (a game update may have moved it) - walking with a pair is off.";
@@ -138,7 +139,7 @@ public sealed partial class Plugin {
     private unsafe void WalkDetour(void* self, float* sumLeft, float* sumForward, float* sumTurnLeft, byte* haveBackwardOrStrafe, byte* a6, byte bAdditiveUnk) {
         // (the second, "additive" pass: what it adds - your both-mouse-buttons walk, it seems - is seen against what it had before)
         float preLeft = *sumLeft, preForward = *sumForward, preTurn = *sumTurnLeft;
-        walkHook!.Original(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, a6, bAdditiveUnk);
+        walkOriginal.Wait()?.Invoke(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, a6, bAdditiveUnk);
         if(!config.Enabled) return;
         try {
             // (on a pair's leash: you don't move yourself - auto-run / the mouse walk's pass undone too)

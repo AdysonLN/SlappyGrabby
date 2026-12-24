@@ -144,6 +144,8 @@ public sealed partial class Plugin {
         public Hand? Was;                                  // (whose hand it was in, last frame - let go, or picked up: over to there, not all at once)
         public Vector3 FromAt;
         public Quaternion FromTurn = Quaternion.Identity;
+        public nint FromWho;                               // (who had it there, and where they stood: it goes along with them. 0: nobody, it was put down)
+        public (Vector3 At, Quaternion Turn) FromRoot;
         public float Over = 1;
         public bool Shown, Hidden;                         // (Hidden: out of sight - its owner too far, off the screen)
         public bool Near = true;
@@ -1164,13 +1166,17 @@ public sealed partial class Plugin {
         Vector3 at = item.At;
         var turn = item.Turn;
         if(item.Over < 1) {
+            if(item.FromWho != 0 && ObjectAlive(item.FromWho) && Root(item.FromWho, out var standsAt, out var standsTurn, out _)) {
+                (item.FromAt, item.FromTurn) = PropOver.Along(item.FromAt, item.FromTurn, item.FromRoot, (standsAt, standsTurn));
+                item.FromRoot = (standsAt, standsTurn);
+            }
             // (round as it is, a cigarette's never spun about itself on the way)
             if(p.Rig.Kind == "smoke") item.FromTurn = Quaternion.Normalize(FromTo(Vector3.Transform(Vector3.UnitZ, turn), Vector3.Transform(Vector3.UnitZ, item.FromTurn)) * turn);
-            item.Over = MathF.Min(1, item.Over + Math.Clamp(lastDt, 0, .1f) / Math.Clamp(.16f + .22f * Vector3.Distance(item.FromAt, at) + .32f * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(item.FromTurn, turn)), 0, 1)), .16f, .7f));
-            var t = SmoothStep(item.Over);
-            at = Vector3.Lerp(item.FromAt, at, t) + Vector3.UnitY * (.10f * MathF.Min(1, Vector3.Distance(item.FromAt, at)) * MathF.Sin(MathF.PI * t));
-            turn = Quaternion.Slerp(item.FromTurn, turn, t);
-        } else (item.FromAt, item.FromTurn) = (at, turn);
+            (item.Over, at, turn) = PropOver.Step(item.Over, item.FromAt, item.FromTurn, at, turn, lastDt);
+        } else {
+            (item.FromAt, item.FromTurn) = (at, turn);
+            (item.FromWho, item.FromRoot) = !p.Placed && Root(who, out var stoodAt, out var stoodTurn, out _) ? (who, (stoodAt, stoodTurn)) : default;
+        }
         item.Shown = true;
         (item.DrawnAt, item.DrawnTurn) = (at, turn);
         p.Seen = new SlappyProps.Pose(at, turn);

@@ -312,7 +312,7 @@ public sealed partial class Plugin {
         return Vector3.Transform(from, Quaternion.CreateFromAxisAngle(way, step));
     }
 
-    private readonly Dictionary<nint, (Vector3 Fingers, Vector3 Palm)> armHandRest = new();
+    private Dictionary<nint, (Vector3 Fingers, Vector3 Palm)> armHandRest = new();
 
     /// <summary>The hand's fingers and palm at rest in the forearm's hinge frame (the left arm of this skeleton's rest),
     /// the palm as <see cref="PalmNormal"/> reads it (Flip palm too).</summary>

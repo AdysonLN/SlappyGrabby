@@ -1352,7 +1352,7 @@ public sealed partial class Plugin {
     private static readonly Quaternion[] ThumbPenisRight = { new(0.2265f, -0.0035f, 0.0935f, 0.9695f), new(0.4295f, 0.3481f, -0.1083f, 0.8262f) };
     private static readonly Quaternion[] ThumbPenisLeft = Array.ConvertAll(ThumbPenisRight, q => new Quaternion(q.X, -q.Y, -q.Z, q.W));   // mirrored
 
-    private readonly Dictionary<(nint Skeleton, int Bone), Quaternion> restTurns = new();
+    private Dictionary<(nint Skeleton, int Bone), Quaternion> restTurns = new();
 
     private unsafe Quaternion RestTurn(hkaPose* pose, int index) {
         var key = ((nint)pose->Skeleton, index);
@@ -2594,7 +2594,7 @@ public sealed partial class Plugin {
         RotateSubtree(body, pose, upper, shoulder, Quaternion.CreateFromAxisAngle(axis, roll), touched);
     }
 
-    private readonly Dictionary<(nint Skeleton, int Bone), Vector3> elbowFront = new();
+    private Dictionary<(nint Skeleton, int Bone), Vector3> elbowFront = new();
 
     /// <summary>The elbow's inside in the upper arm's own space (rest pose: forward, across the arm).</summary>
     private unsafe Vector3 ElbowFront(hkaPose* pose, int upper, int fore) {

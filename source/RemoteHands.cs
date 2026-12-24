@@ -737,6 +737,11 @@ public sealed partial class Plugin {
     private static unsafe nint CompanionOf(nint actor) =>
         actor == 0 ? 0 : (nint)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->CompanionData.CompanionObject;
 
+    private const float PairHoldsWithin = 4f;   // (metres, for two of the usual size)
+    private static bool PairNearEnough(nint holder, nint held) => Root(holder, out var a, out _, out var sizeA) && Root(held, out var b, out _, out var sizeB) &&
+        PairHoldsFrom(Vector3.Distance(a, b), sizeA.Y, sizeB.Y);
+    internal static bool PairHoldsFrom(float apart, float sizeA, float sizeB) => float.IsFinite(apart) && apart < PairHoldsWithin * Math.Clamp(MathF.Max(sizeA, sizeB), 1, 3);
+
     // (the tail / a lock of hair a pair's hand has, this frame: one pair's spot it's pulled to - see UpdateRemotes)
     private readonly HashSet<(nint, string)> pairHasPart = new();
 
@@ -914,7 +919,8 @@ public sealed partial class Plugin {
                     !(w.HairLock.Length > 0 && HairChains(target).Exists(c => c.Key == w.HairLock) && !(hairPicked.TryGetValue(target, out var pulled) && pulled == w.HairLock));
                 // (...and their hand has it on their screen: it's let go of there, not here - Hands.cs. Not while you drag it about
                 // with the mouse: it isn't at their spot then)
-                hold.PairHolds = spotHere && w.HasIt && !(press is { Grabbing: true } yours && yours.Target.Actor == target && yours.Target.Zone == w.Zone);
+                // (and only from where an arm and a tail between you can be: further off than that it's judged here, as any)
+                hold.PairHolds = spotHere && w.HasIt && PairNearEnough(remote.Owner, target) && !(press is { Grabbing: true } yours && yours.Target.Actor == target && yours.Target.Zone == w.Zone);
                 if(hold.PairHolds) pairHasPart.Add(partKey);
                 if(!hold.Away && pulls) {
                     var spring = SpringFor(BodyFor(target), w.Zone);

@@ -44,8 +44,6 @@ public sealed partial class Plugin {
         if(nativeGhostHost == null || config.ShowHandPreview || config.ShowPosePreview || SmokeNow != null || PourNow != null || MoodNow != null || SurfaceWanted != null) return;
         HideNativeGhost();
         Volatile.Write(ref handleGhostFrame, null);
-        nativeGhostHost.Dispose();
-        nativeGhostHost = null;
         nativeGhostGeometry = null;
         nativeGhostQueued = null;
         nativeGhostRetryAt = 0;
@@ -185,6 +183,9 @@ public sealed partial class Plugin {
         private Hook<SetTargets>? targetHook;
         private Hook<Present>? presentHook;
         private Hook<Resize>? resizeHook;
+        private readonly HookOriginal<SetTargets> setTargets = new();
+        private readonly HookOriginal<Present> present = new();
+        private readonly HookOriginal<Resize> resize = new();
         private NativeGhostGpu? gpu;
         private readonly LatestJob<NativeGhostGpu> making = new(unwanted => unwanted.Dispose());   // (on another thread: shaders, textures, buffers - it held up a frame)
         private readonly ScenePasses passes = new();       // (the moment for it: the scene on the screen, the game's windows not yet)
@@ -214,9 +215,9 @@ public sealed partial class Plugin {
             var host = new NativeGhostHost(plugin, (nint)context, (nint)chain);
             try {
                 // omsetrendertargets, present and resizebuffers in the d3d11/dxgi interfaces
-                host.targetHook = Interop.HookFromAddress<SetTargets>((nint)context->lpVtbl[33], host.OnTargets);
-                host.presentHook = Interop.HookFromAddress<Present>((nint)chain->lpVtbl[8], host.OnPresent);
-                host.resizeHook = Interop.HookFromAddress<Resize>((nint)chain->lpVtbl[13], host.OnResize);
+                host.targetHook = Hooked(host.setTargets, (nint)context->lpVtbl[33], host.OnTargets);
+                host.presentHook = Hooked(host.present, (nint)chain->lpVtbl[8], host.OnPresent);
+                host.resizeHook = Hooked(host.resize, (nint)chain->lpVtbl[13], host.OnResize);
                 host.resizeHook.Enable();
                 host.presentHook.Enable();
                 host.targetHook.Enable();
@@ -228,7 +229,8 @@ public sealed partial class Plugin {
         }
 
         private void OnTargets(ID3D11DeviceContext* context, uint count, ID3D11RenderTargetView** targets, ID3D11DepthStencilView* depth) {
-            var original = targetHook!.Original;
+            var original = setTargets.Wait();
+            if(original == null) return;
             // (perf timings: how often this is called, and one call in 16 timed - every one timed would cost more than it does)
             var timed = 0L;
             if(plugin.perfOn && (Interlocked.Increment(ref plugin.targetCalls) & 15) == 0) timed = Stopwatch.GetTimestamp();
@@ -354,11 +356,12 @@ public sealed partial class Plugin {
                 passes.EndFrame();
                 looked = false;
             }
-            return presentHook!.Original(chain, sync, flags);
+            return present.Wait()?.Invoke(chain, sync, flags) ?? 0;
         }
 
         private int OnResize(IDXGISwapChain* chain, uint count, uint width, uint height, DXGI_FORMAT format, uint flags) {
-            var original = resizeHook!.Original;
+            var original = resize.Wait();
+            if(original == null) return 0;
             if((nint)chain != chainAddress) return original(chain, count, width, height, format, flags);
             lock(gate) {
                 resizing = true;
