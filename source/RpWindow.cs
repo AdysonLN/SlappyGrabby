@@ -196,9 +196,10 @@ public sealed partial class Plugin {
                         var here = item?.P.Type == type;
                         var vessel = p.rpRigs!.TryGetValue(type, out var rig) && rig.Kind == "drink" && rig.Cap.Length == 0;
                         ImGui.BeginDisabled(phoneHand == hand);
-                        if(SettingsWindow.ActionButton("##" + type, null, name, size, here || devOnly, accent, devOnly ? Vector4.Lerp(SettingsWindow.ActionBackground, accent, here ? .42f : .16f) : PanelSelection)) {
+                        if(SettingsWindow.ActionButton("##" + type, null, name, size, here || devOnly, accent, devOnly ? Vector4.Lerp(SettingsWindow.ActionBackground, accent, here ? .42f : .16f) : PanelSelection) && p.quickDrag == null) {
                             if(here) p.RpLetGo(item!.P.Id); else Take(type, 1f);
                         }
+                        p.QuickDragSource("prop:" + type);
                         PanelOutline(here);
                         var packed = type == "rp_cigarette" && !here;
                         if((vessel || packed) && ImGui.IsItemClicked(ImGuiMouseButton.Right)) Take(type, 0f);
