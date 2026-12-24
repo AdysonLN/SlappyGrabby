@@ -661,7 +661,7 @@ public sealed partial class Plugin {
                 var q = line.A + Vector3.Transform(padAt[k] - line.A, turnA);
                 if(bone >= 1) q = pivots[1] + Vector3.Transform(q - pivots[1], turnB);
                 if(bone >= 2) q = pivots[2] + Vector3.Transform(q - pivots[2], turnC);
-                var g = SurfaceOff(Vector3.Transform(q, fingerDelta), SafeNormal(Vector3.TransformNormal(opens[bone], fingerDelta), Vector3.UnitY), out var skinOut) + LayClearLeast;
+                var g = SurfaceOff(Vector3.Transform(q, fingerDelta), SafeNormal(Vector3.TransformNormal(opens[line.Thumb ? 0 : bone], fingerDelta), Vector3.UnitY), out var skinOut) + LayClearLeast;
                 if(g >= LayGiveUp) continue;
                 any |= g < 0;
                 var deep = underMesh != null ? 0 : Math.Clamp((-g - LayDeep) / LayDeep, 0, 1);   // (well inside: opened, whichever way the nearest skin faces)
@@ -769,7 +769,9 @@ public sealed partial class Plugin {
                     var q = pivotA + Vector3.Transform(padAt[k] - pivotA, turnA);
                     if(bone >= 1) q = pivots[1] + Vector3.Transform(q - pivots[1], turnB);
                     if(bone >= 2) q = pivots[2] + Vector3.Transform(q - pivots[2], turnC);
-                    var g = SurfaceOff(Vector3.Transform(q, fingerDelta), SafeNormal(Vector3.TransformNormal(opens[bone], fingerDelta), Vector3.UnitY), out var skinOut);   // (where that pad is drawn)
+                    // (a thumb's way out is its lift off the palm: its tip opens sideways, along the skin - well in, going that way
+                    // the thumb sank 5 cm into a hip)
+                    var g = SurfaceOff(Vector3.Transform(q, fingerDelta), SafeNormal(Vector3.TransformNormal(opens[thumb ? 0 : bone], fingerDelta), Vector3.UnitY), out var skinOut);   // (where that pad is drawn)
                     if(g >= LayGiveUp) continue;
                     layHand.Near = true;
                     // (well inside, the nearest skin may be a shoulder's far side: the finger opened, whichever way that takes it)

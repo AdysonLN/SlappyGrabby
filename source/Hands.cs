@@ -1737,6 +1737,9 @@ public sealed partial class Plugin {
                 if(Vector3.Dot(bent - tipDir, n) < 0) tipHinge = -tipHinge;
             }
             Vector3 liftAxisFor(Vector3 d) => SafeNormal(Vector3.Cross(d, n), hinge);
+            // (a thumb on the skin bends its tip round its own bone's hinge, -Z, as the game's own thumbs do on every race. Round the
+            // palm's axis above it bent the other way, out and away from the fingers: the thumb stood out)
+            if(thumb && (laid || thumbLaid) && Read(pose, a, out _, out var thumbTurn)) tipHinge = SafeNormal(Vector3.Transform(-Vector3.UnitZ, thumbTurn), tipHinge);
             if(laid) { LayDigit(body, pose, s, i, digit, a, b, pivotA, pivotB, digitHinge, tipHinge, touched, dt, seen); continue; }
             float bendA = thumb ? (thumbLaid ? MathF.Max(config.ThumbBaseBend, 40f) : config.ThumbBaseBend) : CurlA, bendB = thumb ? (thumbLaid ? 30f : 0) : CurlB;   // (the thumb's tip: as in the example)
             // the penis grip (made for the arm): the thumb closes straight onto the shaft, round the line that takes it
