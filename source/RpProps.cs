@@ -130,8 +130,10 @@ public sealed partial class Plugin {
         public Part[]? DrinkParts;
         public nint LiveOn; public string LiveLook = string.Empty; public Vector3 LiveTint; public bool LiveOk; public double LiveAt;   // (its colour changed on the stand-in there is: RpColour.cs)
         public GlassIce? Ice;
+        public DrinkPaint? Painted;                         // (how it was last coloured)
+        public float Stands, StrawBy;                      // (put down: its saucer in under it; which way round its straw is)
         public bool Flipped, Spilling, Dropped;            // (a glass turned over: its drink running out - and what floated in it gone too)
-        public float SaidFill = -1;
+        public float SaidFill = -1; public string SaidDrink = string.Empty;
         public bool WasIn, Fresh;                          // (in its pack; just out of it, not lit yet)
         public bool WasMouth, Lent;                        // (between the lips; a lighter only there to light one with: put away after)
         public Hand? Was;                                  // (whose hand it was in, last frame - let go, or picked up: over to there, not all at once)
@@ -250,6 +252,7 @@ public sealed partial class Plugin {
             if(SelfActor()?.Address == who && !config.RpIce) item.P.IceOn = false;
             if(SelfActor()?.Address == who) (item.Key, item.Host) = (RpNewKey(), rpHostName);
             item.P.ByHand = PropArms.All.ContainsKey(type);
+            item.P.Turned = RpHowOf(type, item.P.Rig).Turned;
             RpLookOf(item);
             rpItems[item.P.Id] = item;
             return item;
@@ -306,8 +309,9 @@ public sealed partial class Plugin {
             now = new Vector3(MathF.Round(now.X * 24), MathF.Round(now.Y * 24), MathF.Round(now.Z * 24)) / 24;
             if(Vector3.Distance(now, new Vector3(own[0], own[1], own[2]) / 255f) > .07f) tint = Vector3.Clamp(now, Vector3.Zero, Vector3.One);
         }
-        var look = LookKey(p.Type, LeashSkinClassic, tint);
-        if(item.Look.Length == 0 || !p.Busy && item.Look != look && !(item.LiveOk && item.LiveOn != 0 && item.LiveTint == p.Liquid)) item.Look = look;
+        var skin = p.Clouded ? "milky" : LeashSkinClassic;
+        var look = LookKey(p.Type, skin, tint);
+        if(item.Look.Length == 0 || !p.Busy && item.Look != look && !(item.LiveOk && item.LiveOn != 0 && item.LiveTint == p.Liquid && SkinPart(item.Look) == skin)) item.Look = look;
     }
 
     // ---------------------------------------------------------------- the UI side, every frame
@@ -1094,7 +1098,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A prop's parts - a drink's own with them, level however its glass is held.</summary>
-    private static Part[] RpDrink(RpItem item, Vector3 at, Quaternion turn) {
+    private Part[] RpDrink(RpItem item, Vector3 at, Quaternion turn) {
         var p = item.P;
         if(p.Rig.Kind != "drink") return p.Parts;
         item.Drink ??= DrinkLevel.For(p.Rig);
@@ -1110,7 +1114,17 @@ public sealed partial class Plugin {
             else if(p.IceOn) item.Ice.Step(up, drink.Up, drink.Level, p.Fill > 0, Vector3.Transform(item.Slosh.Push, back) / p.Size, lastDtRp);
             item.Ice?.Pose(item.DrinkParts, p.IceOn && !item.Dropped ? GlassIce.Most : 0);
         }
-        if(item.Dropped && p.Rig.Garnish.Length > 0) item.DrinkParts[14] = Part.Map(Vector3.Zero, new Vector3(0, 0, p.Rig.Bands[0][0]), Quaternion.Identity, new Vector3(.0001f));
+        if(p.Rig.Tops.Length > 0 || p.Rig.Straw.Length > 0 || p.Rig.Garnish.Length > 0) {
+            var step = Math.Clamp(lastDtRp, 0, .1f);
+            item.Stands = Math.Clamp(item.Stands + (p.Placed ? 4 : -6) * step, 0, 1);
+            // (its end to whoever's drinking, or about to: it swings round there)
+            if(p.ByStraw && !p.Placed && rpLips.TryGetValue((nint)p.Owner, out var mouth)) {
+                var to = Vector3.Transform(mouth.Lips.At - at, back);
+                if(to.X * to.X + to.Y * to.Y > 1e-4f) item.StrawBy = SwingBetween(item.StrawBy, GlassTops.StrawTo(to), 1 - MathF.Exp(-step * (p.Busy ? 14 : 4)));
+            }
+            // (turned over: all of it's gone but what's stuck to the rim)
+            GlassTops.Pose(item.DrinkParts, p.Rig, item.Dropped ? p.Tops & (Top.Salt | Top.Lid) : p.Tops, drink, p.Fill, item.Stands, item.StrawBy);
+        }
         return item.DrinkParts;
     }
 

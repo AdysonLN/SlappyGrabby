@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 internal sealed class RpFlow {
     private readonly float[] z, r;
     private readonly float rim, wide, full;
-    private readonly bool neck;
+    private readonly bool neck, spout;
     internal float Full => full * 1e6f;      // ml, brim of its picture (the plugin's own measure)
     /// <summary>The most a neck lets out, air having to come in past it (Clanet and Searby's measurements): ml a second.</summary>
     internal float Most { get; }
@@ -18,10 +18,11 @@ internal sealed class RpFlow {
     internal RpFlow(PropRig rig) {
         z = new float[rig.Inner.Length]; r = new float[z.Length];
         for(var i = 0; i < z.Length; i++) { z[i] = rig.Inner[i][0]; r[i] = rig.Inner[i][1]; }
-        (rim, wide) = (z[^1], r[^1]);
+        (rim, wide) = rig.Spout.Length == 3 ? (rig.Spout[2], -rig.Spout[1]) : (z[^1], r[^1]);
+        spout = rig.Spout.Length == 3;
         full = EffectCues.CapacityMl(rig) * 1e-6f;
         neck = rig.Cap.Length > 0;
-        Most = neck ? .262f * MathF.Sqrt(9.81f) * MathF.Pow(2 * wide, 2.5f) * 1e6f : 1000;
+        Most = neck ? .262f * MathF.Sqrt(9.81f) * MathF.Pow(2 * wide, 2.5f) * 1e6f : spout ? 55 : 1000;
     }
 
     private float Under(float tilt, float level) {

@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     private const int RpSentLength = 24, RpSentNow = 33;   // (at least; as many as there are now)
 
     /// <summary>One of a pair's, as they said.</summary>
-    private readonly record struct RpSaid(int Number, string Type, int Side, float Fill, bool Lit, bool Fizzy, int Doing, int Said, int Target, Vector3 Liquid, Vector3 At, float Yaw, SignEditData Edit, int Pose, float Life, float Lips, float Strength, bool Ice, int Pace, bool Held, bool Uncapped, int Touched, int Host, string Key);
+    private readonly record struct RpSaid(int Number, string Type, int Side, float Fill, bool Lit, bool Fizzy, int Doing, int Said, int Target, Vector3 Liquid, Vector3 At, float Yaw, SignEditData Edit, int Pose, float Life, float Lips, float Strength, bool Ice, int Pace, bool Held, bool Uncapped, int Touched, int Host, string Key, string Drink);
 
     private string RpState() {
         if(SelfActor() is not { } me || rpScene is not { } scene || !rpItems.Values.Any(i => i.P.Owner == me.Address)) return string.Empty;
@@ -42,7 +42,7 @@ public sealed partial class Plugin {
             N(pace); N(held ? 1 : 0); N(p.Uncapped ? 1 : 0);
             // (what it's called, for whoever takes it up: not said, nobody can)
             N(item.Touched); N(item.Host);
-            text.Append(",\"").Append(config.RpShare ? item.Key : string.Empty).Append('"');
+            text.Append(",\"").Append(config.RpShare ? item.Key : string.Empty).Append("\",\"").Append(RpRecipes.Say(p)).Append('"');
             text.Append(']');
         }
         return text.Append(']').ToString();
@@ -63,7 +63,8 @@ public sealed partial class Plugin {
             var edit = SignEditClamp(new SignEditData(new(v[16], v[17], v[18]), new(v[19], v[20], v[21], w), Vector3.Zero, v[22])) ?? SignEditData.None;
             all.Add(new RpSaid(number, type, (int)v[2], Math.Clamp(v[3], 0, 1), v[4] != 0, v[5] != 0, (int)v[6], (int)v[7], (int)v[8],
                 Vector3.Clamp(new(v[9], v[10], v[11]), Vector3.Zero, Vector3.One), new(v[12], v[13], v[14]), v[15], edit, Math.Clamp((int)v[23], 0, PropScene.SmokePoses - 1), Math.Clamp(v[24], 0, 2), Math.Clamp(v[25], -1, 1), MathF.Min(v[26], 1), v[27] != 0, (int)v[28], v[29] != 0, v[30] != 0, (int)v[31], (int)v[32],
-                one.GetArrayLength() > RpSentNow && one[RpSentNow].ValueKind == JsonValueKind.String && one[RpSentNow].GetString() is { Length: > 0 and < 24 } key ? key : string.Empty));
+                one.GetArrayLength() > RpSentNow && one[RpSentNow].ValueKind == JsonValueKind.String && one[RpSentNow].GetString() is { Length: > 0 and < 24 } key ? key : string.Empty,
+                one.GetArrayLength() > RpSentNow + 1 && one[RpSentNow + 1].ValueKind == JsonValueKind.String && one[RpSentNow + 1].GetString() is { Length: < 160 } drink ? drink : string.Empty));
         }
         return all;
     }
@@ -147,7 +148,9 @@ public sealed partial class Plugin {
                     else if(p.Side != RpHand(said.Side) && RpHeld(remote.Owner, said.Side) == null) p.Side = RpHand(said.Side);
                     if(p.Capacity > 0 && said.Doing < 0) {
                         RpTakeFill(item, said.Fill, dt);
-                        p.Liquid = said.Liquid;
+                        // (what it's called or what's on it, when that's changed; a made one's colours are worked out here as they are there)
+                        if(said.Drink.Length > 0 && item.SaidDrink != said.Drink) { item.SaidDrink = said.Drink; RpRecipes.Hear(scene, p, said.Drink, said.Fill, said.Liquid); }
+                        if(p.Recipe.Length == 0 && Vector3.DistanceSquared(p.Liquid, said.Liquid) > 1e-5f) p.Liquid = said.Liquid;
                         if(said.Strength >= 0) p.Strength = said.Strength;
                     }
                     if(p.Uncapped != said.Uncapped && said.Doing < 0) scene.SetCap(p.Id, said.Uncapped);

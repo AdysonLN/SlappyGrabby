@@ -21,6 +21,7 @@ public sealed class DrinkLevel
     Vector3 lastUp; float lastFill=-1;
     float level;
     public float Level=>level;         // the plane: up . p = level
+    public float Fill=>MathF.Max(lastFill,0);
     public Vector3 Up {get;private set;}=Vector3.UnitZ;
 
     DrinkLevel(PropRig rig)

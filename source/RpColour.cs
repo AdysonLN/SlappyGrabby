@@ -34,20 +34,52 @@ public sealed partial class Plugin {
         if(rpLiveBroken || p.Rig.Kind != "drink" || p.Rig.Can || !item.Shown || item.Hidden) return;
         var stand = RpModelOf((nint)p.Owner, item.Slot);
         if(stand == 0) { item.LiveOn = 0; return; }
+        if(p.Rig.Strips != 0 || p.Rig.Tops.Length > 0) { RpLivePaint(item, stand); return; }
         // (made in this colour: nothing to do till it's another)
         if(item.LiveOn != stand || item.LiveLook != item.Look) (item.LiveOn, item.LiveLook, item.LiveTint, item.LiveOk) = (stand, item.Look, p.Liquid, true);
         var now = clock.Elapsed.TotalSeconds;
         if(!item.LiveOk || Vector3.Distance(RpShown(item.LiveTint), RpShown(p.Liquid)) < .006f || now - item.LiveAt < .06) return;
         item.LiveAt = now;
         try {
-            if(RpRetint(stand, p.Type, p.Liquid)) item.LiveTint = p.Liquid; else item.LiveOk = false;
+            if(RpRetint(stand, p.Type, p.Rig, DrinkPaint.Plain(p.Liquid))) item.LiveTint = p.Liquid; else item.LiveOk = false;
         } catch(Exception ex) {
             rpLiveBroken = true;
             Log.Warning($"[props] a drink's colour can't be changed as it is here, its glass is made anew instead ({ex.Message})");
         }
     }
 
-    private unsafe bool RpRetint(nint stand, string type, Vector3 linear) {
+    /// <summary>One with layers, or something on it: painted from what's in it, whenever that's come out another colour somewhere.</summary>
+    private void RpLivePaint(RpItem item, nint stand) {
+        var p = item.P;
+        if(item.LiveOn != stand || item.LiveLook != item.Look) (item.LiveOn, item.LiveLook, item.LiveOk, item.Painted) = (stand, item.Look, true, null);
+        var now = clock.Elapsed.TotalSeconds;
+        if(!item.LiveOk || now - item.LiveAt < .06) return;
+        item.LiveAt = now;
+        var paint = RpPaintOf(item);
+        if(item.Painted is { } had && !paint.Off(had, .006f)) return;
+        try {
+            if(RpRetint(stand, p.Type, p.Rig, paint)) (item.Painted, item.LiveTint) = (paint, p.Liquid); else item.LiveOk = false;
+        } catch(Exception ex) {
+            rpLiveBroken = true;
+            Log.Warning($"[props] a drink's colour can't be changed as it is here, its glass is made anew instead ({ex.Message})");
+        }
+    }
+
+    /// <summary>How it's coloured now: what's in it by how high it is, and what's on it.</summary>
+    private static DrinkPaint RpPaintOf(RpItem item) {
+        var p = item.P;
+        var mix = p.Inside;
+        var paint = DrinkPaint.Plain(p.Liquid);
+        p.Dress.On(ref paint);
+        if(item.Drink is not { } drink || item.DrinkParts is not { } parts || p.Fill <= 0) return paint;
+        Span<float> heights = stackalloc float[12];
+        DrinkTables.Heights(parts, drink, p.Rig, heights);
+        // (froth goes down with the drink, and is gone before the last of it)
+        DrinkTables.Fill(ref paint, p.Rig, mix, heights, p.Rig.Surface(p.Fill).z, p.Dress.Froth * Math.Clamp(p.Fill * 1.6f, 0, 1), p.Dress.Foam);
+        return paint;
+    }
+
+    private unsafe bool RpRetint(nint stand, string type, PropRig rig, in DrinkPaint paint) {
         var draw = (DrawObject*)stand;
         if(draw == null || !ModelShown(stand) || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
         var model = (CharacterBase*)draw;
@@ -65,7 +97,7 @@ public sealed partial class Plugin {
             var solid = file.EndsWith("_b.mtrl", StringComparison.OrdinalIgnoreCase);
             if(RpTableOf(type, solid) is not { } table) return false;
             var mine = (byte[])table.Clone();
-            foreach(var row in new[] { 2, 3 }) for(var c = 0; c < 3; c++) BinaryPrimitives.WriteHalfLittleEndian(mine.AsSpan(64 * row + 2 * c), (Half)(c == 0 ? linear.X : c == 1 ? linear.Y : linear.Z));
+            DrinkTables.Write(mine, rig, solid, paint);
             var fresh = Texture.CreateTexture2D(8, 32, 1, TextureFormat.R16G16B16A16_FLOAT, TextureFlags.TextureType2D | TextureFlags.Managed | TextureFlags.Immutable, 7);
             if(fresh == null) return false;
             bool filled;

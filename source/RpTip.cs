@@ -60,7 +60,7 @@ public sealed class DrinkTip
 internal sealed class DrinkSips
 {
     const float D=MathF.PI/180;
-    readonly DrinkTip tip;readonly bool bottle;readonly float cap;
+    readonly DrinkTip tip;readonly bool bottle;readonly float cap,straw;
     float from=float.NaN,take,into,stuck,down;bool ending,heard;
     /// <summary>How far over it's to be (radians, from straight up). Head: how far back with it.</summary>
     public float Tilt {get;private set;}
@@ -70,7 +70,8 @@ internal sealed class DrinkSips
     public bool Done {get;private set;}
     /// <summary>The last mouthful's taken: it's only to come level again and away.</summary>
     public bool Ending=>ending;
-    public DrinkSips(PropRig rig,float capacityMl){tip=DrinkTip.Of(rig);bottle=rig.Cap.Length>0;cap=MathF.Max(capacityMl,1);}
+    /// <param name="straw">Drunk through one: how far over the glass is for that (0: from its lip).</param>
+    public DrinkSips(PropRig rig,float capacityMl,float straw=0){tip=DrinkTip.Of(rig);bottle=rig.Cap.Length>0;cap=MathF.Max(capacityMl,1);this.straw=straw;}
 
     float At(float fill)=>tip.Need(MathF.Max(fill,DrinkTip.Drops));
     void Begin(float fill,float ml)
@@ -89,6 +90,7 @@ internal sealed class DrinkSips
     internal float Step(float dt,float near,float tipped,float fill,bool more,RpGulp.Way way)
     {
         dt=Math.Clamp(dt,0,.1f);Swallow=0;
+        if(straw>0)return Draw(dt,near,fill,more,way);
         float over=bottle?9*D:1.6f*D,least=bottle?78*D:0;
         if(near<.97f&&!ending)
         {
@@ -128,6 +130,21 @@ internal sealed class DrinkSips
             if(w>=1){Down();Begin(goal,way.Ml);}
         }
         Head=Back(Tilt);
+        return fill;
+    }
+    // Up a straw: the glass stays as it is and the head too, and it goes down as it's drawn.
+    float Draw(float dt,float near,float fill,bool more,RpGulp.Way way)
+    {
+        Head=0;Tilt=straw*(.4f+.6f*Math.Clamp((near-.25f)/.72f,0,1));
+        if(near<.97f&&!ending){from=float.NaN;return fill;}
+        into+=dt;
+        if(ending){down+=dt;if(into>=way.Swallow)Down();Done=down>.2f&&heard;return fill;}
+        if(float.IsNaN(from))Begin(fill,way.Ml);
+        float u=Math.Clamp(into/way.Fills,0,1);fill=MathF.Min(fill,from-take*u*u*(3-2*u));
+        if(into>=way.Swallow)Down();
+        if(u<1)return fill;
+        if(from-take<=.0005f||!more){ending=true;down=0;return MathF.Max(from-take,0);}
+        if(into>=way.Every){Down();Begin(from-take,way.Ml);}
         return fill;
     }
     /// <summary>The head with it: hardly for a full glass, well back for the last of one.</summary>

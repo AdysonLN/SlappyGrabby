@@ -42,6 +42,16 @@ public sealed partial class Plugin {
         "rp_winebottle" => new(RpHoldKind.Wrap, .0366f), "rp_champagne" => new(RpHoldKind.Wrap, .0417f), "rp_water" => new(RpHoldKind.Wrap, .0319f),
         "rp_can_energy" => new(RpHoldKind.Wrap, .0268f), "rp_can_citrus" or "rp_can_cola" => new(RpHoldKind.Wrap, .0325f),
         "rp_wine" or "rp_martini" or "rp_coupe" => new(RpHoldKind.Pinch, .0045f),
+        // (by the handle: the hand closes on that, and the cup's so far off it)
+        "rp_mug" => new(RpHoldKind.Wrap, .0045f, Turned: 82, OverX: .0654f, OverY: -.0089f),
+        "rp_latte" => new(RpHoldKind.Wrap, .0036f, Turned: 82, OverX: .0550f, OverY: -.0075f),
+        "rp_coffeepot" => new(RpHoldKind.Wrap, .0058f, Turned: 82, OverX: .0902f, OverY: -.0124f),
+        "rp_teapot" => new(RpHoldKind.Wrap, .0046f, Turned: 82, OverX: .0882f, OverY: -.0120f),
+        "rp_milkjug" => new(RpHoldKind.Wrap, .0036f, Turned: 82, OverX: .0604f, OverY: -.0083f),
+        "rp_cup" => new(RpHoldKind.Pinch, .0037f, Turned: 114, OverX: .0604f, OverY: .0267f),
+        "rp_espresso" => new(RpHoldKind.Pinch, .0030f, Turned: 114, OverX: .0380f, OverY: .0168f),
+        "rp_teacup" => new(RpHoldKind.Pinch, .0027f, Turned: 114, OverX: .0581f, OverY: .0256f),
+        "rp_soda" => new(RpHoldKind.Wrap, .0325f), "rp_shake" => new(RpHoldKind.Wrap, .0316f), "rp_iced" => new(RpHoldKind.Wrap, .0362f), "rp_togo" => new(RpHoldKind.Wrap, .0362f),
         "rp_vape" => new(RpHoldKind.Pinch, .0091f, Flat: true), "rp_vapepen" => new(RpHoldKind.Pinch, .0087f, Flat: true), "rp_rose" => new(RpHoldKind.Pinch, .0028f),
         "rp_lipstick" => new(RpHoldKind.Cup, .0110f), "rp_ringbox" => new(RpHoldKind.Palm, .0290f), "rp_gift" => new(RpHoldKind.Palm, .0780f),
         "rp_joint" => new(RpHoldKind.Between, .0046f), "rp_cigarette" => new(RpHoldKind.Between, .0039f),
@@ -101,7 +111,7 @@ public sealed partial class Plugin {
             case RpHoldKind.Cup: return RpCup(how, hand, radius, spot * size / palm);
             case RpHoldKind.Palm: return RpOnPalm(how, hand, spot * size / palm);
             case RpHoldKind.Between: return RpBetween(how, hand, radius);
-            case RpHoldKind.Pinch: return RpPinch(how, hand, radius);
+            case RpHoldKind.Pinch: return RpOver(how, RpPinch(how, hand, radius), size / palm);
             // (pinched, and the same pinch with it the other way round in it: its lit end down past the other fingers. Rolled on between
             // the pads a little - just turned about, a drag had the elbow up at the shoulder)
             case RpHoldKind.Dart: {
@@ -118,12 +128,16 @@ public sealed partial class Plugin {
             case RpHoldKind.Box: return RpBox(how, hand, radius);
             case RpHoldKind.Shield: return RpShield(how, size / palm);
             default: {
-                var wrap = RpWrap(how, hand, radius);
-                if(how.OverX == 0 && how.OverY == 0) return wrap;
-                var side = RpAcross(wrap.Axis, wrap.Side, Vector3.UnitX);
-                return wrap with { At = wrap.At + (side * how.OverX + Vector3.Cross(side, wrap.Axis) * how.OverY) * (size / palm) };
+                return RpOver(how, RpWrap(how, hand, radius), size / palm);
             }
         }
+    }
+
+    /// <summary>One that's held off its middle.</summary>
+    private static RpGripped RpOver(in RpHow how, RpGripped held, float metre) {
+        if(how.OverX == 0 && how.OverY == 0) return held;
+        var side = RpAcross(held.Axis, held.Side, Vector3.UnitX);
+        return held with { At = held.At + (side * how.OverX + Vector3.Cross(side, held.Axis) * how.OverY) * metre };
     }
 
     // ---- the fingers

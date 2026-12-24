@@ -10,13 +10,13 @@ public sealed class GlassIce
 {
     public const int First=2, Most=6;
     struct Cube {public Vector3 Rest,At,Go;public Quaternion Turn;public Vector3 Spin;public float Half;}
-    readonly Cube[] cubes;readonly float[][] inner;readonly float floor,rim;
+    readonly Cube[] cubes;readonly float[][] inner;readonly float floor,rim,sinks;
     /// <summary>One's just knocked on the glass or another: how hard (metres a second) - 0: none. For a clink.</summary>
     public float Clink {get;private set;}
     public int Count => cubes.Length;
     GlassIce(PropRig rig)
     {
-        inner=rig.Inner;floor=inner[0][0];rim=inner[^1][0];cubes=new Cube[Math.Min(rig.Ice.Length,Most)];
+        inner=rig.Inner;floor=inner[0][0];rim=inner[^1][0];cubes=new Cube[Math.Min(rig.Ice.Length,Most)];sinks=rig.Floats>0?rig.Floats:.9f;
         for(int i=0;i<cubes.Length;i++){var q=rig.Ice[i];cubes[i]=new(){Rest=new(q[0],q[1],q[2]),At=new(q[0],q[1],q[2]),Half=q[3],Turn=Quaternion.Identity};}
     }
     public static GlassIce For(PropRig rig)=>rig.Ice.Length>0&&rig.Inner.Length>1?new(rig):null;
@@ -49,7 +49,7 @@ public sealed class GlassIce
             ref var c=ref cubes[i];
             // how much of it's under: a cube's floats with nine tenths
             float deep=wet?Math.Clamp((level-Vector3.Dot(surface,c.At)+c.Half)/(2*c.Half),0,1):0;
-            var push=up*(heavy*(deep/.9f-1))-shove*(1-deep);
+            var push=up*(heavy*(deep/sinks-1))-shove*(1-deep);
             c.Go+=push*t;c.Go*=MathF.Exp(-t*(1.2f+7.5f*deep));
             c.At+=c.Go*t;
             // it lies flat on the drink, as near as it's turned: the side that's nearest up goes up

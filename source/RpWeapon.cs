@@ -93,8 +93,12 @@ public sealed partial class Plugin {
     internal static Dictionary<string, string> LoosePictures(string folder, IReadOnlyDictionary<string, SlappyProps.PropRig> rigs) {
         var to = new Dictionary<string, string>();
         foreach(var (type, rig) in rigs)
-            foreach(var (game, file) in rig.Paths)
-                if(game.EndsWith(".tex", StringComparison.Ordinal) && game[(game.LastIndexOf('/') + 1)..].StartsWith("rp_", StringComparison.Ordinal)) to[game] = Path.GetFullPath(Path.Combine(folder, "assets", type, file));
+            foreach(var (game, file) in rig.Paths) {
+                if(!game.EndsWith(".tex", StringComparison.Ordinal) || !game[(game.LastIndexOf('/') + 1)..].StartsWith("rp_", StringComparison.Ordinal)) continue;
+                to[game] = Path.GetFullPath(Path.Combine(folder, "assets", type, file));
+                // (the same with a drink that can't be seen through, for the glasses that have one: SlappyProps.PropFiles)
+                if(rig.Strips != 0 && file == $"rp_{type}_n.tex" && Path.GetFullPath(Path.Combine(folder, "assets", type, $"rp_{type}_c_n.tex")) is var thick && File.Exists(thick)) to[game.Replace($"rp_{type}_n.tex", $"rp_{type}_k.tex")] = thick;
+            }
         return to;
     }
 

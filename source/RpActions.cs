@@ -228,7 +228,7 @@ public sealed partial class PropScene
         var p=j.P;float dt=j.Was>0?(float)(clock-j.Was):0,head=0;j.Was=clock;
         if(!j.Left)
         {
-            j.Sips??=new DrinkSips(p.Rig,p.Capacity);
+            j.Sips??=new DrinkSips(p.Rig,p.Capacity,p.ByStraw?GlassTops.StrawTilt(p.Rig):0);
             // (nobody carrying it - out of sight - and it's drunk all the same)
             float near=age>DrinkThere+1.2f?1:p.Near,had=p.Fill;
             p.Fill=j.Sips.Step(dt,near,p.Tipped,p.Fill,j.Held,j.Gulp.Ways);
@@ -244,7 +244,9 @@ public sealed partial class PropScene
         float gone=age-j.LeftAt,reach=Ease((p.Near-.6f)/.4f)*(j.Left?1-Ease(gone/.3f):1),after=j.Left?Ease((gone-.12f)/.22f)*(1-Ease((gone-.40f)/.22f)):0;
         float swallow=Math.Clamp(j.Gulp.Now.Rise,0,1);
         // The eyes half shut while it goes down, wholly for the last of a glass.
-        faces.Add(new(p.Owner,j.R.Action,.20f*reach+.05f*swallow,.52f*reach,swallow,.10f*swallow,0,(j.R.Action==Use.Finish?.72f:.42f)*reach,.55f*after,Math.Max(reach,after),head*reach/HeadBack));
+        // (round a straw: the lips forward and nearly shut, the eyes hardly)
+        bool straw=p.ByStraw;
+        faces.Add(new(p.Owner,j.R.Action,(straw?.04f:.20f)*reach+(straw?0:.05f)*swallow,(straw?.85f:.52f)*reach,swallow,(straw?.22f*reach:.10f*swallow),0,(straw?.22f:j.R.Action==Use.Finish?.72f:.42f)*reach,.55f*after,Math.Max(reach,after),head*reach/HeadBack));
         return j.Left&&gone>DrinkBack&&j.Gulp.Over?"complete":null;
     }
     const float HeadBack=23*MathF.PI/180;                      // (RpHead's all the way back: its neck and head together)
@@ -304,6 +306,7 @@ public sealed partial class PropScene
                 tilt=MathF.Max(.22f,tilt-MathF.Asin(Math.Clamp(forward.Y,-.8f,.8f)));
                 var turn=q*Rot(X,-MathF.PI/2-tilt);
                 var lip=new Vector3(rig.Rim)+Y*r;
+                if(p.ByStraw){var end=GlassTops.StrawMouth(rig);tilt=GlassTops.StrawTilt(rig);turn=q*Rot(X,-MathF.PI/2-tilt);lip=new(0,end.Out,rig.Grip[2]+end.Along);}
                 var goal=AtSocket(p,lip,face+forward*.003f,turn);
                 p.AtLips=carried&&u<j.Hold;p.Tilt=tilt;
                 if(!carried&&!Move(p,goal,window,active))return "lost mouth contact";

@@ -38,6 +38,8 @@ public sealed class Prop
         Capacity=rig.Kind is "drink" or "shaker"?EffectCues.CapacityMl(rig):0;
         if(Capacity>0) Liquid=Linear(rig.Kind=="shaker"?"ed9152":rig.Looks);
         Strength=RpStrength.Of(type,rig.Strength);IceOn=rig.Ice.Length>0;
+        Tops=GlassTops.Usual(rig);Dress=DrinkDress.Usual;
+        if(RpRecipes.Starts.TryGetValue(type,out var own)&&Capacity>0){Mix=RpMix.Full(RpRecipes.Things[own].Drink,Capacity*fill);Liquid=Mixed=RpRecipes.Middle(Mix);}
     }
     public long Id {get;}
     public string Type {get;}
@@ -64,6 +66,31 @@ public sealed class Prop
     internal Vector3 Mixed;                                     // (...and the colour that came to)
     internal RpMix Mix;                                         // (what's been poured together in it, while it's that)
     public float Strength {get;internal set;}                   // how much of it is alcohol, 0 to 1
+    public Top Tops {get;internal set;}                         // what's on it (its ice apart: IceOn, marshmallows too)
+    public DrinkDress Dress {get;internal set;}                 // froth, a pattern on it, what colour its straw is and the like
+    public string Recipe {get;internal set;}="";                // made from: as it's made, till something else is poured in
+    /// <summary>What's in it, as it's mixed - only its colour, if that's all that's known.</summary>
+    internal RpMix Inside
+    {
+        get
+        {
+            if(Mix==null||Vector3.DistanceSquared(Mixed,Liquid)>1e-6f)
+            {
+                Mix=RpMix.Full(new(new(MathF.Pow(MathF.Max(Liquid.X,0),1/2.2f),MathF.Pow(MathF.Max(Liquid.Y,0),1/2.2f),MathF.Pow(MathF.Max(Liquid.Z,0),1/2.2f))),MathF.Max(Ml,.1f));Mixed=Liquid;
+            }
+            if(Mix.Ml>Ml+.01f)Mix.Take(Mix.Ml-Ml);
+            // (filled up again: as it was made, or as it's always been)
+            else if(Ml>.1f&&Mix.Ml<Ml-.5f)
+            {
+                if(Mix.Ml<.5f)Mix=RpRecipes.Find(Recipe) is {} made&&made.Glass==Type?RpRecipes.Make(made,Rig,Capacity).Mix:RpRecipes.Starts.TryGetValue(Type,out var own)?RpMix.Full(RpRecipes.Things[own].Drink,Ml):RpMix.Full(new(new(MathF.Pow(MathF.Max(Liquid.X,0),1/2.2f),MathF.Pow(MathF.Max(Liquid.Y,0),1/2.2f),MathF.Pow(MathF.Max(Liquid.Z,0),1/2.2f))),Ml);
+                Mix.Be(Ml);
+            }
+            return Mix;
+        }
+    }
+    /// <summary>Can't be seen through.</summary>
+    internal bool Clouded=>Rig.Strips!=0&&Fill>0&&RpRecipes.Thick(Inside);
+    public bool ByStraw=>GlassTops.ByStraw(Rig,Tops);
     public bool IceOn {get;internal set;}                       // its ice in it, if it comes with any
     static Vector3 Linear(string hex)
     {
@@ -85,6 +112,7 @@ public sealed class Prop
     public float Tilt {get;internal set;}                       // a glass there: how far over
     public float Away {get;internal set;}                       // how far from where it's held to what it's doing (0 to 1)
     public Vector3? HandWay {get;internal set;}                 // which side of it the hand's on there (the fingers' way), if that's told
+    public float? Turned {get;set;}                             // one with a handle: which way round it is in a left hand (degrees; the host's hold)
     public bool Placing {get;internal set;}                     // moved by the scene for all that: poured from, put down
     public Prop Pack {get;internal set;}                        // still in a pack: that one
     public bool Reaching {get;internal set;}                    // ...a hand on its way to it, or there
@@ -248,8 +276,35 @@ public sealed partial class PropScene
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Rig.Ice.Length==0)return false;
         p.IceOn=on;return true;
     }
+    /// <summary>Made: in the glass it's in, if that's the right one - what's in it, what's on it.</summary>
+    internal bool Make(long actor,long id,RpRecipes.Recipe r)
+    {
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Capacity<=0||p.Type!=r.Glass)return false;
+        var m=RpRecipes.Make(r,p.Rig,p.Capacity);
+        (p.Mix,p.Fill,p.Strength,p.Tops,p.Dress,p.Recipe)=(m.Mix,m.Fill,m.Strength,m.Tops&~(Top.Ice|Top.Fluff),m.Dress,r.Id);
+        p.Liquid=p.Mixed=RpRecipes.Middle(m.Mix);p.IceOn=(m.Tops&(Top.Ice|Top.Fluff))!=0;
+        return true;
+    }
+    public bool SetTop(long actor,long id,Top top,bool on)
+    {
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||(GlassTops.Can(p.Rig)&top)==0)return false;
+        if((top&(Top.Ice|Top.Fluff))!=0){p.IceOn=on;return true;}
+        // (one or the other through the same hole, on the same spot)
+        p.Tops=on?p.Tops|top:p.Tops&~top;return true;
+    }
+    public void Dress(long id,Top tops,DrinkDress dress){if(items.TryGetValue(id,out var p)){p.Tops=tops&GlassTops.Can(p.Rig)&~(Top.Ice|Top.Fluff);p.Dress=dress;}}
+    /// <summary>Some more of something in it: slowly, it stays on what's there or goes under it.</summary>
+    internal bool AddTo(long actor,long id,string thing,float ml,bool slowly)
+    {
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Rig.Can&&p.Rig.Solid==0||!RpRecipes.Things.TryGetValue(thing,out _))return false;
+        ml=MathF.Min(ml,p.Capacity-p.Ml);if(ml<.5f)return Reject("It's full");
+        if(p.Ml<.3f){p.Mix=new();p.Strength=0;p.Dress=DrinkDress.Usual with {Straw=p.Dress.Straw};p.Mixed=p.Liquid;}
+        var mix=p.Inside;p.Strength=RpRecipes.Add(mix,p.Strength,thing,ml,slowly);p.Fill=Math.Clamp(p.Fill+ml/p.Capacity,0,1);p.Liquid=p.Mixed=RpRecipes.Middle(mix);p.Recipe="";return true;
+    }
+    /// <summary>Stirred till it's all one.</summary>
+    public bool StirIt(long actor,long id){if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Fill<=0)return false;p.Inside.Stir(4);p.Dress=p.Dress with {Art=Art.None};p.Liquid=p.Mixed=RpRecipes.Middle(p.Mix);return true;}
     // Another drink in it: that colour (as light goes), and nothing of what was mixed before.
-    public void SetColour(long id,Vector3 linear){if(items.TryGetValue(id,out var p)&&!p.Busy&&p.Capacity>0&&Finite(linear)){p.Liquid=Vector3.Clamp(linear,default,Vector3.One);p.Mix=null;}}
+    public void SetColour(long id,Vector3 linear){if(items.TryGetValue(id,out var p)&&!p.Busy&&p.Capacity>0&&Finite(linear)){p.Liquid=Vector3.Clamp(linear,default,Vector3.One);p.Mix=null;p.Recipe="";}}
     public void SetStrength(long id,float strength){if(items.TryGetValue(id,out var p)&&float.IsFinite(strength))p.Strength=Math.Clamp(strength,0,1);}
     // Local bar setup command. Use it to stock a shaker or replenish a bottle outside an action.
     public bool Stock(long actor,long id,float ml,Vector3 linearRgb)

@@ -34,8 +34,8 @@ public sealed partial class PropScene
         var inward=Vector3.Transform(-Sign(p.Side)*X,Facing(ahead));
         return Facing(Unit(inward-ahead*.3f,inward))*Rot(X,tilt-MathF.PI/2);
     }
-    static Vector3 LipOf(PropRig rig)=>rig.Kind=="shaker"?new Vector3(0,0,.218f):new Vector3(rig.Rim)-(rig.Cap.Length>0?default:Y*rig.Wall[^1][1]);
-    internal static float LipWide(PropRig rig)=>rig.Kind=="shaker"?.011f:rig.Wall[^1][1];
+    static Vector3 LipOf(PropRig rig)=>rig.Spout.Length==3?new Vector3(rig.Spout[0],rig.Spout[1],rig.Spout[2]):rig.Kind=="shaker"?new Vector3(0,0,.218f):new Vector3(rig.Rim)-(rig.Cap.Length>0?default:Y*rig.Wall[^1][1]);
+    internal static float LipWide(PropRig rig)=>rig.Spout.Length==3?.007f:rig.Kind=="shaker"?.011f:rig.Wall[^1][1];
     // (out of a neck along it; over an edge ahead and a little down)
     internal static Vector3 PourWay(Quaternion turn){var axis=Vector3.Transform(Z,turn);return Unit(Flat(axis)+Y*MathF.Min(axis.Y,-.25f),-Y);}
     // Where a hand has it, for what runs out to land in the middle of the glass.
@@ -73,6 +73,8 @@ public sealed partial class PropScene
         {
             var flow=FlowOf(p.Rig);
             runs=MathF.Min(flow==null?most*Ease(u/.3f):flow.Out(f.Tilt,p.Fill),most*1.15f);
+            // (over as far as it goes, and a few drops left: they come out too - a pot's spout is never quite empty by the sums)
+            if(flow!=null&&p.Ml<3&&f.Tilt>=to-.05f)runs=MathF.Max(runs,5);
             var ml=MathF.Min(runs*dt,MathF.Min(MathF.Min(p.Ml,room),f.Want-f.Sent));
             if(ml>0){p.Fill=MathF.Max(0,p.Fill-ml/p.Capacity);f.Sent+=ml;f.Falling.Enqueue((clock,ml));}
         }
@@ -86,6 +88,8 @@ public sealed partial class PropScene
         if(f.Ends&&f.Falling.Count==0&&float.IsPositiveInfinity(j.Hold))j.Hold=MathF.Max(u,0);
         p.Open=p.Uncapped?1:gate;
         var goal=PourFrom(p,t,a,f.Tilt,MathF.Max(f.Rate,8));
+        // (a spout's where it is: the hand on the handle across from it)
+        if(p.Rig.Spout.Length==3&&p.Turned is {} turned)p.HandWay=Vector3.Transform(X,Quaternion.Normalize(goal.Turn*Rot(Z,-(p.Side==Hand.Right?turned:180-turned)*MathF.PI/180)));
         bool transferring=u>=0&&float.IsPositiveInfinity(j.Hold);
         if(!Move(p,goal,window,transferring)||(transferring&&!t.Placed&&!Contact(t,t.Grip)))return "lost pour alignment";
         if(runs>.5f)running.Add(new(p.Id,t.Id,runs));
@@ -96,16 +100,14 @@ public sealed partial class PropScene
     {
         float had=t.Ml;
         // (a drink's a colour for the light it takes out: blue and yellow are green, not grey. Mixed as it goes in, and it stays so)
-        if(had<.3f){t.Liquid=from.Liquid;t.Mix=null;}
-        else
-        {
-            static Vector3 Shown(Vector3 c)=>new(MathF.Pow(MathF.Max(c.X,0),1/2.2f),MathF.Pow(MathF.Max(c.Y,0),1/2.2f),MathF.Pow(MathF.Max(c.Z,0),1/2.2f));
-            if(t.Mix==null||Vector3.DistanceSquared(t.Mixed,t.Liquid)>1e-6f)t.Mix=RpMix.Full(new(Shown(t.Liquid)),had);
-            else if(t.Mix.Ml>had)t.Mix.Take(t.Mix.Ml-had);
-            t.Mix.Pour(new(Shown(from.Liquid)),ml,1);t.Mix.Stir(12);
-            var c=t.Mix.Colour(.5f);
-            t.Liquid=t.Mixed=new(MathF.Pow(c.X,2.2f),MathF.Pow(c.Y,2.2f),MathF.Pow(c.Z,2.2f));
-        }
+        // (what's known of it goes with it: milk stays milk, fizz fizz)
+        var of=from.Inside;
+        if(had<.3f){t.Mix=new();t.Dress=DrinkDress.Usual with {Straw=t.Dress.Straw};}
+        var mix=had<.3f?t.Mix:t.Inside;
+        // (off the top of the other: a little of that kept, for what's still to come)
+        mix.PourFrom(of,MathF.Min(ml,of.Ml),1);if(of.Ml<ml)of.Clear();mix.Stir(12);
+        t.Liquid=t.Mixed=RpRecipes.Middle(mix);t.Recipe="";
+        if(t.Dress.Art!=Art.None)t.Dress=t.Dress with {Art=Art.None};
         t.Strength=RpStrength.Mixed(had,t.Strength,ml,from.Strength);
         t.Fill=Math.Clamp(t.Fill+ml/t.Capacity,0,1);
     }

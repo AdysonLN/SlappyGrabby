@@ -42,6 +42,16 @@ public sealed class PropRig
     public float Shell { get; set; }
     public float[] Cross { get; set; } = [];       // not a round one: half its width, half its depth, its corners; a box up to this high, round from there
     public float[][] Ice { get; set; } = [];       // its cubes, each on a bone from 2 on: where, half its size, how it's turned
+    public int Strips { get; set; }                // its drink's coloured by height: a pair of rows between each two of its rings (RpLook.cs)
+    public int Solid { get; set; }                 // china, steel: what's in it is only seen from above
+    public string[] Tops { get; set; } = [];       // what it can have on it (RpTops.cs)
+    public string[] Usual { get; set; } = [];      // ...and has from the start
+    public float[] Straw { get; set; } = [];       // a straw's: its foot, where it's over the lip, its end, how thick (half)
+    public float[] Cream { get; set; } = [];       // whipped cream: how wide it's made, how high its top is
+    public float[][] Sprig { get; set; } = [];     // mint: how far its leaves reach, from low to high (over the fullest it gets)
+    public float[] Saucer { get; set; } = [];      // there when it's put down: how thick it is under the cup
+    public float[] Spout { get; set; } = [];       // a pot's: where it runs out (over -y, as a glass's lip)
+    public float Floats { get; set; }              // what floats in it: how much of it's under (0: ice)
     public string Looks => Pours.Length>0?Pours:Colors[1];
     public string Pours { get; set; } = "";        // what comes out of it, when dark glass makes that look like something else
     // (a can: a drink you never see, through a hole in its lid, on its front - nothing goes in there)

@@ -75,6 +75,8 @@ internal sealed class RpMix {
         var lab = Lab(Look(p)); p.Vivid = p.Strong * MathF.Sqrt(lab.Y * lab.Y + lab.Z * lab.Z); p.Bright = p.Strong * lab.X;
         return p;
     }
+    /// <summary>So much of it altogether, as it's mixed (filled up again).</summary>
+    internal void Be(float ml) { if(Ml <= 0) return; var by = ml / Ml; for(var i = 0; i < parts.Count; i++) { var p = parts[i]; p.Ml *= by; parts[i] = p; } Ml = ml; }
     internal void Clear() { parts.Clear(); Ml = 0; Stirred = 1; }
     internal static RpMix Full(in Drink d, float ml) { var g = new RpMix(); g.parts.Add(Of(d, ml)); g.Ml = ml; return g; }
 

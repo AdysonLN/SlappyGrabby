@@ -9,6 +9,8 @@ namespace GrabbySlappy;
 // RpMotion.cs, the arms: RpMotionData.cs ("Rp prop animations"). Here: from a prop, a body and how you've moved the hand to that,
 // and back. All in the arm's own frame (HandPlace's: the left arm, metres of it).
 public sealed partial class Plugin {
+    /// <summary>The arm for it: through a straw it's held lower.</summary>
+    private static PropArms.Row RpArmRow(Prop p) => p.ByStraw && PropArms.All.TryGetValue(p.Type + ".straw", out var by) ? by : PropArms.All[RpHoldType(p)];
     private static bool RpCarries(Prop p) => p.Side != null && p.ByHand && PropArms.All.ContainsKey(RpHoldType(p));
 
     /// <summary>An arm carrying something, this moment: the body it's on and what's asked of it.</summary>
@@ -30,7 +32,8 @@ public sealed partial class Plugin {
         private Vector3 heldUp = Vector3.UnitY, spotOff;   // (what the solver's wrist didn't give of what was asked: that's kept to)
         private Quaternion handOff = Quaternion.Identity, kept = Quaternion.Identity;   // (kept: the prop's own turn in the hand)
         private float round, roundTo;                      // (turned further than a wrist goes: the hand's gone round what it holds, by so much)
-        private bool toLips, taking;                       // (taking: out of a pack - there instead of to the lips)
+        private bool toLips, taking;
+        private bool straw;                                // (it's drunk through one)                       // (taking: out of a pack - there instead of to the lips)
         // (the arm at the pack, and which side of the cigarette its hand's on: worked out with the pack's own - PropScene.PackSpot)
         private static readonly float[] TakeArm = { 0, 0, 0, .0052f, .0873f, -.4522f, .4001f, .4699f, 1.9055f, -.2199f, .1834f, -.0019f };
         private static readonly Vector3 TakeSide = new(-.76f, .41f, -.50f);
@@ -53,7 +56,7 @@ public sealed partial class Plugin {
         internal void Step(float dt, Prop p, SignEditData edit, RpHandForm form, float palm, uint seed, float much, in RpBodyNow b) {
             dt = Math.Clamp(dt, .0005f, .1f);
             var (o, toTable) = (b.Outward, b.ToTable);
-            var row = PropArms.All[RpHoldType(p)];
+            var row = RpArmRow(p);
             var smoke = p.Rig.Kind == "smoke";
             var glass = p.Rig.Kind == "drink";
             var back = Quaternion.Inverse(b.Chest);
@@ -62,8 +65,9 @@ public sealed partial class Plugin {
             // how it's held, in this hand
             var other = type != RpHoldType(p);
             var takes = p.Goal != null || taking && Motion.Travel > 0;
-            var again = other || takes != taking || worked.Size != p.Size || worked.Form != form || MathF.Abs(palm - worked.Palm) > .01f * palm;
+            var again = other || straw != p.ByStraw || takes != taking || worked.Size != p.Size || worked.Form != form || MathF.Abs(palm - worked.Palm) > .01f * palm;
             taking = takes;
+            straw = p.ByStraw;
             if(again) {
                 var how = RpHowOf(p);
                 var (inHand_, atMouth) = smoke ? RpSmokeHolds(how, p.Pose) : (how, how);
@@ -73,7 +77,7 @@ public sealed partial class Plugin {
                 (held, atLips) = (Of(HeldBy), Of(LipsBy));
                 var size = p.Size * b.ToTable;
                 // (a glass: its rim, the nearest of it. A bottle: the lips over its opening - off one edge of a neck so narrow it flipped to the other)
-                mouth = taking ? default : glass ? new((p.Rig.Rim[2] - p.Rig.Anchor.Z) * size, p.Rig.Cap.Length > 0 ? 0 : p.Rig.Wall[^1][1] * size) : new((p.Rig.Mouth.Length == 3 ? p.Rig.Mouth[2] - p.Rig.Anchor.Z : 0) * size, 0);
+                mouth = taking ? default : straw ? new(GlassTops.StrawMouth(p.Rig).Along * size, GlassTops.StrawMouth(p.Rig).Out * size) : glass ? new((p.Rig.Rim[2] - p.Rig.Anchor.Z) * size, p.Rig.Cap.Length > 0 ? 0 : p.Rig.Wall[^1][1] * size) : new((p.Rig.Mouth.Length == 3 ? p.Rig.Mouth[2] - p.Rig.Anchor.Z : 0) * size, 0);
                 (type, worked) = (RpHoldType(p), (palm, p.Size, form));
             }
             if(other) life = new PropLife(seed, smoke ? PropLife.Kind.Smoke : glass ? PropLife.Kind.Glass : PropLife.Kind.Other);
@@ -136,7 +140,7 @@ public sealed partial class Plugin {
             }
 
             // (what's at the lips is the lowest of its rim: that's where the drink is)
-            if(glass) mouth = mouth with { Down = -Own(Vector3.UnitY) };
+            if(glass && !straw) mouth = mouth with { Down = -Own(Vector3.UnitY) };
             // to the lips, and back
             if(p.AtLips && !toLips) { Motion.ToLips(taking ? TakeArm : row.Lips, PropScene.There(p)); since = 0; if(Motion.Travel <= 0) tipped = float.NaN; }
             else if(!p.AtLips && toLips) Motion.Back(PropScene.Back(p));
@@ -155,7 +159,7 @@ public sealed partial class Plugin {
                 if(glass) {
                     // (over as far as it's asked, from straight up - the world's, whatever the head and the chest do: DrinkSips)
                     // (off them it only ever comes further up, never over again: that was a hop)
-                    var to = toLips ? p.Tilt : MathF.Min(float.IsNaN(tipped) ? 9 : tipped, Tilt(p.Rig, .85f) * (p.Rig.Cap.Length > 0 ? .77f : .40f));
+                    var to = toLips ? p.Tilt : MathF.Min(float.IsNaN(tipped) ? 9 : tipped, (straw ? GlassTops.StrawTilt(p.Rig) : Tilt(p.Rig, .85f)) * (p.Rig.Cap.Length > 0 ? .77f : .40f));
                     if(float.IsNaN(tipped)) tipped = to;
                     tipped += Math.Clamp((to - tipped) * (1 - MathF.Exp(-dt / .06f)), -3.2f * dt, 3.2f * dt);
                     var straight = Own(Vector3.UnitY);
