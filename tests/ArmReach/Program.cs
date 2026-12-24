@@ -243,7 +243,7 @@ internal static class Program {
         ("left thigh, front", new(0.09f, 0.75f, 0.07f), Vector3.UnitZ, true, true),
         ("right shoulder, front", new(-0.13f, 1.3f, 0.02f), Vector3.UnitZ, true, false),
         ("left shoulder, back", new(0.12f, 1.29f, -0.09f), -Vector3.UnitZ, false, true),
-        // (the back as the user slid over it 2026-12-20 with the left hand - their spots, 2 cm forward for the rest pose)
+        // (the back as a left hand was slid over it in the game - those spots, 2 cm forward for the rest pose)
         ("back, by the spine at chest height", new(0.01f, 1.24f, -0.095f), -Vector3.UnitZ, false, false),
         ("back, right of the spine, shoulder height", new(-0.04f, 1.28f, -0.095f), -Vector3.UnitZ, false, false),
         ("back, left shoulder blade", new(0.07f, 1.22f, -0.095f), -Vector3.UnitZ, false, true),
