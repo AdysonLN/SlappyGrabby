@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Numerics;
+using FFXIVClientStructs.Havok.Animation.Rig;
+using SlappyProps;
+
+namespace SlappyProps {
+    /// <summary>How far someone's body comes out, height by height, off the middle of their shoulders and the way their chest faces: for a box, a
+    /// pack of six to be held clear of it. In their model's own size.</summary>
+    public sealed class BodyRoom {
+        internal const int Bins = 32;
+        internal const float Tall = .035f, Top = .12f;       // (each bin; where the first one starts, over the shoulders)
+        internal readonly float[] Front = new float[Bins], Left = new float[Bins], Right = new float[Bins];   // (nothing there: 0)
+        internal const float Gap = .012f;
+
+        internal static int Bin(float y) => (int)MathF.Floor((Top - y) / Tall);
+        private static float Most(float[] of, float low, float high) {
+            var most = 0f;
+            for(var i = Math.Max(0, Bin(high)); i <= Math.Min(Bins - 1, Bin(low)); i++) most = MathF.Max(most, of[i]);
+            return most;
+        }
+
+        /// <summary>Where something held there is to be, to be clear of them (metres, off the middle of the shoulders). side: ahead of them
+        /// (-1), or off their left (0) or right (1).</summary>
+        internal Vector3 Clear(PropRig rig, float size, Quaternion turn, Vector3 at, float scale, int side) {
+            if(rig.Box.Length != 6 || scale <= 0) return at;
+            Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+            for(var i = 0; i < 8; i++) {
+                var corner = new Vector3(rig.Box[(i & 1) * 3], rig.Box[(i >> 1 & 1) * 3 + 1], rig.Box[(i >> 2) * 3 + 2]);
+                var is_ = at + Vector3.Transform((corner - rig.Anchor) * size, turn);
+                (low, high) = (Vector3.Min(low, is_), Vector3.Max(high, is_));
+            }
+            float bottom = low.Y / scale, top = high.Y / scale;
+            // (+X: their left)
+            if(side < 0) return at with { Z = at.Z + MathF.Max(0, (Most(Front, bottom, top) + Gap) * scale - low.Z) };
+            return side == 0 ? at with { X = at.X + MathF.Max(0, (Most(Left, bottom, top) + Gap) * scale - low.X) }
+                : at with { X = at.X - MathF.Max(0, (Most(Right, bottom, top) + Gap) * scale + high.X) };
+        }
+    }
+}
+
+namespace GrabbySlappy {
+    // What's big is held clear of whoever holds it, however they're built: their skin looked over now and then for how far it comes out.
+    public sealed partial class Plugin {
+        private readonly ConcurrentDictionary<nint, BodyRoom> rpRooms = new();
+        private readonly Dictionary<nint, long> rpBulkAt = new();
+        private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> rpRoomSkin = new();
+        private readonly List<SkinVertex> rpRoomOf = new();
+
+        /// <summary>Held ahead of them on a hand (-1), down at their side (1); neither: 0.</summary>
+        private static int RpBulky(PropRig rig) => rig.Box.Length != 6 ? 0 : rig.Kind switch { "box" or "ashtray" or "gift" => -1, "crate" => 1, _ => 0 };
+
+        /// <summary>(The UI, every frame) everyone who holds something big, once a second.</summary>
+        private void RpRoomsStep() {
+            var now = Environment.TickCount64;
+            foreach(var item in rpItems.Values) {
+                if(item.P.Side == null || item.P.Placed || RpBulky(item.P.Rig) == 0) continue;
+                var who = (nint)item.P.Owner;
+                if(now - rpBulkAt.GetValueOrDefault(who) < 1000 || !ObjectAlive(who)) continue;
+                if(rpBulkAt.Count > 64) { rpBulkAt.Clear(); rpRooms.Clear(); }
+                rpBulkAt[who] = now;
+                RequestSkin(who);
+                if(skins.TryGetValue(who, out var cloud) && cloud.Done) RpRoomOf(who, cloud);
+                return;                                      // (one a frame)
+            }
+        }
+
+        private void RpRoomOf(nint who, SkinCloud cloud) {
+            var body = BodyFor(who);
+            if(!CurrentTransform(who, body, "j_ude_a_l", out var left, out _, out _) || !CurrentTransform(who, body, "j_ude_a_r", out var right, out _, out _) ||
+               !CurrentTransform(who, body, "j_sebo_c", out _, out var chest, out _) || !cloud.Rest.TryGetValue("j_sebo_c", out var rest)) return;
+            static bool Leg(SkinVertex v) => v.PartBone.StartsWith("j_asi_a", StringComparison.Ordinal) || v.PartBone.StartsWith("j_asi_b", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kosi", StringComparison.Ordinal) || v.Area is TouchArea.Hips or TouchArea.Legs;
+            if(!SkinNow(who, cloud, rpRoomSkin, which: rpRoomOf, keep: v => v.Kind is ZoneKind.Breasts or ZoneKind.Belly or ZoneKind.Body or ZoneKind.Thighs or ZoneKind.Butt || v.Kind == ZoneKind.Skin && Leg(v))) return;
+            var back = Quaternion.Inverse(Quaternion.Normalize(chest * Quaternion.Inverse(rest.Turn)));
+            var middle = (left + right) / 2;
+            var room = new BodyRoom();
+            for(var i = 0; i < rpRoomSkin.Count; i++) {
+                var at = Vector3.Transform(rpRoomSkin[i].Model - middle, back);
+                var bin = BodyRoom.Bin(at.Y);
+                if(bin is < 0 or >= BodyRoom.Bins || !float.IsFinite(at.X + at.Z)) continue;
+                if(rpRoomSkin[i].Kind is ZoneKind.Breasts or ZoneKind.Belly or ZoneKind.Body) room.Front[bin] = MathF.Max(room.Front[bin], at.Z);
+                else if(MathF.Abs(at.Z) < .24f) {
+                    room.Left[bin] = MathF.Max(room.Left[bin], at.X);
+                    room.Right[bin] = MathF.Max(room.Right[bin], -at.X);
+                }
+            }
+            // (out at once, back in slowly: they breathe, and walk)
+            if(rpRooms.TryGetValue(who, out var had))
+                foreach(var (now, was) in new[] { (room.Front, had.Front), (room.Left, had.Left), (room.Right, had.Right) })
+                    for(var i = 0; i < now.Length; i++) now[i] = MathF.Max(now[i], was[i] - .012f);
+            rpRooms[who] = room;
+        }
+
+        /// <summary>Half way between their shoulders (model).</summary>
+        private static unsafe Vector3 RpMidShoulders(Body body, hkaPose* pose, Vector3 one) =>
+            Read(pose, BoneIndex(body, pose, "j_ude_a_l"), out var left, out _) && Read(pose, BoneIndex(body, pose, "j_ude_a_r"), out var right, out _) ? (left + right) / 2 : one with { X = 0 };
+
+        /// <summary>Where one that's only held is held - off the shoulder, arm lengths, x to its own side - clear of them.</summary>
+        private Vector3 RpHeldClear(nint who, int side, Prop p, Vector3 put, float outward, float arm, float scale, Vector3 shoulder) {
+            var how = RpBulky(p.Rig);
+            if(how == 0 || p.Held != null || !rpRooms.TryGetValue(who, out var room)) return put;
+            var turn = PropScene.IdleTurn(p, outward);
+            var at = shoulder + put * arm;                   // (the model's size)
+            var clear = room.Clear(p.Rig, p.Size / scale, turn, at, 1, how < 0 ? -1 : side);
+            put += (clear - at) / arm;
+            // (no further than an arm: what's down at the side comes up a little for it, what's ahead isn't so far out to the side)
+            const float most = .955f;
+            if(put.Length() <= most) return put;
+            if(how > 0) return put with { X = Math.Clamp(put.X, -.6f, .6f), Y = -MathF.Sqrt(MathF.Max(.05f, most * most - MathF.Min(.36f, put.X * put.X) - put.Z * put.Z)) };
+            return put with { Z = MathF.Sqrt(MathF.Max(.05f, most * most - put.X * put.X - put.Y * put.Y)) };
+        }
+    }
+}

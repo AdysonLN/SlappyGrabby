@@ -23,6 +23,7 @@ public sealed partial class Plugin {
         public bool Walks = true;
         public readonly RpTipsyWalk Walk = new();
         public float Lids;
+        public float Low;                                   // (the hips let down so far, for legs that wouldn't reach: eased)
         public bool OnlyLeans;                             // (here for that alone)
         public bool Leant;                                 // (gone up to something a hand's on, leant to it: SurfaceBody.cs)
         public bool Leg0;                                  // (the legs' pose has been ours: put back as it was once more)
@@ -61,11 +62,11 @@ public sealed partial class Plugin {
     /// <summary>Something of a drink's gone down: only yours counts here, a pair says how drunk they are.</summary>
     private void RpDrank(Prop p, float ml) {
         if(SelfActor()?.Address != (nint)p.Owner) return;
-        if(p.Strength >= .005f) tipsy.Drank(1, RpStrength.Drinks(ml, p.Strength, config.RpMood));
+        if(p.Strength >= .005f) tipsy.Drank(1, RpStrength.Drinks(ml, p.Strength, 2 * config.RpHead));
         else tipsy.Sobers(RpStrength.Sobers(ml, p.Strength));
     }
     private void RpDragged(Prop p) {
-        if(SelfActor()?.Address == (nint)p.Owner && p.Type == "rp_joint") tipsy.Drag(.14f * config.RpMood);
+        if(SelfActor()?.Address == (nint)p.Owner && p.Type == "rp_joint") tipsy.Drag(.28f * config.RpHead);
     }
 
     // ---- what pairs are told: how drunk, how high, whose sway, whether they walk with it

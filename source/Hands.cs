@@ -509,6 +509,8 @@ public sealed partial class Plugin {
             for(var other = 0; other < 2; other++)
                 if(hands[other] is { Releasing: false } held && held.Actor == pick[0].Actor && ZoneDef.All[held.Zone].Kind == ZoneKind.Hand &&
                    held.Zone != pick[0].Zone) { sides[0] = 1 - other; break; }
+        // (a hand that has something in it takes hold of nobody)
+        for(var i = 0; i < pick.Count; i++) if(RpHandFull(sides[i])) return false;
         // Automatic selection and explicit fallback can resolve to the same arm.
         // Skip duplicate reach checks and IK only after applying all side overrides.
         if(preview && pick.Count == 1) {

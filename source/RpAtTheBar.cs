@@ -51,7 +51,7 @@ public sealed partial class Plugin {
 
     // ---- a sip of what stands there: taken up, drunk from, down again on the same spot, the hand left round it
 
-    private sealed class BarSip { public long Id; public int Side, Stage, Tries; public Vector3 At; public float Yaw; public double Since, Next; public bool Goes, Only; }
+    private sealed class BarSip { public long Id; public int Side, Stage, Tries; public Vector3 At; public float Yaw; public double Since, Next; public bool Goes, Only; public LeanHand? Hand; }
     private BarSip? rpBar;
 
     private static bool RpSips(Prop p) => p.Rig.Kind == "drink" && p.Rig.Spout.Length == 0 && p.Fill > .001f;
@@ -72,6 +72,23 @@ public sealed partial class Plugin {
     /// <summary>The hand off it.</summary>
     private void RpBarEnd() {
         if(rpBar is { } bar && SelfActor() is { } me && leans.TryGetValue((me.Address, bar.Side), out var lean) && lean.Bar == bar.Id) lean.Going = true;
+        if(rpBar is { } over && rpItems.TryGetValue(over.Id, out var item) && item.P.Placed) item.P.AsGripped = null;
+        rpBar = null;
+    }
+
+    /// <summary>A hand wanted for something else: off what it's on.</summary>
+    private void RpHandOff(nint me, int side) {
+        LeanRemember(me, side);
+        if(leans.TryGetValue((me, side), out var lean)) lean.Going = true;
+        if(rpBar is { } bar && bar.Side == side) RpBarEnd();
+    }
+
+    /// <summary>Taken up for good, in the grip it's in.</summary>
+    private void RpBarTake(RpItem item, BarSip bar) {
+        if(rpBar != bar || !item.P.Placed) return;
+        RpTakeUp(item, bar.Side, true);
+        if(item.P.Placed) return;
+        if(leans.TryGetValue(((nint)item.P.Owner, bar.Side), out var lean) && lean.Bar == bar.Id) lean.Going = true;
         rpBar = null;
     }
 
@@ -81,12 +98,18 @@ public sealed partial class Plugin {
         var p = item.P;
         var at = p.Grip.At;
         var out_ = SafeNormal(new Vector3(rootAt.X - at.X, 0, rootAt.Z - at.Z), Vector3.Transform(-Vector3.UnitZ, rootTurn));
-        var spot = new LeanSpot(at, out_, Array.Empty<Vector3>(), Array.Empty<Vector3>(), RpRound(p), Vector3.UnitY) { Seen = at, Keep = LeanKeep(me, at) };
+        var spot = new LeanSpot(at, out_, Array.Empty<Vector3>(), Array.Empty<Vector3>(), RpRound(p), Vector3.UnitY) { Seen = at, Keep = LeanKeep(me, at), Upright = true };
         var lean = new LeanHand { Bar = p.Id };
         if(!LeanPut(me, side, arm, lean, spot)) return false;
+        // (which way round it is in that hand: taken up, it's to stay so)
+        p.AsGripped = RpRollIn(lean.Fingers, p.Grip.Turn);
+        RpGripReady(RpCupHow(p), arm.Form!, arm.HandLength * arm.WorldScale, p.Size, p.Rig.Anchor.Z);
         leans[(me, side)] = lean;
         return true;
     }
+
+    /// <summary>How far round itself something that stands there is from the side a hand has it by (radians).</summary>
+    internal static float RpRollIn(Vector3 side, Quaternion turn) { var q = Quaternion.Normalize(Quaternion.Inverse(RpCarry.Turned(Vector3.UnitY, side)) * turn); return SwingWrap(2 * MathF.Atan2(q.Z, q.W)); }
 
     /// <summary>How thick it is where it's held (half), as a hand can be closed round.</summary>
     internal static float RpRound(Prop p) {
@@ -117,8 +140,10 @@ public sealed partial class Plugin {
                 break;
             case 1:                                          // up with it
                 if(!p.Placed) { To(2); break; }
-                if(on) lean!.Going = true;
-                if(waited > .05) { RpTakeUp(item, bar.Side); if(p.Placed && ++bar.Tries > 4) To(9); else if(!p.Placed) To(2); }
+                // (in the grip it's in: how, known by now - else as any is)
+                if(on && arm is { Form: { } form } && !RpGripReady(RpCupHow(p), form, arm.HandLength * arm.WorldScale, p.Size, p.Rig.Anchor.Z) && waited < 1.5) break;
+                if(on) (bar.Hand, lean!.Going) = (lean, true);
+                if(on || waited > .05) { RpTakeUp(item, bar.Side, on); if(p.Placed && ++bar.Tries > 4) To(9); else if(!p.Placed) To(2); }
                 break;
             case 2:                                          // drunk from
                 if(p.Side == null) { To(9); break; }
@@ -132,6 +157,8 @@ public sealed partial class Plugin {
                 break;
             case 4:                                          // and the hand stays
                 if(!p.Placed) { if(waited > 4) To(9); break; }
+                // (the very same grip as before, not another found for it)
+                if(!on && bar.Hand is { } same && p.AsGripped != null && LeanCan(me.Address, bar.Side)) { (same.Going, same.GoneFor, same.FarFor) = (false, 0, 0); leans[(me.Address, bar.Side)] = same; bar.Hand = null; on = true; }
                 if(on || RpBarHand(me.Address, item, bar.Side)) { To(5); bar.Next = now + 9 + 16 * Random.Shared.NextDouble(); }
                 else if(waited > 2.2) To(9);
                 break;
@@ -180,12 +207,21 @@ public sealed partial class Plugin {
         if(!rpItems.TryGetValue(id, out var into) || into.Going || into.P.Owner != me.Address && !into.P.Placed || into.P.Fill >= .995f) { rpAdds.Dequeue(); return; }
         if(into.P.Busy) return;
         rpAdds.Dequeue();
-        var side = RpAddHand(me.Address, into);
-        if(side < 0 || into.P.Placed && !RpAdopt(into)) { scene.AddTo(me.Address, id, thing, 30, slowly); return; }
-        if(RpEquip(me.Address, side, RpComesIn(thing), .7f, out rpSaid) is not { } from) { scene.AddTo(me.Address, id, thing, 30, slowly); return; }
+        RpPourSome(me.Address, scene, into, thing, 30, slowly);
+    }
+
+    private float rpPourMl;                                  // (how much of it the next one lent pours)
+
+    /// <summary>So much of something out of its bottle, by the hand that's free. No hand for it: it's in there all the same.</summary>
+    private void RpPourSome(nint me, PropScene scene, RpItem into, string thing, float ml, bool slowly) {
+        var side = RpAddHand(me, into);
+        if(side < 0 || into.P.Placed && !RpAdopt(into)) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
+        RpHandOff(me, side);
+        if(RpEquip(me, side, RpComesIn(thing), ml > 60 ? 1 : .7f, out rpSaid) is not { } from) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
         from.Lent = true;
         scene.Holds(from.P.Id, thing, slowly);
-        rpWithNext = (from.P.Id, id, Use.Pour, true, clock.Elapsed.TotalSeconds);
+        rpPourMl = ml;
+        rpWithNext = (from.P.Id, into.P.Id, Use.Pour, true, clock.Elapsed.TotalSeconds);
     }
 
     /// <summary>What's to be done with a drink that's put down (its menu).</summary>
@@ -203,19 +239,13 @@ public sealed partial class Plugin {
         if(rpBar?.Id == p.Id) Line("Hand off it", true, RpBarEnd); else Line("Hand on it", free, () => RpBarSip(item, only: true));
         if(!p.Rig.Can && !shut && p.Rig.Spout.Length == 0) {
             Line("Stir it", p.Fill > 0, () => { if(RpAdopt(item)) RpStir(item); });
-            if(ImGui.BeginMenu("Add")) { if(RpDrawAdd(ImGui.GetFontSize(), out var slowly) is { } thing && RpAdopt(item)) RpAdd(item, thing, slowly); ImGui.EndMenu(); }
-            var can = GlassTops.Can(p.Rig);
-            if(can != 0 && ImGui.BeginMenu("On it")) {
-                if((can & (Top.Ice | Top.Fluff)) != 0) { var ice = p.IceOn; if(UiToggle((can & Top.Fluff) != 0 ? "Marshmallows" : "Ice", ref ice) && RpAdopt(item)) rpScene?.SetIce(me, p.Id, ice); }
-                foreach(var (top, word, _) in RpTopNames) {
-                    if((can & top) == 0) continue;
-                    var has = (p.Tops & top) != 0;
-                    if(UiToggle(word, ref has) && RpAdopt(item)) rpScene?.SetTop(me, p.Id, top, has);
-                }
-                ImGui.EndMenu();
-            }
+            if(ImGui.BeginMenu("Add")) { if(RpDrawAdd(ImGui.GetFontSize(), out var slowly, true) is { } thing && RpAdopt(item)) RpAdd(item, thing, slowly); ImGui.EndMenu(); }
+            if(GlassTops.Can(p.Rig) != 0 && ImGui.BeginMenu("Toppings")) { RpDrawTops(item); ImGui.EndMenu(); }
+            if(rpMaking?.Glass == p.Id) Line("Stop making it", true, RpMakingEnd);
+            else if(ImGui.BeginMenu("Make a drink")) { if(RpDrawFor(p.Type, ImGui.GetFontSize()) is { } made) RpMakeIn(item, made); ImGui.EndMenu(); }
         }
-        Line("Fill it up", p.Fill < .98f && !p.Rig.Can, () => { if(RpAdopt(item)) rpScene?.Stock(me, p.Id, p.Capacity, p.Liquid); });
+        // (nothing's poured into a bottle, a pot)
+        if(PropScene.PoursOut(p.Rig) && !p.Rig.Can) Line("Fill it up", p.Fill < .98f, () => { if(RpAdopt(item)) rpScene?.Stock(me, p.Id, p.Capacity, p.Liquid); });
         ImGui.Separator();
     }
 
@@ -239,12 +269,30 @@ public sealed partial class Plugin {
         var yaw = MathF.Atan2(toMe.X, toMe.Z);
         ShowRpGhost(p, PropScene.Resting(p.Rig, p.Size, spot, yaw), near);
         rpGrabPlaceAt = Environment.TickCount64;
+        if(near) RpLookTo(me.Address, spot, .25f);
         leanWish = null;
         if(clicked < 0) return true;
         if(!near) { rpSaid = "Too far away. Step closer."; return true; }
         rpSaid = string.Empty;
         RpUpTo(spot, clicked, () => { if(!scene.Place(me.Address, p.Id, spot, yaw)) rpSaid = scene.Reason; });
         return true;
+    }
+
+    /// <summary>There's a prop in that hand of yours: it neither grabs nor slaps anyone.</summary>
+    private bool RpHandFull(int side) => rpScene != null && SelfActor() is { } me && RpHas(me.Address, side) != null;
+
+    private long rpFullAt;
+    private int rpFullSide;
+
+    /// <summary>(As a press begins) whether that hand can't for what's in it: said by the mouse for a moment.</summary>
+    private bool RpFullPress(int side) {
+        if(!config.UseHands || !RpHandFull(side)) return false;
+        (rpFullAt, rpFullSide) = (Environment.TickCount64, side);
+        return true;
+    }
+
+    private void RpFullSay() {
+        if(Environment.TickCount64 - rpFullAt < 1600) PluginTip.Text($"Your {(rpFullSide == 0 ? "left" : "right")} hand is full.");
     }
 
     /// <summary>That hand's on someone: what's in it is out of the way till it's back.</summary>

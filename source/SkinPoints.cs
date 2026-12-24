@@ -1559,6 +1559,7 @@ public sealed partial class Plugin {
             // that arm, which its own hand can't hold, and nothing was grabbed. To the other hand's button, and with none
             // pressed, it's there: your other hand can take it. It was gone to both)
             var ownBody = who == pickSelf;
+            var resting = ownBody && !stroking ? LeanArms(who) : 0;
             // (/slappy hand demo: an upright wall through the hips, turned to the camera - only the skin on the camera's side)
             var wallOn = false;
             Vector3 wallAt = default, wallWay = default;
@@ -1567,6 +1568,8 @@ public sealed partial class Plugin {
                 var (model, point) = pickScratch[i];
                 var partKind = point.Kind;
                 if(!ownBody && point.ArmEnd) continue;   // (someone else's hands: PickHands)
+                // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - SurfaceHands.cs)
+                if(ownBody && resting != 0 && ArmOrHandSide(point.PartBone) is var rests and >= 0 && (resting >> rests & 1) != 0) continue;
                 if(ownBody && (pickHand >= 0 || stroking) && ArmOrHandSide(point.PartBone) is var limb and >= 0 &&
                     (limb == pickHand || (stroking && limb != strokedArm && !(limb == armAhead && Vector3.Distance(point.Rest, armFrom) < armReach) &&
                      !(limb == armHeld && Vector3.Distance(model, heldFrom) < heldReach)))) continue;

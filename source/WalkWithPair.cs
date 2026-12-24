@@ -437,6 +437,7 @@ public sealed partial class Plugin {
         HoldPoseTick();
         HoldHandsWindowTick();
         ParkedHandsTick();
+        SlapBackTick();
         GposeTick();
         LateHandsTick();
         {

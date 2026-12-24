@@ -96,7 +96,7 @@ public sealed partial class Plugin {
         // the hips, and all that's on them
         // (gone up to something, leant to it: SurfaceBody.cs)
         var leant = t.Leant ? leanBodies.GetValueOrDefault(who) : null;
-        var lean = leant == null ? default : new LeanBend(leant.Bend.Over * w, leant.Bend.Turn * w, leant.Bend.Ahead * w, leant.Bend.Down * w);
+        var lean = leant == null ? default : default(LeanBend).Toward(leant.Bend, w);
         var stands = leant == null ? default : LeanStance.Between(default, leant.Stands, w);
         var faces = stands.Turn;
         Quaternion Faced(Quaternion q) => Quaternion.Normalize(faces * q * Quaternion.Inverse(faces));
@@ -110,6 +110,17 @@ public sealed partial class Plugin {
         Quaternion LegTurns(int side) => Quaternion.Slerp(Quaternion.Identity, Leg(side).Turns, w);
         LegPose Leg(int side) => leant?.Legs[side] ?? LegPose.None;
         for(var side = 0; side < 2; side++) to[side] = Planted(side, feet[side]) + Vector3.Transform(Leg(side).Foot + Vector3.UnitY * Leg(side).Rises, faces) * (unit * w) + (Vector3.Transform(walk.Feet[side].Off, toModel) + Vector3.UnitY * walk.Feet[side].Lift) * (w / scale);
+        // (crouched: the knees' way; on them, the shins back along the floor)
+        Span<float> toes = stackalloc float[2];
+        Span<Vector3> kneeWay = stackalloc Vector3[2];
+        toes.Clear();
+        kneeWay.Clear();
+        if(lean.Down > 0 || lean.Kneel > 0) {
+            Span<Vector3> joints = stackalloc Vector3[2];
+            var there = true;
+            for(var side = 0; side < 2; side++) { there &= Read(pose, thigh[side], out var hip, out _); joints[side] = hip + by; }
+            if(there) LeanLegs(lean, faces, unit, -HeelsLiftModel(who), joints, to, toes, kneeWay, Vector3.Distance(hipAt[0], knees[0]), Vector3.Distance(knees[0], feet[0]));
+        }
         // (never further than the legs give: down a little for it)
         var down = 0f;
         for(var side = 0; side < 2; side++) {
@@ -121,14 +132,18 @@ public sealed partial class Plugin {
             var most = MathF.Max(all * .995f, was);
             if(flat.Length() > most && level < most) down = MathF.Max(down, -flat.Y - MathF.Sqrt(most * most - level * level));
         }
-        by.Y -= Math.Clamp(down, 0, (Leg(0).Any || Leg(1).Any ? .22f : .07f) * unit);
+        // (soon, not in one go: with every step the hips dropped and popped up again, the head with them)
+        down = Math.Clamp(down, 0, (Leg(0).Any || Leg(1).Any ? .22f : .07f) * unit);
+        t.Low += (down - t.Low) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * (down > t.Low ? 20 : 10)));
+        if(leant == null && t.Low <= down + .002f * unit || MathF.Abs(t.Low - down) < 1e-4f * unit) t.Low = down;
+        by.Y -= t.Low;
         MoveSubtree(body, pose, hara, by, kissTouched);
         // up the back: each a bit more, the head last and most
         At(back[0], Faced(LeanPart(lean, 1) * Turn(sway.Waist, top)));
         At(back[1], Faced(LeanPart(lean, 2) * Turn(sway.Chest, top * .5f)));
         At(back[2], Faced(LeanPart(lean, 3) * Turn(sway.Chest, top * .5f)));
         // (leant over, the head comes up again: looking where it was)
-        var up = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -lean.Over * .36f * MathF.PI / 180) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, -lean.Turn * .4f * MathF.PI / 180);
+        var up = LeanHead(lean);
         At(back[3], Faced(up * Turn(sway.Neck, top)));
         At(back[4], Faced(up * Turn(sway.Head, top)));
         // the legs, to where the feet are
@@ -144,6 +159,8 @@ public sealed partial class Plugin {
             out_ += Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, walk.Yaw * w)) * (.012f * unit);
             // (over its foot, between that and the hips' way)
             if(leant != null) out_ = Vector3.Transform(out_, Quaternion.Slerp(Heads(side), faces, .5f));
+            // (straight down that's no way at all: out over the toes)
+            if(kneeWay[side] != Vector3.Zero) out_ = Vector3.Lerp(SafeNormal(out_, kneeWay[side]), kneeWay[side], SmoothStep(Math.Clamp(MathF.Max(lean.Down / .12f, lean.Kneel), 0, 1)));
             out_ = SafeNormal(out_ - along * Vector3.Dot(out_, along), Vector3.Transform(Vector3.UnitZ, faces));
             if(Leg(side).Knee != 0) out_ = ElbowSwung(out_, along, Leg(side).Knee * w, side == 0 ? 1 : -1);
             var angle = MathF.Acos(Math.Clamp((upper * upper + far * far - lower * lower) / (2 * upper * far), -1, 1));
@@ -152,7 +169,7 @@ public sealed partial class Plugin {
             if(!Read(pose, knee[side], out bent, out _) || !Read(pose, ankle[side], out var foot, out _)) continue;
             RotateSubtree(body, pose, knee[side], bent, FromTo(foot - bent, hip + along * far - bent), kissTouched);
             // (the foot as flat on the floor as it was)
-            if(Read(pose, ankle[side], out foot, out var turned)) RotateSubtree(body, pose, ankle[side], foot, Quaternion.Normalize(Heads(side) * LegTurns(side) * feetTurn[side] * Quaternion.Inverse(turned)), kissTouched);
+            if(Read(pose, ankle[side], out foot, out var turned)) RotateSubtree(body, pose, ankle[side], foot, Quaternion.Normalize(Heads(side) * LegTurns(side) * LeanX(toes[side]) * feetTurn[side] * Quaternion.Inverse(turned)), kissTouched);
         }
         if(kissTouched.Count > 0) KissDone(who, body, pose, count);
         return true;

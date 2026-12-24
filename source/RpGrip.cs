@@ -33,15 +33,18 @@ public sealed partial class Plugin {
 
     /// <summary>A cigarette as it's posed.</summary>
     private static RpHow RpHowOf(Prop p) {
+        if(p.AsGripped != null) return RpCupHow(p);
         var how = RpHowOf(p.Type, p.Rig);
         return p.Rig.Kind != "smoke" ? how : p.Pose is 2 or 4 ? how with { Kind = RpHoldKind.Dart, Pose = p.Pose } : how with { Pose = p.Pose };
     }
 
     /// <summary>What an arm's hold goes by: the prop, and how it's posed.</summary>
-    private static string RpHoldType(Prop p) => p.Pose == 0 ? p.Type : $"{p.Type}.{p.Pose}";
+    /// <summary>A hand round its body, as round a pole that stands there (SurfaceHands.cs).</summary>
+    private static RpHow RpCupHow(Prop p) => new(RpHoldKind.Wrap, LeanRoundHow(RpRound(p)).Radius / p.Size);
+    private static string RpHoldType(Prop p) => p.AsGripped != null ? p.Type + ".cup" : p.Pose == 0 ? p.Type : $"{p.Type}.{p.Pose}";
 
     private static RpHow RpHowOf(string type, PropRig rig) => type switch {
-        "rp_rocks" => new(RpHoldKind.Wrap, .0374f), "rp_highball" => new(RpHoldKind.Wrap, .0303f), "rp_shot" => new(RpHoldKind.Wrap, .0186f),
+        "rp_rocks" => new(RpHoldKind.Wrap, .0374f), "rp_highball" => new(RpHoldKind.Wrap, .0303f), "rp_shot" => new(RpHoldKind.Pinch, .0180f),
         "rp_decanter" => new(RpHoldKind.Wrap, .0472f), "rp_shaker" => new(RpHoldKind.Wrap, .0353f), "rp_bottle" => new(RpHoldKind.Wrap, .0368f),
         "rp_vodka" => new(RpHoldKind.Wrap, .0386f), "rp_whiskey" => new(RpHoldKind.Wrap, .0440f, Turned: 220, OverX: -.002f, OverY: .004f), "rp_liqueur" => new(RpHoldKind.Wrap, .0400f, Turned: 180, OverX: .008f, OverY: .004f),
         "rp_winebottle" => new(RpHoldKind.Wrap, .0366f), "rp_champagne" => new(RpHoldKind.Wrap, .0417f), "rp_water" => new(RpHoldKind.Wrap, .0319f),
@@ -57,8 +60,8 @@ public sealed partial class Plugin {
         "rp_espresso" => new(RpHoldKind.Pinch, .0030f, Turned: 114, OverX: .0380f, OverY: .0168f),
         "rp_teacup" => new(RpHoldKind.Pinch, .0027f, Turned: 114, OverX: .0581f, OverY: .0256f),
         "rp_soda" => new(RpHoldKind.Wrap, .0325f), "rp_shake" => new(RpHoldKind.Wrap, .0316f), "rp_iced" => new(RpHoldKind.Wrap, .0362f), "rp_togo" => new(RpHoldKind.Wrap, .0362f),
-        // (a beer by its neck, six of them by the handle; a box, an ashtray on the open hand)
-        "rp_beer_amber" => new(RpHoldKind.Wrap, .0172f, Cone: -.15f), "rp_beer_lager" => new(RpHoldKind.Wrap, .0172f, Cone: -.17f), "rp_can_dry" or "rp_can_stout" => new(RpHoldKind.Wrap, .0330f),
+        // (a beer round its body, six of them by the handle; a box, an ashtray on the open hand)
+        "rp_beer_amber" => new(RpHoldKind.Wrap, .0302f), "rp_beer_lager" => new(RpHoldKind.Wrap, .0318f), "rp_can_dry" or "rp_can_stout" => new(RpHoldKind.Wrap, .0330f),
         "rp_six_amber" or "rp_six_lager" => new(RpHoldKind.Wrap, .0050f, Barred: true), "rp_six_dry" or "rp_six_stout" => new(RpHoldKind.Wrap, .0050f, Barred: true),
         "rp_cigar" => new(RpHoldKind.Between, .0092f), "rp_cigarbox" => new(RpHoldKind.Palm, .0760f), "rp_ashtray" or "rp_ashtray_big" => new(RpHoldKind.Palm, .0560f),
         "rp_cutter" => new(RpHoldKind.Rings, .0102f, true), "rp_matchbox" => new(RpHoldKind.Slab, .0070f, true), "rp_match" => new(RpHoldKind.Pinch, .0012f),
@@ -322,6 +325,14 @@ public sealed partial class Plugin {
                 RpSetFinger(shape, hand, 3, first.A + RpTuck.X * 1.4f, first.B + RpTuck.Y * 1.25f, first.C + RpTuck.Y * 1.3f, -2);
                 RpSetFinger(shape, hand, 4, first.A + RpTuck.X * 1.6f, first.B + RpTuck.Y * 1.35f, first.C + RpTuck.Y * 1.4f, -5);
                 best = new(how, shape, spot, up, RpAcross(up, Vector3.UnitZ, Vector3.UnitY));
+                continue;
+            }
+            if(!dart && radius > .15f) {
+                // (a small glass: beside the other two on it, as far round as they are)
+                var third = RpFingerTo(hand, 3, spot + press * gap - up * .32f);
+                RpSetFinger(shape, hand, 3, third.A, third.B, third.C, third.Swing);
+                RpSetFinger(shape, hand, 4, third.A + 4, third.B + 14, third.C + 16, -5);
+                best = new(how, shape, spot, up, RpAcross(up, Vector3.UnitY, Vector3.UnitX));
                 continue;
             }
             // (the others: with them round a stem - easy and open off a cigarette)

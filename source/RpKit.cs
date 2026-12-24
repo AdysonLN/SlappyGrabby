@@ -121,7 +121,7 @@ public sealed partial class PropScene
             case "lighter" when r.Jet.Length==3:
             {
                 var at=new Vector3(r.Tip);float flick=1+.05f*MathF.Sin((float)clock*47)+.04f*MathF.Sin((float)clock*83);
-                b[2]=p.Flame<.02f?Gone(at):Part.Map(at,at,Quaternion.Identity,new(1,p.Flame*flick,1));b[3]=Part.Move(Y*(.0035f*p.Action));
+                b[2]=JetDrawn||p.Flame<.02f?Gone(at):Part.Map(at,at,Quaternion.Identity,new(1,p.Flame*flick,1));b[3]=Part.Move(Y*(.0035f*p.Action));
                 break;
             }
             case "drink" when r.Tab.Length==3:
@@ -340,7 +340,7 @@ public sealed partial class PropScene
     string RunTab(Job j,ActorPose a,float age)
     {
         var p=j.P;
-        if(j.R.Fast)
+        if(j.Quick)
         {
             // (no hand for it: that hand's own finger)
             p.Open=Ease((age-.10f)/.42f);Hear(j,0,age-.22f,"can",p.World(new(p.Rig.Tab)));
@@ -364,8 +364,8 @@ public sealed partial class PropScene
     static bool Crowned(Prop p)=>p.Type.StartsWith("rp_beer_",StringComparison.Ordinal);
     string RunCrown(Job j,ActorPose a,float age)
     {
-        var p=j.P;var t=j.T;var f=FrontOf(a,p.Side);
-        if(j.R.Fast&&t==null)
+        var p=j.P;var t=j.Opening?null:j.T;var f=FrontOf(a,p.Side);
+        if(j.Quick&&t==null)
         {
             // (flicked off with a thumb)
             if(age>=.20f&&p.Flung<0&&!p.Uncapped)p.Flung=0;Hear(j,0,age-.20f,"pop",p.World(new(p.Rig.Cap)));

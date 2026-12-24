@@ -38,7 +38,24 @@ public sealed partial class Plugin {
 
     private readonly LegPose[] legPoses = { LegPose.None, LegPose.None };   // (yours, as put)
     private (int Side, bool Turning)? footDrag;
-    private float kneeWheel;                                     // (turned over a knee this frame: bent, up on its toes)
+    private Vector3 footStood, footOff;                          // (held: where it'd stand if it weren't put anywhere; how far off the mouse it was taken hold of)
+    private int footHeld = -1;
+    private (Vector3 Eye, Matrix4x4 Through)? footView;          // (held: the camera as it was then)
+
+    /// <summary>The mouse's way through the camera as it was when the foot was taken hold of. A camera that goes with your head goes with the foot,
+    /// the hips over it: the place under the mouse went off with that, the foot after it, and round and round. moved: turned well away since, on purpose.</summary>
+    private bool FootRay(Vector2 mouse, out Vector3 camera, out Vector3 way, out bool moved) {
+        (way, moved) = (default, false);
+        if(!CameraPosition(out camera) || RpViewNow() is not { } now) return false;
+        if(footView is { } was) { moved = FootLooksAway(was.Eye, was.Through, camera, now); if(!moved) (camera, now) = was; }
+        footView = (camera, now);
+        var view = ImGui.GetMainViewport();
+        return ViewRay((mouse - view.Pos) / view.Size, camera, now, out way);
+    }
+    internal static bool FootLooksAway(Vector3 eye, Matrix4x4 through, Vector3 eyeNow, Matrix4x4 now) {
+        static Vector3 Ahead(Matrix4x4 m) => SafeNormal(new Vector3(m.M14, m.M24, m.M34), Vector3.UnitZ);
+        return Vector3.Distance(eye, eyeNow) > .6f || Vector3.Dot(Ahead(through), Ahead(now)) < .93f;
+    }
 
     private LegPose LegWanted(nint who, int side) => RemoteFor(who) is { } pair ? pair.Legs?[side] ?? LegPose.None : legPoses[side];
     private void LegsBack() { legPoses[0] = legPoses[1] = LegPose.None; footDrag = null; }
@@ -46,6 +63,8 @@ public sealed partial class Plugin {
     /// <summary>(The UI, with the other handles) your feet and knees, while you're stood at something.</summary>
     private unsafe void DrawLegHandles() {
         if(SelfActor() is not { } me || !(LeansOn(me.Address) || leanBodies.TryGetValue(me.Address, out var body) && body.Stays)) { if(legPoses[0].Any || legPoses[1].Any) LegsBack(); return; }
+        // (the grab key held, the mouse on a hand that lies there: lit, it can be taken hold of)
+        if(leanSide < 0 && leanOnHand >= 0 && Environment.TickCount64 - leanOnHandAt < 120 && HandleReady(me.Address, leanOnHand, PosePart.Hand)) LightHandle(me.Address, leanOnHand, PosePart.Hand, 0, true, false);
         // (the grab key held: it's a grab that's meant)
         if(GameGui.GameUiHidden || !config.UseHands || leanSide >= 0 || press != null || ComboDown(config.Key) && footDrag == null || !leanBodies.TryGetValue(me.Address, out body)) { footDrag = null; return; }
         var pose = Pose(me.Address, out _);
@@ -53,6 +72,7 @@ public sealed partial class Plugin {
         var bones = HandBody(me.Address);
         var facing = Quaternion.Normalize(rootTurn * body.Stands.Turn);
         var size = MathF.Max(rootScale.Y, .05f) * body.Base.Unit;
+        for(var side = 0; side < 2; side++) LeanHandHandles(me.Address, side);
         for(var side = 0; side < 2; side++) {
             var s = SideName[side];
             if(!Joint("j_asi_a_", out var hip) || !Joint("j_asi_b_", out var knee) || !Joint("j_asi_d_", out var ankle)) continue;
@@ -61,13 +81,68 @@ public sealed partial class Plugin {
             var joints = new ArmJoints(Model(hip), Model(knee), Model(ankle), default, renderFrame);
             var had = legPoses[side];
             if(footDrag != null) continue;
-            kneeWheel = 0;
             if(ElbowHandle("leg", me.Address, side, joints, had.Knee, body.Legs[side].Knee, true, out var swing, PosePart.Knee)) SetLeg(side, had = swing == 0 ? had with { Knee = 0, Pitch = 0 } : had with { Knee = swing });
-            if(kneeWheel != 0) SetLeg(side, had with { Pitch = MathF.Max(had.Pitch, 0) + kneeWheel * 5 });
 
             bool Joint(string name, out Vector3 at) { var ok = Read(pose, BoneIndex(bones, pose, name + s), out at, out _); at = rootAt + Vector3.Transform(at * rootScale, rootTurn); return ok; }
             Vector3 Model(Vector3 world) => Vector3.Transform(world - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
         }
+    }
+
+    private int leanGlide = -1;                                  // (that hand of yours is slid along by its handle, not by the grab key)
+
+    /// <summary>A hand of yours on something, and its elbow: the hand slid along what it's on, the elbow swung about it.</summary>
+    private void LeanHandHandles(nint who, int side) {
+        if(!leans.TryGetValue((who, side), out var lean) || lean.Going || !rpArms.TryGetValue((who, side), out var arm) || renderFrame - arm.Joints.Frame > 3 || footDrag != null) return;
+        if(elbowDrag == null && lean.Bar == 0) LeanHandHandle(who, side, lean, arm);
+        if(leanSide >= 0) return;
+        if(ElbowHandle("lean", who, side, arm.Joints, lean.Elbow, lean.Elbow != 0 ? lean.Elbow : lean.Swing, false, out var swing)) lean.Elbow = swing;
+    }
+
+    private void LeanHandHandle(nint who, int side, LeanHand lean, RpArm arm) {
+        if(signGizmoBusy) return;
+        var world = arm.WristWorld + arm.FingersWorld * (.5f * arm.HandLength * arm.WorldScale);
+        if(!GameGui.WorldToScreen(world, out var at)) return;
+        var io = ImGui.GetIO();
+        var scale = UiScale;
+        var radius = 20 * scale;
+        var off = Vector2.Distance(io.MousePos, at) - radius;
+        var lit = HandleReady(who, side, PosePart.Hand) && MouseOffHand(who, side, io.MousePos, out off);
+        var circle = !lit || !HandleSeen(who, side, PosePart.Hand);
+        var over = off <= 3 * scale;
+        if(off > 50 * scale) return;
+        if(lit) {
+            LightHandle(who, side, PosePart.Hand, off, over, false);
+            if(!over && !circle) return;
+        }
+        ImGui.SetNextWindowPos((lit && over ? io.MousePos : at) - new Vector2(radius), ImGuiCond.Always);
+        ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        var hovered = false;
+        if(ImGui.Begin($"##leanhand{side}", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
+            ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
+            ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
+            hovered = ImGui.IsItemHovered();
+            if(hovered) {
+                signGizmoBusy = true;
+                PluginTip.Show("Hand", "It stays on what it's touching.", ("Slide", "LMB + drag"), ("Turn while sliding", "Wheel"), ("Take it off", "RMB"));
+                if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) lean.Going = true;
+                // (from here on by UpdateLeans, as with the grab key: as it lies, by as much as the mouse goes)
+                else if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) LeanGlideFrom(side, lean);
+            }
+        }
+        ImGui.End();
+        ImGui.PopStyleVar();
+        if(circle) {
+            var draw = ImGui.GetForegroundDrawList();
+            draw.AddCircleFilled(at, radius, hovered ? 0x50FFFFFFu : 0x30FFFFFFu);
+            draw.AddCircle(at, radius, hovered ? 0xFF40B0FFu : 0xE0FFFFFFu, 0, 2.5f * scale);
+        }
+    }
+
+    private void LeanGlideFrom(int side, LeanHand lean) {
+        (leanSide, leanGlide, leanTries) = (side, side, -1);
+        (leanAt, leanMouse, leanMoved, leanTurned) = (lean.At, ImGui.GetMousePos(), 0, false);
+        leanWish = null;
     }
 
     private void SetLeg(int side, LegPose to) {
@@ -107,19 +182,35 @@ public sealed partial class Plugin {
             held = ImGui.IsItemActive() && footDrag != null;
             if(hovered || held) {
                 signGizmoBusy = true;
-                PluginTip.Show("Foot", null, ("Move", "LMB + drag"), ("Lift", "Wheel"), ("Turn and tilt", "RMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other leg", "Ctrl"));
+                PluginTip.Show("Foot", null, ("Move", "LMB + drag"), ("Lift", "Wheel"), ("Turn", "RMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other leg", "Ctrl"));
                 var had = legPoses[side];
                 if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) SetLeg(side, had with { Foot = Vector3.Zero, Yaw = 0, Pitch = 0 });
                 else if(held && footDrag is { Turning: true }) {
-                    if(io.MouseDelta != Vector2.Zero) SetLeg(side, had with { Yaw = had.Yaw + io.MouseDelta.X * .45f, Pitch = had.Pitch + io.MouseDelta.Y * .45f });
-                } else if(held && io.MouseDelta != Vector2.Zero && Screen(ankle) is { } from && MouseRay(from + io.MouseDelta, out var camera, out var way))
-                    SetLeg(side, had with { Foot = had.Foot + FootMoved(ankle, camera, way, facing, size) });
-                if(io.MouseWheel != 0) { had = legPoses[side]; SetLeg(side, had with { Foot = had.Foot + Vector3.UnitY * (io.MouseWheel * .025f) }); }
+                    // (flat on the floor, round itself only)
+                    if(io.MouseDelta.X != 0) SetLeg(side, had with { Yaw = had.Yaw + io.MouseDelta.X * .45f });
+                } else if(held && FootRay(io.MousePos, out var camera, out var way, out var looked)) {
+                    // (to where the mouse is on the floor, held by the bit of it that was taken: not so much on from where it's got to by now)
+                    var shown = leanBodies.TryGetValue(who, out var body) ? body.Legs[side] : had;
+                    if(footHeld != side) {
+                        footStood = ankle - Vector3.Transform(shown.Foot + Vector3.UnitY * shown.Rises, facing) * size;
+                        footOff = ankle - FootUnder(ankle.Y, ankle, camera, way);
+                        footHeld = side;
+                    } else if(looked) footOff = ankle - FootUnder(ankle.Y, ankle, camera, way);   // (from there on as it's seen now)
+                    else if(io.MouseDelta != Vector2.Zero) SetLeg(side, had with { Foot = FootFor(footStood, footOff, footStood.Y + (had.Foot.Y + had.Rises) * size, camera, way, facing, size) with { Y = had.Foot.Y } });
+                }
+                if(io.MouseWheel != 0) {
+                    had = legPoses[side];
+                    SetLeg(side, had with { Foot = had.Foot + Vector3.UnitY * (io.MouseWheel * .025f) });
+                    // (straight up: held from there on)
+                    var up = legPoses[side];
+                    if(held && footHeld == side && FootRay(io.MousePos, out var eye, out var there, out _) && footStood + Vector3.Transform(up.Foot + Vector3.UnitY * up.Rises, facing) * size is var now) footOff = now - FootUnder(now.Y, now, eye, there);
+                }
             }
         }
         ImGui.End();
         ImGui.PopStyleVar();
         if(footDrag is { } was && was.Side == side && !held) footDrag = null;
+        if(footHeld == side && !held) (footHeld, footView) = (-1, null);
         if(circle) {
             var draw = ImGui.GetForegroundDrawList();
             draw.AddCircleFilled(at, radius, held ? 0x7040B0FFu : hovered ? 0x50FFFFFFu : 0x30FFFFFFu);
@@ -127,12 +218,19 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>A foot under the mouse gone so far: level, as high as it is (the way they face; of a body that size).</summary>
-    internal static Vector3 FootMoved(Vector3 ankle, Vector3 camera, Vector3 way, Quaternion facing, float size) {
-        var to = LeanDragged(ankle, ankle, Vector3.UnitY, camera, way) - ankle;
+    /// <summary>The place under the mouse, that high up. Looked at along the floor, or over the horizon: that way, a long way off.</summary>
+    internal static Vector3 FootUnder(float height, Vector3 near, Vector3 camera, Vector3 way) {
+        var most = Vector3.Distance(near, camera) + 1.5f;
+        if(way.Y * (height - camera.Y) > 0 && (height - camera.Y) / way.Y is var far && far < most) return camera + way * far;
+        var level = new Vector3(way.X, 0, way.Z);
+        level = level.LengthSquared() < 1e-6f ? Vector3.Zero : Vector3.Normalize(level);
+        return new Vector3(camera.X, height, camera.Z) + level * MathF.Sqrt(MathF.Max(0, most * most - (height - camera.Y) * (height - camera.Y)));
+    }
+
+    /// <summary>A foot for where the mouse is, as a leg's put (off where it'd stand, the way they face; of a body that size).</summary>
+    internal static Vector3 FootFor(Vector3 stood, Vector3 off, float height, Vector3 camera, Vector3 way, Quaternion facing, float size) {
+        var to = FootUnder(height, stood, camera, way) + off - stood;
         to.Y = 0;
-        // (looked at along the floor: not off to the horizon in one go)
-        if(to.Length() > .15f) to *= .15f / to.Length();
         return Vector3.Transform(to, Quaternion.Inverse(facing)) / size;
     }
 

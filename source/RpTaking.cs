@@ -56,7 +56,10 @@ public sealed partial class PropScene
             // up before them, to where both hands have it easy
             var m=t.Rig.Kind switch{"crate"=>t.Rig.Neck>0?TwoHands.FromSix:TwoHands.FromCans,"box"=>TwoHands.FromBox,_=>TwoHands.FromMatches};
             var o=FrontOf(a,t.Side);float near=Smooth((lid?opens:v)/.85f)*(1-Smooth((stop?gone:age-clear+.10f)/.85f));
-            Bring(t,new(o.At(m.At),o.Turn(m.One)),o.Way(m.OneSide),near);side=o.Way(m.TwoSide);
+            // (clear of their chest, however much of it there is)
+            var there=o.At(m.At);var turned=o.Turn(m.One);
+            if(a.Room!=null&&!slides){var off=Vector3.Transform(there-o.Middle,Quaternion.Inverse(o.Chest));there=o.Middle+Vector3.Transform(a.Room.Clear(t.Rig,t.Size,Quaternion.Normalize(Quaternion.Inverse(o.Chest)*turned),off,a.RoomScale,-1),o.Chest);}
+            Bring(t,new(there,turned),o.Way(m.OneSide),near);side=o.Way(m.TwoSide);
         }
         t.Open=lid?Turn(opens,.72f,1.12f)*(1-Smooth((stop?gone:age-clear)/.45f)):slides?Turn(v,.55f,.85f)*(1-Ease((stop?gone:age-clear-.05f)/.22f)):0;
         if(lid&&opens>.05f&&opens<1.14f&&!stop)
@@ -191,15 +194,16 @@ public sealed partial class PropScene
     static float Inside(PropRig r,float at){var q=r.Inner;if(at<=q[0][0])return q[0][1];for(int i=1;i<q.Length;i++)if(at<=q[i][0])return q[i-1][1]+(q[i][1]-q[i-1][1])*(at-q[i-1][0])/MathF.Max(q[i][0]-q[i-1][0],1e-6f);return q[^1][1];}
     string RunDress(Job j,ActorPose a,float age)
     {
-        var p=j.P;var f=FrontOf(a,p.Side);var m=TwoHands.Dress;
+        // (it stands there: down onto it where it is, by whichever hand)
+        var p=j.P;var hand=p.Side is {} its?Other(its):j.R.Into;var f=FrontOf(a,Other(hand));var m=TwoHands.Dress;
         const float come=.75f,lets=1.15f,leaves=1.35f,go=.75f;float near=There(age,come,leaves,go);
-        Bring(p,new(f.At(m.At),f.Turn(m.One)),f.Way(m.OneSide),near);
+        if(p.Side!=null)Bring(p,new(f.At(m.At),f.Turn(m.One)),f.Way(m.OneSide),near);else if(!p.Placed)return "gone";
         // (down to its rim, open, up again. Taken off: the same)
         if(age>.10f&&age<leaves+.12f)
         {
             float high=.060f*(1-Smooth((age-.72f)/.36f))+.050f*Smooth((age-lets)/.30f);
             var at=new Vector3(0,0,p.Rig.Rim[2]+.026f+high);
-            caps[(p.Owner,Other(p.Side.Value))]=new(p.Id,p.World(at),Vector3.Transform(Z,f.Turn(m.Two)),f.Way(m.TwoSide),p.Size){Local=at,How="top",Open=Ease((age-lets+.06f)/.12f)};
+            caps[(p.Owner,hand)]=new(p.Id,p.World(at),Vector3.Transform(Z,f.Turn(m.Two)),f.Way(m.TwoSide),p.Size){Local=at,How="top",Open=Ease((age-lets+.06f)/.12f)};
         }
         if(age>=lets&&(j.Heard&2)==0){j.Heard|=2;if(j.R.Top!=0){SetTop(p.Owner,p.Id,j.R.Top,j.R.Hold);Dressed?.Invoke(p,j.R.Top,j.R.Hold);}}
         Watches(p.Owner,Use.Dress,p.World(new(p.Rig.Rim)),near*.8f);

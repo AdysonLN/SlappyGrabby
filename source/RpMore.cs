@@ -30,7 +30,7 @@ public sealed partial class Plugin {
     private bool RpWith(RpItem one, Use use, string lends, Func<Prop, bool> right) {
         if(SelfActor() is not { } me || rpScene == null) return false;
         if(RpHeldAs(me.Address, p => p.Id != one.P.Id && right(p), out var had)) { RpDo(one, use, had.P.Id); return true; }
-        for(var side = 1; side >= 0; side--) {
+        foreach(var side in RpHandsBy(me.Address)) {
             if(!RpFreeHand(me.Address, side)) continue;
             if(RpEquip(me.Address, side, lends, 0, out rpSaid) is not { } lent) return false;
             lent.Lent = true;
@@ -116,19 +116,28 @@ public sealed partial class Plugin {
         if(RpHeldAs(me.Address, p => p.Rig.Kind == "spoon", out var spoon)) { RpDo(spoon, Use.Stir, held.P.Id); return; }
         if(side < 0 || !RpFreeHand(me.Address, side)) { scene.StirIt(me.Address, held.P.Id); rpSaid = "Stirred."; return; }
         if(held.P.ByStraw && held.P.Side != null) { RpDo(held, Use.Stir); return; }
+        RpHandOff(me.Address, side);
         if(RpEquip(me.Address, side, "rp_spoon", 0, out rpSaid) is not { } lent) return;
         lent.Lent = true;
         rpWithNext = (lent.P.Id, held.P.Id, Use.Stir, true, clock.Elapsed.TotalSeconds);
     }
 
-    /// <summary>Something put on it, taken off it: by the other hand, if that's free.</summary>
+    /// <summary>Something put on it, taken off it: by the other hand, if that's free. It stands there: up to it first.</summary>
     private void RpDress(RpItem held, Top top, bool on) {
         if(SelfActor() is not { } me || rpScene is not { } scene) return;
-        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : -1;
-        if(!on || side < 0 || held.P.Busy || !RpFreeHand(me.Address, side)) { scene.SetTop(me.Address, held.P.Id, top, on); return; }
         rpSaid = string.Empty;
-        if(!scene.Start(new Request(me.Address, held.P.Id, Use.Dress, Top: top, Hold: true))) { scene.SetTop(me.Address, held.P.Id, top, true); return; }
-        held.Said++;
+        if(held.P.Placed && !RpAdopt(held)) return;
+        // (ice as you had it last: so the next one comes)
+        if(top == Top.Ice && rpMaking == null && config.RpIce != on) { config.RpIce = on; Save(); }
+        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : RpHandFor(me.Address, held.P.Grip.At);
+        if(!on || side < 0 || held.P.Busy || !RpFreeHand(me.Address, side)) { scene.SetTop(me.Address, held.P.Id, top, on); return; }
+        void Now() {
+            if(!scene.Props.ContainsKey(held.P.Id)) return;
+            if(held.P.Placed) RpHandOff(me.Address, side);
+            if(!scene.Start(new Request(me.Address, held.P.Id, Use.Dress, Into: RpHand(side), Top: top, Hold: true))) { if(held.P.Placed) rpSaid = scene.Reason; else scene.SetTop(me.Address, held.P.Id, top, true); return; }
+            held.Said++;
+        }
+        if(held.P.Placed) RpUpTo(held.P.Grip.At, side, Now); else Now();
     }
 
     /// <summary>What's left hanging on a cigarette burns down with it: a moment on, every frame (the UI).</summary>
@@ -136,12 +145,13 @@ public sealed partial class Plugin {
         RpStepOn();
         RpBarOn();
         RpAddOn();
+        RpMakingOn();
         if(rpWithNext is { } next) {
             var waited = clock.Elapsed.TotalSeconds - next.Since;
             if(!rpItems.TryGetValue(next.One, out var one) || !rpItems.TryGetValue(next.With, out var with)) (rpWithNext, rpCutNext) = (null, 0);
             else if(RpModelOf((nint)with.P.Owner, with.Slot) != 0 && RpModelOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
                 rpWithNext = null;
-                RpDo(one, next.Use, next.With, ml: next.Use == Use.Pour ? 30 : 0);
+                RpDo(one, next.Use, next.With, fast: next.Use == Use.Pour && rpPourMl > 90, ml: next.Use == Use.Pour ? rpPourMl : 0);
                 if(!one.P.Busy && rpStep == null) { rpCutNext = 0; if(next.Use == Use.TakeFrom) RpRemove(next.One); }
             }
         }
@@ -260,6 +270,7 @@ public sealed partial class Plugin {
             if(p.Ash > .05f) Add('a', N(MathF.Round(p.Ash * 5) / 5));
             if(p.Ends.Length > 0) Add('e', p.Ends);
         }
+        if(p.AsGripped is { } roll) Add('g', N(MathF.Round(roll * 100) / 100));
         if(p.On != null && rpItems.TryGetValue(p.On.Id, out var on) && on.Key.Length > 0) Add('o', $"{on.Key}:{p.Notch}");
         // (what's not yours has no number of yours: it's called what it's called everywhere)
         if(target != 0 && rpItems.TryGetValue(target, out var at) && at.Key.Length > 0) Add('t', at.Key);
@@ -267,7 +278,7 @@ public sealed partial class Plugin {
         return text.ToString();
     }
 
-    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top);
+    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null);
 
     private static (string Drink, string More) RpSplit(string said) => said.IndexOf('~') is var i and >= 0 ? (said[..i], said[(i + 1)..]) : (said, string.Empty);
 
@@ -285,6 +296,7 @@ public sealed partial class Plugin {
                 case 'e' when v.Length <= 16 && v.All(c => c is 'c' or 'g' or 'm'): said = said with { Ends = v }; break;
                 case 'o' when v.Split(':') is [{ Length: > 0 and < 24 } key, { } notch] && int.TryParse(notch, NumberStyles.None, CultureInfo.InvariantCulture, out var at): said = said with { On = key, Notch = Math.Clamp(at, 0, 9) }; break;
                 case 't' when v.Length < 24: said = said with { Target = v }; break;
+                case 'g' when is_: said = said with { Gripped = SwingWrap(n) }; break;
                 case 'p' when is_: said = said with { Top = (int)n }; break;
             }
         }

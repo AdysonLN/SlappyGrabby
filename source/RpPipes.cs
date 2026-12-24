@@ -9,6 +9,8 @@ namespace SlappyProps;
 // else wants lighting.
 public sealed partial class PropScene
 {
+    /// <summary>A torch's flame is drawn with the smoke (RpSmoke.cs): not the one that's part of its model.</summary>
+    internal static bool JetDrawn;
     /// <summary>A torch: which way its flame goes.</summary>
     static bool Jets(Prop t)=>t.Rig.Jet.Length==3;
     // One's flame on something: from its hand's side, blowing at it. (way: which way the flame goes there)

@@ -140,6 +140,7 @@ public sealed partial class Plugin {
         var toMe = rootAt - spot;
         var yaw = MathF.Atan2(toMe.X, toMe.Z) + rpPlaceYaw;
         var can = flat && near && !p.Busy;
+        if(near) RpLookTo(me, spot, .25f);
         if(!ShowRpGhost(p, PropScene.Resting(p.Rig, p.Size, spot, yaw), can)) {
             var draw = ImGui.GetForegroundDrawList();
             Vector2? was = null;

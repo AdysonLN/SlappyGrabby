@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     private static readonly Vector2[] BubbleWays = Array.ConvertAll(new[] { -150f, -90, -30, 150, 90, 30 }, a => { var (s, c) = MathF.SinCos(a * MathF.PI / 180); return new Vector2(c, s); });
     private static readonly Vector3[] BubbleHues = { new(1, .30f, .43f), new(1, .82f, .30f), new(.36f, .84f, .42f), new(.30f, .80f, 1), new(.61f, .43f, 1), new(1, .40f, .85f) };
     private static readonly string[] BubbleColours = { "Whisky", "Red wine", "Blue", "Melon", "Pink" };
-    private enum BubbleOut { None, Held, Colour }
+    private enum BubbleOut { None, Held, Colour, Tops }
 
     /// <summary>One little one. Off: why it can't now. Out: what fans out of it.</summary>
     private readonly record struct BubbleButton(string Name, FontAwesomeIcon Icon, string Glass = "cum_base", string Off = "", Action? Tap = null, Action? Hold = null, BubbleOut Out = BubbleOut.None, bool On = false, bool Cog = false);
@@ -63,9 +63,17 @@ public sealed partial class Plugin {
         var item = b.Item;
         var p = item.P;
         var use = BubbleMain(p);
+        if(rpMaking?.Glass == p.Id) return (RpMakingSays, string.Empty, string.Empty, null, null);
+        if(BubbleAtBar(b) is { } bar) {
+            // (it stands there, your hand on it: up, a sip, down again on its spot)
+            if(bar.Stage != 5 || p.Busy) return (use == Use.Sip ? "Sip" : RpName(p.Type), string.Empty, string.Empty, null, null);
+            if(use != Use.Sip) return ("Pick it up", string.Empty, string.Empty, () => RpBarTake(item, bar), null);
+            if(p.Fill <= .001f && !p.Rig.Can) return BubbleEmpty(p);
+            if(p.Fill > .001f) return (PropScene.Shut(p) ? "Open and drink" : "Sip", "Hold: keep sipping", string.Empty, () => RpBarSip(item), () => RpBarSip(item, true));
+        }
         if(use == Use.Sip) {
-            if(p.Fill <= .001f) return p.Rig.Can ? ("Empty", string.Empty, "It's empty.", null, null) : ("Fill it up", string.Empty, string.Empty, () => rpScene?.Stock(p.Owner, p.Id, p.Capacity, p.Liquid), null);
-            return ("Sip", "Hold: keep drinking", string.Empty, () => RpDo(item, Use.Sip), () => RpDo(item, Use.Finish, fast: ImGui.GetIO().KeyShift, hold: true));
+            if(p.Fill <= .001f) return p.Rig.Can ? ("Empty", string.Empty, "It's empty.", null, null) : BubbleEmpty(p);
+            return (PropScene.Shut(p) ? "Open and drink" : "Sip", "Hold: keep drinking", string.Empty, () => RpDo(item, Use.Sip), () => RpDo(item, Use.Finish, fast: ImGui.GetIO().KeyShift, hold: true));
         }
         if(use == Use.Pour) {
             // (a pot: into the cup in your other hand, or one that stands there. Nobody drinks out of it)
@@ -80,6 +88,11 @@ public sealed partial class Plugin {
         var name = use switch { Use.Apply => "Put it on", Use.CheckMirror => "Look in it", _ => RpUse(use).Name };
         return (name, string.Empty, string.Empty, () => RpUseIt(item, use, b.Slot == 0 ? 0 : 1), null);
     }
+
+    /// <summary>Nothing in it: a drink made in a glass; a bottle's full again.</summary>
+    private (string Name, string Hold, string Off, Action? Tap, Action? HoldOn) BubbleEmpty(Prop p) => PropScene.Open(p.Rig)
+        ? ("Make a drink", string.Empty, string.Empty, () => (bubbleMakes, bubblePickFor) = (true, p.Id), null)
+        : ("Fill it up", string.Empty, string.Empty, () => rpScene?.Stock(p.Owner, p.Id, p.Capacity, p.Liquid), null);
 
     /// <summary>The little ones round it: its own on top - what the scene says can be done with it, each in its place, anything new in
     /// the first that's free - and the three that are always there.</summary>
@@ -96,10 +109,21 @@ public sealed partial class Plugin {
             if(at >= 0) to[at] = button;
         }
         Action Press(Use use) => () => RpUseIt(item, use, hand);
+        if(BubbleAtBar(b) is { } bar) {
+            if(bar.Stage != 5) busy = "Finish this first.";
+            var open = !p.Rig.Can && p.Rig.Cap.Length == 0 && p.Rig.Spout.Length == 0;
+            if(open) Put(0, new("Stir", FontAwesomeIcon.UtensilSpoon, Off: busy.Length > 0 ? busy : p.Fill <= .001f ? "Nothing in it." : string.Empty, Tap: () => RpStir(item)));
+            if(GlassTops.Can(p.Rig) != 0) Put(1, new("Toppings", FontAwesomeIcon.Lemon, Off: busy, Out: BubbleOut.Tops, On: RpTopsOn(p) != 0));
+            if(p.Capacity > 0 && !p.Rig.Can) Put(2, new("Colour", FontAwesomeIcon.Palette, Off: busy, Out: BubbleOut.Colour));
+            to[3] = new("Pick it up", FontAwesomeIcon.HandHolding, Off: busy, Tap: () => RpBarTake(item, bar));
+            to[4] = new("More", FontAwesomeIcon.Cog, "settings_base", Off: busy, Tap: () => (bubbleMores, bubblePickFor) = (true, p.Id), Cog: true);
+            to[5] = new("Let go", FontAwesomeIcon.Times, "settings_base", Off: busy, Tap: RpBarEnd);
+            return;
+        }
         if(p.Rig.Kind == "drink") {
-            if(p.Rig.Ice.Length > 0) Put(1, new(p.IceOn ? "No ice" : "Ice", FontAwesomeIcon.Cubes, Tap: () => RpIceSet(p, !p.IceOn), On: p.IceOn));
+            if(GlassTops.Can(p.Rig) != 0) Put(1, new("Toppings", FontAwesomeIcon.Lemon, Off: busy, Out: BubbleOut.Tops, On: RpTopsOn(p) != 0));
             // (nothing in it: nothing the scene has for it, but there all the same)
-            if(p.Fill <= 0) Put(0, new("Pour", FontAwesomeIcon.FillDrip, "clean_base", "Nothing in it."));
+            if(p.Fill <= 0 && PropScene.PoursOut(p.Rig)) Put(0, new("Pour", FontAwesomeIcon.FillDrip, "clean_base", "Nothing in it."));
         }
         if(p.Capacity > 0 && !p.Rig.Can) Put(2, new("Colour", FontAwesomeIcon.Palette, Off: busy, Out: BubbleOut.Colour));
         if(p.Rig.Kind == "smoke") {
@@ -133,7 +157,7 @@ public sealed partial class Plugin {
 
     /// <summary>What it'd be poured into: the open glass with room in your other hand. Null: none.</summary>
     private long? BubblePourInto(Prop p, int hand, nint me) =>
-        RpHas(me, 1 - hand) is { P: { Rig: { Kind: "drink", Can: false } rig, Busy: false, Fill: < .995f } glass } && glass != p && rig.Cap.Length == 0 ? glass.Id : null;
+        BubbleHas(me, 1 - hand) is { P: { Rig: { Kind: "drink", Can: false } rig, Busy: false, Fill: < .995f } glass } && glass != p && rig.Cap.Length == 0 ? glass.Id : null;
 
     /// <summary>What the two in your hands do together: a drink into a glass, a flame to a cigarette, a lipstick with a mirror.</summary>
     private (BubbleButton Button, PropBubble Of)? BubbleTogether(nint me) {
@@ -143,6 +167,7 @@ public sealed partial class Plugin {
         for(var way = 0; way < 2; way++) {
             var (one, other) = way == 0 ? (left, right) : (right, left);
             Prop p = one.Item.P, o = other.Item.P;
+            if(p.Placed) continue;
             if((p.Rig.Kind == "shaker" || p.Rig.Kind == "drink" && (p.Rig.Cap.Length > 0 || p.Rig.Can)) && p.Fill > .001f && BubblePourInto(p, one.Slot == 0 ? 0 : 1, me) is { } into)
                 return (new("Pour it in", FontAwesomeIcon.FillDrip, "clean_base", Hold: () => RpDo(one.Item, Use.Pour, into, fast: ImGui.GetIO().KeyShift, hold: true)), one);
             if(p.Rig.Kind == "lighter" && o is { Rig.Kind: "smoke", Lit: false, Pack: null }) return (new("Light it", FontAwesomeIcon.Fire, "heart_base", Tap: () => RpDo(other.Item, Use.LightUp, p.Id)), one);
@@ -152,6 +177,11 @@ public sealed partial class Plugin {
     }
 
     // ---- which there are, and where
+
+    /// <summary>What that hand has: in it, or standing there with the hand on it - till that lets go.</summary>
+    private RpItem? BubbleHas(nint me, int side) => rpBar is { } bar && bar.Side == side && rpItems.TryGetValue(bar.Id, out var item) && !item.Going ? item : RpHas(me, side);
+
+    private BarSip? BubbleAtBar(PropBubble b) => rpBar is { } bar && bar.Id == b.Id ? bar : null;
 
     private void BubbleGather(nint me, double now) {
         void Slot(int slot, RpItem? item) {
@@ -168,9 +198,9 @@ public sealed partial class Plugin {
             mine.Fill = p.Capacity > 0 ? p.Fill : -1;
             mine.Colour = RpShown(p.Liquid);
         }
-        Slot(0, RpHas(me, 0));
+        Slot(0, BubbleHas(me, 0));
         Slot(1, RpInMouth(me));
-        Slot(2, RpHas(me, 1));
+        Slot(2, BubbleHas(me, 1));
         bubbles.RemoveAll(b => b.Gone >= 0 && now - b.Gone > .22);
         bubbles.Sort((a, b) => a.Slot != b.Slot ? a.Slot.CompareTo(b.Slot) : a.Born.CompareTo(b.Born));
     }
@@ -306,7 +336,7 @@ public sealed partial class Plugin {
             b.Grow += ((on ? 1 : 0) - b.Grow) * Follow(14);
             b.Dim += ((dims ? .45f : 1) - b.Dim) * Follow(12);
             var doing = rpScene!.Doing(p.Id);
-            var goes = b.Item.Auto || doing is { } d && BubbleGoesOn(d.Action);
+            var goes = b.Item.Auto || BubbleAtBar(b) is { Goes: true } || rpMaking?.Glass == p.Id || doing is { } d && BubbleGoesOn(d.Action);
             if(on || b.Armed || p.Busy || goes) b.Last = now;
             var alpha = pop * b.Dim * (1 - .45f * BubbleEase((float)Math.Clamp((now - b.Last - 3.5) / 1.2, 0, 1))) * (rpPlacing == p.Id ? .55f : 1);
             var main = BubbleMainOf(b);
@@ -344,7 +374,7 @@ public sealed partial class Plugin {
             }
             if(b.Gone < 0) bubbleHits.Add(new(b, 0, 0, at, size * .47f, goes ? string.Empty : main.Off, goes ? () => RpStopIt(b.Item) : p.Busy ? null : main.Tap, goes || p.Busy ? null : main.HoldOn));
             var says = now - b.SayAt < 2.2;
-            if(on && !others && !bubbleHolds && !says && !pressing) caption = (goes ? "Stop" : main.Off.Length > 0 ? main.Off : main.Name, goes ? string.Empty : main.Hold, at, main.Off.Length > 0 && !goes);
+            if(on && !others && !bubbleHolds && !says && !pressing) caption = (rpMaking?.Glass == p.Id ? RpMakingSays : goes ? "Stop" : main.Off.Length > 0 ? main.Off : main.Name, rpMaking?.Glass == p.Id ? "Click: stop" : goes ? string.Empty : main.Hold, at, main.Off.Length > 0 && !goes);
             if(says) BubblePill(b.Say, at + new Vector2(0, (BubbleReach + BubbleSmall / 2 + 16) * k), 0, Math.Clamp((float)(2.2 - (now - b.SayAt)) * 3, 0, 1), k, false);
         }
         BubbleBetween(draw, me, centre, k, mouse, anyArmed, Follow);
@@ -357,6 +387,8 @@ public sealed partial class Plugin {
             if(said.Hold.Length > 0) BubbleWords(said.Hold, under + new Vector2(0, 16 * k), 11.5f * k, 1, .8f);
         }
         BubblePicker(me);
+        BubbleMore(me);
+        BubbleMake();
         BubbleMouse(mouse, now, k);
     }
 
@@ -395,10 +427,11 @@ public sealed partial class Plugin {
         b.Fan += ((now < b.FanKeep && b.Open > .6f && fansFrom != null ? 1 : 0) - b.Fan) * follow(14);
         if(b.Fan <= .03f || fansFrom == null) return;
         var held = b.Out == BubbleOut.Held;
-        var count = held ? RpPoseOrder.Length : BubbleColours.Length + 1;
+        var tops = b.Out == BubbleOut.Tops ? Array.FindAll(RpTopNames, t => (GlassTops.Can(p.Rig) & t.Top) != 0) : null;
+        var count = tops?.Length ?? (held ? RpPoseOrder.Length : BubbleColours.Length + 1);
         var out_ = BubbleEase(b.Fan);
         for(var j = 0; j < count; j++) {
-            var angle = (held ? -MathF.PI / 2 + .10f : -.86f) + (j - (count - 1) / 2f) * .28f * (count > 5 ? 1 : 1.12f);
+            var angle = (tops != null ? -MathF.PI / 2 : held ? -MathF.PI / 2 + .10f : -.86f) + (j - (count - 1) / 2f) * .28f * (count > 5 ? 1 : 1.12f);
             var way = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
             var spot = at + way * ((BubbleReach + 35 * out_) * k);
             var over = out_ > .7f && Vector2.Distance(mouse, spot) < BubbleTiny * k * .52f && !bubbleDragged;
@@ -407,7 +440,14 @@ public sealed partial class Plugin {
             string name;
             bool now_;
             Action tap;
-            if(held) {
+            if(tops != null) {
+                var (top, word, sign) = tops[j];
+                (name, now_) = (word, (RpTopsOn(p) & top) != 0);
+                var has = now_;
+                tap = () => RpDress(b.Item, top, !has);
+                Image(draw, "cum_base", spot, size, out_);
+                BubbleIcon(draw, spot, sign, new(1, 1, 1, out_), size * .46f);
+            } else if(held) {
                 var pose = RpPoseOrder[j];
                 (name, now_) = (RpPoseNames[pose], p.Pose == pose);
                 tap = () => RpPoseSet(p, pose);
@@ -496,6 +536,33 @@ public sealed partial class Plugin {
         }
         bubblePress = null;
         (bubbleDragged, bubbleHolds) = (false, false);
+    }
+
+    private bool bubbleMores, bubbleMakes;
+    /// <summary>What can be made in the glass there is.</summary>
+    private void BubbleMake() {
+        if(bubbleMakes) { ImGui.OpenPopup("##bubblemake"); bubbleMakes = false; }
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 1f);
+        if(PluginTip.BeginPopup("##bubblemake")) {
+            if(rpItems.TryGetValue(bubblePickFor, out var item) && !item.Going) {
+                if(RpDrawFor(item.P.Type, ImGui.GetFontSize()) is { } made) {
+                    if(item.P.Side is { } hand && !RpFreeHand((nint)item.P.Owner, 1 - RpSide(hand))) rpSaid = "Your other hand has to be free: it pours."; else RpMakeIn(item, made);
+                    if(rpSaid.Length > 0 && bubbles.Find(b => b.Id == item.P.Id) is { } its) (its.Say, its.SayAt) = (rpSaid, clock.Elapsed.TotalSeconds);
+                }
+            } else ImGui.CloseCurrentPopup();
+            PluginTip.EndPopup();
+        }
+        ImGui.PopStyleVar();
+    }
+    /// <summary>All there is for one that stands there: its menu.</summary>
+    private void BubbleMore(nint me) {
+        if(bubbleMores) { ImGui.OpenPopup("##bubblemore"); bubbleMores = false; }
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 1f);
+        if(PluginTip.BeginPopup("##bubblemore")) {
+            if(rpItems.TryGetValue(bubblePickFor, out var item) && item.P.Placed && !item.Going) RpDrinkMore(item, me); else ImGui.CloseCurrentPopup();
+            PluginTip.EndPopup();
+        }
+        ImGui.PopStyleVar();
     }
 
     private long bubblePickFor;

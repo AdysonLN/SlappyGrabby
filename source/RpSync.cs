@@ -134,6 +134,7 @@ public sealed partial class Plugin {
                 var (saidDrink, more) = RpSplit(said.Drink);
                 var tells = RpReadMore(more);
                 (item.Key, item.Touched, item.Host) = (said.Key, said.Touched, said.Host);
+                p.AsGripped = p.Rig.Kind == "drink" ? tells.Gripped : null;
                 if(p.Rig.Kind == "pack") p.Brought = said.Lit;
                 if(rpEditsTheirs.TryGetValue(p.Id, out var edits)) edits.Goal = said.Edit; else rpEditsTheirs[p.Id] = new RpEditSeen(said.Edit);
                 item.Life = said.Life;
@@ -200,7 +201,7 @@ public sealed partial class Plugin {
                         }
                     var act = (Use)said.Doing == Use.Sip && said.Pace > 0 ? Use.Finish : (Use)said.Doing;
                     if(act == Use.RestOn) scene.RestIn(p.Owner, p.Id, target);
-                    else if(Enum.IsDefined(act) && act != Use.Interview) scene.Start(new Request(p.Owner, p.Id, act, target, Into: RpHand(said.Side is 0 or 1 ? said.Side : 1), Fast: said.Pace == 2, Hold: said.Held || act == Use.Dress, Top: (Top)tells.Top));
+                    else if(Enum.IsDefined(act) && act != Use.Interview) scene.Start(new Request(p.Owner, p.Id, act, target, Into: RpHand(act == Use.Dress && said.Side < 0 ? said.Pace == 2 ? 0 : 1 : said.Side is 0 or 1 ? said.Side : 1), Fast: said.Pace == 2, Hold: said.Held || act == Use.Dress, Top: (Top)tells.Top));
                     if(said.Pace > 0 && !said.Held) scene.Release(p.Id);
                 } else if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick }
                     // (a lighter they're lighting one with now: left burning for that)

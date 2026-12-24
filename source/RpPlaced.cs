@@ -58,20 +58,24 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private void RpTakeUp(RpItem item, int side) {
+    private void RpTakeUp(RpItem item, int side, bool asGripped = false) {
+        // (your hand's on it already: that one)
+        if(!asGripped && rpBar is { Stage: 5 } bar && bar.Id == item.P.Id) { RpBarTake(item, bar); return; }
         if(SelfActor() is not { } me || rpScene is not { } scene) return;
         if(!RpFreeHand(me.Address, side)) { rpSaid = "Your hands are full."; return; }
         if(!RpAdopt(item)) return;
+        if(!asGripped) item.P.AsGripped = null;
         rpSaid = scene.PickUp(me.Address, item.P.Id, RpHand(side)) ? string.Empty : scene.Reason;
-        item.Resize = true;
+        item.Resize = !asGripped;
     }
 
-    /// <summary>The free hand nearer to it. -1: none.</summary>
+    /// <summary>The free hand nearer to it - one that's on something only if the other can't. -1: none.</summary>
     private int RpHandFor(nint me, Vector3 at) {
         var best = -1;
         var near = float.MaxValue;
+        bool Rests(int side) => leans.TryGetValue((me, side), out var on) && !on.Going;
         for(var side = 0; side < 2; side++) {
-            if(!RpFreeHand(me, side)) continue;
+            if(!RpFreeHand(me, side) || Rests(side) && !Rests(1 - side) && RpFreeHand(me, 1 - side)) continue;
             var from = rpArms.TryGetValue((me, side), out var arm) && arm.Length > .01f && Root(me, out var rootAt, out var rootTurn, out var rootScale) ? rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn)
                 : Root(me, out rootAt, out rootTurn, out _) ? rootAt + Vector3.Transform(new Vector3(side == 0 ? .2f : -.2f, 1.2f, 0), rootTurn) : at;
             var far = Vector3.Distance(from, at);
@@ -109,6 +113,7 @@ public sealed partial class Plugin {
             var can = flat && Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f && MathF.Abs(spot.Y - slid.P.PutAt.Y) < .12f;
             if(can) scene.Put(slid.P.Id, Vector3.Lerp(slid.P.PutAt, spot, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 16)), slid.P.PutYaw + io.MouseWheel * 15 * MathF.PI / 180);
             ShowRpGhost(slid.P, slid.P.Grip, can);
+            RpLookTo(me.Address, slid.P.PutAt, .25f);
             return;
         }
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || press != null && rpPressed == 0 || !GameGui.ScreenToWorld(mouse, out var seen, 30f)) { RpPlacedNone(); return; }

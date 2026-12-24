@@ -1,0 +1,41 @@
+using System.Numerics;
+
+namespace GrabbySlappy;
+
+// A slap with a hand that's holding on to somebody (hand lock): off them for it, and back on the same spot, pulled as it was, once it's done.
+// (One that lies on a table, a wall: LeanAgain.cs.)
+public sealed partial class Plugin {
+    private readonly HandHold?[] slapBack = new HandHold?[2];
+
+    /// <summary>That hand can slap: free, or holding what it can take hold of again.</summary>
+    private bool SlapMay(HandHold? on) => on is not { Releasing: false } || handsScoped == null && on is { Slap: false, Leash: false, Titjob: false, Fondle: false, Test: false, TailDrag: false };
+
+    /// <summary>What it held, how that's pulled right now.</summary>
+    private void SlapKeeps(HandHold? on) {
+        if(on is not { Releasing: false, Slap: false, Away: false } || !bodies.TryGetValue(on.Actor, out var body) || body.Springs[on.Zone] is not { } spring) return;
+        (on.KeptOffset, on.KeptTurn, on.KeptBulge) = (spring.OffsetTarget, spring.TurnTarget, spring.BulgeTarget);
+    }
+
+    /// <summary>(It's off to slap) what's to be taken hold of after. Someone's hand is put aside by itself (ParkedHandsTick).</summary>
+    private void SlapLeaves(int side, HandHold? was) {
+        if(handsScoped != null || was is not { Releasing: false, Slap: false }) return;     // (slapping already: what it was on before that)
+        if(ZoneDef.All[was.Zone].Kind == ZoneKind.Hand) return;
+        LetPartGo(was);
+        was.Away = true;
+        slapBack[side] = was;
+    }
+
+    /// <summary>(The UI, every frame) done slapping: back.</summary>
+    private void SlapBackTick() {
+        for(var side = 0; side < 2; side++) {
+            if(slapBack[side] is not { } was) continue;
+            // (let go of everything, the lock off, gone, not wanted there any more - or that hand put to something else)
+            if(!handLock || !ObjectAlive(was.Actor) || TouchRefused(was.Actor) || RpHandFull(side) || hands[side] is { Slap: false }) { slapBack[side] = null; continue; }
+            if(hands[side] != null) continue;
+            slapBack[side] = null;
+            // (as one that was out of reach for a while: it takes hold as it gets there, the pull with it)
+            (was.Weight, was.Coming, was.CameFrom, was.FarFor, was.Releasing, was.Away) = (0, 1, null, 0, false, true);
+            hands[side] = was;
+        }
+    }
+}

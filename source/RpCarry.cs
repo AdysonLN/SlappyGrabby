@@ -10,8 +10,12 @@ namespace GrabbySlappy;
 // and back. All in the arm's own frame (HandPlace's: the left arm, metres of it).
 public sealed partial class Plugin {
     /// <summary>The arm for it: through a straw it's held lower.</summary>
-    private static PropArms.Row RpArmRow(Prop p) => p.ByStraw && PropArms.All.TryGetValue(p.Type + ".straw", out var by) ? by : PropArms.All[RpHoldType(p)];
-    private static bool RpCarries(Prop p) => p.Side != null && p.ByHand && PropArms.All.ContainsKey(RpHoldType(p));
+    private static PropArms.Row RpArmRow(Prop p) {
+        // (gripped round its body: one by its handle's held as a glass of its kind is)
+        var type = p.AsGripped == null ? RpHoldType(p) : RpHowOf(p.Type, p.Rig) is { Turned: not null } ? "rp_highball" : p.Type;
+        return p.ByStraw && PropArms.All.TryGetValue(type + ".straw", out var by) ? by : PropArms.All[type];
+    }
+    private static bool RpCarries(Prop p) => p.Side != null && p.ByHand && (p.AsGripped != null || PropArms.All.ContainsKey(RpHoldType(p)));
 
     /// <summary>An arm carrying something, this moment: the body it's on and what's asked of it.</summary>
     private readonly record struct RpBodyNow(Vector3 Shoulder, Quaternion Chest, float Outward, float ToTable, SlappyProps.Pose Lips, Vector3 Arm, double Time);
@@ -47,7 +51,7 @@ public sealed partial class Plugin {
         private static float Ease(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
 
         /// <summary>Up and side of a prop as a turn (the chest's frame).</summary>
-        private static Quaternion Turned(Vector3 up, Vector3 side) {
+        internal static Quaternion Turned(Vector3 up, Vector3 side) {
             up = SafeNormal(up, Vector3.UnitY);
             side = SafeNormal(side - up * Vector3.Dot(side, up), RpAcross(up, Vector3.UnitX, Vector3.UnitZ));
             return Basis(side, Vector3.Cross(up, side), up);
@@ -101,7 +105,8 @@ public sealed partial class Plugin {
                 Vector3 upNow = OwnSide(up, o), behind = OwnSide(press, o);
                 behind = SafeNormal(behind - upNow * Vector3.Dot(behind, upNow), RpAcross(upNow, Vector3.UnitX, Vector3.UnitZ));
                 kept = Quaternion.Normalize(Quaternion.Inverse(Turned(upNow, OwnSide(side, o))) * Basis(Vector3.Cross(behind, upNow), behind, upNow));
-                if(RpHowOf(p.Type, p.Rig).Turned is { } turned) kept = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (o > 0 ? turned : 180 - turned) * D);
+                if(p.AsGripped is { } roll) kept = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll);
+                else if(RpHowOf(p.Type, p.Rig).Turned is { } turned) kept = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (o > 0 ? turned : 180 - turned) * D);
                 else if(p.Rig.Can) {
                     // (the hole in its lid, its front, is what comes to the lips: the lowest of it there, the near side)
                     Vector3 upThere = OwnSide(row.Up, o), far = RpAcross(upThere, Vector3.UnitZ, Vector3.UnitY);

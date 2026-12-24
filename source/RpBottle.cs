@@ -155,9 +155,9 @@ public sealed partial class PropScene
     // Off: up to the chest, two turns (a stopper: straight out), up and away with it. On: the same, the other way about.
     string RunCap(Job j,ActorPose a,float age)
     {
-        var p=j.P;bool off=j.R.Action==Use.Uncap,screws=Screws(p.Type);
+        var p=j.P;bool off=j.R.Action!=Use.Recap,screws=Screws(p.Type);
         // (no hand for it: the thumb flicks it)
-        if(j.R.Fast){float t=Ease(age/.45f);p.Open=off?t:1-t;p.CapUp=0;if(age<.5f)return null;p.Uncapped=off;return "complete";}
+        if(j.Quick){float t=Ease(age/.45f);p.Open=off?t:1-t;p.CapUp=0;if(age<.5f)return null;p.Uncapped=off;return "complete";}
         float ends=screws?2.35f:1.55f, whole=ends+.85f;
         float at=off?age:whole-age;                       // (putting it back: backwards)
         float near=Turn(age,0,.75f)*(1-Turn(age,whole-.75f,whole));

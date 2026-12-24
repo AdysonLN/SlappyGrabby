@@ -188,7 +188,7 @@ public sealed partial class Plugin {
                 if(hands[side] is not { Releasing: false }) { StopGrabTits("a hand was taken off."); return; }
                 grabTitsHad[side] = false;
             }
-            busy[side] = !onIt[side] && hands[side] is { Releasing: false };
+            busy[side] = !onIt[side] && (hands[side] is { Releasing: false } || RpHandFull(side));
         }
         if(busy[0] && busy[1] && !onIt[0] && !onIt[1]) {
             // (both hands busy: placed before - over; not yet - waited for)

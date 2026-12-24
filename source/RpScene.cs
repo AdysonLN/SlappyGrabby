@@ -19,7 +19,7 @@ public readonly record struct Pose(Vector3 At, Quaternion Turn)
 // Grip positions are palm contact targets before this layer runs. Lip local +Z faces out, +Y is up.
 public readonly record struct ActorPose(Pose Lips,Vector3 LeftGrip,Vector3 RightGrip,Vector3 LeftShoulder,Vector3 RightShoulder,float Reach,Quaternion Chest=default,
     Vector3 LeftPocket=default,Vector3 RightPocket=default,Quaternion Hips=default,
-    Vector3 Seam=default,float Hang=.24f,Vector3 Corner=default)     // (Corner: from there out to the left side of the mouth, the face's own axes. Seam: where the lips meet, if that's known; Hang: how steeply one hangs out of them)     // (the front pockets of what they wear: on them, where a hand goes in)
+    Vector3 Seam=default,float Hang=.24f,Vector3 Corner=default,BodyRoom Room=null,float RoomScale=1)     // (Corner: from there out to the left side of the mouth, the face's own axes. Seam: where the lips meet, if that's known; Hang: how steeply one hangs out of them)     // (the front pockets of what they wear: on them, where a hand goes in)
 {
     public Vector3 Grip(Hand side)=>side==Hand.Left?LeftGrip:RightGrip;
     public Vector3 Shoulder(Hand side)=>side==Hand.Left?LeftShoulder:RightShoulder;
@@ -141,6 +141,8 @@ public sealed class Prop
     /// <summary>One that's the same both ways, brought the other way round: that's how it's held.</summary>
     public bool Round {get;internal set;}
     public float Away {get;internal set;}                       // how far from where it's held to what it's doing (0 to 1)
+    /// <summary>Taken up as a hand was round it where it stood: held just so, by its body - which way round it is in that hand (radians). Null: held as it's made to be.</summary>
+    public float? AsGripped {get;set;}
     public bool Gently {get;internal set;}                       // poured slowly: what it's poured on stays under it, or over
     /// <summary>Where it's drawn, in the hand as that's ended up (the host's; null: nobody's said).</summary>
     public Pose? Seen {get;set;}
@@ -318,6 +320,14 @@ public sealed partial class PropScene
         p.Liquid=p.Mixed=RpRecipes.Middle(m.Mix);p.IceOn=(m.Tops&(Top.Ice|Top.Fluff))!=0;
         return true;
     }
+    /// <summary>All of it's in there: from here on it's that drink, as exactly as it's written. What's on it stays as it is.</summary>
+    internal bool Finish(long actor,long id,RpRecipes.Recipe r)
+    {
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Type!=r.Glass)return false;
+        var m=RpRecipes.Make(r,p.Rig,p.Capacity);
+        (p.Mix,p.Fill,p.Strength,p.Dress,p.Recipe)=(m.Mix,m.Fill,m.Strength,m.Dress,r.Id);p.Liquid=p.Mixed=RpRecipes.Middle(m.Mix);
+        return true;
+    }
     public bool SetTop(long actor,long id,Top top,bool on)
     {
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||(GlassTops.Can(p.Rig)&top)==0)return false;
@@ -354,6 +364,8 @@ public sealed partial class PropScene
     }
     /// <summary>Where it's held while it's only held, if that's been worked out for it (off the shoulder, arm lengths, x to its own side).</summary>
     internal static Vector3? IdleOf(Prop p)=>TwoHands.Idle.TryGetValue(p.Type,out var idle)?idle.At:null;
+    /// <summary>...and how it's turned there, by the chest. (s: 1 for a left hand)</summary>
+    internal static Quaternion IdleTurn(Prop p,float s)=>TwoHands.Idle.TryGetValue(p.Type,out var idle)?Mir(idle.Turn,s):Upright;
     void Rest(Prop p)
     {
         p.Open=p.Uncapped?1:0;p.CapTurn=p.CapUp=0;p.CapHeld=false;p.Action=0;p.Flame=0;p.Second=false;p.AtLips=false;p.Lipped=false;p.Placing=false;p.Away=0;p.HandWay=null;p.ToBe=null;

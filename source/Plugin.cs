@@ -59,7 +59,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ShowHandPreview = true;         // (a ghost of your hand where a grab or slap would land)
     public Dictionary<string, float[]>? RpEdits;   // (RP props: how you've moved the hand that holds each - by prop and hand)
     public Dictionary<string, int>? RpPoses;      // (RP props: how a cigarette, a joint are held)
-    public float RpMood = 1, RpWears = 1;         // (a drink: how fast it goes to your head, how fast it wears off - 0: never)
+    public float RpHead = 1, RpWears = 1;         // (a drink: how fast it goes to your head, how fast it wears off - 0: never)
     public bool RpTipsyBody = true, RpTipsyWalk = true;   // (drunk, high: the body shows it, the walk too)
     public float RpScreenDrunk = 1, RpScreenHigh = 1;     // (...and your own screen: how much)
     public bool RpScreen = true;                  // (...on it at all: off, the body's drunk all the same)
