@@ -16,7 +16,7 @@ public sealed partial class Plugin {
         if(tipsies.Count == 0) return;
         foreach(var (who, t) in tipsies) {
             if(!ObjectAlive(who) || crouchedEarly.Contains(who)) { t.Weight = 0; continue; }
-            // (someone else's hands, lips or leash on them, a duty, a mount: the body's not the drink's)
+            // (someone else's hands, lips or leash on them, a mount: the body's not the drink's)
             LeanTakesLegs(who, t);
             LeanStep(who);
             var leant = t.Leant = leanBodies.TryGetValue(who, out var leaning) && leaning.On;

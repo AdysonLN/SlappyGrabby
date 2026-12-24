@@ -30,13 +30,17 @@ public sealed partial class Plugin {
     }
     private readonly Dictionary<nint, Tipsy> tipsies = new();
 
+    /// <summary>Not shown for now. In a duty it always is, the fights too: that's the fun of it. (Not against other players.)</summary>
+    private static bool TipsyOff(bool fights, bool duty, bool pvp, bool elsewhere) => elsewhere || pvp || fights && !duty;
+
     /// <summary>(The UI, every frame) yours comes on and wears off; everyone's shown as much as it is.</summary>
     private void UpdateTipsy() {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(now - tipsyAt, 0, 2);
         tipsyAt = now;
         tipsy.Step(dt, 1, config.RpWears);
-        tipsyOffNow = Conditions[ConditionFlag.InCombat] || Conditions[ConditionFlag.Casting] || Conditions[ConditionFlag.Mounted] || Conditions[ConditionFlag.Swimming] || Conditions[ConditionFlag.Diving] || InDuty || InCutscene || InPvPMatch;
+        tipsyOffNow = TipsyOff(Conditions[ConditionFlag.InCombat] || Conditions[ConditionFlag.Casting], InDuty, InPvPMatch,
+            Conditions[ConditionFlag.Mounted] || Conditions[ConditionFlag.Swimming] || Conditions[ConditionFlag.Diving] || InCutscene);
         if(SelfActor() is { } me) Shown(me.Address, config.RpTipsyBody ? tipsy.Drunk : 0, config.RpTipsyBody ? tipsy.High : 0, tipsySeed, config.RpTipsyWalk);
         foreach(var remote in remotes.Values) if(remote.Owner != 0) Shown(remote.Owner, remote.Drunk, remote.High, remote.TipsySeed, remote.TipsyWalks);
         List<nint>? gone = null;
