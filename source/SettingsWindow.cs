@@ -97,6 +97,57 @@ public sealed partial class Plugin {
             if(!plugin.config.IntroSeen) plugin.introWindow.IsOpen = true;
         }
 
+        /// <summary>A row's card behind something else (the Quick Bar): the same back, the same strip of colour.</summary>
+        internal static void CardBack(ImDrawListPtr draw, Vector2 min, Vector2 max, Vector4 accent) {
+            draw.AddRectFilled(min, max, ImGui.GetColorU32(PanelBackground), 10 * Scale);
+            draw.AddRectFilled(min, new Vector2(min.X + 3 * Scale, max.Y), ImGui.GetColorU32(accent), 10 * Scale, ImDrawFlags.RoundCornersLeft);
+        }
+
+        // (the rows' buttons: the Quick Bar reads them here too - one added to a row can go on it, nothing else to do)
+        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] TogetherTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
+            ("hold", FontAwesomeIcon.HandHoldingHeart, "Hands", plugin.AnyHandHeld(), plugin.HoldCommand, "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)"),
+            ("carry", FontAwesomeIcon.PeopleCarry, "Carry", plugin.carries.Exists(c => c.On), () => plugin.CarryCommand(), "Pick up your target (stand right by them) - a pair, who's asked first, or an NPC. Up to four at once.\nOn someone you carry: puts them down. Nobody targeted: the list of who you carry.  (/slappy carry)"),
+            // (Tail Drag: hidden from the main window for now - /slappy tail and its keybind still work)
+            // ("tail", FontAwesomeIcon.Paw, "Tail Drag", plugin.tailDrag != null, plugin.TailDragCommand, "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)"),
+            ("kiss", FontAwesomeIcon.Kiss, "Kiss", plugin.kissTimedOn != 0 && plugin.kissTimedEnd != DateTime.MaxValue, plugin.KissTargetCommand, "A short kiss on your target, right by you - a pair is asked first, unless they always allow you.  (/slappy kiss target)"),
+            ("hug", FontAwesomeIcon.Heart, "Hug", plugin.hugOn != 0, plugin.HugCommand, "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)"),
+            ("leash", FontAwesomeIcon.Link, "Leash", plugin.leashLines.Count > 0 || plugin.leashCarry, () => plugin.LeashCommand(null), "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)"),
+        };
+
+        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] FunTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
+            ("fight", FontAwesomeIcon.FistRaised, "Fight", plugin.fightOn, () => plugin.FightCommand(string.Empty), "A fight with your target - or the fight's menu.  (/slappy fight)"),
+            ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.phoneUp, plugin.PhoneCommand, "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
+            ("dangle", FontAwesomeIcon.Feather, "Dangle", (plugin.config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "Which of your limbs hang loose.  (/slappy dangle)"),
+            ("balloon", BalloonIcon, "Balloon", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)"),
+        };
+
+        internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] CharacterTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
+            ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy faces - or /slappy face <name>)"),
+            ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.characterSign.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
+            ("props", FontAwesomeIcon.GlassMartiniAlt, "RP Props", plugin.RpAnyMine, plugin.rpWindow.Toggle, "Drinks, smokes, flowers, a microphone, a camera: hold them and use them.  (/slappy props)"),
+        };
+
+        /// <summary>A button as it is now: waiting for an answer - or missing a target.</summary>
+        internal static (bool Waiting, bool Missing) TileNow(Plugin plugin, string id, bool lit) {
+            var waiting = id == "carry" && plugin.carries.Exists(c => !c.On && c.To.Length > 0) ||
+                id == "kiss" && plugin.kissTimedOn != 0 && plugin.kissTimedEnd == DateTime.MaxValue;
+            var needsTarget = id == "kiss" && plugin.kissTimedOn == 0 || id is "hug" or "tail" && !lit;
+            return (waiting, needsTarget && Targets.Target == null);
+        }
+
+        /// <summary>A DPS spot as its row has it: its letter and its name.</summary>
+        internal static (string Letter, string Name) Spot(int which) {
+            foreach(var spot in CompactSpots) if(spot.Which == which) return (spot.Letter, spot.Name);
+            return ("?", DpsNames[which]);
+        }
+
+        internal static bool TileOnTarget(string id) => id is not ("phone" or "dangle" or "leash" or "face" or "signs" or "props");
+
+        internal static int TileKeyCombo(Plugin plugin, string id) => id switch {
+            "hold" => plugin.config.HoldHandsKey, "carry" => plugin.config.CarryKey, "tail" => plugin.config.TailDragKey, "kiss" => plugin.config.LipKissKey,
+            "hug" => plugin.config.HugKey, "leash" => plugin.config.LeashKey, _ => 0
+        };
+
         public override void Draw() {
             var config = plugin.config;
             var changed = false;
@@ -128,30 +179,12 @@ public sealed partial class Plugin {
             ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, style.CellPadding * kept);
             ImGui.PushStyleVar(ImGuiStyleVar.IndentSpacing, style.IndentSpacing * kept);
             ImGui.PushStyleVar(ImGuiStyleVar.GrabMinSize, style.GrabMinSize * kept);
-            var tiles = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-                ("hold", FontAwesomeIcon.HandHoldingHeart, "Hands", plugin.AnyHandHeld(), plugin.HoldCommand, "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)"),
-                ("carry", FontAwesomeIcon.PeopleCarry, "Carry", plugin.carries.Exists(c => c.On), () => plugin.CarryCommand(), "Pick up your target (stand right by them) - a pair, who's asked first, or an NPC. Up to four at once.\nOn someone you carry: puts them down. Nobody targeted: the list of who you carry.  (/slappy carry)"),
-                // (Tail Drag: hidden from the main window for now - /slappy tail and its keybind still work)
-                // ("tail", FontAwesomeIcon.Paw, "Tail Drag", plugin.tailDrag != null, plugin.TailDragCommand, "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)"),
-                ("kiss", FontAwesomeIcon.Kiss, "Kiss", plugin.kissTimedOn != 0 && plugin.kissTimedEnd != DateTime.MaxValue, plugin.KissTargetCommand, "A short kiss on your target, right by you - a pair is asked first, unless they always allow you.  (/slappy kiss target)"),
-                ("hug", FontAwesomeIcon.Heart, "Hug", plugin.hugOn != 0, plugin.HugCommand, "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)"),
-                ("leash", FontAwesomeIcon.Link, "Leash", plugin.leashLines.Count > 0 || plugin.leashCarry, () => plugin.LeashCommand(null), "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)"),
-            };
-            var fun = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-                ("fight", FontAwesomeIcon.FistRaised, "Fight", plugin.fightOn, () => plugin.FightCommand(string.Empty), "A fight with your target - or the fight's menu.  (/slappy fight)"),
-                ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.phoneUp, plugin.PhoneCommand, "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
-                ("dangle", FontAwesomeIcon.Feather, "Dangle", (config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "Which of your limbs hang loose.  (/slappy dangle)"),
-                ("balloon", BalloonIcon, "Balloon", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)"),
-            };
-            // Character
-            var character = new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-                ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy faces - or /slappy face <name>)"),
-                ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.characterSign.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
-                ("props", FontAwesomeIcon.GlassMartiniAlt, "RP Props", plugin.RpAnyMine, plugin.rpWindow.Toggle, "Drinks, smokes, flowers, a microphone, a camera: hold them and use them.  (/slappy props)"),
-            };
+            var tiles = TogetherTiles(plugin);
+            var fun = FunTiles(plugin);
+            var character = CharacterTiles(plugin);
             var togetherWide = TileRowWidth(tiles, true);
             var funWide = TileRowWidth(fun, true);
-            var footer = 56 * Scale + (plugin.IsDev() ? 5 : 4) * 30 * Scale + 70 * Scale + 30 * Scale;
+            var footer = 56 * Scale + (plugin.IsDev() ? 6 : 5) * 30 * Scale + 70 * Scale + 30 * Scale;
             var least = MathF.Max(MathF.Max(footer, DpsRowWidth(false)), MathF.Max(MathF.Max(TileRowWidth(tiles, false), TileRowWidth(fun, false)), 330 * Scale));
 
             var sideWide = MathF.Max(togetherWide + BlockGap + funWide, least);
@@ -545,7 +578,7 @@ public sealed partial class Plugin {
             // (the round buttons and the split link at the right)
             var round = 24 * Scale;
             var linkWidth = MathF.Max(ImGui.CalcTextSize("Discord").X, ImGui.CalcTextSize("Ko-Fi").X) + 22 * Scale;
-            var count = plugin.IsDev() ? 5 : 4;
+            var count = plugin.IsDev() ? 6 : 5;
             ImGui.SetCursorScreenPos(new Vector2(top.X + layout - linkWidth - count * (round + 5 * Scale), top.Y + (height - round) / 2));
             if(plugin.IsDev()) {
                 if(RoundIcon("dev", FontAwesomeIcon.Wrench, round)) plugin.devWindow.Toggle();
@@ -557,6 +590,10 @@ public sealed partial class Plugin {
                 draftOrder = (MainSection[])plugin.config.SectionOrder.Clone();
             }
             if(ImGui.IsItemHovered()) PluginTip.Action("Edit layout");
+            ImGui.SameLine(0, 5 * Scale);
+            if(RoundIcon("quickbar", FontAwesomeIcon.GripHorizontal, round)) plugin.QuickBarToggle();
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) plugin.quickBarWindow.OpenFor(-1);
+            if(ImGui.IsItemHovered()) PluginTip.Show(null, null, (plugin.mainConfig.QuickBar.On ? "Hide the Quick Bar" : "Show the Quick Bar", "LMB"), ("Quick Bar settings", "RMB"));
             ImGui.SameLine(0, 5 * Scale);
             if(RoundIcon("stats", FontAwesomeIcon.ChartBar, round)) plugin.statsWindow.Toggle();
             if(ImGui.IsItemHovered()) PluginTip.Action("Your stats");
@@ -654,19 +691,13 @@ public sealed partial class Plugin {
             var x = 0f;
             foreach(var t in tiles) {
                 ImGui.SetCursorScreenPos(start + new Vector2(x, (height - round) / 2));
-                var waiting = t.Id == "carry" && plugin.carries.Exists(c => !c.On && c.To.Length > 0) ||
-                    t.Id == "kiss" && plugin.kissTimedOn != 0 && plugin.kissTimedEnd == DateTime.MaxValue;
-                var needsTarget = t.Id == "kiss" && plugin.kissTimedOn == 0 || t.Id is "hug" or "tail" && !t.Lit;
-                var missing = needsTarget && Targets.Target == null;
+                var (waiting, missing) = TileNow(plugin, t.Id, t.Lit);
                 if(ActionTile(id + t.Id, waiting ? FontAwesomeIcon.Clock : t.Icon, names ? t.Label : null,
-                    new Vector2(w, round), t.Lit || waiting, accent, lit, missing, coloured: true)) t.Do();
+                    new Vector2(w, round), t.Lit || waiting, accent, lit, missing, coloured: true) && plugin.quickDrag == null) t.Do();   // (dragged to the Quick Bar and back: not a click)
+                plugin.QuickDragSource("main:" + t.Id);
                 if(ImGui.IsItemHovered()) {
-                    var config = plugin.config;
-                    var key = t.Id switch {
-                        "hold" => config.HoldHandsKey, "carry" => config.CarryKey, "tail" => config.TailDragKey, "kiss" => config.LipKissKey,
-                        "hug" => config.HugKey, "leash" => config.LeashKey, _ => 0
-                    };
-                    var target = t.Id is "phone" or "dangle" or "leash" or "face" or "signs" or "props" ? null : Targets.Target;
+                    var key = TileKeyCombo(plugin, t.Id);
+                    var target = TileOnTarget(t.Id) ? Targets.Target : null;
                     var heading = target == null ? t.Label : $"{t.Label} - Target: {target.Name.TextValue}";
                     var detail = waiting ? "Waiting for a response.\n" + t.Tip : missing ? "Select a target first.\n" + t.Tip : t.Tip;
                     var menu = TileKey(t.Id) == 0 ? "Command" : "Keybind and command";
@@ -784,8 +815,9 @@ public sealed partial class Plugin {
                     var (which, letter, name) = CompactSpots[i];
                     var lit = (bottom ? plugin.ReceivingIn(which) : plugin.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);
                     ImGui.SetCursorScreenPos(new Vector2(rowAt.X + DpsControls + i * (cell + gap), top));
-                    if(ActionTile($"dps{key}{which}", null, names ? DpsShortSpots[which] : letter, new Vector2(cell, height), lit, Amber, AmberLit))
+                    if(ActionTile($"dps{key}{which}", null, names ? DpsShortSpots[which] : letter, new Vector2(cell, height), lit, Amber, AmberLit) && plugin.quickDrag == null)
                         DpsSpotClicked(which, bottom);
+                    plugin.QuickDragSource($"dps:{(bottom ? "bot" : "top")}:{which}");
                     if(ImGui.IsItemHovered()) PluginTip.Show(name, DpsCommandText(which, bottom), (bottom ? "Receive" : "Give", "LMB"), ("Command", "RMB"));
                     BindPopup($"{key}{which}", DpsWindowSpots[which], 0, DpsCommandText(which, bottom));
                 }

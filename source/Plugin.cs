@@ -366,6 +366,7 @@ public sealed class Settings : IPluginConfiguration {
     public float CumTipAlong, CumTipUp = 0.5f, CumTipSide;   // (...moved from where it's found: cm)               // (the drips: how solid - the game's own model fade, 1 not faded at all)
     public bool DpsAutoOpen = true;             // (a DPS starting opens the DPS window)
     public MainSection[] SectionOrder = MainLayout.Default();
+    public QuickBarSettings QuickBar = new();   // (the Quick Bar: what is on it, where and how - QuickBar.cs)
     public string SettingsPage = "General";
     public bool HideSettingsOverview = true;
     public HashSet<string> ClosedSettingsChapters = new();
@@ -1135,6 +1136,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
+        QuickBarStart();
         faceCaptureWindow = new FaceCaptureWindow(this);
         windows.AddWindow(faceCaptureWindow);
         handDemoWindow = new HandDemoWindow(this);
@@ -1271,6 +1273,8 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("faces", StringComparison.OrdinalIgnoreCase) || arg.Equals("face", StringComparison.OrdinalIgnoreCase)) idleFaceWindow.Toggle();
                 else if(arg.Equals("signs", StringComparison.OrdinalIgnoreCase)) signsWindow.Toggle();
                 else if(arg.Equals("props", StringComparison.OrdinalIgnoreCase)) rpWindow.Toggle();
+                else if(arg.Equals("bar", StringComparison.OrdinalIgnoreCase)) QuickBarToggle();
+                else if(arg.Equals("bar settings", StringComparison.OrdinalIgnoreCase)) quickBarWindow.OpenFor(-1);
                 else if(arg.Equals("photo", StringComparison.OrdinalIgnoreCase)) { if(phoneUp) TakePhonePhoto(); else Say("[Slappy & Grabby] take the phone out first: /slappy phone."); }
                 else if(arg.Equals("signs off", StringComparison.OrdinalIgnoreCase)) LowerSign();
                 else if(arg.StartsWith("face ", StringComparison.OrdinalIgnoreCase) && !arg.Equals("face record", StringComparison.OrdinalIgnoreCase) &&
@@ -1679,6 +1683,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (the game's UI hidden: our windows hidden with it - the grabbing on bodies goes on; open again with the UI)
         var windowsStart = System.Diagnostics.Stopwatch.GetTimestamp();
         if(!GameGui.GameUiHidden) windows.Draw();
+        Step("quick bar", DrawQuickBar);   // (after the windows: something dragged from one is let go on it)
         devWindows.Draw();
         if(perfTestAt >= 0) DrawPerfTest();
         SlowStep("windows", windowsStart);

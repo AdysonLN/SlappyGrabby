@@ -1,0 +1,242 @@
+using System;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility;
+
+namespace GrabbySlappy;
+
+// The Quick Bar: a few slots on the screen, each an action you'd otherwise open a window for. Drawn as a row of the main window
+// is. What can go on it: QuickBarCatalog.cs. Its settings and its picker: QuickBarWindow.cs. How it's kept: QuickBarData.cs.
+public sealed partial class Plugin {
+    private QuickBarWindow quickBarWindow = null!;
+    private QuickPickWindow quickPickWindow = null!;
+    internal int QuickSlotPicking = -1;             // (the slot the picker's open for: outlined)
+
+    private string? quickDrag;                      // (an action being dragged to the bar)
+    private int quickDragSlot = -1;                 // (...off this slot of it; -1: from a window)
+    private bool quickMoving;
+    private float quickAlpha = 1f;
+    private double quickSizeUntil;                  // (sized with the wheel just now: until when how big is shown)
+
+    private void QuickBarStart() {
+        mainConfig.QuickBar = (mainConfig.QuickBar ?? new()).Tidy();
+        windows.AddWindow(quickBarWindow = new QuickBarWindow(this));
+        windows.AddWindow(quickPickWindow = new QuickPickWindow(this));
+    }
+
+    internal void QuickBarToggle() {
+        var on = mainConfig.QuickBar.On = !mainConfig.QuickBar.On;
+        if(quickBarWindow.Draft is { } draft) draft.On = on;   // (its settings open: there too, or nothing would seem to happen)
+        Save();
+    }
+
+    private void QuickAssign(int slot, string? id) {
+        mainConfig.QuickBar.Put(slot, id);
+        Save();
+    }
+
+    /// <summary>What to call it - one that isn't there (any more, or on this character) too: by its id.</summary>
+    private string QuickLabel(string id) {
+        if(QuickFind(id) is { } action) return action.Label;
+        var name = id[(id.IndexOf(':') + 1)..];
+        return name.StartsWith("rp_", StringComparison.Ordinal) ? RpName(name) : name;
+    }
+
+    /// <summary>(Right after a button) held and dragged off it, it's on its way to the bar. Still on the button: only a click with an
+    /// unsteady hand - and a button not let go of over itself isn't clicked.</summary>
+    private bool QuickDragSource(string id) {
+        if(quickDrag == id) return true;
+        if(!ImGui.IsItemActive() || ImGui.IsItemHovered() || !ImGui.IsMouseDragging(ImGuiMouseButton.Left, 8 * UiScale) || !QuickBarShown()) return false;
+        if(quickDrag == null && QuickFind(id) != null) { quickDrag = id; quickDragSlot = -1; }
+        return quickDrag == id;
+    }
+
+    private bool QuickBarShown() => config.Enabled && (quickBarWindow.Draft ?? mainConfig.QuickBar) is { On: true } bar && !GameGui.GameUiHidden && !Client.IsGPosing &&
+        !InCutscene && !InPvPMatch && WorldSteady() && Objects.LocalPlayer != null &&
+        (bar.ShowInCombat || !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]);
+
+    private void DrawQuickBar() {
+        if(!QuickBarShown()) {
+            quickDrag = null;
+            quickDragSlot = -1;
+            if(quickMoving) { quickMoving = false; Save(); }
+            return;
+        }
+        // (its settings open: as they'd be. Where it is and what's on it are never a draft)
+        var kept = mainConfig.QuickBar;
+        var bar = quickBarWindow.Draft ?? kept;
+        var was = UiZoom;
+        UiZoom = bar.Size;
+        var s = UiScale;
+        float slot = 34 * s, gap = 5 * s, pad = 5 * s, grip = 13 * s;
+        var (columns, rows) = bar.Grid;
+        var lead = bar.Vertical ? new Vector2(pad, grip) : new Vector2(grip, pad);
+        var size = lead + new Vector2(columns, rows) * slot + new Vector2(columns - 1, rows - 1) * gap + new Vector2(pad);
+        var view = ImGuiHelpers.MainViewport;
+        var most = Vector2.Max(view.Size - size, Vector2.Zero);
+        var at = Vector2.Clamp(new Vector2(kept.X, kept.Y) * view.Size - size / 2, Vector2.Zero, most) + view.Pos;
+        at = new Vector2(MathF.Round(at.X), MathF.Round(at.Y));
+
+        var over = ImGui.IsMouseHoveringRect(at, at + size, false);
+        var awake = over || quickDrag != null || quickMoving || QuickSlotPicking >= 0;
+        var target = awake ? 1f : bar.Fade;
+        quickAlpha += (target - quickAlpha) * (1 - MathF.Exp(-14 * ImGui.GetIO().DeltaTime));
+        if(MathF.Abs(target - quickAlpha) < 0.01f) quickAlpha = target;
+
+        ImGui.SetNextWindowPos(at);
+        ImGui.SetNextWindowSize(size);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
+        ImGui.PushStyleVar(ImGuiStyleVar.Alpha, quickAlpha);
+        // (no NoBringToFrontOnFocus: with it, a bar first shown after the grab keys' see-through window would stay under that one -
+        // and Ctrl, the wheel's key here, is one of them)
+        const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoMove |
+                                       ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav;
+        int hovered = -1, clicked = -1, rightClicked = -1, droppedOn = -1;
+        var gripHovered = false;
+        try {
+            if(ImGui.Begin("##slappyquickbar", flags)) {
+                using var zoomed = SharpFonts.Begin(bar.Size);
+                var draw = ImGui.GetWindowDrawList();
+                SettingsWindow.CardBack(draw, at, at + size, SettingsWindow.Coral);
+                gripHovered = Grip(draw);
+                for(var i = 0; i < bar.Shown; i++) {
+                    var (column, row) = bar.Cell(i);
+                    var corner = at + lead + new Vector2(column, row) * (slot + gap);
+                    ImGui.SetCursorScreenPos(corner);
+                    ImGui.PushID(i);
+                    if(Slot(draw, corner, i, kept.Slots[i])) clicked = i;
+                    ImGui.PopID();
+                }
+                // (past the slots: the bar's own settings)
+                if(ImGui.IsWindowHovered() && hovered < 0 && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) quickBarWindow.OpenFor(-1);
+                // (kept right away, as moving it is - its settings open: there too)
+                if(bar.WheelSize && quickDrag == null && !quickMoving && ZoomDrag.Wheel(ref bar.Size, QuickBarSettings.SizeLeast, QuickBarSettings.SizeMost)) {
+                    kept.Size = bar.Size;
+                    quickSizeUntil = ImGui.GetTime() + 1.4;
+                    Save();
+                }
+            }
+        } finally {
+            ImGui.End();
+            ImGui.PopStyleVar(4);
+            UiZoom = was;
+        }
+        if(quickDrag != null) Carried();
+        else if(over && ImGui.GetTime() < quickSizeUntil) PluginTip.Text($"Icon size: {MathF.Round(bar.Size * 100)}%");
+        else if(hovered >= 0) SlotTip(hovered, kept.Slots[hovered]);
+        else if(gripHovered && bar.WheelSize) PluginTip.Show(null, null, ("Move", "LMB + drag"), ("Resize", "Ctrl + Scroll"), ("Settings", "RMB"));
+        else if(gripHovered) PluginTip.Show(null, null, ("Move", "LMB + drag"), ("Settings", "RMB"));
+        // (last: what it does may open a window or change the slots)
+        if(clicked >= 0) QuickPress(clicked, kept.Slots[clicked]);
+        else if(rightClicked >= 0) QuickRightPress(rightClicked, kept.Slots[rightClicked]);
+
+        // The end it's held by: dragged, it moves. Locked: only the main window's strip of colour.
+        bool Grip(ImDrawListPtr draw) {
+            if(bar.Locked) { quickMoving = false; return false; }
+            var area = bar.Vertical ? new Vector2(size.X, grip) : new Vector2(grip, size.Y);
+            ImGui.SetCursorScreenPos(at);
+            ImGui.InvisibleButton("##quickgrip", area);
+            var hot = ImGui.IsItemHovered() || ImGui.IsItemActive();
+            if(hot) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
+            SettingsWindow.IconText(draw, at + area / 2 + (bar.Vertical ? Vector2.Zero : new Vector2(1.5f * s, 0)), bar.Vertical ? FontAwesomeIcon.GripHorizontal : FontAwesomeIcon.GripVertical,
+                hot ? SettingsWindow.White : SettingsWindow.Muted, 0.62f);
+            if(ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0)) {
+                quickMoving = true;
+                // (from where it's drawn: pushed against an edge, it comes away from it at once)
+                var middle = Vector2.Clamp(at - view.Pos + ImGui.GetIO().MouseDelta, Vector2.Zero, most) + size / 2;
+                (kept.X, kept.Y) = (middle.X / view.Size.X, middle.Y / view.Size.Y);
+            } else if(quickMoving) { quickMoving = false; Save(); }
+            return hot && !quickMoving;
+        }
+
+        bool Slot(ImDrawListPtr draw, Vector2 corner, int i, string? id) {
+            var area = new Vector2(slot);
+            var action = id == null ? null : QuickFind(id);
+            var now = action?.Now() ?? default;
+            var lit = now.State is QuickState.On or QuickState.Waiting;
+            var gone = id != null && action == null;
+            var icon = id == null ? FontAwesomeIcon.Plus : gone ? FontAwesomeIcon.Question : now.State == QuickState.Waiting ? FontAwesomeIcon.Clock : action!.Icon;
+            // (an empty one: only there to be seen when you're at the bar)
+            if(id == null && !awake) return false;
+            var dim = now.State is QuickState.NeedsTarget or QuickState.Unavailable;
+            var accent = action?.Accent ?? SettingsWindow.Muted;
+            var pressed = SettingsWindow.ActionButton("##quickslot", icon, null, area, lit, dim ? accent with { W = 0.4f } : accent, action?.Fill ?? SettingsWindow.ActionBackground);
+            if(action?.Letter is { } letter && now.State != QuickState.Waiting) {
+                var px = ImGui.GetFontSize() * 0.72f;
+                var wide = ImGui.CalcTextSize(letter).X * 0.72f;
+                draw.AddText(ImGui.GetFont(), px, corner + new Vector2(slot - wide - 4 * s, slot - px - 2 * s), ImGui.GetColorU32(SettingsWindow.White with { W = dim ? 0.5f : 0.95f }), letter);
+            }
+            if(ImGui.IsItemHovered()) hovered = i;
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) rightClicked = i;
+            if(QuickSlotPicking == i) draw.AddRect(corner, corner + area, ImGui.GetColorU32(SettingsWindow.White), 5 * s, ImDrawFlags.None, 1.5f * s);
+            // (picked up off the bar: onto another slot - or off it)
+            if(id != null && quickDrag == null && !bar.Locked && ImGui.IsItemActive() && !ImGui.IsItemHovered() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 8 * s)) { quickDrag = id; quickDragSlot = i; }
+            if(quickDrag != null && ImGui.IsMouseHoveringRect(corner - new Vector2(gap / 2), corner + area + new Vector2(gap / 2), false)) {
+                droppedOn = i;
+                draw.AddRect(corner, corner + area, ImGui.GetColorU32(SettingsWindow.Teal), 5 * s, ImDrawFlags.None, 2 * s);
+            }
+            return pressed && quickDrag == null;
+        }
+
+        // What's being dragged, under the mouse - and let go of.
+        void Carried() {
+            var id = quickDrag!;
+            var from = quickDragSlot;
+            var removing = from >= 0 && !over;
+            if(QuickFind(id) is { } action) {
+                var middle = ImGui.GetMousePos();
+                var half = new Vector2(15 * UiScale);
+                var draw = ImGui.GetForegroundDrawList();
+                draw.AddRectFilled(middle - half, middle + half, ImGui.GetColorU32(SettingsWindow.ActionBackground with { W = 0.95f }), 5 * UiScale);
+                draw.AddRect(middle - half, middle + half, ImGui.GetColorU32(removing ? SettingsWindow.Coral : action.Accent), 5 * UiScale);
+                SettingsWindow.IconText(draw, middle, removing ? FontAwesomeIcon.Times : action.Icon, removing ? SettingsWindow.Coral : action.Accent, 0.92f);
+            }
+            if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) return;
+            quickDrag = null;
+            quickDragSlot = -1;
+            if(droppedOn >= 0 && from >= 0) { if(droppedOn != from) { kept.Swap(from, droppedOn); Save(); } }
+            else if(droppedOn >= 0) QuickAssign(droppedOn, id);
+            else if(removing) QuickAssign(from, null);
+        }
+    }
+
+    private void QuickPress(int slot, string? id) {
+        if(id == null) { quickPickWindow.OpenFor(slot); return; }
+        if(QuickFind(id) is not { } action) { quickBarWindow.OpenFor(slot); return; }
+        var now = action.Now();
+        try {
+            if(ImGui.GetIO().KeyShift && action.Stop != null) { if(now.State is QuickState.On or QuickState.Waiting) action.Stop(); }
+            else if(now.State != QuickState.Unavailable) action.Press();
+        } catch(Exception ex) { Log.Error(ex, $"Slappy & Grabby: the quick bar's {id} failed."); }
+    }
+
+    private void QuickRightPress(int slot, string? id) {
+        // (on, but nothing else to do with it this moment - in the middle of a puff: nothing, not its settings in your face)
+        if(!ImGui.GetIO().KeyShift || id == null || QuickFind(id) is not { Other: { } other } action || action.Now().State != QuickState.On) { quickBarWindow.OpenFor(slot); return; }
+        try { other(); } catch(Exception ex) { Log.Error(ex, $"Slappy & Grabby: the quick bar's {id} failed."); }
+    }
+
+    private void SlotTip(int slot, string? id) {
+        if(id == null) { PluginTip.Show($"Slot {slot + 1}", "Or drag a button here from the main, Signs or RP Props window.", ("Add", "LMB"), ("Settings", "RMB")); return; }
+        if(QuickFind(id) is not { } action) { PluginTip.Show(QuickLabel(id), "Not available right now.", ("Change", "LMB")); return; }
+        var now = action.Now();
+        var title = action.OnTarget && Targets.Target is { } target ? $"{action.Label} - Target: {target.Name.TextValue}" : action.Label;
+        var why = now.State switch {
+            QuickState.Waiting => now.Why ?? "Waiting for a response.",
+            QuickState.NeedsTarget => now.Why ?? "Select a target first.",
+            QuickState.Unavailable => now.Why ?? "Not available right now.",
+            _ => null,
+        };
+        var press = action.PressName?.Invoke() ?? action.Label;
+        var actions = new System.Collections.Generic.List<(string, string)>(5);
+        if(now.State != QuickState.Unavailable) actions.Add((press, "LMB"));
+        if(action.Stop != null && now.State is (QuickState.On or QuickState.Waiting)) actions.Add((action.StopName ?? "Stop", "Shift + LMB"));
+        if(now.State == QuickState.On && action.OtherName?.Invoke() is { } otherName) actions.Add((otherName, "Shift + RMB"));
+        if(action.Key?.Invoke() is { } key and not 0) actions.Add(("Keybind", ComboLabel(key)));
+        actions.Add(("Settings", "RMB"));
+        PluginTip.Show(title, why, actions.ToArray());
+    }
+}

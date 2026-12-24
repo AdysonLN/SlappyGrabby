@@ -5,7 +5,7 @@
 		<Authors>CandyApple</Authors>
 		<Product>Slappy &amp; Grabby</Product>
 		<Title>Slappy &amp; Grabby</Title>
-		<Version>0.1.1872</Version>
+		<Version>0.1.1874</Version>
 		<VersionComponents>3</VersionComponents>
 
 		<TargetFramework>net10.0-windows</TargetFramework>
@@ -70,8 +70,8 @@
 		</Reference>
 	</ItemGroup>
 	<ItemGroup>
-		<ProjectReference Include="..\Ape\Ape\Ape.csproj"/>
-		<ProjectReference Include="..\Ape\Ape.Game\Ape.Game.csproj"/>
+		<ProjectReference Include="..\Ape\Ape\Ape.csproj" AdditionalProperties="PathMap=$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\Ape'))=/Ape"/>
+		<ProjectReference Include="..\Ape\Ape.Game\Ape.Game.csproj" AdditionalProperties="PathMap=$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\Ape'))=/Ape"/>
 	</ItemGroup>
 	<ItemGroup>
 		<EmbeddedResource Include="Sounds\*.wav" LogicalName="GrabbySlappy.Sounds.%(Filename).wav"/>
