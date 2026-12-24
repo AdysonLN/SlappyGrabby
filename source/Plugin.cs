@@ -85,10 +85,7 @@ public sealed class Settings : IPluginConfiguration {
     public System.Numerics.Vector3 HandPreviewColor = new(0.28f, 0.65f, 0.88f);      // (the preview's colour)
     public System.Numerics.Vector3 HandPreviewFarColor = new(0.95f, 0.24f, 0.2f);    // (...and out of your arm's reach)
     public bool MeshPick = true;               // pick parts on the body's real skin (circles only where it isn't known)
-    public bool SurfaceSkin = true;            // (Dev) pick, land and keep out on the mesh's triangles rather than the skin's points
-    public bool ArmRebuild = true;             // (settings: New arm movement) a hand on skin, yours or someone else's: the arm worked out anew, kept out of both bodies (ArmHold.cs)
     public bool MeasuredSpots = true;          // (settings: Fit to each body) the breasts, butt, nipples, openings, shaft, tail and ears as APE measures them on the body (MeasuredBody.cs)
-    public int DpsRestHands;                   // your free hands resting on who you're in a DPS with: 0 not, 1 hips, 2 thighs, 3 butt, 4 breasts (DpsRestHands.cs)
     public float PickDistance = 48f;           // how near the mouse a skin dot has to be to be picked (pixels)
     // grab with hands: your character reaches out with a hand (out of reach: the normal grab)
     public bool UseHands = true;
@@ -1087,9 +1084,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             Save();
         }
         if(config.Version < 51) {
-            // (the mesh's surface, the rebuilt arm and the measured spots: what everyone has now - on once, for those who
-            // had them saved as off while they were being built; turned off after this, they stay off)
-            config.SurfaceSkin = config.ArmRebuild = config.MeasuredSpots = true;
+            // (everything that goes by the shape of a body, as it's measured: on once; turned off after this, it stays off)
+            config.MeasuredSpots = true;
             config.Version = 51;
             Save();
         }
@@ -1197,7 +1193,6 @@ public sealed partial class Plugin : IDalamudPlugin {
                     else CumCommand();
                 }
                 else if(arg.Equals("test floor", StringComparison.OrdinalIgnoreCase)) FloorDebugToggle();
-                else if(arg.Equals("test body", StringComparison.OrdinalIgnoreCase)) BodyViewToggle();
                 else if(arg.Equals("test gpose", StringComparison.OrdinalIgnoreCase)) GposeSettingsDebug();
                 else if(arg.StartsWith("test gape", StringComparison.OrdinalIgnoreCase)) {
                     var hole = arg.Contains("anus", StringComparison.OrdinalIgnoreCase) || arg.Contains("ass", StringComparison.OrdinalIgnoreCase) || arg.Contains("butt", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
@@ -1368,7 +1363,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(() => nativeGhostHost?.Dispose());
         Step(RpDispose);
         Step(PovHeadBack);   // (your head, shrunk in first person: as it was)
-        Step(ArmRecordUnload);   // (dev: a recording running stopped and written - its hooks went with the bone update)
         Step(() => ResetCharacterEffects(true));
         Step(RestoreDpsSpeed);
         Step(() => CloseConsentToasts(true));
@@ -1638,7 +1632,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("tail drag", UpdateTailDrag);
         Step("kiss", UpdateKiss);
         Step("hug", UpdateHug);
-        Step("dps rest hands", UpdateDpsRest);
         Step("crouch", UpdateCrouch);
         Step("tits crouch", UpdateTitsCrouch);
         Step("command keys", UpdateCommandKeys);
@@ -1663,7 +1656,6 @@ public sealed partial class Plugin : IDalamudPlugin {
             }
         });
         Step("refresh hands", () => { DropGoneHolds(); RefreshHands(); });
-        Step("arm body", UpdateArmBody);
         Step("leash reach", UpdateLeashReach);
         Step("leash window", UpdateLeashWindow);
         Step("rope grounds", UpdateRopeGrounds);
@@ -1769,7 +1761,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
             using(Time("soft")) { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }   // (before the hands: a hand on a soft shaft holds it where it hangs)
-            using(Time("hands")) { DropGoneHolds(); DrawHandPreviewRender(); LeanGhost(); armRec?.FrameIn(); ApplyHands(); }   // (armRec: dev, the arm recorder - ArmRecord.cs)
+            using(Time("hands")) { DropGoneHolds(); DrawHandPreviewRender(); LeanGhost(); ApplyHands(); }
             LegTrace("hands");
             HeadTrace("hands");
             using(Time("leash")) ApplyLeashes();
@@ -1825,7 +1817,6 @@ public sealed partial class Plugin : IDalamudPlugin {
             LooseUnposed();   // (what nobody's put anywhere this frame: not seen - RpWeapon.cs)
             ApplyPovHead();   // (a test: your head shrunk in first person - last, after everything that poses it)
             FluidRecordPre();   // (the liquids' spots: Customize+ measured against the body as we leave it)
-            armRec?.FrameOut();
             }
         } catch(Exception ex) {
             Log.Error(ex, "Slappy & Grabby bone update failed; stopping it.");
@@ -1833,7 +1824,6 @@ public sealed partial class Plugin : IDalamudPlugin {
             renderHook?.Disable();
         }
         var result = renderHook!.Original(a1, a2, a3, a4);
-        armRec?.FrameDrawn();   // (its own errors stop it, never the frame)
         // (the faces and mouths as drawn - Customize+ and all - before anything's taken away below)
         try { RecordFacesDrawn(); } catch(Exception ex) { Log.Warning($"[faces] recording them as drawn failed ({ex.Message})"); }
         try { RecordRpHeads(); RecordRpHands(); } catch(Exception ex) { Log.Warning($"[props] measuring the hands as drawn failed ({ex.Message})"); }

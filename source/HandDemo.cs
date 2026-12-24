@@ -6,20 +6,29 @@ using Dalamud.Interface.Windowing;
 namespace GrabbySlappy;
 
 // /slappy hand demo (dev): a small window to try other ways of placing a hand that rests on the skin, side by side with
-// the usual one - how the skin under the mouse is picked, its thumb, how fast it turns (its fingers' way: HandWay.cs, no
-// choice here - upstream's six ways went by its own aim, which this one's replaced). Only on this
+// the usual one - which way its fingers point, how the skin under the mouse is picked, how fast it turns. Only on this
 // client and only while the plugin's loaded (nothing saved, nothing sent): a pair sees the usual way.
 public sealed partial class Plugin {
     // (what everyone gets: the straight wrist, facing + wall picking, the thumb laid by the palm, your own elbow steady, the quicker turn - picked
     // in game against the others. "Classic": how it was before - each of them at 0 / the old values)
-    private const int HandPickUsual = 3;
+    private const int HandWayUsual = 3, HandPickUsual = 3;
     private const float HandTurnUsual = 32f, HandThumbSpreadUsual = 32f;
+    private static int handDemoWay = HandWayUsual;       // the fingers' way (HandDemoWays)
     private static int handDemoPick = HandPickUsual;     // the skin under the mouse (HandDemoPicks)
     private static float handDemoTurnEase = HandTurnUsual;
     private static bool handDemoShapes = true;           // the areas' own finger poses
     private static bool handDemoSteadyOwn = true;        // your own body: the elbow kept steady whatever the setting
     private static bool handDemoThumb = true;            // the open hand's thumb: laid level with the palm, then onto the skin
     private static float handDemoThumbSpread = HandThumbSpreadUsual;   // (degrees out from the fingers' way)
+
+    private static readonly (string Name, string What)[] HandDemoWays = {
+        ("Classic", "Each area of the body has its own way for the fingers; mixed across the borders between them."),
+        ("Areas, no mixing", "Each area's own way, switched at the border (as before 0.1.1644)."),
+        ("Follow the arm", "The fingers carry on the way the arm reaches from the shoulder, laid on the skin. No areas."),
+        ("Straight wrist (default)", "The fingers carry on from the forearm as it was last frame, laid on the skin: the wrist stays straight."),
+        ("Kept from landing", "The way it had where it first landed, carried along the skin as it slides: never chosen again."),
+        ("By height", "Above your chest the fingers point up, below it down; leaning the way the arm reaches (as on a partner)."),
+    };
 
     private static readonly (string Name, string What)[] HandDemoPicks = {
         ("Classic", "Skin facing away from the camera is never picked."),
@@ -73,6 +82,12 @@ public sealed partial class Plugin {
         }
 
         protected override void DrawBody() {
+            ImGui.TextColored(SettingsWindow.Soft, "Fingers' way (a hand resting on the skin)");
+            for(var i = 0; i < HandDemoWays.Length; i++) {
+                if(ImGui.RadioButton($"{i}. {HandDemoWays[i].Name}##hdw{i}", handDemoWay == i)) handDemoWay = i;
+                if(ImGui.IsItemHovered()) PluginTip.Text(HandDemoWays[i].What);
+            }
+            ImGui.Separator();
             ImGui.TextColored(SettingsWindow.Soft, "Skin under the mouse");
             for(var i = 0; i < HandDemoPicks.Length; i++) {
                 if(ImGui.RadioButton($"{i}. {HandDemoPicks[i].Name}##hdp{i}", handDemoPick == i)) handDemoPick = i;
@@ -89,6 +104,7 @@ public sealed partial class Plugin {
             ImGui.SliderFloat("Turn speed##hdturn", ref handDemoTurnEase, 2f, 40f, "%.0f");
             if(ImGui.IsItemHovered()) PluginTip.Text($"How quickly the hand turns to a new way. Default {HandTurnUsual:0}, classic {HandTurnEase:0}.");
             if(ImGui.Button("Defaults##hdreset")) {
+                handDemoWay = HandWayUsual;
                 handDemoPick = HandPickUsual;
                 handDemoTurnEase = HandTurnUsual;
                 handDemoShapes = handDemoThumb = handDemoSteadyOwn = true;
@@ -96,7 +112,7 @@ public sealed partial class Plugin {
             }
             ImGui.SameLine();
             if(ImGui.Button("Classic##hdclassic")) {
-                handDemoPick = 0;
+                handDemoWay = handDemoPick = 0;
                 handDemoTurnEase = HandTurnEase;
                 handDemoShapes = handDemoSteadyOwn = true;
                 handDemoThumb = false;
@@ -109,7 +125,7 @@ public sealed partial class Plugin {
                 var name = side == 0 ? "Left" : "Right";
                 if(hold == null || hold.Releasing) { ImGui.TextColored(SettingsWindow.Muted, $"{name}: -"); continue; }
                 if(hold.Zone != ZoneDef.SkinZone) { ImGui.TextColored(SettingsWindow.Muted, $"{name}: {ZoneDef.All[hold.Zone].Kind}"); continue; }
-                ImGui.TextColored(SettingsWindow.Muted, $"{name}: {hold.Preset?.Name ?? "no area"}");
+                ImGui.TextColored(SettingsWindow.Muted, $"{name}: {hold.Preset?.Name ?? "no area"}  (areas {hold.PresetShare * 100:0}%)");
             }
         }
     }

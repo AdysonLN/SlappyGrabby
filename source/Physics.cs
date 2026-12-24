@@ -94,8 +94,8 @@ public sealed record ZoneDef(
     /// <summary>Skin a hand can rest on (without pulling): the torso, the thighs, the rest of the body.</summary>
     public static bool Touchable(ZoneKind kind) => kind is ZoneKind.Body or ZoneKind.Skin or ZoneKind.Thighs or ZoneKind.Belly;
 
-    /// <summary>A part that's grabbed when clicked, but that a hand already resting on the skin slides on over (Plugin.GlidesOn:
-    /// which hand, on whom).</summary>
+    /// <summary>A part a hand already resting on the skin slides on over, as over the rest of it (up a thigh onto the butt). Clicked, it's
+    /// taken hold of. (Not a Lalafell's: LalaGuard)</summary>
     public static bool GlidesOver(ZoneKind kind) => kind is ZoneKind.Butt or ZoneKind.Breasts;
 
     /// <summary>"Rue belly": the belly's own soft bones (iv_fukubu_phys, with its left and right ones carried along)

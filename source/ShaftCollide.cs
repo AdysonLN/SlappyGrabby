@@ -232,6 +232,7 @@ public sealed partial class Plugin {
         var fineFrom = cloud.Rest.TryGetValue("j_kosi", out var hips) ? hips.At - Vector3.UnitY * 0.09f : new Vector3(0, -100, 0);
         var cells = new Dictionary<(int, int, int, int), (Vector3 At, Vector3 Normal, int Count, Dictionary<int, float> Bones)>();
         foreach(var v in cloud.Vertices) {
+            if(v.ArmEnd) continue;
             var main = -1; var most = 0f; var ownShare = 0f;
             for(var k = 0; k < v.Bones.Length; k++) {
                 if(v.Weights[k] > most) { most = v.Weights[k]; main = v.Bones[k]; }

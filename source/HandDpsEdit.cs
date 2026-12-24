@@ -12,9 +12,8 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal bool handDpsEditOn;
     // (how far a hand DPS's hand can be moved and turned - by its handle, its sliders, or a pair's sent: a lot further than
-    // it was (10 cm, 5 for fingering, a quarter turn) - an older version still holds a pair's to its own. The elbow: as far
-    // as the wheel turns a hold's, and a pair takes it)
-    internal const float HandEditReach = 0.3f, HandEditTurn = 180f, HandEditThick = 0.1f, HandEditElbow = 150f;
+    // it was (10 cm, 5 for fingering, a quarter turn) - an older version still holds a pair's to its own)
+    internal const float HandEditReach = 0.3f, HandEditTurn = 180f, HandEditThick = 0.1f;
     private int handGizmoDrag = -1;
     private bool handGizmoTurning;
     private bool handEditDirty;
@@ -128,9 +127,9 @@ public sealed partial class Plugin {
                     var set = HandStrokeOf(side);
                     var turned = degrees * (side == 0 ? -1f : 1f);   // (as Hands.cs turns it: the left hand the other way)
                     switch(mode) {
-                        case 0: set.ElbowStroke = Math.Clamp(set.ElbowStroke + turned, -HandEditElbow, HandEditElbow); break;
-                        case 1: set.ElbowFinger = Math.Clamp(set.ElbowFinger + turned, -HandEditElbow, HandEditElbow); break;
-                        default: set.ElbowPat = Math.Clamp(set.ElbowPat + turned, -HandEditElbow, HandEditElbow); break;
+                        case 0: set.ElbowStroke = Math.Clamp(set.ElbowStroke + turned, -HandEditTurn, HandEditTurn); break;
+                        case 1: set.ElbowFinger = Math.Clamp(set.ElbowFinger + turned, -HandEditTurn, HandEditTurn); break;
+                        default: set.ElbowPat = Math.Clamp(set.ElbowPat + turned, -HandEditTurn, HandEditTurn); break;
                     }
                     if(io.KeyCtrl) {
                         var other = HandStrokeOf(1 - side);

@@ -400,7 +400,6 @@ public sealed partial class Plugin {
         SoftNearbyUpdate();
         UpdateTipFixes();
         DrawFloorDebug();
-        DrawBodyView();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
             // (not played for you: let go of - not piling up, and all played at once later)
             climaxAsked.Clear(); remoteClimaxes.Clear(); remoteFloods.Clear(); gposeFloods.Clear();
