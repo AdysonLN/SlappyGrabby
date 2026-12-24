@@ -62,8 +62,9 @@ public sealed class Settings : IPluginConfiguration {
     public float RpHead = 1, RpWears = 1;         // (a drink: how fast it goes to your head, how fast it wears off - 0: never)
     public bool RpTipsyBody = true, RpTipsyWalk = true;   // (drunk, high: the body shows it, the walk too)
     public float RpScreenDrunk = 1, RpScreenHigh = 1;     // (...and your own screen: how much)
-    public bool RpScreen = true;                  // (...on it at all: off, the body's drunk all the same)
+    public bool RpScreen = true;                  // (...once a switch for both: read over into them as it loads)
     public int RpTab;                             // (the RP Props window: which tab)
+    public Dictionary<string, bool> RpSections = new();   // (...which of its sections are open, by their names)
     public bool RpScreenCalm;                     // (...without anything on it moving about)
     public List<Plugin.RpKeptMix> RpMixes = new();        // (drinks of your own: mixed and kept)
     public bool RpShare = true;                   // (what you put down: your pairs may take it up)
@@ -736,6 +737,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         // vanilla and soft-bone belly / thighs are one or the other
         if(config.RueBelly && config.Belly) { config.Belly = false; Save(); }
         if(config.ThighJiggleBones && config.Thighs) { config.Thighs = false; Save(); }
+        // (a switch once: the two sliders at 0 are the same)
+        if(!config.RpScreen) { config.RpScreen = true; config.RpScreenDrunk = config.RpScreenHigh = 0; Save(); }
         if(config.Version < 2) {
             // circles start hidden now
             config.ShowCircles = false;

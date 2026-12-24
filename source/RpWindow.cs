@@ -32,7 +32,7 @@ public sealed partial class Plugin {
         (RpTab.Smokes, "Hookah and glass", FontAwesomeIcon.Burn, new[] { ("rp_hookah", "Hookah"), ("rp_bong", "Bong"), ("rp_rig", "Dab rig"), ("rp_torch", "Blowtorch") }),
         (RpTab.Gifts, "Sweets", FontAwesomeIcon.Cookie, new[] { ("rp_lolly", "Lollipop"), ("rp_lolly_swirl", "Swirl lollipop") }),
         (RpTab.Gifts, "Flowers and gifts", FontAwesomeIcon.Gift, new[] { ("rp_rose", "Rose"), ("rp_bouquet", "Rose bouquet"), ("rp_flowers", "Daisies"), ("rp_gift", "Gift"), ("rp_ringbox", "Ring box") }),
-        (RpTab.More, "Stage and camera", FontAwesomeIcon.Microphone, new[] { ("rp_mic", "Microphone"), ("rp_pressmic", "Press mic"), ("rp_newscam", "Video camera") }),
+        (RpTab.More, "Stage and camera", FontAwesomeIcon.Microphone, new[] { ("rp_mic", "Microphone"), ("rp_pressmic", "News mic"), ("rp_newscam", "News camera") }),
         (RpTab.More, "Dressing table", FontAwesomeIcon.Magic, new[] { ("rp_lipstick", "Lipstick"), ("rp_brush", "Hairbrush"), ("rp_mirror", "Hand mirror") }),
         (RpTab.Gifts, "Party", FontAwesomeIcon.BirthdayCake, new[] { ("rp_balloon", "Balloon") }),
     };
@@ -244,12 +244,60 @@ public sealed partial class Plugin {
 
         private static readonly string[] SideNames = { "Left", "Right", "Lips" };
         private int hand = 1, phoneWas = -1;
-        private float listTall;
+        // (as tall as all of it, with little of what's open; the size it has, was given, has been dragged to: 0 - it fits)
+        private float allTall, leastTall, tall, given, made;
+        private bool anyOpen, resizing, growing;
+        private Vector2 at;
         private string mixName = string.Empty;
 
         public RpPropsWindow(Plugin plugin) : base(plugin, "RP Props (Experimental)###GrabbySlappyRpProps") { }
 
         public override void OnOpen() => plugin.RpReady();
+
+        /// <summary>As tall as what's in it, never more: folded up it's small and stays so. With a section open it can be made shorter, what's
+        /// open scrolling then under its heading - till another's opened or shut: that fits it again.</summary>
+        public override void PreDraw() {
+            base.PreDraw();
+            if(allTall <= 0) return;
+            var view = ImGui.GetMainViewport();
+            var (width, room) = (WindowWidth(), view.WorkSize.Y);
+            var most = MathF.Min(allTall, room);
+            var least = anyOpen ? MathF.Min(leastTall, most) : most;
+            // (not even that much room - a small screen, a big font: scrolled, all of it)
+            Flags = leastTall > room ? Flags & ~(ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) : Flags | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+            ImGui.SetNextWindowSizeConstraints(new Vector2(width, least), new Vector2(width, most));
+            if(resizing) return;
+            given = made > 0 ? Math.Clamp(made, least, most) : most;
+            if(MathF.Abs(given - tall) < .5f) return;
+            ImGui.SetNextWindowSize(new Vector2(width, given));
+            // (a section opened near the bottom of the screen: up a little, all of it to be seen)
+            var end = view.WorkPos.Y + room;
+            if(growing && at.X >= view.WorkPos.X && at.X < view.WorkPos.X + view.WorkSize.X && at.Y < end && at.Y + given > end) ImGui.SetNextWindowPos(new Vector2(at.X, MathF.Max(view.WorkPos.Y, end - given)));
+            growing = false;
+        }
+
+        /// <summary>(What's in it drawn) how tall that makes it, how tall it's been dragged.</summary>
+        private void Measured(float listTop, float footerStart, float all, float least) {
+            MeasureFooter(listTop, footerStart);
+            var rest = listTop + footerHeight - ImGui.GetStyle().ItemSpacing.Y + ImGui.GetStyle().WindowPadding.Y;
+            (allTall, leastTall) = (MathF.Ceiling(rest + all), MathF.Ceiling(rest + least));
+            (tall, at) = (ImGui.GetWindowSize().Y, ImGui.GetWindowPos());
+            if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) { resizing |= anyOpen && MathF.Abs(tall - given) > 1.5f && ImGui.IsWindowFocused(ImGuiFocusedFlags.ChildWindows); return; }
+            if(!resizing) return;
+            resizing = false;
+            made = tall > allTall - 2 ? 0 : tall;
+        }
+
+        /// <summary>A section's heading: open or not is kept.</summary>
+        private bool Section(string title, FontAwesomeIcon icon, float width, bool usual = false, string? says = null) {
+            var kept = plugin.mainConfig.RpSections;
+            bool was = kept.GetValueOrDefault(title, usual), open = was;
+            PanelFold("##section" + title, says ?? title, icon, ref open, width);
+            if(open != was) { kept[title] = open; (growing, made) = (open, 0); plugin.Save(); }
+            return open;
+        }
+
+        private static void Gap() => ImGui.Dummy(new Vector2(0, .3f * ImGui.GetFontSize()));
 
         protected override void DrawBody() {
             var p = plugin;
@@ -307,6 +355,8 @@ public sealed partial class Plugin {
             }
             var tab = (RpTab)config.RpTab;
 
+            var listTop = ImGui.GetCursorPosY();
+
             // ---- a drink made: the glass for it into the hand, everything in it and on it
             var bar = tab is RpTab.Bar or RpTab.Cafe;
             if(bar && OptionsWindow.ToolButton("Make a drink", FontAwesomeIcon.Blender, width, PanelAccent, hint: "Cocktails, coffee, tea, hot chocolate, milkshakes, sodas: the right glass, and everything poured into it.")) { p.RpShelfFor(tab == RpTab.Cafe); ImGui.OpenPopup("##rpmake"); }
@@ -316,14 +366,39 @@ public sealed partial class Plugin {
                 PluginTip.EndPopup();
             }
 
-            // ---- the props
-            var listTop = ImGui.GetCursorPosY();
-            if(ImGui.BeginChild("##rplist", new Vector2(width, listTall > 0 ? MathF.Min(ListHeight(), listTall) : ListHeight()), false)) {
-                var size = new Vector2(column, ImGui.GetFrameHeight() * 1.14f);
-                var dev = p.IsDev();
-                foreach(var (of, title, icon, props) in RpGroups) {
-                    if(of != tab || !dev && Array.TrueForAll(props, one => RpDevOnly(one.Type))) continue;
-                    PanelHeading(title, icon, ImGui.GetContentRegionAvail().X);
+            // ---- the props: every heading there to be seen, whatever's open under them - as much room for them on every tab: that of the one with most
+            var dev = p.IsDev();
+            var row = ImGui.GetFrameHeight() * 1.14f;
+            var between = ImGui.GetStyle().ItemSpacing.Y;
+            float Rows(int count) => ((count + 1) / 2) * (row + between) - between;
+            // (what's on a tab; how much each open one has; the headings, the button over them, and what's between it all)
+            ((RpTab Tab, string Title, FontAwesomeIcon Icon, (string Type, string Name)[] Props)[] Groups, float[] Needs, float Heads) On(RpTab on) {
+                var there = Array.FindAll(RpGroups, g => g.Tab == on && (dev || Array.Exists(g.Props, one => !RpDevOnly(one.Type))));
+                var each = Array.ConvertAll(there, g => config.RpSections.GetValueOrDefault(g.Title) ? Rows(dev ? g.Props.Length : g.Props.Count(one => !RpDevOnly(one.Type))) : 0);
+                return (there, each, there.Length * (1.6f * em + between) + each.Count(n => n > 0) * 2 * between + (on is RpTab.Bar or RpTab.Cafe ? ImGui.GetFrameHeight() + between : 0));
+            }
+            var (groups, needs, heads) = On(tab);
+            float all = 0, least = 0;
+            anyOpen = false;
+            foreach(var (other, _, _) in tabs) {
+                var (_, each, fixed_) = On(other);
+                (all, least) = (MathF.Max(all, fixed_ + each.Sum()), MathF.Max(least, fixed_ + each.Sum(n => MathF.Min(n, 2 * row + between))));
+                anyOpen |= Array.Exists(each, n => n > 0);
+            }
+            // (no room for all of it: the longest give way, each scrolled by itself)
+            var room = allTall <= 0 ? float.MaxValue : ImGui.GetWindowSize().Y - ImGui.GetStyle().WindowPadding.Y - listTop - heads - (footerHeight - between) + 1;
+            var most = float.MaxValue;
+            if(needs.Sum() > room) {
+                var (left, open) = (room, needs.Where(n => n > 0).OrderBy(n => n).ToList());
+                while(open.Count > 0 && open[0] <= left / open.Count) { left -= open[0]; open.RemoveAt(0); }
+                most = MathF.Max(open.Count > 0 ? left / open.Count : 0, row);
+            }
+            for(var which = 0; which < groups.Length; which++) {
+                var (_, title, icon, props) = groups[which];
+                if(!Section(title, icon, width) || needs[which] <= 0) continue;
+                var cut = needs[which] > most + .5f;
+                if(ImGui.BeginChild("##of" + title, new Vector2(width, MathF.Min(needs[which], most)), false, cut ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)) {
+                    var size = new Vector2((width - gap - (cut ? ImGui.GetStyle().ScrollbarSize : 0)) / 2, row);
                     var shown = 0;
                     for(var i = 0; i < props.Length; i++) {
                         var (type, name) = props[i];
@@ -347,11 +422,12 @@ public sealed partial class Plugin {
                         else if(packed) PluginTip.Show(name, "Out of a pack, if your other hand's empty.", ("Take one", "LMB"), ("Without the pack", "RMB"));
                         else PluginTip.Show(name, null, (here ? "Put away" : "Hold", "LMB"));
                     }
-                    ImGui.Spacing();
                 }
-                listTall = ImGui.GetCursorPosY();             // (a short list: what's under it right under it)
+                ImGui.EndChild();
+                ImGui.Spacing();
             }
-            ImGui.EndChild();
+            // (what's under them where it is on every tab: at the window's end)
+            if(footerHeight > 0) ImGui.SetCursorPosY(MathF.Max(ImGui.GetCursorPosY(), ImGui.GetWindowSize().Y - ImGui.GetStyle().WindowPadding.Y - (footerHeight - between)));
             var footerStart = ImGui.GetCursorPosY();
             item = InIt();
 
@@ -362,8 +438,7 @@ public sealed partial class Plugin {
 
             // ---- the ones put down
             var placed = p.rpItems.Values.Where(i => i.P.Owner == me.Address && i.P.Placed).ToArray();
-            if(placed.Length > 0) {
-                PanelHeading(placed.Length > 5 ? $"Put down ({placed.Length})" : "Put down", FontAwesomeIcon.ChevronCircleDown, width);
+            if(placed.Length > 0 && Section("Put down", FontAwesomeIcon.ChevronCircleDown, width, true, $"Put down ({placed.Length})")) {
                 // (a bar's worth: the last few, the others scrolled to)
                 var many = placed.Length > 5;
                 if(many) { Array.Reverse(placed); ImGui.BeginChild("##down", new Vector2(width, 5 * ImGui.GetFrameHeightWithSpacing())); }
@@ -394,7 +469,7 @@ public sealed partial class Plugin {
             if(OptionsWindow.ToolButton("Put all away", FontAwesomeIcon.HandPaper, half, SettingsWindow.Coral)) p.RpPutAway(me.Address);
             PanelOutline(false);
             ImGui.EndDisabled();
-            MeasureFooter(listTop, footerStart);
+            Measured(listTop, footerStart, all, least);
 
             // What's in it: a colour of its own, one of the ready ones, one you've kept.
             void Colours(Prop prop) {
@@ -445,21 +520,15 @@ public sealed partial class Plugin {
                 }
             }
 
-            // How it's gone to your head: by what you drink and smoke, or set by hand.
+            // How it's gone to your head: by what you drink and smoke.
             void Feeling() {
-                PanelHeading("Drunk and high", FontAwesomeIcon.Dizzy, width);
-                var t = p.tipsy;
-                float drunk = t.Drunk * 100, high = t.High * 100;
-                var set = false;
-                if(PanelSlider("How drunk", ref drunk, 0, 200, 0, RpTipsy.Name(t.Drunk), "Goes up as you drink, and wears off. Or set it yourself: past Wasted there's more to see than drinking gets you.", width, ref set)) t.SetDrunk(drunk / 100);
-                if(PanelSlider("How high", ref high, 0, 100, 0, "%.0f%%", "Goes up with each drag of a joint, and wears off. Or set it yourself.", width, ref set)) t.SetHigh(high / 100);
-                if(OptionsWindow.ToolButton("Sober up", FontAwesomeIcon.Coffee, half, PanelAccent, hint: "All of it gone.")) t.Sober();
+                if(!Section("Drunk and high", FontAwesomeIcon.Dizzy, width, true)) return;
+                ImGui.TextDisabled(RpTipsy.Feels(p.tipsy.Drunk, p.tipsy.High));
+                if(OptionsWindow.ToolButton("Sober up", FontAwesomeIcon.Tint, half, PanelAccent, hint: "A bottle of water in your hand. The more you drink of it, the more sober you are.")) SoberUp();
                 PanelOutline(false);
                 ImGui.SameLine();
                 if(OptionsWindow.ToolButton("Effects", FontAwesomeIcon.SlidersH, half, PanelAccent, hint: "What it does to you and your screen.")) ImGui.OpenPopup("##rpeffects");
                 PanelOutline(false);
-                if(UiToggle("Drunk and high screen effects", ref p.mainConfig.RpScreen)) p.Save();
-                if(ImGui.IsItemHovered()) PluginTip.Text("Your own screen only. Off: your body still sways and walks drunk.");
                 if(!PluginTip.BeginPopup("##rpeffects")) return;
                 var save = false;
                 var wide = 22 * em;
@@ -467,23 +536,35 @@ public sealed partial class Plugin {
                 if(PanelSlider("Goes to head", ref speed, 0, 300, 100, speed <= .5f ? "never" : "%.0f%%", "How fast a drink works. 0: you drink all night and feel nothing.", wide, ref save)) p.mainConfig.RpHead = speed <= .5f ? 0 : speed / 100;
                 var wears = p.mainConfig.RpWears;
                 if(PanelSlider("Wears off", ref wears, 0, 4, 1, wears <= .02f ? "never" : "%.1fx", "How fast it goes. 1: a drink in about a quarter of an hour.", wide, ref save)) p.mainConfig.RpWears = wears <= .02f ? 0 : wears;
-                ImGui.BeginDisabled(!p.mainConfig.RpScreen);
+                Gap();
                 var seen = p.mainConfig.RpScreenDrunk * 100;
-                if(PanelSlider("Drunk screen", ref seen, 0, 100, 100, "%.0f%%", "Your own screen only. Off by itself in fights, duties and cutscenes.", wide, ref save)) p.mainConfig.RpScreenDrunk = seen / 100;
+                if(PanelSlider("Drunk screen", ref seen, 0, 100, 100, seen < .5f ? "off" : "%.0f%%", "Your own screen only. Off by itself in fights, duties and cutscenes.", wide, ref save)) p.mainConfig.RpScreenDrunk = seen / 100;
                 seen = p.mainConfig.RpScreenHigh * 100;
-                if(PanelSlider("High screen", ref seen, 0, 100, 100, "%.0f%%", "Your own screen only. Off by itself in fights, duties and cutscenes.", wide, ref save)) p.mainConfig.RpScreenHigh = seen / 100;
+                if(PanelSlider("High screen", ref seen, 0, 100, 100, seen < .5f ? "off" : "%.0f%%", "Your own screen only. Off by itself in fights, duties and cutscenes.", wide, ref save)) p.mainConfig.RpScreenHigh = seen / 100;
+                ImGui.BeginDisabled(p.mainConfig.RpScreenDrunk <= 0 && p.mainConfig.RpScreenHigh <= 0);
                 save |= UiToggle("Less motion on screen", ref p.mainConfig.RpScreenCalm);
                 ImGui.EndDisabled();
                 if(ImGui.IsItemHovered()) PluginTip.Text("Only the colours and the blur: nothing swims, doubles or trails.");
+                Gap();
                 save |= UiToggle("Sway and heavy eyes", ref p.mainConfig.RpTipsyBody);
                 if(ImGui.IsItemHovered()) PluginTip.Text("Pairs see it too.");
                 ImGui.BeginDisabled(!p.mainConfig.RpTipsyBody);
                 save |= UiToggle("Drunk walk", ref p.mainConfig.RpTipsyWalk);
                 ImGui.EndDisabled();
                 if(ImGui.IsItemHovered()) PluginTip.Text("Only how you're drawn: you still go exactly where you steer.");
+                Gap();
                 save |= UiToggle("Pairs can take what I put down", ref p.mainConfig.RpShare);
                 if(save) p.Save();
                 PluginTip.EndPopup();
+            }
+
+            // Water: into a hand that's free, to be drunk.
+            void SoberUp() {
+                if(p.rpItems.Values.FirstOrDefault(i => i.P.Owner == me.Address && !i.Going && i.P is { Type: "rp_water", Side: not null } && i.P.Ml > 1) is { } had) { hand = RpSide(had.P.Side!.Value); p.rpSaid = "You have water already: drink it."; return; }
+                var to = hand < 2 && p.RpFreeHand(me.Address, hand) ? hand : p.RpFreeHand(me.Address, 1) ? 1 : p.RpFreeHand(me.Address, 0) ? 0 : -1;
+                if(to < 0) { p.rpSaid = "Your hands are full. Water needs one."; return; }
+                if(p.RpEquip(me.Address, to, "rp_water", 1, out p.rpSaid) == null) return;
+                (hand, p.rpSaid) = (to, "Drink it: water sobers you up.");
             }
 
             void Take(string type, float fill) {
@@ -533,7 +614,7 @@ public sealed partial class Plugin {
                 } else {
                     foreach(var use in PropScene.Actions(prop)) {
                         if(prop.Pack != null) continue;      // (about to be taken out of its pack)
-                        if(use == Use.Interview) continue;   // (someone else's face: not yet)
+                        if(use is Use.Interview or Use.Film or Use.Photo) continue;   // (someone else's face: not yet. The camera: only to be held)
                         if(prop.Rig.Kind == "drink" && use is Use.Stir or Use.Dress or Use.Sip) continue;   // (further down; a sip: a click on Drink)
                         Next();
                         var (name, icon, tip) = RpUse(use);
@@ -583,6 +664,7 @@ public sealed partial class Plugin {
                             if(PanelChoice("Put out", third, false, FontAwesomeIcon.FireExtinguisher)) scene.SetLit(me.Address, prop.Id, false);
                             PanelOutline(false);
                         }
+                        Gap();
                         if(!prop.Mouth) {
                             // (how it's held)
                             var each = (width - (RpPoseOrder.Length - 1) * gap) / RpPoseOrder.Length;
@@ -645,6 +727,8 @@ public sealed partial class Plugin {
                 }
                 if(prop.Capacity <= 0) return;
                 if(prop.Rig.Kind == "drink") {
+                    // (what it is, apart from what's done with it)
+                    Gap();
                     if(!prop.Rig.Can) Colours(prop);
                     // (how much, how strong: by what's poured into it)
                     ImGui.PushStyleColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled));

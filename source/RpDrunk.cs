@@ -8,7 +8,7 @@ using SlappyProps;
 
 namespace GrabbySlappy;
 
-// How drunk and how high everyone is: yours by what you swallow and breathe in (or as you set it), a pair's as they say. What that
+// How drunk and how high everyone is: yours by what you swallow and breathe in and what sobers you up, a pair's as they say. What that
 // does: the body (RpTipsyBody.cs), your own screen (RpMood.cs), the lids here.
 public sealed partial class Plugin {
     private readonly RpTipsy tipsy = new();
@@ -62,9 +62,13 @@ public sealed partial class Plugin {
     /// <summary>Something of a drink's gone down: only yours counts here, a pair says how drunk they are.</summary>
     private void RpDrank(Prop p, float ml) {
         if(SelfActor()?.Address != (nint)p.Owner) return;
-        if(p.Strength >= .005f) tipsy.Drank(1, RpStrength.Drinks(ml, p.Strength, 2 * config.RpHead));
+        if(RpWater(p)) tipsy.Water(ml / (p.Type == "rp_water" ? p.Capacity : 400));
+        else if(p.Strength >= .005f) tipsy.Drank(1, RpStrength.Drinks(ml, p.Strength, 2 * config.RpHead));
         else tipsy.Sobers(RpStrength.Sobers(ml, p.Strength));
     }
+    /// <summary>Water: a bottle of it, or a glass of something as clear, with nothing in it.</summary>
+    private static bool RpWater(Prop p) => p.Strength < .005f && (p.Type == "rp_water" || p.Of == "water" || p.Inside.Cloud(.5f) < .1f && MathF.Min(p.Liquid.X, MathF.Min(p.Liquid.Y, p.Liquid.Z)) > .62f);
+
     private void RpDragged(Prop p) {
         if(SelfActor()?.Address == (nint)p.Owner && p.Type == "rp_joint") tipsy.Drag(.28f * config.RpHead);
     }

@@ -13,7 +13,7 @@ public sealed partial class Plugin {
     private volatile bool rpScreenBroken;
 
     private void UpdateMood(float dt) {
-        var off = !config.Enabled || !config.RpScreen || tipsyOffNow || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || GameGui.GameUiHidden && InCutscene || rpScreenBroken;
+        var off = !config.Enabled || tipsyOffNow || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || GameGui.GameUiHidden && InCutscene || rpScreenBroken;
         float drunk = off ? 0 : MathF.Min(tipsy.Drunk, 1) * Math.Clamp(config.RpScreenDrunk, 0, 1), high = off ? 0 : tipsy.High * Math.Clamp(config.RpScreenHigh, 0, 1);
         var k = 1 - MathF.Exp(-MathF.Min(dt, .1f) / (off ? .25f : 1.4f));
         moodDrunk += (drunk - moodDrunk) * k;

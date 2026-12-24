@@ -52,7 +52,7 @@ public sealed partial class Plugin {
 
     /// <summary>What you'd do most with it.</summary>
     private static Use BubbleMain(Prop p) => p.Rig.Kind switch {
-        "drink" => p.Rig.Spout.Length == 3 && p.Fill > .001f ? Use.Pour : Use.Sip, "shaker" => Use.Shake, "smoke" or "vape" => Use.Puff, "lighter" => Use.Flick, "pack" => Use.TakeOne, "gift" => Use.Reveal, "rope" => Use.Tug, "camera" => Use.Film, "lipstick" => Use.Apply,
+        "drink" => p.Rig.Spout.Length == 3 && p.Fill > .001f ? Use.Pour : Use.Sip, "shaker" => Use.Shake, "smoke" or "vape" => Use.Puff, "lighter" => Use.Flick, "pack" => Use.TakeOne, "gift" => Use.Reveal, "rope" => Use.Tug, "camera" => Use.PutDown, "lipstick" => Use.Apply,
         "sweet" => Use.Taste, "match" => p.Lit ? Use.ShakeOut : p.Fill > .9f ? Use.Strike : Use.StubOut, "box" or "crate" or "matchbox" => Use.TakeFrom, "bong" or "hose" => Use.Puff, "spoon" => Use.Stir, "cutter" or "ashtray" or "hookah" => Use.PutDown,
         _ => p.Type switch { "rp_brush" => Use.Brush, "rp_mirror" => Use.CheckMirror, "rp_mic" or "rp_pressmic" => Use.Talk, _ => Use.Smell },
     };
@@ -135,7 +135,7 @@ public sealed partial class Plugin {
             Put(1, new(one != null ? "Light " + RpName(one.P.Type).ToLowerInvariant() : "Light one", FontAwesomeIcon.Smoking, "heart_base", one == null ? "Nothing here to light." : p.Busy && rpScene?.Burning(p.Id) != true ? busy : string.Empty, one == null ? null : () => RpDo(one, Use.LightUp, p.Id)));
         }
         foreach(var use in PropScene.Actions(p, true)) {
-            if(use == main || use is Use.Finish or Use.Interview or Use.Sip or Use.Dress || use == Use.StubOut && p.Lit) continue;
+            if(use == main || use is Use.Finish or Use.Interview or Use.Sip or Use.Dress or Use.Film or Use.Photo || use == Use.StubOut && p.Lit) continue;
             switch(use) {
                 case Use.Pour: {
                     var into = BubblePourInto(p, hand, me);

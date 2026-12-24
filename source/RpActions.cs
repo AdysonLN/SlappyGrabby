@@ -488,7 +488,7 @@ public sealed partial class PropScene
     public void Tick(double seconds)
     {
         if(seconds<clock||!double.IsFinite(seconds))throw new ArgumentOutOfRangeException(nameof(seconds));
-        foreach(var p in items.Values){if(p.Lipping)SettleLips(p,(float)(seconds-clock));Lives(p,(float)(seconds-clock));if(p.Flung>=0){p.Flung+=(float)Math.Clamp(seconds-clock,0,.25);if(p.Flung>1.2f)p.Flung=-1;}}
+        foreach(var p in items.Values){p.Cools((float)Math.Clamp(seconds-clock,0,5));if(p.Lipping)SettleLips(p,(float)(seconds-clock));Lives(p,(float)(seconds-clock));if(p.Flung>=0){p.Flung+=(float)Math.Clamp(seconds-clock,0,.25);if(p.Flung>1.2f)p.Flung=-1;}}
         clock=seconds;Pipes();faces.Clear();effects.Clear();assists.Clear();heard.Clear();throats.Clear();running.Clear();caps.Clear();
         // (one just hanging there: the lips round it)
         facesOf.Clear();

@@ -88,7 +88,8 @@ internal sealed class RpTipsyWalk {
                 var want = Now == Gait.Still ? Vector3.Transform(Vector3.UnitX, turn) * (sgn * .030f * much) : default;
                 // (can't stand still any more: a step this way, one back, never far from where the game has them)
                 if(Now == Gait.Still && over > .02f) {
-                    var n = (uint)(int)Math.Floor(t / (4.2 - 1.6 * over)); var far = (.05f + .15f * over) * RpTipsy.Hash(n * 7919u + seed * 13) * size; var (sn, cs) = MathF.SinCos(RpTipsy.Hash(n * 104729u + seed) * MathF.Tau);
+                    var n = (uint)(int)Math.Floor(t / (4.2 - .4 * MathF.Round(4 * over)));   // (in steps: a rate that went with it, times that clock, picked another spot every frame)
+                     var far = (.05f + .15f * over) * RpTipsy.Hash(n * 7919u + seed * 13) * size; var (sn, cs) = MathF.SinCos(RpTipsy.Hash(n * 104729u + seed) * MathF.Tau);
                     want += new Vector3(cs, 0, sn) * far;
                 }
                 var other = Feet[1 - i];

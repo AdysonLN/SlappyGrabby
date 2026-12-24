@@ -42,7 +42,7 @@ public sealed class Prop
         if(Capacity>0) Liquid=Linear(rig.Kind=="shaker"?"ed9152":rig.Looks);
         Strength=RpStrength.Of(type,rig.Strength);IceOn=rig.Ice.Length>0;
         Tops=GlassTops.Usual(rig);Dress=DrinkDress.Usual;
-        if(RpRecipes.Starts.TryGetValue(type,out var own)&&Capacity>0){Mix=RpMix.Full(RpRecipes.Things[own].Drink,Capacity);Liquid=Mixed=RpRecipes.Middle(Mix);if(fill>0)Mix.Be(Capacity*fill);else Mix=new();}
+        if(RpRecipes.Starts.TryGetValue(type,out var own)&&Capacity>0){Mix=RpMix.Full(RpRecipes.Things[own].Drink,Capacity);Liquid=Mixed=RpRecipes.Middle(Mix);if(fill>0)Mix.Be(Capacity*fill);else Mix=new();if(fill>0)Heated(RpRecipes.Heat(own));}
     }
     public long Id {get;}
     public string Type {get;}
@@ -69,6 +69,12 @@ public sealed class Prop
     internal Vector3 Mixed;                                     // (...and the colour that came to)
     internal RpMix Mix;                                         // (what's been poured together in it, while it's that)
     public float Strength {get;internal set;}                   // how much of it is alcohol, 0 to 1
+    public float Heat {get;internal set;}                       // how hot it is: 1 just made, cooler by and by, 0 cold (RpSteam.cs)
+    internal void Heated(float heat){Heat=heat;if(Dress.Hot!=Heat>.35f)Dress=Dress with {Hot=Heat>.35f};}
+    /// <summary>So much of something that hot gone in, on so much there was.</summary>
+    internal void Heated(float had,float ml,float heat)=>Heated(had<.3f?heat:(Heat*had+heat*ml)/(had+ml));
+    /// <summary>A cup's cold in half an hour, a pot keeps it longer.</summary>
+    internal void Cools(float dt){if(Heat>0)Heated(Heat<.02f?0:Heat*MathF.Exp(-dt/(Rig.Spout.Length==3?4500:1500)));}
     public Top Tops {get;internal set;}                         // what's on it (its ice apart: IceOn, marshmallows too)
     public DrinkDress Dress {get;internal set;}                 // froth, a pattern on it, what colour its straw is and the like
     public string Recipe {get;internal set;}="";                // made from: as it's made, till something else is poured in
@@ -328,7 +334,7 @@ public sealed partial class PropScene
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Capacity<=0||p.Type!=r.Glass)return false;
         var m=RpRecipes.Make(r,p.Rig,p.Capacity);
         (p.Mix,p.Fill,p.Strength,p.Tops,p.Dress,p.Recipe)=(m.Mix,m.Fill,m.Strength,m.Tops&~(Top.Ice|Top.Fluff),m.Dress,r.Id);
-        p.Liquid=p.Mixed=RpRecipes.Middle(m.Mix);p.IceOn=(m.Tops&(Top.Ice|Top.Fluff))!=0;
+        p.Liquid=p.Mixed=RpRecipes.Middle(m.Mix);p.IceOn=(m.Tops&(Top.Ice|Top.Fluff))!=0;p.Heated(r.Hot?1:0);
         return true;
     }
     /// <summary>All of it's in there: from here on it's that drink, as exactly as it's written. What's on it stays as it is.</summary>
@@ -336,7 +342,7 @@ public sealed partial class PropScene
     {
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Type!=r.Glass)return false;
         var m=RpRecipes.Make(r,p.Rig,p.Capacity);
-        (p.Mix,p.Fill,p.Strength,p.Dress,p.Recipe)=(m.Mix,m.Fill,m.Strength,m.Dress,r.Id);p.Liquid=p.Mixed=RpRecipes.Middle(m.Mix);
+        (p.Mix,p.Fill,p.Strength,p.Dress,p.Recipe)=(m.Mix,m.Fill,m.Strength,m.Dress,r.Id);p.Liquid=p.Mixed=RpRecipes.Middle(m.Mix);p.Heated(r.Hot?1:0);
         return true;
     }
     public bool SetTop(long actor,long id,Top top,bool on)
@@ -346,20 +352,21 @@ public sealed partial class PropScene
         // (one or the other through the same hole, on the same spot)
         p.Tops=on?p.Tops|top:p.Tops&~top;return true;
     }
-    public void Dress(long id,Top tops,DrinkDress dress){if(items.TryGetValue(id,out var p)){p.Tops=tops&GlassTops.Can(p.Rig)&~(Top.Ice|Top.Fluff);p.Dress=dress;}}
+    public void Dress(long id,Top tops,DrinkDress dress){if(items.TryGetValue(id,out var p)){p.Tops=tops&GlassTops.Can(p.Rig)&~(Top.Ice|Top.Fluff);var hot=p.Dress.Hot;p.Dress=dress;if(hot!=dress.Hot)p.Heated(dress.Hot?1:0);}}
     /// <summary>Some more of something in it: slowly, it stays on what's there or goes under it.</summary>
     internal bool AddTo(long actor,long id,string thing,float ml,bool slowly)
     {
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Rig.Can&&p.Rig.Solid==0||!RpRecipes.Things.TryGetValue(thing,out _))return false;
         ml=MathF.Min(ml,p.Capacity-p.Ml);if(ml<.5f)return Reject("It's full");
         if(p.Ml<.3f){p.Mix=new();p.Strength=0;p.Dress=DrinkDress.Usual with {Straw=p.Dress.Straw};p.Mixed=p.Liquid;}
+        p.Heated(p.Ml,ml,RpRecipes.Heat(thing));
         var mix=p.Inside;p.Strength=RpRecipes.Add(mix,p.Strength,thing,ml,slowly);p.Fill=Math.Clamp(p.Fill+ml/p.Capacity,0,1);p.Liquid=p.Mixed=RpRecipes.Middle(mix);p.Recipe="";return true;
     }
     /// <summary>A bottle of that, to be poured from. gently: down the side, so it stays in a layer.</summary>
     internal void Holds(long id,string thing,bool gently)
     {
         if(!items.TryGetValue(id,out var p)||p.Capacity<=0||!RpRecipes.Things.TryGetValue(thing,out var of))return;
-        p.Mix=RpMix.Full(of.Drink,MathF.Max(p.Ml,.1f));p.Liquid=p.Mixed=RpRecipes.Middle(p.Mix);p.Strength=of.Strength;p.Recipe="";p.Uncapped=true;p.Open=1;p.Gently=gently;p.Of=thing;
+        p.Mix=RpMix.Full(of.Drink,MathF.Max(p.Ml,.1f));p.Liquid=p.Mixed=RpRecipes.Middle(p.Mix);p.Strength=of.Strength;p.Recipe="";p.Uncapped=true;p.Open=1;p.Gently=gently;p.Of=thing;p.Heated(RpRecipes.Heat(thing));
     }
     /// <summary>Stirred till it's all one.</summary>
     public bool StirIt(long actor,long id){if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Fill<=0)return false;p.Inside.Stir(4);p.Dress=p.Dress with {Art=Art.None};p.Liquid=p.Mixed=RpRecipes.Middle(p.Mix);return true;}
@@ -371,7 +378,7 @@ public sealed partial class PropScene
     {
         if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Capacity==0||
            !(ml>=0&&ml<=p.Capacity)||!Finite(linearRgb)||Vector3.Clamp(linearRgb,default,Vector3.One)!=linearRgb)return false;
-        p.Fill=ml/p.Capacity;p.Liquid=linearRgb;return true;
+        p.Fill=ml/p.Capacity;p.Liquid=linearRgb;if(ml>0&&RpRecipes.Starts.TryGetValue(p.Type,out var own))p.Heated(RpRecipes.Heat(own));return true;
     }
     /// <summary>Where it's held while it's only held, if that's been worked out for it (off the shoulder, arm lengths, x to its own side).</summary>
     internal static Vector3? IdleOf(Prop p)=>TwoHands.Idle.TryGetValue(p.Type,out var idle)?idle.At:null;

@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 
 // A bar's worth of props, told in what little room there is. Up to eight: each time, all of them ("rpp" - all an older plugin knows).
 // More: what's in your hands, at something or just changed goes there; of the rest every word only has the number ("rps": it's there still) -
-// and what it is, a few at a time beside the others ("rpt"): a few times over as it changes and as someone comes near, then now and then.
+// and what it is, a few at a time beside the others ("rpd"): a few times over as it changes and as someone comes near, then now and then.
 // (A word can be lost on its way, the relay keeps only the last: till it comes round again it stays there as it was.)
 public sealed partial class Plugin {
     private const int RpToldFirst = 8, RpTellMost = 1800;            // (props told of each time; letters of the others at once)
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
         if(rests && now < rpTellAt + RpTellRests - RpTellEvery) return string.Empty;
         if(rests) due = rpTelling.ToList();
         due.Sort((a, b) => rests || a.ToldTimes == b.ToldTimes ? a.ToldLast.CompareTo(b.ToldLast) : a.ToldTimes.CompareTo(b.ToldTimes));
-        var text = new StringBuilder(",\"rpt\":[");
+        var text = new StringBuilder(",\"rpd\":[");
         room = Math.Min(room, RpTellMost) - 1;
         var any = false;
         foreach(var item in due) {
@@ -118,7 +118,7 @@ public sealed partial class Plugin {
         }
         var all = new List<RpSaid>();
         Hear("rpp", all);
-        Hear("rpt", null);
+        Hear("rpd", null);
         var there = new HashSet<int>(all.Select(s => s.Number));
         if(d.TryGetProperty("rps", out var rest) && rest.ValueKind == JsonValueKind.Array)
             for(var i = 0; i < rest.GetArrayLength() && all.Count < RpMost; i++)

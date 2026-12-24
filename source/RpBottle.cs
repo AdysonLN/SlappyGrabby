@@ -136,6 +136,7 @@ public sealed partial class PropScene
         mix.PourFrom(of,MathF.Min(ml,of.Ml),from.Gently?0:1);if(of.Ml<ml)of.Clear();if(!from.Gently)mix.Stir(12);
         t.Liquid=t.Mixed=RpRecipes.Middle(mix);t.Recipe="";
         if(t.Dress.Art!=Art.None)t.Dress=t.Dress with {Art=Art.None};
+        t.Heated(had,ml,from.Heat);
         t.Strength=RpStrength.Mixed(had,t.Strength,ml,from.Strength);
         t.Fill=Math.Clamp(t.Fill+ml/t.Capacity,0,1);
     }

@@ -117,6 +117,9 @@ internal static class RpRecipes {
         new("costasunrise", "Costa del Sol Sunrise", Shelf.House, "rp_soda", "grenadine 25, orange 110, peach 60, champagne 130", IceStraw | Top.Slices | Top.Umbrella, Pour: .08f, Slice: "F08A1C", Straw: "E8641E"), new("snowdrift", "Coerthan Snowdrift", Shelf.House, "rp_shake", "blueliqueur 50, coconut 170, vodka 40, milk 80", Top.Straw | Top.Cream, Straw: "4AA3DC"), new("shroudcooler", "Black Shroud Cooler", Shelf.House, "rp_soda", "melonliqueur 40, gin 25, cucumber 60, lime 25, tonic 170", IceStraw | Top.Mint | Top.Slices, Slice: "9CCB3B", Straw: "2F7A3A"), new("thanalangold", "Thanalan Gold", Shelf.House, "rp_rocks", "whiskey 45, honey 15, passion 15, lemon 15", Top.Ice | Top.Garnish | Top.Salt, Slice: "F08A1C", Full: .70f),
         new("limsangrog", "Limsan Grog", Shelf.House, "rp_mug", "darkrum 60, hotwater 170, lemon 20, honey 18", Top.Stick, Hot: true), new("mooglemilk", "Moogle Milkshake", Shelf.House, "rp_shake", "icecream 230, milk 110, strawberry 14", Top.Straw | Top.Cream | Top.Cherry, Drizzle: "E86A92", Straw: "E25A80"), new("chocobofloat", "Chocobo Float", Shelf.House, "rp_shake", "banana 60, pineapple 70, creamsoda 170, icecream 50", Top.Straw | Top.Cream | Top.Umbrella, Drizzle: "E0980E", Straw: "F2C81C"), new("aetherfizz", "Aether Fizz", Shelf.House, "rp_highball", "raspberry 24, blueliqueur 40, gin 25, tonic 130", IceStraw | Top.Garnish, Pour: .10f, Straw: "7A5AA8"),
     };
+    /// <summary>How hot a thing goes in: 1 off the boil.</summary>
+    internal static float Heat(string thing) => thing switch {
+        "espresso" or "coffee" or "blacktea" or "greentea" or "herbtea" or "fruittea" or "mintea" or "chai" or "matcha" or "cocoa" or "whitecocoa" or "hotwater" => 1, "foam" => .8f, _ => 0 };
     internal static Recipe? Find(string id) => All.FirstOrDefault(r => r.Id == id);
 
     // ---- made

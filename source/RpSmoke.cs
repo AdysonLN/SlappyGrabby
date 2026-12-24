@@ -50,7 +50,8 @@ public sealed partial class Plugin {
         RpPourStep(scene, dt);
         if(config.RpSmoke) foreach(var item in rpItems.Values) {
             var p = item.P;
-            if(!p.Lit && !p.Fizzy && p.Rig.Kind != "lighter" || !item.Shown) { rpSmokers.Remove(p.Id); continue; }
+            var steams = RpSteams(p);
+            if(!p.Lit && !p.Fizzy && steams <= 0 && p.Rig.Kind != "lighter" || !item.Shown) { rpSmokers.Remove(p.Id); continue; }
             if(!rpSmokers.TryGetValue(p.Id, out var from)) rpSmokers[p.Id] = from = new Smoker();
             from.Seen = renderFrame;
             // (coals give off next to none, a match none; a cigar's is thicker, off where it's got to)
@@ -59,8 +60,10 @@ public sealed partial class Plugin {
                 RpSmoulder(from, tip, p.Size * (p.Rig.Burns.Length == 3 ? 1.5f : 1), dt);
             }
             if(p.Fizzy) RpFizz(from, item, dt);
+            if(steams > 0) RpSteam(from, item, steams, dt);
             if(p.Rig.Kind == "lighter" && p.Rig.Jet.Length != 3) RpBurn(from, item, dt);
         }
+        (rpSteamWanted, rpSteamWants) = (rpSteamWants, 0);
         if(config.RpSmoke) foreach(var cue in scene.Faces) if(cue.Exhale > .03f && !RpUnseen((nint)cue.Actor) && rpLips.TryGetValue((nint)cue.Actor, out var mouth)) {
             bool vape = false, joint = false;
             foreach(var p in scene.Props.Values) if(p.Owner == cue.Actor && p.Busy) { vape |= p.Rig.Kind is "vape" or "hose" or "bong"; joint |= p.Type == "rp_joint" || p.Rig.Burns.Length == 3; }
