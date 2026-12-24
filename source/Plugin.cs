@@ -59,6 +59,16 @@ public sealed class Settings : IPluginConfiguration {
     public bool ShowHandPreview = true;         // (a ghost of your hand where a grab or slap would land)
     public Dictionary<string, float[]>? RpEdits;   // (RP props: how you've moved the hand that holds each - by prop and hand)
     public Dictionary<string, int>? RpPoses;      // (RP props: how a cigarette, a joint are held)
+    public float RpMood = 1, RpWears = 1;         // (a drink: how fast it goes to your head, how fast it wears off - 0: never)
+    public bool RpTipsyBody = true, RpTipsyWalk = true;   // (drunk, high: the body shows it, the walk too)
+    public float RpScreenDrunk = 1, RpScreenHigh = 1;     // (...and your own screen: how much)
+    public bool RpScreenCalm;                     // (...without anything on it moving about)
+    public List<Plugin.RpKeptMix> RpMixes = new();        // (drinks of your own: mixed and kept)
+    public bool RpShare = true;                   // (what you put down: your pairs may take it up)
+    public bool RpBubble = true;                  // (the little bubble for what you hold: PropBubble.cs)
+    public float RpBubbleScale = 1, RpBubbleOpacity = 1;
+    public System.Numerics.Vector2 RpBubbleAt = new(-1, -1);      // (...where it was left; -1: not placed yet)
+    public bool RpIce = true;                     // (a glass taken out that comes with ice: with it)
     public float RpLipAt;                         // (...and where in the lips: 0 their middle, 1 the left corner, -1 the right)
     public bool RpSmoke = true;                 // (RP props: smoke off a cigarette, blown out, a vape's - and a fizzy drink's bubbles: RpSmoke.cs)
     public int RpHolds;                        // (RP props: whose own places are the new ones - an old move on one of those would come on top)
@@ -1633,8 +1643,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("render order", KeepRenderOrder);
         Step("phone", UpdatePhone);
         Step("toybox", UpdateToybox);
-        Step("rp props", () => { UpdateRpPairs(); UpdateRpProps(); }, RpClear);
+        Step("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateTipsy(); }, () => { RpClear(); tipsies.Clear(); });
         Step("sign handles", () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); LightHoldElbow(); EndHandles(); });
+        Step("prop bubbles", DrawPropBubbles, () => bubbles.Clear());
         Step("face pose export", UpdateFacePoseExport);
         Step("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab);
         Step("zoom lock", UpdateZoomLock);
@@ -1673,6 +1684,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Try(() => { RemoteStop(null); toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; remoteToySides.Clear(); remoteToyOnce.Clear(); remoteHold = null; });
         Try(LetGoAllHeld);
         Try(() => { for(var s = 0; s < 2; s++) { hands[s] = null; parkedHands[s] = null; preGposeHands[s] = null; } });
+        Try(() => { tipsy.Sober(); tipsies.Clear(); });
         Try(partners.Clear);
         Try(gposeHands.Clear);
         // (the listener stays on - it's never started again on login; what it learned about this character goes)
@@ -1717,6 +1729,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             LegTrace("physics");
             HeadTrace("physics");
             CrouchBeforeHands();
+            using(Time("tipsy")) TipsyBodies();
             HeadTrace("crouch-first");
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
@@ -1758,7 +1771,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("faces")) ApplyFaceMoods();
             using(Time("hair")) HairEnd();           // (the heads as posed: their hair hung from them)
             HeadTrace("faces");
-            using(Time("mouth")) { ApplyMouths(); ApplyHoles(); ApplyClits(); }
+            using(Time("mouth")) { ApplyMouths(); RpThroats(); ApplyHoles(); ApplyClits(); }
             HeadTrace("mouth");
             using(Time("fluids")) { ApplyDripTest(); ApplyFluidTest(); }
             using(Time("climax")) { ApplyClimax(); ApplyFlood(); ApplyStringDrip(); ApplyDrool(); ApplyPullOut(); TidyDripPools(); ApplyKeptCum(); ApplyCumEyes(); CaptureFrame(); }

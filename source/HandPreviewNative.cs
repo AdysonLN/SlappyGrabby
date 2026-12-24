@@ -41,7 +41,7 @@ public sealed partial class Plugin {
 
     // (turned off in any window: the hooks go too)
     private void DropUnusedNativeGhost() {
-        if(nativeGhostHost == null || config.ShowHandPreview || config.ShowPosePreview || SmokeNow != null) return;
+        if(nativeGhostHost == null || config.ShowHandPreview || config.ShowPosePreview || SmokeNow != null || LiquidNow != null || MoodNow != null) return;
         HideNativeGhost();
         Volatile.Write(ref handleGhostFrame, null);
         nativeGhostHost.Dispose();
@@ -235,7 +235,9 @@ public sealed partial class Plugin {
             var ran = false;
             var frame = plugin.GhostFrameNow;
             var smoke = plugin.SmokeNow;
-            if((nint)context == contextAddress && (frame != null || smoke != null) && passes.Wants(count, targets, depth)) {
+            var liquid = plugin.LiquidNow;
+            var mood = plugin.MoodNow;
+            if((nint)context == contextAddress && (frame != null || smoke != null || liquid != null || mood != null) && passes.Wants(count, targets, depth)) {
                 lock(gate) {
                     // (drawing sets targets itself, and comes by here again: those let through)
                     if(!disposed && !resizing && !recording) {
@@ -250,9 +252,11 @@ public sealed partial class Plugin {
                                 var late = Environment.TickCount64 - 150;
                                 if(frame != null && frame.At <= late) frame = null;
                                 if(smoke != null && smoke.At <= late) smoke = null;
-                                if(frame != null || smoke != null) {
+                                if(liquid != null && liquid.At <= late) liquid = null;
+                                if(mood != null && mood.At <= late) mood = null;
+                                if(frame != null || smoke != null || liquid != null || mood != null) {
                                     ran = true;   // (timed by itself)
-                                    Run(context, backbuffer, solid, scene, frame, smoke);
+                                    Run(context, backbuffer, solid, scene, frame, smoke, liquid, mood);
                                 }
                             }
                         }
@@ -278,7 +282,7 @@ public sealed partial class Plugin {
         }
 
         private void Run(ID3D11DeviceContext* context, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth,
-            RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke) {
+            RenderTargetManager* scene, NativeGhostFrame? frame, SmokeFrame? smoke, LiquidFrame? liquid, MoodFrame? mood) {
             var now = Environment.TickCount64;
             if(now < retryAt || backbuffer == null) return;
             if(frame != null) Volatile.Write(ref lastReached, now);
@@ -314,6 +318,13 @@ public sealed partial class Plugin {
                             "[hands] native preview drawing with hand depth only");
                     }
                 }
+                // (last: over all that's in the picture. Its own trouble is only its own)
+                if((liquid != null || mood != null) && !plugin.rpScreenBroken) try {
+                    if(gpu!.DrawScreen(context, backbuffer, sceneDepth, sceneSize, liquid, mood)) passes.Done();
+                } catch(Exception ex) {
+                    plugin.rpScreenBroken = true;
+                    Log.Warning(ex, "[props] pours and the drunk screen can't be drawn here: left off");
+                }
             } catch(Exception ex) {
                 Log.Warning(ex, "[hands] native preview drawing failed");
                 Volatile.Write(ref plugin.ghostDrawProblem, ex.Message);
@@ -326,7 +337,7 @@ public sealed partial class Plugin {
 
         private int OnPresent(IDXGISwapChain* chain, uint sync, uint flags) {
             // Idle frames have no pass state to reset. Still finish a frame hidden mid-pass.
-            if((nint)chain == chainAddress && (plugin.GhostFrameNow != null || plugin.SmokeNow != null ||
+            if((nint)chain == chainAddress && (plugin.GhostFrameNow != null || plugin.SmokeNow != null || plugin.LiquidNow != null || plugin.MoodNow != null ||
                 Volatile.Read(ref backbufferAddress) != 0 || looked)) lock(gate) {
                 backbufferAddress = 0;
                 passes.EndFrame();

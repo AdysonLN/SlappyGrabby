@@ -205,7 +205,7 @@ public sealed partial class Plugin {
         if(!open) { ResetSlidePick(); StopHandPreview(); ImGui.End(); return; }
         // (the mouse on it, not on a window over it: the wheel and leash clicks are the world's only then)
         grabOverlayUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
-        var mouse = ImGui.GetMousePos();
+        var mouse = MoodMouse(ImGui.GetMousePos());
         var draw = ImGui.GetWindowDrawList();
         // UpdatePetPick(mouse, draw);   // (minions: petted - off for now)
         // (an elbow of yours under the mouse, or in hand: the rest waits, held as it is)

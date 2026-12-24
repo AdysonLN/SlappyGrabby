@@ -12,10 +12,10 @@ namespace GrabbySlappy;
 // What pairs are told of your props ("rpp"): each one's kind, which hand or where it's put down, how full, what it's doing. Their
 // screen has the pack too and works the rest out by itself. Older plugins don't know the word, and leave it.
 public sealed partial class Plugin {
-    private const int RpSentLength = 24, RpSentNow = 26;   // (at least; as many as there are now)
+    private const int RpSentLength = 24, RpSentNow = 33;   // (at least; as many as there are now)
 
     /// <summary>One of a pair's, as they said.</summary>
-    private readonly record struct RpSaid(int Number, string Type, int Side, float Fill, bool Lit, bool Fizzy, int Doing, int Said, int Target, Vector3 Liquid, Vector3 At, float Yaw, SignEditData Edit, int Pose, float Life, float Lips);
+    private readonly record struct RpSaid(int Number, string Type, int Side, float Fill, bool Lit, bool Fizzy, int Doing, int Said, int Target, Vector3 Liquid, Vector3 At, float Yaw, SignEditData Edit, int Pose, float Life, float Lips, float Strength, bool Ice, int Pace, bool Held, bool Uncapped, int Touched, int Host, string Key);
 
     private string RpState() {
         if(SelfActor() is not { } me || rpScene is not { } scene || !rpItems.Values.Any(i => i.P.Owner == me.Address)) return string.Empty;
@@ -32,11 +32,17 @@ public sealed partial class Plugin {
             text.Append(first ? "[" : ",[").Append(p.Id).Append(",\"").Append(p.Type).Append("\",").Append(side);
             first = false;
             void N(float v) => text.Append(',').Append(v.ToString("0.###", CultureInfo.InvariantCulture));
-            N(item.Spilling ? 0 : p.Fill); N(p.Lit || p.Brought ? 1 : 0); N(p.Fizzy ? 1 : 0); N(doing is { } d ? (int)d.Action : -1); N(Math.Max(0, item.Said)); N(doing?.Target ?? p.Pack?.Id ?? 0);
+            N(item.Spilling ? 0 : p.Fill); N(p.Lit || p.Brought ? 1 : 0); N(p.Fizzy ? 1 : 0); N(doing is { } d ? (int)(d.Action == Use.Finish ? Use.Sip : d.Action) : -1); N(Math.Max(0, item.Said)); N(doing?.Target ?? p.Pack?.Id ?? 0);
             N(p.Liquid.X); N(p.Liquid.Y); N(p.Liquid.Z); N(at.X); N(at.Y); N(at.Z); N(side < 0 ? p.PutYaw : 0);
             N(edit.Move.X); N(edit.Move.Y); N(edit.Move.Z);
             var turn = edit.Turn.W < 0 ? new Quaternion(-edit.Turn.X, -edit.Turn.Y, -edit.Turn.Z, -edit.Turn.W) : edit.Turn;   // (the fourth follows from these)
-            N(turn.X); N(turn.Y); N(turn.Z); N(edit.Swing); N(p.Pose); N(config.RpLife); N(p.Lips);
+            N(turn.X); N(turn.Y); N(turn.Z); N(edit.Swing); N(p.Pose); N(config.RpLife); N(p.Lips); N(p.Strength); N(p.IceOn ? 1 : 0);
+            // (gulped for as long as it's held on to: an older plugin takes it for a sip, and has how full it is after)
+            var (pace, held) = scene.Going(p.Id);
+            N(pace); N(held ? 1 : 0); N(p.Uncapped ? 1 : 0);
+            // (what it's called, for whoever takes it up: not said, nobody can)
+            N(item.Touched); N(item.Host);
+            text.Append(",\"").Append(config.RpShare ? item.Key : string.Empty).Append('"');
             text.Append(']');
         }
         return text.Append(']').ToString();
@@ -49,14 +55,15 @@ public sealed partial class Plugin {
             if(all.Count >= RpMost) break;
             if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < RpSentLength || one[1].ValueKind != JsonValueKind.String || one[1].GetString() is not { Length: > 3 and < 24 } type) continue;
             var v = new float[RpSentNow];
-            v[24] = 1;
+            (v[24], v[26]) = (1, -1);                        // (an older plugin says nothing of a strength, and has no ice)
             var ok = one[0].NumInt32(out var number) && number is > 0 and < 1_000_000_000;
             for(var i = 2; i < Math.Min(v.Length, one.GetArrayLength()) && ok; i++) ok = one[i].NumSingle(out v[i]) && float.IsFinite(v[i]) && MathF.Abs(v[i]) < 1e6f;
             if(!ok || v[2] is < -1 or > 2) continue;
             var w = MathF.Sqrt(MathF.Max(0, 1 - v[19] * v[19] - v[20] * v[20] - v[21] * v[21]));
             var edit = SignEditClamp(new SignEditData(new(v[16], v[17], v[18]), new(v[19], v[20], v[21], w), Vector3.Zero, v[22])) ?? SignEditData.None;
             all.Add(new RpSaid(number, type, (int)v[2], Math.Clamp(v[3], 0, 1), v[4] != 0, v[5] != 0, (int)v[6], (int)v[7], (int)v[8],
-                Vector3.Clamp(new(v[9], v[10], v[11]), Vector3.Zero, Vector3.One), new(v[12], v[13], v[14]), v[15], edit, Math.Clamp((int)v[23], 0, PropScene.SmokePoses - 1), Math.Clamp(v[24], 0, 2), Math.Clamp(v[25], -1, 1)));
+                Vector3.Clamp(new(v[9], v[10], v[11]), Vector3.Zero, Vector3.One), new(v[12], v[13], v[14]), v[15], edit, Math.Clamp((int)v[23], 0, PropScene.SmokePoses - 1), Math.Clamp(v[24], 0, 2), Math.Clamp(v[25], -1, 1), MathF.Min(v[26], 1), v[27] != 0, (int)v[28], v[29] != 0, v[30] != 0, (int)v[31], (int)v[32],
+                one.GetArrayLength() > RpSentNow && one[RpSentNow].ValueKind == JsonValueKind.String && one[RpSentNow].GetString() is { Length: > 0 and < 24 } key ? key : string.Empty));
         }
         return all;
     }
@@ -100,15 +107,17 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) any |= remote.RpProps.Count > 0;
         if(!any && !rpItems.Values.Any(i => i.From.Length > 0)) return;
         if(!RpReady()) return;
+        RpWhoseIsIt();
         var scene = RpSceneNow();
         var now = RpClock;
         var dt = (float)Math.Clamp(now - rpPairsAt, .0005, .1);
         rpPairsAt = now;
         foreach(var item in rpItems.Values.Where(i => i.From.Length > 0).ToArray())
-            if(!remotes.TryGetValue(item.From, out var from) || from.Owner != item.P.Owner || !from.RpProps.Exists(s => s.Number == item.Theirs && s.Type == item.P.Type)) { rpEditsTheirs.Remove(item.P.Id); RpLetGo(item.P.Id); }
+            if(!remotes.TryGetValue(item.From, out var from) || from.Owner != item.P.Owner || !from.RpProps.Exists(s => s.Number == item.Theirs && s.Type == item.P.Type && RpStill(s.Key, s.Touched, s.Host))) { rpEditsTheirs.Remove(item.P.Id); RpLetGo(item.P.Id); }
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || !Root(remote.Owner, out var theirsAt, out _, out _)) continue;
             foreach(var said in remote.RpProps) {
+                if(!RpStill(said.Key, said.Touched, said.Host)) continue;   // (someone's had it since)
                 RpItem? item = null;
                 foreach(var one in rpItems.Values) if(one.From == remote.Uid && one.Theirs == said.Number && !one.Going) item = one;
                 if(item == null) {
@@ -121,10 +130,12 @@ public sealed partial class Plugin {
                     item.P.Liquid = said.Liquid;
                 }
                 var p = item.P;
+                (item.Key, item.Touched, item.Host) = (said.Key, said.Touched, said.Host);
                 if(p.Rig.Kind == "pack") p.Brought = said.Lit;
                 if(rpEditsTheirs.TryGetValue(p.Id, out var edits)) edits.Goal = said.Edit; else rpEditsTheirs[p.Id] = new RpEditSeen(said.Edit);
                 item.Life = said.Life;
                 if(p.Lips != said.Lips) scene.SetLips(p.Owner, p.Id, said.Lips);
+                if(p.IceOn != said.Ice) scene.SetIce(p.Owner, p.Id, said.Ice);
                 // (their phone's come into the hand it's in, and it's gone over to the other: here too, whatever it's at)
                 if(p.Busy && p.Side is { } hadIn && remote.PhoneUp && remote.PhoneHand == RpSide(hadIn) && said.Side == 1 - remote.PhoneHand && said.Doing < 0) scene.Break(p.Id);
                 if(!p.Busy) {
@@ -137,7 +148,9 @@ public sealed partial class Plugin {
                     if(p.Capacity > 0 && said.Doing < 0) {
                         RpTakeFill(item, said.Fill, dt);
                         p.Liquid = said.Liquid;
+                        if(said.Strength >= 0) p.Strength = said.Strength;
                     }
+                    if(p.Uncapped != said.Uncapped && said.Doing < 0) scene.SetCap(p.Id, said.Uncapped);
                     if(p.Pose != said.Pose) scene.SetPose(p.Owner, p.Id, said.Pose);
                     if(p.Lit != said.Lit) scene.SetLit(p.Owner, p.Id, said.Lit);
                     if(p.Fizzy != said.Fizzy) scene.SetFizz(p.Owner, p.Id, said.Fizzy);
@@ -172,11 +185,14 @@ public sealed partial class Plugin {
                             (glass.P.Liquid, glass.P.Fill) = (other.Liquid, .002f);
                             RpLookOf(glass);
                         }
-                    if(Enum.IsDefined((Use)said.Doing) && (Use)said.Doing != Use.Interview) scene.Start(new Request(p.Owner, p.Id, (Use)said.Doing, target, Into: RpHand(said.Side is 0 or 1 ? said.Side : 1)));
+                    var act = (Use)said.Doing == Use.Sip && said.Pace > 0 ? Use.Finish : (Use)said.Doing;
+                    if(Enum.IsDefined(act) && act != Use.Interview) scene.Start(new Request(p.Owner, p.Id, act, target, Into: RpHand(said.Side is 0 or 1 ? said.Side : 1), Fast: said.Pace == 2, Hold: said.Held));
+                    if(said.Pace > 0 && !said.Held) scene.Release(p.Id);
                 } else if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick }
                     // (a lighter they're lighting one with now: left burning for that)
                     && !remote.RpProps.Exists(o => o.Doing == (int)Use.LightUp && o.Target == said.Number)) scene.Stop(p.Owner, p.Id);
                 // (over there well before it is here: they stopped it)
+                else if(said.Pace > 0 && !said.Held && said.Doing >= 0) scene.Release(p.Id);
                 else if(said.Doing < 0 && scene.Doing(p.Id) != null) {
                     if(item.DoneFrom == 0) item.DoneFrom = now;
                     else if(now - item.DoneFrom > .7) { item.DoneFrom = 0; scene.Stop(p.Owner, p.Id); }

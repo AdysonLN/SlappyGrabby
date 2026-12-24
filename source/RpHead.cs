@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (float Much, Vector3 At)> rpGazes = new();
 
     private unsafe void RpTiltHead(nint who) {
-        var want = RpFaceOf(who) is { } cue && float.IsFinite(cue.Back) ? Math.Clamp(cue.Back, -.8f, 1) : 0;
+        var want = RpFaceOf(who) is { } cue && float.IsFinite(cue.Back) ? Math.Clamp(cue.Back, -.8f, 1.85f) : 0;
         // (a kiss, a mouth that's busy, someone being carried: the head's theirs)
         var busy = faceMoods.TryGetValue(who, out var mood) && (mood.In || mood.KissHide > .01f) || carryPosed.Contains(who);
         if(busy) want = 0;

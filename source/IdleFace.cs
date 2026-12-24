@@ -39,11 +39,11 @@ public sealed partial class Plugin {
         } else if(RemoteFor(actor) is { } remote) {
             if(remote.PhoneUp && remote.Face != 0) return null;
             face = remote.IdleFace ?? default;
-        } else if(IsActor(actor) || signArms.ContainsKey((actor, 0)) || signArms.ContainsKey((actor, 1)) || RpFaceOf(actor) != null) {
+        } else if(IsActor(actor) || signArms.ContainsKey((actor, 0)) || signArms.ContainsKey((actor, 1)) || RpFaceOf(actor) != null || TipsyLids(actor) >= .02f) {
             face = (0, 0, false, false, 0, 0, -1);
         } else return null;
         if(MatchingLook(actor) is var match && match > 0) return (match, 1f, false, false, 1f, 1f, -1, default);
-        var sign = RpFaceFor(actor) ?? SignFaceFor(actor);
+        var sign = TipsyFace(actor, RpFaceFor(actor) ?? SignFaceFor(actor));
         if(IdleLookFor(face.Style) == null && face.MouthStyle <= 0)
             return sign.Weight > 0 ? (0, 1f, false, false, 1f, 1f, -1, sign) : null;
         return (face.Style, ClampIdleStrength(face.Strength), face.Tongue, face.Drool, face.Mouth, face.Cheeks, face.MouthStyle, sign);
@@ -66,6 +66,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) Want(remote.Owner);
         foreach(var one in crowdNow) if(one.Worn != null || one.Sign.Kind != Gesture.None) Want(one.Who);
         if(rpScene is { } props) foreach(var cue in props.Faces) Want((nint)cue.Actor);
+        foreach(var who in tipsies.Keys) Want(who);
 
         void Want(nint actor) {
             if(actor == 0 || faceMoods.ContainsKey(actor) || faceMoods.Count > 32) return;

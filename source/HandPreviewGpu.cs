@@ -28,6 +28,8 @@ public sealed partial class Plugin {
         private readonly OverlayRenderer overlay;
         private readonly LatestJob<EffectRenderer> makingEffects = new(unwanted => unwanted.Dispose());
         private EffectRenderer? effects;
+        private readonly LatestJob<RpScreenGpu> makingScreen = new(unwanted => unwanted.Dispose());
+        private RpScreenGpu? screen;
         private readonly List<Card> cards = new();
         private long uses;
         private NativeGhostFrame? shown;
@@ -135,10 +137,26 @@ public sealed partial class Plugin {
             });
         }
 
+        /// <summary>A drink on its way down, and what a few do to the screen (RpScreen.cs).</summary>
+        public bool DrawScreen(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, LiquidFrame? liquid, MoodFrame? mood) {
+            var control = GameControl.Instance();
+            return control != null && DrawScreenFrom(immediate, backbuffer, sceneDepth, sceneSize, liquid, mood, control->ViewProjectionMatrix);
+        }
+
+        internal bool DrawScreenFrom(ID3D11DeviceContext* immediate, ID3D11Texture2D* backbuffer, ID3D11Texture2D* sceneDepth, Vector2 sceneSize, LiquidFrame? liquid, MoodFrame? mood, Matrix4x4 matrix) {
+            if(screen == null && !makingScreen.TryTake(out screen)) {
+                var on = (nint)device;
+                makingScreen.TryStart(() => new RpScreenGpu((ID3D11Device*)on));
+                return false;
+            }
+            return screen!.Draw(immediate, backbuffer, sceneDepth, sceneSize, liquid, mood, matrix);
+        }
+
         /// <summary>The game's own pictures let go of: before it makes them anew at another size.</summary>
         public void ReleaseTargets() {
             overlay.ReleaseTargets();
             effects?.ReleaseTargets();
+            screen?.ReleaseTargets();
         }
 
         public void Dispose() {
@@ -153,6 +171,9 @@ public sealed partial class Plugin {
             shown = null;
             effects?.Dispose();
             effects = null;
+            done &= makingScreen.Drain(Patience);
+            screen?.Dispose();
+            screen = null;
             overlay.Dispose();
             if(done) device->Release();
             device = null;

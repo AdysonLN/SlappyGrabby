@@ -30,6 +30,8 @@ public sealed partial class Plugin {
         var mine = 0;
         var here = SelfActor() is { } me && Root(me.Address, out var at, out _, out _) ? at : (Vector3?)null;
         foreach(var item in rpItems.Values) {
+            // (put down: only while you're near enough to make it out)
+            if(item.P.Placed && here is { } from && Vector3.Distance(from, item.P.PutAt) > (item.Near ? RpPlacedSeenUntil : RpPlacedSeen)) { item.Near = false; continue; }
             if(item.From.Length == 0) { item.Near = true; mine++; continue; }
             var spot = item.P.Placed ? item.P.PutAt : Root((nint)item.P.Owner, out var theirs, out _, out _) ? theirs : (Vector3?)null;
             var away = here is { } h && spot is { } s ? Vector3.Distance(h, s) : float.MaxValue;
@@ -55,13 +57,13 @@ public sealed partial class Plugin {
 
     // ---- yours, from one place to the next: the game takes every object away between them
 
-    private sealed record RpKept(int Side, string Type, float Fill, bool Lit, bool Mouth, bool Auto = false);
+    private sealed record RpKept(int Side, string Type, float Fill, bool Lit, bool Mouth, bool Auto = false, Vector3? Liquid = null, float Strength = 0, bool Ice = true, bool Open = false);
     private List<RpKept>? rpKept;
     private long rpKeptAt;
 
     private void RpKeepMine() {
         var mine = rpItems.Values.Where(i => i.From.Length == 0 && !i.Going && !i.Lent && !i.P.Placed && i.P.Pack == null)
-            .Select(i => new RpKept(i.P.Side is { } hand ? RpSide(hand) : 1, i.P.Type, i.P.Fill, i.P.Lit, i.P.Mouth && i.P.Side == null, i.Auto)).ToList();
+            .Select(i => new RpKept(i.P.Side is { } hand ? RpSide(hand) : 1, i.P.Type, i.P.Fill, i.P.Lit, i.P.Mouth && i.P.Side == null, i.Auto, i.P.Liquid, i.P.Strength, i.P.IceOn, i.P.Uncapped)).ToList();
         if(mine.Count > 0) (rpKept, rpKeptAt) = (mine, Environment.TickCount64);
     }
 
@@ -74,6 +76,14 @@ public sealed partial class Plugin {
         // (the one between the lips first: it's taken in a hand to get there)
         foreach(var one in kept.OrderByDescending(k => k.Mouth)) {
             if(RpHas(me.Address, one.Side) != null || toyInHand[one.Side] >= 0 || RpEquip(me.Address, one.Side, one.Type, one.Fill, out _) is not { } item) continue;
+            if(item.P.Capacity > 0 && one.Liquid is { } liquid) {
+                rpScene!.SetColour(item.P.Id, liquid);
+                rpScene.SetStrength(item.P.Id, one.Strength);
+                rpScene.SetIce(me.Address, item.P.Id, one.Ice);
+                rpScene.SetCap(item.P.Id, one.Open);
+                item.Look = string.Empty;
+                RpLookOf(item);
+            }
             if(one.Mouth) rpScene!.PutInMouth(item.P.Id);
             if(one.Lit) rpScene!.SetLit(me.Address, item.P.Id, true);
             RpAutoSet(item, one.Auto);

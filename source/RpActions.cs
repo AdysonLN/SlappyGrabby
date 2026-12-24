@@ -1,5 +1,6 @@
 #nullable disable
 // (from RP_Props/runtime/PropActions.cs)
+using GrabbySlappy;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,20 +16,27 @@ public sealed partial class PropScene
         internal Request R;
         internal long Serial;
         internal double Start;
-        internal float Initial,Other,Dose,Hold;
+        internal float Initial,Other,Hold;
         internal double Burning=double.NaN;                 // (lighting one: with a flame that's been struck already, since then)
+        internal Flowing Flow;
         internal bool Triggered;
+        internal RpGulp Gulp;                               // (drinking: how it goes down)
+        internal DrinkSips Sips;internal float LeftAt;internal bool Left;
+        internal bool Held;                                 // (as long as it's held on: gone on with)
+        internal double Was;
         internal int Heard;
-        internal Vector3 LastTarget,OriginalTint;
+        internal Vector3 LastTarget;
     }
-    public static IEnumerable<Use> Actions(Prop p)
+    // What can be done with one. busy: with one that's at something too, once it's done.
+    public static IEnumerable<Use> Actions(Prop p,bool busy=false)
     {
-        if(p.Placed || p.Busy)yield break;
+        if(p.Placed || p.Busy&&!busy)yield break;
         if(p.Pack!=null){yield return Use.TakeOne;yield break;}
         switch(p.Rig.Kind)
         {
             case "drink":
                 if(p.Fill>0){yield return Use.Pour;yield return Use.Sip;yield return Use.Finish;}
+                if(p.Rig.Cap.Length>0)yield return p.Uncapped?Use.Recap:Use.Uncap;
                 break;
             case "shaker":
                 yield return Use.Shake;
@@ -64,10 +72,9 @@ public sealed partial class PropScene
         var a=actors[actor];
         foreach(var t in items.Values)
         {
-            if(t==p||t.Busy||t.Rig.Kind!="drink"||t.Rig.Cap.Length>0||t.Fill>=1||
+            if(t==p||t.Busy||t.Rig.Kind!="drink"||t.Rig.Cap.Length>0||t.Rig.Can||t.Fill>=1||
                !Allowed(actor,t.Owner,t.Id,Access.PourInto))continue;
-            var j=new Job{P=p,T=t,Initial=p.Fill,Other=t.Fill,Dose=45};
-            if(Reach(a,p.Side.Value,PourAt(j,0,a).DesiredGrip))yield return t;
+            if(Reach(a,p.Side.Value,PourFrom(p,t,a,TiltOf(p,Runs,p.Fill),Runs).At))yield return t;
         }
     }
     public bool Start(Request r)
@@ -82,7 +89,7 @@ public sealed partial class PropScene
         if(r.Action==Use.Pour)
         {
             if(!items.TryGetValue(r.Target,out t)||t==p||t.Busy||t.Rig.Kind!="drink"||t.Fill>=1||
-               t.Rig.Cap.Length>0)return Reject("Choose another open glass with space");
+               t.Rig.Cap.Length>0||t.Rig.Can)return Reject("Choose another open glass with space");
             if(!Allowed(r.Actor,t.Owner,t.Id,Access.PourInto))return Reject("Guest pour not permitted");
             if(!t.Placed)Rest(t);
         }
@@ -108,18 +115,18 @@ public sealed partial class PropScene
         }
         if(r.Action==Use.Interview && (r.Interviewee==r.Actor || !actors.ContainsKey(r.Interviewee)||
             !Allowed(r.Actor,r.Interviewee,p.Id,Access.Interview)))return Reject("Interview unavailable");
-        float dose=r.Action==Use.Finish?p.Ml:Math.Min(p.Ml,r.Ml>0?r.Ml:r.Action==Use.Pour?45:18);
         float hold=r.Action switch {
-            Use.Pour=>66/30f,Use.Sip=>.84f,Use.Finish=>Math.Clamp(.72f+dose/78,1,6),
-            Use.Puff=>2.05f,Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.TakeOne=>float.PositiveInfinity,
+            Use.Puff=>2.05f,Use.Pour or Use.Uncap or Use.Recap or Use.Sip or Use.Finish or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.TakeOne=>float.PositiveInfinity,
             Use.Photo=>.48f,Use.Apply=>1.85f,Use.Shake=>3.0f,Use.Brush=>2.2f,_=>1.55f};
-        var job=new Job{P=p,T=t,R=r,Serial=++serial,Start=clock,Initial=p.Fill,Other=t?.Fill??0,Dose=dose,
-            Hold=hold,LastTarget=t?.Grip.At??default,OriginalTint=t?.Liquid??default};
+        var job=new Job{P=p,T=t,R=r,Serial=++serial,Start=clock,Initial=p.Fill,Other=t?.Fill??0,
+            Hold=hold,LastTarget=t?.Grip.At??default,Flow=r.Action==Use.Pour?new():null};
+        if(r.Action is Use.Sip or Use.Finish){job.Gulp=new(r.Action==Use.Sip?RpGulp.Pace.Sip:r.Fast?RpGulp.Pace.Chug:RpGulp.Pace.Gulps,p.Strength);job.Held=r.Action==Use.Finish;p.Near=p.Tipped=0;}
         if(r.Action==Use.Pour)
         {
             var a=actors[r.Actor];
-            foreach(float f in new[]{0f,55f})
-                if(!Reach(a,p.Side.Value,PourAt(job,f,a).DesiredGrip))return Reject("Move the source hand closer to the glass");
+            foreach(float fill in new[]{p.Fill,Math.Max(.02f,p.Fill-Measure/p.Capacity)})
+                if(!Reach(a,p.Side.Value,PourFrom(p,t,a,TiltOf(p,Runs,fill),Runs).At))return Reject("Move the source hand closer to the glass");
+            job.Held=r.Hold;if(r.Ml>0){job.Held=false;job.Flow.Want=r.Ml;}
         }
         p.Busy=true;if(t!=null)t.Busy=true;
         if(r.Action==Use.Puff&&p.Rig.Kind=="smoke")Light(p,true);
@@ -145,6 +152,15 @@ public sealed partial class PropScene
         return null;
     }
     public bool Burning(long lighter)=>BurningJob(lighter)!=null;
+    // Let go of: the mouthful it's at is finished, no other begun. How it's being drunk: 0 not held on to, 1 gulped, 2 fast.
+    public void Release(long item){foreach(var j in jobs)if(j.P.Id==item)j.Held=false;}
+    public (int Pace,bool Held) Going(long item){foreach(var j in jobs)if(j.P.Id==item&&j.R.Action is (Use.Finish or Use.Pour or Use.Uncap or Use.Recap))return (j.R.Fast?2:1,j.Held);return default;}
+    // What's gone down (ml), a drag that's been breathed in: as it happens.
+    public event Action<Prop,float> Drank;
+    public event Action<Prop> Dragged;
+    // Each throat with something going down it.
+    readonly Dictionary<long,RpGulp.Throat> throats=new();
+    internal IReadOnlyDictionary<long,RpGulp.Throat> Throats=>throats;
     // Over, whatever it's at.
     public void Break(long item){foreach(var j in jobs.Where(j=>j.P.Id==item||j.T?.Id==item).ToArray())End(j,"stopped");}
     // ---- what's to be heard: each once, as its moment comes
@@ -162,6 +178,8 @@ public sealed partial class PropScene
         var job=jobs.FirstOrDefault(j=>(j.P.Id==item||j.T?.Id==item)&&(j.P.Owner==actor||j.T?.Owner==actor));
         if(job==null)return false;
         // (a lighter's shut first)
+        if(job.Gulp!=null&&clock-job.Start>There(job.P)){job.Held=false;return true;}
+        if(job.Flow!=null&&clock-job.Start>Approach){job.Held=false;return true;}
         if(job.R.Action==Use.Flick){if(float.IsPositiveInfinity(job.Hold))job.Hold=(float)(clock-job.Start);return true;}
         // (one out of a pack: let go of before it's out, the pack taken away with it; after that it's soon done)
         if(job.R.Action==Use.TakeOne){float at=(float)(clock-job.Start);if(at<TakenAt&&float.IsPositiveInfinity(job.Hold))job.Hold=at;return true;}
@@ -183,22 +201,6 @@ public sealed partial class PropScene
         if(reason!="complete")tails.RemoveAll(t=>t.Effect.Key.Serial==j.Serial);
         Ended?.Invoke(j.R,reason);
     }
-    static Quaternion PourAngle(Job j,ActorPose actor)
-    {
-        // Rolled inward, as a wrist pours: the neck toward the body's middle and a little back.
-        var ahead=Unit(Flat(actor.Lips.Axis(Z)),Z);
-        var inward=Vector3.Transform(-Sign(j.P.Side)*X,Facing(ahead));
-        return Facing(Unit(inward-ahead*.3f,inward))*Rot(X,.39f);
-    }
-    static PourState PourAt(Job j,float frame,ActorPose a)
-    {
-        var p=j.P;var t=j.T;var q=PourAngle(j,a);
-        var state=EffectCues.Pour(p.Rig,t.Rig,j.Initial,j.Other,j.Dose,frame,t.Grip.At,t.Grip.Turn,q,t.Size,j.R.Amber,p.Size);
-        // Wide cups pour over the lowest edge, bottles use the neck centre.
-        if(p.Rig.Kind=="drink" && p.Rig.Cap.Length==0)
-            state=state with {DesiredGrip=state.DesiredGrip+Vector3.Transform(Y*p.Rig.Wall[^1][1]*p.Size,q)};
-        return state;
-    }
     const float Approach=.68f, Return=.62f;
     // To the lips and back, its arm on one path (people take longer still).
     const float SmokeThere=.85f, SmokeBack=1.1f, DrinkThere=.95f, DrinkBack=1.2f;
@@ -219,6 +221,33 @@ public sealed partial class PropScene
         j.Triggered=true;
         if(clock<start+lifetime)tails.Add((new Effect(new(j.P.Id,j.Serial,0,channel),cue,0),start,start+lifetime));
     }
+    // Up to the lips, over till the drink's at them, mouthful by mouthful, down again. How far over it is says how much is left
+    // (RpTip.cs) and it's done when it's drunk or let go of: no clock says so.
+    string Drinks(Job j,float age,Vector3 forward)
+    {
+        var p=j.P;float dt=j.Was>0?(float)(clock-j.Was):0,head=0;j.Was=clock;
+        if(!j.Left)
+        {
+            j.Sips??=new DrinkSips(p.Rig,p.Capacity);
+            // (nobody carrying it - out of sight - and it's drunk all the same)
+            float near=age>DrinkThere+1.2f?1:p.Near,had=p.Fill;
+            p.Fill=j.Sips.Step(dt,near,p.Tipped,p.Fill,j.Held,j.Gulp.Ways);
+            if(p.Ml<.5f)p.Fill=0;
+            if(had>p.Fill)Drank?.Invoke(p,(had-p.Fill)*p.Capacity);
+            p.AtLips=true;p.Lipped=true;p.Away=1;p.Open=p.Uncapped?1:Ease(age/.25f);p.Tilt=j.Sips.Tilt;
+            // (a head that's down already comes up as much further)
+            head=Math.Clamp(j.Sips.Head-(MathF.Asin(Math.Clamp(forward.Y,-.9f,.9f))-p.Leant),0,42*MathF.PI/180);
+            if(j.Sips.Done){j.Left=true;j.LeftAt=age;}
+        }
+        else{p.AtLips=false;p.Away=1-Ease((age-j.LeftAt)/DrinkBack);p.Open=p.Uncapped?1:1-Ease((age-j.LeftAt-.35f)/.22f);}
+        j.Gulp.Went(dt,j.Left?0:j.Sips.Swallow,j.Sips.Ending);throats[p.Owner]=j.Gulp.Now;
+        float gone=age-j.LeftAt,reach=Ease((p.Near-.6f)/.4f)*(j.Left?1-Ease(gone/.3f):1),after=j.Left?Ease((gone-.12f)/.22f)*(1-Ease((gone-.40f)/.22f)):0;
+        float swallow=Math.Clamp(j.Gulp.Now.Rise,0,1);
+        // The eyes half shut while it goes down, wholly for the last of a glass.
+        faces.Add(new(p.Owner,j.R.Action,.20f*reach+.05f*swallow,.52f*reach,swallow,.10f*swallow,0,(j.R.Action==Use.Finish?.72f:.42f)*reach,.55f*after,Math.Max(reach,after),head*reach/HeadBack));
+        return j.Left&&gone>DrinkBack&&j.Gulp.Over?"complete":null;
+    }
+    const float HeadBack=23*MathF.PI/180;                      // (RpHead's all the way back: its neck and head together)
     string Run(Job j)
     {
         var p=j.P;var t=j.T;var a=actors[j.R.Actor];
@@ -236,6 +265,8 @@ public sealed partial class PropScene
         var q=m.Turn;
         switch(j.R.Action)
         {
+            case Use.Uncap:case Use.Recap:return RunCap(j,a,age);
+            case Use.Sip when carried:case Use.Finish when carried:return Drinks(j,age,forward);
             case Use.LightUp:case Use.ToLips:case Use.TakeOut:case Use.Flick:case Use.TakeOne:return RunSmoking(j,a,age);
             case Use.PutDown:
             {
@@ -251,33 +282,21 @@ public sealed partial class PropScene
             }
             case Use.Pour:
             {
-                p.Placing=true;
-                if(!Allowed(p.Owner,t.Owner,t.Id,Access.PourInto))return "permission withdrawn";
-                if(Vector3.Distance(t.Grip.At,j.LastTarget)>.25f*t.Size)return "target moved abruptly";
-                j.LastTarget=t.Grip.At;
-                if(!t.Placed && !Reach(actors[t.Owner],t.Side.Value,t.Grip.At))return "target hand unavailable";
-                float frame=hold*30;
-                var state=PourAt(j,frame,a);
-                var goal=new Pose(state.DesiredGrip,PourAngle(j,a));
-                p.Open=gate;
-                bool transferring=active || (u>=j.Hold && !j.Triggered);
-                if(!Move(p,goal,window,transferring) ||
-                   (transferring&&!t.Placed&&!Contact(t,t.Grip)))return "lost pour alignment";
-                if(u>=0)
-                {
-                    p.Fill=state.Bottle;t.Fill=state.Glass;
-                    if(state.DeliveredMl>0)
-                        t.Liquid=Vector3.Lerp(j.OriginalTint,p.Liquid,state.DeliveredMl/(j.Other*t.Capacity+state.DeliveredMl));
-                    if(u>=j.Hold)j.Triggered=true;
-                    if(active)effects.Add(new(new(p.Id,j.Serial,0,"pour"),state.Stream,u));
-                }
+                if(RunPour(j,a,u,window,gate) is {} why)return why;
                 break;
             }
             case Use.Sip:case Use.Finish:
             {
                 var rig=p.Rig;
-                float phase=hold/j.Hold, progress=Ease((phase-.08f)/.80f);
-                float level=Math.Max(0,j.Initial-j.Dose*progress/p.Capacity);
+                float dt=j.Was>0?(float)(clock-j.Was):0;j.Was=clock;
+                if(u>=0)
+                {
+                    var gone=j.Gulp.Step(Math.Min(dt,u),p.Ml,j.Held);
+                    if(gone>0){Drank?.Invoke(p,gone);p.Fill=Math.Max(0,p.Fill-gone/p.Capacity);if(p.Ml<.5f)p.Fill=0;}
+                    if(j.Gulp.Done&&float.IsPositiveInfinity(j.Hold))j.Hold=u;
+                    throats[p.Owner]=j.Gulp.Now;
+                }
+                float level=p.Fill;
                 float r=rig.Wall[^1][1];
                 float tilt=rig.Cap.Length>0?1.64f+.31f*(1-level):
                     Math.Clamp(MathF.Atan2(rig.Rim[2]-rig.Surface(level).z,r)+.24f,.43f,1.56f);
@@ -287,16 +306,14 @@ public sealed partial class PropScene
                 var lip=new Vector3(rig.Rim)+Y*r;
                 var goal=AtSocket(p,lip,face+forward*.003f,turn);
                 p.AtLips=carried&&u<j.Hold;p.Tilt=tilt;
-                if(!carried&&!Move(p,goal,window,active || level<p.Fill))return "lost mouth contact";
-                p.Open=gate;
-                if(u>=0)p.Fill=level;
-                float beats=Math.Max(1,MathF.Round(j.Hold/.82f));
-                float swallow=MathF.Pow(MathF.Max(0,MathF.Sin(phase*beats*MathF.Tau-MathF.PI*.65f)),3);
+                if(!carried&&!Move(p,goal,window,active))return "lost mouth contact";
+                p.Open=p.Uncapped?1:gate;
+                float swallow=u>=0?Math.Clamp(j.Gulp.Now.Rise,0,1):0;
                 // Lips to the rim before it's there; the eyes half shut while it goes down, wholly for the last of a glass.
                 float reach=Ease((late-.22f)/.4f)*(1-Ease((u-j.Hold)/.3f)), after=Ease((u-j.Hold-.12f)/.22f)*(1-Ease((u-j.Hold-.40f)/.22f));
                 float deep=j.R.Action==Use.Finish?.72f:.42f;
-                faces.Add(new(p.Owner,j.R.Action,.20f*reach+.05f*swallow,.52f*reach,swallow,.10f*swallow,0,deep*Ease(phase/.2f)*reach,.55f*after,Math.Max(reach,after),(j.R.Action==Use.Finish?.55f+.45f*Ease(phase):.62f)*reach));
-                break;
+                faces.Add(new(p.Owner,j.R.Action,.20f*reach+.05f*swallow,.52f*reach,swallow,.10f*swallow,0,deep*Ease(u/.3f)*reach,.55f*after,Math.Max(reach,after),(j.R.Action==Use.Finish?.55f+.45f*(1-level):.62f)*reach));
+                return u>=j.Hold+go&&j.Gulp.Over?"complete":null;
             }
             case Use.Puff:
             {
@@ -309,6 +326,7 @@ public sealed partial class PropScene
                 p.Action=Ease((u+.05f)/.15f)*(1-Ease((u-.68f)/.16f));
                 float breath=Ease((u-1.23f)/.16f)*(1-Ease((u-2.10f)/.42f));
                 Hear(j,0,u-1.16f,"breath",m.At);
+                if(u>.68f&&(j.Heard&32)==0){j.Heard|=32;Dragged?.Invoke(p);}
                 float lips=Ease((late-.25f)/.35f)*(1-Ease((u-.83f)/.3f)), kept=Ease((u-.8f)/.2f)*(1-Ease((u-1.18f)/.12f));
                 float pucker=.42f*lips+.62f*breath+.10f*kept, show=Math.Max(Math.Max(lips,breath),Ease((late-.25f)/.35f)*(1-Ease((u-2.10f)/.42f)));   // (one face all through: from holding it to letting it out too)
                 // (hanging in the lips: they stay round it all along, a breath out goes past it)
@@ -365,7 +383,7 @@ public sealed partial class PropScene
     {
         if(seconds<clock||!double.IsFinite(seconds))throw new ArgumentOutOfRangeException(nameof(seconds));
         foreach(var p in items.Values)if(p.Rig.Kind=="smoke")SettleLips(p,(float)(seconds-clock));
-        clock=seconds;faces.Clear();effects.Clear();assists.Clear();heard.Clear();
+        clock=seconds;faces.Clear();effects.Clear();assists.Clear();heard.Clear();throats.Clear();running.Clear();caps.Clear();
         // (one just hanging there: the lips round it)
         facesOf.Clear();
         foreach(var p in items.Values)Rest(p);

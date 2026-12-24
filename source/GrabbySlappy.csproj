@@ -5,7 +5,7 @@
 		<Authors>CandyApple</Authors>
 		<Product>Slappy &amp; Grabby</Product>
 		<Title>Slappy &amp; Grabby</Title>
-		<Version>0.1.1825</Version>
+		<Version>0.1.1829</Version>
 		<VersionComponents>3</VersionComponents>
 
 		<TargetFramework>net10.0-windows</TargetFramework>
@@ -69,12 +69,18 @@
 			<Private>false</Private>
 		</Reference>
 	</ItemGroup>
+	<!-- pours and the drunk screen: our own shaders, drawn with Aftertouch's own way of leaving the game's state as it was -->
+	<ItemGroup>
+		<EmbeddedResource Include="RpShaders\*.cso" LogicalName="Aftertouch.Render.%(Filename).cso"/>
+		<Compile Include="..\Aftertouch\src\Aftertouch.Render\D3D.cs;..\Aftertouch\src\Aftertouch.Render\SavedState.cs;..\Aftertouch\src\Aftertouch.Render\SavedTextures.cs" LinkBase="Aftertouch"/>
+	</ItemGroup>
 	<ItemGroup>
 		<EmbeddedResource Include="Sounds\*.wav" LogicalName="GrabbySlappy.Sounds.%(Filename).wav"/>
 		<EmbeddedResource Include="Sounds\*.ogg" Exclude="Sounds\heart*.ogg" LogicalName="GrabbySlappy.Sounds.%(Filename).ogg"/>
 		<EmbeddedResource Include="Sounds\dps_*.txt" LogicalName="GrabbySlappy.Sounds.%(Filename).txt"/>
 		<EmbeddedResource Include="LeashFiles\*" LogicalName="GrabbySlappy.Leash.%(Filename)%(Extension)"/>
 		<EmbeddedResource Include="RpProps\*.zip" LogicalName="GrabbySlappy.RpProps.zip"/>
+		<EmbeddedResource Include="PropUi\*.png" LogicalName="GrabbySlappy.Ui.%(Filename).png"/>
 		<EmbeddedResource Include="HeartUi\*.png" LogicalName="GrabbySlappy.Ui.%(Filename).png"/>
 	</ItemGroup>
 </Project>

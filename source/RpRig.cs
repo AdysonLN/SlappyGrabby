@@ -40,6 +40,13 @@ public sealed class PropRig
     public float[][] Inner { get; set; } = [];     // a glass's inside: height, radius
     public float[] Rows { get; set; } = [];        // the heights of the drink's points on it, and how far out past the inside they are
     public float Shell { get; set; }
+    public float[] Cross { get; set; } = [];       // not a round one: half its width, half its depth, its corners; a box up to this high, round from there
+    public float[][] Ice { get; set; } = [];       // its cubes, each on a bone from 2 on: where, half its size, how it's turned
+    public string Looks => Pours.Length>0?Pours:Colors[1];
+    public string Pours { get; set; } = "";        // what comes out of it, when dark glass makes that look like something else
+    // (a can: a drink you never see, through a hole in its lid, on its front - nothing goes in there)
+    public bool Can => Kind=="drink" && Rows.Length==0;
+    public float Strength { get; set; }            // how much of it's alcohol, 0 to 1 (RpStrength.cs has the older ones')
     public bool Lies { get; set; }             // put down on its back, not on its end
     public Dictionary<string,string> Paths { get; set; } = new();
     public static Dictionary<string,PropRig> Load(string file) =>

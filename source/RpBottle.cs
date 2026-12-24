@@ -1,0 +1,169 @@
+#nullable disable
+using GrabbySlappy;
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace SlappyProps;
+
+// Pouring as fast as it's tipped, for as long as it's held on to; and a bottle's cap, taken off by the other hand and left off till
+// it's put back.
+public sealed partial class PropScene
+{
+    // ---- a pour
+    sealed class Flowing
+    {
+        internal float Tilt,Rate,Sent,Want=float.PositiveInfinity;
+        internal readonly Queue<(double At,float Ml)> Falling=new();
+        internal bool Ends;
+    }
+    const float Measure=45, Runs=30, RunsFast=62, FallsFor=.20f, FallsFrom=.20f;   // (ml: a tap's worth; ml a second; s and m from the lip down)
+    // How each kind of glass lets it out - worked out once.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PropRig,RpFlow> flows=new();
+    static RpFlow FlowOf(PropRig rig)=>rig.Kind=="drink"&&rig.Inner.Length>1?flows.GetValue(rig,r=>new RpFlow(r)):null;
+    static float TiltOf(Prop p,float rate,float fill)=>FlowOf(p.Rig) is {} f?Math.Clamp(f.TiltFor(MathF.Min(rate,f.Most*.92f),MathF.Max(fill,.02f)),.5f,2.55f):1.96f;
+    /// <summary>What's running out of something now: how much (ml a second), in what.</summary>
+    internal readonly record struct Running(long From,long To,float Rate);
+    readonly List<Running> running=new();
+    internal IReadOnlyList<Running> Pours=>running;
+
+    static Quaternion PourTurn(Prop p,ActorPose actor,float tilt)
+    {
+        // Rolled inward, as a wrist pours: the neck toward the body's middle and a little back.
+        var ahead=Unit(Flat(actor.Lips.Axis(Z)),Z);
+        var inward=Vector3.Transform(-Sign(p.Side)*X,Facing(ahead));
+        return Facing(Unit(inward-ahead*.3f,inward))*Rot(X,tilt-MathF.PI/2);
+    }
+    static Vector3 LipOf(PropRig rig)=>rig.Kind=="shaker"?new Vector3(0,0,.218f):new Vector3(rig.Rim)-(rig.Cap.Length>0?default:Y*rig.Wall[^1][1]);
+    internal static float LipWide(PropRig rig)=>rig.Kind=="shaker"?.011f:rig.Wall[^1][1];
+    // (out of a neck along it; over an edge ahead and a little down)
+    internal static Vector3 PourWay(Quaternion turn){var axis=Vector3.Transform(Z,turn);return Unit(Flat(axis)+Y*MathF.Min(axis.Y,-.25f),-Y);}
+    // Where a hand has it, for what runs out to land in the middle of the glass.
+    static Pose PourFrom(Prop p,Prop t,ActorPose a,float tilt,float rate)
+    {
+        var q=PourTurn(p,a,tilt);
+        var into=EffectCues.Socket(t.Rig,t.Grip.At,t.Grip.Turn,t.Size,new Vector3(0,0,t.Rig.Surface(Math.Clamp(t.Fill,.05f,1)).z));
+        var ahead=RpStream.Ahead(PourWay(q)*RpStream.Leaves(rate,LipWide(p.Rig)),FallsFrom*t.Size);
+        var lip=into+Y*(FallsFrom*t.Size)-ahead;
+        return new(lip-Vector3.Transform((LipOf(p.Rig)-p.Rig.Anchor)*p.Size,q),q);
+    }
+    string RunPour(Job j,ActorPose a,float u,float window,float gate)
+    {
+        var p=j.P;var t=j.T;var f=j.Flow;
+        float dt=j.Was>0?Math.Clamp((float)(clock-j.Was),0,.1f):0;j.Was=clock;
+        p.Placing=true;
+        if(!Allowed(p.Owner,t.Owner,t.Id,Access.PourInto))return "permission withdrawn";
+        if(Vector3.Distance(t.Grip.At,j.LastTarget)>.25f*t.Size)return "target moved abruptly";
+        j.LastTarget=t.Grip.At;
+        if(!t.Placed && !Reach(actors[t.Owner],t.Side.Value,t.Grip.At))return "target hand unavailable";
+        float most=j.R.Fast?RunsFast:Runs;
+        // (let go of before any's run: a measure. After: that's enough)
+        if(!j.Held&&float.IsPositiveInfinity(f.Want))f.Want=f.Sent<=0?Measure:f.Sent;
+        float falling=0;foreach(var one in f.Falling)falling+=one.Ml;
+        float room=t.Capacity*(1-t.Fill)-falling;
+        if(p.Ml<.5f||room<.12f||f.Sent>=f.Want-.01f)f.Ends=true;
+        // the tilt: over till it runs as it should, back to stop it
+        float to=f.Ends?MathF.Max(.4f,TiltOf(p,1,p.Fill)-.45f):TiltOf(p,most,p.Fill);
+        float first=TiltOf(p,1,p.Fill)-.10f;
+        if(f.Tilt<=0)f.Tilt=first;
+        if(u>=-.12f)f.Tilt+=Math.Clamp((to-f.Tilt)*(1-MathF.Exp(-dt*(f.Ends?11:5.5f))),-3.4f*dt,1.7f*dt);
+        else f.Tilt+=(first-f.Tilt)*(1-MathF.Exp(-dt*8));
+        float runs=0;
+        if(u>=0&&!f.Ends&&dt>0)
+        {
+            var flow=FlowOf(p.Rig);
+            runs=MathF.Min(flow==null?most*Ease(u/.3f):flow.Out(f.Tilt,p.Fill),most*1.15f);
+            var ml=MathF.Min(runs*dt,MathF.Min(MathF.Min(p.Ml,room),f.Want-f.Sent));
+            if(ml>0){p.Fill=MathF.Max(0,p.Fill-ml/p.Capacity);f.Sent+=ml;f.Falling.Enqueue((clock,ml));}
+        }
+        f.Rate+=(runs-f.Rate)*(1-MathF.Exp(-dt*18));
+        // what's been let go of a moment ago is in it now
+        while(f.Falling.Count>0&&clock-f.Falling.Peek().At>=FallsFor)
+        {
+            var ml=f.Falling.Dequeue().Ml;
+            PourIn(t,p,ml);
+        }
+        if(f.Ends&&f.Falling.Count==0&&float.IsPositiveInfinity(j.Hold))j.Hold=MathF.Max(u,0);
+        p.Open=p.Uncapped?1:gate;
+        var goal=PourFrom(p,t,a,f.Tilt,MathF.Max(f.Rate,8));
+        bool transferring=u>=0&&float.IsPositiveInfinity(j.Hold);
+        if(!Move(p,goal,window,transferring)||(transferring&&!t.Placed&&!Contact(t,t.Grip)))return "lost pour alignment";
+        if(runs>.5f)running.Add(new(p.Id,t.Id,runs));
+        return null;
+    }
+    // Some of one goes into another: how much there is, what colour, how strong.
+    static void PourIn(Prop t,Prop from,float ml)
+    {
+        float had=t.Ml;
+        // (a drink's a colour for the light it takes out: blue and yellow are green, not grey. Mixed as it goes in, and it stays so)
+        if(had<.3f){t.Liquid=from.Liquid;t.Mix=null;}
+        else
+        {
+            static Vector3 Shown(Vector3 c)=>new(MathF.Pow(MathF.Max(c.X,0),1/2.2f),MathF.Pow(MathF.Max(c.Y,0),1/2.2f),MathF.Pow(MathF.Max(c.Z,0),1/2.2f));
+            if(t.Mix==null||Vector3.DistanceSquared(t.Mixed,t.Liquid)>1e-6f)t.Mix=RpMix.Full(new(Shown(t.Liquid)),had);
+            else if(t.Mix.Ml>had)t.Mix.Take(t.Mix.Ml-had);
+            t.Mix.Pour(new(Shown(from.Liquid)),ml,1);t.Mix.Stir(12);
+            var c=t.Mix.Colour(.5f);
+            t.Liquid=t.Mixed=new(MathF.Pow(c.X,2.2f),MathF.Pow(c.Y,2.2f),MathF.Pow(c.Z,2.2f));
+        }
+        t.Strength=RpStrength.Mixed(had,t.Strength,ml,from.Strength);
+        t.Fill=Math.Clamp(t.Fill+ml/t.Capacity,0,1);
+    }
+
+    // ---- the cap
+    /// <summary>The other hand on a cap: where, which way it's on it, and round to where.</summary>
+    internal readonly record struct CapHand(long Item,Vector3 At,Vector3 Axis,Vector3 Toward,float Size);
+    readonly Dictionary<(long,Hand),CapHand> caps=new();
+    internal CapHand? CapOf(long actor,Hand hand)=>caps.TryGetValue((actor,hand),out var c)?c:null;
+    static bool Screws(string type)=>type is "rp_bottle" or "rp_vodka" or "rp_liqueur" or "rp_water";
+    static float Turn(float t,float from,float to)=>Ease((t-from)/(to-from));
+    // Off: up to the chest, two turns (a stopper: straight out), up and away with it. On: the same, the other way about.
+    string RunCap(Job j,ActorPose a,float age)
+    {
+        var p=j.P;bool off=j.R.Action==Use.Uncap,screws=Screws(p.Type);
+        // (no hand for it: the thumb flicks it)
+        if(j.R.Fast){float t=Ease(age/.45f);p.Open=off?t:1-t;p.CapUp=0;if(age<.5f)return null;p.Uncapped=off;return "complete";}
+        float ends=screws?2.35f:1.55f, whole=ends+.85f;
+        float at=off?age:whole-age;                       // (putting it back: backwards)
+        float near=Turn(age,0,.75f)*(1-Turn(age,whole-.75f,whole));
+        var chest=a.Chest==default?Facing(a.Lips.Axis(Z)):a.Chest;
+        float size=a.Reach/.524f, side=Sign(p.Side);
+        Vector3 Own(float x,float y,float z)=>Vector3.Transform(new Vector3(x*side,y,z),chest);
+        var middle=(a.LeftShoulder+a.RightShoulder)/2;
+        // (held up in front of them, leant a little to the hand that's coming and ahead)
+        var up=Unit(Own(-.2077f,.9559f,.2077f),Y);
+        var turn=p.Grip.Turn;var now=p.Grip.Axis(Z);
+        var over=Quaternion.Normalize(Between(now,up)*turn);
+        var tall=(new Vector3(p.Rig.Rim)-p.Rig.Anchor).Z*p.Size;
+        // (the cap's about where both hands reach: the bottle held that much lower)
+        var goal=new Pose(middle+Own(.02f,-.03f,.255f)*size-up*tall,over);
+        p.Placing=true;p.Away=near;p.Lipped=false;
+        if(!Move(p,goal,near,false))return "out of reach";
+        // the cap: how far round, how far off
+        float first=Turn(at,1.05f,1.40f),second=Turn(at,1.70f,2.05f);
+        float round=screws?(first+second)*70:0, back=screws?70*(Turn(at,1.40f,1.70f)):0;
+        float lift=screws?Turn(at,2.05f,ends):Turn(at,1.0f,ends);
+        p.CapTurn=round*MathF.PI/180;p.CapUp=lift*.075f;
+        // (away with the hand: out of sight in it)
+        float gone=Turn(at,ends,ends+.30f);
+        p.Open=gone;p.CapHeld=true;
+        if(at>.22f&&at<ends+.32f)
+        {
+            var way=p.Grip.Axis(Z);
+            // (over it from its own side, the fingers on across and ahead: half a turn either way of that is as far as a wrist goes)
+            var spin=Rot(way,(round-back-(screws?35:0))*MathF.PI/180);
+            var toward=Vector3.Transform(Unit(Own(.64f,.25f,.73f),Z),spin);
+            caps[(p.Owner,Other(p.Side.Value))]=new(p.Id,p.World(new Vector3(p.Rig.Cap)+Z*(.014f+p.CapUp)),-way,toward,p.Size);
+        }
+        if(age<whole)return null;
+        p.Uncapped=off;return "complete";
+    }
+    static Quaternion Between(Vector3 from,Vector3 to)
+    {
+        from=Unit(from,Y);to=Unit(to,Y);float d=Vector3.Dot(from,to);
+        if(d<-.9999f)return Rot(Unit(Vector3.Cross(from,X),Z),MathF.PI);
+        return Quaternion.Normalize(new Quaternion(Vector3.Cross(from,to),1+d));
+    }
+    // Taken off, left off: or not.
+    public void SetCap(long item,bool off){if(items.TryGetValue(item,out var p)&&p.Rig.Cap.Length>0&&!p.Busy)p.Uncapped=off;}
+}

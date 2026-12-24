@@ -15,10 +15,14 @@ public sealed partial class Plugin {
 
     /// <summary>A prop's hold: how thick it is where it's held (metres, half); FromEnd: how far the held spot is from its flat
     /// end (a cup). Faces: it's to face as the scene has it (a camera, a mirror) - else the hand goes round it, any
-    /// way round being as good. Flat: it turns with the hand, its front under the thumb.</summary>
-    private readonly record struct RpHow(RpHoldKind Kind, float Radius, bool Faces = false, bool Along = false, bool Second = false, bool Flat = false, int Pose = 0);
+    /// way round being as good. Flat: it turns with the hand, its front under the thumb.
+    /// Not round: how it's turned in a left hand (degrees about its own up, from the hold's side), and how far its middle is off
+    /// where a round one's is (that side's way, then a quarter turn on; metres) - looked for on hands as they're drawn.</summary>
+    private readonly record struct RpHow(RpHoldKind Kind, float Radius, bool Faces = false, bool Along = false, bool Second = false, bool Flat = false, int Pose = 0, float? Turned = null, float OverX = 0, float OverY = 0);
 
     private static readonly RpHow RpSecondHow = new(RpHoldKind.Wrap, .0385f, Second: true);   // (a shaker's cap end)
+
+    private static readonly RpHow RpCapHow = new(RpHoldKind.Cup, .0165f, Second: true);        // (a bottle's cap, from above)
 
     private static readonly RpHow RpShieldHow = new(RpHoldKind.Shield, 0, Second: true);         // (round a flame)
 
@@ -34,6 +38,9 @@ public sealed partial class Plugin {
     private static RpHow RpHowOf(string type, PropRig rig) => type switch {
         "rp_rocks" => new(RpHoldKind.Wrap, .0374f), "rp_highball" => new(RpHoldKind.Wrap, .0303f), "rp_shot" => new(RpHoldKind.Wrap, .0186f),
         "rp_decanter" => new(RpHoldKind.Wrap, .0472f), "rp_shaker" => new(RpHoldKind.Wrap, .0353f), "rp_bottle" => new(RpHoldKind.Wrap, .0368f),
+        "rp_vodka" => new(RpHoldKind.Wrap, .0386f), "rp_whiskey" => new(RpHoldKind.Wrap, .0440f, Turned: 220, OverX: -.002f, OverY: .004f), "rp_liqueur" => new(RpHoldKind.Wrap, .0400f, Turned: 180, OverX: .008f, OverY: .004f),
+        "rp_winebottle" => new(RpHoldKind.Wrap, .0366f), "rp_champagne" => new(RpHoldKind.Wrap, .0417f), "rp_water" => new(RpHoldKind.Wrap, .0319f),
+        "rp_can_energy" => new(RpHoldKind.Wrap, .0268f), "rp_can_citrus" or "rp_can_cola" => new(RpHoldKind.Wrap, .0325f),
         "rp_wine" or "rp_martini" or "rp_coupe" => new(RpHoldKind.Pinch, .0045f),
         "rp_vape" => new(RpHoldKind.Pinch, .0091f, Flat: true), "rp_vapepen" => new(RpHoldKind.Pinch, .0087f, Flat: true), "rp_rose" => new(RpHoldKind.Pinch, .0028f),
         "rp_lipstick" => new(RpHoldKind.Cup, .0110f), "rp_ringbox" => new(RpHoldKind.Palm, .0290f), "rp_gift" => new(RpHoldKind.Palm, .0780f),
@@ -110,7 +117,12 @@ public sealed partial class Plugin {
             case RpHoldKind.Strike: return RpStrike(how, hand, size / palm);
             case RpHoldKind.Box: return RpBox(how, hand, radius);
             case RpHoldKind.Shield: return RpShield(how, size / palm);
-            default: return RpWrap(how, hand, radius);
+            default: {
+                var wrap = RpWrap(how, hand, radius);
+                if(how.OverX == 0 && how.OverY == 0) return wrap;
+                var side = RpAcross(wrap.Axis, wrap.Side, Vector3.UnitX);
+                return wrap with { At = wrap.At + (side * how.OverX + Vector3.Cross(side, wrap.Axis) * how.OverY) * (size / palm) };
+            }
         }
     }
 

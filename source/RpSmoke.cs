@@ -24,7 +24,7 @@ public sealed partial class Plugin {
     private SmokeFrame? smokeFrame;
     private SmokeFrame? SmokeNow => Volatile.Read(ref smokeFrame);
 
-    private bool RpSmokeAny => rpSmoke.Count > 0 || rpFlows.Count > 0 || smokeFrame != null;
+    private bool RpSmokeAny => rpSmoke.Count > 0 || rpFlows.Count > 0 || rpRuns.Count > 0 || smokeFrame != null || liquidFrame != null;
     private float Air(float from, float to) => from + (to - from) * rpAir.NextSingle();
 
     private void RpSmokeClear() {
@@ -35,7 +35,9 @@ public sealed partial class Plugin {
         rpSeams.Clear();
         rpFlows.Clear();
         rpStreams.Clear();
+        rpRuns.Clear();
         Volatile.Write(ref smokeFrame, null);
+        Volatile.Write(ref liquidFrame, null);
     }
 
     /// <summary>(The bone update, the props where they are) a moment on.</summary>
