@@ -10,8 +10,8 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 // A drink's colour changed on the glass that's there, as it's poured into: its materials' table of colours made anew, the way
-// Penumbra's material editor shows a change. Wherever anything about it isn't just as expected it's left alone, and a new stand-in's
-// made once the glass is still (RpLookOf), as ever.
+// Penumbra's material editor shows a change. Wherever anything about it isn't just as expected it's left alone, and a new glass
+// made instead once it's still (RpLookOf).
 public sealed partial class Plugin {
     /// <summary>What someone's mixed and kept: a name, how it looks, how strong.</summary>
     public sealed class RpKeptMix { public string Name = string.Empty; public Vector3 Colour; public float Strength; }
@@ -29,36 +29,69 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, byte[]?> rpTables = new();   // (each material's table as its file has it)
 
     /// <summary>(The UI, every frame) one whose colour's changed since it was made: its tables made anew, a few times a second.</summary>
-    private void RpLiveColour(RpItem item) {
+    private void RpLiveColour(RpItem item, bool arrived = false) {
         var p = item.P;
-        if(rpLiveBroken || p.Rig.Kind != "drink" || p.Rig.Can || !item.Shown || item.Hidden) return;
+        if(rpLiveBroken || p.Rig.Kind != "drink" || p.Rig.Can || !arrived && (!item.Shown || item.Hidden)) return;
         var stand = RpModelOf((nint)p.Owner, item.Slot);
         if(stand == 0) { item.LiveOn = 0; return; }
+        // (another model where that one was, or its tables made again by the game: painted afresh)
+        if(item.LiveOn == stand && item.LiveMade != 0 && RpTableThere(stand) != item.LiveMade) item.LiveOn = 0;
         if(p.Rig.Strips != 0 || p.Rig.Tops.Length > 0) { RpLivePaint(item, stand); return; }
-        // (made in this colour: nothing to do till it's another)
-        if(item.LiveOn != stand || item.LiveLook != item.Look) (item.LiveOn, item.LiveLook, item.LiveTint, item.LiveOk) = (stand, item.Look, p.Liquid, true);
         var now = clock.Elapsed.TotalSeconds;
+        // (made in its look's colour: nothing to do till it's another)
+        if(item.LiveOn != stand) { RpLiveNew(item, stand, now); item.LiveTint = HandlePart(item.Look) is { } made ? RpLinear(made) : RpOwnColour(p.Rig); }
         if(!item.LiveOk || Vector3.Distance(RpShown(item.LiveTint), RpShown(p.Liquid)) < .006f || now - item.LiveAt < .06) return;
         item.LiveAt = now;
         try {
-            if(RpRetint(stand, p.Type, p.Rig, DrinkPaint.Plain(p.Liquid))) item.LiveTint = p.Liquid; else item.LiveOk = false;
+            if(RpRetint(stand, p.Type, p.Rig, DrinkPaint.Plain(p.Liquid)) is { } done) { if(done) (item.LiveTint, item.LiveMade) = (p.Liquid, RpTableThere(stand)); else RpLiveCant(item); }
+            else if(now - item.LiveFrom > 3) RpLiveCant(item);
         } catch(Exception ex) {
             rpLiveBroken = true;
             Log.Warning($"[props] a drink's colour can't be changed as it is here, its glass is made anew instead ({ex.Message})");
         }
     }
 
+    private static void RpLiveNew(RpItem item, nint stand, double now) => (item.LiveOn, item.LiveOk, item.LiveAt, item.LiveFrom, item.LiveMade) = (stand, true, -1, now, 0);
+
+    private static unsafe nint RpTableThere(nint stand) {
+        var draw = (DrawObject*)stand;
+        return draw->Object.GetObjectType() != ObjectType.CharacterBase || ((CharacterBase*)draw)->ColorTableTextures == null ? 0 : (nint)((CharacterBase*)draw)->ColorTableTextures[0];
+    }
+
+    private static void RpLiveCant(RpItem item) {
+        item.LiveOk = false;
+        if(LoggingOn) Log.Warning($"[props] the colour of {item.P.Type} can't be changed on the glass that's there: made anew");
+    }
+
+    /// <summary>A drink's colour as it comes.</summary>
+    private static Vector3 RpOwnColour(PropRig rig) { var own = Convert.FromHexString(rig.Looks[..6]); return RpLinear(new Vector3(own[0], own[1], own[2]) / 255f); }
+
+    /// <summary>(The game's tick) its model's just come, or come anew: in the colour it has by now before it's seen.</summary>
+    private void RpArrived(nint owner, nint slot) {
+        foreach(var item in rpItems.Values) if(item.P.Owner == owner && item.Slot == slot) RpLiveColour(item, true);
+    }
+
+    /// <summary>Whether a material's the one of ours that look has - and which: a drink's second is its surface, solid. Null: not ours.
+    /// (Named by the look as it's written out: PropFiles.Stage.)</summary>
+    internal static bool? RpMaterialOf(string file, string type) {
+        var name = file[(file.LastIndexOfAny(new[] { '/', '\\' }) + 1)..];
+        if(!name.EndsWith(".mtrl", StringComparison.OrdinalIgnoreCase)) return null;
+        foreach(var skin in new[] { LeashSkinClassic, "milky" }) if(name.StartsWith($"skin_{type}_{skin}_", StringComparison.OrdinalIgnoreCase)) return name.EndsWith("_b.mtrl", StringComparison.OrdinalIgnoreCase);
+        return null;
+    }
+
     /// <summary>One with layers, or something on it: painted from what's in it, whenever that's come out another colour somewhere.</summary>
     private void RpLivePaint(RpItem item, nint stand) {
         var p = item.P;
-        if(item.LiveOn != stand || item.LiveLook != item.Look) (item.LiveOn, item.LiveLook, item.LiveOk, item.Painted) = (stand, item.Look, true, null);
         var now = clock.Elapsed.TotalSeconds;
+        if(item.LiveOn != stand) { RpLiveNew(item, stand, now); item.Painted = null; }
         if(!item.LiveOk || now - item.LiveAt < .06) return;
         item.LiveAt = now;
         var paint = RpPaintOf(item);
         if(item.Painted is { } had && !paint.Off(had, .006f)) return;
         try {
-            if(RpRetint(stand, p.Type, p.Rig, paint)) (item.Painted, item.LiveTint) = (paint, p.Liquid); else item.LiveOk = false;
+            if(RpRetint(stand, p.Type, p.Rig, paint) is { } done) { if(done) (item.Painted, item.LiveTint, item.LiveMade) = (paint, p.Liquid, RpTableThere(stand)); else RpLiveCant(item); }
+            else if(now - item.LiveFrom > 3) RpLiveCant(item);
         } catch(Exception ex) {
             rpLiveBroken = true;
             Log.Warning($"[props] a drink's colour can't be changed as it is here, its glass is made anew instead ({ex.Message})");
@@ -79,22 +112,21 @@ public sealed partial class Plugin {
         return paint;
     }
 
-    private unsafe bool RpRetint(nint stand, string type, PropRig rig, in DrinkPaint paint) {
+    /// <summary>Null: not yet - its tables aren't made till it's all there.</summary>
+    private unsafe bool? RpRetint(nint stand, string type, PropRig rig, in DrinkPaint paint) {
         var draw = (DrawObject*)stand;
-        if(draw == null || !ModelShown(stand) || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
+        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
         var model = (CharacterBase*)draw;
-        if(model->ColorTableTextures == null || model->Materials == null || model->SlotCount < 1) return false;
+        if(model->ColorTableTextures == null || model->Materials == null || model->SlotCount < 1) return null;
         var textures = model->ColorTableTexturesSpan;
         var materials = model->MaterialsSpan;
         var made = 0;
         for(var i = 0; i < Math.Min(2, Math.Min(textures.Length, materials.Length)); i++) {
             Texture* had = textures[i];
             var material = materials[i].Value;
-            if(had == null || material == null) return false;
+            if(had == null || material == null) return made > 0 ? false : null;
             // (ours, and laid out as they all are: eight colours across, thirty-two rows)
-            var file = material->FileName.ToString();
-            if(!file.Contains("skin_rp_" + type, StringComparison.OrdinalIgnoreCase) || had->ActualWidth != 8 || had->ActualHeight != 32 || had->TextureFormat != TextureFormat.R16G16B16A16_FLOAT) return false;
-            var solid = file.EndsWith("_b.mtrl", StringComparison.OrdinalIgnoreCase);
+            if(RpMaterialOf(material->FileName.ToString(), type) is not { } solid || had->ActualWidth != 8 || had->ActualHeight != 32 || had->TextureFormat != TextureFormat.R16G16B16A16_FLOAT) return false;
             if(RpTableOf(type, solid) is not { } table) return false;
             var mine = (byte[])table.Clone();
             DrinkTables.Write(mine, rig, solid, paint);

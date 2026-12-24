@@ -40,6 +40,8 @@ public sealed partial class Plugin {
         public nint Body;                                        // (what it's known by to what poses it - the RP props have none)
         public int WantedIn;                                     // (...in which frame last)
         public LooseModel? Now, Next;                            // (Next: another look's, on its way - what there is stays till it's there)
+        public LooseModel? Before;                               // (a prop's: the one Now's just taken over from, seen till that's been drawn)
+        public int BeforeTill;
     }
 
     private readonly LooseSlot[] looseSlots = LooseWeapons.Select(w => new LooseSlot { Weapon = w }).ToArray();
@@ -118,6 +120,15 @@ public sealed partial class Plugin {
         lock(looseLock) if(loose.TryGetValue((owner, slot), out var one) && one.Now is { } now) return TypePart(now.Look) == TypePart(one.Look) ? now.Model : 0;
         var actor = StandInOf(owner, slot);
         return actor == 0 ? 0 : (nint)((GameObjectStruct*)actor)->DrawObject;
+    }
+
+    /// <summary>The one that's just been taken over from, a frame or two more. 0: none.</summary>
+    private nint RpModelBefore(nint owner, nint slot) { lock(looseLock) return loose.TryGetValue((owner, slot), out var one) && one.Before is { } before ? before.Model : 0; }
+
+    private void LooseBeforeAway(Loose one) {
+        LooseModel? before;
+        lock(looseLock) (before, one.Before) = (one.Before, null);
+        LooseAway(before);
     }
 
     private bool RpIsLoose(nint owner, nint slot) { lock(looseLock) return loose.TryGetValue((owner, slot), out var one) && one.Now != null; }
@@ -252,17 +263,19 @@ public sealed partial class Plugin {
         KeyValuePair<(nint Owner, nint Slot), Loose>[] all;
         lock(looseLock) all = loose.ToArray();               // (asked for by the bone update too)
         foreach(var (key, one) in all) {
+            if(one.Before != null && renderFrame >= one.BeforeTill) LooseBeforeAway(one);
             // (on someone: gone with them)
             if(now - one.WantedAt > .3 || !ObjectAlive(key.Owner) || key.Slot > 0xFFFF && !ObjectAlive(key.Slot)) {
                 lock(looseLock) loose.Remove(key);
                 var (had, coming) = (one.Now, one.Next);
                 LooseLeaves(one);
+                LooseBeforeAway(one);
                 LooseAway(had);
                 LooseAway(coming);
                 continue;
             }
             // (another prop where one was: that one's not to be seen as this)
-            if(one.Now is { } other && TypePart(other.Look) != TypePart(one.Look)) { LooseIs(one, null); LooseAway(other); }
+            if(one.Now is { } other && TypePart(other.Look) != TypePart(one.Look)) { LooseIs(one, null); LooseBeforeAway(one); LooseAway(other); }
             if(one.Next is { } late && late.Look != one.Look) { one.Next = null; LooseAway(late); }
             if(one.Now?.Look == one.Look && one.Next == null) continue;
             // (the leash that was in the hands, just clipped on - or unclipped again: the same one carries on)
@@ -275,7 +288,11 @@ public sealed partial class Plugin {
             // (not wanted any more, only not gone yet: nothing made for it)
             if(one.Next == null && one.WantedIn < renderFrame - 2) continue;
             if(!LooseReady(now)) continue;
-            if(one.Next == null) LooseMake(key.Owner, one, now); else LooseArrives(one, one.Next, now);
+            if(one.Next == null) LooseMake(key.Owner, one, now);
+            else {
+                LooseArrives(one, one.Next, now);
+                if(one.Next == null && one.Now != null && RpSlot(key.Slot)) RpArrived(key.Owner, key.Slot);
+            }
         }
     }
 
@@ -326,7 +343,9 @@ public sealed partial class Plugin {
         if(why != null) { LooseAway(next); LooseFails(next.Look, now, why); return; }
         var had = one.Now;
         LooseIs(one, next);
-        LooseAway(had);
+        if(had == null || !RpType(TypePart(had.Look))) { LooseAway(had); return; }
+        LooseBeforeAway(one);
+        lock(looseLock) (one.Before, one.BeforeTill) = (had, renderFrame + 2);
     }
 
     private void LooseFails(string look, double now, string why) {
@@ -354,7 +373,7 @@ public sealed partial class Plugin {
         Loose[] all;
         lock(looseLock) { all = loose.Values.ToArray(); loose.Clear(); }
         var there = moved ? InTheWorld() ?? new() : null;
-        foreach(var one in all) foreach(var model in new[] { one.Now, one.Next }) {
+        foreach(var one in all) foreach(var model in new[] { one.Now, one.Next, one.Before }) {
             LooseLeaves(one);
             if(model != null && there != null && !there.Contains(model.Model)) model.Model = 0;
             LooseAway(model);
@@ -435,12 +454,14 @@ public sealed partial class Plugin {
     /// bones as they come, three times too big.</summary>
     private unsafe void LooseUnposed() {
         if(loose.Count == 0) return;
-        lock(looseLock) foreach(var one in loose.Values)
-            if(one.Now is { Model: not 0 } now && !loosePosed.Contains(now.Model)) {
+        lock(looseLock) foreach(var one in loose.Values) { Unposed(one.Now); Unposed(one.Before); }
+        static void Unposed(LooseModel? of) {
+            if(of is { Model: not 0 } now && !loosePosed.Contains(now.Model)) {
                 // (and nothing of it either way, should it be drawn once more)
                 if(ModelPose(now.Model, out var skeleton) != null) PlaceModel(now.Model, skeleton, ((DrawObject*)now.Model)->Object.Position, .0001f);
                 ((DrawObject*)now.Model)->IsVisible = false;
             }
+        }
     }
 
     /// <summary>Whether a model's shown. Not IsVisible: that asks for a second flag too, which the game takes off a loose one - so it

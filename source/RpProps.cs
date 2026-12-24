@@ -135,7 +135,7 @@ public sealed partial class Plugin {
         public HoseRope? Rope; public float Astray;        // (a hose: how it hangs; how long it's been too far, or its hookah gone)
         public readonly Dictionary<(int, int), (float Y, int At)> Under = new(); public int UnderAt, UnderN;   // (...and what's under it)
         public string SaidMore = string.Empty;
-        public nint LiveOn; public string LiveLook = string.Empty; public Vector3 LiveTint; public bool LiveOk; public double LiveAt;   // (its colour changed on the stand-in there is: RpColour.cs)
+        public nint LiveOn, LiveMade; public Vector3 LiveTint; public bool LiveOk; public double LiveAt, LiveFrom, ThickAt;   // (its colour changed on the model there is: RpColour.cs. ThickAt: can be seen through now, or can't any more, since when)
         public GlassIce? Ice;
         public DrinkPaint? Painted;                         // (how it was last coloured)
         public float Stands, StrawBy;                      // (put down: its saucer in under it; which way round its straw is)
@@ -318,20 +318,29 @@ public sealed partial class Plugin {
         rpPlacing = 0;
     }
 
-    /// <summary>The stand-in's look: the drink's own colour, or what it's been mixed to. Changed only while it's still: a new
-    /// look is a new stand-in.</summary>
-    private static void RpLookOf(RpItem item) {
+    /// <summary>The model's look: the drink's own colour, or what it's been mixed to. A new look is a new model: only for one that isn't there
+    /// yet, one whose colour can't be changed on it (RpColour.cs), or one that's to be seen through now, or not any more.</summary>
+    private static void RpLookOf(RpItem item, double now = -1) {
         var p = item.P;
         Vector3? tint = null;
-        if(p.Rig.Kind == "drink" && p.Fill > 0) {
+        if(p.Rig.Kind == "drink" && !p.Rig.Can && p.Fill > 0) {   // (a can: its drink's not to be seen)
             var own = Convert.FromHexString(p.Rig.Looks[..6]);
-            var now = new Vector3(MathF.Pow(p.Liquid.X, 1 / 2.2f), MathF.Pow(p.Liquid.Y, 1 / 2.2f), MathF.Pow(p.Liquid.Z, 1 / 2.2f));
-            now = new Vector3(MathF.Round(now.X * 24), MathF.Round(now.Y * 24), MathF.Round(now.Z * 24)) / 24;
-            if(Vector3.Distance(now, new Vector3(own[0], own[1], own[2]) / 255f) > .07f) tint = Vector3.Clamp(now, Vector3.Zero, Vector3.One);
+            var shown = new Vector3(MathF.Pow(p.Liquid.X, 1 / 2.2f), MathF.Pow(p.Liquid.Y, 1 / 2.2f), MathF.Pow(p.Liquid.Z, 1 / 2.2f));
+            shown = new Vector3(MathF.Round(shown.X * 24), MathF.Round(shown.Y * 24), MathF.Round(shown.Z * 24)) / 24;
+            if(Vector3.Distance(shown, new Vector3(own[0], own[1], own[2]) / 255f) > .07f) tint = Vector3.Clamp(shown, Vector3.Zero, Vector3.One);
         }
         var skin = p.Clouded ? "milky" : LeashSkinClassic;
         var look = LookKey(p.Type, skin, tint);
-        if(item.Look.Length == 0 || !p.Busy && item.Look != look && !(item.LiveOk && item.LiveOn != 0 && item.LiveTint == p.Liquid && SkinPart(item.Look) == skin)) item.Look = look;
+        if(item.Look.Length == 0 || item.LiveOn == 0) { if(item.Look.Length == 0 || !p.Busy) (item.Look, item.ThickAt) = (look, -1); return; }
+        if(item.Look == look || SkinPart(item.Look) == skin) item.ThickAt = -1;
+        if(p.Busy || item.Look == look) return;
+        if(SkinPart(item.Look) != skin) {
+            // (empty: as it was till there's something in it again. And only once it's stayed so a moment: someone going through colours)
+            if(p.Fill <= 0) return;
+            if(item.ThickAt < 0) item.ThickAt = now;
+            if(now - item.ThickAt < .3) return;
+        } else if(item.LiveOk) return;
+        (item.Look, item.ThickAt) = (look, -1);
     }
 
     // ---------------------------------------------------------------- the UI side, every frame
@@ -374,7 +383,7 @@ public sealed partial class Plugin {
         RpWhoHasModels();
         foreach(var item in rpItems.Values) {
             RpLiveColour(item);
-            RpLookOf(item);
+            RpLookOf(item, clock.Elapsed.TotalSeconds);
             if(!item.Near) continue;
             WantRpModel((nint)item.P.Owner, item.Slot, item.Look);
             if(item.P.Rig.Kind is "smoke" or "vape" or "sweet" or "hose" or "bong") RpMouthWanted((nint)item.P.Owner);
@@ -1204,6 +1213,8 @@ public sealed partial class Plugin {
         var parts = RpDrink(item, at, turn);
         var model = RpModelOf(who, item.Slot);
         if(model == 0) return;
+        // (the one it takes over from: there too, till this one's been drawn)
+        if(RpModelBefore(who, item.Slot) is var before && before != 0) RpPutBones(item, before, 0, p.Rig, parts, at, turn, p.Size * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
         RpPutBones(item, model, StandInOf(who, item.Slot), p.Rig, parts, at, turn, p.Size * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
     }
 
