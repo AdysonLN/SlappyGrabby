@@ -45,6 +45,7 @@ public sealed partial class Plugin {
 
     /// <summary>UI thread: each bone's change from how we left it to how it's drawn (Customize+ scaling and the like).</summary>
     private unsafe void UpdateDelta(nint actor) {
+        if(arm96) { UpdateDelta96(actor); return; }
         var body = BodyFor(actor);
         var pre = body.Pre;
         var pose = Pose(actor, out _);
@@ -111,6 +112,7 @@ public sealed partial class Plugin {
     /// <paramref name="share"/>: how much of them - an arm only part of the way into a pose still has the rest of them on it,
     /// or it'd jump by them as it's taken up and let go of. False if Customize+'s changes aren't measured yet.</summary>
     private unsafe bool CancelAfterUs(Body record, Body body, hkaPose* pose, int root, int handRoot, out Matrix4x4 wantedHand, bool fingers = true, float share = 1) {
+        if(arm96) return CancelAfterUs96(record, body, pose, root, handRoot, out wantedHand, fingers, share);
         wantedHand = Matrix4x4.Identity;
         var local = record.LocalDelta;
         if(local == null || root < 0 || share <= .001f) return false;
@@ -297,7 +299,7 @@ public sealed partial class Plugin {
         restOff = 0.15f * 0.15f;
         var found = false;
         foreach(var v in cloud.Vertices) {
-            if(v == of || !ZoneDef.Touchable(v.Kind)) continue;
+            if(v == of || v.ArmEnd || !ZoneDef.Touchable(v.Kind)) continue;
             var d = Vector3.DistanceSquared(v.Rest, of.Rest);
             if(d >= restOff || !SkinPointNow(body, pose, cloud, v, out var there, out var facing) || facing == Vector3.Zero) continue;
             restOff = d;
@@ -545,6 +547,7 @@ public sealed partial class Plugin {
             Array.Clear(landingPatches, 0, patches);
             for(var i = 0; i < cloud.Vertices.Count; i++) {
                 var v = cloud.Vertices[i];
+                if(v.ArmEnd) continue;
                 if(touch ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind && v.Kind != also) continue;
                 // (on your own body: not the touching arm's own skin - it's right by the hand, but not what it rests on)
                 if(touch && hold.OwnBody && ArmSide(v.PartBone) == hold.Side) continue;

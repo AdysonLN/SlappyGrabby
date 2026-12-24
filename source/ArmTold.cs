@@ -218,11 +218,12 @@ public sealed partial class Plugin {
         var (best, off) = (-1, float.MaxValue);
         foreach(var i in RestNear(cloud, rest)) {
             var v = cloud.Vertices[i];
+            if(v.ArmEnd) continue;
             var d = Vector3.DistanceSquared(v.Rest, rest);
             if(d < off && Vector3.Dot(v.RestNormal, facing) > 0.2f) (best, off) = (i, d);
         }
         if(best >= 0) return best;
-        for(var i = 0; i < cloud.Vertices.Count; i++) if(Vector3.DistanceSquared(cloud.Vertices[i].Rest, rest) is var d && d < off) (best, off) = (i, d);
+        for(var i = 0; i < cloud.Vertices.Count; i++) if(!cloud.Vertices[i].ArmEnd && Vector3.DistanceSquared(cloud.Vertices[i].Rest, rest) is var d && d < off) (best, off) = (i, d);
         return best;
     }
 

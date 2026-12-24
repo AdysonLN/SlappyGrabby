@@ -26,7 +26,7 @@ public sealed partial class Plugin {
         var best = float.MaxValue;
         var found = -1;
         foreach(var v in c.Vertices) {
-            if(v.Kind is ZoneKind.Hand or ZoneKind.Hair or ZoneKind.Penis or ZoneKind.Balls) continue;
+            if(v.ArmEnd || v.Kind is ZoneKind.Hand or ZoneKind.Hair or ZoneKind.Penis or ZoneKind.Balls) continue;
             var d = Vector3.DistanceSquared(v.Rest, rest);
             if(d < best) { best = d; found = v.Index; }
         }

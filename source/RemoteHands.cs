@@ -873,11 +873,12 @@ public sealed partial class Plugin {
                     var best = -1;
                     var bestDistance = float.MaxValue;
                     var lalaSkin = DrawnLalafell(target) || (owner != 0 && DrawnLalafell(owner));
-                    // (a rebuilt arm's hand may have slid onto a breast or the butt - where such an arm is shown at all: GoesTold)
-                    var glides = hold.Told != null && !lalaSkin && !LalaGuard(target);
+                    // (a rebuilt arm's hand may have slid onto a breast or the butt - where such an arm is shown at all: GoesTold. PR 96's too)
+                    var glides = (hold.Told != null || arm96) && !lalaSkin && !LalaGuard(target);
                     foreach(var v in cloud.Vertices) {
                         if(kind == ZoneKind.Skin ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind) continue;
                         if(lalaSkin && (LalaOff(v.Kind) || v.Area == TouchArea.Hips)) continue;
+                        if(v.ArmEnd && (owner != target || hold.Told != null)) continue;   // (a hand on someone else's: on their wrist, as it's sent)
                         if(sideOfPart >= 0 && !v.PartBone.EndsWith(sideOfPart == 0 ? "_l" : "_r", StringComparison.Ordinal)) continue;
                         var dist = Vector3.DistanceSquared(v.Rest, rest);
                         if(dist < bestDistance) { bestDistance = dist; best = v.Index; }

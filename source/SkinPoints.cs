@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 // vertices that mostly follow a butt / breast / penis bone, kept in that bone's rest pose and moved with it every
 // frame. Step one of snapping hands to the body: drawn as dots, so we can see whether they sit on the real skin.
 public sealed partial class Plugin {
-    private sealed class SkinVertex {
+    private sealed partial class SkinVertex {
         public Vector3 Rest;          // rest pose position (model space)
         public Vector3 RestNormal;    // the surface's facing there (out of the skin)
         public int[] Bones = null!;   // into SkinCloud.BoneNames
@@ -76,7 +76,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private sealed class SkinCloud {
+    private sealed partial class SkinCloud {
         public readonly DroolSurface Lip = new(), Tongue = new();
         public readonly List<string> BoneNames = new();
         public readonly Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)> Rest = new();   // every skeleton bone
@@ -285,6 +285,7 @@ public sealed partial class Plugin {
             else if(!skins.TryRemove(new KeyValuePair<nint, SkinCloud>(actor, old))) return;
         }
         var cloud = new SkinCloud { Signature = signature ?? Signature(actor), CheckedAt = now, IncludeGhostHand = ghostHand };
+        if(arm96) (cloud.By96, cloud.Mesh) = (true, actor == (SelfActor()?.Address ?? 0) ? new() : null);
         if(beside) {
             if(skinUpgrades.Count > 32) skinUpgrades.Clear();
             skinUpgrades[actor] = (old!, cloud);
@@ -344,6 +345,7 @@ public sealed partial class Plugin {
     /// every mesh's triangles are read too, and the surface is built from them for that skin - this one's thrown away.</param>
     private void LoadSkin(SkinCloud cloud, List<string> files, Dictionary<string, string> gamePaths, BaseHandFile[] baseHands,
         (SkinCloud Real, System.Diagnostics.Stopwatch Clock)? surfaceFor = null) {
+        if(cloud.By96) { LoadSkin96(cloud, files, gamePaths, baseHands); return; }
         // a file's name for its race / slot: the game path it stands in for, if known
         string Known(string file) => gamePaths.TryGetValue(file, out var game) && !string.IsNullOrEmpty(game) ? game : file;
         var parts = SkinBones();
@@ -728,7 +730,7 @@ public sealed partial class Plugin {
             spin[b] = Quaternion.Normalize(turn * restUndo[b]);
         }
         foreach(var v in cloud.Vertices) {
-            if(only != null && v.Kind != only && v.Kind != also) continue;
+            if(v.ArmEnd || (only != null && v.Kind != only && v.Kind != also)) continue;
             if(keep != null && !keep(v)) continue;
             var sum = Vector3.Zero;
             var facing = Vector3.Zero;
@@ -1251,7 +1253,7 @@ public sealed partial class Plugin {
         var bones = new List<int>();
         foreach(var n in list) {
             var v = cloud.Vertices[n];
-            if(!ZoneDef.Touchable(v.Kind)) continue;
+            if(!ZoneDef.Touchable(v.Kind) && !(cloud.By96 && ZoneDef.GlidesOver(v.Kind))) continue;
             low = Vector3.Min(low, v.Rest);
             high = Vector3.Max(high, v.Rest);
             foreach(var bone in v.Bones) if(!bones.Contains(bone)) bones.Add(bone);
@@ -1427,6 +1429,7 @@ public sealed partial class Plugin {
     /// a hand, or a spot beside what's under the cursor.</param>
     private bool MeshPick(Vector2 mouse, Vector3 camera, IEnumerable<nint> actors, out nint actor, out ZoneKind kind, out int side, out int vertex, out SurfaceHit hit,
         int? hand = null) {
+        if(arm96) { hit = default; return MeshPick96(mouse, camera, actors, out actor, out kind, out side, out vertex, hand); }
         actor = 0; kind = default; side = -1; vertex = -1; hit = default;
         if(!ScreenProjection.TryGet(out var projection)) return false;
         var pickHand = hand ?? PickHandNow;
@@ -1662,6 +1665,7 @@ public sealed partial class Plugin {
         if(cloud.Rest.TryGetValue(side == 0 ? "j_te_l" : "j_te_r", out var wrist)) {
             var nearest = float.MaxValue;
             for(var i = 0; i < cloud.Vertices.Count; i++) {
+                if(cloud.Vertices[i].ArmEnd) continue;
                 var d = Vector3.DistanceSquared(cloud.Vertices[i].Rest, wrist.At);
                 if(d < nearest) { nearest = d; best = i; }
             }

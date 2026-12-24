@@ -1720,6 +1720,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private nint OnRenderBones(nint a1, nint a2, nint a3, int a4) {
         if(WorldSteady()) try {
             renderFrame++;
+            WhichArm();
             using var allBones = Time("all: bone update");
             // (the plugin off: no bones touched - a moment after, once everything's let go)
             if(config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 0.5) {

@@ -157,7 +157,7 @@ public sealed partial class Plugin {
     private void UpdateArmBody() {
         if(armHandsFrame < renderFrame - 60) DropArmHands();
         if(armMaking is { IsCompleted: false }) return;
-        if(!config.ArmRebuild) {
+        if(!config.ArmRebuild && arm96) {   // (not before your hands have let go: WhichArm)
             if(armBodiesAsked.Count == 0) return;
             armBodies.Clear(); armScenes.Clear(); armBodiesAsked.Clear(); armScenesAsked.Clear();
             graspHands[0] = graspHands[1] = null;

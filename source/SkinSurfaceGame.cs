@@ -83,7 +83,7 @@ public sealed partial class Plugin {
     /// and the ones asked for longest ago past SurfacesKept (never yours).
     /// </summary>
     private unsafe void RequestSurface(nint actor) {
-        if(!config.SurfaceSkin || actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done) return;
+        if(!config.SurfaceSkin || actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done || cloud.By96) return;
         var now = Environment.TickCount64;
         cloud.SurfaceUsedAt = now;
         DropIdleSurfaces(now);

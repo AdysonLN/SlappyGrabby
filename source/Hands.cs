@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
 public sealed partial class Plugin {
-    private sealed class HandHold {
+    private sealed partial class HandHold {
         /// <summary>The same hold, as its own (GPose: taken onto the actors there - the one going is left as it is).</summary>
         public HandHold Copy() => (HandHold)MemberwiseClone();
         public DateTime SlidAt;              // (dragged over the skin: when it last landed again - at most ~12 a second)
@@ -261,6 +261,7 @@ public sealed partial class Plugin {
     /// if it would go in. <paramref name="ends"/>: the points further along that finger (next joint, fingertip).</summary>
     private unsafe void WrapJoint(Body body, hkaPose* pose, int index, Vector3 at, Vector3 hinge, Vector3[] ends, HashSet<int> touched) {
         if((!tubeOn && !contactOn) || ends.Length == 0 || hinge.LengthSquared() < 1e-10f) return;
+        if(arm96) ContactsAll();
         // a finger only bends one way: round the hand's own hinge line (across the knuckles), never sideways
         var axis = Vector3.Normalize(hinge);
         // how far outside the surface (the real skin, else the tube) a point is, past a finger's thickness
@@ -396,7 +397,9 @@ public sealed partial class Plugin {
                 Log.Warning($"[hands] holding hands: your {SideName[sides[i]]} hand's put aside for a grab - taken again after");
             }
             else if(hands[sides[i]] is { } before && (before.Actor != pick[i].Actor || before.Zone != pick[i].Zone)) LetPartGo(before);
+            var arcs = hands[sides[i]]?.BlendArcs;   // (PR 96: blending in / out from the last hold's arm - BlendArc.cs)
             hands[sides[i]] = NewPlannedHold(pick[i], sides[i], looseAt[i], clicked, i != 0, hands[sides[i]]?.Weight ?? 0, preview: false, clickedHit: clickedHit);
+            if(arcs != null) hands[sides[i]]!.BlendArcs = arcs;
         }
         if(pick.Count == 1) lastPreviewHand = sides[0];
         return true;
@@ -1115,6 +1118,7 @@ public sealed partial class Plugin {
         var thumbWay = z * hold.GripThumb;
         palmFace = SafeNormal(Vector3.Cross(thumbWay * handed, hand), x);
         var slant = Math.Clamp((float.IsNaN(hold.GripTilt) ? config.PenisGripTilt : hold.GripTilt) + 10f * MathF.Abs(az), 0f, 30f) * MathF.PI / 180;   // (more and the fingers lie along it: no wrap)
+        if(!float.IsNaN(gripSlant)) slant = gripSlant * MathF.PI / 180;
         fingerWay = SafeNormal(hand * MathF.Cos(slant) + thumbWay * MathF.Sin(slant), hand);
         // turning over: from how it held it to the new way, over about a third of a second (the palm swings round the shaft)
         if(hold.GripFlipping) {
@@ -1269,6 +1273,7 @@ public sealed partial class Plugin {
         PoseFingers(body, pose, side, touched, open, GripJoints);
 
     private unsafe void PoseFingers(Body body, hkaPose* pose, int side, HashSet<int> touched, float open, (string Joint, string Next, Vector3 Way)[] joints) {
+        if(arm96) { PoseFingers96(body, pose, side, touched, open, joints); return; }
         if(!HandFrame(body, pose, side, out var f, out var n, out var sAxis)) return;
         var s = SideName[side];
         var mirror = side == 0 ? -1f : 1f;   // the grip was taken from a right hand
@@ -1421,6 +1426,7 @@ public sealed partial class Plugin {
     /// went last frame, held to what a forearm turns) and the bend left at the wrist (held to what a wrist bends).
     /// <paramref name="store"/>: noted on the hold as this frame's (the last round).</summary>
     private static void SplitWristTurn(Vector3 axis, Quaternion turn, HandHold hold, bool store, out float roll, out Quaternion bend) {
+        if(arm96) { SplitWristTurn96(axis, turn, hold, store, out roll, out bend); return; }
         // split the turn: its roll round the forearm, and the bend that's left
         var along = Vector3.Dot(new Vector3(turn.X, turn.Y, turn.Z), axis);
         var rollQ = new Quaternion(axis * along, turn.W);
@@ -2687,6 +2693,7 @@ public sealed partial class Plugin {
 
     private unsafe void ApplyHandSet(nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs, bool afterKiss,
         hkaPose* previewPose, GhostMesh? previewMesh, float previewStep) {
+        if(HandSetBy96(actor, hands, local, followed, legs, afterKiss, previewPose, previewMesh, previewStep)) return;   // (PR 96's side - Pr96/Arm96.cs)
         var preview = previewPose != null;
         var armRec = preview ? null : this.armRec;   // (the ghost's arm: not the recorder's)
         var pose = preview ? previewPose : Pose(actor, out _);
@@ -4395,6 +4402,7 @@ public sealed partial class Plugin {
     /// was), every bone took its own straight line - the arm coming back from a reach fell out of joint on the way: bones
     /// pulled apart and squashed together, their turns not matching where they were, the skin warped.</summary>
     private static unsafe void BlendArm(hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float all, Func<int, float>? each = null) {
+        if(arm96) { BlendArm96(pose, tree, blendFrom, touched, all, each); return; }
         var parents = pose->Skeleton->ParentIndices;
         var ours = new Dictionary<int, hkQsTransformf>(tree.Length);
         foreach(var index in tree) {

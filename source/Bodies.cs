@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // The characters being touched: their springs, and writing them onto the bones every frame.
 public sealed partial class Plugin {
     /// <summary>One character's springs and where its bones are in its skeleton.</summary>
-    private sealed class Body {
+    private sealed partial class Body {
         public nint Actor;
         public nint Skeleton;                      // hkaSkeleton*, to notice a redraw
         public int BoneCount;                      // (and its bone count: a new skeleton can be made where the old one was)
@@ -76,7 +76,11 @@ public sealed partial class Plugin {
         if(pose == null || index < 0 || pose->Skeleton == null) return null;
         if(index >= pose->ModelPose.Length || index >= pose->LocalPose.Length || index >= pose->Skeleton->Bones.Length) return null;
         if(pose == handPreviewPose) return pose->ModelPose.Data + index;
-        return pose->AccessBoneModelSpace(index, propagate);
+        if(pose != openPose || propagate != hkaPose.PropagateOrNot.DontPropagate) return pose->AccessBoneModelSpace(index, propagate);
+        if(openSeen[index] == openRound) return pose->ModelPose.Data + index;   // (PR 96's hands, asked already, and nothing's changed: PoseReads.cs)
+        var bone = pose->AccessBoneModelSpace(index, propagate);
+        openSeen[index] = openRound;
+        return bone;
     }
 
     private static unsafe int BoneIndex(Body body, hkaPose* pose, string name) => BoneNames(body, pose).TryGetValue(name, out var index) ? index : -1;

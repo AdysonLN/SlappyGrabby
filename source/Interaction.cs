@@ -23,7 +23,7 @@ public sealed partial class Plugin {
         float Lever = 0,           // an ear / the tail: how far out from its base (model units) - a pull there turns it that much
         string? Lock = null);      // hair: which lock (its tip bone) - the one taken when this is pressed
 
-    private sealed class Press {
+    private sealed partial class Press {
         public Target Target;
         public Vector2 StartMouse;
         public double StartTime;
@@ -155,6 +155,7 @@ public sealed partial class Plugin {
             DrawRings(ImGui.GetForegroundDrawList(), now);
             return;
         }
+        var pickIdle = arm96 && PickIdle(ImGui.GetMousePos(), DateTime.UtcNow);   // (PR 96: the mouse not due another look - nothing asks for the parts in reach till it is)
         // A fixed grab uses the targets captured on press. Keep picking for sliding
         // touches, walking into range, visible circles and fresh button input.
         var fixedGrab = press is { Grabbing: true, Approaching: false, Touch: null } activeGrab &&
@@ -164,11 +165,11 @@ public sealed partial class Plugin {
             config.ShowHandPreview;
         var searchAt = Environment.TickCount64;
         var searchActor = previewHover ? SelfActor()?.Address ?? 0 : 0;
-        if(fixedGrab) {
+        if(fixedGrab || pickIdle) {
             targets.Clear();
             pickActors.Clear();
             previewSearchActor = 0;
-            lastPickAt = default;
+            if(fixedGrab) lastPickAt = default;
         } else if(previewHover && searchActor != 0 && searchActor == previewSearchActor &&
            Client.IsGPosing == previewSearchGpose && searchAt - previewSearchAt < 45) {
             targets.Clear();
@@ -241,9 +242,9 @@ public sealed partial class Plugin {
         // ears / tail (no skin dots of their own yet): their circle under the mouse wins over the skin round them (hair,
         // butt). A lock of hair's circle only where the skin in front under the mouse is the hair itself, or there's none
         // (not to a hand sliding over them: what's really under the mouse says where it goes - the tail's circles lie over the butt)
-        var looseHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind is ZoneKind.Ears or ZoneKind.Tail && !SlidesOn(targets[hovered].Actor);
+        var looseHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind is ZoneKind.Ears or ZoneKind.Tail && !SlidesOn(targets[hovered].Actor) && !(arm96 && SlidesFree(targets[hovered].Actor));
         var hairHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hair;
-        if(!fixedGrab && config.MeshPick && !looseHovered && haveCamera) {
+        if(!fixedGrab && !pickIdle && config.MeshPick && !looseHovered && haveCamera) {
             var pickCamera = circleCamera;
             // (anyone in reach - not only those with a circle: a Lalafell has few of them, the skin's what's picked)
             // (everyone with a circle is in it already: added before any of their circles are made)
@@ -315,7 +316,9 @@ public sealed partial class Plugin {
             // the hair itself under the mouse: the lock that bit of it hangs from, taken there - anywhere on the hair, not
             // only near a lock's bones. No lock for it: the lock of hair's circle kept over that same one's hair - the
             // skin's pick left (over the face, a breast, someone else in front...: the skin's)
-            if(picked && skins.TryGetValue(pickedActor, out var hairCloud) && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
+            // (PR 96: a hand resting there and sliding along - a breast, the butt are more skin to it. Hair as well, on yourself)
+            var gliding = arm96 && picked && press is { Grabbing: true, Touch: { Releasing: false } rubbing } && rubbing.Actor == pickedActor;
+            if(picked && !(arm96 && SlidesFree(pickedActor)) && skins.TryGetValue(pickedActor, out var hairCloud) && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
                hairCloud.Vertices[pickedVertex].Area == TouchArea.Hair) {
                 if(config.ZoneOn(ZoneKind.Hair) && !HairRefused(pickedActor) && HairTarget(pickedActor, pickedVertex, pickCamera, out var hairTarget)) {
                     targets.RemoveAll(t => t.Actor == pickedActor && t.Zone == HairZone);   // (their circle on the lock nearest the mouse: this one instead)
@@ -330,7 +333,7 @@ public sealed partial class Plugin {
                 // middle mouse held: the hand already on that part slides to this spot (the group key: both, mirrored)
                 if(slideDown) MoveHandTo(pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit, group);
                 if(pickedKind == ZoneKind.Hand) hovered = -1;
-                else if(config.UseHands && (ZoneDef.Touchable(pickedKind) || SlidesOn(pickedActor) && GlidesOn(pickedActor, pickedKind))) {
+                else if(config.UseHands && (ZoneDef.Touchable(pickedKind) || (gliding || SlidesOn(pickedActor)) && GlidesOn(pickedActor, pickedKind))) {
                     // anywhere else on the body (with hands): the hand rests there - and slides along while held (on over the
                     // breasts and butt too, with the rebuilt arm)
                     hovered = -1;
@@ -342,7 +345,17 @@ public sealed partial class Plugin {
                         targets.Add(skinTarget);
                         hovered = targets.Count - 1;
                     }
-                    if(press is { Grabbing: true, Touch: { Releasing: false } touching } && touching.Actor == pickedActor &&
+                    if(arm96) {
+                        if(press is { Grabbing: true, Touch: { Releasing: false } rubs } && rubs.Actor == pickedActor &&
+                            SlideMoved(press, mouse) && skins.TryGetValue(pickedActor, out var rubCloud) && SlideDue(rubs)) {
+                            press.SlidMouse = mouse;
+                            if(rubs.ClickedVertex != pickedVertex) {
+                                rubs.ClickedVertex = pickedVertex;
+                                rubs.ClickedCloud = rubCloud;
+                                rubs.AnchorWheel = float.NaN;   // lands again there, gliding over
+                            }
+                        }
+                    } else if(press is { Grabbing: true, Touch: { Releasing: false } touching } && touching.Actor == pickedActor &&
                         touching.ClickedVertex != pickedVertex && skins.TryGetValue(pickedActor, out var touchCloud) && !MeetStill(touching) && SlideDue(touching)) {
                         // (lands again there, gliding over - if the arm reaches it there: Hands.cs)
                         touching.SlideHit = pickedHit;   // (before SlideTo: the bone update goes by that)
@@ -382,7 +395,7 @@ public sealed partial class Plugin {
         else StopHandPreview();
         if(canAim && (handClicked[0] || handClicked[1])) {
             press = new Press {
-                Target = targets[hovered], StartMouse = mouse, StartTime = now, Pair = pair >= 0 ? targets[pair] : null,
+                Target = targets[hovered], StartMouse = mouse, SlidMouse = mouse, StartTime = now, Pair = pair >= 0 ? targets[pair] : null,
                 Button = handClicked[1] || (handDown[1] && !handDown[0])   // (which hand - kept as the mouse button it's by default)
                     ? ImGuiMouseButton.Right : ImGuiMouseButton.Left,
                 Vertex = meshVertex, Hit = meshHit,
@@ -1095,19 +1108,21 @@ public sealed partial class Plugin {
     private void MoveHandTo(nint actor, ZoneKind kind, int side, int vertex, SurfaceHit hit, bool both) {
         if(!skins.TryGetValue(actor, out var cloud) || !cloud.Done || vertex < 0 || vertex >= cloud.Vertices.Count) return;
         // anywhere on the body: the hand resting nearest there slides over (just the one)
-        // (a breast, the butt that no hand has hold of: one with the rebuilt arm does)
+        // (a breast, the butt that no hand has hold of: one with the rebuilt arm does - and PR 96's)
         var glides = GlidesOn(actor, kind) &&
-            !Array.Exists(hands, h => h is { Releasing: false } && h.Actor == actor && ZoneDef.All[h.Zone].Kind == kind && (both || SideOf(h.Zone) == side));
+            !Array.Exists(hands, h => h is { Releasing: false } && h.Actor == actor && ZoneDef.All[h.Zone].Kind == kind && (arm96 || both || SideOf(h.Zone) == side));
         if(ZoneDef.Touchable(kind) || glides) {
             HandHold? nearest = null;
             var nearestDistance = float.MaxValue;
             foreach(var hold in hands) {
-                if(hold == null || hold.Releasing || hold.Actor != actor || hold.Zone != ZoneDef.SkinZone || (glides && hold.NewArm != true)) continue;
+                if(hold == null || hold.Releasing || hold.Actor != actor || hold.Zone != ZoneDef.SkinZone || (glides && !arm96 && hold.NewArm != true)) continue;
                 var from = hold.ClickedVertex >= 0 && hold.ClickedCloud == cloud && hold.ClickedVertex < cloud.Vertices.Count
                     ? Vector3.DistanceSquared(cloud.Vertices[hold.ClickedVertex].Rest, cloud.Vertices[vertex].Rest) : 1e6f;
                 if(from < nearestDistance) { nearestDistance = from; nearest = hold; }
             }
-            if(nearest != null && nearest.ClickedVertex != vertex && !MeetStill(nearest) && SlideDue(nearest)) {
+            if(arm96) {
+                if(nearest != null && nearest.ClickedVertex != vertex && SlideDue(nearest)) (nearest.ClickedVertex, nearest.ClickedCloud, nearest.AnchorWheel) = (vertex, cloud, float.NaN);
+            } else if(nearest != null && nearest.ClickedVertex != vertex && !MeetStill(nearest) && SlideDue(nearest)) {
                 // (only if the arm reaches it there: Hands.cs)
                 nearest.SlideHit = hit;   // (before SlideTo: the bone update goes by that)
                 nearest.SlideTo = vertex;
