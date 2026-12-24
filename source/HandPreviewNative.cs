@@ -251,7 +251,10 @@ public sealed partial class Plugin {
                             var scene = RenderTargetManager.Instance();
                             var solid = scene == null || scene->DepthStencil == null ? null : (ID3D11Texture2D*)scene->DepthStencil->D3D11Texture2D;
                             looked = true;
-                            if(backbuffer != null && passes.Next(count, targets, depth, solid, backbuffer)) {
+                            // (onto the picture the game's windows are drawn on next, before they are. None of those in this frame: onto the screen itself)
+                            ID3D11Texture2D* on = null;
+                            if(backbuffer != null && !passes.BeforeUi(context, count, targets, depth, solid, backbuffer, out on) && passes.Next(count, targets, depth, solid, backbuffer)) on = backbuffer;
+                            if(on != null) {
                                 var late = Environment.TickCount64 - 150;
                                 if(frame != null && frame.At <= late) frame = null;
                                 if(smoke != null && smoke.At <= late) smoke = null;
@@ -260,7 +263,7 @@ public sealed partial class Plugin {
                                 if(wish != null && wish.Asked <= late) wish = null;
                                 if(frame != null || smoke != null || liquid != null || mood != null || wish != null) {
                                     ran = true;   // (timed by itself)
-                                    Run(context, backbuffer, solid, scene, frame, smoke, liquid, mood, wish);
+                                    Run(context, on, solid, scene, frame, smoke, liquid, mood, wish);
                                 }
                             }
                         }
