@@ -82,7 +82,7 @@ public sealed partial class Plugin {
             var turn = new Quaternion(n[6], n[7], n[8], n[9]).LengthSquared();
             if(new Vector3(n[0], n[1], n[2]).Length() > 5 || new Vector3(n[3], n[4], n[5]).Length() > 0.5f || turn is not (> 0.8f and < 1.2f)) return null;
             n[10] = MathF.IEEERemainder(n[10], 360);
-            for(var i = 11; i < 13; i++) n[i] = Math.Clamp(n[i], -15, 15);
+            for(var i = 11; i < 13; i++) n[i] = Math.Clamp(n[i], -18, 18);
             for(var i = 13; i < Count; i++) n[i] = Math.Clamp(n[i], -45, 110);
             return new(n);
         }

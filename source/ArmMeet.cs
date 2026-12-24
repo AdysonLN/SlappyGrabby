@@ -29,7 +29,7 @@ public sealed partial class Plugin {
     private static readonly Vector3 MeetLimit = new(75, 110, 75);    // (the most taken from a pair)
     private const float MeetSpring = 10f;                            // (1 / s: how it goes there and back)
     private const float MeetNear = 0.12f;                            // (m: a hand this close to its spot goes along with the arm, one further off to where it'll be)
-    private const float MeetHeld = ArmFar + 0.02f;                   // (m at rest, from the spot asked for: the hand's held there, or beside it - not where it was sent from)
+    private const float MeetHeld = 0.17f;                            // (m at rest, from the spot asked for: the hand's held there, or beside it - not where it was sent from)
     private const float MeetThere = 0.2f;                            // (degrees: as good as there)
 
     /// <summary>How an arm's turned to meet a hand: as worked with (Turn) and as drawn - the same once it's there.</summary>

@@ -19,12 +19,12 @@ namespace GrabbySlappy;
 //  - only your own hands are worked out, a pair's arms are told by them (ArmTold.cs): what it costs doesn't grow with a crowd;
 //  - a body as APE wants it is made in the background, once per surface and skeleton: yours, and those you hold or
 //    rest the mouse on (UpdateArmBody). A hand on your own skin minds you alone, one on somebody else the two of you;
-//  - it gets there, and back, round your body (APE's ArmWay), not blended joint by joint through it;
+//  - it gets there, and back, round your body (APE's ArmWay), not blended joint by joint through it, and is drawn without a jerk (ArmFlow);
 //  - dragged, it stays on you: along the edge of where an arm can go, or stopped there (APE's ArmSlide). To a place
 //    it can't slide to, and to a new click while it's on its way back, it goes over straight from where it is;
 //  - no arm for a spot on someone as you stand: your upper body turns and leans to where there's one, as little as it
 //    takes (APE's ArmLean, looked for in the background; "Turn toward target" off: it doesn't), and back on letting go;
-//  - no arm for the spot itself: the nearest one there's an arm for. On your own skin 15 cm round it, on someone else 5, and 15
+//  - no arm for the spot itself: the nearest one there's an arm for. On your own skin 60 cm round it, on someone else 5, and 60
 //    once leaning didn't help either (ArmHand.Wide). The hover preview shows that same arm (ArmPreview.cs);
 //  - it's worked out on the body as drawn: Customize+'s changes put on first, and taken off again for what's written.
 public sealed partial class Plugin {
@@ -86,11 +86,13 @@ public sealed partial class Plugin {
         public readonly ArmPath Way = new(scene.Mine.Rigs[side]);
         public HandHold? Hold;      // whose arm it is
         public readonly ArmPath Over = new(scene.Mine.Rigs[side]);   // from one arm to another, not by the animation
+        public readonly ArmFlow Flow = new(scene.Mine.Rigs[side]);   // what's drawn: no jerk where the arm worked out jumps, or stops dead
         public SolvedArm? From;     // the arm it goes over from, while it does
         public float Share;         // how far over it is
         public SolvedArm Shown;     // the arm as last drawn
         public int Looked;          // frames the way there or back has been looked for
         public float Weight;        // how far along it the arm was last shown
+        public float Hung = 1;      // how far the fingers have gone over to it from the animation
         public ArmState State;
         public SolvedArm? Pose;       // the arm to show: the held one, or the last one on its way back
         public bool Gone;           // no arm holds it any more: on its way back, while another is looked for
@@ -146,9 +148,10 @@ public sealed partial class Plugin {
     private int armHandsFrame;             // the last frame an arm was worked out in
     private readonly ArmHand?[] armHands = new ArmHand?[2];
     private const float ArmReachTime = 0.4f;   // seconds to take hold this way: round the body it's further than straight over
+    private const float ArmHangTime = 0.25f;   // ...and for its fingers to go over from the animation, on to another arm before it was there
     private readonly ArmTrunk armTrunk = new();
     private const float ArmTrunkSpeed = 45f, ArmTrunkEdge = 0.05f;   // degrees a second; how far (m) from where it's dragged to a hand is held back before you lean
-    private const float ArmNear = 0.05f, ArmFar = 0.15f;   // m round a spot no arm holds in which another's looked for: someone else's while leaning may still get there; else
+    private const float ArmNear = 0.05f, ArmFar = 0.6f;   // m round a spot no arm holds in which another's looked for: someone else's while leaning may still get there; else
     private int handsLegsFrame = -10;          // (the last frame your legs took you to a grab: KissLegs.cs, HandsLegs)
     private const int ArmWayQueries = 120, ArmWayLeast = 40, ArmWayFrames = 30;   // the way looked for: questions a frame, those the hold asked counted in, but so many at least; and frames at most
 
@@ -440,7 +443,9 @@ public sealed partial class Plugin {
             if(mine.State == ArmState.Held) {
                 if(mine.Pose != null && mine.Weight > 0 && (mine.Gone || mine.Slide.Switched)) {
                     mine.Over.Release();
-                    (mine.From, mine.Share, mine.Looked) = (mine.Shown, 0, 0);
+                    // (one near by: straight over, as Flow eases it. On its way there or back already: from where it is)
+                    var straight = mine.Weight >= 1 && ArmFlow.Straight(rig, frame, mine.Shown, mine.Slide.Solver.Pose, scene.Surface, own);
+                    (mine.From, mine.Share, mine.Looked) = (straight ? null : mine.Shown, 0, 0);
                 }
                 (mine.Pose, mine.Gone) = (mine.Slide.Solver.Pose, false);
             } else if(mine.State == ArmState.Lost) {
@@ -463,11 +468,16 @@ public sealed partial class Plugin {
         if(posed is { } found && hold.ElbowTwist != 0 && frame.IsValid) posed = ElbowSwungArm(rig, frame, found, hold, mine);
         if(!hold.Releasing && (hold.Away || frame.IsValid)) hold.Told = hold.Away ? ToldArm.None : TellArm(hold, actor, rig, posed!.Value.Tell(frame), mine.Slide.Spot, hold.Told);
         if(mine.Pose == null) hold.Weight = 0;   // (one it took over from the hold before: this arm comes in from nothing)
-        if(posed is not { } arm || hold.Weight <= 0 || !frame.IsValid) { mine.Weight = hold.Weight; return true; }
+        if(posed is not { } arm || hold.Weight <= 0 || !frame.IsValid) {
+            mine.Flow.Release();
+            mine.Weight = hold.Weight;
+            return true;
+        }
 
         var shown = arm;
         if(mine.From is { } left) {
             mine.Way.Release();
+            mine.Way.Keep(made.Model);
             left.Write(rig, frame, made.Model, metres);
             var start = rig.Read(made.Model, metres);
             // (it stays where it is while its way over is looked for)
@@ -476,19 +486,25 @@ public sealed partial class Plugin {
                 mine.Looked++;
                 if(bound) mine.Over.Find(start, made.Model, metres, arm, scene.Surface, own, forWay);
             }
-            shown = mine.Share > 0 ? mine.Over.Write(SmoothStep(MathF.Min(mine.Share, 1)), start, arm, made.Model, metres) : left;
+            if(mine.Share > 0) shown = mine.Over.Write(SmoothStep(MathF.Min(mine.Share, 1)), start, arm, made.Model, metres, mine.Flow, dt);
+            else (shown = mine.Flow.Next(frame, left, dt)).Write(rig, frame, made.Model, metres);
+            // (it left with its fingers partly the animation's, still on its way there or back: the rest of the way from there)
+            mine.Hung = MathF.Min(1, mine.Hung + dt / ArmHangTime);
+            if(mine.Hung < 1) mine.Way.Hang(mine.Hung, made.Model);
             if(mine.Share >= 1) (mine.From, mine.Looked) = (null, 0);
         } else if(hold.Weight >= 1 && !hold.Releasing && !mine.Gone) {   // (there: the way back is looked for when it lets go)
             mine.Way.Release();
             mine.Looked = 0;
-            arm.Write(rig, frame, made.Model, metres);
+            mine.Hung = 1;
+            (shown = mine.Flow.Next(frame, arm, dt)).Write(rig, frame, made.Model, metres);
         } else {
             // (it stays where it is while its way is looked for - a few frames)
             if(!mine.Way.Found && mine.Looked < ArmWayFrames) {
                 mine.Looked++;
                 if(!bound || !mine.Way.Find(frame, made.Model, metres, arm, scene.Surface, own, forWay)) hold.Weight = mine.Weight;
             }
-            shown = mine.Way.Write(SmoothStep(hold.Weight), frame, arm, made.Model, metres);
+            shown = mine.Way.Write(SmoothStep(hold.Weight), frame, arm, made.Model, metres, mine.Flow, dt, MathF.Min(1, hold.Weight * 4));
+            mine.Hung = ArmPath.Hanging(SmoothStep(hold.Weight));
         }
         if(shown.Reaches) mine.Shown = shown;
         mine.Weight = hold.Weight;
