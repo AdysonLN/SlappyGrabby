@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 
 [Serializable]
 public sealed class Settings : IPluginConfiguration {
-    public int Version { get; set; } = 49;
+    public int Version { get; set; } = 50;
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
     public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start)
@@ -1055,10 +1055,11 @@ public sealed partial class Plugin : IDalamudPlugin {
             config.Version = 48;
             Save();
         }
-        if(config.Version < 49) {
-            // (the hand previews, two of them now: both on for everyone to begin with)
+        if(config.Version < 50) {
+            // (the hand previews, two of them now: both on for everyone to begin with - and once more since 0.1.1825, for those
+            // whose were off from before: turned off after this, they stay off)
             config.ShowHandPreview = config.ShowPosePreview = true;
-            config.Version = 49;
+            config.Version = 50;
             Save();
         }
         GiveAutoPrefsCodes();
