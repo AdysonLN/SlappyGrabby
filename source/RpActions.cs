@@ -376,7 +376,7 @@ public sealed partial class PropScene
             case Use.LightUp:case Use.ToLips:case Use.TakeOut:case Use.Flick:case Use.TakeOne:return RunSmoking(j,a,age);
             case Use.PutDown:
             {
-                const float down=.62f;
+                float down=p.GoesBack?.24f:.62f;                // (there already)
                 var to=Resting(p.Rig,p.Size,p.PutAt,p.PutYaw);
                 var from=a.Shoulder(p.Side.Value);var off=to.At-from;
                 var near=off.Length()>.96f*a.Reach?to with {At=from+Unit(off,Z)*(.96f*a.Reach)}:to;
@@ -503,7 +503,7 @@ public sealed partial class PropScene
         }
         foreach(var p in items.Values)if(p.Mouth&&p.Side==null&&!p.Busy&&actors.ContainsKey(p.Owner)){faces.Add(new(p.Owner,Use.ToLips,0,HangPucker*(1-.6f*MathF.Abs(p.Aside)),0,0,0,0,0,HangShow,Round:LipsRound(p)));facesOf.Add(-p.Id);}
         // (between one thing that goes in it and the next: their eyes on it still)
-        foreach(var p in items.Values)if(p.Making&&!p.Kept&&!p.Busy&&actors.ContainsKey(p.Owner)&&!faces.Exists(c=>c.Actor==p.Owner)){Watches(p.Owner,Use.Pour,RimOf(p),.60f);facesOf.Add(-1_000_000-p.Id);}
+        foreach(var p in items.Values)if(p.Making&&!p.Kept&&!p.Busy&&actors.ContainsKey(p.Owner)&&!faces.Exists(c=>c.Actor==p.Owner)){Watches(p.Owner,Use.Pour,RimOf(p),MakingLooks);facesOf.Add(-1_000_000-p.Id);}
         // (...and down to it still: they don't straighten up in between)
         foreach(var p in items.Values)if(!p.Making||!p.Placed)p.Wants=null;else if(p.Wants is {} wants&&!reaches.Exists(q=>q.Actor==wants.Actor))reaches.Add(wants);
         SettleFaces();

@@ -905,12 +905,14 @@ public sealed partial class Plugin {
         var toTable = HandPlace.Arm / (arm.Length * scale);
         var theirs = item.From.Length > 0;
         arm.Carry ??= new RpCarry();
+        // (had up for a sip: from where it stood, as long as that's anywhere near an arm's length)
+        var stand = p.GoesBack && PropScene.Resting(p.Rig, p.Size, p.PutAt, p.PutYaw) is var rests && Vector3.Distance(rests.At, arm.ShoulderWorld) < 1.35f * arm.Length * scale ? rests : (SlappyProps.Pose?)null;
         // (back in sight: on to where it'd be by now)
         for(; arm.Missed > 0; arm.Missed -= .1f) arm.Carry.Step(.1f, p, RpEditOf(item), arm.Form!, arm.HandLength * scale, (uint)(theirs ? item.Theirs : (int)p.Id), 0,
-            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, RpLipsFor(who, p, rpLips[who].Lips), OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock));
+            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, RpLipsFor(who, p, rpLips[who].Lips), OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock, stand));
         arm.Missed = 0;
         arm.Carry.Step(lastDt, p, RpEditOf(item), arm.Form!, arm.HandLength * scale, (uint)(theirs ? item.Theirs : (int)p.Id), theirs ? item.Life : config.RpLife,
-            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, RpLipsFor(who, p, rpLips[who].Lips), OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock));
+            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, RpLipsFor(who, p, rpLips[who].Lips), OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock, stand));
         var held = arm.Carry.Prop(outward, toTable);
         p.Held = held;
         // (how it really is, as it's drawn: a drink goes by that)

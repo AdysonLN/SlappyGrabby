@@ -20,6 +20,7 @@ public sealed partial class PropScene
     }
     internal const float Runs=30, RunsFast=62;
     const float Measure=45, FallsFor=.12f;                             // (ml: a tap's worth; ml a second; s from the lip down)
+    const float MakingLooks=.60f;                                      // (how much their eyes are on a glass a drink's being made in, between one thing and the next)
     const float PourThere=.74f, PourBack=.64f, LipOver=.040f;          // (s; m from the lip down to the rim)
     // How each kind of glass lets it out - worked out once.
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PropRig,RpFlow> flows=new();
@@ -236,8 +237,9 @@ public sealed partial class PropScene
         else Bring(p,goal,side,near,false);
         if(t.Placed&&f.LeftAt<0){t.Wants=new(p.Owner,p.Side.Value,PourHand(p,t,a,p.Side.Value));reaches.Add(t.Wants.Value);}
         // the eyes with it, and on the glass
-        var looks=Vector3.Lerp(p.World(LipAt(p.Rig,p.Grip.Turn)),rim,Smooth(age/(PourThere*.8f)));
-        Watches(p.Owner,Use.Pour,looks,.85f*Ease(age/.35f)*(f.LeftAt<0||t.Making?1:1-Ease((age-f.LeftAt)/.45f)));
+        // (a drink that's being made: on the glass all along, not off to each new bottle at their back and round again)
+        var looks=t.Making?rim:Vector3.Lerp(p.World(LipAt(p.Rig,p.Grip.Turn)),rim,Smooth(age/(PourThere*.8f)));
+        Watches(p.Owner,Use.Pour,looks,t.Making?MakingLooks+(.85f-MakingLooks)*Ease(age/.6f)*(f.LeftAt<0?1:1-Ease((age-f.LeftAt)/.5f)):.85f*Ease(age/.35f)*(f.LeftAt<0?1:1-Ease((age-f.LeftAt)/.45f)));
         if(runs>.5f)running.Add(new(p.Id,t.Id,runs));
         return f.LeftAt>=0&&age>=f.LeftAt+PourBack?j.Missed?"lost pour alignment":"complete":null;
     }

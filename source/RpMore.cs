@@ -272,6 +272,7 @@ public sealed partial class Plugin {
             if(p.Ends.Length > 0) Add('e', p.Ends);
         }
         // (a drink's being made in it; lent for one)
+        if(p.GoesBack && !p.Placed) Add('s', "1");           // (had up from where it stood, and back there)
         if(p.Making) Add('b', p.Kept ? "2" : "1");
         if(p.AsGripped is { } roll) Add('g', N(MathF.Round(roll * 100) / 100));
         if(p.On != null && rpItems.TryGetValue(p.On.Id, out var on) && on.Key.Length > 0) Add('o', $"{on.Key}:{p.Notch}");
@@ -285,7 +286,7 @@ public sealed partial class Plugin {
         return text.ToString();
     }
 
-    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0);
+    private readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false);
 
     private static (string Drink, string More) RpSplit(string said) => said.IndexOf('~') is var i and >= 0 ? (said[..i], said[(i + 1)..]) : (said, string.Empty);
 
@@ -303,6 +304,7 @@ public sealed partial class Plugin {
                 case 'e' when v.Length <= 16 && v.All(c => c is 'c' or 'g' or 'm'): said = said with { Ends = v }; break;
                 case 'o' when v.Split(':') is [{ Length: > 0 and < 24 } key, { } notch] && int.TryParse(notch, NumberStyles.None, CultureInfo.InvariantCulture, out var at): said = said with { On = key, Notch = Math.Clamp(at, 0, 9) }; break;
                 case 't' when v.Length < 24: said = said with { Target = v }; break;
+                case 's': said = said with { Back = true }; break;
                 case 'b' when is_: said = said with { Made = Math.Clamp((int)n, 0, 2) }; break;
                 case 'g' when is_: said = said with { Gripped = SwingWrap(n) }; break;
                 case 'h' when RpRecipes.Things.ContainsKey(v): said = said with { Of = v }; break;

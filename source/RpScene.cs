@@ -154,6 +154,8 @@ public sealed class Prop
     public float Away {get;internal set;}                       // how far from where it's held to what it's doing (0 to 1)
     /// <summary>Taken up as a hand was round it where it stood: held just so, by its body - which way round it is in that hand (radians). Null: held as it's made to be.</summary>
     public float? AsGripped {get;set;}
+    /// <summary>Only had up for a sip: it goes back to where it stood (PutAt). That's where it's held meanwhile, not down at their side.</summary>
+    public bool GoesBack {get;set;}
     /// <summary>What there is in it, if it's all one thing out of the list: a pair's has the same.</summary>
     public string Of {get;internal set;}="";
     public bool Gently {get;internal set;}                       // poured slowly: what it's poured on stays under it, or over

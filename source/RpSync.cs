@@ -153,6 +153,7 @@ public sealed partial class Plugin {
                 var tells = item.Tells;
                 (item.Key, item.Touched, item.Host) = (said.Key, said.Touched, said.Host);
                 p.AsGripped = p.Rig.Kind == "drink" ? tells.Gripped : null;
+                p.GoesBack = tells.Back && p.AsGripped != null;
                 scene.Make(p.Id, tells.Made > 0, tells.Made > 1);
                 if(p.Rig.Kind == "pack") p.Brought = said.Lit;
                 if(rpEditsTheirs.TryGetValue(p.Id, out var edits)) edits.Goal = said.Edit; else rpEditsTheirs[p.Id] = new RpEditSeen(said.Edit);

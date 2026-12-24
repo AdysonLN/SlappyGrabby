@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     private static bool RpCarries(Prop p) => p.Side != null && p.ByHand && (p.AsGripped != null || PropArms.All.ContainsKey(RpHoldType(p)));
 
     /// <summary>An arm carrying something, this moment: the body it's on and what's asked of it.</summary>
-    private readonly record struct RpBodyNow(Vector3 Shoulder, Quaternion Chest, float Outward, float ToTable, SlappyProps.Pose Lips, Vector3 Arm, double Time);
+    private readonly record struct RpBodyNow(Vector3 Shoulder, Quaternion Chest, float Outward, float ToTable, SlappyProps.Pose Lips, Vector3 Arm, double Time, SlappyProps.Pose? Stand = null);   // (Stand: where it's to go back to, the world's)
 
     private sealed class RpCarry {
         private const float D = MathF.PI / 180;
@@ -28,6 +28,7 @@ public sealed partial class Plugin {
         private (float Palm, float Size, RpHandForm? Form) worked;
         internal RpGripped? HeldBy, LipsBy;
         private RpHandGrip held, atLips;
+        private SlappyProps.Pose standAt;
         private PropMouth mouth;
         private readonly float[] arm = new float[HandPlace.Joints];
         private readonly HandPlaceArm placed = new();      // (moved by its handle: its elbow as a sign's or a toy's goes, eased all the way)
@@ -35,6 +36,7 @@ public sealed partial class Plugin {
         private float settles;                             // (just moved: the hand's still under the mouse)
         private Vector3 heldUp = Vector3.UnitY, spotOff;   // (what the solver's wrist didn't give of what was asked: that's kept to)
         private Quaternion handOff = Quaternion.Identity, kept = Quaternion.Identity;   // (kept: the prop's own turn in the hand)
+        private float standing;                            // (held where it stands, not where it's only held: so much)
         private float round, roundTo;                      // (turned further than a wrist goes: the hand's gone round what it holds, by so much)
         private bool toLips, taking;                       // (taking: out of a pack - there instead of to the lips)
         private bool straw, lid;                           // (it's drunk through one; up through a lid)
@@ -99,9 +101,12 @@ public sealed partial class Plugin {
                 shown = new SignEditData(Vector3.Lerp(shown.Move, edit.Move, k), Quaternion.Normalize(Quaternion.Slerp(shown.Turn, edit.Turn, k)), Vector3.Zero, 0);
             }
             var moved = other || shown.Move != was.Move || shown.Turn != was.Turn;
+            var stood = standing;
+            standing = b.Stand == null ? MathF.Max(0, standing - dt / .5f) : other ? 1 : MathF.Min(1, standing + dt / .4f);
+            if(b.Stand is { } stands) standAt = stands;
             settles = moved && !other ? .3f : MathF.Max(0, settles - dt);
             static bool None(in SignEditData e) => e.Move == Vector3.Zero && 1 - MathF.Abs(e.Turn.W) < 1e-6f;
-            if(again || moved || !None(shown) && (settles > 0 || !placed.Settled || round != roundTo)) {
+            if(again || moved || standing > 0 || stood > 0 || !None(shown) && (settles > 0 || !placed.Settled || round != roundTo)) {
                 var at = HandPlace.Pose(row.Held);
                 var (spot, up, side) = held.In(at.Wrist, at.Fingers, at.Palm);
                 // (its front ahead - a flat one's under the thumb)
@@ -116,12 +121,21 @@ public sealed partial class Plugin {
                     Vector3 upThere = OwnSide(row.Up, o), far = RpAcross(upThere, Vector3.UnitZ, Vector3.UnitY);
                     kept = Quaternion.Normalize(Quaternion.Inverse(Turned(upThere, OwnSide(row.Side, o))) * Basis(Vector3.Cross(far, upThere), far, upThere));
                 }
-                if(None(shown)) {
+                if(None(shown) && standing <= 0) {
                     row.Held.CopyTo(arm, 0);
                     (spotOff, handOff, heldUp, round, roundTo) = (Vector3.Zero, Quaternion.Identity, up, 0, 0);
                 } else {
                     var by = OwnSide(shown.Turn, o);
                     (spot, up, side) = (spot + OwnSide(shown.Move, o) * HandPlace.Arm, Vector3.Transform(up, by), Vector3.Transform(side, by));
+                    // (had up from a table for a sip: from there, and back there. In the very grip it has it by, whichever way the arm has to go for that)
+                    if(standing > 0) {
+                        var (lies, k) = (Quaternion.Normalize(back * standAt.Turn), Ease(standing));
+                        var its = Quaternion.Normalize(lies * Quaternion.Conjugate(kept));
+                        spot = Vector3.Lerp(spot, HandPlace.Shoulder + Own(standAt.At - b.Shoulder) * b.ToTable, k);
+                        var turned = Quaternion.Slerp(Turned(OwnSide(up, o), OwnSide(side, o)), its, k);
+                        (up, side) = (OwnSide(Vector3.Transform(Vector3.UnitZ, turned), o), OwnSide(Vector3.Transform(Vector3.UnitX, turned), o));
+                        (round, roundTo) = (0, 0);
+                    } else
                     // (the hand turned with it, just as it's dragged - till no wrist does that: then round it, no more than it takes)
                     if(other) round = roundTo = Strained(row.Held, spot, up, side, 0) ? Round(row.Held, spot, up, side, 0, true) : 0;
                     else if(settles > 0 && MathF.Abs(round - roundTo) < 3 * D && (roundTo != 0 || Strained(arm, spot, up, side, 0))) roundTo = Round(arm, spot, up, side, roundTo, false);

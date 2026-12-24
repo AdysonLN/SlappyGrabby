@@ -53,7 +53,7 @@ public sealed partial class Plugin {
 
     // ---- a sip of what stands there: taken up, drunk from, down again on the same spot, the hand left round it
 
-    private sealed class BarSip { public long Id; public int Side, Stage, Tries; public Vector3 At; public float Yaw; public double Since, Next; public bool Goes, Only; public LeanHand? Hand; }
+    private sealed class BarSip { public long Id; public int Side, Stage, Tries; public Vector3 At; public float Yaw; public double Since, Next; public bool Goes, Only; public LeanHand? Hand; public Vector3 Wrist; }
     private BarSip? rpBar;
 
     private static bool RpSips(Prop p) => p.Rig.Kind == "drink" && p.Rig.Spout.Length == 0 && p.Fill > .001f;
@@ -74,7 +74,7 @@ public sealed partial class Plugin {
     /// <summary>The hand off it.</summary>
     private void RpBarEnd() {
         if(rpBar is { } bar && SelfActor() is { } me && leans.TryGetValue((me.Address, bar.Side), out var lean) && lean.Bar == bar.Id) lean.Going = true;
-        if(rpBar is { } over && rpItems.TryGetValue(over.Id, out var item) && item.P.Placed) item.P.AsGripped = null;
+        if(rpBar is { } over && rpItems.TryGetValue(over.Id, out var item)) { item.P.GoesBack = false; if(item.P.Placed) item.P.AsGripped = null; }
         rpBar = null;
     }
 
@@ -90,6 +90,7 @@ public sealed partial class Plugin {
         if(rpBar != bar || !item.P.Placed) return;
         RpTakeUp(item, bar.Side, true);
         if(item.P.Placed) return;
+        item.P.GoesBack = false;
         if(leans.TryGetValue(((nint)item.P.Owner, bar.Side), out var lean) && lean.Bar == bar.Id) lean.Going = true;
         rpBar = null;
     }
@@ -134,6 +135,10 @@ public sealed partial class Plugin {
         leans.TryGetValue((me.Address, bar.Side), out var lean);
         var on = lean is { Going: false } && lean.Bar == bar.Id;
         var arm = rpArms.GetValueOrDefault((me.Address, bar.Side));
+        // (only had up for it: held from where it stands, and they stay leant to that)
+        p.GoesBack = bar.Stage is 1 or 2 or 3 or 4;
+        if(on && arm != null && bar.Stage is 0 or 1 or 5) bar.Wrist = arm.WristWorld;
+        if(bar.Stage is 1 or 2 or 3 or 4 && bar.Wrist != Vector3.Zero) rpReaches[(me.Address, bar.Side)] = (bar.Wrist, Environment.TickCount64);
         switch(bar.Stage) {
             case 0:                                          // the hand to it, and you
                 if(!on) { if(waited > .12) RpBarHand(me.Address, item, bar.Side); if(waited > 2.2) To(bar.Only ? 9 : 1); break; }
