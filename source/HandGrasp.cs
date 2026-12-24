@@ -31,12 +31,13 @@ public sealed partial class Plugin {
         public SolvedArm? Pose;     // the held arm, or the last one on its way back
         public ArmState State;
         public int Frame = -10, Looked;
-        public float Weight;
+        public float Weight, Lost;
     }
 
     private readonly GraspHand?[] graspHands = new GraspHand?[2];
     private const float GraspWait = 2f;                              // seconds the bodies are waited for before it goes the old way
-    private const float GraspRubDepth = 0.002f, GraspInDepth = 0.0147f;   // m past the entry, her size: rubbing her, and in (the old pose's inside tip)
+    private const float GraspRubDepth = 0.005f, GraspInDepth = 0.027f;   // m past the entry, her size: rubbing her, and in - the finger's own stroke, the hand stays
+    private const float GraspLostFor = 0.5f;                         // seconds a held arm that can't follow keeps its last pose before it goes the old way
     private const int GraspFingers = 0b10;                           // the middle finger in, as the old pose has it
 
     /// <summary>Whether this hold of yours may go by the grasp this frame: the settings, a stroking grip or fingering, nothing the
@@ -57,7 +58,7 @@ public sealed partial class Plugin {
     /// looked for, or the bodies are made, the arm stays as animated (the hand comes in from there once it's held). False: the old
     /// way poses it - refused, lost, waited for too long (then for the rest of the hold), or letting go of one never held.
     /// </summary>
-    private unsafe bool PoseGrasp(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, bool fingering, float depth,
+    private unsafe bool PoseGrasp(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
         var tree = Subtree(body, pose, ArmRoot(body, pose, side));
         var scene = SceneFor(hold, actor, pose);
@@ -69,7 +70,7 @@ public sealed partial class Plugin {
         if(mine.Hold != hold || mine.Scene != scene) {
             mine.Grasp.Release();
             mine.Way.Release();
-            (mine.Pose, mine.State, mine.Looked, mine.Weight) = (null, ArmState.None, 0, 0);
+            (mine.Pose, mine.State, mine.Looked, mine.Weight, mine.Lost) = (null, ArmState.None, 0, 0, 0);
         }
         (mine.Hold, mine.Scene, mine.Frame) = (hold, scene, renderFrame);
         armHandsFrame = renderFrame;   // (kept while it's used: DropArmHands)
@@ -96,19 +97,21 @@ public sealed partial class Plugin {
             var asked = false;
             if(fingering) {
                 if(asked = MeasuredGraspOpening(hold.Actor, hold.FingerWhich, rootAt, rootTurn, out var opening))
-                    state = mine.Grasp.Finger(frame, opening, depth, GraspFingers, scene.Surface, left[..own], dt);
+                    state = mine.Grasp.Finger(frame, opening, depth, deepest, GraspFingers, scene.Surface, left[..own], dt);
             } else if(asked = MeasuredShaftTube(hold.Actor, mine.Tube, rootAt, rootTurn, config.PenisFit, hold.StrokeThick, hold.GripPointWorld, out var share))
                 state = mine.Grasp.Tube(frame, mine.Tube, share, !hold.ThumbToBase, scene.Surface, left[..own], left[own..], dt);
             // (not measured this frame: the held arm stays as it was)
             if(!asked && mine.Pose == null) return GraspWaits(hold, side, pose, tree, blendFrom, dt, fingering ? "her opening isn't measured" : "the shaft isn't measured", false);
             if(asked) {
                 if(state != mine.State && (state is ArmState.Held or ArmState.Refused or ArmState.Lost) && LoggingOn)
-                    Log.Information(FormattableString.Invariant($"[grasp] your {SideName[side]} hand {(fingering ? "fingering" : "on the shaft")}: {state} ({mine.Grasp.Queries} questions, {mine.Grasp.Room * 1000:0.0} mm to spare)"));
+                    Log.Information(FormattableString.Invariant($"[grasp] your {SideName[side]} hand {(fingering ? "fingering" : "on the shaft")}: {state} ({mine.Grasp.Queries} questions, {mine.Grasp.Room * 1000:0.0} mm off the body)"));
                 mine.State = state;
                 if(state == ArmState.Held) {
-                    (mine.Pose, hold.Grasp, hold.GraspWaited, hold.Away) = (mine.Grasp.Pose, true, 0, false);
+                    (mine.Pose, hold.Grasp, hold.GraspWaited, hold.Away, mine.Lost) = (mine.Grasp.Pose, true, 0, false, 0);
                     hold.GraspTold = ToldGrasp.Of(mine.Grasp.Tell(), hold.GraspTold);
-                } else if(state is ArmState.Refused or ArmState.Lost) return GraspNot(hold, side, state == ArmState.Lost ? "the body moved into its arm" : "no arm holds it");
+                } else if(state == ArmState.Refused) return GraspNot(hold, side, "no arm holds it");
+                // (past its reach or its joints for a moment: the last pose stays - only for good does it go the old way)
+                else if(state == ArmState.Lost && (mine.Lost += Math.Clamp(dt, 0f, 0.1f)) > GraspLostFor) return GraspNot(hold, side, "its arm can't follow");
             }
         }
         if(mine.Pose is not { } arm || !frame.IsValid) return GraspWaits(hold, side, pose, tree, blendFrom, dt, "still looking", false);
@@ -167,7 +170,7 @@ public sealed partial class Plugin {
     /// opening and the stroke as it runs here. False: not this way this frame (not measured here, their bones not ready, or no arm
     /// comes of it here) - the old way shows it.
     /// </summary>
-    private unsafe bool PoseToldGrasp(HandHold hold, int side, nint actor, Body body, hkaPose* pose, bool fingering, float depth,
+    private unsafe bool PoseToldGrasp(HandHold hold, int side, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
         if(hold.GraspTold is not { } told || ToldBody(actor, pose, out _) is not var (made, sides)) return false;
         var arm = sides[side];
@@ -186,7 +189,7 @@ public sealed partial class Plugin {
         if(!hold.Releasing) {
             SolvedArm here = default;
             if(fingering) {
-                if(MeasuredGraspOpening(hold.Actor, hold.FingerWhich, rootAt, rootTurn, out var opening)) here = ArmGrasp.Build(rig, frame, opening, depth, told.Value);
+                if(MeasuredGraspOpening(hold.Actor, hold.FingerWhich, rootAt, rootTurn, out var opening)) here = ArmGrasp.Build(rig, frame, opening, depth, deepest, told.Value);
             } else if(MeasuredShaftTube(hold.Actor, arm.Tube, rootAt, rootTurn, config.PenisFit, hold.StrokeThick, hold.GripPointWorld, out var share))
                 here = ArmGrasp.Build(rig, frame, arm.Tube, share, told.Value);
             // (they stand or are built otherwise here: an arm past what may be kept isn't shown - taken again only well inside it)

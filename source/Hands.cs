@@ -3001,7 +3001,7 @@ public sealed partial class Plugin {
             var fingering = false;
             Vector3 fingerTipWanted = default;   // (as drawn - not undone for Customize+ as the rest is below)
             Vector3 fingerMiddleAt = default, fingerLastAt = default, fingerTipAt = default, fingerIndexBeside = default;
-            float fingerDepth = 0, fingerGraspDepth = 0;   // (...the grasp's: m past her entrance, her size - HandGrasp.cs)
+            float fingerDepth = 0, fingerGraspDepth = 0, fingerGraspDeepest = 0;   // (...the grasp's: m past her entrance, her size, and the stroke's deepest - HandGrasp.cs)
             var herPose = hold.Finger ? Pose(hold.Actor, out _) : null;
             if(hold.Finger && !hold.Slap && !grip && hold.FingerHole != null && herPose != null && herPose->Skeleton != null &&
                Root(hold.Actor, out var herAt, out var herTurn, out var herScale) && Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_kosi"), out var kosiAt, out var kosiTurn)) {
@@ -3086,6 +3086,7 @@ public sealed partial class Plugin {
                 // (how deep, once in: half a centimetre rubbing her, one and a half in her)
                 fingerDepth = (0.005f + 0.01f * shapeT) * raceScale;
                 fingerGraspDepth = (GraspRubDepth + (GraspInDepth - GraspRubDepth) * shapeT) * raceScale * herScale.Y;
+                fingerGraspDeepest = GraspInDepth * raceScale * herScale.Y;
                 // (and what the body bends forward to reach, if it has to: the further of the two knuckles - the same all
                 // through the stroke, so the arm does the in and out, not the body - FingerReachBend)
                 var reachRub = Anal(KosiAt(rub.Knuckle) + moved);
@@ -3610,8 +3611,8 @@ public sealed partial class Plugin {
             var grasped = false;
             if(local ? GraspFor(hold, actor, afterKiss, grip, fingering) : GoesToldGrasp(hold, actor, afterKiss, grip, fingering))
                 using(Time("hands: grasp"))
-                    grasped = local ? PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, fingering, fingerGraspDepth, rootAt, rootTurn, rootScale, blendFrom, touched, dt)
-                        : PoseToldGrasp(hold, side, actor, body, pose, fingering, fingerGraspDepth, rootAt, rootTurn, rootScale, blendFrom, touched, dt);
+                    grasped = local ? PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, fingering, fingerGraspDepth, fingerGraspDeepest, rootAt, rootTurn, rootScale, blendFrom, touched, dt)
+                        : PoseToldGrasp(hold, side, actor, body, pose, fingering, fingerGraspDepth, fingerGraspDeepest, rootAt, rootTurn, rootScale, blendFrom, touched, dt);
             if(local && !grasped) hold.GraspTold = null;   // (shown the old way here: the pairs aren't told otherwise)
             if(grasped) {
                 hold.ReachMoveDue = false;
