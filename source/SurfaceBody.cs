@@ -54,6 +54,8 @@ public sealed partial class Plugin {
         public readonly Vector3 Shoulder(int side) => side == 0 ? Left : Right;
         public readonly float Arm(int side) => side == 0 ? ArmLeft : ArmRight;
     }
+    private readonly Dictionary<(nint Who, int Side), (Vector3 Wrist, long At)> rpReaches = new();   // (a hand pouring into what stands somewhere: where that wrist's to be. The body bends to it as to one that's on something)
+
     private sealed class LeanBody {
         public LeanBase Base;                                    // (calm: what's decided isn't, by a breath)
         public bool Calm;
@@ -500,6 +502,12 @@ public sealed partial class Plugin {
                 wall |= lean.Wall;
             }
         }
+        // (a hand pouring into what stands there: down and over to that too)
+        for(var side = 0; side < 2 && free; side++)
+            if((side == 0 ? left : right) == null && rpReaches.TryGetValue((who, side), out var reaches) && Environment.TickCount64 - reaches.At < 400 && Root(who, out var atNow, out var turnNow, out var sizeNow)) {
+                var wrist = Vector3.Transform(reaches.Wrist - atNow, Quaternion.Inverse(turnNow)) / sizeNow;
+                if(side == 0) left = wrist; else right = wrist;
+            }
         for(var side = 0; side < 2; side++) if(body.Stops[side] is { } stop) walls[side] = LeanWallOf(body.Base, hips, stop.At, stop.Way, stop.Keep, stop.On, toModel, scale);
         var (one, two) = (body.Feet[0], body.Feet[1]);
         var pair = RemoteFor(who);

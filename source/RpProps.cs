@@ -141,6 +141,7 @@ public sealed partial class Plugin {
         public string Told = string.Empty; public int ToldTimes; public double ToldAt, ToldNew, ToldLast;   // (yours, as pairs are told of it: RpTold.cs)
         public bool Cradled;                               // (in both hands, as a shaker's shaken)
         public bool WasIn, Fresh;                          // (in its pack; just out of it, not lit yet)
+        public string Has = string.Empty; public float PutBy = -1;   // (a lent one: what's in it; put by where it was got from - for so long, seconds)
         public bool WasMouth, Lent;                        // (between the lips; a lighter only there to light one with: put away after)
         public Hand? Was;                                  // (whose hand it was in, last frame - let go, or picked up: over to there, not all at once)
         public Vector3 FromAt;
@@ -279,6 +280,8 @@ public sealed partial class Plugin {
     private void RpLetGo(long id) {
         if(!rpItems.TryGetValue(id, out var item) || item.Going) return;
         var p = item.P;
+        // (one that's lent for a drink: it's at their back, and gone there. The hand stays for the next)
+        if(p.Kept && !p.Busy && item.Shown) { if(item.PutBy < 0) item.PutBy = 0; return; }
         // (a pack, one still in it: back in the pocket with them)
         if((p.Brought || p.Pack != null) && p.Busy) { rpScene?.Stop(p.Owner, p.Id); return; }
         if(p.Side is not { } hand || p.Pack != null || !item.Shown || !rpArms.TryGetValue(((nint)p.Owner, RpSide(hand)), out var arm) || arm.Weight <= .02f) { RpRemove(id); return; }
@@ -361,7 +364,8 @@ public sealed partial class Plugin {
         }
         // (never taken out: gone with its pack)
         foreach(var id in rpItems.Where(i => i.Value.From.Length == 0 && i.Value.P is { Pack: not null, Busy: false } && rpTakeNext?.One != i.Key && rpWithNext?.One != i.Key).Select(i => i.Key).ToArray()) RpRemove(id);
-        foreach(var id in rpItems.Where(i => i.Value.Lent && !i.Value.P.Busy && rpLightNext?.With != i.Key && rpTakeNext?.Pack != i.Key && rpWithNext?.With != i.Key && rpWithNext?.One != i.Key && rpStep == null).Select(i => i.Key).ToArray()) RpLetGo(id);
+        foreach(var id in rpItems.Where(i => i.Value.Lent && !i.Value.P.Busy && rpLightNext?.With != i.Key && rpTakeNext?.Pack != i.Key && rpWithNext?.With != i.Key && rpWithNext?.One != i.Key && rpStep == null && !(rpMaking != null && i.Value.P.Kept)).Select(i => i.Key).ToArray()) RpLetGo(id);
+        foreach(var by in rpItems.Values.Where(i => i.PutBy >= 0).ToArray()) if((by.PutBy += Math.Clamp(lastDt, 0, .1f)) > .15f) RpRemove(by.P.Id);
         RpPlacedLeft(Math.Clamp(lastDt, 0, .1f));
         RpWhoHasModels();
         foreach(var item in rpItems.Values) {
@@ -432,6 +436,11 @@ public sealed partial class Plugin {
         }
         foreach(var edit in rpEditsTheirs.Values) edit.Step(lastDt);
         scene.Tick(clock.Elapsed.TotalSeconds);
+        // (a hand over what stands there: down to it with them)
+        foreach(var to in scene.Reaches) {
+            rpReaches[((nint)to.Actor, RpSide(to.Side))] = (to.Wrist, Environment.TickCount64);
+            if(SelfActor()?.Address == (nint)to.Actor) leanLooks = Math.Max(leanLooks, Environment.TickCount64 - 250);
+        }
         var posed = new List<nint>();
         foreach(var (key, arm) in rpArms.ToArray()) {
             var item = RpHeld(key.Who, key.Side);
@@ -466,6 +475,7 @@ public sealed partial class Plugin {
         foreach(var gone in rpItems.Values.Where(i => i.Going && (i.P.Side is not { } was || !rpArms.TryGetValue(((nint)i.P.Owner, RpSide(was)), out var down) || down.Weight <= 0)).ToArray()) RpRemove(gone.P.Id);
         foreach(var item in rpItems.Values) {
             var most = (item.Going || item.P.Side is { } on && !item.P.Mouth && RpStowed((nint)item.P.Owner, RpSide(on))) && item.P.Side is { } side && rpArms.TryGetValue(((nint)item.P.Owner, RpSide(side)), out var held) ? Math.Clamp((held.Weight - .04f) / .30f, 0, 1) : 1;
+            if(item.PutBy >= 0) most = MathF.Min(most, 1 - Math.Clamp(item.PutBy / .14f, 0, 1));
             item.There = item.Hidden ? most : item.Shown ? MathF.Min(most, item.There + lastDtRp / .22f) : item.There;
         }
         foreach(var item in rpItems.Values) {
@@ -1227,6 +1237,7 @@ public sealed partial class Plugin {
         if(p.Rig.Tops.Length > 0 || p.Rig.Straw.Length > 0 || p.Rig.Garnish.Length > 0) {
             var step = Math.Clamp(lastDtRp, 0, .1f);
             item.Stands = Math.Clamp(item.Stands + (p.Placed ? 4 : -6) * step, 0, 1);
+            RpStrawTurns(item);
             // (its end to whoever's drinking, or about to: it swings round there)
             if(p.ByStraw && !p.Placed && rpLips.TryGetValue((nint)p.Owner, out var mouth)) {
                 var to = Vector3.Transform(mouth.Lips.At - at, back);
@@ -1238,6 +1249,14 @@ public sealed partial class Plugin {
             GlassTops.Pose(item.DrinkParts, p.Rig, item.Dropped ? p.Tops & (Top.Salt | Top.Lid) : p.Tops, drink, p.Fill, item.Stands, item.StrawBy + p.Turns);
         }
         return item.DrinkParts;
+    }
+
+    /// <summary>Stirred with it: from then on it is where that left it, and swings round to a face from there. (Added on for good, it was as far
+    /// past the lips as it had been stirred round.)</summary>
+    private void RpStrawTurns(RpItem item) {
+        var p = item.P;
+        if(p.Turns == 0 || rpScene?.Doing(p.Id) is { Action: Use.Stir }) return;
+        (item.StrawBy, p.Turns) = (SwingWrap(item.StrawBy + p.Turns), 0);
     }
 
     /// <summary>An open glass turned over (its mouth past level, downwards): out it all runs. A bottle's corked.</summary>

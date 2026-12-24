@@ -13,16 +13,17 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // ---- up to it first (the steps are SurfaceBody.cs's: only how it's drawn, and you stay there till you walk off)
 
-    private (Vector3 At, int Side, Action Does, double Since, bool Went)? rpStep;
+    private (Vector3 At, int Side, Action Does, double Since, bool Went, Vector3? Hand)? rpStep;
     private bool rpArrived;
 
     /// <summary>Does that hand get there from where you are?</summary>
     private bool RpArmGets(nint me, int side, Vector3 at, float share = .80f) =>
         RpTrack(me) && rpArms.TryGetValue((me, side), out var arm) && LeanArm(me, side, arm) is { } b && Vector3.Distance(at, b.Shoulder) <= share * arm.Length * b.Scale;
 
-    private void RpUpTo(Vector3 at, int side, Action does) {
-        if(SelfActor() is not { } me || !config.GrabObjects || leanStayOff || side is not (0 or 1) || RpArmGets(me.Address, side, at + Vector3.UnitY * .18f)) { rpStep = null; does(); return; }
-        rpStep = (at, side, does, clock.Elapsed.TotalSeconds, false);
+    /// <summary>hand: where that wrist's to be for it, if that's not just over it (a bottle's beside the glass it's poured into, not above it).</summary>
+    private void RpUpTo(Vector3 at, int side, Action does, Vector3? hand = null) {
+        if(SelfActor() is not { } me || !config.GrabObjects || leanStayOff || side is not (0 or 1) || (hand is { } there ? RpArmGets(me.Address, side, there, .90f) : RpArmGets(me.Address, side, at + Vector3.UnitY * .18f))) { rpStep = null; does(); return; }
+        rpStep = (at, side, does, clock.Elapsed.TotalSeconds, false, hand);
     }
 
     /// <summary>(The UI, every frame) on the way there.</summary>
@@ -31,12 +32,13 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) { rpStep = null; return; }
         var waited = clock.Elapsed.TotalSeconds - step.Since;
         leanLooks = Environment.TickCount64;                 // (the body's read, what stands there's looked at)
+        if(step.Hand is { } to) rpReaches[(me.Address, step.Side)] = (to, Environment.TickCount64);
         if(!step.Went) {
             if(GameGui.WorldToScreen(step.At, out var on)) { Volatile.Write(ref surfaceWish, new SurfaceWish(SurfaceUv(on), .05f, step.At, leanLooks)); LeanLookWide(me.Address, step.At); }
             if(waited < .22 || !leanBodies.TryGetValue(me.Address, out var body) && waited < 1) return;
             if(body == null || !LeanFree(me.Address)) { rpStep = null; step.Does(); return; }
             var scale = MathF.Max(rootScale.Y, .05f);
-            var wrist = Vector3.Transform(step.At + Vector3.UnitY * (.18f * scale) - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
+            var wrist = Vector3.Transform((step.Hand ?? step.At + Vector3.UnitY * (.18f * scale)) - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
             var stands = LeanStands(body.Base, step.Side == 0 ? wrist : null, step.Side == 1 ? wrist : null, LeanGoes(body.Base, wrist, LeanKeep(me.Address, step.At) / scale));
             if(stands.To(body.Goal) > .03f) (body.Goal, body.Stays) = (stands, true);
             rpStep = step with { Went = true, Since = clock.Elapsed.TotalSeconds };
@@ -189,13 +191,14 @@ public sealed partial class Plugin {
     internal static string RpComesIn(string thing) => thing switch {
         "vodka" or "gin" or "rum" or "tequila" => "rp_vodka",
         "whiskey" or "brandy" or "darkrum" => "rp_whiskey",
-        "herbal" or "coffeeliqueur" or "bitterorange" or "redvermouth" or "amaretto" => "rp_liqueur",
-        "redwine" => "rp_winebottle", "champagne" => "rp_champagne", "beer" => "rp_beer_lager", "stout" => "rp_beer_amber",
+        "herbal" or "coffeeliqueur" or "bitterorange" or "redvermouth" or "dryvermouth" or "amaretto" or "orangeliqueur" or "blueliqueur" or "irishcream" or "melonliqueur" or "peachliqueur" or "elderflower" or "mintliqueur" or "absinthe" => "rp_liqueur",
+        "redwine" or "whitewine" or "rose" => "rp_winebottle", "champagne" => "rp_champagne", "beer" or "cider" => "rp_beer_lager", "stout" => "rp_beer_amber",
         "espresso" or "coffee" or "coldbrew" => "rp_coffeepot",
-        "blacktea" or "greentea" or "herbtea" or "fruittea" or "mintea" or "chai" or "matcha" => "rp_teapot",
-        "milk" or "foam" or "creamy" or "oatmilk" or "coconut" or "icecream" or "condensed" or "cocoa" or "whitecocoa" => "rp_milkjug",
-        "cola" => "rp_can_cola", "water" => "rp_water",
-        _ => "rp_bottle",
+        "blacktea" or "greentea" or "herbtea" or "fruittea" or "mintea" or "chai" or "matcha" or "hotwater" => "rp_teapot",
+        "milk" or "foam" or "creamy" or "oatmilk" or "coconut" or "icecream" or "cocoa" or "whitecocoa" or "taro" or "cookie" => "rp_milkjug",
+        "cola" or "creamsoda" => "rp_can_cola", "lemonade" or "gingerale" or "orangesoda" => "rp_can_citrus", "energy" => "rp_can_energy", "water" or "soda" or "tonic" => "rp_water",
+        "sugar" or "vanilla" or "caramel" or "chocsyrup" or "honey" or "mintsyrup" or "melonsyrup" or "grenadine" or "bluerasp" => "rp_syrup",
+        _ => "rp_juice",
     };
 
     private void RpAdd(RpItem into, string thing, bool slowly) {
@@ -262,9 +265,11 @@ public sealed partial class Plugin {
         var side = RpAddHand(me, into);
         if(side < 0 || into.P.Placed && !RpAdopt(into)) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
         RpHandOff(me, side);
-        if(RpEquip(me, side, RpComesIn(thing), ml > 60 || add != null ? 1 : .7f, out rpSaid) is not { } from) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
+        if(RpEquip(me, side, RpComesIn(thing), ml > 60 || add != null ? .95f : .7f, out rpSaid) is not { } from) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
         from.Lent = true;
+        from.Has = thing;
         scene.Holds(from.P.Id, thing, slowly);
+        scene.Make(from.P.Id, true, true);                   // (up from their back with it, not from nowhere)
         rpPourMl = ml;
         if(add != null) (add.From, rpAddPours) = (from.P.Id, add);
         rpWithNext = (from.P.Id, into.P.Id, Use.Pour, true, clock.Elapsed.TotalSeconds);

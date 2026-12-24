@@ -20,6 +20,7 @@ public sealed partial class Plugin {
 
     /// <summary>A prop out of sight: its stand-in not shown.</summary>
     private unsafe void RpHide(RpItem item) {
+        item.P.Seen = null;                                 // (what goes by how it's drawn doesn't wait for that)
         if(!item.Shown && item.Hidden) return;
         var draw = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)RpModelOf((nint)item.P.Owner, item.Slot);
         if(draw == null) return;

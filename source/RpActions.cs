@@ -26,6 +26,7 @@ public sealed partial class PropScene
         internal bool Held;                                 // (as long as it's held on: gone on with)
         internal double Was;
         internal int Heard;
+        internal bool Missed;                               // (never got to where it was to be poured)
         internal Vector3 LastTarget,OutWay;internal Pose Out;  // (out of something: where it was in it, which way it went - by the chest)
     }
     /// <summary>A bottle, a can, a pot: what others are filled from. Nobody pours one glass into another.</summary>
@@ -93,7 +94,7 @@ public sealed partial class PropScene
         {
             if(t==p||t.Busy||t.Rig.Kind!="drink"||t.Rig.Cap.Length>0||t.Rig.Can||t.Fill>=1||
                !Allowed(actor,t.Owner,t.Id,Access.PourInto))continue;
-            if(t.Placed?Vector3.Distance(t.Grip.At,a.Shoulder(p.Side.Value))<2.2f:Reach(a,p.Side.Value,PourFrom(p,t,a,TiltOf(p,Runs,p.Fill),Runs,.10f).At))yield return t;   // (what stands there: gone up to)
+            if(t.Placed?Vector3.Distance(t.Grip.At,a.Shoulder(p.Side.Value))<2.2f:Reach(a,p.Side.Value,t.Side==null||t.Owner==actor?a.Shoulder(p.Side.Value):PourHand(p,t,a,p.Side.Value)))yield return t;   // (what stands there: gone up to)
         }
     }
     const float SureReach=4;
@@ -193,9 +194,9 @@ public sealed partial class PropScene
         if(r.Action is Use.Sip or Use.Finish){job.Gulp=new(r.Action==Use.Sip?RpGulp.Pace.Sip:r.Fast?RpGulp.Pace.Chug:RpGulp.Pace.Gulps,p.Strength);job.Held=r.Action==Use.Finish;p.Near=p.Tipped=0;}
         if(r.Action==Use.Pour)
         {
+            // (what they hold themselves comes up to it; what stands there, they've gone up to and bent down for: only what's out of the question)
             var a=actors[r.Actor];
-            if(!r.Sure)foreach(float fill in new[]{p.Fill,Math.Max(.02f,p.Fill-Measure/p.Capacity)})
-                if(Vector3.Distance(PourFrom(p,t,a,TiltOf(p,Runs,fill),Runs,Falls(p,t,a,TiltOf(p,Runs,fill),Runs,default)).At,a.Shoulder(p.Side.Value))>a.Reach*1.06f)return Reject("Too far away. Step closer.");
+            if(!r.Sure&&(t.Placed||t.Owner!=r.Actor)&&Vector3.Distance(PourHand(p,t,a,p.Side.Value),a.Shoulder(p.Side.Value))>a.Reach*(t.Placed?1.75f:1.12f))return Reject("Too far away. Step closer.");
             job.Held=r.Hold;if(r.Ml>0){job.Held=false;job.Flow.Want=r.Ml;}
         }
         // (a can, a beer, a bottle with its cap on: off with that first)
@@ -264,7 +265,7 @@ public sealed partial class PropScene
         // (a lighter's shut first)
         if(job.Opening){End(job,"stopped");return true;}
         if(job.Gulp!=null&&clock-job.Start>There(job.P)){job.Held=false;return true;}
-        if(job.Flow!=null&&clock-job.Start>Approach){job.Held=false;if(job.Flow.Sent>0)job.Flow.Want=MathF.Min(job.Flow.Want,job.Flow.Sent);return true;}
+        if(job.Flow!=null&&clock-job.Start>PourThere){job.Held=false;if(job.Flow.Sent>0)job.Flow.Want=MathF.Min(job.Flow.Want,job.Flow.Sent);return true;}
         if(job.R.Action==Use.Flick){if(float.IsPositiveInfinity(job.Hold))job.Hold=(float)(clock-job.Start);return true;}
         // (one out of a pack: let go of before it's out, the pack taken away with it; after that it's soon done)
         if(job.R.Action==Use.TakeOne){float at=(float)(clock-job.Start);if(at<TakenAt&&float.IsPositiveInfinity(job.Hold))job.Hold=at;return true;}
@@ -278,7 +279,7 @@ public sealed partial class PropScene
         if(j.R.Action==Use.Pour)
         {
             // Credit liquid still travelling to the source on interruptions.
-            j.P.Fill=Math.Clamp(j.Initial-(j.T.Fill-j.Other)*j.T.Capacity/j.P.Capacity,0,1);
+            j.P.Fill=Math.Clamp(j.Initial-(j.T.Fill-j.Other)*j.T.Capacity*j.Flow.Drains/j.P.Capacity,0,1);
         }
         // (broken off on the way: in a hand, it's that one's)
         if(j.P.Side!=null)j.P.Mouth=false;
@@ -388,11 +389,7 @@ public sealed partial class PropScene
                 p.Side=null;p.Grip=to;
                 return "complete";
             }
-            case Use.Pour:
-            {
-                if(RunPour(j,a,u,window,gate) is {} why)return why;
-                break;
-            }
+            case Use.Pour:return RunPour(j,a,age);
             case Use.Sip:case Use.Finish:
             {
                 var rig=p.Rig;
@@ -492,7 +489,8 @@ public sealed partial class PropScene
     {
         if(seconds<clock||!double.IsFinite(seconds))throw new ArgumentOutOfRangeException(nameof(seconds));
         foreach(var p in items.Values){p.Cools((float)Math.Clamp(seconds-clock,0,5));if(p.Lipping)SettleLips(p,(float)(seconds-clock));Lives(p,(float)(seconds-clock));if(p.Flung>=0){p.Flung+=(float)Math.Clamp(seconds-clock,0,.25);if(p.Flung>1.2f)p.Flung=-1;}}
-        clock=seconds;Pipes();faces.Clear();effects.Clear();assists.Clear();heard.Clear();throats.Clear();running.Clear();caps.Clear();
+        Raise((float)Math.Clamp(seconds-clock,0,.1));
+        clock=seconds;Pipes();reaches.Clear();faces.Clear();effects.Clear();assists.Clear();heard.Clear();throats.Clear();running.Clear();caps.Clear();
         // (one just hanging there: the lips round it)
         facesOf.Clear();
         foreach(var p in items.Values)if(p.Pack==null&&(p.On==null||!p.Placed))Rest(p);
@@ -504,6 +502,10 @@ public sealed partial class PropScene
             if(reason!=null)End(job,reason);
         }
         foreach(var p in items.Values)if(p.Mouth&&p.Side==null&&!p.Busy&&actors.ContainsKey(p.Owner)){faces.Add(new(p.Owner,Use.ToLips,0,HangPucker*(1-.6f*MathF.Abs(p.Aside)),0,0,0,0,0,HangShow,Round:LipsRound(p)));facesOf.Add(-p.Id);}
+        // (between one thing that goes in it and the next: their eyes on it still)
+        foreach(var p in items.Values)if(p.Making&&!p.Kept&&!p.Busy&&actors.ContainsKey(p.Owner)&&!faces.Exists(c=>c.Actor==p.Owner)){Watches(p.Owner,Use.Pour,RimOf(p),.60f);facesOf.Add(-1_000_000-p.Id);}
+        // (...and down to it still: they don't straighten up in between)
+        foreach(var p in items.Values)if(!p.Making||!p.Placed)p.Wants=null;else if(p.Wants is {} wants&&!reaches.Exists(q=>q.Actor==wants.Actor))reaches.Add(wants);
         SettleFaces();
         foreach(var p in items.Values)
         {

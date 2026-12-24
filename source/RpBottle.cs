@@ -13,12 +13,14 @@ public sealed partial class PropScene
     // ---- a pour
     sealed class Flowing
     {
-        internal float Tilt,Rate,Sent,Want=float.PositiveInfinity;internal float Off,Fall;internal Vector3 Nudge;   // (Nudge: put right by so much, to land in the middle)
+        internal float Tilt,Turns,Rate,Sent,Want=float.PositiveInfinity;internal float Off=9,Moves=9;internal Vector3 Nudge,LipWas;   // (Off: how far beside the middle of the rim it'd come down, in rims; Moves: how fast its lip goes, m/s; Nudge: put right by so much)
         internal readonly Queue<(double At,float Ml)> Falling=new();
         internal bool Ends;
+        internal float Ramp,Lip=8,Most,Drains=1,Neck=float.NaN,LeftAt=-1,Over;   // (Ramp: it doesn't come all at once; Lip: what the lip's held for, a moment behind; ml a second; how much less a lent one's seen to go down; its neck's way round; when it's taken away again; how high over the rim)
     }
     internal const float Runs=30, RunsFast=62;
-    const float Measure=45, FallsFor=.20f, FallsFrom=.20f;   // (ml: a tap's worth; ml a second; s and m from the lip down)
+    const float Measure=45, FallsFor=.12f;                             // (ml: a tap's worth; ml a second; s from the lip down)
+    const float PourThere=.74f, PourBack=.64f, LipOver=.040f;          // (s; m from the lip down to the rim)
     // How each kind of glass lets it out - worked out once.
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PropRig,RpFlow> flows=new();
     static RpFlow FlowOf(PropRig rig)=>rig.Kind=="drink"&&rig.Inner.Length>1?flows.GetValue(rig,r=>new RpFlow(r)):null;
@@ -28,101 +30,216 @@ public sealed partial class PropScene
     readonly List<Running> running=new();
     internal IReadOnlyList<Running> Pours=>running;
 
-    static Quaternion PourTurn(Prop p,ActorPose actor,float tilt)
-    {
-        // Rolled inward, as a wrist pours: the neck toward the body's middle and a little back.
-        var ahead=Unit(Flat(actor.Lips.Axis(Z)),Z);
-        var inward=Vector3.Transform(-Sign(p.Side)*X,Facing(ahead));
-        return Facing(Unit(inward-ahead*.3f,inward))*Rot(X,tilt-MathF.PI/2);
-    }
     internal static Vector3 LipOf(PropRig rig)=>rig.Spout.Length==3?new Vector3(rig.Spout[0],rig.Spout[1],rig.Spout[2]):rig.Kind=="shaker"?new Vector3(0,0,.218f):new Vector3(rig.Rim)-(rig.Cap.Length>0?default:Y*rig.Wall[^1][1]);
     internal static float LipWide(PropRig rig)=>rig.Spout.Length==3?.007f:rig.Kind=="shaker"?.011f:rig.Wall[^1][1];
+    /// <summary>...and as it's held: over an edge, the lowest of that, whichever way round it is.</summary>
+    internal static Vector3 LipAt(PropRig rig,Quaternion turn)
+    {
+        if(rig.Spout.Length==3||rig.Kind=="shaker"||rig.Cap.Length>0)return LipOf(rig);
+        var down=Vector3.Transform(-Y,Quaternion.Inverse(turn));return new Vector3(rig.Rim)+Unit(new(down.X,down.Y,0),-Y)*rig.Wall[^1][1];
+    }
     // (out of a neck along it; over an edge ahead and a little down)
     internal static Vector3 PourWay(Quaternion turn){var axis=Vector3.Transform(Z,turn);return Unit(Flat(axis)+Y*MathF.Min(axis.Y,-.25f),-Y);}
-    // Where a hand has it, for what runs out to land in the middle of the glass.
-    static Pose PourFrom(Prop p,Prop t,ActorPose a,float tilt,float rate,float falls=FallsFrom)
+
+    // ---- both hands at it ("Drink motions"): the glass up before them, what's poured over it, short of nothing in between
+    static readonly Vector3 GlassRim=new(.020f,-.195f,.285f);          // (its rim, off the middle of the shoulders, x to the hand that has it)
+    static readonly Vector3 GlassSide=new(-.866f,0,-.5f);              // (which side of it that hand's on: as for what's put on it)
+    // (a lent one's got from their back, by way of the hip, and put back so: off its own shoulder; how far round its neck points and how far over it
+    // is, radians; which side of it the hand's on, degrees. What a wrist does there without being bent)
+    readonly record struct Held_(Vector3 At,float Neck,float Tilt,float Side);
+    static readonly Held_ AtTheirBack=new(new(.080f,-.390f,-.055f),.52f,1.26f,195), ByTheirHip=new(new(.100f,-.295f,.185f),.52f,.52f,208);
+    /// <summary>A glass held up to be poured into, dressed.</summary>
+    static Pose HeldUp(ActorPose a,Prop t)
     {
-        var q=PourTurn(p,a,tilt);
-        var into=EffectCues.Socket(t.Rig,t.Grip.At,t.Grip.Turn,t.Size,new Vector3(0,0,t.Rig.Surface(Math.Clamp(t.Fill,.05f,1)).z));
-        var ahead=RpStream.Ahead(PourWay(q)*RpStream.Leaves(rate,LipWide(p.Rig)),falls*t.Size);
-        var lip=into+Y*(falls*t.Size)-ahead;
-        return new(lip-Vector3.Transform((LipOf(p.Rig)-p.Rig.Anchor)*p.Size,q),q);
+        var f=FrontOf(a,t.Side);var turn=HandleTo(t,f.Turn(Upright),f.Way(GlassSide));
+        var at=f.At(GlassRim)-Vector3.Transform((new Vector3(t.Rig.Rim)-t.Rig.Anchor)*t.Size,turn);
+        // (clear of their chest, however much of it there is)
+        if(a.Room!=null){var off=Vector3.Transform(at-f.Middle,Quaternion.Inverse(f.Chest));at=f.Middle+Vector3.Transform(a.Room.Clear(t.Rig,t.Size,Quaternion.Normalize(Quaternion.Inverse(f.Chest)*turn),off,a.RoomScale,-1),f.Chest);}
+        return new(at,turn);
     }
-    static float Falls(Prop p,Prop t,ActorPose a,float tilt,float rate,Vector3 nudge)
+    // (a cup by its handle: that's where the hand is, whichever side of it that's to be)
+    static Quaternion HandleTo(Prop p,Quaternion turn,Vector3 hand)
     {
-        // (never under five over its rim)
-        float least=MathF.Max(0,t.Rig.Rim[2]-t.Rig.Surface(Math.Clamp(t.Fill,.05f,1)).z)+.05f;
-        for(float fall=MathF.Max(FallsFrom,least);fall>least;fall-=.025f)if(Vector3.Distance(PourFrom(p,t,a,tilt,rate,fall).At+nudge,a.Shoulder(p.Side.Value))<.93f*a.Reach)return fall;
-        return least;
+        if(p.Turned is not {} turned||p.AsGripped!=null||p.Rig.Spout.Length==3||p.Rig.Cap.Length>0)return turn;
+        var own=Vector3.Transform(hand,Quaternion.Inverse(turn));
+        return Quaternion.Normalize(turn*Rot(Z,MathF.Atan2(own.Y,own.X)+(p.Side==Hand.Right?turned:180-turned)*MathF.PI/180));
     }
-    /// <summary>How far off where it's to go in at a glass's rim it comes down (level): a little on this side of the middle, it's on its way across.</summary>
-    internal static Vector3 Lands(Prop p,Pose from,float rate,Prop t,Pose into)
+    // Up and down with it, as long as there's something to be done to it; and one that's lent, at their back till it's wanted.
+    void Raise(float dt)
     {
-        var lip=EffectCues.Socket(p.Rig,from.At,from.Turn,p.Size,LipOf(p.Rig));
-        var rim=EffectCues.Socket(t.Rig,into.At,into.Turn,t.Size,new Vector3(0,0,t.Rig.Rim[2]));
-        var ahead=RpStream.Ahead(PourWay(from.Turn)*RpStream.Leaves(rate,LipWide(p.Rig)),MathF.Max(lip.Y-rim.Y,.01f));
-        return Flat(lip+ahead-rim)+Unit(Flat(ahead),default)*(t.Rig.Inner[^1][1]*t.Size*.30f);
+        foreach(var p in items.Values)
+        {
+            bool up=false;
+            if(p.Side!=null&&p.Rig.Kind=="drink"&&p.Mouth==false)
+            {
+                up=p.Making&&!p.Kept;
+                foreach(var j in jobs)if(j.Flow!=null&&j.T==p&&j.P.Owner==p.Owner&&j.Flow.LeftAt<0)up=true;
+            }
+            p.Raised=Math.Clamp(p.Raised+(up?dt/PourThere:-dt/.90f),0,1);
+        }
     }
-    string RunPour(Job j,ActorPose a,float u,float window,float gate)
+    void HoldUp(Prop p,ActorPose a)
+    {
+        if(p.Side==null||p.Pack!=null)return;
+        if(p.Kept){var b=FromBack(p,a,0,default,HandleOf(p) is {} at?AtTheirBack with {Side=(p.Side==Hand.Left?180-at:at)+360}:AtTheirBack);p.Placing=true;p.Away=1;p.ToBe=b.At;p.Grip=b.At;p.HandWay=b.Way;return;}
+        if(p.Raised<=0)return;
+        float near=Smooth(p.Raised);var up=HeldUp(a,p);p.Up=up;
+        p.Placing=true;p.Away=near;p.ToBe=up;p.Grip=Pose.Blend(p.Grip,up,near);p.HandWay=FrontOf(a,p.Side).Way(GlassSide);
+    }
+    // Which way a neck points as it's poured from, and which side of the bottle its hand's on: the easiest there is for the arm, looked for
+    // offline by where the glass is. (degrees round from straight ahead, toward the other hand; the side in the bottle's own axes)
+    static float NeckFor(Vector3 rim)=>Math.Clamp(74-140*rim.X-60*MathF.Max(0,rim.Z-.34f)-80*MathF.Max(0,-.32f-rim.Y),10,112);
+    static float HandSide(float high)=>Math.Clamp(280+(high+.17f)*150,240,320);
+    static Vector3 HandOn(Prop p,float side){float s=side*MathF.PI/180;return new((p.Side==Hand.Left?-1:1)*MathF.Cos(s),MathF.Sin(s),0);}
+    // (into what stands somewhere: across before them; by a handle, a little toward them)
+    static float Across(Prop p)=>(p.Rig.Spout.Length==3?110:85)*MathF.PI/180;
+    static Quaternion Poured(Vector3 neck,float tilt)=>Facing(neck)*Rot(X,tilt-MathF.PI/2);
+    // (the hand on a handle's across from the spout; round a neck: where the arm has it easiest)
+    static float? HandleOf(Prop p)=>p.Rig.Spout.Length==3&&p.Turned is {} turned?-(p.Side==Hand.Right?turned:180-turned):null;
+    static Vector3 SideOf(Prop p,Quaternion turn,float high)=>HandleOf(p) is {} at?Vector3.Transform(X,Quaternion.Normalize(turn*Rot(Z,at*MathF.PI/180))):Vector3.Transform(HandOn(p,HandSide(high)),turn);
+    /// <summary>So far from their back to there. (There: in the world, the rest its own side's.)</summary>
+    static (Pose At,Vector3 Way) FromBack(Prop p,ActorPose a,float k,Vector3 at,in Held_ there,float? over=null)
+    {
+        var f=FrontOf(a,p.Side);var shoulder=a.Shoulder(p.Side.Value);float x=(1-k)*(1-k),y=2*k*(1-k),z=k*k;
+        Held_ from=AtTheirBack,by=ByTheirHip;
+        // (what stands high up: up beside it first, then over - not through the edge it stands by)
+        if(over is {} high)by=by with {At=new(by.At.X+.03f,MathF.Max(by.At.Y,(high-shoulder.Y)/f.Size+.02f),.10f)};
+        float neck=x*from.Neck+y*by.Neck+z*there.Neck,tilt=x*from.Tilt+y*by.Tilt+z*there.Tilt,side=x*from.Side+y*by.Side+z*there.Side;
+        var way=Unit(Flat(f.Way(new(-MathF.Sin(neck),0,MathF.Cos(neck)))),Z);
+        var turn=Poured(way,tilt);var on=Vector3.Transform(HandOn(p,side),turn);
+        // (by its handle: it's that that goes round in the hand)
+        if(HandleOf(p)!=null)turn=Quaternion.Normalize(turn*Rot(Z,(p.Side==Hand.Left?-1:1)*(side-there.Side)*MathF.PI/180));
+        return(new((shoulder+f.Way(from.At)*f.Size)*x+(shoulder+f.Way(by.At)*f.Size)*y+at*z,turn),on);
+    }
+    static Vector3 RimOf(Prop t)=>t.World(new Vector3(t.Rig.Rim));
+    // The neck's way: into what's held, by where that is for the arm; into what stands there, across before them.
+    static Vector3 NeckOf(ActorPose a,Prop p,Prop t,float neck){var f=FrontOf(a,p.Side);return Unit(Flat(f.Way(new(-MathF.Sin(neck),0,MathF.Cos(neck)))),Z);}
+    static float NeckNow(ActorPose a,Prop p,Vector3 rim)
+    {
+        var f=FrontOf(a,p.Side);var off=Vector3.Transform(rim-a.Shoulder(p.Side.Value),Quaternion.Inverse(f.Chest))/f.Size;off.X*=f.S;
+        return NeckFor(off)*MathF.PI/180;
+    }
+    /// <summary>Where its lip is to be, for what runs out to go in at the middle of the rim and come down inside.</summary>
+    static Vector3 LipFor(Vector3 rim,Prop p,Prop t,Vector3 way,float rate,float over)
+    {
+        float wide=t.Rig.Inner[^1][1]*t.Size,deep=(t.Rig.Rim[2]-t.Rig.Surface(Math.Clamp(t.Fill,.02f,1)).z)*t.Size;
+        var go=way*RpStream.Leaves(rate,LipWide(p.Rig));
+        float first=Flat(RpStream.Ahead(go,over)).Length(),last=Flat(RpStream.Ahead(go,over+deep)).Length();
+        // (in past the near edge, down before the far one)
+        float back=MathF.Min((first+last)/2,first+.45f*wide);
+        return rim+Y*over-Unit(Flat(way),default)*back;
+    }
+    /// <summary>How far beside that it'd come in as both are drawn (level).</summary>
+    static Vector3 OffRim(Prop p,Pose from,float rate,Prop t,Pose into,float over)
+    {
+        var lip=EffectCues.Socket(p.Rig,from.At,from.Turn,p.Size,LipAt(p.Rig,from.Turn));var rim=EffectCues.Socket(t.Rig,into.At,into.Turn,t.Size,new Vector3(t.Rig.Rim));
+        return Flat(lip-LipFor(rim,p,t,PourWay(from.Turn),rate,MathF.Max(lip.Y-rim.Y,.01f)))+Y*(lip.Y-rim.Y-over);
+    }
+    static Pose PourFrom(Prop p,Vector3 lip,Vector3 neck,float tilt){var q=Poured(neck,tilt);return new(lip-Vector3.Transform((LipAt(p.Rig,q)-p.Rig.Anchor)*p.Size,q),q);}
+    /// <summary>Where a hand has it, poured into what's there: for how near to go, how far to bend. (By the way there from them, not by their arm as it is now: that goes along.)</summary>
+    internal static Vector3 PourHand(Prop p,Prop t,ActorPose a,Hand side)
+    {
+        var rim=RimOf(t);var middle=(a.LeftShoulder+a.RightShoulder)/2;float s=Sign(side);
+        var ahead=Unit(Flat(rim-middle),Z);var neck=Vector3.Transform(ahead,Rot(Y,-s*Across(p)));
+        var at=PourFrom(p,LipFor(rim,p,t,neck,Runs,LipOver*t.Size),neck,1.75f).At;
+        // (past there, and lower: a body that only just gets a hand there has that arm straight, its wrist bent, and nothing to spare as the bottle empties)
+        return at-ahead*(.040f*p.Size)-Y*((p.Rig.Spout.Length==3?.20f:.10f)*p.Size);
+    }
+    internal Vector3? PourReach(long item,long target)=>items.TryGetValue(item,out var p)&&p.Side is {} side&&items.TryGetValue(target,out var t)&&actors.TryGetValue(p.Owner,out var a)?PourHand(p,t,a,side):null;
+    /// <summary>Hands to be somewhere further than an arm goes from where they are: whose, which, where that wrist is to be.</summary>
+    internal readonly record struct Reaching(long Actor,Hand Side,Vector3 Wrist);
+    readonly List<Reaching> reaches=new();
+    internal IReadOnlyList<Reaching> Reaches=>reaches;
+    /// <summary>One lent for a drink that's being made, and that drink's glass: the glass stays up, what's lent waits at their back.</summary>
+    public void Make(long id,bool on,bool lent=false){if(items.TryGetValue(id,out var p)){p.Making=on;p.Kept=on&&lent;}}
+
+    string RunPour(Job j,ActorPose a,float age)
     {
         var p=j.P;var t=j.T;var f=j.Flow;
         float dt=j.Was>0?Math.Clamp((float)(clock-j.Was),0,.1f):0;j.Was=clock;
-        p.Placing=true;
         if(!Allowed(p.Owner,t.Owner,t.Id,Access.PourInto))return "permission withdrawn";
         if(Vector3.Distance(t.Grip.At,j.LastTarget)>.25f*t.Size)return "target moved abruptly";
         j.LastTarget=t.Grip.At;
         if(!t.Placed && !Reach(actors[t.Owner],t.Side.Value,t.Grip.At))return "target hand unavailable";
-        float most=j.R.Fast?RunsFast:Runs;
         // (let go of before any's run: a measure. After: that's enough)
         if(!j.Held&&float.IsPositiveInfinity(f.Want))f.Want=f.Sent<=0?Measure:f.Sent;
+        // (all of it in one go: a little of something in a moment, a glassful no longer than anyone'd look on)
+        float most=j.R.Fast?RunsFast:Runs;
+        f.Most=float.IsPositiveInfinity(f.Want)?most:j.Held?Math.Clamp(f.Want/2,15,most):Math.Clamp(f.Want/2,15,75);
+        // (one that's lent has enough in it, whatever it's asked for)
         float falling=0;foreach(var one in f.Falling)falling+=one.Ml;
         float room=t.Capacity*(1-t.Fill)-falling;
+        if(p.Kept&&f.Sent<=0)f.Drains=MathF.Min(1,.80f*p.Ml/MathF.Max(MathF.Min(f.Want,room),1));
         if(p.Ml<.5f||room<.12f||f.Sent>=f.Want-.01f){f.Ends=true;j.Held=false;}
+        if(p.Seen==null||t.Seen==null)f.Off=f.Moves=0;     // (nobody sees it: as it's meant)
+        bool there=age>=PourThere-.06f,still=f.Off<.50f&&f.Moves<.12f||age>PourThere+2.2f&&f.Off<.80f;
+        // the way it's held, over the rim: that first, then over with it
+        var rim=RimOf(t);
+        float neckTo=t.Placed?Across(p):NeckNow(a,p,rim);
+        if(float.IsNaN(f.Neck)){f.Neck=neckTo;f.Over=LipOver*t.Size;}
+        f.Neck+=(neckTo-f.Neck)*(1-MathF.Exp(-dt*5));
+        Vector3 neck;
+        if(t.Placed){var ahead=Unit(Flat(rim-(a.LeftShoulder+a.RightShoulder)/2),Z);neck=Vector3.Transform(ahead,Rot(Y,-Sign(p.Side)*f.Neck));}
+        else neck=NeckOf(a,p,t,f.Neck);
         // the tilt: over till it runs as it should, back to stop it
-        float to=f.Ends?MathF.Max(.4f,TiltOf(p,1,p.Fill)-.45f):TiltOf(p,most,p.Fill);
-        float first=TiltOf(p,1,p.Fill)-.10f;
+        float first=TiltOf(p,1,p.Fill)-.32f,back=MathF.Max(.4f,TiltOf(p,1,p.Fill)-.45f);
         if(f.Tilt<=0)f.Tilt=first;
-        if(u>=-.12f)f.Tilt+=Math.Clamp((to-f.Tilt)*(1-MathF.Exp(-dt*(f.Ends?11:5.5f))),-3.4f*dt,1.7f*dt);
-        else f.Tilt+=(first-f.Tilt)*(1-MathF.Exp(-dt*8));
+        // (on a spring: neither set off nor stopped with a jerk. Back up quicker than over)
+        {
+            float to=f.LeftAt<0&&!f.Ends&&there&&(f.Sent>0||still)?TiltOf(p,f.Most,p.Fill):f.Ends?back:first,stiff=f.Ends?10.5f:7.5f;
+            float gap=f.Tilt-to,push=(f.Turns+gap*stiff)*dt,fades=MathF.Exp(-stiff*dt);
+            (f.Tilt,f.Turns)=(to+(gap+push)*fades,(f.Turns-push*stiff)*fades);
+        }
         float runs=0;
-        // (nothing runs till it's over the glass)
-        if(u>=0&&!f.Ends&&dt>0&&(f.Sent>0||f.Off<.38f||u>1.6f))
+        // (nor out of one that's not over as far as that yet, as it's drawn)
+        bool over_=p.Seen is not {} seen||MathF.Acos(Math.Clamp(Vector3.Transform(Z,seen.Turn).Y,-1,1))>f.Tilt-.22f;
+        // (nothing runs but into the glass: beside it, a moment's stop)
+        if(there&&over_&&!f.Ends&&dt>0&&(f.Sent>0?f.Off<(f.Rate>1?.95f:.60f):still))
         {
             var flow=FlowOf(p.Rig);
-            runs=MathF.Min(flow==null?most*Ease(u/.3f):flow.Out(f.Tilt,p.Fill),most*1.15f);
+            runs=MathF.Min(flow==null?f.Most*Ease((age-PourThere)/.3f):flow.Out(f.Tilt,p.Fill),f.Most*1.15f);
+            f.Ramp+=dt*f.Most*3;runs=MathF.Min(runs,5+f.Ramp);
             // (over as far as it goes, and a few drops left: they come out too - a pot's spout is never quite empty by the sums)
-            if(flow!=null&&p.Ml<3&&f.Tilt>=to-.05f)runs=MathF.Max(runs,5);
-            var ml=MathF.Min(runs*dt,MathF.Min(MathF.Min(p.Ml,room),f.Want-f.Sent));
-            if(ml>0){p.Fill=MathF.Max(0,p.Fill-ml/p.Capacity);f.Sent+=ml;f.Falling.Enqueue((clock,ml));}
+            if(flow!=null&&p.Ml<3&&f.Tilt>=TiltOf(p,f.Most,p.Fill)-.05f)runs=MathF.Max(runs,5);
+            var ml=MathF.Min(runs*dt,MathF.Min(MathF.Min(p.Ml/f.Drains,room),f.Want-f.Sent));
+            if(ml>0){p.Fill=MathF.Max(0,p.Fill-ml*f.Drains/p.Capacity);f.Sent+=ml;f.Falling.Enqueue((clock,ml));}
         }
         f.Rate+=(runs-f.Rate)*(1-MathF.Exp(-dt*18));
         // what's been let go of a moment ago is in it now
-        while(f.Falling.Count>0&&clock-f.Falling.Peek().At>=FallsFor)
+        while(f.Falling.Count>0&&clock-f.Falling.Peek().At>=FallsFor)PourIn(t,p,f.Falling.Dequeue().Ml);
+        // (it can't be got over there: let be, not poured beside it)
+        if(f.LeftAt<0&&f.Sent<=0&&age>PourThere+3.2f){f.Ends=true;j.Missed=true;}
+        if(f.Ends&&f.Falling.Count==0&&f.LeftAt<0&&f.Tilt<=back+.22f)f.LeftAt=age;
+        p.Open=p.Uncapped?1:Ease(age/.25f)*(f.LeftAt<0?1:1-Ease((age-f.LeftAt-.35f)/.22f));if(!p.Uncapped&&there&&(p.Rig.Tab.Length>0||Crowned(p)))p.Uncapped=true;
+        float near=Smooth(age/PourThere)*(f.LeftAt<0?1:1-Smooth((age-f.LeftAt)/PourBack));
+        // (a hand's breadth higher on its way there and off again: over the edge, not through it)
+        f.Lip+=(MathF.Max(f.Rate,8)-f.Lip)*(1-MathF.Exp(-dt*14));float rate=f.Lip,over=f.Over+.030f*p.Size*(1-near);
+        var goal=PourFrom(p,LipFor(rim,p,t,PourWay(Poured(neck,MathF.Max(f.Tilt,1.4f))),rate,over),neck,f.Tilt);
+        // (held by a handle, turned with the wrist, the arm not quite there: put right by where it'd come down as both are drawn)
+        if(p.Seen is {} from&&t.Seen is {} into&&f.LeftAt<0&&age>PourThere*.8f)
         {
-            var ml=f.Falling.Dequeue().Ml;
-            PourIn(t,p,ml);
+            var off=OffRim(p,from,rate,t,into,f.Over);
+            var lip=EffectCues.Socket(p.Rig,from.At,from.Turn,p.Size,LipAt(p.Rig,from.Turn))-into.At;
+            f.Moves+=((dt>0&&f.LipWas!=default?Vector3.Distance(lip,f.LipWas)/dt:1)-f.Moves)*(1-MathF.Exp(-dt*22));f.LipWas=lip;
+            f.Off=Flat(off).Length()/MathF.Max(t.Rig.Inner[^1][1]*t.Size,.01f);
+            f.Nudge-=off*(1-MathF.Exp(-dt*(f.Sent>0?7:10)));
+            if(f.Nudge.Length()>.16f*p.Size)f.Nudge=Vector3.Normalize(f.Nudge)*(.16f*p.Size);
         }
-        if(f.Ends&&f.Falling.Count==0&&float.IsPositiveInfinity(j.Hold))j.Hold=MathF.Max(u,0);
-        p.Open=p.Uncapped?1:gate;if(!p.Uncapped&&u>=0&&(p.Rig.Tab.Length>0||Crowned(p)))p.Uncapped=true;
-        // (from lower down, if that's too high up for the arm)
-        float lower=Falls(p,t,a,f.Tilt,MathF.Max(f.Rate,8),f.Nudge);f.Fall=f.Fall<=0?lower:f.Fall+(lower-f.Fall)*(1-MathF.Exp(-dt*4));
-        var goal=PourFrom(p,t,a,f.Tilt,MathF.Max(f.Rate,8),f.Fall);
-        // (held by a handle, turned with the wrist, the arm not quite there: put right by where it'd land as both are drawn)
-        if(p.Seen is {} from&&t.Seen is {} into&&u>=-.45f)
+        goal=goal with {At=goal.At+f.Nudge*near};
+        var shoulder=a.Shoulder(p.Side.Value);var side=SideOf(p,goal.Turn,Math.Clamp((rim.Y-shoulder.Y)/(a.Reach/.524f),-.45f,.1f));
+        if(p.Kept)
         {
-            var off=Lands(p,from,MathF.Max(f.Rate,8),t,into);
-            f.Off=off.Length()/MathF.Max(t.Rig.Inner[^1][1]*t.Size,.01f);
-            f.Nudge+=Flat(off)*-(1-MathF.Exp(-dt*(u<0?9:6)));
-            if(f.Nudge.Length()>.24f)f.Nudge=Vector3.Normalize(f.Nudge)*.24f;
+            var fr=FrontOf(a,p.Side);var own=Vector3.Transform(neck,Quaternion.Inverse(Facing(Unit(Flat(Vector3.Transform(Z,fr.Chest)),Z))));
+            float high=HandleOf(p) is {} at?(p.Side==Hand.Left?180-at:at)+360:HandSide(Math.Clamp((rim.Y-shoulder.Y)/(a.Reach/.524f),-.45f,.1f));
+            var b=FromBack(p,a,near,goal.At,new(default,MathF.Atan2(-own.X*fr.S,own.Z),f.Tilt,high),t.Placed?rim.Y:null);Bring(p,b.At,b.Way,1,false);
         }
-        goal=goal with {At=goal.At+f.Nudge};
-        var arm=goal.At-a.Shoulder(p.Side.Value);if(arm.Length()>.985f*a.Reach)goal=goal with {At=a.Shoulder(p.Side.Value)+Unit(arm,Z)*(.985f*a.Reach)};
-        // (a spout's where it is: the hand on the handle across from it)
-        if(p.Rig.Spout.Length==3&&p.Turned is {} turned)p.HandWay=Vector3.Transform(X,Quaternion.Normalize(goal.Turn*Rot(Z,-(p.Side==Hand.Right?turned:180-turned)*MathF.PI/180)));
-        bool transferring=u>=0&&float.IsPositiveInfinity(j.Hold);
-        if(!Move(p,goal,window,transferring)||(transferring&&!t.Placed&&!Contact(t,t.Grip)))return "lost pour alignment";
+        else Bring(p,goal,side,near,false);
+        if(t.Placed&&f.LeftAt<0){t.Wants=new(p.Owner,p.Side.Value,PourHand(p,t,a,p.Side.Value));reaches.Add(t.Wants.Value);}
+        // the eyes with it, and on the glass
+        var looks=Vector3.Lerp(p.World(LipAt(p.Rig,p.Grip.Turn)),rim,Smooth(age/(PourThere*.8f)));
+        Watches(p.Owner,Use.Pour,looks,.85f*Ease(age/.35f)*(f.LeftAt<0||t.Making?1:1-Ease((age-f.LeftAt)/.45f)));
         if(runs>.5f)running.Add(new(p.Id,t.Id,runs));
-        return null;
+        return f.LeftAt>=0&&age>=f.LeftAt+PourBack?j.Missed?"lost pour alignment":"complete":null;
     }
     // Some of one goes into another: how much there is, what colour, how strong.
     static void PourIn(Prop t,Prop from,float ml)
@@ -152,7 +269,7 @@ public sealed partial class PropScene
     }
     readonly Dictionary<(long,Hand),CapHand> caps=new();
     internal CapHand? CapOf(long actor,Hand hand)=>caps.TryGetValue((actor,hand),out var c)?c:null;
-    static bool Screws(string type)=>type is "rp_bottle" or "rp_vodka" or "rp_liqueur" or "rp_water";
+    static bool Screws(string type)=>type is "rp_bottle" or "rp_juice" or "rp_vodka" or "rp_liqueur" or "rp_water";
     static float Turn(float t,float from,float to)=>Ease((t-from)/(to-from));
     // Off: up to the chest, two turns (a stopper: straight out), up and away with it. On: the same, the other way about.
     string RunCap(Job j,ActorPose a,float age)
