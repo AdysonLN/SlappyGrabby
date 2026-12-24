@@ -19,7 +19,7 @@ public static class PropFiles
     {
         string id=look.Split('/')[0];
         if(!Regex.IsMatch(look, @"\A[a-z0-9_]+/[A-Za-z0-9_-]+(?:\|[a-fA-F0-9]{6})?\z")
-            || version<1 || !catalog.TryGetValue(id,out var rig) || rig.Paths.Count!=(rig.Kind=="drink"?9:5))
+            || version<1 || !catalog.TryGetValue(id,out var rig) || rig.Paths.Count!=(rig.Kind=="drink"||rig.Paths.Count==9&&rig.Many!=0?9:5))
             throw new ArgumentException("Unknown prop or invalid look");
         var paths=new Dictionary<string,string>();
         string Add(string game,string name)
@@ -47,7 +47,7 @@ public static class PropFiles
         // A drink: glass and the drink seen through it in the first, its surface - solid - in the second.
         const string solid=Root+"material/v0001/mt_m8146b0001_b.mtrl";
         var materials=new List<(string Game,string File)>{(mat,Add(mat,"skin_rp_"+id+".mtrl"))};
-        if(rig.Kind=="drink")
+        if(rig.Paths.Count==9)
         {
             foreach(string suffix in new[]{"n","m","id"})Add(Root+$"texture/rp_{id}_b_{suffix}.tex",$"rp_{id}_b_{suffix}.tex");
             materials.Add((solid,Add(solid,"skin_rp_"+id+"_b.mtrl")));

@@ -24,7 +24,7 @@ public sealed partial class PropScene
     }
     public bool SetLips(long actor,long id,float lips)
     {
-        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Rig.Kind!="smoke"||!float.IsFinite(lips))return false;
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||!p.Lipping||!float.IsFinite(lips))return false;
         p.Lips=Math.Clamp(lips,-1,1);return true;
     }
     // (put in at the middle, by a hand; let go of, it goes over to where it sits. Back to the middle for the hand that takes it out)
@@ -40,7 +40,7 @@ public sealed partial class PropScene
     // (a pair's: there already)
     public void PutInMouth(long id)
     {
-        if(!items.TryGetValue(id,out var p)||p.Busy||p.Rig.Kind!="smoke")return;
+        if(!items.TryGetValue(id,out var p)||p.Busy||!p.Lipping)return;
         p.Side=null;p.Mouth=true;
     }
 
@@ -52,6 +52,12 @@ public sealed partial class PropScene
         var a=actors[p.Owner];var m=a.Lips;float s=p.Aside,k=MathF.Abs(s);
         var corner=a.Corner==default?new Vector3(.0125f,.0004f,-.0045f):a.Corner;
         var over=m.Axis(new Vector3(corner.X*s,corner.Y*k*k,corner.Z*k*k));
+        // (a sweet: all of it inside, its stick straight out)
+        if(p.Rig.Kind=="sweet")
+        {
+            var way=m.Turn*Rot(Y,.05f*(1-k)+AsideYaw*s)*Rot(X,a.Hang*.6f+(Math.Max(a.Hang,AsideDown)-a.Hang)*k);
+            return AtSocket(p,new(0,0,p.Rig.Sweet[2]-p.Rig.Sweet[3]-.0030f),(a.Seam!=default?a.Seam:m.At)+over+m.Axis(Z)*(.0010f*p.Size),way*Rot(X,MathF.PI));
+        }
         return Between(p,m,m.Turn*Rot(Y,.05f*(1-k)+AsideYaw*s)*Rot(X,a.Hang+(Math.Max(a.Hang,AsideDown)-a.Hang)*k),over);
     }
     // One in the lips, turned so: through the middle of them, its end a little further in.
@@ -114,6 +120,7 @@ public sealed partial class PropScene
     public static Pose InPack(Prop p,Pose pack)
     {
         var t=p.Pack;
+        if(t.Rig.Kind!="pack")return InSlot(p,t,pack);
         var turn=Quaternion.Normalize(pack.Turn*Rot(X,MathF.PI));
         var top=pack.At+pack.Axis((PackSlot-t.Rig.Anchor)*t.Size+Z*(p.Rise*t.Size));
         return new(top+Vector3.Transform((p.Rig.Anchor-new Vector3(p.Rig.Mouth))*p.Size,turn),turn);
@@ -231,6 +238,9 @@ public sealed partial class PropScene
                 var t=j.T;bool lips=j.Other>0;          // (in the lips to begin with)
                 float bring=p.ByHand?SmokeThere:.62f;const float over=3.75f;
                 float v=age-(lips?0:bring);
+                // (a cigar takes its time: turned in the flame, drawn on again and again. A match: the flame it's got)
+                bool cigar=p.Rig.Burns.Length==3,match=t.Rig.Kind=="match";float glows=1;
+                if(cigar&&v>1.72f){float more=MathF.Min(v-1.72f,2.1f);glows=1-.62f*(.5f-.5f*MathF.Cos(more*2*MathF.PI/1.05f));v-=more;}
                 var held=p.Grip;
                 p.Lipped=p.ByHand&&p.Side!=null;p.AtLips=p.Lipped&&v<2.55f;
                 if(v<0)
@@ -244,14 +254,14 @@ public sealed partial class PropScene
                     float back=Ease((v-2.55f)/.55f);
                     p.Mouth=lips||v<2.55f;p.Grip=p.Mouth?at:p.ByHand?held:Pose.Blend(at,held,back);
                     if(v>=1.12f&&!p.Lit)Light(p,true);
-                    p.Action=Ease((v-1.12f)/.16f)*(1-Ease((v-2.0f)/.2f));
+                    p.Action=Ease((v-1.12f)/.16f)*(1-Ease((v-2.0f)/.2f))*glows;
                     float breath=Ease((v-2.75f)/.18f)*(1-Ease((v-3.3f)/.4f)),bent=Ease((v+.4f)/.5f)*(1-Ease((v-2.05f)/.45f));
                     float mouth=lips?1:1-Ease((v-2.5f)/.2f);
                     faces.Add(new(p.Owner,Use.LightUp,.08f*mouth+.26f*breath,.80f*mouth*(1-breath)+.55f*breath,0,p.Action,breath,.42f*bent+.20f*breath,0,
                         Math.Max(mouth*(1-Ease((v-3.4f)/.35f)*(lips?1-HangShow:1)),breath),-.38f*bent+.34f*breath,Round:lips?LipsRound(p):Parted(p,-1,v-2.55f)*(1-breath)));
                 }
                 // The lighter: under the tip and a little ahead of it, upright; opened on its way, struck there.
-                var tip=EffectCues.Socket(p.Rig,LipsPose(p).At,LipsPose(p).Turn,p.Size,new Vector3(p.Rig.Tip));
+                var tip=EffectCues.Socket(p.Rig,LipsPose(p).At,LipsPose(p).Turn,p.Size,TipOf(p));
                 float near=(lips?Ease(v/.60f):Ease((v+.15f)/.60f))*(1-Ease((v-2.12f)/.60f));
                 var fire=tip-Y*(.0165f*t.Size)+Flat(forward)*(.0015f*t.Size);
                 // (leant to its own side, the hand in line with its forearm - and the one round it too: held bolt upright, both
@@ -261,16 +271,26 @@ public sealed partial class PropScene
                 var up=Vector3.Transform(Vector3.Normalize(new Vector3(own*.39f,.89f,-.23f)),facing);
                 var turn=FromToAny(Y,up)*facing*Upright;
                 t.HandWay=Vector3.Transform(new Vector3(own*-.88f,.43f,.16f),facing);
-                var goal=AtSocket(t,new Vector3(t.Rig.Tip),fire,turn);
+                var goal=AtSocket(t,match?TipOf(t):new Vector3(t.Rig.Tip),fire+(match?Y*(.006f*t.Size):default),turn);
                 var from=a.Shoulder(t.Side.Value);var off=goal.At-from;
                 if(off.Length()>.96f*a.Reach)goal=goal with {At=from+Unit(off,Z)*(.96f*a.Reach)};
+                if(match||Jets(t))
+                {
+                    // (a match, a torch: the hand as it has it easiest, the flame where it's to be)
+                    if(!match)goal=Aimed(t,tip,Vector3.Transform(Vector3.Normalize(new Vector3(own*-.53f,.78f,.33f)),facing),.034f);
+                    else goal=AtSocket(t,TipOf(t),fire+Y*(.006f*t.Size),FromToAny(Y,Vector3.Transform(Vector3.Normalize(new Vector3(own*.45f,.89f,0)),facing))*facing*Upright);
+                    t.HandWay=null;t.Placing=true;t.ToBe=goal;
+                }
                 t.Grip=Pose.Blend(t.Grip,goal,near);t.Away=near;
                 // (burning already: open since then, as Flick has it)
                 bool lit=!double.IsNaN(j.Burning);float since=lit?(float)(clock-j.Burning):0;
+                if(match){if(t.Lit&&t.Flame<.05f)t.Flame=.05f;if(!t.Lit&&!p.Lit)return "burnt out";}
+                else{
                 t.Open=(lit?Ease((since-.12f)/.10f):Ease((v-.34f)/.10f))*(1-Ease((v-2.22f)/.09f));
                 t.Action=(lit?Ease((since-.34f)/.07f):Ease((v-.72f)/.07f))*(1-Ease((v-2.14f)/.12f));
                 t.Flame=(lit?Ease((since-.40f)/.09f):Ease((v-.78f)/.09f))*(1-Ease((v-2.08f)/.06f));
-                Hear(j,0,lit?since-.33f:v-.72f,"strike",t.Grip.At);Hear(j,1,v-2.25f,"close",t.Grip.At);Hear(j,2,v-2.68f,"breath",m.At);
+                Hear(j,0,lit?since-.33f:v-.72f,"strike",t.Grip.At);Hear(j,1,v-2.25f,"close",t.Grip.At);}
+                Hear(j,2,v-2.68f,"breath",m.At);
                 // The other hand round it, from outside and ahead: against the wind.
                 var spare=Other(t.Side.Value);var there_=Held(p.Owner,spare);
                 if(v>.12f&&v<2.18f&&(there_==null||there_==p))

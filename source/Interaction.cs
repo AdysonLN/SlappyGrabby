@@ -395,7 +395,7 @@ public sealed partial class Plugin {
             if(press.Target.Lock is { } pressedLock) PickHair(press.Target.Actor, pressedLock);
         }
         // nobody under the mouse: a hand on whatever's there, if it reaches (SurfaceHands.cs)
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered < 0 && press == null && !pickIdle && config.UseHands && grabOn) LeanHover(mouse);
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered < 0 && press == null && !pickIdle && config.UseHands && (grabOn || group) && !RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
         // (who it's on gone - out of range, zoned: the press is over; their holds go in DropGoneHolds)
         if(press != null && !ObjectAlive(press.Target.Actor) && CloneOf(press.Target.Actor) == null && !IsStandIn(press.Target.Actor) && PropShaftOf(press.Target.Actor) == null) {
             Log.Warning("[hands] let go: who it was on is gone");

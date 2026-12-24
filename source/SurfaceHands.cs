@@ -34,6 +34,7 @@ public sealed partial class Plugin {
         public readonly float[] Shape = new float[84];
         public bool Shown, Going, Theirs;
         public float Turn, FarFor, GoneFor, Short, Cost;
+        public long Bar;                                         // (round a glass that stands there: RpAtTheBar.cs)
         public float Level;                                      // (a pair's: how far bent over it)
         public Vector3 Way, WayFor;                              // (which way it is from them, level; for which spot)
         public bool Flat => Thick > 0 || Out.Y > .5f;            // (leant over, not against)

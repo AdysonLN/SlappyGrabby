@@ -6,21 +6,21 @@ namespace GrabbySlappy;
 // How drunk, how high: what it's made of, how it comes on and goes off, and how a body stands with that much in it.
 internal sealed class RpTipsy {
     internal const float Most = 10;                            // (drinks in you: past that it's no stronger, and it's not all night going)
-    private float glass, blood, smoke, lungs;
+    private float glass, blood, smoke, lungs, past;            // (past: over "Wasted", set by hand only)
     internal float Drinks => blood;                            // (as many as you feel now)
-    internal float Drunk => Level(blood);
+    internal float Drunk => past > 0 ? 1 + past : Level(blood);
     internal float High => Math.Clamp(lungs, 0, 1);
     /// <summary>0 to 1: a hint after one, half way after three, all of it after eight.</summary>
     internal static float Level(float drinks) => drinks <= .05f ? 0 : 1 - MathF.Exp(-MathF.Pow(drinks / 4.2f, 1.25f));
-    internal static string Name(float level) => level switch { < .06f => "Sober", < .24f => "Warm", < .45f => "Tipsy", < .76f => "Drunk", _ => "Wasted" };
+    internal static string Name(float level) => level switch { < .06f => "Sober", < .24f => "Warm", < .45f => "Tipsy", < .76f => "Drunk", <= 1f => "Wasted", <= 1.35f => "Hammered", <= 1.7f => "Legless", _ => "Gone" };
 
     internal void Drank(float share, float drinksInIt) => glass = MathF.Min(glass + share * drinksInIt, Most);
     internal void Drag(float strength = .14f) => smoke = MathF.Min(smoke + strength, 1.4f);
     /// <summary>Water: a little off.</summary>
-    internal void Sobers(float drinks) { glass = MathF.Max(0, glass - drinks * .5f); blood = MathF.Max(0, blood - drinks); }
-    internal void Sober() => glass = blood = smoke = lungs = 0;
+    internal void Sobers(float drinks) { past = MathF.Max(0, past - drinks * .15f); glass = MathF.Max(0, glass - drinks * .5f); blood = MathF.Max(0, blood - drinks); }
+    internal void Sober() => glass = blood = smoke = lungs = past = 0;
     /// <summary>As drunk, as high as that, now.</summary>
-    internal void SetDrunk(float level) { glass = 0; blood = level < .01f ? 0 : MathF.Min(Most, 4.2f * MathF.Pow(-MathF.Log(1 - MathF.Min(level, .97f)), 1 / 1.25f)); }
+    internal void SetDrunk(float level) { glass = 0; past = Math.Clamp(level - 1, 0, 1); blood = level < .01f ? 0 : MathF.Min(Most, 4.2f * MathF.Pow(-MathF.Log(1 - MathF.Min(level, .97f)), 1 / 1.25f)); }
     internal void SetHigh(float level) { smoke = 0; lungs = level < .01f ? 0 : MathF.Min(1, level); }
     /// <param name="on">How fast it comes on.</param>
     /// <param name="off">How fast it goes: 1 - one drink gone in about a quarter of an hour; 0 - never.</param>
@@ -29,6 +29,7 @@ internal sealed class RpTipsy {
         blood = MathF.Min(Most, blood + more);
         blood = MathF.Max(0, blood - dt * off * (1 / 1000f + blood / 4000f));
         var up = smoke * (1 - MathF.Exp(-dt * on / 18)); smoke -= up;
+        past = MathF.Max(0, past - dt * off / 600);
         lungs = MathF.Min(1, lungs + up); lungs *= MathF.Exp(-dt * off / 420);
         if(lungs < .01f && smoke < .005f) lungs = 0;
     }
@@ -59,8 +60,10 @@ internal sealed class RpTipsy {
 
     /// <param name="still">0 to 1: standing or sitting still. Walking keeps the lean and the head, not the hips.</param>
     internal static Sway Body(double t, uint seed, float drunk, float high, float still = 1) {
+        // (past "Wasted", 1 to 2: all of it bigger. What's shut or hangs has its limits)
+        var over = Math.Clamp(drunk - 1, 0, 1);
         drunk = Math.Clamp(drunk, 0, 1); high = Math.Clamp(high, 0, 1);
-        var much = MathF.Pow(drunk, 1.3f) + .22f * high;
+        var much = MathF.Pow(drunk, 1.3f) + 1.35f * over + .22f * high;
         if(much < .001f) return default;
         // (weight from one foot to the other: more to the sides than ahead, as the measurements have it)
         Vector2 Lean(double at) {
@@ -73,18 +76,19 @@ internal sealed class RpTipsy {
         var h = new Vector3(hips.X * .030f, 0, hips.Y * .020f) * (much * still);
         var roll = much * 3.1f; var pitch = much * 2.6f;
         // (the hips go over the foot, the chest stays over them and then some; the head's heavy, and hangs to where it's going)
-        float loll = Slow(t * .7 + 200, seed + 41) * 5.5f * drunk * drunk, hang = (5.5f + 2.5f * Drift(t * .13, seed + 43)) * drunk * drunk;
+        float loll = Slow(t * .7 + 200, seed + 41) * 5.5f * drunk * drunk * (1 + .9f * over), hang = (5.5f + 2.5f * Drift(t * .13, seed + 43)) * drunk * drunk * (1 + .7f * over);
         // (nodding off, very drunk and still: down slowly, up with a start)
         var n = Math.Floor(t / 23); var k = seed * 131 + (uint)(long)n * 104729u; var nod = (float)(t - n * 23) - Hash(k) * 17;
         var off = nod is > 0 and < 5.4f ? 13 * still * Ease((drunk - .70f) / .2f) * (nod < 4.6f ? Ease(nod / 4.4f) : 1 - Ease((nod - 4.6f) / .42f)) : 0;
         var breath = MathF.Sin((float)(t * MathF.Tau * (.27 - .05 * high) % MathF.Tau));
         var pelvis = new Vector3(-hips.Y * pitch * .35f, Slow(t + 80, seed + 31) * 2.2f * much, hips.X * roll * .55f) * still;
         var waist = new Vector3(-chest.Y * pitch * .45f + 1.1f * drunk, Slow(t + 91, seed + 33) * 2.0f * much, -chest.X * roll * .60f);
+        waist.X += 5 * over;                                   // (bent over it)
         var upper = new Vector3(chest.Y * pitch * .70f + 1.4f * drunk + .35f * breath * much, Slow(t + 97, seed + 35) * 2.4f * much, -chest.X * roll * .55f);
         var throat = new Vector3(neck.Y * pitch * .5f + hang * .4f + off * .45f - 2.0f * high, Slow(t + 120, seed + 37) * 2.6f * much, -neck.X * roll * .45f + loll * .4f);
         var top = new Vector3(head.Y * pitch * 1.2f + hang * .6f + off * .55f - 4.5f * high, Slow(t + 140, seed + 39) * 3.6f * much, -head.X * roll * .95f + loll * .6f);
         // the eyes: half shut, and a moment behind where the head goes
-        var lids = .10f * drunk + .28f * drunk * drunk + .34f * high + .5f * off / 13;
+        var lids = .10f * drunk + (.28f + .14f * over) * drunk * drunk + .34f * high + .5f * off / 13;
         // (a slow blink: longer the more there is in you)
         var bn = Math.Floor(t / 4.6); var bk = seed * 17 + (uint)(long)bn * 6151u; var b = (float)(t - bn * 4.6) - Hash(bk) * 3.2f; var shut = .16f + .34f * MathF.Max(drunk, high * .8f);
         if(b > 0 && b < shut + .22f) lids = MathF.Max(lids, Ease(b / .10f) * (1 - Ease((b - .06f - shut * .5f) / (.12f + shut * .5f))));

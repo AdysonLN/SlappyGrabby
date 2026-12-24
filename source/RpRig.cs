@@ -43,6 +43,34 @@ public sealed class PropRig
     public float[] Cross { get; set; } = [];       // not a round one: half its width, half its depth, its corners; a box up to this high, round from there
     public float[][] Ice { get; set; } = [];       // its cubes, each on a bone from 2 on: where, half its size, how it's turned
     public int Strips { get; set; }                // its drink's coloured by height: a pair of rows between each two of its rings (RpLook.cs)
+    // ---- beer, cigars, matches, sweets, a hookah (RpKit.cs, RpTaking.cs, RpHose.cs)
+    public float Thick { get; set; }               // what goes between the lips: half how thick
+    public float[] Burns { get; set; } = [];       // a cigar: how long it is, how short it gets, how long its ash
+    public float[] Burn { get; set; } = [];        // a match: where it's made charred from, its head, how far down it burns
+    public int Holds { get; set; }                 // how many are in it...
+    public string Gives { get; set; } = "";        // ...of what
+    public float[][] Slots { get; set; } = [];     // ...and where each stands
+    public float Neck { get; set; }                // (bottles: they're lifted out. Cans: pulled down off their plate)
+    public float Slide { get; set; }               // a matchbox's tray: how far it goes
+    public float[] Strike { get; set; } = [];      // ...the middle of the side that's struck on
+    public float[] Rings { get; set; } = [];       // a cutter's: how far out each ring is, how wide inside
+    public float Travel { get; set; }              // ...and how far it comes in
+    public float[][] Rests { get; set; } = [];     // an ashtray's: where in the rim, and which way out
+    public float CutR { get; set; }                // ...how wide each is (half)
+    public float Floor { get; set; }
+    public float[] Sweet { get; set; } = [];       // a sweet: its middle, how big (half)
+    public int Bulky { get; set; }                 // ...too big to be kept in a mouth
+    public float[] Tab { get; set; } = [];         // a can that's shut: where its ring's riveted
+    public float[][] Ports { get; set; } = [];     // a hookah's: where its hoses go in, which way they come out
+    public float[][] Hooks { get; set; } = [];     // ...where the end of each hangs, which way the mouthpiece goes on
+    public float[] Coals { get; set; } = [];
+    public float[][] Water { get; set; } = [];
+    public float[] Chain { get; set; } = [];       // a hose: how many joints, where it starts behind its mouthpiece, how long it is
+    public float[] Bowl { get; set; } = [];        // a bong's: where it burns; how high its smoke can stand; or a bucket that's made hot
+    public float[] Air { get; set; } = [];
+    public int Quartz { get; set; }
+    public float[] Jet { get; set; } = [];         // a torch: which way its flame goes
+    public int Many { get; set; }                  // more bones than sixteen, though it's no drink
     public int Solid { get; set; }                 // china, steel: what's in it is only seen from above
     public string[] Tops { get; set; } = [];       // what it can have on it (RpTops.cs)
     public string[] Usual { get; set; } = [];      // ...and has from the start
@@ -107,6 +135,7 @@ public sealed class PropRig
         float t=MathF.Max(0,seconds), a=Ease(action), o=Ease(open);
         switch(Kind)
         {
+            case "match" or "cutter" or "matchbox" or "box" or "crate" or "sweet" or "ashtray" or "hookah" or "hose" or "bong" or "spoon":break;   // (SampleMore)
             case "drink":
                 // (the drink itself: DrinkLevel. Here: what floats in it)
                 var h=Surface(fill).z;
@@ -138,6 +167,7 @@ public sealed class PropRig
                 for(int j=0;j<16;j++) p[j]=p[j] with { Offset=p[j].Offset+correction };
                 break;
             case "lighter":
+                if(Hinge.Length!=3)break;
                 // The lid over on its hinge, with a little bounce; the wheel round under the thumb.
                 var pin=new Vector3(Hinge);
                 p[2]=Part.Map(pin,pin,Quaternion.CreateFromAxisAngle(Vector3.UnitY,2.05f*o*(1+.07f*MathF.Sin(MathF.PI*o))),Vector3.One);

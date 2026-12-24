@@ -9,7 +9,7 @@ using System.Numerics;
 namespace SlappyProps;
 
 public enum Hand { Left, Right }
-public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap }
+public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress }
 public enum Access { PourInto, Receive, PickUp, Interview }
 public readonly record struct Pose(Vector3 At, Quaternion Turn)
 {
@@ -28,13 +28,16 @@ public readonly record struct FaceCue(long Actor,Use Action,float Mouth,float Pu
     Vector3 Look=default,float Looks=0,float Round=0);     // (Look: what they've their eyes on, off the middle of the shoulders, the chest's frame; how much. Round: the lips round something so thick, half of it, metres)
 public readonly record struct FxKey(long Item,long Serial,int Cycle,string Channel);
 public readonly record struct Effect(FxKey Key,Cue Cue,float AgeSeconds);
-public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0,Hand Into=Hand.Right,bool Fast=false,bool Hold=false);     // (Fast: gulped down, poured quickly, a cap flicked off. Hold: a pour that goes on till it's let go of)
+public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0,Hand Into=Hand.Right,bool Fast=false,bool Hold=false,Top Top=Top.None);     // (Fast: gulped down, poured quickly, a cap flicked off. Hold: a pour that goes on till it's let go of)
 
 public sealed class Prop
 {
     internal Prop(long id,string type,PropRig rig,long owner,Hand hand,float size,float fill)
     {
         Id=id; Type=type; Rig=rig; Owner=owner; Side=hand; Size=size; Fill=fill;
+        // (a cigar, a match, a sweet: whole. An ashtray: empty)
+        if(rig.Burns.Length>0||rig.Kind is "match" or "sweet" or "bong")Fill=1;
+        Count=rig.Kind=="matchbox"?26:rig.Holds;Uncapped=rig.Can&&rig.Tab.Length==0;
         Capacity=rig.Kind is "drink" or "shaker"?EffectCues.CapacityMl(rig):0;
         if(Capacity>0) Liquid=Linear(rig.Kind=="shaker"?"ed9152":rig.Looks);
         Strength=RpStrength.Of(type,rig.Strength);IceOn=rig.Ice.Length>0;
@@ -48,7 +51,7 @@ public sealed class Prop
     public long Owner {get;internal set;}
     public Hand? Side {get;internal set;}
     public bool Placed=>Side==null&&!Mouth;
-    public float Thick=>Size*(Rig.Kind=="vape"?.0040f:Type=="rp_joint"?.0044f:Rig.Kind=="smoke"?.0039f:0);     // what of it's between the lips: half how thick
+    public float Thick=>Rig.Thick>0?Size*MathF.Min(Rig.Thick*.72f,.0072f):Rig.Kind=="sweet"?Size*.0019f:Size*(Rig.Kind=="vape"?.0040f:Type=="rp_joint"?.0044f:Rig.Kind=="smoke"?.0039f:0);     // what of it's between the lips: half how thick
     public int Pose {get;internal set;}                         // how a cigarette's held
     public float Lips {get;internal set;}                       // ...and where in the lips: 0 their middle, 1 out of the left corner, -1 out of the right
     public float Aside {get;internal set;}                      // (how far over it is by now: 1 left, -1 right)
@@ -99,6 +102,29 @@ public sealed class Prop
         return new(Channel(0),Channel(1),Channel(2));
     }
     public float Open {get;internal set;}
+    // ---- (RpKit.cs, RpTaking.cs)
+    public int Count {get;internal set;}                        // how many are left in it
+    public float Ash {get;internal set;}                        // a cigar's: as much as hangs on, 1
+    public bool Cut {get;internal set;}                         // ...its end's off
+    public string Ends {get;internal set;}="";                  // an ashtray's: what's been stubbed out in it, in turn
+    public Prop On {get;internal set;}                          // the ashtray it lies in; a hose's hookah
+    public int Notch {get;internal set;}                        // ...where in its rim; which of its hoses
+    public int Slot {get;internal set;}                         // which one it is of what it's taken out of
+    public int Taken {get;internal set;}                        // a hookah's: which of its hoses are out
+    public float Drawn {get;internal set;}                      // ...how hard it's being drawn on
+    public bool Spent {get;internal set;}                       // done with: nothing left of it to hold
+    public float HoldOpen {get;internal set;}                   // its hand not closed on it yet
+    public float Glow {get;internal set;}                       // a bowl, a bucket: red hot
+    public float Haze {get;internal set;}                       // ...how much smoke stands in it
+    public float Bead {get;internal set;}
+    internal bool Clearing;
+    public float Taste {get;internal set;}                      // a sweet: at the lips
+    public float Turns {get;internal set;}                      // stirring: how far round
+    public float Stirred {get;internal set;}                    // ...being stirred
+    public float StrawAt {get;set;}                             // which way round its straw is, as drawn
+    internal float Fell=-1,FellFrom,Snipped=-1,Flung=-1;        // (its ash on its way down; its end; a crown)
+    public bool Lipping=>Rig.Kind=="smoke"||Rig.Kind=="sweet"&&Rig.Bulky==0;   // can be left between the lips
+    public Vector3 Tip=>PropScene.TipOf(this);                  // where it burns
     public bool Uncapped {get;internal set;}                    // its cap's off, and stays off
     internal float CapTurn,CapUp;                               // (a cap on its way: how far round, how far up)
     internal bool CapHeld;
@@ -110,7 +136,14 @@ public sealed class Prop
     public float Near {get;set;}                               // how far back the head's been put for it (radians): the plugin says, each frame
     public float Leant {get;set;}
     public float Tilt {get;internal set;}                       // a glass there: how far over
+    /// <summary>Brought somewhere: how it is there (Away: how much of the way).</summary>
+    public Pose? ToBe {get;internal set;}
+    /// <summary>One that's the same both ways, brought the other way round: that's how it's held.</summary>
+    public bool Round {get;internal set;}
     public float Away {get;internal set;}                       // how far from where it's held to what it's doing (0 to 1)
+    public bool Gently {get;internal set;}                       // poured slowly: what it's poured on stays under it, or over
+    /// <summary>Where it's drawn, in the hand as that's ended up (the host's; null: nobody's said).</summary>
+    public Pose? Seen {get;set;}
     public Vector3? HandWay {get;internal set;}                 // which side of it the hand's on there (the fingers' way), if that's told
     public float? Turned {get;set;}                             // one with a handle: which way round it is in a left hand (degrees; the host's hold)
     public bool Placing {get;internal set;}                     // moved by the scene for all that: poured from, put down
@@ -207,7 +240,7 @@ public sealed partial class PropScene
     public bool Place(long actor,long id,Vector3 point,float yaw=0)
     {
         Reason="";
-        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Placed||p.Busy||p.Rig.Kind=="rope")return Reject("That can't be put down");
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Placed||p.Busy||p.Rig.Kind is "rope" or "hose")return Reject("That can't be put down");
         if(jobs.Any(j=>j.P.Owner==actor))return Reject("Finish the current gesture first");
         if(!Finite(point)||!float.IsFinite(yaw))return Reject("Pick a spot");
         if(Vector3.Distance(point,actors[actor].Shoulder(p.Side.Value))>PutReach)return Reject("Too far away");
@@ -234,7 +267,7 @@ public sealed partial class PropScene
             !Enum.IsDefined(hand)||Held(actor,hand)!=null||!Allowed(actor,p.Owner,id,Access.PickUp))
             return Reject("Pickup unavailable");
         if(Vector3.Distance(p.Grip.At,a.Shoulder(hand))>PutReach)return Reject("Too far away");
-        p.Owner=actor;p.Side=hand;p.Held=null;Rest(p);return true;
+        p.Owner=actor;p.Side=hand;p.Held=null;if(p.Rig.Kind!="hose")p.On=null;Rest(p);return true;
     }
     public bool Give(long actor,long id,long to,Hand hand)
     {
@@ -257,7 +290,7 @@ public sealed partial class PropScene
     }
     public bool SetLit(long actor,long id,bool on)
     {
-        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Rig.Kind!="smoke")return false;
+        if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Busy||p.Rig.Kind is not ("smoke" or "match" or "hookah"))return false;
         Light(p,on);return true;
     }
     void Light(Prop p,bool on)
@@ -301,6 +334,12 @@ public sealed partial class PropScene
         if(p.Ml<.3f){p.Mix=new();p.Strength=0;p.Dress=DrinkDress.Usual with {Straw=p.Dress.Straw};p.Mixed=p.Liquid;}
         var mix=p.Inside;p.Strength=RpRecipes.Add(mix,p.Strength,thing,ml,slowly);p.Fill=Math.Clamp(p.Fill+ml/p.Capacity,0,1);p.Liquid=p.Mixed=RpRecipes.Middle(mix);p.Recipe="";return true;
     }
+    /// <summary>A bottle of that, to be poured from. gently: down the side, so it stays in a layer.</summary>
+    internal void Holds(long id,string thing,bool gently)
+    {
+        if(!items.TryGetValue(id,out var p)||p.Capacity<=0||!RpRecipes.Things.TryGetValue(thing,out var of))return;
+        p.Mix=RpMix.Full(of.Drink,MathF.Max(p.Ml,.1f));p.Liquid=p.Mixed=RpRecipes.Middle(p.Mix);p.Strength=of.Strength;p.Recipe="";p.Uncapped=true;p.Open=1;p.Gently=gently;
+    }
     /// <summary>Stirred till it's all one.</summary>
     public bool StirIt(long actor,long id){if(!items.TryGetValue(id,out var p)||p.Owner!=actor||p.Fill<=0)return false;p.Inside.Stir(4);p.Dress=p.Dress with {Art=Art.None};p.Liquid=p.Mixed=RpRecipes.Middle(p.Mix);return true;}
     // Another drink in it: that colour (as light goes), and nothing of what was mixed before.
@@ -313,19 +352,23 @@ public sealed partial class PropScene
            !(ml>=0&&ml<=p.Capacity)||!Finite(linearRgb)||Vector3.Clamp(linearRgb,default,Vector3.One)!=linearRgb)return false;
         p.Fill=ml/p.Capacity;p.Liquid=linearRgb;return true;
     }
+    /// <summary>Where it's held while it's only held, if that's been worked out for it (off the shoulder, arm lengths, x to its own side).</summary>
+    internal static Vector3? IdleOf(Prop p)=>TwoHands.Idle.TryGetValue(p.Type,out var idle)?idle.At:null;
     void Rest(Prop p)
     {
-        p.Open=p.Uncapped?1:0;p.CapTurn=p.CapUp=0;p.CapHeld=false;p.Action=0;p.Flame=0;p.Second=false;p.AtLips=false;p.Lipped=false;p.Placing=false;p.Away=0;p.HandWay=null;
-        p.Goal=null;p.Reaching=false;p.Leaving=false;p.Show=p.Brought?0:1;
+        p.Open=p.Uncapped?1:0;p.CapTurn=p.CapUp=0;p.CapHeld=false;p.Action=0;p.Flame=0;p.Second=false;p.AtLips=false;p.Lipped=false;p.Placing=false;p.Away=0;p.HandWay=null;p.ToBe=null;
+        p.Goal=null;p.Reaching=false;p.Leaving=false;p.Show=p.Brought||p.Spent?0:1;p.HoldOpen=0;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;
+        if(p.Rig.Kind=="match"&&p.Lit)p.Flame=Ease((float)(clock-p.LitAt)/.10f)*Ease(p.Fill/.05f);
         if(p.Pack!=null){p.Rise=0;p.Grip=InPack(p,p.Pack.Grip);return;}
-        if(p.Placed)return;
+        if(p.Placed){if(p.On!=null&&p.Rig.Kind=="smoke"&&!p.Busy)p.Grip=InNotch(p,p.On,p.Notch);return;}
         if(p.Side==null){p.Grip=LipsPose(p);return;}
         var a=actors[p.Owner];
         // (as the chest is: the head looks round without it)
         var chest=a.Chest==default?Facing(a.Lips.Axis(Z)):a.Chest;
         if(p.Held is {} held){p.Grip=new(a.Shoulder(p.Side.Value)+Vector3.Transform(held.At,chest),Quaternion.Normalize(chest*held.Turn));return;}
         var turn=Facing(Vector3.Transform(Z,chest));
-        p.Grip=new(a.Grip(p.Side.Value),p.Rig.Kind=="smoke"?SmokeRest(p,turn):p.Type=="rp_mirror"?turn*Rot(Y,MathF.PI)*Upright:turn*Upright);
+        if(TwoHands.Idle.TryGetValue(p.Type,out var idle)){p.Grip=new(a.Grip(p.Side.Value),Quaternion.Normalize(turn*Mir(idle.Turn,Sign(p.Side))));return;}
+        p.Grip=new(a.Grip(p.Side.Value),p.Rig.Kind=="smoke"?SmokeRest(p,turn):p.Rig.Kind=="crate"?turn*Rot(Y,MathF.PI/2)*Upright:p.Rig.Kind=="match"?turn*FromTo(new Vector3(Sign(p.Side)*-.18f,.93f,.32f)):p.Rig.Kind=="hose"?turn*FromTo(new Vector3(Sign(p.Side)*.30f,-.62f,.72f)):p.Type=="rp_mirror"?turn*Rot(Y,MathF.PI)*Upright:turn*Upright);
     }
     void Sample(Prop p)
     {
@@ -344,7 +387,8 @@ public sealed partial class PropScene
             var pivot=new Vector3(p.Rig.Cap);
             p.Parts[14]=Part.Map(pivot,pivot+Z*p.CapUp,Rot(Z,p.CapTurn),new(1-.9999f*Ease(p.Open)));
         }
-        if(p.Rig.Kind=="smoke" && !p.Lit)
+        SampleMore(p);
+        if(p.Rig.Kind=="smoke" && !p.Lit && p.Rig.Burns.Length==0)
         {
             var tip=new Vector3(p.Rig.Tip);
             p.Parts[2]=Part.Map(tip,tip-Z*.004f,Quaternion.Identity,new(.0001f));
@@ -354,6 +398,7 @@ public sealed partial class PropScene
     {
         if(!items.TryGetValue(id,out var p))return;
         foreach(var j in jobs.Where(j=>j.P==p||j.T==p).ToArray())End(j,"removed");
+        foreach(var q in items.Values){if(q.Pack==p)q.Pack=null;if(q.On==p){if(q.Side==null&&!q.Mouth){q.PutAt=q.Grip.At;}q.On=null;}}
         tails.RemoveAll(t=>t.Effect.Key.Item==id);items.Remove(id);
     }
     public void Untrack(long actor,bool keepPlaced=false)

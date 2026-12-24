@@ -32,8 +32,8 @@ public sealed partial class Plugin {
         private Vector3 heldUp = Vector3.UnitY, spotOff;   // (what the solver's wrist didn't give of what was asked: that's kept to)
         private Quaternion handOff = Quaternion.Identity, kept = Quaternion.Identity;   // (kept: the prop's own turn in the hand)
         private float round, roundTo;                      // (turned further than a wrist goes: the hand's gone round what it holds, by so much)
-        private bool toLips, taking;
-        private bool straw;                                // (it's drunk through one)                       // (taking: out of a pack - there instead of to the lips)
+        private bool toLips, taking;                       // (taking: out of a pack - there instead of to the lips)
+        private bool straw, lid;                           // (it's drunk through one; up through a lid)
         // (the arm at the pack, and which side of the cigarette its hand's on: worked out with the pack's own - PropScene.PackSpot)
         private static readonly float[] TakeArm = { 0, 0, 0, .0052f, .0873f, -.4522f, .4001f, .4699f, 1.9055f, -.2199f, .1834f, -.0019f };
         private static readonly Vector3 TakeSide = new(-.76f, .41f, -.50f);
@@ -65,9 +65,10 @@ public sealed partial class Plugin {
             // how it's held, in this hand
             var other = type != RpHoldType(p);
             var takes = p.Goal != null || taking && Motion.Travel > 0;
-            var again = other || straw != p.ByStraw || takes != taking || worked.Size != p.Size || worked.Form != form || MathF.Abs(palm - worked.Palm) > .01f * palm;
+            var again = other || straw != p.ByStraw || lid != ((p.Tops & Top.Lid) != 0) || takes != taking || worked.Size != p.Size || worked.Form != form || MathF.Abs(palm - worked.Palm) > .01f * palm;
             taking = takes;
             straw = p.ByStraw;
+            lid = (p.Tops & Top.Lid) != 0;
             if(again) {
                 var how = RpHowOf(p);
                 var (inHand_, atMouth) = smoke ? RpSmokeHolds(how, p.Pose) : (how, how);
@@ -77,7 +78,7 @@ public sealed partial class Plugin {
                 (held, atLips) = (Of(HeldBy), Of(LipsBy));
                 var size = p.Size * b.ToTable;
                 // (a glass: its rim, the nearest of it. A bottle: the lips over its opening - off one edge of a neck so narrow it flipped to the other)
-                mouth = taking ? default : straw ? new(GlassTops.StrawMouth(p.Rig).Along * size, GlassTops.StrawMouth(p.Rig).Out * size) : glass ? new((p.Rig.Rim[2] - p.Rig.Anchor.Z) * size, p.Rig.Cap.Length > 0 ? 0 : p.Rig.Wall[^1][1] * size) : new((p.Rig.Mouth.Length == 3 ? p.Rig.Mouth[2] - p.Rig.Anchor.Z : 0) * size, 0);
+                mouth = taking ? default : straw ? new(GlassTops.StrawMouth(p.Rig, p.Tops).Along * size, GlassTops.StrawMouth(p.Rig, p.Tops).Out * size) : glass ? new((p.Rig.Rim[2] - p.Rig.Anchor.Z) * size, p.Rig.Cap.Length > 0 ? 0 : p.Rig.Wall[^1][1] * size) : new((p.Rig.Mouth.Length == 3 ? p.Rig.Mouth[2] - p.Rig.Anchor.Z : 0) * size, 0);
                 (type, worked) = (RpHoldType(p), (palm, p.Size, form));
             }
             if(other) life = new PropLife(seed, smoke ? PropLife.Kind.Smoke : glass ? PropLife.Kind.Glass : PropLife.Kind.Other);
@@ -101,7 +102,7 @@ public sealed partial class Plugin {
                 behind = SafeNormal(behind - upNow * Vector3.Dot(behind, upNow), RpAcross(upNow, Vector3.UnitX, Vector3.UnitZ));
                 kept = Quaternion.Normalize(Quaternion.Inverse(Turned(upNow, OwnSide(side, o))) * Basis(Vector3.Cross(behind, upNow), behind, upNow));
                 if(RpHowOf(p.Type, p.Rig).Turned is { } turned) kept = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (o > 0 ? turned : 180 - turned) * D);
-                if(p.Rig.Can) {
+                else if(p.Rig.Can) {
                     // (the hole in its lid, its front, is what comes to the lips: the lowest of it there, the near side)
                     Vector3 upThere = OwnSide(row.Up, o), far = RpAcross(upThere, Vector3.UnitZ, Vector3.UnitY);
                     kept = Quaternion.Normalize(Quaternion.Inverse(Turned(upThere, OwnSide(row.Side, o))) * Basis(Vector3.Cross(far, upThere), far, upThere));

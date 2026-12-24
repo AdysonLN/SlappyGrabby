@@ -27,7 +27,8 @@ internal sealed class RpTipsyWalk {
     /// <param name="upright">1: the chest stands up, 0: it's level.</param>
     internal void Step(float dt, double t, uint seed, float drunk, Vector3 root, Quaternion turn, Vector3 left, Vector3 right, Vector3 hips, float upright, float size = 1) {
         dt = Math.Clamp(dt, 1e-4f, .1f);
-        var much = MathF.Pow(Math.Clamp(drunk, 0, 1), 1.15f) * size;
+        var over = Math.Clamp(drunk - 1, 0, 1);                               // (past "Wasted")
+        var much = (MathF.Pow(Math.Clamp(drunk, 0, 1), 1.15f) + .75f * over) * size;
         if(!known || Vector3.Distance(root, rootWas) > 3) { known = true; rootWas = root; Feet[0] = Feet[1] = new Foot { Low = 9, Swing = .4f }; Hips = default; weave = 0; }
         var go = (root - rootWas) / dt; go.Y = 0; rootWas = root;
         speed += (go.Length() - speed) * (1 - MathF.Exp(-dt * 10));
@@ -85,6 +86,11 @@ internal sealed class RpTipsyWalk {
             } else {
                 // standing: stood a bit wide; still off from the walk, or the hips gone too far over it - one foot's put right, then the other
                 var want = Now == Gait.Still ? Vector3.Transform(Vector3.UnitX, turn) * (sgn * .030f * much) : default;
+                // (can't stand still any more: a step this way, one back, never far from where the game has them)
+                if(Now == Gait.Still && over > .02f) {
+                    var n = (uint)(int)Math.Floor(t / (4.2 - 1.6 * over)); var far = (.05f + .15f * over) * RpTipsy.Hash(n * 7919u + seed * 13) * size; var (sn, cs) = MathF.SinCos(RpTipsy.Hash(n * 104729u + seed) * MathF.Tau);
+                    want += new Vector3(cs, 0, sn) * far;
+                }
                 var other = Feet[1 - i];
                 if(!f.Up && !other.Up && Vector3.Distance(f.Off, want) > .022f * size) { f.Up = true; f.Since = 0; f.Lasts = .34f + .10f * much; f.From = f.Off; f.To = want; }
                 if(f.Up) {

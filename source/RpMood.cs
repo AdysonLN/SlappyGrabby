@@ -14,7 +14,7 @@ public sealed partial class Plugin {
 
     private void UpdateMood(float dt) {
         var off = !config.Enabled || !config.RpScreen || tipsyOffNow || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || GameGui.GameUiHidden && InCutscene || rpScreenBroken;
-        float drunk = off ? 0 : tipsy.Drunk * Math.Clamp(config.RpScreenDrunk, 0, 1), high = off ? 0 : tipsy.High * Math.Clamp(config.RpScreenHigh, 0, 1);
+        float drunk = off ? 0 : MathF.Min(tipsy.Drunk, 1) * Math.Clamp(config.RpScreenDrunk, 0, 1), high = off ? 0 : tipsy.High * Math.Clamp(config.RpScreenHigh, 0, 1);
         var k = 1 - MathF.Exp(-MathF.Min(dt, .1f) / (off ? .25f : 1.4f));
         moodDrunk += (drunk - moodDrunk) * k;
         moodHigh += (high - moodHigh) * k;
@@ -36,7 +36,7 @@ public sealed partial class Plugin {
         var on = Targets.Target is { } target && target.Address != me.Address && ObjectAlive(target.Address) ? target.Position + new Vector3(0, 1.35f, 0) : near;
         moodFocus += (Math.Clamp(Vector3.Distance(camera, on), .5f, 40) - moodFocus) * (1 - MathF.Exp(-MathF.Min(dt, .1f) * 3));
         // (lids: only once there's a lot in you, never all the way shut)
-        var shut = moodDrunk > .5f ? Math.Clamp((RpTipsy.Body(RpClock, (uint)tipsySeed, tipsy.Drunk, 0).Lids - .42f) / .5f, 0, 1) * .5f * Math.Clamp((moodDrunk - .5f) / .3f, 0, 1) : 0;
+        var shut = moodDrunk > .5f ? Math.Clamp((RpTipsy.Body(RpClock, (uint)tipsySeed, MathF.Min(tipsy.Drunk, 1), 0).Lids - .42f) / .5f, 0, 1) * .5f * Math.Clamp((moodDrunk - .5f) / .3f, 0, 1) : 0;
         moodShut += (shut - moodShut) * (1 - MathF.Exp(-MathF.Min(dt, .1f) * 6));
         moodShown = (moodDrunk, moodHigh, t);
         Volatile.Write(ref moodFrame, new ScreenMood(moodDrunk, moodHigh, t, moodFocus, moodShut, config.RpScreenCalm ? 1 : 0, near, now));

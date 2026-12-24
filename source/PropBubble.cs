@@ -52,7 +52,8 @@ public sealed partial class Plugin {
 
     /// <summary>What you'd do most with it.</summary>
     private static Use BubbleMain(Prop p) => p.Rig.Kind switch {
-        "drink" => Use.Sip, "shaker" => Use.Shake, "smoke" or "vape" => Use.Puff, "lighter" => Use.Flick, "pack" => Use.TakeOne, "gift" => Use.Reveal, "rope" => Use.Tug, "camera" => Use.Film, "lipstick" => Use.Apply,
+        "drink" => p.Rig.Spout.Length == 3 && p.Fill > .001f ? Use.Pour : Use.Sip, "shaker" => Use.Shake, "smoke" or "vape" => Use.Puff, "lighter" => Use.Flick, "pack" => Use.TakeOne, "gift" => Use.Reveal, "rope" => Use.Tug, "camera" => Use.Film, "lipstick" => Use.Apply,
+        "sweet" => Use.Taste, "match" => p.Lit ? Use.ShakeOut : p.Fill > .9f ? Use.Strike : Use.StubOut, "box" or "crate" or "matchbox" => Use.TakeFrom, "bong" or "hose" => Use.Puff, "spoon" => Use.Stir, "cutter" or "ashtray" or "hookah" => Use.PutDown,
         _ => p.Type switch { "rp_brush" => Use.Brush, "rp_mirror" => Use.CheckMirror, "rp_mic" or "rp_pressmic" => Use.Talk, _ => Use.Smell },
     };
 
@@ -66,6 +67,15 @@ public sealed partial class Plugin {
             if(p.Fill <= .001f) return p.Rig.Can ? ("Empty", string.Empty, "It's empty.", null, null) : ("Fill it up", string.Empty, string.Empty, () => rpScene?.Stock(p.Owner, p.Id, p.Capacity, p.Liquid), null);
             return ("Sip", "Hold: keep drinking", string.Empty, () => RpDo(item, Use.Sip), () => RpDo(item, Use.Finish, fast: ImGui.GetIO().KeyShift, hold: true));
         }
+        if(use == Use.Pour) {
+            // (a pot: into the cup in your other hand, or one that stands there. Nobody drinks out of it)
+            var me = (nint)p.Owner;
+            var into = BubblePourInto(p, b.Slot == 0 ? 0 : 1, me) ?? RpPlacedNear(me, q => q.Rig.Kind == "drink" && q.Rig.Cap.Length == 0 && !q.Rig.Can && q.Rig.Spout.Length == 0 && q.Fill < .995f && !q.Busy)?.P.Id;
+            if(into is not { } cup) return ("Pour", string.Empty, "Hold a cup in your other hand, or put one down.", null, null);
+            return ("Pour", "Hold: keep pouring", string.Empty, () => RpDo(item, Use.Pour, cup), () => RpDo(item, Use.Pour, cup, fast: ImGui.GetIO().KeyShift, hold: true));
+        }
+        if(use == Use.PutDown) return ("Put down", string.Empty, string.Empty, () => { (rpPlacing, rpPlaceYaw, rpSaid) = (p.Id, 0, string.Empty); b.Armed = false; }, null);
+        if(use == Use.Puff && p.Rig.Kind is "bong" or "hose") return ("Puff", string.Empty, string.Empty, () => RpUseIt(item, Use.Puff, b.Slot == 0 ? 0 : 1), null);
         if(use == Use.Puff) return (p.Rig.Kind == "smoke" && !p.Lit ? "Light it and puff" : "Puff", "Hold: puff by itself", string.Empty, () => RpUseIt(item, Use.Puff, b.Slot == 0 ? 0 : 1), () => RpAutoStart(item));
         var name = use switch { Use.Apply => "Put it on", Use.CheckMirror => "Look in it", _ => RpUse(use).Name };
         return (name, string.Empty, string.Empty, () => RpUseIt(item, use, b.Slot == 0 ? 0 : 1), null);
@@ -101,7 +111,7 @@ public sealed partial class Plugin {
             Put(1, new(one != null ? "Light " + RpName(one.P.Type).ToLowerInvariant() : "Light one", FontAwesomeIcon.Smoking, "heart_base", one == null ? "Nothing here to light." : p.Busy && rpScene?.Burning(p.Id) != true ? busy : string.Empty, one == null ? null : () => RpDo(one, Use.LightUp, p.Id)));
         }
         foreach(var use in PropScene.Actions(p, true)) {
-            if(use == main || use is Use.Finish or Use.Interview or Use.Sip) continue;
+            if(use == main || use is Use.Finish or Use.Interview or Use.Sip or Use.Dress || use == Use.StubOut && p.Lit) continue;
             switch(use) {
                 case Use.Pour: {
                     var into = BubblePourInto(p, hand, me);
@@ -116,7 +126,7 @@ public sealed partial class Plugin {
                 default: Put(1, new(RpUse(use).Name, RpUse(use).Icon, Off: busy, Tap: Press(use))); break;
             }
         }
-        if(RpPutsDown && p.Rig.Kind != "rope" && !p.Mouth) to[3] = new("Put down", FontAwesomeIcon.ChevronCircleDown, Off: busy, Tap: () => { (rpPlacing, rpPlaceYaw, rpSaid) = (p.Id, 0, string.Empty); b.Armed = false; });
+        if(RpPutsDown && p.Rig.Kind is not ("rope" or "hose") && !p.Mouth && main != Use.PutDown) to[3] = new("Put down", FontAwesomeIcon.ChevronCircleDown, Off: busy, Tap: () => { (rpPlacing, rpPlaceYaw, rpSaid) = (p.Id, 0, string.Empty); b.Armed = false; });
         to[4] = new("More", FontAwesomeIcon.Cog, "settings_base", Tap: () => RpShowWindow(b.Slot == 0 ? 0 : b.Slot == 1 ? 2 : 1), Cog: true);
         to[5] = new("Put away", FontAwesomeIcon.Times, "settings_base", Tap: () => RpLetGo(p.Id));
     }

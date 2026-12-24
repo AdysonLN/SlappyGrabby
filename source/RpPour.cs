@@ -46,7 +46,7 @@ public sealed partial class Plugin {
         foreach(var pour in scene.Pours) {
             if(!rpItems.TryGetValue(pour.From, out var from) || !rpItems.TryGetValue(pour.To, out var into) || !from.Shown || !into.Shown) continue;
             var p = from.P;
-            var lip = p.Rig.Cap.Length > 0 || p.Rig.Inner.Length == 0 ? from.DrawnAt + Vector3.Transform((new Vector3(p.Rig.Kind == "shaker" ? new[] { 0, 0, .218f } : p.Rig.Rim) - p.Rig.Anchor) * p.Size, from.DrawnTurn) : RpLip(p.Rig, from.DrawnAt, from.DrawnTurn, p.Size);
+            var lip = p.Rig.Spout.Length == 3 ? from.DrawnAt + Vector3.Transform((new Vector3(p.Rig.Spout) - p.Rig.Anchor) * p.Size, from.DrawnTurn) : p.Rig.Cap.Length > 0 || p.Rig.Inner.Length == 0 ? from.DrawnAt + Vector3.Transform((new Vector3(p.Rig.Kind == "shaker" ? new[] { 0, 0, .218f } : p.Rig.Rim) - p.Rig.Anchor) * p.Size, from.DrawnTurn) : RpLip(p.Rig, from.DrawnAt, from.DrawnTurn, p.Size);
             var glass = into.P;
             var middle = into.DrawnAt + Vector3.Transform((new Vector3(0, 0, glass.Rig.Surface(Math.Max(glass.Fill, .01f)).z) - glass.Rig.Anchor) * glass.Size, into.DrawnTurn);
             if(rpScreenBroken || Vector3.Distance(camera, lip) > RpStripFar) { RpStrip(p, lip, Math.Clamp(lip.Y - middle.Y, .02f, .6f), .0056f * glass.Size, glass.Size, false); continue; }

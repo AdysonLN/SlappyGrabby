@@ -60,7 +60,8 @@ public static class GlassTops
         Part Ride(float sx,float sz)=>Part.Map(middle,new(0,0,at),lean,new(sx,sx,sz));
         bool Is(Top t)=>(on&t)!=0;
 
-        p[StrawAt]=Is(Top.Straw)?Part.Map(Vector3.Zero,Vector3.Zero,Quaternion.CreateFromAxisAngle(Vector3.UnitZ,turned),Vector3.One):Hide(middle);
+        if(!Is(Top.Straw))p[StrawAt]=Hide(middle);
+        else{var (foot,to,by)=StrawStands(rig,on);var round=Quaternion.CreateFromAxisAngle(Vector3.UnitZ,turned);p[StrawAt]=Part.Map(foot,Vector3.Transform(to,round),Quaternion.Normalize(round*by),Vector3.One);}
         // cream goes with what's under it: it sinks in a little, and it's gone with the last of the drink
         float left=Ease(fill/.10f),high=(.62f+.38f*fill)*left;
         bool cream=Is(Top.Cream)&&left>.001f;
@@ -100,13 +101,25 @@ public static class GlassTops
     static readonly (int Bone,float At)[] Slices={(6,.112f),(7,.094f),(CherryAt,.071f)};
 
     // ---- through a straw
+    /// <summary>How it stands in there: leant on the rim, as it's made - or, a lid on, up through the hole in the middle of that. Its foot as made, where that is, how it's turned.</summary>
+    static (Vector3 Foot,Vector3 To,Quaternion By) StrawStands(PropRig rig,Top on)
+    {
+        var foot=new Vector3(rig.Straw[0],rig.Straw[1],rig.Straw[2]);
+        if((on&Top.Lid)==0||!Has(rig,"pearls")||rig.Box.Length<6)return (foot,foot,Quaternion.Identity);
+        var way=new Vector3(rig.Straw[3],rig.Straw[4],rig.Straw[5])-foot;var to=foot with {Y=MathF.Min(rig.Inner[0][1]-.0052f,.020f)};
+        var hole=new Vector3(0,0,rig.Box[5])-to;
+        return (foot,to,Quaternion.CreateFromAxisAngle(Vector3.UnitX,MathF.Atan2(-hole.Y,hole.Z)-MathF.Atan2(-way.Y,way.Z)));
+    }
+    static Vector3 OnStraw(PropRig rig,Top on,Vector3 made){var (foot,to,by)=StrawStands(rig,on);return to+Vector3.Transform(made-foot,by);}
     /// <summary>Its end, turned so (the prop's own axes).</summary>
-    public static Vector3 StrawEnd(PropRig rig,float turned)=>Vector3.Transform(new(rig.Straw[6],rig.Straw[7],rig.Straw[8]),Quaternion.CreateFromAxisAngle(Vector3.UnitZ,turned));
+    public static Vector3 StrawEnd(PropRig rig,Top on,float turned)=>Vector3.Transform(OnStraw(rig,on,new(rig.Straw[6],rig.Straw[7],rig.Straw[8])),Quaternion.CreateFromAxisAngle(Vector3.UnitZ,turned));
+    /// <summary>Where fingers hold it: under its bend.</summary>
+    public static Vector3 StrawHeld(PropRig rig,Top on,float turned){var lip=new Vector3(rig.Straw[3],rig.Straw[4],rig.Straw[5]);var way=Vector3.Normalize(lip-new Vector3(rig.Straw[0],rig.Straw[1],rig.Straw[2]));return Vector3.Transform(OnStraw(rig,on,lip+way*((on&Top.Lid)!=0?.052f:.020f)),Quaternion.CreateFromAxisAngle(Vector3.UnitZ,turned));}
     public static bool ByStraw(PropRig rig,Top on)=>(on&Top.Straw)!=0&&rig.Straw.Length>=10;
     /// <summary>How far over the glass is for it (radians): its top to the face, so it's clear of the chin - as far as nothing runs out.</summary>
     public static float StrawTilt(PropRig rig)=>Math.Clamp(MathF.Atan2(rig.Rim[2]-rig.MaxFill,rig.Wall[^1][1])*.95f,.10f,.32f);
     /// <summary>What comes to the lips: how far up from where it's held, how far out from its middle - as a glass's rim does (PropMouth).</summary>
-    public static (float Along,float Out) StrawMouth(PropRig rig)=>(rig.Straw[8]-rig.Grip[2],MathF.Sqrt(rig.Straw[6]*rig.Straw[6]+rig.Straw[7]*rig.Straw[7]));
+    public static (float Along,float Out) StrawMouth(PropRig rig,Top on){var end=StrawEnd(rig,on,0);return (end.Z-rig.Grip[2],MathF.Sqrt(end.X*end.X+end.Y*end.Y));}
     /// <summary>Which way round it's to be for its end to point at a face: toward it, the glass's own axes.</summary>
     public static float StrawTo(Vector3 face)=>MathF.Atan2(face.X,-face.Y);
 }

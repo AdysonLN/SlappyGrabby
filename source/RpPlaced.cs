@@ -129,9 +129,11 @@ public sealed partial class Plugin {
         if(here.P.Rig.Kind == "drink" && here.P.Rig.Cap.Length == 0 && !here.P.Rig.Can && here.P.Fill < 1)
             for(var side = 0; side < 2; side++) if(RpHas(me.Address, side) is { P: { Busy: false } } held && PropScene.Actions(held.P).Contains(Use.Pour)) pours = held;
         var hand = RpHandFor(me.Address, here.P.Grip.At);
-        ShowRpGhost(here.P, here.P.Grip, pours != null || hand >= 0);
+        ShowRpGhost(here.P, here.P.Grip, pours != null || hand >= 0 || RpPlacedFirst(here, me.Address, hand) != null);
         var name = here.P.Capacity > 0 ? $"{RpName(here.P.Type)}, {here.P.Fill * 100:0}%" : RpName(here.P.Type);
+        var first = pours == null ? RpPlacedFirst(here, me.Address, hand) : null;
         if(pours != null) PluginTip.Show(name, null, ("Pour into it", "Hold LMB"), ("More", "RMB"));
+        else if(first is { } does) PluginTip.Show(name, null, (does.Name, "LMB"), ("Slide", "LMB + drag"), ("More", "RMB"));
         else PluginTip.Show(name, hand < 0 ? "Your hands are full." : null, ("Take", "LMB"), ("Slide", "LMB + drag"), ("More", "RMB"));
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) { rpMenuFor = here.P.Id; rpMenuOpens = true; return; }
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
@@ -144,7 +146,7 @@ public sealed partial class Plugin {
             return;
         }
         rpPressed = 0;
-        if(hand < 0) rpSaid = "Your hands are full."; else RpTakeUp(here, hand);
+        if(first is { } now) now.Does(); else if(hand < 0) rpSaid = "Your hands are full."; else RpTakeUp(here, hand);
     }
 
     private void RpPlacedNone() {
@@ -167,6 +169,7 @@ public sealed partial class Plugin {
         if(!PluginTip.BeginPopup("##menu")) return;
         if(rpItems.TryGetValue(rpMenuFor, out var item) && item.P is { Placed: true, Busy: false }) {
             ImGui.TextDisabled(RpName(item.P.Type));
+            RpPlacedMore(item, me);
             for(var side = 0; side < 2; side++) {
                 ImGui.BeginDisabled(!RpFreeHand(me, side));
                 if(ImGui.Selectable(side == 0 ? "Take in left hand" : "Take in right hand")) RpTakeUp(item, side);

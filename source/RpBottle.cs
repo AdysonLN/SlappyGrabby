@@ -13,7 +13,7 @@ public sealed partial class PropScene
     // ---- a pour
     sealed class Flowing
     {
-        internal float Tilt,Rate,Sent,Want=float.PositiveInfinity;
+        internal float Tilt,Rate,Sent,Want=float.PositiveInfinity;internal float Off,Fall;internal Vector3 Nudge;   // (Nudge: put right by so much, to land in the middle)
         internal readonly Queue<(double At,float Ml)> Falling=new();
         internal bool Ends;
     }
@@ -34,18 +34,33 @@ public sealed partial class PropScene
         var inward=Vector3.Transform(-Sign(p.Side)*X,Facing(ahead));
         return Facing(Unit(inward-ahead*.3f,inward))*Rot(X,tilt-MathF.PI/2);
     }
-    static Vector3 LipOf(PropRig rig)=>rig.Spout.Length==3?new Vector3(rig.Spout[0],rig.Spout[1],rig.Spout[2]):rig.Kind=="shaker"?new Vector3(0,0,.218f):new Vector3(rig.Rim)-(rig.Cap.Length>0?default:Y*rig.Wall[^1][1]);
+    internal static Vector3 LipOf(PropRig rig)=>rig.Spout.Length==3?new Vector3(rig.Spout[0],rig.Spout[1],rig.Spout[2]):rig.Kind=="shaker"?new Vector3(0,0,.218f):new Vector3(rig.Rim)-(rig.Cap.Length>0?default:Y*rig.Wall[^1][1]);
     internal static float LipWide(PropRig rig)=>rig.Spout.Length==3?.007f:rig.Kind=="shaker"?.011f:rig.Wall[^1][1];
     // (out of a neck along it; over an edge ahead and a little down)
     internal static Vector3 PourWay(Quaternion turn){var axis=Vector3.Transform(Z,turn);return Unit(Flat(axis)+Y*MathF.Min(axis.Y,-.25f),-Y);}
     // Where a hand has it, for what runs out to land in the middle of the glass.
-    static Pose PourFrom(Prop p,Prop t,ActorPose a,float tilt,float rate)
+    static Pose PourFrom(Prop p,Prop t,ActorPose a,float tilt,float rate,float falls=FallsFrom)
     {
         var q=PourTurn(p,a,tilt);
         var into=EffectCues.Socket(t.Rig,t.Grip.At,t.Grip.Turn,t.Size,new Vector3(0,0,t.Rig.Surface(Math.Clamp(t.Fill,.05f,1)).z));
-        var ahead=RpStream.Ahead(PourWay(q)*RpStream.Leaves(rate,LipWide(p.Rig)),FallsFrom*t.Size);
-        var lip=into+Y*(FallsFrom*t.Size)-ahead;
+        var ahead=RpStream.Ahead(PourWay(q)*RpStream.Leaves(rate,LipWide(p.Rig)),falls*t.Size);
+        var lip=into+Y*(falls*t.Size)-ahead;
         return new(lip-Vector3.Transform((LipOf(p.Rig)-p.Rig.Anchor)*p.Size,q),q);
+    }
+    static float Falls(Prop p,Prop t,ActorPose a,float tilt,float rate,Vector3 nudge)
+    {
+        // (never under five over its rim)
+        float least=MathF.Max(0,t.Rig.Rim[2]-t.Rig.Surface(Math.Clamp(t.Fill,.05f,1)).z)+.05f;
+        for(float fall=MathF.Max(FallsFrom,least);fall>least;fall-=.025f)if(Vector3.Distance(PourFrom(p,t,a,tilt,rate,fall).At+nudge,a.Shoulder(p.Side.Value))<.93f*a.Reach)return fall;
+        return least;
+    }
+    /// <summary>How far off where it's to go in at a glass's rim it comes down (level): a little on this side of the middle, it's on its way across.</summary>
+    internal static Vector3 Lands(Prop p,Pose from,float rate,Prop t,Pose into)
+    {
+        var lip=EffectCues.Socket(p.Rig,from.At,from.Turn,p.Size,LipOf(p.Rig));
+        var rim=EffectCues.Socket(t.Rig,into.At,into.Turn,t.Size,new Vector3(0,0,t.Rig.Rim[2]));
+        var ahead=RpStream.Ahead(PourWay(from.Turn)*RpStream.Leaves(rate,LipWide(p.Rig)),MathF.Max(lip.Y-rim.Y,.01f));
+        return Flat(lip+ahead-rim)+Unit(Flat(ahead),default)*(t.Rig.Inner[^1][1]*t.Size*.30f);
     }
     string RunPour(Job j,ActorPose a,float u,float window,float gate)
     {
@@ -69,7 +84,8 @@ public sealed partial class PropScene
         if(u>=-.12f)f.Tilt+=Math.Clamp((to-f.Tilt)*(1-MathF.Exp(-dt*(f.Ends?11:5.5f))),-3.4f*dt,1.7f*dt);
         else f.Tilt+=(first-f.Tilt)*(1-MathF.Exp(-dt*8));
         float runs=0;
-        if(u>=0&&!f.Ends&&dt>0)
+        // (nothing runs till it's over the glass)
+        if(u>=0&&!f.Ends&&dt>0&&(f.Sent>0||f.Off<.38f||u>1.6f))
         {
             var flow=FlowOf(p.Rig);
             runs=MathF.Min(flow==null?most*Ease(u/.3f):flow.Out(f.Tilt,p.Fill),most*1.15f);
@@ -86,8 +102,20 @@ public sealed partial class PropScene
             PourIn(t,p,ml);
         }
         if(f.Ends&&f.Falling.Count==0&&float.IsPositiveInfinity(j.Hold))j.Hold=MathF.Max(u,0);
-        p.Open=p.Uncapped?1:gate;
-        var goal=PourFrom(p,t,a,f.Tilt,MathF.Max(f.Rate,8));
+        p.Open=p.Uncapped?1:gate;if(!p.Uncapped&&u>=0&&(p.Rig.Tab.Length>0||Crowned(p)))p.Uncapped=true;
+        // (from lower down, if that's too high up for the arm)
+        float lower=Falls(p,t,a,f.Tilt,MathF.Max(f.Rate,8),f.Nudge);f.Fall=f.Fall<=0?lower:f.Fall+(lower-f.Fall)*(1-MathF.Exp(-dt*4));
+        var goal=PourFrom(p,t,a,f.Tilt,MathF.Max(f.Rate,8),f.Fall);
+        // (held by a handle, turned with the wrist, the arm not quite there: put right by where it'd land as both are drawn)
+        if(p.Seen is {} from&&t.Seen is {} into&&u>=-.45f)
+        {
+            var off=Lands(p,from,MathF.Max(f.Rate,8),t,into);
+            f.Off=off.Length()/MathF.Max(t.Rig.Inner[^1][1]*t.Size,.01f);
+            f.Nudge+=Flat(off)*-(1-MathF.Exp(-dt*(u<0?9:6)));
+            if(f.Nudge.Length()>.24f)f.Nudge=Vector3.Normalize(f.Nudge)*.24f;
+        }
+        goal=goal with {At=goal.At+f.Nudge};
+        var arm=goal.At-a.Shoulder(p.Side.Value);if(arm.Length()>.985f*a.Reach)goal=goal with {At=a.Shoulder(p.Side.Value)+Unit(arm,Z)*(.985f*a.Reach)};
         // (a spout's where it is: the hand on the handle across from it)
         if(p.Rig.Spout.Length==3&&p.Turned is {} turned)p.HandWay=Vector3.Transform(X,Quaternion.Normalize(goal.Turn*Rot(Z,-(p.Side==Hand.Right?turned:180-turned)*MathF.PI/180)));
         bool transferring=u>=0&&float.IsPositiveInfinity(j.Hold);
@@ -105,7 +133,7 @@ public sealed partial class PropScene
         if(had<.3f){t.Mix=new();t.Dress=DrinkDress.Usual with {Straw=t.Dress.Straw};}
         var mix=had<.3f?t.Mix:t.Inside;
         // (off the top of the other: a little of that kept, for what's still to come)
-        mix.PourFrom(of,MathF.Min(ml,of.Ml),1);if(of.Ml<ml)of.Clear();mix.Stir(12);
+        mix.PourFrom(of,MathF.Min(ml,of.Ml),from.Gently?0:1);if(of.Ml<ml)of.Clear();if(!from.Gently)mix.Stir(12);
         t.Liquid=t.Mixed=RpRecipes.Middle(mix);t.Recipe="";
         if(t.Dress.Art!=Art.None)t.Dress=t.Dress with {Art=Art.None};
         t.Strength=RpStrength.Mixed(had,t.Strength,ml,from.Strength);
@@ -114,7 +142,12 @@ public sealed partial class PropScene
 
     // ---- the cap
     /// <summary>The other hand on a cap: where, which way it's on it, and round to where.</summary>
-    internal readonly record struct CapHand(long Item,Vector3 At,Vector3 Axis,Vector3 Toward,float Size);
+    internal readonly record struct CapHand(long Item,Vector3 At,Vector3 Axis,Vector3 Toward,float Size)
+    {
+        internal Vector3? Local {get;init;}                     // (where on it, its own way)
+        internal string How {get;init;}                         // what it's got hold of there: none, a cap
+        internal float Open {get;init;}                         // its fingers let go of it already
+    }
     readonly Dictionary<(long,Hand),CapHand> caps=new();
     internal CapHand? CapOf(long actor,Hand hand)=>caps.TryGetValue((actor,hand),out var c)?c:null;
     static bool Screws(string type)=>type is "rp_bottle" or "rp_vodka" or "rp_liqueur" or "rp_water";
@@ -167,5 +200,5 @@ public sealed partial class PropScene
         return Quaternion.Normalize(new Quaternion(Vector3.Cross(from,to),1+d));
     }
     // Taken off, left off: or not.
-    public void SetCap(long item,bool off){if(items.TryGetValue(item,out var p)&&p.Rig.Cap.Length>0&&!p.Busy)p.Uncapped=off;}
+    public void SetCap(long item,bool off){if(items.TryGetValue(item,out var p)&&(p.Rig.Cap.Length>0||p.Rig.Tab.Length>0)&&!p.Busy)p.Uncapped=off;}
 }

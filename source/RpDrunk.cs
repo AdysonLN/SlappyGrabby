@@ -78,7 +78,7 @@ public sealed partial class Plugin {
         (remote.Drunk, remote.High) = (0, 0);
         if(!d.TryGetProperty("rpt", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() < 4) return;
         if(!list[0].NumSingle(out var drunk) || !list[1].NumSingle(out var high) || !list[2].NumInt32(out var seed) || !list[3].NumInt32(out var walks) || !float.IsFinite(drunk + high)) return;
-        (remote.Drunk, remote.High, remote.TipsySeed, remote.TipsyWalks) = (Math.Clamp(drunk, 0, 1), Math.Clamp(high, 0, 1), Math.Clamp(seed, 1, 60000), walks != 0);
+        (remote.Drunk, remote.High, remote.TipsySeed, remote.TipsyWalks) = (Math.Clamp(drunk, 0, 2), Math.Clamp(high, 0, 1), Math.Clamp(seed, 1, 60000), walks != 0);
     }
 
     // ---- the lids: heavier the more there is in you

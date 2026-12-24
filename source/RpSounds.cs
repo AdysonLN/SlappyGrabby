@@ -11,7 +11,8 @@ public sealed partial class Plugin {
 
     private void RpHear(PropScene scene) {
         foreach(var (actor, what, at) in scene.Sounds) {
-            var name = what switch { "strike" => "rp_lighter_strike", "close" => "rp_lighter_close", _ => DrawnFemale((nint)actor) ? "rp_exhale_soft" : "rp_exhale_male" };
+            if(what is not ("strike" or "close" or "breath" or "match" or "torch" or "snip")) continue;   // (none of its own yet)
+            var name = what switch { "strike" or "match" or "torch" => "rp_lighter_strike", "close" or "snip" => "rp_lighter_close", _ => DrawnFemale((nint)actor) ? "rp_exhale_soft" : "rp_exhale_male" };
             var breath = what == "breath";
             // (nobody looking at them: from where they are)
             var from = RpUnseen((nint)actor) && Root((nint)actor, out var stands, out _, out var tall) ? stands + Vector3.UnitY * (1.4f * tall.Y) : at;

@@ -42,7 +42,7 @@ public sealed partial class Plugin {
             N(pace); N(held ? 1 : 0); N(p.Uncapped ? 1 : 0);
             // (what it's called, for whoever takes it up: not said, nobody can)
             N(item.Touched); N(item.Host);
-            text.Append(",\"").Append(config.RpShare ? item.Key : string.Empty).Append("\",\"").Append(RpRecipes.Say(p)).Append('"');
+            text.Append(",\"").Append(config.RpShare ? item.Key : string.Empty).Append("\",\"").Append(RpRecipes.Say(p)).Append(RpSayMore(item, doing?.Target ?? p.Pack?.Id ?? 0)).Append('"');
             text.Append(']');
         }
         return text.Append(']').ToString();
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
             all.Add(new RpSaid(number, type, (int)v[2], Math.Clamp(v[3], 0, 1), v[4] != 0, v[5] != 0, (int)v[6], (int)v[7], (int)v[8],
                 Vector3.Clamp(new(v[9], v[10], v[11]), Vector3.Zero, Vector3.One), new(v[12], v[13], v[14]), v[15], edit, Math.Clamp((int)v[23], 0, PropScene.SmokePoses - 1), Math.Clamp(v[24], 0, 2), Math.Clamp(v[25], -1, 1), MathF.Min(v[26], 1), v[27] != 0, (int)v[28], v[29] != 0, v[30] != 0, (int)v[31], (int)v[32],
                 one.GetArrayLength() > RpSentNow && one[RpSentNow].ValueKind == JsonValueKind.String && one[RpSentNow].GetString() is { Length: > 0 and < 24 } key ? key : string.Empty,
-                one.GetArrayLength() > RpSentNow + 1 && one[RpSentNow + 1].ValueKind == JsonValueKind.String && one[RpSentNow + 1].GetString() is { Length: < 160 } drink ? drink : string.Empty));
+                one.GetArrayLength() > RpSentNow + 1 && one[RpSentNow + 1].ValueKind == JsonValueKind.String && one[RpSentNow + 1].GetString() is { Length: < 240 } drink ? drink : string.Empty));
         }
         return all;
     }
@@ -131,6 +131,8 @@ public sealed partial class Plugin {
                     item.P.Liquid = said.Liquid;
                 }
                 var p = item.P;
+                var (saidDrink, more) = RpSplit(said.Drink);
+                var tells = RpReadMore(more);
                 (item.Key, item.Touched, item.Host) = (said.Key, said.Touched, said.Host);
                 if(p.Rig.Kind == "pack") p.Brought = said.Lit;
                 if(rpEditsTheirs.TryGetValue(p.Id, out var edits)) edits.Goal = said.Edit; else rpEditsTheirs[p.Id] = new RpEditSeen(said.Edit);
@@ -149,10 +151,11 @@ public sealed partial class Plugin {
                     if(p.Capacity > 0 && said.Doing < 0) {
                         RpTakeFill(item, said.Fill, dt);
                         // (what it's called or what's on it, when that's changed; a made one's colours are worked out here as they are there)
-                        if(said.Drink.Length > 0 && item.SaidDrink != said.Drink) { item.SaidDrink = said.Drink; RpRecipes.Hear(scene, p, said.Drink, said.Fill, said.Liquid); }
+                        if(saidDrink.Length > 0 && item.SaidDrink != saidDrink) { item.SaidDrink = saidDrink; RpRecipes.Hear(scene, p, saidDrink, said.Fill, said.Liquid); }
                         if(p.Recipe.Length == 0 && Vector3.DistanceSquared(p.Liquid, said.Liquid) > 1e-5f) p.Liquid = said.Liquid;
                         if(said.Strength >= 0) p.Strength = said.Strength;
                     }
+                    if(said.Doing < 0) RpHearMore(item, more, tells);
                     if(p.Uncapped != said.Uncapped && said.Doing < 0) scene.SetCap(p.Id, said.Uncapped);
                     if(p.Pose != said.Pose) scene.SetPose(p.Owner, p.Id, said.Pose);
                     if(p.Lit != said.Lit) scene.SetLit(p.Owner, p.Id, said.Lit);
@@ -165,11 +168,18 @@ public sealed partial class Plugin {
                     else if(said.Doing < 0) scene.Untuck(p.Id);
                     if(said.Doing == (int)Use.TakeOne && said.Said != item.Said && p.Pack == null) continue;   // (its pack's not here yet)
                 }
+                // (out of a box, a six, off a hookah: in there first, as it was)
+                if(said.Doing == (int)Use.TakeFrom && said.Said != item.Said && !p.Busy && p.Pack == null) {
+                    var from = RpByKey(tells.Target) is var called and not 0 ? called : Mine();
+                    if(from == 0) continue;                  // (that's not here yet)
+                    if(!scene.TuckIn(p.Id, from, tells.Notch)) { item.Said = said.Said; if(p.Rig.Kind == "hose") scene.PutIn(p.Id, from, tells.Notch); continue; }
+                }
                 // (something new begun: begun here too - or ended)
                 if(said.Doing >= 0 && said.Said != item.Said) {
                     var target = 0L;
                     if(said.Target != 0) foreach(var one in rpItems.Values) if(one.From == remote.Uid && one.Theirs == said.Target) target = one.P.Id;
                     // (the last thing they did isn't quite over here yet - they're a moment ahead. It ends first; the new one's not lost)
+                    if(target == 0) target = RpByKey(tells.Target);
                     if(!((Use)said.Doing == Use.LightUp && scene.Burning(target))) {
                         var busy = false;
                         foreach(var one in rpItems.Values) busy |= one.P.Owner == p.Owner && one.P.Busy;
@@ -189,7 +199,8 @@ public sealed partial class Plugin {
                             RpLookOf(glass);
                         }
                     var act = (Use)said.Doing == Use.Sip && said.Pace > 0 ? Use.Finish : (Use)said.Doing;
-                    if(Enum.IsDefined(act) && act != Use.Interview) scene.Start(new Request(p.Owner, p.Id, act, target, Into: RpHand(said.Side is 0 or 1 ? said.Side : 1), Fast: said.Pace == 2, Hold: said.Held));
+                    if(act == Use.RestOn) scene.RestIn(p.Owner, p.Id, target);
+                    else if(Enum.IsDefined(act) && act != Use.Interview) scene.Start(new Request(p.Owner, p.Id, act, target, Into: RpHand(said.Side is 0 or 1 ? said.Side : 1), Fast: said.Pace == 2, Hold: said.Held || act == Use.Dress, Top: (Top)tells.Top));
                     if(said.Pace > 0 && !said.Held) scene.Release(p.Id);
                 } else if(said.Doing < 0 && scene.Doing(p.Id) is { Action: Use.Talk or Use.Film or Use.Flick }
                     // (a lighter they're lighting one with now: left burning for that)
