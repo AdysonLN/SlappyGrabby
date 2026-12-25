@@ -301,8 +301,12 @@ public sealed partial class Plugin {
         Log.Error(ex, $"[props] one's put away - something went wrong. Left out for {rpRests.Failed(who, clock.Elapsed.TotalSeconds):0} s");
         if(SelfActor()?.Address == who) rpSaid = "Something went wrong. See /xllog.";
         foreach(var id in rpItems.Where(i => i.Value.P.Owner == who).Select(i => i.Key).ToArray()) { rpEditsTheirs.Remove(id); RpRemove(id); }
+        for(var side = 0; side < 2; side++) {
+            // (made ready to be posed already: not left straight out to the side)
+            if(rpArms.TryGetValue((who, side), out var arm)) try { RpArmBack(who, arm); } catch(Exception) { }
+            leans.Remove((who, side));
+        }
         RpForget(who);
-        for(var side = 0; side < 2; side++) leans.Remove((who, side));
         if(!rpItems.ContainsKey(rpPlacing)) rpPlacing = 0;
     }
 

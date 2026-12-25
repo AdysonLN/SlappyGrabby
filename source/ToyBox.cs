@@ -516,6 +516,7 @@ public sealed partial class Plugin {
                 // (whoever it was about isn't still there the next time)
                 wandFelt.Clear();
                 wandOn.Clear();
+                wandGivenNow = 0f;
             }
             if(toyboxRuns.Count > seen.Count) foreach(var key in new List<(nint, int)>(toyboxRuns.Keys)) if(!seen.Contains(key)) toyboxRuns.Remove(key);
             toyboxStandIns = standIns.ToArray();
@@ -1457,7 +1458,11 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, after the toys) each one a wand's on, reacting.</summary>
     private void WandReactions(double now) {
         wandOn.Clear();
-        foreach(var felt in wandFelt.Values) if(ObjectAlive(felt.Receiver)) { ToyReact(felt, now); wandOn.Add(felt.Receiver); }
+        foreach(var felt in wandFelt.Values) {
+            if(!ObjectAlive(felt.Receiver)) continue;
+            wandOn.Add(felt.Receiver);
+            ToyReactAlone(felt, now);
+        }
         // (your real toys: the wand on you, yours on someone)
         var self = config.ToysOn ? ToySelf()?.Address ?? 0 : 0;
         wandToyTaken = self != 0 && wandFelt.TryGetValue(self, out var onMe) ? onMe.Most : 0f;

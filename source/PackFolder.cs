@@ -44,6 +44,7 @@ internal static class PackFolder {
                 if(Directory.Exists(folder)) {
                     var half = Own(root, id);
                     Directory.Move(folder, half);
+                    if(Whole(half)) { Directory.Move(half, folder); return; }   // (another game's, put there just now: back with it)
                     Away(half);
                 }
                 Directory.Move(own, folder);

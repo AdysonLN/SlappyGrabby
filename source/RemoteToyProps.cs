@@ -52,8 +52,7 @@ public sealed partial class Plugin {
                     }   // (the clamps: after the jiggle - ApplyRemoteClamps)
                 } catch(Exception ex) { RemoteToyFailed(run.Receiver, i, ex); }
             }
-            if(remoteToyRests.Rests((run.Receiver, RemoteToyCount), now)) continue;
-            try { ToyReact(run, now); } catch(Exception ex) { RemoteToyFailed(run.Receiver, RemoteToyCount, ex); }
+            ToyReactAlone(run, now);
         }
         if(toyShakes.Count > 0) foreach(var who in new List<nint>(toyShakes.Keys)) if(!Array.Exists(runs, r => r.Receiver == who) && !wandOn.Contains(who)) toyShakes.Remove(who);
         if(ownToyWritten.Count > 1024) ownToyWritten.Clear();
@@ -68,6 +67,12 @@ public sealed partial class Plugin {
             if(run.Gear[RemoteClamps] is not { On: true, Own: false } gear || remoteToyRests.Rests((run.Receiver, RemoteClamps), now) || !ObjectAlive(run.Receiver) || DrawnLalafell(run.Receiver)) continue;
             try { PlaceClampsToy(run.Receiver, gear, run.Felt[RemoteClamps]); } catch(Exception ex) { RemoteToyFailed(run.Receiver, RemoteClamps, ex); }
         }
+    }
+
+    /// <summary>One's reaction - the toy remote's toys', a wand's (ToyBox.cs): one that fails is left out for a while, everyone's toys stay.</summary>
+    private void ToyReactAlone(ToyRun run, double now) {
+        if(remoteToyRests.Rests((run.Receiver, RemoteToyCount), now)) return;
+        try { ToyReact(run, now); } catch(Exception ex) { RemoteToyFailed(run.Receiver, RemoteToyCount, ex); }
     }
 
     private void RemoteToyFailed(nint who, int toy, Exception ex) =>
