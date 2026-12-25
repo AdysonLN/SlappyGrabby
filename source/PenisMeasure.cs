@@ -15,7 +15,7 @@ namespace GrabbySlappy;
 // (in the background); the hand's tube uses it, grown live with the bones' scale (Customize+, height).
 public sealed partial class Plugin {
     private readonly ConcurrentDictionary<nint, float> measuredRadius = ByAddress.Shared<float>();   // by character: radius, model units
-    private readonly ConcurrentDictionary<nint, byte> measuring = ByAddress.Shared<byte>();
+    private readonly ConcurrentDictionary<nint, byte> measuring = new();   // (one going, till it's through: whoever's there by then waits for it)
     internal string measureNote = string.Empty;
 
     /// <summary>The measured radius for that character, if it has been measured (0 = not yet / nothing found). Its whole body

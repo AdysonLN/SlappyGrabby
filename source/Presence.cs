@@ -68,6 +68,10 @@ internal static partial class Presence {
     private static Action<string> sayFailed = _ => { };
     private static readonly ConcurrentDictionary<string, bool> failed = new();
 
+    /// <summary>Whether anything's let go of because somebody has gone, or in another zone. Not till a look in the game has shown that nobody
+    /// who's still there is called gone ('BACK' in the log): they'd lose what's theirs. Till then it's only counted and told.</summary>
+    internal static bool Acts { get; set; }
+
     // (loose models' bodies let go of: ours, in no list - RpWeapon.cs)
     private static readonly ConcurrentQueue<nint> letGo = new();
 
@@ -113,8 +117,8 @@ internal static partial class Presence {
             if(now != 0) zoneNow = now;
             if(was != 0 && now != 0 && was != now) Leave(LeftWhy.Zone, $"{was} to {now}");
         } catch(Exception ex) { Failed("looking who's there", ex); }
-        if(here.Gone.Count > 0 || !letGo.IsEmpty) DropGone(here);
-        if(Gone is not { } listeners || here.Gone.Count == 0) return;
+        if(Acts && here.Gone.Count > 0 || !letGo.IsEmpty) DropGone(here);
+        if(!Acts || Gone is not { } listeners || here.Gone.Count == 0) return;
         foreach(var listener in listeners.GetInvocationList())
             foreach(var address in here.Gone.Keys)
                 try { ((Action<nint>)listener)(address); } catch(Exception ex) { Failed($"{listener.Method.DeclaringType?.Name}.{listener.Method.Name}, somebody gone", ex); }
@@ -127,7 +131,7 @@ internal static partial class Presence {
         // (logged out: nobody's who they were. Another zone: whoever is still there - you - keeps what's theirs; the rest was mostly told gone
         // already, this is for what came to be kept of them after)
         if(why == LeftWhy.LoggedOut) Drop(_ => true);
-        else if(why == LeftWhy.Zone) Drop(who => who != 0 && !Has(who));
+        else if(why == LeftWhy.Zone && Acts) Drop(who => who != 0 && !Has(who));
         if(Left is not { } listeners) return;
         foreach(var listener in listeners.GetInvocationList())
             try { ((Action<LeftWhy>)listener)(why); } catch(Exception ex) { Failed($"{listener.Method.DeclaringType?.Name}.{listener.Method.Name}, left: {why}", ex); }
@@ -136,7 +140,7 @@ internal static partial class Presence {
     private static void DropGone(Occupants here) {
         var bodies = new HashSet<nint>();
         while(letGo.TryDequeue(out var body)) bodies.Add(body);
-        Drop(who => here.Gone.ContainsKey(who) || bodies.Contains(who));
+        Drop(who => Acts && here.Gone.ContainsKey(who) || bodies.Contains(who));
     }
 
     private static void Drop(Func<nint, bool> gone) => ByAddress.Drop(gone, ex => Failed("dropping what's kept of somebody gone", ex));

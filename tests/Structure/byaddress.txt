@@ -58,6 +58,18 @@ filled anew each frame, only touched under its lock:
   Plugin.eyeTargetsNext
   Plugin.leashActorsWanted
 
+kept a little while after they've gone, on purpose: back from a redraw they're still the same. Forgets by itself, autoSeen knows them by their hash too:
+  Plugin.autoSeen
+  Plugin.dpsWereOn
+  Plugin.dpsDraws
+  Plugin.dpsRedrawSyncAt
+
+a reading still going on in the background, which takes it out itself. Dropped before, a second one could be overtaken by the first:
+  Plugin.measuring
+
+not an address, the number of a stand-in's place:
+  Plugin.keptSlotSince
+
 never anything in it:
   Plugin.dpsFingerNone
 

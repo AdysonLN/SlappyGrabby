@@ -44,7 +44,8 @@ internal static class ByAddress {
             var dead = false;
             foreach(var (map, drop) in all) {
                 if(!map.TryGetTarget(out var one)) { dead = true; continue; }
-                try { drop(one, gone); } catch(Exception ex) { failed(ex); }
+                // (some are used under a lock on themselves)
+                try { lock(one) drop(one, gone); } catch(Exception ex) { failed(ex); }
             }
             if(dead) all.RemoveAll(a => !a.Map.TryGetTarget(out _));
         }

@@ -40,11 +40,11 @@ public sealed partial class Plugin {
 
     // (a DPS with you that's just kicked in: both your animations started over together, on your screen - theirs does the same)
     // (each DPS pair, when last seen: gone a moment - redrawn, a frame unresolved - isn't new when it's back)
-    private readonly Dictionary<(nint From, nint On), double> dpsWereOn = ByAddress.Map<(nint From, nint On), double>(k => k.From, k => k.On);
+    private readonly Dictionary<(nint From, nint On), double> dpsWereOn = new();
     // (each one in a DPS: their model, last seen - a new one is a redraw (Mare, Glamourer: on your screen only), their
     // animation started again with it; their chain started over together a moment later, once it's drawn)
-    private readonly Dictionary<nint, (nint Draw, double Seen)> dpsDraws = ByAddress.Map<(nint Draw, double Seen)>();
-    private readonly Dictionary<nint, double> dpsRedrawSyncAt = ByAddress.Map<double>();
+    private readonly Dictionary<nint, (nint Draw, double Seen)> dpsDraws = new();
+    private readonly Dictionary<nint, double> dpsRedrawSyncAt = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint A, nint B)> animSyncs = new();
 
     private void ClearDpsWatch() {

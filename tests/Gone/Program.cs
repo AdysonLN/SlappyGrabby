@@ -27,6 +27,7 @@ internal static class Program {
         string? why = null;
         Headless.Around(Me, Pal);
         var h = Headless.Start();
+        if(Headless.Dll.GetType("GrabbySlappy.Presence")?.GetProperty("Acts", Headless.Any) is { } acts) acts.SetValue(null, true);   // (off in the game till it's been looked at there)
         h.Errors.Clear();   // (starting says some: there's no game to hook)
         try { if(!right(h)) why = "it isn't so"; } catch(Exception ex) { why = (ex.InnerException ?? ex).ToString(); }
         if(why == null && h.Errors.FirstOrDefault() is { } error) why = error;

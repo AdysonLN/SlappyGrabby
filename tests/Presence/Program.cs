@@ -213,6 +213,24 @@ internal static class Program {
         Presence.Leave(LeftWhy.LoggedOut);
         Check("logged out: all of it dropped, what's kept with nobody too", Now() == "0 0 0 0 0 0 0", Now());
 
+        // (till the look in the game: who goes is only noted)
+        Watched();
+        Presence.Acts = false;
+        Put(4, 0x100, 1);
+        Next();
+        Fill();
+        Put(4, 0);
+        Next();
+        zone = 131;
+        Next();
+        Check("not acting on it yet: noted, nobody told, all of it kept, in another zone too", Now() == "3 3 3 6 4 4 4" && gone.Count == 0 && Told("gone: object 4") && Told("LEFT: Zone"), Now());
+        map[0x900] = "a loose model's";
+        Presence.LetGo(0x900);
+        Next();
+        Check("...but a body of ours let go of: dropped", map.Count == 3 && !map.ContainsKey(0x900), Now());
+        Presence.Leave(LeftWhy.LoggedOut);
+        Check("...and logged out: all of it", Now() == "0 0 0 0 0 0 0", Now());
+
         // (one that can't: a key that throws)
         Watched();
         Put(4, 0x100, 1);
@@ -265,6 +283,7 @@ internal static class Program {
         Presence.Watch((who, id) => { table.CopyTo(who, 0); slots.CopyTo(who, Size); ids.CopyTo(id, 0); }, () => zone, () => telling, () => time, who => called.GetValueOrDefault(who, ""), failures.Add);
         Presence.Gone += gone.Add;
         Presence.Left += left.Add;
+        Presence.Acts = true;
     }
 
     /// <summary>A phase later: who was told gone.</summary>
