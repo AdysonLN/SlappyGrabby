@@ -39,34 +39,26 @@ public sealed partial class Plugin {
     internal LeashSkinLook SkinLook(string id) =>
         config.LeashSkinLooks != null && config.LeashSkinLooks.TryGetValue(id, out var tuned) && tuned != null ? tuned : DefaultSkinLook(id);
 
-    private readonly Dictionary<string, int> skinVersions = new();
-
     /// <summary>A look's part of its material's file name: "skin_(this)_(n).mtrl".</summary>
     internal static string SkinFileName(string id) => id.Replace('|', '_').Replace('/', '_');
 
-    private readonly HashSet<string> leashSkinFiles = new();   // (the ones written since the plugin was loaded)
+    private AskedAhead<Dictionary<string, string>>? standInFiles;
 
-    /// <summary>A look's material files deleted.</summary>
-    private void DeleteSkinMaterials(string id) {
+    /// <summary>A look's files for its Penumbra collection, written off the game's thread. Null: not yet.</summary>
+    /// <param name="pays">Who has one new look less for it, 0: nobody.</param>
+    private Dictionary<string, string>? StandInFilesOf(string look, nint pays = 0) => (standInFiles ??= new(filesAhead)).Take(look, clock.Elapsed.TotalSeconds, () => {
+        if(pays != 0) TakeLook(pays, look);
+        // (its colours by the settings, as they are now: made here)
+        var bytes = RpType(TypePart(look)) || SkinPart(look) == LeashSkinClassic ? null : SkinMaterialBytes(look);
         var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
-        var name = SkinFileName(id);
-        // (only this one's: "skin_gold_*" would take "skin_gold_5a1020_1" too - a coloured handle's, maybe on a leash now)
-        var mineOnly = new System.Text.RegularExpressions.Regex($"^skin_{System.Text.RegularExpressions.Regex.Escape(name)}_\\d+\\.mtrl$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        foreach(var old in Directory.GetFiles(folder, $"skin_{name}_*.mtrl"))
-            if(mineOnly.IsMatch(Path.GetFileName(old))) try { File.Delete(old); leashSkinFiles.Remove(old); } catch(Exception) { }
-    }
+        return () => PathsFor(look, bytes == null ? null : leashWritten.NextMaterial(folder, SkinFileName(look), bytes));
+    });
 
-    /// <summary>The skin's material written out (a new file name each time - the game keeps what it's loaded by name).</summary>
-    private string WriteSkinMaterial(string id) {
-        var version = skinVersions.TryGetValue(id, out var v) ? v + 1 : 1;
-        skinVersions[id] = version;
-        var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
-        Directory.CreateDirectory(folder);
-        DeleteSkinMaterials(id);
-        var file = Path.Combine(folder, $"skin_{SkinFileName(id)}_{version}.mtrl");
-        leashSkinFiles.Add(file);
-        WrittenFiles.Put(file, SkinMaterialBytes(id));
-        return file;
+    /// <summary>(Every frame, before the stand-ins) looks tuned since: put on again once they're written.</summary>
+    private void RefreshLooks() {
+        if(standInFiles is not { Count: > 0 } asked) return;
+        foreach(var look in asked.Names()) if(leashSkinCollections.ContainsKey(look)) RefreshLook(look);
+        asked.Tidy(clock.Elapsed.TotalSeconds, 2);           // (what nobody's asked for since)
     }
 
     private byte[] SkinMaterialBytes(string id) {
@@ -173,6 +165,7 @@ public sealed partial class Plugin {
 
     /// <summary>A skin tuned: its material made again and given to its Penumbra collection, its leashes drawn again.</summary>
     internal void RefreshSkin(string skin) {
+        standInFiles?.Drop(look => SkinPart(look) == skin);      // (being written as it was: again)
         // (every look with this skin - each handle colour of it)
         foreach(var key in new List<string>(leashSkinCollections.Keys)) if(SkinPart(key) == skin) RefreshLook(key);
         looseFiles?.Drop(look => SkinPart(look) == skin);        // (being written as it was: again)
@@ -182,7 +175,7 @@ public sealed partial class Plugin {
     private unsafe void RefreshLook(string id) {
         if(!leashSkinCollections.TryGetValue(id, out var collection) || SkinPart(id) == LeashSkinClassic) return;
         try {
-            var paths = PathsFor(id);
+            if(StandInFilesOf(id) is not { } paths) return;      // (being written: RefreshLooks)
             PenumbraFunc<string, Guid, int, int>("Penumbra.RemoveTemporaryMod.V5", LeashModTag, collection, 99);
             PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", LeashModTag, collection, paths, string.Empty, 99);
             foreach(var a in leashActors.Values)

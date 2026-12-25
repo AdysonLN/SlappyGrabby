@@ -153,12 +153,12 @@ public sealed partial class Plugin {
     /// <summary>The look picked now: the type and skin picked last, with the handle colour picked (if any).</summary>
     private string PickedLook() => KnownSkin(LookKey(KnownType(config.LeashType), SkinPart(KnownSkin(config.LeashSkin)), config.LeashHandleColor));
 
-    /// <summary>The files a look's collection gets: the leash's, with its type's model and its skin's material.</summary>
-    private Dictionary<string, string> PathsFor(string key, string? material = null) {
+    /// <summary>(Off the game's thread, one after another: FilesAhead) the files a look's collection gets: the leash's, with its type's model and its
+    /// skin's material - null: the leash's own.</summary>
+    private Dictionary<string, string> PathsFor(string key, string? material) {
         if(RpPaths(key) is { } props) return props;   // (an RP prop: RpProps.cs)
-        using var alone = lookFilesLock.EnterScope();
         var paths = new Dictionary<string, string>(leashPaths);
-        if(SkinPart(key) != LeashSkinClassic) paths[LeashMaterialPath] = material ?? WriteSkinMaterial(key);
+        if(material != null) paths[LeashMaterialPath] = material;
         var type = TypePart(key);
         if(type != LeashTypeChain) {
             var resource = $"m8146b0001_{type}.mdl";
@@ -176,7 +176,6 @@ public sealed partial class Plugin {
         }
         return paths;
     }
-    private readonly System.Threading.Lock lookFilesLock = new();   // (a look's files: written for a loose weapon off the game's thread, for a stand-in on it)
 
     private readonly WrittenFiles leashWritten = new();
 
@@ -397,6 +396,7 @@ public sealed partial class Plugin {
             leashSkinsFailed.Clear();
         }
         LeashModAllExpire();
+        RefreshLooks();
         // (yours before anyone's: what room there is, for what you hold)
         if(SelfActor()?.Address is { } self) wanted.Sort((a, b) => (a.Holder == self ? 0 : 1).CompareTo(b.Holder == self ? 0 : 1));
         foreach(var key in wanted) {
@@ -405,7 +405,7 @@ public sealed partial class Plugin {
             if(isPhone && (LeashSkinFailed(skin) || leashModAll)) continue;   // (a phone's its own look, or none)
             if(LeashSkinFailed(skin)) skin = LeashSkinClassic;
             // (too many new looks from one holder: what they have stays as it is for now)
-            if(!leashModAll && LooksLeft(key.Holder, skin) < 1) {
+            if(!leashModAll && standInFiles?.Has(skin) != true && LooksLeft(key.Holder, skin) < 1) {
                 if(leashActors.TryGetValue(key, out var kept)) kept.WantedAt = now;
                 continue;
             }
@@ -413,11 +413,17 @@ public sealed partial class Plugin {
             // (its skin changed: a new one in the new skin - this one's taken away. One in the plain skin because the look
             // asked for couldn't be made stays: it used to be taken away and made again in the plain skin every frame - never
             // drawn, four lines in the log each time)
-            if(leashActors.TryGetValue(key, out var have) && have.Skin != skin && have.Asked != skin && !leashModAll) { RemoveLeashActor(key, have); have = null; }
+            if(leashActors.TryGetValue(key, out var have) && have.Skin != skin && have.Asked != skin && !leashModAll) {
+                // (another colour of the same: this one till its files are written)
+                if(TypePart(have.Skin) == TypePart(skin) && PrepareLeashSkin(skin, key.Holder) == null) { have.WantedAt = now; continue; }
+                RemoveLeashActor(key, have);
+                have = null;
+            }
             // (...but its own look tried again every few seconds: room made since, it's made again in that one)
             if(have != null && have.Skin != skin && have.Asked == skin && !leashModAll && (now - have.AskedAgainAt).TotalSeconds > 5) {
-                have.AskedAgainAt = now;
-                if(PrepareLeashSkin(skin)) { RemoveLeashActor(key, have); have = null; }
+                var again = PrepareLeashSkin(skin);
+                if(again != null) have.AskedAgainAt = now;
+                if(again == true) { RemoveLeashActor(key, have); have = null; }
             }
             if(have != null) { have.WantedAt = now; continue; }
             // (the same holder's leash that isn't wanted as it was any more - the carried one just clipped on, or one
@@ -431,8 +437,9 @@ public sealed partial class Plugin {
             }
             if(!ObjectAlive(key.Holder) || BetweenAreas || LeashOwnFailed || !PrepareLeashFiles()) continue;
             var asked = skin;
-            if(!leashModAll) TakeLook(key.Holder, skin);
-            if(!leashModAll && !PrepareLeashSkin(skin)) { if(RpSlot(key.Leashed) && !LeashSkinFailed(skin)) RpNoRoom(key.Holder); if(isPhone) continue; skin = LeashSkinClassic; }
+            var ready = leashModAll ? true : PrepareLeashSkin(skin, key.Holder);
+            if(ready == null) continue;   // (its files being written: a frame or a few)
+            if(ready == false) { if(RpSlot(key.Leashed) && !LeashSkinFailed(skin)) RpNoRoom(key.Holder); if(isPhone) continue; skin = LeashSkinClassic; }
             MakeLeashActor(key, now, territory, skin, asked);
         }
         foreach(var (key, a) in leashActors.ToList()) {
@@ -644,8 +651,9 @@ public sealed partial class Plugin {
         leashFilesReady = false;
     }
 
-    /// <summary>A skin's own Penumbra collection: the leash's files, with that skin's material - made once.</summary>
-    private bool PrepareLeashSkin(string skin) {
+    /// <summary>A skin's own Penumbra collection: the leash's files, with that skin's material - made once. Null: its files are being written, ask again.</summary>
+    /// <param name="pays">Who has one new look less for it, 0: nobody.</param>
+    private bool? PrepareLeashSkin(string skin, nint pays = 0) {
         if(skin == LeashSkinClassic) { leashSkinCollections[skin] = leashCollection; return true; }
         // (made already: it stays - the limit is only for new ones. It used to come first: once more than 40 looks had been
         // made in a session - a busy place, many pairs' colours - not even one made before was taken any more, and no
@@ -662,7 +670,7 @@ public sealed partial class Plugin {
         }
         var collection = Guid.Empty;
         try {
-            var paths = PathsFor(skin);   // (the material made by the plugin: LeashSkins.cs)
+            if(StandInFilesOf(skin, pays) is not { } paths) return null;   // (the material made by the plugin: LeashSkins.cs)
             (var made, collection) = PenumbraFunc<string, string, (int, Guid)>("Penumbra.CreateTemporaryCollection.V6", "GrabbySlappy", $"Slappy Leash ({skin})");
             if(made != 0 || collection == Guid.Empty) { Log.Warning($"[leash] skin {skin}: Penumbra made no collection ({made})"); LeashSkinFails(skin); return false; }
             var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", LeashModTag, collection, paths, string.Empty, 99);
@@ -703,7 +711,8 @@ public sealed partial class Plugin {
             }
         if(oldest == null) return false;
         DropLeashCollection(leashSkinCollections[oldest]);
-        DeleteSkinMaterials(oldest);
+        var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
+        filesAhead.Later(() => { leashWritten.NoMaterials(folder, SkinFileName(oldest)); return true; });
         leashSkinCollections.Remove(oldest);
         leashSkinWantedAt.Remove(oldest);
         Log.Warning($"[leash] skin {oldest}: not in use - let go of, to make room");
@@ -846,7 +855,7 @@ public sealed partial class Plugin {
         if(LeashOwnFailed) return false;                         // (tried again in a while, not every frame)
         try {
             var written = (leashAsked ??= new(filesAhead)).Take(string.Empty, 0, () => {
-                var (model, folder, ours) = (leashModelChara, Path.Combine(Interface.GetPluginConfigDirectory(), "leash"), new HashSet<string>(leashSkinFiles));
+                var (model, folder, ours) = (leashModelChara, Path.Combine(Interface.GetPluginConfigDirectory(), "leash"), leashWritten.Materials());
                 return () => WriteLeashFiles(model, folder, ours);
             });
             if(written == null) return false;                    // (being written)

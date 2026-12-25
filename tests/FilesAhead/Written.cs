@@ -56,6 +56,20 @@ internal static class Written {
             check("...open for good: told, the old one as it was, nothing left over", threw && File.ReadAllBytes(At("held")).Length == 3 && Clean());
         }
         {
+            var files = new WrittenFiles();
+            foreach(var name in new[] { "skin_gold_7.mtrl", "skin_gold_5a1020_1.mtrl", "skin_gold_x.mtrl" }) File.WriteAllBytes(At(name), [9]);
+            string[] Golds() => Directory.GetFiles(folder, "skin_gold_*").Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal).ToArray();
+            string[] others = ["skin_gold_5a1020_1.mtrl", "skin_gold_x.mtrl"];
+            var first = files.NextMaterial(folder, "gold", [1]);
+            check("a look's material: its own from before gone, nobody else's", first == At("skin_gold_1.mtrl") && Golds().SequenceEqual(["skin_gold_1.mtrl", .. others]));
+            files.NextMaterial(folder, "gold", [2]);
+            check("...written again: by another name, the one before still there", Golds().SequenceEqual(["skin_gold_1.mtrl", "skin_gold_2.mtrl", .. others]));
+            var third = files.NextMaterial(folder, "gold", [3]);
+            check("...once more: the first gone", Golds().SequenceEqual(["skin_gold_2.mtrl", "skin_gold_3.mtrl", .. others]) && File.ReadAllBytes(third).SequenceEqual(new byte[] { 3 }));
+            files.NoMaterials(folder, "gold");
+            check("...let go of: none of it left, the others there", Golds().SequenceEqual(others) && files.Materials().Count == 0);
+        }
+        {
             Parallel.For(0, 24, i => WrittenFiles.Put(At("many"), right));
             check("two games at once: whole", File.ReadAllBytes(At("many")).SequenceEqual(right) && Clean());
         }

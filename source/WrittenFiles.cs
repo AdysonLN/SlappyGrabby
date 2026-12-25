@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -45,6 +46,39 @@ internal sealed class WrittenFiles {
         try { return new FileInfo(file) is { Exists: true } there && there.Length == bytes.Length && File.ReadAllBytes(file).AsSpan().SequenceEqual(bytes); }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { return false; }
     }
+
+    // ---- the looks' materials: "skin_(look)_(n).mtrl", another n each time it's written - the game keeps what it has loaded by name
+
+    private readonly Dictionary<string, int> versions = new();
+    private readonly HashSet<string> materials = new();            // (written since the plugin was loaded)
+
+    private static string Material(string folder, string look, int version) => Path.Combine(folder, $"skin_{look}_{version}.mtrl");
+
+    /// <summary>A look's material written out, by its next name. The one before stays till the one after: it's what Penumbra gives till it's told of this one.</summary>
+    internal string NextMaterial(string folder, string look, byte[] bytes) {
+        lock(good) {
+            var version = versions[look] = versions.GetValueOrDefault(look) + 1;
+            var file = Material(folder, look, version);
+            Put(file, bytes);
+            materials.Add(file);
+            NoMaterials(folder, look, file, Material(folder, look, version - 1));
+            return file;
+        }
+    }
+
+    /// <summary>A look's materials deleted, but for these.</summary>
+    internal void NoMaterials(string folder, string look, params string[] but) {
+        lock(good) {
+            if(!Directory.Exists(folder)) return;
+            foreach(var old in Directory.GetFiles(folder, $"skin_{look}_*.mtrl")) {
+                // (only this one's: "skin_gold_*" would take "skin_gold_5a1020_1" too - a coloured handle's, maybe on a leash now)
+                if(but.Contains(old) || !int.TryParse(Path.GetFileNameWithoutExtension(old)[$"skin_{look}_".Length..], NumberStyles.None, null, out _)) continue;
+                try { File.Delete(old); materials.Remove(old); } catch(Exception) { }
+            }
+        }
+    }
+
+    internal HashSet<string> Materials() { lock(good) return new(materials); }
 
     /// <summary>What nobody uses any more in a folder: those called so, and what a crash left unfinished - a day old, as another game running may
     /// have made one.</summary>

@@ -31,6 +31,7 @@ internal sealed class AskedAhead<T>(FilesAhead files) where T : class {
     private readonly Dictionary<string, (Task<T> Work, double AskedAt)> asked = new();
     internal int Count => asked.Count;
     internal bool Has(string name) => asked.ContainsKey(name);
+    internal string[] Names() => [.. asked.Keys];
 
     /// <summary>Null: not yet. begin: only the first time, on this thread - what it needs that others change is taken there, what it gives back is what's
     /// done off it. What went wrong is thrown here, once: asked again, it's done again.</summary>
