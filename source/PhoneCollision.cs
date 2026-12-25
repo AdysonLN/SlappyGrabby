@@ -15,10 +15,12 @@ public sealed partial class Plugin {
     private static readonly byte[] CameraSweepOff = { 0x30, 0xC0, 0x90, 0x90, 0x90 };   // (xor al, al: nothing in the way)
     private nint cameraSweepAt;                // (where the game asks; 0: not looked for yet, or not found)
     private byte[]? cameraSweepOn;             // (what's there as the game has it)
-    private bool cameraSweepLooked, cameraSweepOurs;
+    private volatile bool cameraSweepLooked;   // (set last: what was found is there then)
+    private bool cameraSweepOurs;
 
+    /// <summary>The whole game gone through, 20 ms and more: as we load, beside the frames (Warm.cs) - by the first phone only if that hasn't been.</summary>
     private void FindCameraSweep() {
-        cameraSweepLooked = true;
+        if(cameraSweepLooked) return;
         try {
             var at = Scanner.ScanModule(CameraSweepSignature);
             // (as the game has it: off Dalamud's copy of the game, made as it started - in the game itself Cammy may have
@@ -31,6 +33,7 @@ public sealed partial class Plugin {
         } catch(Exception ex) {
             Log.Warning($"[phone] the camera's collision wasn't found - it stays on ({ex.Message})");
         }
+        cameraSweepLooked = true;
     }
 
     private bool CameraSweepIs(byte[] bytes) {
@@ -42,7 +45,7 @@ public sealed partial class Plugin {
     /// <summary>Every frame (UI): the camera's collision off while the phone's out, on again after.</summary>
     private void PhoneCollision(bool off) {
         if(!off && !cameraSweepOurs) return;
-        if(!cameraSweepLooked) FindCameraSweep();
+        FindCameraSweep();
         if(cameraSweepAt == 0 || cameraSweepOn == null) return;
         try {
             if(off) {

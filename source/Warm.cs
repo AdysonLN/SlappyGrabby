@@ -69,6 +69,7 @@ public sealed partial class Plugin {
         One(() => KeyJobs());
         One(LoadWearables);
         One(() => { if(mainConfig.Cages.Exists(c => c.On)) _ = invisibleModels.Value; });   // (the English names: read only for a cage)
+        One(FindCameraSweep);   // (not a table: where the phone turns the camera's collision off)
     }
 
     /// <summary>The first save: what makes the texts writes code of its own as it first runs, so compiling ours isn't enough.</summary>

@@ -3,11 +3,12 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace GrabbySlappy.Tests;
 
-// The first save after a load: what it needs is made ready by the warm-up (source/Warm.cs), not by it.
+// The first save and the first phone after a load: what they need is made ready by the warm-up (source/Warm.cs), not by them.
 // Methods compiled are counted, not time: the times are only told.
 //   dotnet run            today's Debug build
 //   dotnet run -- <dll>   another one
@@ -23,6 +24,7 @@ internal static class Program {
         Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
         FirstSave();   // (first: whatever is made into text before it would have it ready too)
         FirstSyncFile();
+        FirstPhone();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
     }
@@ -70,5 +72,26 @@ internal static class Program {
         var (methods, compiling, ms) = Cost(() => file = it.Call("SyncFileNow"));
         Console.WriteLine($"    the first sync file's text: {methods} methods compiled in {compiling:0.0} of {ms:0.0} ms");
         Check("the character's sync file beside it compiles next to nothing", file != null && methods <= 20, $"{methods} methods");
+    }
+
+    private static unsafe void FirstPhone() {
+        // (the game's program: this one's, and somewhere in it the call the camera's collision hangs on)
+        var module = Process.GetCurrentProcess().MainModule!;
+        var call = (byte*)NativeMemory.AllocZeroed(16);
+        *call = 0xE8;
+        var looked = 0;
+        Headless.Answer("ISigScanner.Module", _ => module);
+        Headless.Answer("ISigScanner.SearchBase", _ => module.BaseAddress);
+        Headless.Answer("ISigScanner.ScanModule", _ => { Interlocked.Increment(ref looked); return (nint)call; });
+        var it = Headless.Start();
+        it["warmStop"] = false;
+        Beside(() => it.Call("WarmTables"));
+        it["warmStop"] = true;
+        Check("the camera's collision is looked for as we load", looked > 0 && (nint)it.Get("cameraSweepAt")! == (nint)call);
+        *call = 0;   // (something else's there by now: not to be written over)
+        looked = 0;
+        it.Call("PhoneCollision", true);
+        Check("...so the first phone doesn't go through the whole game for it", looked == 0, $"{looked} times");
+        Check("...and what isn't the game's own call is left alone", *call == 0 && it.Get("cameraSweepOurs") is false);
     }
 }
