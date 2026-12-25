@@ -1,0 +1,467 @@
+# Performance: what was measured, how, and what wasn't
+
+Checked against `main` at c4f2c2b. Nothing was measured on the five commits after bffbd96: they fix faults and weren't meant to change a time.
+Start with [README.md](README.md).
+
+## 0. Read this first
+
+| Question | Answer |
+|---|---|
+| Is APE's arm better than PR 96's? | In most of what was measured, not in all of it. Section 1.3 lists where PR 96's arm was better. |
+| Was that measured on the refactored build? | **No.** All arm numbers are from Slappy before the refactor. They are to be repeated on this build (1.9). |
+| Is the refactored plugin faster in the game? | **Not shown.** There is one run of each of two builds, made after stage 1, and those builds differ by more than the refactor (2.1). The held hand was cheaper, props and idle were dearer. |
+| Has stage 2 been measured in the game? | Its frame times haven't. Load times and a few hitches of 46ca094 were read (2.3). |
+| What is certain? | Garbage of the frame steps without a skeleton, counted offline (3.1). |
+| Known and not fixed | First save after a load 78 ms, first phone 214 ms (2.3). Posing props about 1.1 ms a frame with eight out (2.1). |
+
+Words used here:
+
+- **ours**: the time all of the plugin's own steps take on the game's thread in a frame. Work on other threads is not in it.
+- **median** / **p90** / **p99**: half, 9 in 10, 99 in 100 of the values are at or below it.
+- **Debug** / **Release**: the build configuration. "Not recorded" means just that: don't compare such a number with one of your own.
+- **by script**: clicks and drags were made by a script inside the game, on the same spots for both arms.
+
+## 1. The arm
+
+### 1.1 What was compared
+
+| | APE's arm | PR 96's arm |
+|---|---|---|
+| What | `ArmSolver`, `ArmSlide`, `ArmWay`, `ArmEase`, `ArmFlow`, `ArmLean`, `ArmToward` in the submodule `Ape`; used by `source/ArmHold.cs` | pull request 96, upstream d4ec561 |
+| Final state measured | Slappy 37b5aec with Ape 4adf1a2 | the "off" side of the switch "New arm movement", added by ece6623 |
+| On `main` now | the only live arm. `Ape` is at 6b96f6c, one commit after 4adf1a2 (elbow drag, arms placed from the skeleton) | not built. Source in `backup/old-arm/Pr96`. Last commit where it ran: tag `old-arm-last` (03bfa75) |
+
+The numbers cover **hands resting on measured skin** (`ArmHold.cs`). They don't cover the holds that go through `PlaceArm`
+(`PosedArm.cs`): grips, breasts, butt, tail, ears, hair, holding hands, slaps, GPose, anyone without a measured mesh. 064c834 moved
+those from the older arms to APE's `ArmPlacer`. No comparison of them exists.
+
+### 1.2 The comparison in the game
+
+Conditions of the table: 2026-12-25, by script, one bare body, the other a copy of it 45 cm ahead, standing, about
+27 fps, Debug. Both arms on the same day with the same scripts. Drags on another body: 3 runs of 16 drags for APE's arm, 2 for
+PR 96's. For the other rows the number of runs isn't recorded: take them as single runs. **Bold** is the better one.
+
+| | Own body, APE | Own body, PR 96 | On another, APE | On another, PR 96 |
+|---|---|---|---|---|
+| Clicks that end within 5 cm of touching | **32 of 40** | 28 of 40 | 23 of 24 | **24 of 24** |
+| Palm bone to the spot, median, cm | **3.1** | 3.5 | **2.5** | 2.6 |
+| ... p90, cm | **13.4** | 16.4 | 5.2 | **3.0** |
+| ... most, cm | 20.9 | **20.8** | 9.0 | **3.1** |
+| Drags: frames in which the elbow changes its move by over 5 mm | .37 % | **.24 %** | **.93 %** | .99 % |
+| ... by over 10 mm | **0** | .05 % | **.03 %** | .27 % |
+| ... the most, mm | **7.6** | 13.4 | **10.9** | 18.0 |
+| Drags: the most the hand turns in one frame | 6° | **5°** | **11°** | 75° |
+| Drags: way of the elbow for each metre of the spot | 1.20 | **.95** | 1.03 | **.95** |
+| Drags: palm to the mouse, median, cm | **5.1** | 5.4 | 6.2 | **5.0** |
+| ... p90, cm | 9.4 | **8.4** | 11.9 | **11.5** |
+| Until the hand is there, median, s | **.32** | .55 | .29 | **.22** |
+| Hands' steps on the game's thread, mean, ms a frame | **.34** | 5.2 | **.48** | .86 |
+| ... p99, ms | **.83** | 28.7 | **.86** | 3.9 |
+
+"Changes its move": the step of one frame against the step of the frame before. It is what the eye sees as a jerk.
+**.93 against .99 % is no difference**: the three runs behind .93 gave .63, .77 and 1.40 %.
+
+**The last two rows aren't the whole cost of APE's arm.** It is worked out on a pool thread (`ArmWork`), which is not in them. When
+that was built, one question took the pool thread 1 to 2 ms at rest and 9 to 17 ms while searching (Debug, in the game, an earlier
+state on the same day). PR 96's arm did all its work on the game's thread.
+
+More cases, same day, by script. Number of runs and frame rate not recorded, apart from the first row:
+
+| Case | APE | PR 96 |
+|---|---|---|
+| Somebody 65 cm away: palm or fingertips on the spot (about 27 fps, Debug, the round before the last changes) | **37 of 40** | 18 of 40 |
+| Own other arm: palm on the spot | **30 of 36** | 24 of 36 |
+| Both hands round somebody's back, 30 to 60 cm away | **9 of 12** | 6 of 12 |
+
+At 65 cm PR 96's hand arrived sooner, but short: .22 s on average and 9.5 cm off the spot. APE's took .57 s on average there, with the
+upper body leaning along (.94 s before arm and lean set off together). Those come from different rounds of that day.
+
+### 1.3 Where PR 96's arm was better
+
+- **Clicked hands on another body**: 24 of 24 against 23, sooner (.22 against .29 s), and much nearer in the worst cases (3.0 against
+  5.2 cm at p90, 3.1 against 9.0 at most).
+- **Small changes of the elbow in drags on your own body**: .24 against .37 % of frames over 5 mm. Its large ones were worse.
+- **The elbow travels less** in drags, on both bodies.
+- **The palm keeps closer to the mouse** at p90 on both bodies, and at the median on another.
+- **Less deep in the body while dragged on yourself**: over 30 mm deep in 5 % of the measured frames against 17 % for APE's (60 fps, one
+  run, Slappy 8dfa821 with Ape faa17e8; not repeated for the final state). `ArmSolver.Buried` allows 8 cm to take an arm, `Deeper` 2 cm
+  more to keep it. A cap of 3 cm costs reach: clicks were then 18.7 instead of 13.0 cm off at p90.
+- **It never refuses.** In exchange it stretches or twists the arm: 58 % of its resting arms failed APE's joint limits offline, and its
+  nearer palm at a few spots came from an elbow turned 60 to 88 degrees sideways past its hinge. Those can't be copied with joint
+  limits that hold.
+
+### 1.4 How it got there
+
+| State | Conditions | APE | PR 96 |
+|---|---|---|---|
+| Before any easing (Ape 58c9619) | in the game, own bare body, 40 clicks, about 50 fps, number of runs not recorded | 27 held, 24 near the spot; elbow over 5 mm in 5.4 % of drag frames; not held in 21 % of them; restless at rest (2.3 %) | 40 held, 29 near; 2.8 %; 4.6 %; 0 |
+| Eased twice (Slappy 8dfa821, Ape faa17e8) | the same 40 clicks and 8 drags, 60 fps, one run | 31 on the spot; .29 %; frame p90 / p99 17.5 / 19.6 ms. On another body it was the rougher one: 93 changes over 5 mm in the drags | 29; .67 %; 20.5 / 23.8 ms. On another body 50 changes over 5 mm |
+| Beside the frames, leaning, reaching out (fc608fe, Ape 10481fa) | about 27 fps, one run each | own .29 %, another .63 %; clicks 32 of 40, 23 of 24 | .24 %, 1.01 %; 28 of 40, 24 of 24 |
+| Clicks pushed harder (37b5aec, Ape 4adf1a2) | the table in 1.2 | until there: own .57 to .32 s, another .50 to .29 s | |
+
+APE's arm was much the worse one before the easing. PR 96's was smooth because it eased; without its easing it was about three times
+rougher than APE's was (offline).
+
+### 1.5 What made it smooth, and what must stay
+
+| What | Where | Measured |
+|---|---|---|
+| Two easings: a held arm goes after a leading one on a spring and is tested itself; a last step carries the speed on where what comes jumps | `ArmEase`, `ArmFlow` | offline drags: hitches from about 16 % of frames to .4 to .7 %. Either alone left visible jerks |
+| Depth in the body is a price up to a cap, joints stay hard | `ArmSolver.Buried`, `ArmLimits` | cap 8 instead of 3 cm: clicks 13.0 instead of 18.7 cm off at p90, drags 5.3 instead of 11.9; but over 30 mm deep in 13 % of frames instead of none (offline, on spots recorded in the game) |
+| Another spot is looked for up to 60 cm round the clicked one | `ArmFar` (`ArmHold.cs`) | offline, 1,636 clicks: refused 392 to 17 |
+| One queue, cheapest first | `ArmSolver` | offline: an arm found with 104 queries instead of 386 at the median, given up after 250 instead of 4,000 to 5,000, same spots |
+| The arm worked out beside the frame, one frame behind; the frame puts last frame's arm on the skin as it is now | `ArmWork` (`ArmHold.cs`), `ArmLaid` | in the game, Debug, hands' steps mean / p99 / most: own body 1.3 / 8.1 / 14.8 to .53 / 1.0 / 3.4 ms; another 2.1 / 7.4 / 29 to .64 / 1.2 / 5 ms |
+| A way paced frame by frame, from the speed the hand has | `ArmWay.Go` | in the game, in that round's runs: no change of step over 10 mm any more (the final runs in 1.2 have .03 % of drag frames on another body). Offline, 450 ways: the longest 9.9 to 1.7 s, over 1 s 40 to 31 |
+| The end of a way isn't taken for a jump | `ArmWay.Pushed` | before, the hand went past its spot by 48 mm at 20 fps, 31 at 30, 12 at 60 |
+| A click pushes three times harder than a hand-over by itself | `ArmHurry` (`ArmHold.cs`) | see 1.4 |
+| Changes of arm in a drag must pay: nearer by .3 of the way elbow or wrist go | `ArmSlide` | offline: way of the elbow by changes of arm .84 to .63 m for each metre of the spot, changes over 5 mm 150 to 132 of 18,628 frames. At rest they rose from 11 to 30 |
+| Resting hands: no step that lifts the palm or straightens the arm, looks in vain come ever more rarely, a new arm must gain 4 mm and half the elbow's swing | `ArmSlide`, `ArmSolver` | next table |
+
+Resting hands, offline (`sway` bench, both bodies swaying, right / left arm):
+
+| | Moves over 12 mm a frame, a minute, before | After | Off the spot on average before, mm | After, mm |
+|---|---|---|---|---|
+| 45 cm | 17.5 / 19.7 | 3.7 / 5.7 | 54 / 59 | 69 / 78 |
+| 65 cm | 47.0 / 45.8 | 7.7 / 6.9 | 138 / 138 | 167 / 167 |
+
+Calm was paid for with distance. ("Off the spot after" is from one change before the last; it wasn't written down for the final state.)
+
+What the hard rules cost, offline, on your own skin (548 spots, 160 drags, before any easing): frames with a hitch 3,379 with all rules,
+3,345 without the body's, 2,927 without the joints', 1,203 with arm length only. So the "stay out of the body" rule was not what made
+the arm jerk; 70 % of the hitches were one-frame jumps to another arm. The rule was the largest cause of refusals after plain arm length.
+
+### 1.6 Tried in vain
+
+Don't try these again without a new idea.
+
+| Tried | What came of it |
+|---|---|
+| Easing the settings only, no second step | 907 hitches instead of 3,379, but 16 leaps over 40 mm and 8.4 % of poses past the joint limits |
+| A polish between the places of the search grid | 3 of 225 spots for 4,000 queries a refusal |
+| Another arm in the very frame a hold is lost | dropped |
+| 300 instead of 600 queries for the first hold | every click held .12 s later, frames hardly shorter |
+| A movement limit that grows with the frame time; a hard joint limit in `ArmFlow` | dropped |
+| A stiffer spring for the follower (36 to 45, 55, 70 a second) | twice the hitches, no less lag |
+| All four choices in one damped least-squares step | drags smoother (93 against 113), restless on swaying bodies (5.4 / 5.6 and 9.7 / 11.5 against 3.7 / 5.7 and 7.7 / 6.9) |
+| Fitting the palm at every reseating of a sliding hand | drags worse: 200 against 113 |
+| The elbow's shortest way by relaxation | 15 % less travel, but more ways in the body, and longer ones |
+| Pacing a way by its length or by an even share | jerked about twice as much as the pace used now |
+| Bent knees to reach more | reached more, decided against by the maintainer |
+
+Known and not cured: for a few frames of a hand-over a joint can be up to 4 times past its limit. A hand-over between far spots can take
+up to 1.25 s.
+
+### 1.7 The first click
+
+The first click after a start stood still for **90 to 120 ms**. The cause was .NET compiling methods as they were first used.
+
+- `WarmMethods` (`Warm.cs`) compiles every method of an assembly ahead, generic ones made with structs too: no assembly has those compiled.
+- `WarmArm` (`ArmHold.cs`) does that for APE and then takes hold of the belly once on the resting body, unseen, in the background.
+- Taking hold once alone brought it to 25 ms. With everything compiled: first frames 1.3 ms on your own body (3.6 to 4.2 before), 5 ms on
+  another (8.9 before). In the game, Debug, Slappy before fc608fe, runs not recorded.
+
+New code that first runs on a click gets this for free as long as it is a method of an assembly that is warmed. A new library has to be
+added to `WarmLibraries`.
+
+### 1.8 The arm on another screen, and crowds
+
+A pair's client doesn't solve anything. It is told the finished arm in 23 numbers (`na`) and rebuilds it from bones (`ArmTold.cs`).
+
+| What | Measured | Conditions |
+|---|---|---|
+| Wrists apart, sender against receiver | .5 to 1.2 mm; .3 to 1.3 mm at the median in a second run | in the game, one client, a second copy standing in for the pair, Slappy 4213bd5 |
+| Elbows apart | 12 to 30 mm; the shoulders themselves were 24 to 39 mm apart, idling out of step | the same |
+| Cost a hand | .12 to .13 ms, .36 at most | the same, Debug |
+| Told again at rest | 1 to 2 times a second (at most 10) | the same |
+| Both arms of one person | .24 to .11 ms (Debug), .055 optimised | in the game, 2d486b0 |
+| **The same, times 48** | 11.4 to 5.1 ms (Debug); 2.6 to 2.9 ms optimised | 2d486b0, processor 70 to 100 % busy |
+| A person with both hands on one body, everything of ours for them | .14 ms a frame; the older scored arm (not PR 96's) .47 | in the game, 8 copies, Release, 2026-12-23. For 48 that would be 6.7 against 22.6 ms: reckoned, not measured |
+
+- **The crowd of 48 was never 48 different people.** One person's two arms were taken 48 times.
+- 11.4 is a Debug number, 2.6 to 2.9 an optimised one. Like for like it is 11.4 to 5.1.
+- What saved it: only the arm and the bone it hangs from are read, not the whole skeleton once a hand; at most 8 ways are looked for in
+  a frame for everybody together (`ToldWaysMost`).
+- fc608fe later put told arms on the same motion code as your own (`ArmMoves`). **Neither the cost nor the distances were measured again.**
+- Never tried between two real clients.
+
+Your own arms were dearer than upstream's before they moved to the background. Whole plugin, mean ms a frame, 60 fps, 2 runs each,
+2026-12-23, against the upstream of that day (before PR 96). Debug or Release isn't recorded:
+
+| | APE | Upstream |
+|---|---|---|
+| Idle | .17 | .18 |
+| One hand on yourself, at rest / sliding | .89 / 1.09 | .51 / .63 |
+| Both hands on yourself | 1.41 | .73 |
+| One hand on another, at rest / sliding | 1.34 / 1.47 | .49 / .48 |
+
+The worst case was sliding on another: 1 frame in 100 took over 3.3 ms, upstream's 1.4. This wasn't repeated after the arm moved to the
+background.
+
+Other costs brought down on the way (in the game, Debug, before the refactor):
+
+| What | Before | After | Commit |
+|---|---|---|---|
+| Undoing Customize+ on the arms, 3 people | 541 µs a frame | 301 µs | 1cec09b: turns instead of inverted matrices; 77,400 bones within 4e-7 of the old formula |
+| Dragging over somebody for 40 s, hands' steps p99 / most | 12.9 / 16.2 ms | 7.2 / 11.2 ms | 199a183. Superseded by the background work |
+
+### 1.9 To be repeated on this build
+
+**Owed.** The numbers are from 37b5aec. What changed `ArmHold.cs`, `ArmTold.cs`, `HandGrasp.cs`, `PosedArm.cs` or `ArmPreview.cs` since:
+65d4f05 (Slappy: elbow drag, placed arms on APE), the merge 183b102, and of the refactor 064c834 (the other arms and the switch taken
+out), 88ee0a3 (access keywords), 521cf67 (what goes by an address) and cd92091 (caches by skeleton). `Hands.cs`, which calls them,
+changed more often. None of these was meant to change a hand resting on skin. That is no measurement.
+
+The scripts that clicked and dragged are not in the repository. To do the same:
+
+1. A bare body you can bring back exactly, a copy of it 45 cm ahead, then 65 cm. Bodies that breathe, not frozen ones.
+2. 40 fixed spots on your own body, 24 on the other, clicked one after another through the plugin's own way in (a click, not a hold set by hand).
+3. 8 drags on your own body, 16 on the other, at least 3 runs.
+4. Each frame note the drawn bones of upper arm, forearm and hand, the asked spot, and the time of the hands' steps.
+5. Compare with 1.2 at a like frame rate (about 27 fps). PR 96's arm can be measured only at `old-arm-last`.
+
+As good as 1.2: the arm is settled. Worse: it's a fault of the refactor.
+
+## 2. The whole plugin in the game
+
+### 2.1 Frame times, one run each
+
+2026-12-25, the same script for both builds, 15 s a part, 60 fps cap, game window in front, indoors, sync off, logging and timings on,
+one character and a test copy of it. Recorded with the plugin's own recorder (4.2).
+
+| | This refactor | The build before |
+|---|---|---|
+| Build | b897906, after stage 1 | 0.1.1824, a development build of Slappy; commit not recorded |
+| Configuration | Debug by the test plan | not recorded |
+
+**The difference is not the refactor's alone.** b897906 also has upstream 0.1.1885 merged and the older arm taken out. Neither
+of the two builds the refactor started from (e81d70f, 4787f92) was measured, nor 03bfa75. (7997df4 has the same source as b897906.) Everything of stage 2 came later.
+
+Ours, ms a frame. The game's own usual frame was 16.63 to 16.67 ms in every part of both runs.
+
+| Part | Refactor: median / mean / p99 | Before: median / mean / p99 | Like for like? |
+|---|---|---|---|
+| Idle | .41 / .51 / 1.18 | .33 / .48 / 1.30 | yes. Median **worse** by .08 |
+| One hand held on the copy | 1.00 / 1.15 / 1.98 | 1.20 / 1.33 / 2.50 | yes. Better |
+| ... with a smoking cigarette and a glass | 1.85 / 1.93 / 3.23 | 1.53 / 1.63 / 2.49 | nearly: the report counts 2 drawn players against 4 before. **Worse** by .3 |
+| ... with more props | 2.20 / 2.21 / 2.73 (8 props) | 1.24 / 1.27 / 1.49 | **no**: the older build refused more than 6 |
+| ... with the liquids' colour changing | 2.37 / 2.47 / 3.78 | 1.36 / 1.36 / 1.70 | **no**, for the same reason |
+
+- In both runs the hands' steps still ran in about a third of the "idle" frames, so idle is not quite idle.
+- **What grows is posing props**, step `rp props: pose`: .80 ms with 2 props, 1.07 with 8, 1.13 with 8 and colours. Once 12.6 ms, as the
+  second prop was first used. Not changed since but for the garbage in 3.1.
+- Garbage of ours a frame, mean: 20 / 65 / 87 / 85 / 86 KB against 27 / 73 / 88 / 87 / 87 KB in the order of the table. The whole game
+  with all its plugins made 320 to 460 KB.
+
+| Slow frames in the whole run | Refactor | Before |
+|---|---|---|
+| Frames over 40 ms | 2 (worst 44.9 ms) | 4 (worst 58.7 ms) |
+| Spikes by cause: garbage collection, shared by all plugins | 6, worst 44.9 ms | 6, worst 46.3 ms |
+| ... the game or other plugins | 5, worst 31.6 ms | 2, worst 30.3 ms |
+| ... ours | 1, 26.6 ms (`rp props: pose` 11.1) | 0 |
+| ... our code's first use | 0 | 2, worst 58.7 ms |
+
+A spike is a frame half as long again as usual and at least 5 ms over. Phone in the hand, a crowd, GPose with posed actors, a DPS, a
+leash, kept fluids and a real pair were **not measured** on either build.
+
+### 2.2 Loading and unloading
+
+b897906, in the game, ten reloads in a row with an actor, a copy, a held hand, a leash and smoke out: loading .89 to 1.55 s, unloading
+1.02 to 1.05 s.
+
+46ca094, five loads with logging on:
+
+| | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Loading, s | 1.19 | 1.14 | 1.11 | 1.17 | 1.22 |
+| Longest frame in 9 s, ms | 561 | 510 | 522 | 553 | 604 |
+| Frames over 40 ms | 6 | 7 | 6 | 8 | 6 |
+
+- **Don't read the longest frame as ours.** At the first of these loads the log names another plugin for a frame of 549.8 ms, and no
+  slow step of ours was logged at any of them. For loads 2 to 5 it isn't proven, and the build before wasn't loaded five times to compare.
+- The steps' first runs went as meant (a2ed58f): 78 parts, 2 to 3 ms at most in one frame.
+- Compiling ahead took 948 to 1,365 ms on other threads.
+- Idle on the same day for comparison: longest frame 66 ms, 2 over 40 ms in 4 s.
+
+### 2.3 Single hitches seen
+
+| What | Measured | Build | State |
+|---|---|---|---|
+| First save after a load | 78 ms, 55 of it compiling | 46ca094, once | **open** |
+| First phone after a load | 214 ms, 97 of it compiling | 46ca094, once | **open** |
+| First phone after a load | 63.2 ms frame, phone 24.2 ms | b897906, once | the same case, another build |
+| Step `hair start` | 49 ms, once | 46ca094 | open, cause not looked for |
+| First frame of our windows after a load | over 100 ms 17 times in two logs; 133 and 157 ms at two starts of the game | builds before a2ed58f | spread since (3.3). **A game's start hasn't been measured since** |
+| First hover | step `interaction` 45 to 54 ms | builds before 37b54c2 | taken off the frame since. Not measured again |
+
+Both open ones are first uses: the fix would be to run them once beside the frame, as `WarmArm` does.
+
+### 2.4 Looking who is there
+
+`Presence` goes through the game's list as each phase starts, three times a frame.
+
+| | A look |
+|---|---|
+| In the game, 46ca094, indoors with few people | 8 to 11 µs on average, 421 µs at most. One load's average was 33.5 µs, over very few looks |
+| Offline, a made-up list of 400 (the game's own list not read) | 4 to 5 µs, nothing allocated |
+
+In a crowd in the game: **not measured**. Aim: under 15 µs on average.
+
+## 3. What the refactor made cheaper
+
+Only what is on `main`. "Counted" means counted in the code, not timed.
+
+### 3.1 Work nobody needs (step 2.6)
+
+Landed as e2fd464 to bffbd96. **No time was measured in the game for any of it.**
+
+What the steps of one frame leave for the garbage collector, by `tests/Garbage`. Debug build, outside the game, bytes a frame. Nobody has
+a skeleton there, and there's no prop, toy or leash: so this is the plugin with **nothing going on**, not a busy scene. "Before" is 002d72f,
+"After" is 39f1389. e2fd464 and 417fd82 were already in "Before", so what they saved isn't in these two tables.
+
+| Whole frame | Before | After |
+|---|---|---|
+| Alone | 12,120 | 9,720 |
+| With a pair | 12,672 | 9,800 |
+
+| Step | Before | After | Commit |
+|---|---|---|---|
+| `leash` | 752 | 368 | 52d661e, 6e7a4a8, 1226304 |
+| `fluids` | 488 | 352 | eff3dd1 |
+| `dps`, alone / with a pair | 456 / 488 | 64 / 64 | e07ab8e |
+| `hand dps` | 424 | 0 | 6e7a4a8 |
+| `soft`, alone / with a pair | 280 / 568 | 56 / 96 | e07ab8e |
+| `hands` | 232 | 0 | 6e7a4a8 |
+| `leash actors` | 232 | 0 | 52d661e |
+| `watching pairs` | 136 | 0 | 52d661e |
+| `toybox` | 96 | 0 | 752c176 |
+| `carried weapons` | 64 | 0 | 52d661e |
+| `balloon` | 32 | 0 | 52d661e |
+
+Set against the 20 to 87 KB a frame of ours in the game (2.1) these are small. The larger savings should be where something is going on,
+and those were only counted:
+
+| What | Before | After | Commit |
+|---|---|---|---|
+| Debug data of your own hands, for each hand and frame | 3.6 KB, 12 bytes a skin point and two texts | none unless the test views are open | 0c33aa4 |
+| One toy in the hand, a frame | 16 arrays, 19 names, 9 lists, up to 16 looks through every bone's name | 0 | 752c176 |
+| One open mouth, a frame | about 15 looks through all bone names, 6 maps and lists, 66 matrices or more | 0 | f75c687 |
+| One prop out, a frame | 5 queries, 1 set, 3 lists, 4 copies, a comparer | 0 | e7caa6b |
+| A worn face, a frame | about 200 bytes a bone of the face | 0 | e07ab8e |
+| Anything of fluids kept, a frame | 17 collections and more for each colour, body and stand-in | 0 | a5821ba |
+| A shot in the air | everybody near looked through twice | once | 0742ec1 |
+| Weapons noted (`FirstTouch`) | for everybody there, twice a frame | for bodies something of ours asks for | 417fd82 |
+| Who runs before us on the render (`OrderLooks`) | a stack trace every second | ten, then one a minute; ten again when a plugin comes or goes | e2fd464 |
+| A second hand's grip on a prop | worked out inside the frame | by a worker | d48b9cc |
+| Exported poses, recordings | the file written inside the bone update | by a worker. The text of a recording is still made in the frame | b701626 |
+| GPose: your copy looked for | at least 4 times a frame | once a phase | 7d8ce4e |
+
+Most garbage left with nothing going on, and not looked into: `climax` 2,080, `frame start` 1,440, `toys` 1,280, `arm body` 760, `sounds`
+680, `dps speed` 512 bytes a frame.
+
+The rules that come with it (lent lists, shared lists, `FirstTouch`): [architecture.md, 5.10](architecture.md#510-small-helpers).
+
+### 3.2 Caches by skeleton (step 2.4)
+
+cd92091, 68d9f00, 9bbc637, beb28bf. Made for correctness (see [fixes.md](fixes.md)); **the time was not measured**.
+
+| What | Before | After |
+|---|---|---|
+| Whether a skeleton is still the same | address, sometimes the bone count | `Skeletons.Of`: once a phase, count, addresses of its lists and 16 bones |
+| A stand-in's rest pose | every bone walked up to the root, every frame | once for each skeleton |
+| A bone's number by its name | looked through again by several features | one map for each skeleton, `Rig.Names` |
+| A full cache | mostly emptied whole, then all worked out again | those of people who have gone are dropped (beb28bf); of what was written on bones, the entries unused for the longest (9bbc637) |
+
+The check itself is a new cost: each skeleton asked for, once a phase.
+
+### 3.3 Off the game's thread, or spread
+
+| What | Before | Now | Measured? |
+|---|---|---|---|
+| Settings (`SettingsStore`, c7bc930) | every `Save()` wrote all settings and the sync file on the game's thread | text made at most once a second after a change (10 s at the latest while it keeps changing), written by a worker | written 1.06 s after a change, 10.1 s while it kept changing (46ca094, in the game). **How long making the text takes: not measured.** It is still on the game's thread; for the first save see 2.3 |
+| First runs of the windows' steps (`FirstRuns`, a2ed58f) | all in one frame | about 8 ms a frame, the rest waits | 2.2 |
+| First hover (`ModPaths`, 37b54c2) | Penumbra asked file by file, `human.pbd` read, in the frame | only the collection is asked for there; the rest by a worker | not measured |
+| A stand-in's look (`WrittenFiles`, 7c33e1d) | material, model and textures written in the frame | by a worker; the stand-in comes some frames later | not measured |
+| Letting go of a failed renderer (`OverlaySwap`, 1c3ccec) | in the frame | by a worker | not measured |
+| Undressing (63d930c) | Glamourer's state read twice | once | not measured |
+
+### 3.4 What may have become dearer
+
+None of these was timed in the game against the build before it.
+
+- `Presence`: three looks a frame (2.4).
+- `FrameSteps`: each step has a guard and a note in the crash file.
+- Hits by the body as drawn (bca6342, PR 110): bones of everybody a shot could land on are asked for in every frame of it. The pull
+  request's author measured .03 ms for two people; not measured here.
+- Stand-ins are looked at .6 s after they are drawn at the earliest (7744302, d0f706f), so with loose models off, phone, toys and leashes
+  appear that much later. That is a delay, not a cost a frame.
+
+## 4. How to measure
+
+### 4.1 Offline
+
+| Tool | What it tells | Run |
+|---|---|---|
+| `tests/run.ps1` | builds Debug, runs every suite but `PerfBench` | PowerShell 7: `tests\run.ps1`, or with names: `tests\run.ps1 Garbage,Structure` |
+| `tests/Garbage` | bytes each frame step leaves with nothing going on. `garbage.txt` is the most each may leave; one that throws fails too | `dotnet run --project tests/Garbage`; `-- write` after one leaves less or a step was taken out; `-- show <dll>` for another build |
+| `tests/SkinSurface` | among others, seating a hand on 450 points under .2 ms a frame | `dotnet run --project tests/SkinSurface` |
+| `tests/Presence` | a look at 400 people: prints the time, fails if it allocates | `dotnet run --project tests/Presence` |
+| `tests/PoseCompare` | whether two recorded scenes are posed alike: looks, not time | see [testing.md](testing.md) |
+| APE's benches | the arm on a recorded body: `motion` (reach, drags, moving body), `sway` (hands at rest), `lean`, `toward`, `way`, `slide`, `otherarm`, `pair`, `armcost` | in `Ape`: `dotnet run --project Ape.Tests -c Release -- motion <recording>` |
+
+APE's benches need a recording of a body (`Ape/docs/fixture-format.md`). The ones behind the offline numbers here **are not in the
+repository**. `tests/PerfBench` isn't either: the script names it, the folder was taken out in 8b92389.
+
+### 4.2 In the game
+
+| Command | What it does |
+|---|---|
+| `/slappy perf` | the timing window |
+| `/slappy perf test` | guided, seven parts of 15 s: idle, preview, sliding, both hands |
+| `/slappy perf test crowd` / `gpose` / `props` | the same for a scene set up first: a crowd in sight, four posed actors, eight props. 20 s a part |
+| `/slappy perf start`, `mark <what>`, `stop` | a run by hand, with parts of your own |
+
+A run writes `perf\<build>_<time>_report.txt` and `_frames.csv` into the plugin's config folder. The report has for each part fps, ours
+(mean, median, p99), frames over 40 ms, garbage, where the spikes came from, and the 20 dearest steps. No names are in it, but the kind
+of processor and the picture's size are.
+
+With logging on (`/slappy debug`) the log has, without a run:
+
+| Line | Meaning |
+|---|---|
+| `[hitch] '<step>' took N ms` | one step took 40 ms or more |
+| `[freeze] our drawing took N ms: compiling ..., garbage ...` | a long frame of ours, split by cause |
+| `[spike] ...` | a slow frame with its cause (timings on) |
+| `[warm] ...` | how the compiling ahead and the first runs went |
+
+What a step may cost, as set for the refactor: median not over .05 ms worse than the build before, no new frame over 40 ms.
+
+### 4.3 Traps
+
+- **One run proves little.** The same arm gave .63, .77 and 1.40 % in three runs of 16 drags. Make at least three, or compare differences of
+  several times that.
+- **Bodies that stand still flatter.** Searches that ended well on frozen bodies ran for ever between two breathing ones. Several faults
+  of the arm showed only at one distance or one frame rate: use 45 and 65 cm, 30 and 60 fps.
+- **Checks with a time limit fail under load.** `SkinSurface` (.2 ms) and `Hooks` (a wait of 2 s) have such. If only those fail while the
+  processor is busy, it says nothing; on a calm one it does.
+- **Debug against Release.** The told arms took .11 ms in one and .055 in the other.
+- **Compare the same scene.** Look at the counts under each part of the report (players, props, hands): 2.1 has two parts that can't be compared.
+- **A slow frame is often not ours.** Of the 12 spikes in the refactor's run, 6 were garbage collections of the whole process and 5 the game
+  or other plugins. Look at `GC.GetTotalPauseDuration()` before blaming a step.
+- **Times on the game's thread miss the workers.** The arm's search isn't in "ours".
+- **Totals, not single step names, across versions.** The bone update's steps are timed one by one since 268c397, and names have changed.
+- **Look at the drawn bones, not at what the solver says.** What jumped was often behind the solver.
+- **The first use after a load is another measurement.** Do each thing once before you time it, or time only that.
+
+## 5. Still to be measured
+
+| What | How | Why |
+|---|---|---|
+| The arm on this build | 1.9 | all of section 1 is from before the refactor |
+| Frame times of `main` now against e81d70f, 4787f92 and b897906, same configuration, three runs | `perf test`, `crowd`, `gpose`, `props` | 2.1 mixes the refactor with upstream's changes, and stage 2 isn't in it |
+| A crowd of 40 or more, with somebody held | `perf test crowd` | `Presence`, `FirstTouch`, `Skeletons` go by the number of people |
+| Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
+| Told arms with the present motion code, between two clients | | 1.8 is older than that code |
+| First hover, first stand-in, first phone, first save; a game's start with the plugin on | the log lines in 4.2 | moved off the frame, or still open |
+
+Planned, not done: warming up the first save and the first phone; the cost of posing props (stage 6); the sound device opened off the game's
+thread (stage 3). See [architecture.md](architecture.md).

@@ -1,0 +1,103 @@
+# The refactor of Slappy & Grabby: start here
+
+For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `c4f2c2b` (2026-12-25). Where a document and the code differ, the code is right.
+
+## What it is and why
+
+The plugin had grown into one very large class. Any part could change any other part's state, one error could stop all posing until a reload, and addresses of characters were kept and read after they had gone. Three arm solvers ran side by side.
+
+The refactor gives each dangerous or shared thing one owner, step by step, in place. It isn't a rewrite. Apart from the listed fixes and the arm, players should see and feel the same as before. Saved settings, the sync text and IPC stay compatible with 0.1.1885.
+
+It starts from two lines of work, merged: Slappy `e81d70f` and upstream 0.1.1885 (`4787f92`). Its own commits:
+
+```
+git log --oneline main ^e81d70f ^4787f92
+```
+
+Don't compare with the merge `7997df4` alone: stages 0 and 1 landed before it.
+
+## State
+
+| Stage | What | State |
+|---|---|---|
+| 0 | One arm (APE), contract tests, test runner, pose recording | Done |
+| 1 | Crash safety: guards, presence of characters, hooks, our own objects, the drawing gate, the crash note | Done |
+| 2 | Order: `Plugin.cs` split, frame lists, one table for ending things, settings store, state per person and per skeleton, less garbage, four pull requests | Its steps have landed and were read through as a whole. `Presence.Acts` is still off. Three more pull requests (109 in part, 114, 115) are to come before stage 3 |
+| 3 to 7 | Owners for hooks, background work, drawing, sound, skins; hands; facts and sync; features one by one; windows, IPC, commands | **Planned. Nothing of it is on `main`** |
+
+So `Plugin` is still one `partial class` over 318 files with 2779 fields. Don't expect the features to be classes yet.
+
+### What is not tested
+
+- **Nothing after `46ca094` has run in a recorded game check.** That is much of stage 2.
+- **Never checked at all:** a second player, a pair on 0.1.1885, a zone change, a teleport, a logout, a crowd.
+- No reported crash was reproduced. The crash fixes close paths found by reading.
+- The arm's numbers are from before the refactor. They are to be measured again on this build.
+- Whether the plugin is faster in the game isn't shown. The one comparison there is was made after stage 1 and is mixed.
+- 30 offline suites pass, in a Debug build with 14 warnings. What that is worth, and what no suite holds: [testing.md](testing.md).
+
+## Ten things to know before you touch the code
+
+1. **Don't merge or rebase a branch from before the refactor.** It conflicts in nearly every file, mostly over nothing. Carry your changes over by hand: [porting.md](porting.md).
+2. **Never rename, retype, remove or reuse** a saved setting, a saved type (its namespace and nesting count too), a word of the sync text or an IPC name. Lists sent by number only grow at the end. No word in the sync text means "no" or "off".
+3. **An address you kept may be nobody's now.** Read it through `Pose`, `Root`, `MinionPose`, `FacePose` or `ObjectAt`, and expect null. Never cast it. `Presence.Has` says that somebody is there, not that it's the same one: compare `Presence.Number`.
+4. **What you keep per person** is made with `ByAddress`, what you know of a skeleton is a field of `Rig`. `Presence.Acts` is off, so entries stay until logout. Don't switch it on, and don't rely on `Presence.Gone`.
+5. **No new field in `Plugin`.** New state goes into a class of its own with private fields. The limits in `tests/Structure/limits.txt` only go down.
+6. **Work per frame is a named step** in a list in `Frame.cs`. Something that must end is a row in `Stops` (`Unload.cs`). The order of both is written down and tested, and comments say why. Don't rearrange it.
+7. **Hooks only through `Hooked` with a `HookOriginal`.** Ours is guarded, the game's function is called exactly once, outside the guard. No game memory is read off the game's thread.
+8. **Our characters and loose models are never destroyed at once.** Use `MakeCharacter`, `DeleteCloneIndex(index, address)`, `LooseAway` and `ShowStandIn`. Drawing in the game's picture asks `GhostHostReady` first. `CanUnloadAsync` stays `false`.
+9. **An error never changes a setting and never turns something off until a reload.** Use `Retry`. `Save()` only marks the settings; `store.Flush()` writes them now. Never call `SavePluginConfig`.
+10. **There is one arm solver, APE.** Holds on measured skin go through `ArmHold.cs`, all others through `PlaceArm`. Don't add a second one, and don't bring `backup/old-arm` back into the build.
+
+All rules, and which suite holds each: [architecture.md, section 7](architecture.md#7-rules-for-new-code).
+
+## Before you start, and before you hand in
+
+1. `git submodule update --init --recursive`. You need the .NET 10 SDK, PowerShell 7 and Dalamud's dev files.
+2. Get the assets that aren't in git (sounds, leash files, props). **The build says nothing when they are missing**: [testing.md, section 2](testing.md#2-what-you-need).
+3. Run `tests\run.ps1` once before your change, so you know what passed before.
+4. Change. A move and a change are never one commit.
+5. Run `tests\run.ps1` again. If a suite fails, look it up in [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do) before you touch the suite. **Never run `-- write` only to make it pass**, and never make the references in `tests/Contracts/reference` anew from today's build.
+6. Say in the commit how sure you are: seen in the game, offline test, or by reading only.
+
+## Which file answers which question
+
+| Question | File |
+|---|---|
+| What do I use instead of my old call? | [architecture.md, 2](architecture.md#2-quick-lookup-what-to-use-instead-of-what), examples in [porting.md, 6](porting.md#6-old-call-or-habit-new-one) |
+| Where did this file, method or field go? | [porting.md, 4 and 5](porting.md#4-files-that-are-gone-moved-or-split), fields and caches in [architecture.md, 12](architecture.md#12-where-did-x-go) |
+| How do I bring my branch over? | [porting.md, 3](porting.md#3-port-a-branch-step-by-step) |
+| How do I add a prop, a hand sign, a setting, a sync word, a step, a hook? | [porting.md, 8](porting.md#8-how-to-add-something) |
+| How does the frame run? Who owns what? | [architecture.md, 4 and 5](architecture.md#4-the-frame) |
+| Why is it like this? What was turned down? | [decisions.md](decisions.md) |
+| What became of my pull request? | [decisions.md, 13](decisions.md#13-open-upstream-pull-requests) |
+| Is this bug fixed, and how sure is that? | [fixes.md](fixes.md) |
+| What is still broken? | [fixes.md, open bugs](fixes.md#known-bugs-and-limits-still-open) |
+| What will players notice? | [fixes.md, behaviour](fixes.md#different-behaviour-a-player-will-notice) |
+| What was removed? | [fixes.md, removed](fixes.md#removed) |
+| How good and how fast is the arm? What did it cost? | [performance.md](performance.md) |
+| What did each suite check, and what has to be looked at in the game? | [testing.md](testing.md) |
+| What comes next? | [architecture.md, 14](architecture.md#14-planned-not-on-main-the-target-structure) |
+
+APE's own documentation is in the submodule: `Ape/docs/arm.md`.
+
+Commit hashes in these files are of this repository and on `main`, but for two kinds: those named with "Ape" or "Aftertouch" are the submodules', and the heads of pull requests in `decisions.md` are upstream's (`git fetch <upstream> pull/<number>/head`).
+
+Commit messages and some comments name findings and steps such as `evidence-9` or `2.8`. They come from working notes that aren't in the repository. The commit message has what matters.
+
+## Keeping these documents up to date
+
+Every change that lands on `main` updates them, in the same commit or one right after it:
+
+| You did | Update |
+|---|---|
+| Fixed something | A row in `fixes.md`: what was seen, cause, fix, commit, how sure. Take it off the open bugs |
+| Moved, renamed or removed something | `porting.md` 4 and 5, or `architecture.md` 12; removed for good: `fixes.md`, Removed |
+| Made a new owner or helper | `architecture.md` 2 and 5. Take it out of section 14 |
+| Decided something, or turned it down | `decisions.md`, with the reason, or without one if there is none |
+| Measured something | `performance.md`: what, which commit, Debug or Release, where, how many runs, and the cases that got worse |
+| Looked at something in the game | `testing.md` 8 and 9 |
+| Added a suite or changed a limit | `testing.md` 5, `architecture.md` 8 |
+| Finished a step or stage | The state on this page |
+
+Then change the commit named at the top of each file you checked. No names of players or characters, no sync codes and no local paths in here. A weakness somebody could use against others goes to the maintainer, not into these files.

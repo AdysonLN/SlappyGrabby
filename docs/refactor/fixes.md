@@ -1,0 +1,442 @@
+# Fixes and improvements
+
+What the refactor fixed, improved, changed and removed, as of `main` at `c4f2c2b`: stages 0 and 1, and the steps of stage 2. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+
+What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
+
+## Contents
+
+1. [How sure is it](#how-sure-is-it)
+2. [Crashes and hard failures](#crashes-and-hard-failures)
+3. [Hands and arms](#hands-and-arms)
+4. [Actors, copies and stand-ins](#actors-copies-and-stand-ins)
+5. [Skeletons and state kept by address](#skeletons-and-state-kept-by-address)
+6. [Props, toys and their models](#props-toys-and-their-models)
+7. [Phone](#phone)
+8. [Leash, leading, carrying and movement](#leash-leading-carrying-and-movement)
+9. [Fights](#fights)
+10. [Clothes](#clothes)
+11. [Sync and pairs](#sync-and-pairs)
+12. [Fluids, climax and shaft](#fluids-climax-and-shaft)
+13. [Sound](#sound)
+14. [Settings and files](#settings-and-files)
+15. [Turning off, unloading, logging out](#turning-off-unloading-logging-out)
+16. [GPose](#gpose)
+17. [Interface, first frames, drawing](#interface-first-frames-drawing)
+18. [Less work each frame](#less-work-each-frame)
+19. [Log and tools](#log-and-tools)
+20. [Different behaviour a player will notice](#different-behaviour-a-player-will-notice)
+21. [Removed](#removed)
+22. [Known bugs and limits still open](#known-bugs-and-limits-still-open)
+23. [Every other commit](#every-other-commit)
+
+## How sure is it
+
+Each entry has one or more of these marks:
+
+| Mark | Meaning |
+|---|---|
+| **Game** | Seen in the running game. **Game 2** is build `b897906`, **Game 3** is build `46ca094`, both on 2026-12-25. One character indoors, sync off, no pair, neutral props only. |
+| **Test: X** | An offline suite, `tests/X`, covers it. It runs without the game. |
+| **Reading** | Only traced in the code. Nobody has seen the fault or the fix at work. |
+
+Read this before relying on the list:
+
+- **No reported crash was reproduced.** The crash fixes close paths that were found by reading. None is proven to be the cause of a crash that a player reported.
+- "Game" means that the new behaviour was seen working. It does not mean that the old fault was seen first.
+- Nothing after `46ca094` has a game result. That includes all of steps 2.4, 2.6, 2.8, 2.9 and 2.10, and the five commits after `bffbd96`.
+- Nothing has been checked with a second player, with a pair on 0.1.1885, on a zone change, a teleport or a logout.
+
+## Crashes and hard failures
+
+### One error stopped all posing until a reload
+
+- **Seen:** hands, props, leashes and faces stopped at once, and the grab key did nothing. Only a reload helped. Copies that were let go of stayed in the world, invisible.
+- **Cause:** one `try` stood around the whole bone update, and its `catch` switched the render hook off. The queue that deletes our game objects lived in the same hook.
+- **Fix:** `268c397`, `490d782`. `FrameSteps` runs each part of the frame on its own.
+  - A failed step is tried again the next frame.
+  - A step of the bone update that fails 10 times in a row rests for 2 s, doubling up to 60 s. A minute without a failure resets that. Steps of the tick, of the windows and of the "as drawn" part never rest.
+  - The hook is never switched off. The game's own function is called once, whatever happens to ours.
+  - The delete queue always gets its turn.
+  - Nothing of the frame runs before the constructor is through.
+  - While the hands or faces rest, what they left for later steps is emptied, so nothing stale is used.
+- **Sure:** Test: FrameSteps. Game 2: `hands` was made to fail for 30 s. Only the hands rested, a copy was still removed, and the hands came back after 31 s. `leash`, `combo keys`, `faces as drawn`, `sync` and `windows` failed one by one without stopping the rest.
+
+### Reads of characters who are gone
+
+- **Seen:** possibly a crash when somebody leaves (teleport, out of range, zone change) while held, leashed, licked or hovered over. The step that read them could also fail. Whether the game faults on such a read is not known. Characters appear to live in memory the game sets aside in advance, but their skeletons don't.
+- **Cause:** features kept an actor's address and read it in a later part of the frame, without asking whether anybody was still there.
+- **Fix, the base:** `9810042`, `5c4c5a9`. `Presence` answers whether somebody is at an address right now. `Pose`, `MinionPose` and `FacePose` ask it first and return null for who isn't there. `Pose(0)` is null too, where it threw before.
+- **Fix, the places that kept addresses:**
+
+| Where | Fix | Commit |
+|---|---|---|
+| Actors, test copy, leashes, pair copies, being led | `ObjectAt(address)` in place of a cast: whoever is there, or null | `3580ee3` |
+| A hand put aside for a grab (`parkedHands`), leading | Let go of when its owner is gone. Nobody gone is led, copied or followed | `e72b4ce` |
+| A pair who leaves, also one that holds nothing but a leash | Hands, leash lines and address are dropped together | `6b58a06` |
+| Test toy | When it isn't there this frame, nothing of it is left for the hands to hold | `b508457` |
+| Licks, queued climaxes, fluid kept on somebody | The gone are left out before anything is read | `6f865bb` |
+| Hovering, hand preview, holding hands | Targets kept for some ms are checked before use | `f1bbed3` |
+| A held hand's spot in the state sent to pairs | Not worked out from a copy the game took away | `2e5103d` |
+| A stand-in's address (`StandInOf`) | Not handed out once the game has the stand-in. Props read it raw, up to one bone update too late after a zone change | `b897906` |
+
+- **Sure:** Test: Presence, Gone, Contracts (`Gone.cs`). Game 2 and 3: you, a copy, an actor, props and the phone were still posed, with no refusal in the log. Nobody actually leaving was tried. These have no offline check: `UpdateLead`'s sweep, `UpdateBeingLed`, the cached hover targets, `SolveHandPreview`.
+- **Limit:** `Presence.Has` says that somebody is there, not that it's the same one. See [Skeletons and state kept by address](#skeletons-and-state-kept-by-address).
+
+### Hooks called before they were ready
+
+- **Seen:** possibly a crash while a hook is being made.
+- **Cause:** Dalamud's hook is live for a moment before it is returned. The phone camera, the flip camera, set position and set rotation asked their field for the game's function in that moment. The wait that upstream's `HookOriginal` had for this could also spin without end.
+- **Fix:** `e0b8b06`, `54c7908`. All hooks go through `Hooked` with a `HookOriginal`. The wait ends after 2 s with one log line, and at once on the thread that makes the hook. Each detour has something to do when there is no original.
+- **Sure:** Test: Hooks. Game 2: 10 reloads with the phone out in half of them. The crash itself: Reading.
+
+### Loose models destroyed too early, twice, or after their world
+
+- **Seen:** possibly a crash when a prop, toy, leash or liquid is put away, when its colours are scrolled through, or on a zone change.
+- **Cause:** loose models (`RpWeapon.cs`) were destroyed in the same call that let go of them, also while still loading. On a zone change, a logout or an error nobody asked whether the world still had them.
+- **Fix:** `6bc9518`. One way out, `LooseAway` into `RetiredModels` (`OwnObjects.cs`): hidden in the same tick, destroyed 0.3 s later, once loading has ended or 6 s have passed, and only if the world still lists the model. While unloading they go at once.
+- **Sure:** Test: OwnObjects. Game 2: 682 colour changes of props in 45 s with 2 loose models at most, 40 props taken and dropped at once, 10 reloads. Nothing was left over and nothing crashed. Toy colours, a zone change and a logout were not tried.
+
+### Our slot taken by somebody else's object
+
+- **Seen:** possibly another plugin's actor hidden, posed or deleted by us.
+- **Cause:** for leash stand-ins and NPC copies, a new address in our slot was taken as "ours has moved".
+- **Fix:** `6bc9518`. `OwnCharacters` keeps slot and address together. Another address means that ours is gone, and the other one isn't touched.
+- **Sure:** Test: OwnObjects. Game 2: 30 copies and actors made and removed, 0 failed, one slot reused. Brio was not loaded, so the case with somebody else's actor was not tried.
+
+### Drawing in the game's picture
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| Graphics hooks were made by the grab key alone, even with both hand previews off | Hands on objects and props put down look at the scene's depth, and asked no setting | `OverlayGate` decides for everything drawn or read there. With both previews off they go by the game's collision. New setting **Draw in the game's picture** turns it all off | `a231244` | Test: OverlayGate. Game 2: grab key on a wall with previews off placed a hand and made no hooks |
+| The two preview settings switched themselves off for good | Four troubles in a row wrote both settings as off | Drawing stops until the next start, with the reason and **Try again** in the settings. No setting is changed | `a231244` | Test: OverlayGate. The notice was not looked at |
+| Nothing told a crash in the drawing from any other | - | `CrashNote` marks new drawing until 300 frames went well. If the game closed before that, the next start has drawing off and says so | `a231244` | Test: CrashNote, OverlayGate |
+| An error in part of the three graphics hooks could reach the game | Parts of them stood outside any guard | All of ours is guarded, the game's function is called once outside the guard | `a231244` | Test: OverlayGate (checks the source's text) |
+| New graphics hooks could be made while unloading | Windows and tick run on for some steps after the host is disposed | The gate shuts at the start of `Dispose` | `2fba1f8` | Test: OverlayGate |
+| Prop placing, pours and drunk screen stayed off for the session after one failure | A flag that nothing cleared | Tried again after 30 s | `a231244` | Test: OverlayGate |
+| The game could stand still for seconds after a drawing error | The failed renderer was disposed inside the frame, up to 5 s for each unfinished job | It lets go of the game's pictures at once, a worker does the rest. One limit of 5 s for all jobs. Unloading waits 6 s at most | `1c3ccec` | Test: OverlayGate |
+| One mesh the graphics card refused took down smoke, pours and all ghosts | The error went up to the renderer | That mesh is left out for as long as it exists. A lost device still takes the renderer | `1c3ccec`, `1ec35e3` | Test: OverlayGate (Windows' software renderer) |
+| A ghost could blank the one after it | The first layer was taken even when it was old | A frame older than 150 ms isn't in the way | `1c3ccec` | Test: OverlayGate |
+| A hand's ghost on an object was made anew every frame when it couldn't be made | The failure wasn't remembered | Remembered | `1c3ccec` | Reading |
+| A prop's grip that couldn't be worked out was tried again in the frame, and could take the prop step down | `Failed` counted as ready | It gets a plain grip | `1c3ccec` | Test: OverlayGate |
+
+Game 2 also resized the window and went in and out of GPose with a preview and smoke showing: drawing went on, without trouble in the log. Fullscreen change and Alt-tab were not tried.
+
+### The next start says what was running
+
+- **Before:** a crash left no trace for most players. `CrashTrace.cs` only ran with debug logging on or for the developer.
+- **Now:** `695ef3a`, `4395fd4`. `CrashNote` keeps the phase, the step, the drawing section and the last object work in a small memory-mapped file that survives the process. After a crash the main window and the log have one line: "The game closed while Slappy was in: ...". Errors of the crashing kinds go to `crash_trace.txt` in the plugin's folder for everyone, each distinct stack once. Feature and function names only: no characters, no error messages.
+- **Sure:** Test: CrashNote (a child process writes and is killed). Game 2: load, unload, reload and a normal quit leave no false message. The message after a real crash has not been seen.
+
+## Hands and arms
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| Three different arm solvers took turns, depending on the kind of hold, the body and a setting | They had grown beside each other | APE poses every arm. On measured skin its solver works on the meshes (`ArmHold.cs`, `HandGrasp.cs`, `ArmTold.cs`), otherwise `ArmPlacer` works from the skeleton alone (`PosedArm.cs`). What APE can't do yet is under [known limits](#arms) | `064c834` | Test: ArmReach. Game 2: a hand held on a copy and on an actor. Other holds were not judged there |
+| An arm could be written with a number gone wrong | No check at one place | Checked at the three places that write an arm (`WriteArm`, `BendArm`, `WriteArmBones`). The arm stays as the game animated it | `064c834` | Test: ArmReach |
+| After one bad frame an arm hung as animated until the hold was let go | The hold kept its eased values, and one that is no number stays none | They start afresh | `7f139fd` | Reading |
+| A hand held on skin moved along while your other hand slid along a table or wall | The new arm had no guard for that case | It stays until the mouse has moved more than 2 px again | `03bfa75` | Reading |
+| A brief press while drunk was taken as a grab, not a slap | It was measured with the real mouse, but began with the mouse as drawn | Both use the mouse as drawn (`MoodMouse`) | `03bfa75` | Reading |
+| A hand resting on a partner in a DPS never went back there after a slap | The slap counted as your own choice to leave | It rests again, 3 s after it set off at the earliest | `03bfa75` | Reading |
+| A hand laid on somebody kneeling lifted them by up to 12 cm. Kneeling yourself, any hand of yours did it to you | The knees are set on the floor by where the bones were left last frame. A second user of that record had overwritten it with the pose before the kneel | What the legs go by is kept apart (`LegsDrawn`). From PR #111 by CalandraH, unchanged | `18e2bb6` | Test: LegsDrawn. It proves the class, not its use in `KissLegsApply` |
+| A held body part, tail, ear or lock of hair was twisted when the skeleton changed (race, a mod's bones) | How its bones stood was kept by bone number, and those were other bones now | Kept with the skeleton. The part is taken again as the new one has it | `cd1d746` | Test: Skeleton, for the body. Tails, ears and hair: Reading |
+
+The thumb's tip bending the wrong way on skin (#97) had got lost in an earlier merge. It was put back by hand in the merge `183b102`. Reading only.
+
+## Actors, copies and stand-ins
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| Turning the plugin off left your actors and the test copy standing | They were in neither list of what to stop | Both are removed | `6bc9518` | Game 2: both gone in 0.32 s, a new actor was fine after turning on. Game 3 again |
+| After logging out, the test copy and leash stand-ins counted as ours in a world that was gone | Missing in the logout list | Let go of on logout, with what was kept by address for bodies, climaxes and GPose settings | `c6ffb2d` | Test: StopAll, OwnObjects |
+| A phone, stick, toy, leash, drip or test toy could show as long thin lines for a moment | A stand-in that took another's slot can still be drawn with that one's model. Only the other liquids waited | `ShowStandIn` shows it once its model is its own. Loose models and real minions are not affected | `7744302`, `d0f706f` | Test: Fluids |
+| A hitch when a leash, phone or toy first appears | Its material, model and textures were written while the game waited | Written by a worker (`FilesAhead`). The stand-in comes some frames later. One changing colour keeps the old look until the new one is there | `7c33e1d` | Test: Contracts (`Looks.cs`), FilesAhead |
+| A leash could look broken for good after a crash while its files were written | Written in place, and later only asked whether they exist | `WrittenFiles` writes beside and renames, and compares once a session. A file the game has open is left alone when it's right | `a7eb5a9` | Test: FilesAhead |
+| A second game that starts could delete a leash file the first one uses | A right file kept its old date, and files over a day old are cleared | A right file counts as new | `96d56b6` | Test: FilesAhead |
+
+## Skeletons and state kept by address
+
+The game puts the next character or skeleton where the last one was. What was kept by such an address could end up on somebody else.
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| Wrong finger, wrist, mouth or hole shape after a change of race or face | About twenty caches went by the skeleton's address, some with the bone count | `Skeletons.Of(pose)` gives a `Rig` for each skeleton and compares count, lists and 16 bones once a phase. What's known of a skeleton is a field of `Rig` | `cd92091` | Test: Skeleton |
+| A part could be bent twice on a paused pose | What was last written on bones went by the pose's address, and was emptied whole when full | `WrittenOn<T>` goes by pose and `Rig`. When there are too many, those not written on the longest go | `9bbc637` | Test: Skeleton |
+| In a crowd holes snapped shut, and jiggles and swings started over | Some seventy lists were emptied whole past 16 to 128 entries, live state included | `ByAddress.MakeRoom` only lets go of who isn't there any more | `beb28bf` | Test: Presence. Not seen in a crowd |
+| What was kept of somebody stayed after they had gone | Nothing dropped it | `Presence` notices who has gone (`7068666`, `bf1f48d`). More than 200 fields made with `ByAddress` are dropped with them (`ByAddress.cs`) | `0242af3`, `521cf67`, `a6d67d7`, `1acff93`, `1beb635` | Test: Presence, Gone. **Only partly active**, see below |
+
+**`Presence.Acts` is off (`46ca094`)**, so for now dropping happens only on logout and when a loose model is let go of. Why, what was seen, and how to switch it on: [architecture.md, section 10](architecture.md#10-switched-off-presenceacts).
+
+Also in this area:
+
+- `46ca094` takes six fields off again that must outlive a redraw or a reading in progress.
+- `84e136e` works out a player's hash in one place, and looks for your GPose copy once a phase. When the hash list is full it lets go of who's gone, not of everybody. Test: Gone.
+- `f708bdc`: logging out counts as "no zone", so the next login isn't taken for a zone change. Test: Gone.
+
+## Props, toys and their models
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| Props never loaded again after one failure (locked file, full disk) | The loading task was never reset | Tried again after 30 s | `f7bae56` | Test: FilesAhead |
+| Two games started at once could break each other's prop pack | Both unpacked into one folder, and one deleted what it took for half done | Each unpacks into a folder of its own and renames it when whole. A whole one put there meanwhile is kept | `f7bae56`, `a722f2f` | Test: FilesAhead |
+| One person's failing prop took everyone's props away, possibly every frame | One guard around all, and leaning hands weren't cleared | Only theirs are put away, for 5 s, doubling to 60 s. The leans go too | `f7bae56` | Reading |
+| All toys, or the toy remote, stayed off until a reload | One error set a flag for good | Each rests for 5 s, doubling to 60 s, for each person and toy. A failing wand reaction rests alone | `f7bae56`, `a722f2f` | Test: FilesAhead for the waiting. The use in the plugin: Reading |
+| An arm stuck straight out to the side for a frame when a prop was put aside by an error | It had been made ready for posing and wasn't put back | Put back as the game had it | `a722f2f` | Reading |
+| A hitch the first time a second hand takes a cap, ring, lid or flame | The hold was worked out inside the frame | The hand waits for the worker, as the first hand does | `d48b9cc` | Reading |
+
+Game 2: cup, glass, rose, mug and cigarette were out, in hands and changing colour.
+
+## Phone
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| The phone's light stayed off until a reload after one error | A flag that nothing cleared | Tried again after 5 s, doubling to 60 s. A light that failed is taken away first, so no second one is left | `f7bae56` | Reading |
+| An error in a held face stopped the phone, actors, test copy, crowd list, auto align and movement | All six ran first in `UpdatePhone` | Each is a frame step of its own, in the same order | `82af79b` | Test: FrameSteps (the order) |
+| An optional way of aiming the eyes at the phone crashed the game for some characters. It was off for everyone | The game's own look-at, used through a hook | Removed. The eyes are turned by `LookEyesAt`, as before | `fca19c7` | Test: StopAll. Reading |
+
+## Leash, leading, carrying and movement
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| Legacy movement was lost after the game closed or you logged out with it switched (#48) | It was put back at the title screen, and the character's own settings came in after it | Put back only with the character there, read again 1.5 s later, and tried again until it holds. `LegacyWasOnOf` notes whose it was, so another character doesn't get it | `4e82f46` | Test: Movement. That the title screen is the cause: Reading |
+| While carrying in a duty or walking up to somebody, legacy movement came back after 1.5 s | Two places asked for standard movement with different reasons | `StandardMovement` is the only one, asked once a frame with all reasons (`StandardWhy`) | `e18a77c` | Test: Movement |
+| Walking with a pair was off until a reload after one error | The hook on the game's movement was switched off | Only our part is left out, for 5 s, doubling to 60 s. The game's own movement goes on. The settings say so meanwhile | `102aab8` | Reading |
+| One failing part took out walking with a pair and up to five others, GPose's among them | Six parts were called at the start of the step `walk with pair` | Each is a step of its own, same place, same order: `hold pose`, `hold hands window`, `parked hands`, `slap back`, `gpose`, `late hands` | `9f80e9f` | Test: FrameSteps (the order) |
+| A leash couldn't be put on your own actor or test copy | They are players to the game, so they were refused as strangers | Allowed without a question. Pairs are told no more than with an NPC on the leash. The leash half of PR #62 by fakegoober | `4daedb1` | Test: Contracts (`OwnActor.cs`) |
+
+## Fights
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| An invite nobody answered took 1 to 5 and F from your hotbars for 30 s | The fight counted as running once you had asked | The keys are taken once somebody is in it with you | `0de2315` | Test: Movement |
+| You couldn't fight your own actor | - | New: `/slappy fight` on an actor of yours starts at once. It takes hits and does nothing back. Beaten, it lies there for 5 s. One at a time, and none that is carried or in a DPS. Nothing of it is sent. The fight half of PR #62 by fakegoober, as `FightSparring` | `aa43b20`, help text `907744f` | Test: Sparring, Gone. The hit that wins: Reading |
+| A fight with pairs counted as won while the test copy still stood | Only the pairs were counted | Not won until it is beaten too | `aa43b20` | Test: Sparring |
+
+## Clothes
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| Undressing asked Glamourer for your whole state twice | Once for the redress, once for the underwear layer | One answer does for both. Penumbra isn't asked about mods that are off. The call for each slot stays, as Glamourer has none for several | `63d930c` | Test: Contracts (`Clothes.cs`) |
+
+## Sync and pairs
+
+The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it with builds of `1163ef5` and `03bfa75`.
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| With a lot going on, a pair kept seeing an old state | A state over the length limit wasn't sent at all, and it was counted in characters, not bytes | Counted in UTF-8 bytes. Too long, it leaves out props, then looks, then jiggle, mouth and holes. Consent, refusals, let go and hands stay in. A state that fits is the same to the byte | `13cbaa3` | Test: Contracts (`Arrive.cs`) |
+| One part of a pair's state that couldn't be read cost all parts after it, also a refusal or a let go | One run through the message without guards | Consent and let go are read first. Each part has a guard of its own and is logged once for each pair | `13cbaa3`, `d9c87c1` | Test: Contracts (`Arrive.cs`) |
+| Animation Sync's saved answers had a rule of their own | Two functions left them out | They go by the same rule as Pair Emotes' | `13cbaa3` | Test: Contracts (`Arrive.cs`) |
+| Two lists of what pairs had sent were only emptied by a step that might not run | - | Both keep the newest 32 | `13cbaa3` | Test: Contracts |
+| Another plugin could change the DPS state from its own thread | `Dps.TurnOn` and `Dps.Pose.Pairs/Add/Remove/Clear` didn't check | From another thread they change nothing and give the safe answer | `13cbaa3` | Test: Contracts |
+| A pair back from a reload got only your first eight put-down props | Who had been told wasn't forgotten for the new session | All are told again | `03bfa75` | Reading |
+| Past 500 auto-pair choices the oldest was forgotten, also a refusal | Dropped by age alone | Plain ones go first, then ones that refuse nothing, and the chat says whose. With only refusals left the list grows | `762e9f1` | Test: Contracts (`PairChoices.cs`) |
+| The connection ended on a server message over 16 KB | It was taken for the end | `SyncMessages` reads up to 128 KB. A longer one is read to its end and left out | `18c7524` | Test: SyncMessages |
+| The connection's token source and semaphore were never let go of | No dispose | They go once the loop has ended | `ee24da8` | Test: Contracts (`SyncOff.cs`) |
+
+## Fluids, climax and shaft
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| A pair's big heart in a DPS made you come too (#51) | It counted as everyone's climax | `SharedClimax`: the climax of whoever pressed it. The sequence still plays for everyone, so the animations stay in step. An actor's Cum is that actor's. In GPose it stays everyone's | `b2acd77` | Test: OwnClimax |
+| With only a hand, mouth or breasts on another, the big heart did nothing and still took the wait | A side effect of the change above | You come by it | `f377742` | Test: OwnClimax |
+| In first person with the head hidden, shots at your own face missed or landed in the neck | The hidden head was measured as drawn, so shrunk | Hits, the place kept on the skin and the eyes take the head as posed. From PR #110 by CalandraH, with changes | `a25f3c4`, `bca6342` | Test: DrawnBone |
+| After a pull-out the mess could lie off the skin with Customize+ on. Landings lagged behind a fast body | Bones were measured too late | You are followed from the start of the rope. Bones of whoever a shot could land on are asked for every frame. What PR #110 itself reports was already right here, by reading | `a25f3c4` | Reading |
+| A shaft made longer by Customize+ went through legs and balls when soft, and a stroking hand held it too low (#113) | Customize+ changes the bones after us, so we knew only the model's length | `ShaftsDrawn` measures how long each stretch is drawn, and the next frame goes by it | `4bbf0d0` | Test: ShaftsDrawn |
+| Bones that Customize+ moves bunched up on a soft or swinging shaft | Its offsets are for a straight, hard one | New option **Keep Customize+ spacing (experimental)**, off by default, your own body only. From PR #95 by ginqueerjay, with changes (`SoftSpacing`). New wire word `pst`, only sent with it on. Older versions ignore it | `4fb0444` | Test: SoftSpacing, with a stand-in for Customize+ |
+| With that option the spacing could be put on twice or taken off for nothing | That Customize+ runs before us was forgotten every frame after twelve tries | It stays known | `b65a8cc` | Reading. No test is possible offline |
+| Sweeping in one place for over 8 s forgot where you had swept, and a pair's puddle could come back | A spot was noted four times a second and 32 were kept | One place is one spot (`SweptSpots`, 64 places) | `5d1d004` | Test: Fluids |
+| A flood falling a long way lost its stream at the hole | Past 40 points the newest was dropped | The oldest goes | `48e9183` | Test: Fluids |
+
+## Sound
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| All sounds stayed off until a reload after one bad clip | One flag for everything | A clip that can't be read is left out alone, for the session. When playing fails, the output is opened anew after 5 s | `f7bae56` | Test: FilesAhead. No real device |
+| Silent, though the output counted as open | A stop right after the start was missed, and the plain output was never listened to | Both are watched (`StartOut`). One that stops within 5 s waits as long as one that couldn't be opened | `aab9a2d` | Test: Fluids. No real device |
+| Sounds stopped following the game's output device after one error, for the session | A flag that nothing cleared | Looked for again after 5 s, doubling to 60 s. The default device meanwhile. Under Wine it isn't looked for, as before | `a635051` | Reading |
+| A DPS sound set, or a voice of the moans, stayed silent after one failed read | Kept as "none" for the session | Read again after a while (`ReadAgain<T>`) | `76317c0`, `f036845` | Test: Fluids for the sets. Voices: Reading |
+
+## Settings and files
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| A short hitch at each change of a setting | Every `Save()` wrote all settings and the sync file on the game's thread | `SettingsStore` writes a second after the last change, 10 s after the first at most, on a worker, to a file beside that is swapped in. At once on unload, logout, a change of character and a new sync code | `c7bc930` | Test: SettingsStore. Game 3: written after 1.06 s; kept through off, reload and unload. The first save after a load still took 78 ms |
+| Settings of another version were lost at the first save | Unknown fields were dropped | Kept (`JsonExtensionData`), at the top level of the file | `c7bc930` | Test: SettingsStore. Game 3: a made-up field survived |
+| A failed copy of your settings in GPose could have written fresh ones over yours | The failure gave new settings, which were saved | Nothing is written then | `c7bc930` | Reading |
+| An old file was written up to about fifty times at its first start | Each migration step saved | Saved once. The file from before is kept as `settings_before_<version>.json`. A step that fails leaves the file alone | `3ced138` | Test: SettingsStore, Contracts |
+| The same version number stood for different migrations in the two lines | 49 to 51 were used twice | New steps go by name (`Settings.Migrated`). The version stays 51 | `3ced138` | Test: SettingsStore |
+| Four settings of the old arm would have vanished from people's files | They went with the arm in `064c834` | Back in `Settings`, read by nothing, so an older version still finds them | `5e433b4` | Test: Contracts |
+| Exported poses and recordings cost one long frame | Written inside the bone update | A worker writes them, also when the plugin unloads by then. A recording's text is still made in the frame | `b701626` | Test: FilesAhead |
+
+`publish.yml` has `inherit_errexit` again, so a failed upload stops the release script (`03bfa75`). Reading.
+
+## Turning off, unloading, logging out
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| An error in the first parts of turning off or logging out left out the rest | Three separate lists, partly without guards | One table, `StopAll(why)` in `Unload.cs`. Each part is guarded and says at which of the three it ends. Failures are logged as `[stop] TurnedOff: 'hug' failed` | `bfae7e8` | Test: StopAll. Game 3: off, on, stop, unload and reload without an error |
+| Camera zoom, walking, the movement setting or the target circle could stay changed after turning off | Only unloading put them back | Turning off does too. Some parts moved, as each now has one place | `633bd16` | Test: StopAll. Game 3: the walk mode was as before |
+
+If the order of stopping looks wrong in the game, `633bd16` is the commit to look at.
+
+## GPose
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| A hand held on somebody was gone after GPose | Going in, your copy isn't there for about 30 frames. `ApplyHands` (`Hands.cs`) let go of both hands because of that, before `GposeSaveHands` (`GPose.cs`) had put them aside | Going in or out, they are kept until then | `793e3ce` | The fault: seen in Game 3, and in the older 0.1.1824. Cause and fix: Reading. No offline test is possible |
+| With the plugin turned off in GPose, the DPS settings from before were written over later changes | Putting them back only ran with the plugin on | It runs either way | `fc2b0d6` | Test: SettingsStore |
+| A pair with your name (another world) and you got each other's settings, hands and DPS | Copies were found by name, and a GPose copy has no home world | Penumbra is asked whom each copy was made from (`Presence.CopyOf`, `IsCopyOf`, `OriginalOf`). Without Penumbra it goes by name, as before | `920aa5e` | Test: Contracts (`Copies.cs`) |
+
+## Interface, first frames, drawing
+
+| Seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| The first frame after a start took over 100 ms | Every part of the windows' side ran for the first time in one frame | `FirstRuns` spreads them, 8 ms a frame. Single slow parts still take as long as they take | `a2ed58f`, `b312329` | Test: FrameSteps. Game 3, five reloads: 78 parts, 2 to 3 ms at most in one. A game started with the plugin on was not tried |
+| A hitch at the first hover over somebody | Penumbra was asked file by file on the game's thread | Only the collection is asked for there. The files and `human.pbd` are read on the worker (`ModPaths`). A collection that can't be asked so goes the old way | `37b54c2` | Test: FilesAhead, Contracts (`Hover.cs`) |
+| Nothing showed that a part had stopped | - | The main window says "Paused after errors, tried again by itself: ..." | `268c397` | Reading |
+
+## Less work each frame
+
+Step 2.6. These change nothing a player should see. **No time was measured for any of them.** The numbers are bytes left for the garbage collector in one frame, by `tests/Garbage`: the built plugin outside the game, with nothing held, no skeleton, prop, toy or leash. Whole frame, `002d72f` against `39f1389`: 12,120 to 9,720 alone, 12,672 to 9,800 with a pair. More in `performance.md`.
+
+| What | Commit |
+|---|---|
+| Who runs before us on the render is looked at ten times, then once a minute, not every second (`OrderLooks`) | `e2fd464` |
+| Weapons are noted for bodies we touch, not for everyone near (`FirstTouch`) | `417fd82` |
+| Test data about your hands is made only while its view is open | `0c33aa4` |
+| Working lists are lent, not made anew (`Spare`): held and swinging parts, leashes, walking, kisses, phones, faces | `52d661e` |
+| The same for hands, signs and held hands | `6e7a4a8` |
+| GPose: a copy is looked for once a phase, links are hashed only when a plugin listens | `7d8ce4e` |
+| Props and smoke | `e7caa6b` |
+| Toys in hand, their bones by number | `752c176` |
+| Leashes and the ground under a chain | `1226304` |
+| Whose skin a shot lands on is worked out once a frame, not twice | `0742ec1` |
+| Fluid kept on bodies | `a5821ba` |
+| Squirting and milk | `eff3dd1` |
+| Mouths: bones by a map kept for each skeleton | `f75c687` |
+| DPS, soft shafts, faces, floods, climaxes | `e07ab8e` |
+| A stand-in's rest pose is worked out once for each skeleton (step 2.4; Test: Skeleton) | `68d9f00` |
+
+## Log and tools
+
+| What | Commit |
+|---|---|
+| Ordinary events are no warnings any more. Tracing goes through `Log.Trace(area, text)`: information, only with logging on, same words. **Search for INF, not WRN.** A warning now means that something didn't work. Test: Fluids (`LogCases.cs`) | `1c89bfa`, `e39aab4`, `7db7e65` |
+| `/slappy pose record <label>` (dev): 60 frames of every bone, for `tests/PoseCompare`. `/slappy perf test crowd`, `gpose` and `props`. The report also has the median and frames over 40 ms | `5b2fbb5`, `dda963a` |
+| `/slappy step` lists the frame's steps, `/slappy step fail <name> [seconds]` (dev) makes one throw | `268c397` |
+
+## Different behaviour a player will notice
+
+1. **Arms look different** in nearly every hold: there is one solver, and the switch **New arm movement** is gone (`064c834`).
+2. **Climaxes are separate.** Your big heart brings you, theirs brings them. A pair on 0.1.1885 still comes with **your** heart, as their version decides that itself (`b2acd77`, `f377742`).
+3. **Turning the plugin off removes your actors** and the test copy (`6bc9518`).
+4. **Leashes and fights work on your own actors**, without a question (`4daedb1`, `aa43b20`).
+5. **Legacy movement** comes back only once your character is loaded (`4e82f46`).
+6. **A fight invite leaves your hotbar keys alone** until somebody joins (`0de2315`).
+7. **Draw in the game's picture** (Grab page, Preview) is a new switch, on by default. Off: no ghosts, smoke, pours or drunk screen; signs and toys show a circle to drag; hands on objects land less exactly (`a231244`).
+8. **After a crash** the main window may have a line saying what was running. A click hides it. Ending the game in the task manager gives it too (`695ef3a`). If the plugin had only just begun to draw, drawing is off for that start, with **Try again**.
+9. **Previews that an older version switched off by itself stay off.** That can't be told from your own choice. Switch them on again by hand.
+10. **Paused after errors** in the main window names what rests (`268c397`).
+11. **With loose models off**, a phone, stick, toy or leash shows about 0.6 s after it is drawn, also after a colour change (`d0f706f`). A new colour keeps the old look until its files are written (`7c33e1d`).
+12. **The second hand on a prop** may set out a frame or two later the first time (`d48b9cc`).
+13. **Hands let go of the test toy** for the moment it is made again, for example in another colour (`b508457`).
+14. **Shots land on your own face** in first person (`a25f3c4`).
+15. **Keep Customize+ spacing** is a new option, off by default (`4fb0444`).
+16. **A message in the chat** when an auto pair's choices are forgotten past 500 (`762e9f1`).
+
+For other plugins: DPS calls from another thread than the game's now do nothing (`13cbaa3`).
+
+## Removed
+
+Everything here did nothing for players on `main` before it went, except the first two rows and the developer tools. Fields of removed settings stay in `Settings`, read by nothing, so older versions still find them.
+
+| Removed | Why | Commit | Settings that stay, unread |
+|---|---|---|---|
+| The old arms, **New arm movement**, the controls for elbow flip, arm thickness and keeping out of the body, the arm recorder, the jitter readout | One arm. The code is in `backup/old-arm`, not built. The last commit where it ran is `03bfa75`, tagged `old-arm-last` | `064c834` | `ArmRebuild`, `AvoidBody`, `ElbowFlip`, `ArmClearance` |
+| Eyes on the phone by the game's look-at (`PhoneLookAt.cs`) | It crashed for some characters. Only reachable by editing the file | `fca19c7` | `PhoneEyesByGame` |
+| Body collision of a hard shaft, `/slappy sticks`, `/slappy bend log` | Off for everyone by a constant | `850081d` | `PenisCollides`, `PenisBendMost` |
+| Heads turning to you while held by the hand (`HeadLook.cs`) | Off by a constant | `f23c234` | - |
+| Hiding the game's windows (`ShowGameUi`) | Hadn't hidden anything for a while | `224f9d9` | - |
+| Petting minions | Its pick was commented out | `823be19`, `31cd34c` | - |
+| Another source for a climax than the tip (`cumSource`) | Only ever the tip | `86c6240` | `CumDistance` |
+| Strand linking of loose drops | No drop was ever linked. `KeptBlob`'s `Behind` fields stay: older versions send them | `d7dc541` | - |
+| Five of six `SwingProfile`s | One was used | `275ff4a` | - |
+| `GhostSkinBox`, `LastDepth` | Nothing asked for them | `ab61f8a` | - |
+| `/slappy floor` (floor watch, dev) | Its question is answered. `/slappy test floor` stays | `522fa41` | - |
+| `/slappy freeze` (freeze test, dev) | Its hooks stay in `HeldPlayers.cs` | `5144956` | - |
+| Drawing you beside the one leading you (`FollowDrawn.cs`), `kissLegs` | Nothing called it | `292d9f9` | `DelayedFollowDrawn` |
+| Members nothing named, in 38 files | Unused | `57a0c8c` | `ToyClears`, `ClimaxSound` |
+| `SkinWall.cs`, `GripCapture.cs` | A comment each | `693847e` | - |
+
+Kept on purpose, though it looks unused: the flip camera, the remote phone in hand, `RpTipsy`'s `SetDrunk` and `SetHigh`, the `Debug` members of the skin surface (`DebugHandAnchor`, `DebugPickBrute`), `DpsSectionNames`, and a call of `PenisTipWorld` in `ApplyClimax` whose answer isn't used (it notes the shaft's end for `TipDrawn.cs`).
+
+## Known bugs and limits still open
+
+### Seen in the game
+
+| What | What is known |
+|---|---|
+| Penumbra logs "Recalculating effective file list ... failed, no cache exists" | Five times while actors were deleted right after being made. Probably the temporary collection is deleted too early (`ActorLookDrop`, `Actors.cs`). Matched by time only. No effect seen |
+| `j_te_l` jumps 23 to 26 cm in one frame as the phone is taken out or put away | From the log, twice. Cause unknown. Not compared with an older build |
+| The first save after a load took 78 ms, the first phone 214 ms | Of that, 55 ms and 97 ms were compiling. Game 3, one occurrence each |
+
+### Arms
+
+What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-apes-arm-is-the-only-one). Expect it mostly in GPose and with grips. Besides, from reading unless noted:
+
+- A grip far across your own body can let go for the shoulder's range: from about 23 to 30 cm across, measured on the ArmReach rig in the review of `064c834`, with the default elbow way. Only on somebody else, and not once the elbow was swung by hand.
+- A hold whose arm can't be placed at all isn't let go of by distance meanwhile.
+- The elbow of a hand leaning on an object can be dragged past what the arm can do, as in 0.1.1885.
+
+### Drawing
+
+- After a crash in the drawing it is off for one start only. A crash that repeats comes back every second start until the setting is turned off.
+- A game that closes for another reason within 300 frames of our first drawing also starts with it off.
+- A driver that goes down some frames after smoke or screen effects are first made isn't noted.
+- A new swapchain isn't followed (planned, step 3.3).
+- A ghost can be a frame off while the camera turns: matrix and camera aren't taken together (planned, 3.3). By reading.
+- Effects are drawn after the nameplates and before the rest of the game's UI. If that moment is missed they can cover the UI. It is reported in PR #108 and has not been looked at in the game.
+
+### State, copies, objects
+
+- `Presence.Acts` is off: what is kept by address stays until logout. Ask `Presence` before using it.
+- Even with it on, a few maps are dropped late on purpose: `kissStances`, `leanBodies`, `oralLegs`, `oralRuns`, `leans`, `gposeCrouchLevels`, `gposeStanceMoved`, `ropes`, `balloons`, `balloonAway`. The full list with reasons: `tests/Structure/byaddress.txt`.
+- An object of somebody else's made in our slot between two looks has the same address and isn't noticed.
+- If the game takes over 2 s to run our last job while unloading, loose models and temporary Penumbra files stay until the next load.
+- The phone's light is destroyed at once, without a look at the world's list (planned, 3.4).
+- Without Penumbra, two people of one name are still mixed up in GPose.
+- While `carry: pose` rests, who counts as carried stays the last known.
+
+### Fluids, climax, shaft
+
+- `cx` doesn't say whose heart it was. Passed on between two who aren't paired, the strained face can be the wrong one's. The climax itself is right.
+- One global flood, string, pull rope and drip for everybody: a second person's string or drip is dropped, floods wait in line (planned, 6.2).
+- `ShaftsDrawn` corrects lengths only. With bones moved one by one and the shaft bent, a hand can be off sideways unless **Keep Customize+ spacing** is on.
+- That option is off for 3 s after an error. It isn't quite right for a pair whose profile hands the hips' scale on to the shaft.
+- Skin points without a measured surface, and hands on your own head, still go by the hidden head in first person. Hits on it leave out Customize+. After leaving first person, what landed can slide for some frames.
+
+### Sound, settings, prompts
+
+- A low-delay output that keeps stopping within 5 s is tried again every 5 s. The plain one isn't taken instead.
+- Unknown settings are kept at the top level only, not inside a saved pair or preset, nor in the sync file.
+- Two permission questions can show at once, for example undress and carry, or kiss and DPS. Each has its own list of what it waits for (planned, 5.4).
+- `crash_trace.txt` takes three stacks a second from all plugins together. If another plugin throws every frame, the one that matters can be missed. The crash note isn't affected.
+
+### Planned, not done
+
+Stages 3 to 7 are not on `main`. Of the faults found by reading, these wait there: background tasks that unloading doesn't wait for (3.2), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
+
+## Every other commit
+
+These change no behaviour. They are listed so that every commit of the refactor is in this file.
+
+| Kind | Commits |
+|---|---|
+| Step for the merge only | `c09b662`. The helpers `4fac0c4` and `b407c4a` and the merges `183b102`, `8755657` and `7997df4` are merge commits |
+| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`) |
+| Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |
+| Comments only | `26851cd` |
+| Follow-up without a change in behaviour | `8a68b4d` (a wrong reason taken out of `StopAll`), `bc65ca7` (rows of `StopAll` that `ByAddress` made needless) |
+| Tests and checks | `cd2f2c2`, `c6037b1` (Structure, `run.ps1`), `b9bfdbd`, `691513d` (Contracts), `3b428c4` (Gone), `dc3782b` (address-keyed fields), `002d72f`, `bffbd96` (Garbage), `c4f2c2b` (a race in a FilesAhead check that failed once in a while) |
+| Limits in `tests/Structure/limits.txt` | `5f49583`, `7888df2`, `2960f60`, `2e71d38`, `e084251`, `7628086`, `72ed3ec`, `8c50a04`, `7c9a68b`, `8d60f98`, `39f1389` |

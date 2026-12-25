@@ -1,0 +1,584 @@
+# Architecture after the refactor (stages 0 to 2)
+
+This describes `main` at **c4f2c2b**. Where this text and the code differ, the code is right.
+
+Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
+
+Contents:
+
+1. [State and starting point](#1-state-and-starting-point)
+2. [Quick lookup: what to use instead of what](#2-quick-lookup-what-to-use-instead-of-what)
+3. [Plugin.cs taken apart](#3-plugincs-taken-apart)
+4. [The frame](#4-the-frame)
+5. [Who owns what](#5-who-owns-what)
+6. [The arms now](#6-the-arms-now)
+7. [Rules for new code](#7-rules-for-new-code)
+8. [The tests that hold the structure](#8-the-tests-that-hold-the-structure)
+9. [What must never change](#9-what-must-never-change)
+10. [Switched off: Presence.Acts](#10-switched-off-presenceacts)
+11. [The old arm: backup/old-arm](#11-the-old-arm-backupold-arm)
+12. [Where did X go](#12-where-did-x-go)
+13. [Known limits](#13-known-limits)
+14. [PLANNED, not on main: the target structure](#14-planned-not-on-main-the-target-structure)
+
+## 1. State and starting point
+
+- Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
+- Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; what landed after `46ca094` hasn't been checked in the game. Stages 3 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
+- **`Plugin` is still one very large `partial class`**: 318 files, 2779 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
+- Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
+
+Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
+
+## 2. Quick lookup: what to use instead of what
+
+| You want to | Use | Not |
+|---|---|---|
+| Do something every frame | a named `FrameSteps.Step` in a list in `Frame.cs` | a call in `OnRender`, `OnFrameworkUpdate` or `DrawFrame` |
+| End something on unload, turning off or logout | one row in `Stops` (`Unload.cs`) | lines in `Dispose`, `TurnOffEverything`, `OnLogout` |
+| Know if a stored address is still somebody | `Presence.Has(address)` or `ObjectAlive` | a null check, or a cast and a read |
+| Get a game object from a stored address | `ObjectAt(address)` | `(GameObject*)address` |
+| Read a body's pose or root | `Pose`, `Root`, `MinionPose`, `FacePose`; expect null or false | walking the draw object yourself |
+| Keep something by address | `ByAddress.Map`, `.Shared`, `.Set` | `new Dictionary<nint, …>()` in a field |
+| Limit such a map | `ByAddress.MakeRoom(map, most, next)` | `Clear()` when full |
+| Keep something about a skeleton | a field of `partial class Rig`, through `Skeletons.Of(pose)` | a dictionary by skeleton address or bone count |
+| Know what you last wrote on a bone | `WrittenOn<T>` | a dictionary by pose address |
+| Save settings | `Save()` | `Interface.SavePluginConfig` |
+| Have settings on disk now | `store.Flush()` | saving twice |
+| Add a one-time settings change | a named entry in `Migrations.Named` | a higher `Version` |
+| Hook a function | `HookOriginal<T>` and `Hooked(…)` | `Hooks.HookFromAddress` |
+| Draw in the game's picture | ask `GhostHostReady(now, PictureFor.…)` first | the renderer directly |
+| Make a character | `MakeCharacter(com)` | `CreateBattleCharacter` |
+| Take one away | `DeleteCloneIndex(index, address)` | `DeleteObjectByIndex` |
+| Take a loose weapon model away | `LooseAway` | `CleanupRender` and `Dtor` |
+| Show a stand-in | `ShowStandIn(actor, holder, slot)` | `IsVisible = true` |
+| Ask Penumbra for a character's files | `ModPaths` / `AskOnFrame` | a call per file on the game's thread |
+| Read or unpack a file in the background | `FilesAhead`, `AskedAhead<T>` | a new `Task.Run` |
+| Write a file the game will load | `WrittenFiles` | `File.WriteAllBytes` on the final name |
+| Try something again after an error | `Retry`, `Retries<T>`, `ReadAgain<T>` | a `broken = true` flag |
+| Borrow a list for a block | `using var lent = Spare.List(out List<T> list)` | `new List<T>()` each frame |
+| Log | `Log.Trace(area, text)` for what is only told, `Log.Warning` for what didn't work | `Log.Information` every frame |
+
+## 3. Plugin.cs taken apart
+
+Step 2.1: `860ce2c` (move), `88ee0a3` (`private` to `internal`), `9992aa7` (`Globals.cs`). All are parts of `Plugin` unless said otherwise.
+
+| File | Holds |
+|---|---|
+| `Plugin.cs` | Services, windows, the constructor, `Save()`, `SettingsToSave()` |
+| `Settings.cs` | Class `Settings`: everything saved |
+| `Migrations.cs` | Class `Migrations`: changes to old settings files |
+| `Commands.cs` | `CommandNames`, `OnCommand` |
+| `Frame.cs` | The frame's lists, `OnRender`, `DrawFrame`, `WorldSteady`, `/slappy step` |
+| `Unload.cs` | `Dispose`, `TurnOffEverything`, `OnLogout`, `StopAll`, `Stops` |
+| `Globals.cs` | `global using static GrabbySlappy.Plugin;` |
+
+**Globals.cs** lets a class outside `Plugin` name `Plugin`'s static members and nested types without a prefix.
+
+**Visibility.** The sweep opened members so that extracted classes compile. Some constants, static fields and computed static properties are still private. A step that extracts a class opens the ones it needs. New static methods and types in `Plugin` should be `internal`. No test checks that.
+
+**Order in the constructor.** It matters:
+
+1. The store reads the settings; known codes and counts are loaded.
+2. `Migrations.Run`. If it changed something: a copy of the old file, `Save()`, `Flush()`.
+3. Windows, UI and tick events, warm-up, listeners, commands.
+4. `PresenceStart`, then `CrashNote.Start`.
+5. Render hook, walk hook, IPC, nameplate and addon listeners.
+6. `frameLists = MakeFrameLists()` **last**. Nothing of the frame runs before it is set (`CodeReady`).
+
+## 4. The frame
+
+Files: `Frame.cs` (lists), `FrameSteps.cs` (how a list runs), `AutoPair.cs` (`OnFrameworkUpdate`), `Warm.cs`.
+
+### Three entry points
+
+| Entry point | Method | Name in `Presence` | Runs |
+|---|---|---|---|
+| Tick | `OnFrameworkUpdate` | "the tick" | Before the game's own update |
+| Bone update | `OnRender`, the render hook | "the bone update" | Around the game's bone update |
+| UI | `OnDraw`, then `DrawFrame` | "the windows" | When Dalamud draws |
+
+Each one waits for `CodeReady` (the lists are made and the warm-up is done or has taken 20 s), opens `CrashNote.Now?.During(phase)`, and starts a phase with `Presence.Begin(…)`.
+
+### The lists
+
+| List | When | Contents |
+|---|---|---|
+| `Tick` | Each tick | Stand-in kinds, loose models, mouse and keys, IPC changes, sync plugins, writing the settings |
+| `Skins` | Bone update, world steady | Tidies the skins |
+| `Bones` | Bone update, world steady, plugin on (and up to 0.5 s after turning off) | Everything that poses, before the game's own |
+| `Drawn` | Bone update, always, after the game's own | What must be known as drawn. Last: `deleting objects` |
+| `UiFirst` | Each UI frame | Frame start, server info bar, toys, measured bodies, status notes |
+| `UiTurnOff` | Once, when turned off | Resets, `TurnOffEverything`, DPS speed |
+| `UiOff` | While off | Sync winding down, GPose settings, legacy movement put back |
+| `UiOn` | While on | Sync, consent, movement, phone, props, signs, interaction, drawing helpers |
+| `UiLast` | Each UI frame | Windows, quick bar, notifications |
+
+The full order is in `tests/FrameSteps/order.txt`. Some places in `Bones` that matter:
+
+- `weapons` comes early (it notes where weapons sit), `weapons follow` late.
+- `actors` and `balloon` come before the poses that use them.
+- `hands before`, `pose record`, `hands` stand in this order. Leash, fight, carry, kiss, DPS and props come after.
+- Faces, hair, mouth, holes and fluids come after the bodies are posed.
+- `soft spacing off` must stay last.
+
+### OnRender
+
+1. `LookAtRenderOrder`, then `Presence.Begin`.
+2. If `WorldSteady()` (logged in, not logging out, not between areas): `renderFrame` counts on, then `Skins` and `Bones`.
+3. **The game's original, exactly once, outside every guard of ours.**
+4. `Drawn`, always.
+
+The hook is never switched off by an error. `renderFrame` stands still between areas.
+
+### FrameSteps: how a list runs
+
+- A step is `new(name, run, failed?)`. The name is at most 47 bytes (UTF-8) and never a character's name. It appears in the crash note.
+- Each step is guarded. If one throws, the thread's scratch values are cleared, `failed` cleans up, the next step runs, and the step is tried again next frame.
+- Only `Skins` and `Bones` **rest**. After 10 failures in a row a step is left out for 2 s. When it is back, one more failure is enough for the next rest, twice as long, up to 60 s. A minute without a failure starts over. No step is ever off for good.
+- Steps of the tick, of `Drawn` and of the UI never rest, so consent, sync and the let go key can't be left out for a while.
+- The same error of the same step is logged once per 5 s.
+- `frameLists.Resting` is what the settings window shows as paused.
+- `HandsRunning` answers "can hands be posed": the hook is there and `hands` isn't resting. Use it instead of `renderHook.IsEnabled`.
+
+### First runs
+
+`FirstRuns` (`FrameSteps.cs`, `a2ed58f`): the first runs of `UiFirst`, `UiOn` and `UiLast` share 8 ms per frame, in order, at least one per frame. The bones, the tick and turning off aren't spread. No test checks that `Frame.cs` hands the lists their `FirstRuns`. Without it everything still runs, only not spread.
+
+### Commands for it
+
+| Command | Does |
+|---|---|
+| `/slappy step` | Lists the steps |
+| `/slappy step fail <name> [seconds]` | Makes a step fail, to try the guard |
+| `/slappy pose record <label>` | Records 60 frames of bones, to compare two builds with `tests/PoseCompare` |
+
+All three only work where `TuningAllowed()` says so.
+
+## 5. Who owns what
+
+### 5.1 Presence: who is there
+
+Files: `Presence.cs`, `PresenceIdents.cs`, `PresenceCopies.cs`; wired in `PresenceStart` (`WalkWithPair.cs`). Commits `9810042`, `5c4c5a9`, `7068666`, `685a63e`, `84e136e`, `f708bdc`, `bf1f48d`, `920aa5e`.
+
+A static class. It reads the game's own object table, since Dalamud's list is only for the main thread.
+
+| Member | Meaning |
+|---|---|
+| `Has(address, reader?)` | Is this address somebody right now. Any thread. Also true for a loose model of ours while it is drawn |
+| `Place(address)` | Place in the game's list, or -1 |
+| `Begin(phase)` | Starts a phase. Only the three entry points call it |
+| `Made()` | Call after creating a character, so that it is found within the phase |
+| `AsOf` | A number per phase, for caches good for one phase |
+| `Number(address)` | Tells two objects at one address apart, from the next phase on |
+| `Gone` (event, `nint`) | Raised as a phase starts, never within a step. **Not raised at present**: [section 10](#10-switched-off-presenceacts) |
+| `Left` (event, `LeftWhy`) | `Zone`, `LoggedOut`, `TurnedOff`, `Unloaded` |
+| `LetGo(body)` | A loose body is no longer ours |
+| `You`, `IdentOf`, `NameAt`, `MyIdent` | Identity, from `PresenceIdents.cs` |
+| `CopyOf`, `IsCopyOf`, `OriginalOf`, `At` | GPose copies, from `PresenceCopies.cs` |
+
+Mind these:
+
+- `Has` means "an object is at this address". It doesn't mean "still the same one" or "still ours". A copy let go of is still there until it is deleted 0.3 s later.
+- Register listeners after `PresenceStart`. It empties both events.
+- Copies are matched through Penumbra. Without Penumbra they are matched by name, and two of the same name can be mixed up.
+- If a phase or a detour runs on an unexpected thread, that is logged once.
+
+**The getters that ask it.** They return null (or false) for who isn't there, and log a refusal once per caller:
+
+| Getter | File |
+|---|---|
+| `Pose`, `Root` | `Bodies.cs` |
+| `MinionPose` | `Leash.cs` |
+| `FacePose` | `MouthFace.cs` |
+| `ObjectAt`, `ObjectAlive`, `ObjectPlace` | `WalkWithPair.cs` |
+
+### 5.2 ByAddress: what is kept per person
+
+File: `ByAddress.cs`. Commits `0242af3`, `521cf67`, `a6d67d7`, `1acff93`, `1beb635`, `dc3782b`, `bc65ca7`, `46ca094`.
+
+```csharp
+private readonly Dictionary<nint, Foo> foos = ByAddress.Map<Foo>();
+private readonly Dictionary<(nint Actor, int Side), Foo> bySide = ByAddress.Map<(nint Actor, int Side), Foo>(key => key.Actor);
+```
+
+`Shared` is the concurrent one, `Set` the set. Presence drops the entries of whoever is gone, before `Gone` is raised. At present that happens on logout (all entries) and for loose bodies only: see [section 10](#10-switched-off-presenceacts).
+
+A field keyed by address that isn't made this way must be listed in `tests/Structure/byaddress.txt`, under a reason that is true for it. Reasons in use: filled anew each frame, handed on after GPose, more than the entry must end, kept through a redraw on purpose, and others.
+
+`MakeRoom(map, most, next)` lets go of who is gone when a map is full, instead of emptying it. It lets go of nobody who is still there, so the map may grow past `most`. Only at four times `most`, and 1024 at least, is it emptied: something is wrong with it then.
+
+### 5.3 StopAll: one place to end things
+
+File: `Unload.cs`. Commits `bfae7e8`, `633bd16`, `c6ffb2d`, `8a68b4d`.
+
+`Stops` is one table: a name, an action, and at which of `Unloaded`, `TurnedOff`, `LoggedOut` it runs. It replaces three separate lists. Each entry is guarded. A zone change has no rows; that is `Presence.Left`.
+
+Order that must hold when unloading (kept by `tests/StopAll/order.txt`):
+
+1. The drawing gate is shut before the graphics hooks go, so none is made again.
+2. Loose models go before the bone hook is removed.
+3. Held people are let go before the characters that lead (`led and copies`). `DisposeHoldHooks` does both: the held people first, then the hooks.
+4. Characters of ours are deleted after the bone hook is off.
+5. The settings are written after the tick is off. (On logout: last of all.)
+6. The crash note goes last.
+
+**Not every part has a row for logout.** A fight, props, held faces, zoom, the sequence, the target circle and whoever is led end by themselves in the next frames, because each looks for its person. That only works as long as `UiOn` runs with nobody logged in. Whoever makes it run "only while logged in" has to add rows for them.
+
+`GrabbySlappy.json` has `CanUnloadAsync: false`. `OnRender` relies on unloading happening on the game's thread. Don't change one without the other.
+
+### 5.4 SettingsStore and Migrations
+
+Files: `SettingsStore.cs`, `Migrations.cs`. Commits `c7bc930`, `3ced138`, `fc2b0d6`, `20771e8`.
+
+- `Save()` only marks the settings as changed. They are written 1 s after the last change and at most 10 s after the first. A failed write is tried again after 5 s.
+- The text is made on the game's thread. A worker writes it to a `.new` file and renames it.
+- Written at once: on unload, on logout, for a new sync code, and wherever `store.Flush()` is called.
+- The text is the same, byte for byte, as Dalamud's own would be (suite `SettingsStore`).
+- Top-level fields this version doesn't know are kept (`Settings.Unknown`), so a newer version's settings survive an older one.
+- If the file can't be read, the plugin doesn't load. It doesn't overwrite the file.
+- In GPose your DPS settings are saved as they were before GPose (`SettingsToSave`).
+
+**Migrations.** `Run(config)` does the old ones by marks and by `Version`, which stays at 51. New ones go into `Named`: a name and an action. Names already done are in `Settings.Migrated`. An entry must tolerate being run twice. Before anything is changed the old file is copied to `settings_before_<version>.json`.
+
+### 5.5 Hooks: HookOriginal and Hooked
+
+Files: `HookOriginal.cs`, `RenderOrder.cs`. Commits `7888df2`, `e0b8b06`, `54c7908`. The class `HookOriginal` itself was already upstream.
+
+- `Hooked(original, address, detour)` is the only place that calls `HookFromAddress`.
+- A detour may run before its hook is stored. `HookOriginal<T>` closes that gap: `Begin`, `Set`, `Fail`, `Wait`. `Wait` gives null on the thread that is making the hook. On another it waits, at most 2 s in all, then gives null and logs one line. Every detour needs an answer for null.
+- Ours goes in a guard. The game's original is called once, outside that guard.
+- Users: render, walk, two camera hooks, two hold hooks (`EnsureHoldHooks` in `HeldPlayers.cs`), three graphics hooks.
+
+**Render order** (`RenderOrder.cs`, `OrderLooks.cs`; `e2fd464`, `b65a8cc`). Customize+ must run after us. If it is seen running before us, another hook of ours is put on top. There are 12 of our hooks at most, the first included. It is looked at ten times, a second apart, again when a plugin changes, and otherwise once a minute.
+
+### 5.6 CrashNote
+
+File: `CrashNote.cs`, instead of `CrashTrace.cs`. Commits `695ef3a`, `4395fd4`.
+
+It keeps a small memory-mapped file, `crash_note_<pid>.bin`, in the plugin's folder: what the plugin was doing. If the game closes, the next start shows it. Stacks go to `crash_trace.txt`.
+
+| Call | For |
+|---|---|
+| `CrashNote.Now?.During(phase)` | An entry point |
+| `Step` | Each step; `FrameSteps` does it |
+| `Section(name)`, then `Section(null)` | The render thread |
+| `Object(what)` | Making or deleting an object |
+| `Drawing(unproven)` | The drawing gate's mark |
+
+It holds feature names only, never a character's name, and nothing is sent. At most 240 names, for steps, sections and object work together. The frame's steps may use 210 of them (`FrameSteps` checks it) and use 208 now. The bone phase only ends on a normal return, so a crash within the game's original is noted too. What it says shows what was running, not what the cause was.
+
+### 5.7 The drawing gate
+
+Files: `OverlayGate.cs`, `OverlaySwap.cs`, `HandPreviewNative.cs`. Commits `a231244`, `2fba1f8`, `1c3ccec`, `1ec35e3`.
+
+Everything drawn in the game's picture first asks `GhostHostReady(now, PictureFor.…)`:
+
+| Kind | For |
+|---|---|
+| `Preview` | The hand preview and other ghosts |
+| `Effect` | Smoke, pours, screens. Don't depend on the preview switches |
+| `Look` | Reading depth. With both previews off, the game's collision is used instead |
+
+- Setting `DrawInPicture` (on by default) turns all of it off.
+- After a trouble it rests 5 s. Four in a row (nothing drawn between them, none more than 10 minutes after the one before) turn it off **for the session**. One that waiting can't change turns it off at once. That never changes a setting. The settings offer "Try again".
+- Reading the depth and drawing on the screen, when they fail on their own, rest 30 s on their own.
+- If the game ended while our drawing code was running, or while drawing was still unproven (its first 300 frames), it stays off for the next start.
+- A failed renderer is disposed on a worker (`OverlaySwap`). One bad mesh is left out alone.
+
+### 5.8 Our own objects
+
+File: `OwnObjects.cs` (`OwnCharacters`, `RetiredModels`, `LastJob`). Commits `6bc9518`, `b897906`.
+
+- `MakeCharacter(com)` (`LeadWalk.cs`) is the only maker of characters. It uses slots 10 to 239, never GPose's first ten.
+- `DeleteCloneIndex(index, address)` hides now and deletes 0.3 s later, at the end of the bone update. If another address is in the slot by then, ours is taken as gone and the other is left alone.
+- Loose weapon models go through `LooseAway` (`RpWeapon.cs`): hidden, then destroyed on a tick, at least 0.3 s later and once loaded, failed or 6 s old.
+- Characters are deleted at once only on unload, or when there is no bone update hook to do it later. The phone's light is still destroyed at once, in its UI step.
+
+**Stand-ins** (`LeashActor.cs`; `7744302`, `d0f706f`). A stand-in is a character of ours that carries a leash, a prop or a liquid. `ShowStandIn(actor, holder, slot)` shows it only once its model is checked to be its own. Seven older copies of that code remain, in `Climax`, `CumFlood`, `CumKeep`, `CumPullOut`, `Drool`, `FluidTest` and `StringDrip`. `Balloon.cs` and `RpProps.cs` have rules of their own.
+
+### 5.9 Skeletons: what is kept per skeleton
+
+File: `Skeletons.cs`. Commits `cd92091`, `68d9f00`, `9bbc637`, `beb28bf`, `cd1d746`.
+
+`Skeletons.Of(pose)` gives a `Rig`. What a feature finds out about a skeleton (bone indices, rest turns, limits) is a field of `partial class Rig`, declared at the end of the file that uses it. That replaces dictionaries by address or by bone count, which could hand one skeleton's answers to another.
+
+- Once a phase a skeleton is compared with its `RestPrint` (bone count, list addresses, 16 bones). If it differs, it gets a new `Rig`.
+- At most 1024 are kept.
+- Lists a `Rig` hands out, such as `LooseLinks` and `HairChains`, are shared. Never change them.
+- `WrittenOn<T>` remembers what was last written on a bone, by pose and `Rig`, for at most 256 poses. The caller compares it with the bone, to tell "the game posed this again" from "still what we wrote".
+
+### 5.10 Small helpers
+
+| Class | File | Use |
+|---|---|---|
+| `Spare` | `Spare.cs` | Lends lists, sets, maps and arrays for one block, per thread. Never for something that leaves the block: a field, a return value, a closure, a task. What `Spare.Same(was, now)` returns (`dpsNow`, `dpsHeld` and others) is shared: don't change it |
+| `FirstTouch` | `FirstTouch.cs`, `WeaponFollow.cs` (`417fd82`) | Notes a body's weapons when its `Pose` is first asked for in the bone update. A step that moves a body before asking `Pose` must call `FirstTouch.Of` first |
+| `ModPaths` | `ModPaths.cs` (`37b54c2`) | Asks Penumbra for all files at once, by collection, off the game's thread. Only if that can't say: by character, on the game's thread. `PartialUndress.cs` still asks file by file |
+| `FilesAhead`, `AskedAhead<T>` | `FilesAhead.cs` | One queue for background file work, ended on unload. The class was upstream before |
+| `WrittenFiles` | `WrittenFiles.cs` (`a7eb5a9`, `96d56b6`) | Files the game loads are there whole or not at all |
+| `PackFolder` | `PackFolder.cs` (`9029b76`, `f7bae56`) | The unpacked props |
+| `Retry`, `Retries<T>`, `ReadAgain<T>`, `ReadOnce` | `Retry.cs` | Something that failed rests and is tried again |
+| `SyncMessages` | `SyncMessages.cs` | Joins incoming messages. Longer than 128 KB: left out |
+| `StandardMovement` | `StandardMovement.cs` | The only switch between legacy and standard movement. Reasons: `StandardWhy`. `LegacyWasOnOf` remembers what to put back |
+| `SharedClimax`, `FightSparring` | same names | Rules without the game in them, tested offline |
+| `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots` | same names | Geometry without the game in it. For a shaft's joints as drawn, ask `ShaftJoints` |
+| `PoseRecorder`, `PoseFile` | `PoseRecord.cs`, `PoseFile.cs` | Pose recordings |
+| `GatedLog` | `GatedLog.cs` | `Log.Trace(area, text)` is only written with logging on |
+
+### 5.11 A pair's state arriving
+
+`ReceiveState` (`RemoteHands.cs`; `13cbaa3`, `d9c87c1`) is a list of parts, each guarded. Consent, touch, hair and letting go come first. A part that can't be read costs only itself. A new word gets its own `Part(…)`, after those. If your own state is too long for one message, props are left out first, then looks, then jiggle, mouth and holes. Everything else stays in, because its absence would mean "off" or "no" on the other side.
+
+## 6. The arms now
+
+Every arm is worked out by the submodule `Ape`. There are two ways:
+
+| For | Goes through | Files |
+|---|---|---|
+| A hand resting on measured skin | APE's arm solver, in the background. `NewArmCould` decides if a hold is one for it | `ArmHold.cs`, `HandGrasp.cs`, `ArmPreview.cs`; a pair's arm is told: `ArmTold.cs` |
+| Every other hold: signs, toys, props, phone, anything that isn't skin | APE's arm placer, through `PlaceArm` | `PosedArm.cs`, called from `Hands.cs` and the features |
+
+- If a placed arm isn't sound (`ArmSound`), the arm stays as animated (`ArmAsAnimated`).
+- `BendArm`, `ReachArm`, `ReachInPlane` and `ReachLimb` bend a limb to a spot, with APE's maths.
+- One two-bone arm worked out by hand is left: `TitsHandBy` in `Tits.cs`.
+
+What a placed arm doesn't do, and why there is only this one: [decisions.md, 2.1](decisions.md#21-apes-arm-is-the-only-one). The numbers: [performance.md, section 1](performance.md#1-the-arm).
+
+## 7. Rules for new code
+
+This is the one list of rules; the other files point here. "Held by" names the test that fails. "Reading only" means that no test notices. What must never change for others (saved settings, sync text, IPC, lists sent by number) is in [section 9](#9-what-must-never-change).
+
+| # | Rule | Held by |
+|---|---|---|
+| 1 | No new field in `Plugin`. A new class keeps its fields private | `Structure` (`Plugin fields`, `used in other files`); private fields of other classes: reading only |
+| 2 | Dangerous calls only in their owner: hooks, characters, model clean-up, background work, the graphics host | `Structure` (the numbers of `HookFromAddress` and `Task.Run`), `OverlayGate` (graphics host); `CreateBattleCharacter`, `DeleteObjectByIndex`, `CleanupRender`, `Dtor` and threads made another way: reading only |
+| 3 | No exception leaves a detour. The original runs exactly once, outside our guard | `FrameSteps` (render), `OverlayGate` (graphics), `Hooks` |
+| 4 | A stored address is read only through the getters, `ObjectAt` or after `Presence.Has`. What is kept by address is made with `ByAddress` | `Structure` (casts, `byaddress.txt`), `Presence`, `Gone` |
+| 5 | No game memory off the main thread. Tasks and the graphics hook get copies | Reading only |
+| 6 | An error never changes a setting and never switches something off for good | `OverlayGate` for the gate, `FrameSteps` for steps; elsewhere reading only |
+| 7 | Work per frame is a named step in a list | `FrameSteps`, `Garbage` |
+| 8 | No object of the game is destroyed at once, except on unload | `OwnObjects` for the owners; elsewhere reading only |
+| 9 | A cache has a limit. Full: the gone or the oldest go | `Presence` tests `MakeRoom`; that you use it: reading only |
+| 10 | Reading doesn't write. A getter changes nothing | Reading only |
+| 11 | A comment that explains a crash or an odd choice moves with its code | Reading only |
+| 12 | Something that must end has one row in `Stops` | `StopAll` (order); that a row exists: reading only |
+| 13 | A move and a change are never in one commit | `Structure -- moved` helps to check a move |
+| 14 | A file becomes a class in place: same file, same method order | `Structure -- moved` |
+| 15 | What is known about a skeleton is a field of `Rig`, not a dictionary by its address | `Structure` for fields keyed by an address; that `Rig` is used: reading only |
+| 16 | One arm solver: APE. No second one to fill a gap | Reading only |
+| 17 | `Save()` only marks. What must be on the disk before you go on calls `store.Flush()` after it | Reading only |
+| 18 | New static methods and nested types of `Plugin` are `internal`. Some newer ones are `private` all the same (`LooseLinks`, `CollectionOf`, `AskOnFrame`); open them when you need them | Reading only |
+
+Adding a step or a stop on purpose: change the code, run the suite with `-- write`, commit the changed list in the same commit. Never run `-- write` only to make a suite pass.
+
+## 8. The tests that hold the structure
+
+`tests\run.ps1` (PowerShell 7) builds Debug and runs all suites. `PerfBench` isn't among them. How to run them is in `testing.md`.
+
+### Structure and limits.txt
+
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at c4f2c2b:
+
+| Counted | First | Now |
+|---|---|---|
+| Fields of `Plugin` | 2909 | 2779 |
+| Fields of `Plugin` used in other files | 1036 | 1010 |
+| Partial files of `Plugin` | 320 | 318 |
+| Partial files in `source/Forward` | 0 | 0 |
+| `HookFromAddress` | 7 | 1 |
+| `Task.Run` | 32 | 32 |
+| Casts of an address to a game type | 357 | 310 |
+| Uses of `old.` | 0 | 0 |
+
+- `source/Forward/` doesn't exist yet. `old.` counts classes that still reach back into `Plugin`. Both are for the planned stages.
+- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why.
+- Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
+- Not counted: static uses of `Plugin.X`, and threads that aren't started with `Task.Run`.
+
+### Contracts
+
+`tests/Contracts` runs the built Debug dll outside the game, on stand-ins. It compares what the plugin has promised others with recordings from two builds: `reference/1163ef5` (upstream 0.1.1885) and `reference/03bfa75`.
+
+| File | Holds |
+|---|---|
+| `types.txt` | Saved types: full names, fields, defaults |
+| `orders.txt` | Arrays whose index is sent. Only add at the end |
+| `names.txt` | Names others know |
+| `ipc.txt` | IPC names and signatures |
+| `migrations.txt` | What old settings become |
+| `wire-out.txt`, `wire-in.txt` | The sync text as sent, and what arriving text does |
+
+- `differences.txt` explains each intended difference. Against 1163ef5 there are 12 lines, all about the measured arm: the words `na`, `nm`, `ng`, and wider limits for `gh`, `gk`, `gn`, `pt`. Against 03bfa75 there are none.
+- New words and settings are only counted. A known one that means something else or is missing fails.
+- **Never make a reference from today's build.** It would then agree with any mistake.
+- The suite finds private members of `Plugin` by name (`Wire.cs`, `Headless.cs`). If you move one, update it there.
+- Not covered: how today's build says the words `hso`, `hsp`, `hss`, `hspa`, `c`, `ms`, `ok`, `dpt`, `rpk`, `cg` (that needs a skeleton, a skin or a camera; reading them is covered, by `reference/states.txt`), face timeline ids, migrations from values other than the default or its opposite, and a real server.
+
+### The other suites that guard a rule
+
+All 30 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+
+- `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
+- `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
+- `FilesAhead` also covers `ModPaths`, `WrittenFiles`, `PackFolder` and `Retry`.
+
+## 9. What must never change
+
+| What | Why | Held by |
+|---|---|---|
+| **The sync text.** Words, their meaning and their number format stay as in 0.1.1885. New words may be added | Pairs run different versions | `Contracts` |
+| **The order of arrays sent by number.** Add only at the end | The index is what is sent | `Contracts` (`orders.txt`) |
+| **IPC**: names, signatures, answers and their thread checks (`Ipc.cs`, `IpcGpose.cs`, `IpcLive.cs`) | Other plugins call it | `Contracts` (`ipc.txt`) for names and signatures |
+| **Saved settings**: names and meaning. Add, but don't rename or use a name for something else | Users' files | `Contracts` (`types.txt`, `migrations.txt`) |
+| **Saved type names.** The file stores for example `"$type": "GrabbySlappy.AutoPairPref, GrabbySlappy"`. So namespace, class name, nesting and assembly name are part of the format | Otherwise the file can't be read | `Contracts` (`types.txt`) |
+
+- Types saved as nested must stay nested where they are: `Plugin.LeashSkinLook`, `Settings.EmotePolicy`, `Settings.NoteWays`. Moving one out of `Plugin` breaks existing files.
+- Settings nothing uses any more, kept so that files keep them: `ArmRebuild`, `AvoidBody`, `ElbowFlip`, `ArmClearance` (the old arm; two are still touched by migrations), `PhoneEyesByGame`, `DelayedFollowDrawn`, `PenisCollides`, `PenisBendMost`, `CumDistance`, `ToyClears`, `ClimaxSound`. Don't delete them and don't reuse the names.
+- Added by the refactor: `DrawInPicture`, `LegacyWasOnOf`, `Migrated`, `Unknown`.
+- The submodules `Ape` and `Aftertouch` aren't changed by the refactor.
+
+## 10. Switched off: Presence.Acts
+
+`Presence.Acts` (`Presence.cs`) is `false` on `main`.
+
+| | Off (now) | On |
+|---|---|---|
+| Somebody is gone | Counted, and logged as `[presence]` with logging on | Their `ByAddress` entries are dropped, then `Presence.Gone` is raised |
+| Zone change | Logged | Entries of who isn't there are dropped |
+| Logout | All entries dropped | The same |
+| A loose body let go of | Its entries dropped | The same |
+
+**Independent of it**: `Presence.Has` and the guarded getters always work. Not reading a gone address doesn't hang on `Acts`.
+
+**Why it is off.** It isn't proven enough that nobody still there is ever called gone. A redraw may take someone out of the list and put them back. They would then lose what is kept for them. The log shows such a case as `BACK … the same one`.
+
+**What was seen.** One game session on build `46ca094`: no such case with redraws, copies, actors, GPose in and out, turning off and on, and reloading. With `Acts` on, nothing failed there. Not covered: passers-by, NPCs, minions, mounts, a zone change, a teleport, a logout, sync plugins, Brio, pairs.
+
+**To switch it on:**
+
+1. With logging on, walk through a crowd, change zones, teleport, log out, and have pairs redraw.
+2. If `BACK … the same one` never appears, take `Acts` out of `Presence.cs` and out of its tests (`tests/Presence`, `tests/Gone`).
+3. If it does appear, find out for whom first.
+
+**Until then** what is kept by address stays until logout. Ask `Presence.Has`, or compare `Presence.Number`, before you use it. Don't write code that relies on `Gone` being raised. Its only listener now is the one for `gposeEditing` (`Plugin.cs`).
+
+## 11. The old arm: backup/old-arm
+
+APE's arm is the only live one. The arms before it were cut out (`064c834`, `7f139fd`) and kept in `backup/old-arm/`, which has its own `README.md`.
+
+| There | What it was |
+|---|---|
+| `Pr96/` | The arm of pull request 96, used when "New arm movement" was off |
+| `ArmReach`, `ElbowSwing`, `NaturalArm` | The scored arm |
+| `Hands.OldArm.cs` | Its part of `Hands.cs` |
+| `SkinTrack.Torso.cs`, `BodyCapsules.cs`, `SkinSurfaceGame.Capsules.cs`, `SkinSurfaceGame.Reach.cs`, `SkinSurface.NearestReached.cs` | What only it needed from the body |
+| `ArmJitter`, `ArmRecord` | Its measuring tools |
+| `tests/` | Its tests |
+
+It isn't built and nothing uses it. It last ran at tag `old-arm-last` (`03bfa75`). Pieces cut out of a larger file note the lines they came from. To try it, check out the tag; don't add the files to the build.
+
+## 12. Where did X go
+
+Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](porting.md#4-files-that-are-gone-moved-or-split), sections 4 and 5. What was taken out for good: [fixes.md](fixes.md#removed). Here: the fields and helpers behind them.
+
+### Moved or replaced
+
+| Was | Is now |
+|---|---|
+| `CrashTrace.cs` | `CrashNote.cs` |
+| `FreezeTest.cs`: the position and rotation hooks | `HeldPlayers.cs`. The test command is gone |
+| `HeadLook.cs`: `WrapPi` | `WalkWithPair.cs`. The file is gone |
+| `ClimaxBeat.cs`: pace, `BeatCalm` | `SoundDemo.cs`. The file is gone |
+| `ShaftCollide.cs`: recording, `SoftLog*` | `SoftLog.cs`. The file and its body collision are gone |
+| `LessGarbage.cs`: `MakeRoom` | `ByAddress.cs` |
+| `RemoteHands.cs`: `identCache`, `myIdent*` | `PresenceIdents.cs` |
+| `RpProps.cs`: `RpUnpack` | `PackFolder.cs` |
+| `LeadWalk.cs`: `cloneIndices`, `objectsToDelete`, `ForgetCloneIndex`, `DeleteObjectNow`, `ObjectGoneAfter` | `OwnCharacters` in `OwnObjects.cs` |
+| `Sync.cs`: `WriteSyncFile`, `syncFileWritten` | `SettingsStore`, `SyncFileNow` |
+| `WalkWithPair.cs`: `ForceStandardMovement`, `RestoreLegacyMovement` | `StandardMovement.cs` |
+| `Fight.cs`: `fightDummy*`, `UpdateFightDummy` | `FightSparring.cs`, `UpdateSparring` |
+| `ClimaxHeart.cs`: `groupClimaxReadyAt`, `heartCameFor`, `sequenceWasOn` | `SharedClimax.cs` |
+| `LeashSkins.cs`: `WriteSkinMaterial`, `skinVersions`, `DeleteSkinMaterials`, `leashSkinFiles` | `WrittenFiles.cs` |
+| `LeashActor.cs`: `lookFilesLock`, `leashTypeWritten`, `WriteCumSkeleton` | `WrittenFiles.cs`, `standInFiles`, `CumSkeleton` |
+| `HandPreviewNative.cs`: `ghostTroubles`, `nativeGhostRetryAt`, `ghostDrawProblem` | `OverlayGate.cs` |
+| `HandPreviewNative.cs`: swapping its renderer | `OverlaySwap.cs` |
+| `RenderOrder.cs`: `renderOrderAt` | `OrderLooks.cs` |
+| `WeaponFollow.cs`: `WeaponBearers`, `weaponOwners` | `WeaponsNoteOf`, `FirstTouch.cs` |
+| `toyboxBroken`, `remoteToyBroken`, `phoneLightFailed`, `soundBroken`, `soundDeviceWatchOff`, `walkProblem` | `Retry` and `Retries` |
+| `WalkWithPair.cs`: the calls of `GposeTick`, `HoldPoseTick`, `SlapBackTick` and three more in `UpdateWalkWithPair` | Steps of their own in `UiOn`, `Frame.cs` (`9f80e9f`) |
+
+### Caches now on Rig
+
+These fields of `Plugin` are gone. What they held is a field of `Rig`, at the end of the file of its feature:
+
+`carrySkeletons`, `faceKeptOf`, `faceTellsOf`, `faceBoneIndex`, `fightSkeletons`, `gripBoneLocal`, `restTurns`, `holeFits`, `jiggleBelow`, `leashBoneCache`, `mouthRows`, `mouthLogged`, `softAxes`, `softRests`, `eyeBonesOf`, `phoneEyesAt`, `povHeadTrees`, `rpHandForms`, `seatOffsets`.
+
+### If you know one of the two versions only
+
+| You know | New to you, but **not** made by the refactor |
+|---|---|
+| Upstream (`4787f92`) | From Slappy: `ArmHold`, `ArmPreview`, `ArmTold`, `HandGrasp`, `PosedArm`, `HandWay`, `FreeElbow`, `BodyView`, `AnimPace`, `DpsRestHands`, `SkinSurfaceGame` |
+| Slappy (`e81d70f`) | From upstream: `QuickBar*`, additions to `Rp*`, `SurfaceHands`, `SurfaceBody`, `KnownCodes`, `CountsFile`, `LegHandle`, `ArmCores`, `BoneName`, `FilesAhead`, `HookOriginal`, `LeanAgain`, `LipRest`, `PropBubble`, `PropOver`, `SlapBack` |
+
+Upstream's files `ArmComfort*`, `ArmHelper*`, `ArmNatural*`, `ArmOutline`, `BlendArc`, `ElbowSwing`, `HandPreviewKeep`, `NaturalArm`, `PoseReads`, `ReachRound`, `SkinMesh` and `ArmJitter` are in `backup/old-arm/`, some of them under `Pr96/`.
+
+A branch from before `860ce2c` will conflict in nearly every file, because of the visibility sweep. See `porting.md`.
+
+## 13. Known limits
+
+Limits of the structure. Open bugs are in `fixes.md`.
+
+- While `carry: pose` rests after errors, who is carried stays as last known.
+- A skeleton remade within a phase, with the same address, bone count and list addresses, is only noticed in the next phase.
+- A loose model that isn't in the world's list is forgotten, not freed.
+- Under Wine the plugin doesn't look for the sound device the game uses (`SoundDeviceWatch`).
+- Recolouring a drink in place stays off after one error until a reload (`rpLiveBroken` in `RpColour.cs`). Its glass is made anew instead.
+- GPose copies are matched by name when Penumbra isn't there.
+- The hooks of the phone's camera and of the flip camera are still off until a reload after one failure to make them (`phoneCameraHookFailed`, `updateRenderHookFailed`). Planned with `GameHooks`, 3.1.
+- Two things have two owners still: how long a skin is kept (`TidySkins` and `ByAddress`), and whether one of our characters is there (`OwnCharacters` and each caller's own index and address). Planned: 3.7 and 3.4.
+- `byIdent` (who has which identity) is still in `Plugin`, not in `Presence`.
+- `Task.Run` is still called in 32 places.
+- How long it takes to make the settings' text wasn't measured.
+
+## 14. PLANNED, not on main: the target structure
+
+**Nothing in this section exists yet.** It is the plan, so that new work can lean towards it. Names may change. The steps of stages 4 to 7 weren't checked line by line.
+
+### Layers
+
+A class uses its own layer and the ones below. `Plugin` makes them all and passes them in. No container, no event bus, no interface with only one user.
+
+| Layer | Planned classes |
+|---|---|
+| 1 Base | `CrashNote`\*, `FrameSteps`\*, `GameHooks`, `Presence`\*, `OwnObjects`, `SettingsStore`\*, `Background` |
+| 2 Body | `Skeletons`\*, `SkinLibrary`, `Overlay`, `Arms`, `SoundEngine` |
+| 3 Scene | The facts of the frame, in one place: who is with whom (`dpsNow` as `DpsLinks`, `kissStances`, `carryNow`, `oralNow`, `handsPosedNow`) |
+| 4 Features | `Holds`, `HandPoser` (one instance for the real hands, one for the ghost), `HandPreview`, then the others |
+| 5 Edges | `StateCodec`, `Consents`, `Pairs`, IPC, windows, commands, keys |
+| 6 | `Plugin`: only the wiring |
+
+\* exists on main in some form, see section 5.
+
+### Stages
+
+| Stage | Planned |
+|---|---|
+| 3 Owners | 3.1 `GameHooks`, 3.2 `Background`, 3.3 `Overlay`, 3.4 `OwnObjects`, 3.5 `SoundEngine`, 3.6 `Skeletons`, 3.7 `SkinLibrary` |
+| 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
+| 5 Facts and sync | `Scene`, the state going out, the state coming in, `Consents` |
+| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash; 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose; 6.8 signs |
+| 7 Edges | Settings passed in, IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
+
+Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) comes right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.
+
+During stages 3 to 6 an extracted class may take a `Plugin old` for what isn't out yet. `Structure` counts its uses. They may only fall. `source/Forward/` is for thin forwarding members, so that callers needn't all change at once.
+
+### Left alone on purpose
+
+- `Settings` stays one class, and the wire text stays built by hand: both are formats others depend on.
+- Tuned formulas aren't tidied.
+- Addresses stay `nint`.
+- No class is to be named `World`: `FFXIVClientStructs` has one.

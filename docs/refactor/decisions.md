@@ -1,0 +1,378 @@
+# Decisions
+
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-25, `main` at c4f2c2b. Start with [README.md](README.md).
+
+Everything here is on `main` unless it stands under a heading that says "planned".
+
+## Contents
+
+1. [Rules at a glance](#1-rules-at-a-glance)
+2. [The maintainer's decisions](#2-the-maintainers-decisions)
+3. [Contracts: settings, wire, IPC](#3-contracts-settings-wire-ipc)
+4. [Errors and crashes](#4-errors-and-crashes)
+5. [Who is there: addresses, skeletons, caches](#5-who-is-there-addresses-skeletons-caches)
+6. [Our own game objects](#6-our-own-game-objects)
+7. [Drawing in the game's picture](#7-drawing-in-the-games-picture)
+8. [Structure and way of working](#8-structure-and-way-of-working)
+9. [Settings store and migrations](#9-settings-store-and-migrations)
+10. [Behaviour decided along the way](#10-behaviour-decided-along-the-way)
+11. [Work per frame, files and log](#11-work-per-frame-files-and-log)
+12. [Removed code](#12-removed-code)
+13. [Open upstream pull requests](#13-open-upstream-pull-requests)
+14. [Planned, not done](#14-planned-not-done)
+15. [Turned down](#15-turned-down)
+
+Two terms:
+
+- **Phase**: one of the three entry points of a frame: tick, bone update, UI. Each starts with `Presence.Begin`.
+- **Finding numbers** such as `evidence-9`, `world-16`, `core-14`, `hands-21` and step numbers such as `2.8` appear in commit messages and some comments. They come from working notes that aren't in the repository. Numbers with a `#`, such as `#48`, are GitHub's.
+
+## 1. Rules at a glance
+
+The rules that follow from the decisions, with the suite that holds each: [architecture.md, section 7](architecture.md#7-rules-for-new-code). What must never change for others: [architecture.md, section 9](architecture.md#9-what-must-never-change). The ten that matter most: [README.md](README.md).
+
+## 2. The maintainer's decisions
+
+### 2.1 APE's arm is the only one
+
+- **Decided:** APE poses every arm. The "New arm movement" switch is gone. Commits 064c834, 7f139fd.
+- **Before:** three ways side by side: APE for plain skin holds, a scored arm inside `ApplyHandSet` for the rest, and the arm of pull request 96 with the switch off.
+- **How it works now:**
+  1. A hand on skin with both bodies measured: APE's `ArmSolver` (`ArmHold.cs`, `HandGrasp.cs`; a pair's: `ArmTold.cs`).
+  2. Every other hand: APE's `ArmPlacer` from the skeleton alone, through `PlaceArm` (`PosedArm.cs`). This covers grips, fingering, breasts, butt, tail, ears, hair, holding hands, slaps, hands in a kiss, GPose, unmeasured bodies and pairs on older versions.
+  3. No sound arm (a number that is none, a skeleton without such an arm): the arm stays as the game animated it (`ArmAsAnimated`), and the hold's eased values start afresh.
+- **Basis:** the maintainer liked the arm in the game, on condition that the numbers back it. They do in most of what was measured, not in all of it. Pull request 96's arm was better at clicked hands on somebody else, at small changes of the elbow and depth in the body while dragging on yourself, and at how far the elbow travels. All of it was measured on Slappy fc608fe and 37b5aec, before the refactor. The same scripts on the refactored build are still owed. Numbers, with the cases that got worse: `performance.md`, 1.2 and 1.3.
+- **If the refactored build measures worse, that is a bug of the refactor to fix**, not a reason to bring the old arm back.
+- **Turned down:** a permanent switch between old and new. That is how the arms came to exist side by side.
+- **For you:**
+  - Don't add a second solver to fill a gap. How an arm decides is described in `Ape/docs/arm.md`.
+  - One exception is left: `TitsHandBy` (`Tits.cs`) still works out a two-bone arm by hand. Moving it to APE is planned (stage 4).
+  - The old code is in `backup/old-arm` with a README, isn't built, and last ran at the tag `old-arm-last`.
+  - The saved fields `ArmRebuild`, `AvoidBody`, `ElbowFlip` and `ArmClearance` stay in `Settings`, read by nothing (5e433b4).
+
+Known gaps of the placed arm (way 2). None is a bug to patch around in a feature:
+
+| Gap | What you see |
+|---|---|
+| Knows only the skeleton, no body to avoid | The arm can pass through a body: GPose, grips, breasts, butt, tail |
+| Always places, never says "can't" | Only distance, turning away and, for grips, the shoulder's range let go |
+| Doesn't know Slappy's shoulder limit | A grip or fingering on somebody else, far across your own body, can let go early |
+| Doesn't turn the collarbone | Slappy's own shoulder help still does that before APE |
+| Which way round a tail, ear or lock of hair | A fixed rule, overhand if it can |
+| Wrist at its limit | The palm tips off the spot, the arm doesn't aim again |
+| Grip "The top" and "Underneath" | The hand turns 45 degrees at most from the side grip (`GripTopTurn` in `Hands.cs`). What is comfortable for the arm isn't asked |
+
+### 2.2 Everybody has their own climax (issue 51)
+
+- **Decided:** one person's "Cum" must not start another's. Commits 28b6c3a (move), b2acd77, f377742. Class `SharedClimax`, suite `tests/OwnClimax`. Not yet seen in the game.
+- **Before:** the big heart in a DPS sent `cx`, and whoever received it ran the sequence and came at its peak too.
+- **Now:**
+  - `cx` means the climax of whoever sent it. The sequence still plays for everyone in the DPS and is still passed on, so the animations stay in step.
+  - You come if your own heart started it, or if you press yours while a pair's builds up. Past the peak the big heart does nothing until the sequence is over; the small Cum button works all along.
+  - An actor's Cum is that actor's. Your test copy and actors don't come with yours.
+  - With only a hand, mouth or breasts of yours on somebody, the big heart is your own climax.
+- **On purpose as before:** in GPose the big heart and the IPC call `GroupClimax` bring everyone posed. The heart of Grab Tits is for the other person, and only where DPS is allowed.
+- **Limits:** the wire text is unchanged, so a pair on 0.1.1885 still comes with your heart. `cx` doesn't say whose heart it was when somebody passes it on, so the strained face during the build-up can be on the one in between. The climax itself goes by `cl` and `rc` and is right.
+- **For you:** ask `SharedClimax` whose climax it is. Don't derive it from "a sequence is playing".
+
+### 2.3 Phone features
+
+| Feature | Decision | State |
+|---|---|---|
+| Flip camera ("Camera follows flips", dev option, `PhoneFlipCamera.cs`) | stays | on `main` |
+| Remote phone | stays | on `main`; the remote's screen on the phone is still marked "off for now" in `RemoteToy.cs` |
+| Eyes on the phone through the game's own look-at (`PhoneEyesByGame`) | removed | fca19c7. It crashed the game for some characters and was off. The eyes are turned by `LookEyesAt`, as they were with the option off. The saved field stays, unread |
+
+### 2.4 Nothing is dropped, nothing is reset
+
+- Players should see and feel the same as before, except for the listed bug fixes and the arm.
+- Only code that could no longer run was removed, plus a few developer tools (section 12).
+- Saved settings, wire text and IPC keep their form and meaning (section 3).
+- How a feature is meant to work, defaults, removing a feature, wire, IPC and saved settings are the maintainer's to decide. They don't change as a side effect of a refactoring step.
+
+### 2.5 Bugs found on the way are fixed
+
+- In a commit of their own, never mixed into a move, with an offline test where one is possible.
+- The cause gets fixed. Where the cause is only a guess, the code isn't changed on it.
+
+### 2.6 No merges from upstream until the end
+
+- **Decided:** 7997df4 was the last merge. Everything that lands in Slappy or upstream after that is ported by hand when the stages are done.
+- **Why:** waiting for all contributors to finish would stop the refactor. Porting afterwards is an accepted risk.
+- **Bases for the port:** upstream 4787f92, Slappy e81d70f.
+- **For you:** a branch from before 88ee0a3 (`private` to `internal`) conflicts in nearly every file. Porting is described in `porting.md`.
+
+### 2.7 The way out (planned)
+
+1. Stages 2 to 7, with everything checked that can be checked automatically.
+2. Changes live on `main` by then are ported and the automatic checks run again.
+3. The maintainer tests it in the game.
+4. More fixes and tweaks.
+5. One pull request to the upstream repository with the whole rewrite, for the testing version.
+
+## 3. Contracts: settings, wire, IPC
+
+| Decision | Why | For you |
+|---|---|---|
+| Every saved field stays, even if nothing reads it | A field missing from the class used to vanish from the file at the first save, and somebody going back to 0.1.1885 would lose it | Take out the code, leave the field with a comment. List in section 12 |
+| Saved type names are part of the file format | The file stores names like `GrabbySlappy.AutoPairPref, GrabbySlappy` | Types may move to another file, not to another namespace, class or name. Nested ones stay nested: `Plugin.LeashSkinLook`, `Settings.EmotePolicy`, `Settings.NoteWays` |
+| Wire text stays compatible with 0.1.1885 | Pairs on both versions must work together | New words are added, and sent only while they're needed. Old versions ignore them. The only new word so far is `pst` (section 13, #95) |
+| References of the contract tests are built from the two old commits | Made from today's build, they would call a lost field correct | `tests/Contracts/reference/1163ef5` (0.1.1885) and `reference/03bfa75` (the local version). Never regenerate them from today's build |
+| A meant contract change is written down | So that the reason is found later | Add the line the test prints, with its why, to `tests/Contracts/reference/differences.txt` |
+| `Settings` stays one class, the wire text stays built by hand | The field names are the file, the presets and part of the IPC. Splitting shows no gain | - |
+
+### What a state leaves out when it is too long
+
+Commit 13cbaa3, `HandsState` and `SendHands` in `RemoteHands.cs`. Length is counted in UTF-8 bytes. A state that fits is unchanged to the byte. Otherwise these go, in this order, until it fits:
+
+1. props;
+2. how things of yours look: tip, cum style, plaps, react, lips, how leashes sit;
+3. jiggle, mouth and holes.
+
+Consent, refusals, "let go", hands and counts are never left out. For everything else a missing word already means "off", "no" or "over" on the other side. Don't add a part to the leave-out list without checking what its absence means in 0.1.1885.
+
+When receiving, `ReceiveState` is a list of parts (`Part`). Consent, touch, hair and "let go" are read first. Each part has its own guard, so one broken part costs only that part.
+
+**For you:** a new word gets its own `Part`. Don't read it inside another feature's part.
+
+## 4. Errors and crashes
+
+No crash report named a cause when this began. The crash work removes mechanisms found by reading. **No particular crash is proven to be fixed by it.** That is why the crash note came first.
+
+| Decision | Why | Turned down | Where |
+|---|---|---|---|
+| Crash fixes in place first, moving code later | They don't need the refactor | A rewrite from scratch: long without a working plugin, and the tuning lost | stage 1 |
+| Always-on crash note: a small memory-mapped file per game process with phase, step, render section and last object made or destroyed. The next start shows one line | An access violation can't be caught, but the file survives the process | Only with debug logging, as `CrashTrace.cs` did | `CrashNote.cs`, 695ef3a |
+| The note holds names of features only. `crash_trace.txt` holds stacks without messages. Nothing is sent | A message may contain a name or a path | - | `CrashNote.cs` |
+| Every step of tick, bone update and UI has its own guard | One exception used to switch the bone hook off until a reload and strand the delete queue | - | `FrameSteps.cs`, 268c397 |
+| A failing bone step rests, never for good: after 10 failures in a row 2 s, doubling up to 60 s; a minute without failure resets it | A broken part shouldn't cost every frame, and should come back | - | `FrameSteps.cs` |
+| Steps of the tick, the UI and "as drawn" never rest | Sync, consent, the let-go key and turning off are among them | Resting for all steps | `Frame.cs` |
+| The bone hook is never switched off, and "deleting objects" always gets its turn, last | Objects waiting for deletion must go | Emptying the queue in the tick: characters taken away outside the bone update crashed Customize+ | `Frame.cs` |
+| A detour waits at most 2 s for its original, and not at all on the thread that is making the hook | An endless wait hangs the game | - | `HookOriginal.cs`, e0b8b06 |
+| Sounds, toys, phone light, props and walking with a pair are tried again: toys, light, walking and the look for the game's sound device after 5 s, doubling to a minute; a sound output after 5 s; the prop pack after 30 s | One error used to switch them off until a reload | - | `Retry.cs`, `PackFolder.cs`, f7bae56, 102aab8, a635051 |
+| One person's failing props put away theirs, not everyone's | - | - | `RpProps.cs`, f7bae56 |
+
+For you:
+
+- A step's name goes into the crash note: at most 47 bytes, never a character's name.
+- If a failed step can leave something half done for later steps, give it a `failed` action.
+- `/slappy step` lists the step names, `/slappy step fail <name> [seconds]` (dev) makes one throw.
+- After a meant change of order run `dotnet run --project tests/FrameSteps -- write` and commit `order.txt`.
+- `CanUnloadAsync` stays `false`. `OnRender` relies on unloading happening on the game's thread.
+
+## 5. Who is there: addresses, skeletons, caches
+
+| Decision | Why | Turned down |
+|---|---|---|
+| The pose getters themselves refuse an address the game doesn't have and return null (9810042) | One edit covers several hundred reads. Callers already handled null, because an undrawn character gave null | A check at every call site: that is what had failed |
+| Addresses stay `nint` | A handle type touches over 300 signatures and has to be resolved at the same places anyway | An `ActorRef` type everywhere |
+| `Presence` reads the game's own table, not Dalamud's list, and also looks in our slots and at our loose models | Dalamud's list is for the main thread only, and whether our own copies are in it was unclear | Trusting either belief |
+| State keyed by an address registers itself at the field: `ByAddress.Map`, `Shared`, `Set` (0242af3) | Works before the constructor's body and in classes outside `Plugin` | A listener per file |
+| `Presence.Gone` is raised as a phase starts, never inside a step | Nobody's collections change while they are gone through | - |
+| What is known of a skeleton hangs on a `Rig` from `Skeletons.Of(pose)` (cd92091). A `Rig` is recognised by bone count, where its lists are, and rest and names of 16 bones | The game puts the next skeleton at the same address | Putting it on `Body`, as first planned: faces, hair and stand-ins have no `Body`, and there are two per person |
+| A full cache drops only who has gone (beb28bf) | Emptied whole, live state was lost in a crowd | `Clear()` when full. It stays for lists that only live for a frame, for spots on a skin and for `timelineResolved` |
+| In GPose, who a copy was made from is asked of Penumbra (920aa5e) | Two people with one name got each other's settings, hands and DPS | Comparing home worlds: a GPose copy has none (65535). Without Penumbra it still goes by name |
+
+### `Presence.Acts` is off
+
+- `Presence.Gone` and dropping on a zone change work but are switched off by `Presence.Acts` (`Presence.cs`, 46ca094). Until then they are only counted and logged. Logging out and loose bodies do drop.
+- **Why:** somebody wrongly called gone would lose what is theirs.
+- What was checked, what wasn't, and how to switch it on: [architecture.md, section 10](architecture.md#10-switched-off-presenceacts).
+- **For you:** don't rely on `Gone` yet for something that must happen. Tests that count on it set `Acts` themselves.
+
+For you:
+
+- `Presence.Has(address)` says that somebody is there, not that it is the same person. `Presence.Number(address)` tells one from the next.
+- A copy let go of still counts as there until it is deleted, 0.3 s later.
+- Whoever stands in for whom in GPose: `Presence.CopyOf`, `IsCopyOf`, `OriginalOf`. Never compare names.
+- Fields where dropping would come too early (handed on after somebody has gone) or where more ends than an entry are in `byaddress.txt` under their reason.
+
+## 6. Our own game objects
+
+Commit 6bc9518, `OwnObjects.cs` (`OwnCharacters`, `RetiredModels`), suite `tests/OwnObjects`.
+
+| Decision | Why |
+|---|---|
+| Another address in our slot means ours is gone. It is never followed as "moved", nor hidden or deleted | It is somebody else's by then |
+| Loose models are hidden at once and destroyed 0.3 s later, once they have finished or failed loading or are 6 s old, and only if the world still lists them | They used to be destroyed at once in several cases, also while loading |
+| A model the world no longer lists is forgotten, not freed | The game has freed it |
+| Characters are deleted at the end of the bone update, loose models in the framework tick | The first is known to be safe with Customize+, the second is the known way for such objects. Moving loose models into the bone update too was turned down as one unknown more |
+| Turning the plugin off also removes actors and the test copy | Nothing looks after them while it is off |
+
+Known limit: characters are made in a fixed store, so somebody else's can get the same slot and the same address. That is noticed only while the slot is empty.
+
+For you: `LooseAway` is the only way out for a loose model, `DeleteCloneIndex(index, address)` for a character. A stand-in is shown through `ShowStandIn`, never by setting `IsVisible`, because it can first be drawn with another's model (7744302, d0f706f).
+
+## 7. Drawing in the game's picture
+
+Commits a231244, 2fba1f8, 1c3ccec, 1ec35e3. `OverlayGate.cs`, `OverlaySwap.cs`, suite `tests/OverlayGate`.
+
+| Decision | Why | Turned down |
+|---|---|---|
+| One gate for all of it: `GhostHostReady(now, PictureFor.Preview / Effect / Look)` | Whoever had switched the previews off because of crashes still got the graphics hooks through the grab key | - |
+| New setting `DrawInPicture`, default on: previews, smoke, pours, drunk screen | One switch that really turns all of it off | Only a gate without a setting, or only a setting |
+| With both previews off, hands on objects and prop placing use the game's collision | They work without graphics hooks, a little less exactly | - |
+| Four failures in a row turn drawing off until the next start or "Try again". A setting is never written | It used to switch the two preview settings off and save that | - |
+| If the game closed while we drew, or within 300 frames of new drawing, the next start has it off once | A driver can fall over some frames after the call that caused it | - |
+| The graphics hooks are made once and stay until unload | Taking them off while running brought an earlier crash back | Removing them when idle; counting calls in flight |
+| A failed renderer is taken out at once and disposed of on a worker | No waiting inside a frame | - |
+| A mesh the card can't take stays out for as long as it exists. The rest goes on | One bad mesh should cost one mesh | Trying it again every frame |
+
+Previews the old version switched off by itself can't be told from the user's own choice. They stay off until switched on by hand.
+
+## 8. Structure and way of working
+
+| Decision | Why | Turned down | State |
+|---|---|---|---|
+| `Plugin.cs` split into `Settings.cs`, `Migrations.cs`, `Commands.cs`, `Frame.cs`, `Unload.cs` | Every step collided in it | - | done, 860ce2c, f5d67a1 |
+| Nested types and static methods of `Plugin` are `internal` (88ee0a3), and `Globals.cs` has `global using static GrabbySlappy.Plugin` (9992aa7) | A class taken out of `Plugin` sees no private member. The built code is otherwise the same | - | done |
+| Consts and static fields stayed private | The step covered types and methods | - | open those you need when you take a class out |
+| Files become classes in place: same file name, same order of methods | Git can still merge, and a move can be read as one | New files per class | rule for stages 3 to 7 |
+| A move and a change are separate commits | A tool can check a move | - | `dotnet run --project tests/Structure -- moved [<commit>]` |
+| Counted limits that only go down: `Plugin` fields, fields used in other files, partial files, `HookFromAddress`, `Task.Run`, address casts | So the refactor can't slide back | - | `tests/Structure/limits.txt`. Raising one takes a commit of its own that says why |
+| Constructors take concrete classes or functions | The order of work is what matters here, and events hide it | A container, interfaces with one user, an event bus | rule |
+| Logic without game code goes into its own class with a suite | It can be tested without the game | - | `FrameSteps`, `OverlayGate`, `OwnObjects`, `SettingsStore`, `StandardMovement`, `SharedClimax` and others |
+| One table for everything that ends: `Stops` in `Unload.cs` | Unload, off and logout each had a list, each missed something, and their orders contradicted each other | - | done, bfae7e8, 633bd16, c6ffb2d |
+| Order of the frame doesn't change, it is only written down | Many comments explain why something runs before something else | Rearranging it | `tests/FrameSteps/order.txt` |
+| Comments that explain a crash or an odd choice move with their code | They are the only record of many fixes | - | rule |
+
+In 633bd16 some parts got another place in the stop order, because the three lists disagreed. The commit message names each. If something odd shows up on unload, off or logout, look there first.
+
+## 9. Settings store and migrations
+
+Commits 20771e8, c7bc930, 3ced138, fc2b0d6. `SettingsStore.cs`, `Migrations.cs`, suite `tests/SettingsStore`.
+
+| Decision | Why | Turned down |
+|---|---|---|
+| Written one second after the last change, ten at most after the first, by a worker, to a second file that is then swapped in | Every `Save()` wrote everything at once on the game's thread | - |
+| Written at once on unload, on logout, before another character's sync code takes over, and for a new sync code | These must not be lost | - |
+| Dalamud's `SavePluginConfig` and `GetPluginConfig` are no longer used, not even on unload | The plugin has a Newtonsoft of its own beside Dalamud's, so Dalamud's doesn't see `JsonExtensionData` and would drop unknown fields | Using `SavePluginConfig` on unload, as first planned |
+| The text is the same, byte for byte, as Dalamud's | Older versions read it. One exception: four values of `LeashSkinLook` that were marked as never saved are no longer in it | - |
+| Unknown fields are kept in the file (`Settings.Unknown`) | Going back and forth between versions loses nothing | - |
+| Settings that can't be read stop the plugin from loading | Going on with new ones would write over the old | - |
+| Version stays 51. New one-time migrations go by name into `Migrations.Named` (empty so far), and `Settings.Migrated` remembers them | Versions 49 to 51 meant different things here and upstream | Counting on from 52 |
+| Migrations save once at the end, with a copy as `settings_before_<version>.json` | Up to about fifty saves at an old file's first start | - |
+
+For you:
+
+- Unknown fields are kept at the top level only, not inside a saved pair or preset, nor in the sync file.
+- A named migration must do no harm if it runs twice: an older version that saved in between can drop the list.
+
+## 10. Behaviour decided along the way
+
+How sure each fix is stands in `fixes.md`. This table is about the rule that was chosen.
+
+| Topic | Rule now | Commits |
+|---|---|---|
+| Standard movement | One owner, `StandardMovement`, asked once a frame with all reasons (`StandardWhy`: following, carrying, phone, fight). A new reason is one enum value and one line in `StandardWhyNow` | e18a77c |
+| Giving legacy movement back | Only with its character logged in, and read again 1.5 s later before the note is cleared. `LegacyWasOnOf` (new) notes whose it was | 4e82f46 (#48) |
+| Fight keys | A fight takes your keys once somebody is in it with you, not when you ask | 0de2315 |
+| Steps inside "phone" | Held faces, test copy, actors, crowd, alignment and movement are steps of their own, in the same order | 82af79b |
+| More than 500 auto pairs' choices | Plain ones go first, then ones that refuse nothing (said in chat). A refusal is never forgotten, so the list may grow | 762e9f1 |
+| Saved answers for Animation Sync | Handled by the same rule as Pair Emotes' | 13cbaa3 |
+| Older IPC calls | `Dps.TurnOn` and `Dps.Pose.*` do nothing when called from another thread | 13cbaa3 |
+| Leash looks | Written off the game's thread. The old look stays until the new one is ready | 7c33e1d |
+| Shaft length | Whoever needs a shaft's joints as drawn asks `ShaftJoints`. `ShaftsDrawn` measures each frame how much longer Customize+ draws it, used in the next frame | 4bbf0d0 (#113) |
+| Turned off in GPose | Your DPS settings from before GPose still come back when it ends | fc2b0d6 |
+| A flood's stream that gets too long | Loses its oldest points, not the newest | 48e9183 |
+
+## 11. Work per frame, files and log
+
+| Decision | Why | For you |
+|---|---|---|
+| First runs of the UI steps share 8 ms a frame (`FirstRuns`, a2ed58f) | They all landed in one frame | Order is kept. The tick, the bone update and turning off aren't spread |
+| On hover only the Penumbra collection is asked on the game's thread, the files on a worker (`ModPaths`, 37b54c2) | It was asked file by file | Penumbra's calls by character read the character's memory, so they stay on the game's thread. They are the way back when the collection can't be asked |
+| Lists needed for a moment are lent (`Spare`) | Less garbage every frame | Never keep a lent one past its block. What `Rig.LooseLinks`, `HairChains` and `Spare.Same` hand out is shared: don't change it |
+| Weapons are noted when a body's pose is first asked for in the bone update (`FirstTouch`, 417fd82) | Everyone's were looked up every frame | A new step that moves a body before `Pose` was called for it must call `FirstTouch.Of` first |
+| The place of Customize+ in the render order is looked at ten times, again when a plugin comes or goes, then once a minute (`OrderLooks`, e2fd464) | Once a second for ever was too much. Never again would miss a hook that is turned on later | - |
+| `tests/Garbage/garbage.txt` holds the most each step may leave behind | So it can't grow unseen | Run `-- write` in the same commit when you take a step out |
+| Files the game loads go through `WrittenFiles`: written beside, then renamed (a7eb5a9) | A crash left half a file that was then used for good | - |
+| Tracing goes to `Log.Trace(area, text)` as information, with logging on. `Log.Warning` is for what didn't work (e39aab4) | Real warnings were lost among tracing | Look for tracing at INF, not WRN |
+
+## 12. Removed code
+
+Decided: only code that could no longer run goes (never called, switched off by a constant, or a value that only ever had one content). Three exceptions: the developer tools, the old arms, and the eyes on the phone (off, but the saved field could turn them on). Settings of removed code stay in the file, unread.
+
+The list, with commits, those settings, and what was kept although it looks dead: [fixes.md](fixes.md#removed).
+
+## 13. Open upstream pull requests
+
+Heads as read on 2026-12-25. If a pull request has a newer head, read what is new before porting. Whatever landed here must be left out when upstream is ported later.
+
+### Landed
+
+| PR | Author | Topic | Commit | Different from the author's version |
+|---|---|---|---|---|
+| 111 | CalandraH | A hand on somebody kneeling no longer lifts them up to 12 cm | 18e2bb6 (head 681b9df4) | Nothing |
+| 110 | CalandraH | Cum lands on the body as drawn | a25f3c4, bca6342 (head aa7e95d3) | Customize+ was already in the surface here, so the reported fault wasn't found by reading. What it fixes here: shots at your own face with the head hidden in first person, the first frame of a pull-out, lag on fast movement. A hidden bone goes by neither measure, where the original line would have used the lagging one. Face, eyes and the kept place follow it too. New `DrawnBone.cs` with a suite |
+| 62 | fakegoober | Leash and fight your own actors | 4daedb1 (leash), 907744f and aa43b20 (fight) (head fdfeb037) | Two parts. Leash: the same three places, carried over by hand. Fight: a class `FightSparring` in place of loose fields. One sparring partner at a time. One that is carried or in a DPS is refused, said in chat. The fight ends as its actor is taken away. A fight with pairs isn't won while an actor in it stands |
+| 95 | ginqueerjay | Customize+ spacing on a soft shaft (`PenisSoftTransfer`, off by default) | 4fb0444, b65a8cc (head bf3bcf59) | A class of its own (`SoftSpacing.cs`). Offsets go on before the shaft swings, so it is kept off legs and balls with them on. Taken off in the very last bone step; if that fails, the spacing pauses. Not part of presets. `pst` is also sent in GPose. The profile's text is read again when it is another one or every 5 s |
+
+All four are checked offline or by reading only, none has been seen in the game yet.
+
+### Will be taken (planned, not on `main`)
+
+| PR | Author | Topic | How |
+|---|---|---|---|
+| 115 | Nyotee | Support log | Always on, the last 3 sessions, one file to send. No character names, pair codes or identifying file names, also not in exception texts or older log lines; people are "you", "pair 1", "NPC 2". A class of its own beside `CrashNote`. Lines on the disk within about a second. A test feeds names and codes through |
+| 114 | Nyotee | Slap fights: both hands at once, a click waits up to 0.6 s | A queue class. A waiting slap asks again whether touching is allowed. Both ways of picking (points and surface) leave out an arm in the middle of a slap. The mouse still turns a click into a grab after 8 px, not 24 |
+| 109, statuses | AdysonLN | A status line over the head | With two switches for the viewer: `ShowStatuses` (on) and `ShowAdultStatuses` (off), and a note that a status is not consent |
+| 103 | arandommug | Hide NSFW options | Rebuilt, off by default. Adult options go out of sight; permissions, questions and stop buttons stay visible. While it is on, DPS, undress and toy requests are declined by themselves. How others are shown doesn't change. Comes with the windows (7.3), after `Consents` (5.4) |
+
+### Waiting for a look in the game
+
+| PR | Author | Topic | Outcome |
+|---|---|---|---|
+| 108 | AdysonLN | Effects under the game's UI | By reading, effects are drawn after the nameplates and before the rest of the UI (`overNames: true` in `HandPreviewNative.cs`). When there is no such moment in a frame they are drawn over the UI. If the game shows effects covering the UI, the change is taken; if not, nothing changes |
+
+### Not taken
+
+Where no reason is given, none was recorded. "Useful to know" is from reading the code, for whoever takes the idea up again.
+
+| PR | Author | Topic | Outcome | Useful to know |
+|---|---|---|---|---|
+| 109, titles and hook notice | AdysonLN | Counts as Honorific title; notice for a failed hook | The maintainer wants the statuses only | - |
+| 16 | Kaori76Vale | Sync, auto-pair and touch off for new installs | New installs go on connecting and pairing by themselves | Two parts of the pull request already held here: with sync off, no auto-pair questions go out |
+| 19 | Kaori76Vale | How the sync and dev keys are stored | Not taken | It uses Windows DPAPI. As written, sync wouldn't work under Wine or Proton, and going back to 0.1.1885 would mean a new sync code |
+| 105 | arandommug | DPS presets per actor | Not taken | Loading a preset by itself also clears the posed pairs (`dpsPose`), so settings and pairs would have to be loaded separately |
+| 79 | xxv0idxx | DPS with somebody knocked out | Not taken | A beaten actor gets up after 5 s, in a DPS too. `FightSparring.Down` says who is lying |
+| 78 | xxv0idxx | Impact play in a DPS | Not taken | Permissions of a new feature will belong in `Consents` (5.4) |
+| 80 | xxv0idxx | Choke | Not taken | Built on the arm that is gone. Measuring the neck from the skin (`NeckRing`) is a useful piece by itself |
+| 81 | xxv0idxx | Force grab | Not taken | Other screens would need the limbs' places on the wire. `ReachLimb` already does the bending |
+
+### No decision needed or none yet
+
+| PR | Author | State |
+|---|---|---|
+| 104 | link-0402 | Already in the base (e4892e6), not work of the refactor |
+| 101 | link-0402 | Overtaken: APE's arm is in, as the only one |
+| 116 | Nyotee | Stroking a shaft with Customize+ and Live Pose. Opened after the others were gone through, no decision yet. It meets 4bbf0d0 (`ShaftsDrawn`), which already makes a stroking hand go by the length as drawn: compare the two first |
+
+## 14. Planned, not done
+
+**None of this is on `main`.** Names may change. Don't write code that expects these classes.
+
+The layers, the stages and their steps are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure). Decided for them already:
+
+| Stage | Decision |
+|---|---|
+| Before 3 | Pull requests 109 (statuses), 115 and 114 come first: 115 changes a line or two in very many files. 108 needs its look in the game before 3.3 |
+| `Presence.Acts` | Switched on only after a look in a crowd and through a zone change. Nothing in stage 3 may need it, and everything has to be right once it is on |
+| 3 | Each step is a move in place first, then the change. A class of layer 1 or 2 gets no `Plugin old`: what it needs comes in as functions |
+| 4 | No formula changes while cutting. The flags of `HandHold` stay flags, not one enum: they overlap (`TailDrag` and `Fondle` are set on existing holds) |
+| 5 | Text equal to the byte. Consent answers equal to a table of today's answers written first |
+| 7 | Settings are passed in instead of swapped, windows have no game logic. Uses of `old.` have to be zero at the end |
+
+## 15. Turned down
+
+| Idea | Why not |
+|---|---|
+| Rewrite from an empty project | Long without a working plugin, and the tuning is lost |
+| Keep the partial class and only tidy files | Nothing stops the next shared field |
+| Interfaces per feature, a container, events between features | One implementation each; events hide the order |
+| `ActorRef` in place of `nint` | Touches every signature for what `Presence` and `ByAddress` give |
+| A switch between old and new code | Two versions of the truth side by side |
+| Removing the graphics hooks while running | See section 7 |
+| One shared record of "the bones before us" in place of the several there are | It changes what every later step starts from, and Customize+ writes after us. To be looked at again after stage 4, only if frozen poses still make trouble |
+| Changing the stacked bone hook (`HookRender`) | It keeps the order with other plugins |
+| Working on APE or Aftertouch inside this refactor | They are submodules with their own repositories |

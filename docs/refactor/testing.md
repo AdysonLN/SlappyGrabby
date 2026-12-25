@@ -1,0 +1,329 @@
+# Testing
+
+Describes `main` at `c4f2c2b`. Where this page and the code differ, the code is right.
+
+Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
+
+## Contents
+
+1. [The state in short](#1-the-state-in-short)
+2. [What you need](#2-what-you-need)
+3. [Run the suites](#3-run-the-suites)
+4. [Read a failure](#4-read-a-failure)
+5. [The suites and what each guards](#5-the-suites-and-what-each-guards)
+6. [What no suite holds](#6-what-no-suite-holds)
+7. [Tools for checking in the game](#7-tools-for-checking-in-the-game)
+8. [Checked in the game](#8-checked-in-the-game)
+9. [Not checked in the game yet](#9-not-checked-in-the-game-yet)
+10. [What only a person can judge](#10-what-only-a-person-can-judge)
+
+## 1. The state in short
+
+- 30 offline suites. All pass on `bffbd96`, in a Debug build with 14 warnings. The review of stage 2, which ended with the five small commits `102aab8` to `c4f2c2b`, records the same result but doesn't name the commit. Run the suites before you start.
+- `tests/Garbage/garbage.txt` still says that 187 steps run. `9f80e9f` added six to `UiOn` without writing it again. Until that is done, a few steps could stop working without that suite noticing. Run it with `-- write` in your next change to the frame.
+- Two builds were checked in the game, by script: `b897906` and `46ca094`. **Nothing after `46ca094` has run in a recorded game check.**
+- No check with a second player, a real pair or an older version on the other side has been made.
+- The maintainer looked at the arm and liked it. Nobody has judged by eye the scripted checks below.
+- No CI runs the suites. `.github/workflows/publish.yml` only publishes. Run them yourself.
+
+## 2. What you need
+
+| What | Notes |
+|---|---|
+| Windows, x64 | The projects are `net10.0-windows`. Some suites start the built plugin |
+| .NET 10 SDK | `Structure` and `FrameSteps` read the source with the compiler that comes with it |
+| PowerShell 7 | For `tests/run.ps1` |
+| Dalamud's dev files | `%appdata%\XIVLauncher\addon\Hooks\dev\`, or where the variable `DALAMUD_HOME` points |
+| The submodules | `git submodule update --init --recursive`: `Ape` at `6b96f6c`, `Aftertouch` at `0fa4df3` |
+| The untracked assets | See below |
+
+The game doesn't have to run, and isn't touched.
+
+`source/GrabbySlappy.csproj` also knows the Linux path of Dalamud's files. The test projects don't: set `DALAMUD_HOME` there. No run on Linux is recorded.
+
+### Assets that aren't in the repository
+
+They belong in `source/`. They weren't in upstream's repository either; ask the maintainer for them. Two of them are also in `latest.zip` at the repository's root, the released 0.1.1885: `GrabbySlappy.RpProps.zip` (the same file as `RpProps/RpProps.zip`, compared by hash) and a `GrabbySlappy.json` (the packager's output, with a version in it).
+
+| Path in `source/` | What | Without it |
+|---|---|---|
+| `Sounds/` | Sounds and sound sets, embedded | The plugin builds and is silent |
+| `LeashFiles/` | Leash and toy models and materials, embedded | Builds; those can't be made |
+| `HeartUi/` | Pictures for the heart, embedded | Builds; they are missing |
+| `RpProps/` | One zip, copied beside the dll as `GrabbySlappy.RpProps.zip` | Builds; no props. Cases in `Contracts` that wait for the props fail |
+| `GrabbySlappy.json` | The packager's manifest | Needed for packaging |
+
+- **The build says nothing about a missing folder.** They are wildcards in the project file. Look at the folders before you trust a build.
+- `LeashFiles/m8146b0001_dpsprop.mdl` has to be the one upstream released. Another version of it has been around.
+- `CanUnloadAsync` in `GrabbySlappy.json` stays `false`: `OnRender` relies on unloading happening on the game's thread.
+
+## 3. Run the suites
+
+From the repository's root:
+
+```powershell
+tests\run.ps1                      # the whole Debug build, then every suite
+tests\run.ps1 Structure,Counts     # the build, then these
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Everything passed |
+| 1 | The build or a suite failed |
+| 2 | No suite has that name |
+
+The build is a full one (`--no-incremental`), so that all its warnings are counted. Compare the number with the one before your change.
+
+One suite, after a Debug build:
+
+```
+dotnet build source/GrabbySlappy.csproj -c Debug
+dotnet run --project tests/Presence
+```
+
+**Always build first.** Many suites load `source/bin/Debug/GrabbySlappy.dll`. With an old one they test the old code.
+
+### Another build
+
+These take a path to another `GrabbySlappy.dll`, for example one from before your change:
+
+```
+dotnet run --project tests/Gone -- <path to GrabbySlappy.dll>
+```
+
+`Contracts`, `Fluids`, `Gone`, `Movement`, `OverlayGate`, `OwnClimax`, `OwnObjects`, `SettingsStore`, `Sparring`, `StopAll`. `Garbage` has `-- show <dll>`, which prints instead of comparing. Use it to see that a new check fails on the old build.
+
+### Commands that write
+
+They change what a suite compares with. Run one only when the change is meant, and read the diff.
+
+| Command | Writes |
+|---|---|
+| `dotnet run --project tests/Structure -- lower` | `limits.txt`, only downwards |
+| `dotnet run --project tests/FrameSteps -- write` | `order.txt` |
+| `dotnet run --project tests/StopAll -- write` | `order.txt` |
+| `dotnet run --project tests/Garbage -- write` | `garbage.txt` |
+| `dotnet run --project tests/Contracts -- write <dll> <folder>` | A reference made from an older build. Never from today's |
+
+### Commands that only show
+
+| Command | Shows |
+|---|---|
+| `dotnet run --project tests/Structure -- report` | The counts file by file, the longest methods and files |
+| `dotnet run --project tests/Structure -- keyed` | What is kept by an address |
+| `dotnet run --project tests/Structure -- moved [<commit> [<commit>]]` | Members whose text changed, wherever they moved |
+
+## 4. Read a failure
+
+`run.ps1` prints one line per suite, and the failing lines under one that failed:
+
+```
+ok      Debug build, 14 warnings
+ok      Counts, N checks
+FAILED  Structure
+        FAIL ...
+```
+
+- `below its limit` under a passing suite isn't a failure. A count fell; write it down with `-- lower`.
+- **A suite that ends without a summary** (`Gone`, `OwnObjects`, `Contracts`): the plugin read an address nothing can be read at. The game would have crashed there. The last line printed names the case.
+- **"build source in Debug first"** (`Structure`): files of the Debug build are missing. An old build isn't noticed.
+- **A private member can't be found**: `tests/Contracts/Headless.cs` and `Wire.cs` reach some by name. It was renamed or taken out.
+- **`Contracts`** prints `<reference>/<file>/<name>` and what it is now. `1163ef5` is upstream's 0.1.1885, `03bfa75` the merge of that with Slappy. A difference that is meant is explained in `tests/Contracts/reference/differences.txt`. An explanation that fits nothing any more fails too.
+- **Timing.** Some checks in `FilesAhead`, `Hooks`, `CrashNote` and `SettingsStore` wait for threads or files and can fail on a busy machine. Run that suite again alone, on an idle one, before you look for a bug.
+- **`FilesAhead`, "whoever wanted it has gone: let go of"** failed once in a while up to `a635051`. It was a race in the test, put right in `c4f2c2b`.
+
+What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
+
+## 5. The suites and what each guards
+
+"Built dll" means that the built plugin is started outside the game on stand-ins for Dalamud's services (`tests/Contracts/Headless.cs`, `StandIn.cs`). There is no game behind it: no real skeletons, models or drawing. The other suites compile the source files they need, so they don't depend on a fresh build. `Structure` and `FrameSteps` read the source's text.
+
+### Contracts and structure
+
+| Suite | Guards |
+|---|---|
+| `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5` and `03bfa75`. Also: refusals arrive in a state that is too long or partly broken (`Arrive`), people who are gone (`Gone`, `Hover`), your own actors (`OwnActor`), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), undressing (`Clothes`), trying again after an error (`Tried`) |
+| `Structure` | Counts in the source against `limits.txt`; what is kept by an address against `byaddress.txt`; and its own samples for `moved` |
+| `FrameSteps` | Each step on its own, rests after repeated errors, first runs spread over frames, and the order (`order.txt`) |
+| `StopAll` | Built dll. What ends on unload, off and logout, in which order (`order.txt`), and that one part that throws doesn't stop the rest |
+| `Garbage` | Built dll. Bytes each step leaves per frame, against `garbage.txt`, alone and with a pair, and how many steps ran. Only the lists `Tick`, `Skins`, `Bones`, `Drawn`, `UiFirst`, `UiOn`. A step that throws without the game isn't counted. No skeleton, prop, toy or leash is in it |
+
+### Crashes and life times
+
+| Suite | Guards |
+|---|---|
+| `CrashNote` | The crash note, with child processes that are killed; torn files; each error once |
+| `Gone` | Built dll. Nothing is read of people who have gone |
+| `Presence` | Who is there, on a made-up object list; by the source's text, that `Pose`, `MinionPose` and `FacePose` ask it; `ByAddress` |
+| `OwnObjects` | Built dll. Our characters and models: ended late enough, once, and only while they are ours |
+| `Skeleton` | Built dll. Another skeleton at the same address is looked at anew |
+| `Hooks` | The game's function behind a hook that is still being made: nobody waits for good |
+| `OverlayGate` | Built dll. When we may draw in the game's picture; what trouble does; a renderer that fails, on Windows' software renderer; and by the source's text, that all who draw there ask |
+| `FilesAhead` | Files written off the game's thread; the props' pack; whole files only; `Retry` |
+| `SettingsStore` | Built dll. When settings are written, whole, with unknown fields kept, the same bytes as Dalamud writes, a copy before a migration |
+| `Counts` | The stats' file loses no number |
+| `SyncMessages` | Long messages from the sync server, over a real web socket without a network |
+
+### Features
+
+| Suite | Guards |
+|---|---|
+| `ArmReach` | APE's arm, asked as `PosedArm.cs` asks it, on a rig taken from the game: it gets to spots within reach, the elbow doesn't jump, a bad number gives no arm |
+| `SkinSurface` | The skin's surface on made-up meshes, and the hand's way over it |
+| `DrawnBone` | Where a bone is drawn, with the head hidden in first person |
+| `LegsDrawn` | Hands and leashes on someone who is kneeling (#111) |
+| `ShaftsDrawn` | Built dll. A shaft that Customize+ draws longer (#113) |
+| `SoftSpacing` | Built dll. A soft shaft keeps Customize+'s spacing (#95) |
+| `Movement` | Built dll. Legacy movement is switched and put back (#48) |
+| `OwnClimax` | Built dll. One person's climax starts nobody else's (#51) |
+| `Sparring` | Built dll. A fight with your own actor (#62) |
+| `Fluids` | Built dll. Floods, sweeping, the sound output, reading sounds, a stand-in's own model, log lines |
+| `AnimPace` | An animation's own speed beside another plugin's |
+| `AnimStatus` | What "Right Now" says of a partner animation |
+| `ToyStrokes` | A stroker's strokes |
+| `PoseCompare` | The comparer of pose recordings, on made-up ones |
+
+## 6. What no suite holds
+
+- Whether something looks right.
+- Real skeletons, real body meshes and other races, but for the one rig in `ArmReach`.
+- The game's Direct3D: resize, a lost device, upscaling, another overlay.
+- The hooks themselves, and that their addresses are right.
+- The real sync server, a real sound device.
+- Penumbra, Glamourer, Customize+, Brio, other sync plugins. Their answers are made up.
+- What a step costs with bodies there. `Garbage` counts bytes, not time, and has no skeleton.
+- That `Frame.cs` gives its lists their `FirstRuns`.
+- That new static members of Plugin are `internal`.
+- How today's build says these words of the wire: `hso hsp hss hspa c ms ok dpt rpk cg`. That needs a skeleton, a skin or a camera. `Contracts` reads them from `reference/states.txt`, but doesn't say that they are never sent in it.
+
+## 7. Tools for checking in the game
+
+`/slappy step` and `/slappy pose record` need a Debug build or developer access. `/slappy debug` and `/slappy perf` work in every build.
+
+| Command | What |
+|---|---|
+| `/slappy debug` | Logging on. Search the log for `[presence]`, `[overlay]`, `[props]`, `[hook]`, `[crash note]`, `[stop]`, `[hitch]` |
+| `/slappy step` | Names of the frame's steps |
+| `/slappy step fail <name> [seconds]` | Makes one throw: only that part may stop |
+| `/slappy perf test` | The guided timing test. Also `perf test crowd`, `perf test gpose`, `perf test props` |
+| `/slappy pose record <label>` | 60 frames of every bone of you and who is posed with you |
+
+Compare two builds in one scene:
+
+```
+dotnet run --project tests/PoseCompare -- before.pose after.pose noise.pose
+```
+
+`noise.pose` is the first build recorded a second time. Exit code 0: the same. 1: different. 2: not comparable. It lists bones that differ by more than 0.5 mm, 0.1 degrees or 0.005 in scale. No reference recordings were made during the refactor.
+
+The plugin has the same internal name as the released one. Only one of them can be loaded, and both use the same settings file. Copy that file first.
+
+## 8. Checked in the game
+
+All by script, in Debug builds, indoors, with sync off. Only the player's own character, test copies and actors, and neutral items (cup, glass, rose, cigarette, phone, leash). Results come from values and the log. **Nobody judged the looks.** There was no crash.
+
+Frame times from these sessions are in [performance.md](performance.md).
+
+### Build `b897906` (end of stage 1)
+
+| Check | Result |
+|---|---|
+| Load, unload, reload | Passed. The crash note's file is there while loaded and gone after |
+| Quit the game normally, start it again | Passed, once. No crash message |
+| Props, toy and leash out and away, 3 times | Passed. 0 loose models left |
+| A hand held with a test copy and an actor; cup, cigarette, phone | Passed. No `[presence]` line |
+| 682 colour changes of props in 45 s | Passed. At most 2 loose models at once |
+| 40 props taken and dropped at once | Passed. 0 left |
+| Turned off with an actor and a copy out | Passed. Both gone in 0.32 s |
+| Window resized, GPose in and out, preview and smoke showing | Passed. Drawing went on, no trouble counted |
+| Both previews off, grab key on a wall | Passed. The hand gets there, and no drawing hooks are made until a preview is on. A table wasn't tried |
+| 10 reloads with things out | Passed. 0 objects left. Unload 1.02 to 1.05 s, load 0.89 to 1.55 s |
+| 30 copies and actors made and removed | Passed, 0 failed, slowest 0.34 s. Penumbra logged 5 errors "no cache exists" meanwhile. No effect was seen; the cause is only suspected |
+| `/slappy step fail hands 30` | Passed. Only the hands stopped, and came back after 31 s |
+| The same for `leash`, `combo keys`, `faces as drawn`, `sync`, `windows` | Passed. One error line each, the rest went on |
+
+Seen and not explained: taking the phone out or putting it away, an arm bone jumped 22.8 cm and 25.6 cm in one frame. Not compared with an older build.
+
+### Build `46ca094` (stage 2, up to who is gone and what is kept by address)
+
+| Check | Result |
+|---|---|
+| `Presence` over redraws, outfit and race changes, copies, actors, props, GPose, off and on, with `Presence.Acts` off and then on | Passed. Nobody who was still there was called gone. No passers-by, NPCs, minions, mounts or pairs were there |
+| What one look at who is there costs | 8 to 11 µs on average per load; one load 33.5 µs over few looks. 421 µs at most |
+| `/slappy`, `off`, `on`, `stop`, unload, reload | Passed |
+| Settings written after a change | Passed. After 1.06 s; a value that kept changing after 10.1 s |
+| Settings kept over off, unload and reload; unknown content kept; nothing changed by the first load | Passed |
+| No hitch while saving | **Failed once.** 78 ms at the first save after a reload, 55 ms of it compiling |
+| Off, reload and unload with hand, prop, phone, actor and copy out | Passed. All gone |
+| 5 loads | 1.11 to 1.22 s. Longest frame 510 to 604 ms, 6 to 8 frames over 40 ms. In the first, another plugin's hitch of 549.8 ms falls into it. The cause for the others isn't proven, and no older build was loaded to compare |
+| First use of the phone after a load | A frame with 214 ms of our drawing, 97 ms of it compiling |
+| 20 props put into the hand quickly | 0 left over, but 10 of the 20 calls gave nothing back. Reason unknown |
+
+Seen on this build: **a hand held on somebody is gone after GPose.** It is the same in the older 0.1.1824. By reading: `ApplyHands` cleared the hands while your copy in GPose wasn't there yet, before `GposeSaveHands` had kept them. Changed in `793e3ce`, by reading only: no suite tests it, and it hasn't been looked at in the game since.
+
+### Tried and not tested
+
+Whether effects in the game's picture cover the game's windows (#108). The session ended before anything was drawn.
+
+## 9. Not checked in the game yet
+
+### Everything after `46ca094`
+
+Offline only, or by reading:
+
+- What is kept of a skeleton, and what was last written on bones (stage 2.4). Try race and outfit changes while a hand holds.
+- Less garbage per frame (stage 2.6), and whether frame times or hitches changed.
+- Trying again after errors in sound and voices; files written whole; exports written off the game's thread.
+- Stand-ins shown only once their model is their own.
+- Fights and leashes with your own actors (#62), Customize+ spacing and length (#95, #113), cum by the body as drawn (#110).
+- `ShaftJoints`, sweeping, floods.
+- A held hand kept through GPose (`793e3ce`). Hold a copy, an actor and a pair, go into GPose and out again: the hand is there within a few seconds each time. The same with a kiss, with the hand lock on, and going out within the first half second.
+- Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
+- The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.
+- The sound device looked for again (`a635051`). Change it in Windows, and for the game alone: ours goes along.
+
+Kneeling (#111) and the changes around it are just after `46ca094` too.
+
+### Never checked at all
+
+| Area | What |
+|---|---|
+| A pair on 0.1.1885 | Refuse, allow, let go, leash, "always" after a code was changed, a state that is too long, whose climax it is |
+| A pair on the same build | The same, and the measured hand on skin |
+| Moving about | Zone change, teleport, logout, another character, with props, toys, a leash and actors out |
+| Others | Players passing by, NPCs, minions, mounts, a crowd |
+| Somebody leaves | While held, leashed, licked, hovered over, or with fluid on them |
+| The game ended hard | The crash line, the notice that drawing is off, "Try again", settings whole |
+| Screen | Fullscreen, alt-tab, another overlay, upscaling |
+| Hands on things | Tables, high rails, held things |
+| Other plugins | Brio's copies, Customize+ shafts, sync plugins putting on looks |
+| Two at once | Two game clients with one settings folder |
+| Sound | The output unplugged and plugged in |
+| Movement | Legacy movement: following, carrying, phone, fight, logout in between |
+| Fights | The invitation, and when your keys are taken |
+| Liquids and undressing | Every kind, and clothes coming back in layers |
+| The arm | The measurements that were made on Slappy before the refactor, again on this build |
+
+`Presence.Acts` stays off until who is gone has been watched in a zone change and among other people. See [architecture.md, section 10](architecture.md#10-switched-off-presenceacts).
+
+### An order that finds the worst first
+
+1. Load, unload, reload. Props, toy and leash out and away. The log.
+2. Zone change, teleport, logout and login, with everything out. Then somebody leaving while held.
+3. End the game hard with a preview showing; start it.
+4. A pair on 0.1.1885: every refusal and letting go.
+5. The arm and hands by eye.
+6. The rest.
+
+## 10. What only a person can judge
+
+- **The arm and hand on every kind of hold**, live, as a preview, in GPose and on a pair's side: grips ("The top", "Underneath"), fingering, breasts, butt, ears, tail, hair, holding hands, slap, pat, kiss, behind your own back. Other races and body shapes too.
+- Whether an arm goes through a body where no skin is measured: in GPose, and for grips.
+- The palm at the wrist's limit, and the elbow against a table's edge or a high rail.
+- A leaning hand while its elbow is dragged.
+- Whether the preview shows what the click then does.
+- Colours, swing, smoke, liquids, faces.
+- Sounds: loudness, timing, voices.
+- Whether effects lie over or under the game's windows as they should (#108).
+- **Intimate features as a whole.** None of them was part of the scripted checks.
+- Whether a text in the settings is understood.
