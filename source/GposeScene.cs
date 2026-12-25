@@ -19,14 +19,8 @@ public sealed partial class Plugin {
     private readonly List<(nint Giver, nint Receiver, int Hole)> gposeSceneLast = new();        // (GPose's list, as it was last there)
     private nint gposeSelfLast;                                                                // (...and who you were in it)
 
-    /// <summary>(GPose) Your own actor there: the one with your name that isn't an actor of yours.</summary>
-    private IGameObject? GposeSelfCopy() {
-        if(Objects.LocalPlayer is not { } self) return null;
-        var name = self.Name.TextValue;
-        foreach(var obj in Objects)
-            if(obj.ObjectIndex >= 200 && obj is ICharacter && obj.Name.TextValue == name && !IsActor(obj.Address)) return obj;
-        return null;
-    }
+    /// <summary>(GPose) Your own actor there: your copy that isn't an actor of yours.</summary>
+    private IGameObject? GposeSelfCopy() => Objects.LocalPlayer is { } self ? Presence.CopyOf(self, IsActor) : null;
 
     private void GposeSceneEnter() {
         var real = Objects.LocalPlayer?.Address ?? 0;

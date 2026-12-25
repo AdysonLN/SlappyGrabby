@@ -83,23 +83,16 @@ public sealed partial class Plugin {
     // put back as they were coming out
     private readonly HandHold?[] preGposeHands = new HandHold?[2];
 
-    /// <summary>The GPose actor standing in for this character (the same name, the GPose ones) - 0: none.</summary>
+    /// <summary>The GPose actor standing in for this character - 0: none.</summary>
     internal nint GposeCopyOf(nint actor) {
-        if(actor == 0) return 0;
-        string? name = null;
-        foreach(var obj in Objects) if(obj.Address == actor) { if(obj.ObjectIndex >= 200) return actor; name = obj.Name.TextValue; break; }
-        if(string.IsNullOrEmpty(name)) return 0;
-        foreach(var obj in Objects) if(obj.ObjectIndex >= 200 && obj is ICharacter && obj.Name.TextValue == name) return obj.Address;
-        return 0;
+        if(Presence.At(actor) is not { } who) return 0;
+        return who.ObjectIndex >= 200 ? actor : Presence.CopyOf(who)?.Address ?? 0;
     }
 
     /// <summary>The character a GPose actor stands in for (itself if it's not one).</summary>
     internal nint GposeOriginalOf(nint actor) {
-        string? name = null;
-        foreach(var obj in Objects) if(obj.Address == actor) { if(obj.ObjectIndex < 200) return actor; name = obj.Name.TextValue; break; }
-        if(string.IsNullOrEmpty(name)) return actor;
-        foreach(var obj in Objects) if(obj.ObjectIndex < 200 && obj is ICharacter && obj.Name.TextValue == name) return obj.Address;
-        return actor;
+        if(Presence.At(actor) is not { ObjectIndex: >= 200 } copy) return actor;
+        return Presence.OriginalOf(copy)?.Address ?? actor;
     }
 
     private float gposeTakeFor;   // (s left to try taking the hands over)

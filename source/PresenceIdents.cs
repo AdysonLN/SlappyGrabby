@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 
 // Who somebody is: you, and the players around by their character hash (what pairs call each other by).
 internal static partial class Presence {
-    /// <summary>You - in GPose the character there that's yours: the puppet, else the first with your name. Looked for once a phase.</summary>
+    /// <summary>You - in GPose the character there that's yours: the puppet, else your copy. Looked for once a phase.</summary>
     /// <param name="puppet">Who your hands are in GPose, 0: nobody else.</param>
     internal static IGameObject? You(nint puppet) {
         var self = Objects.LocalPlayer;
@@ -26,10 +26,7 @@ internal static partial class Presence {
 
     private static IGameObject? InGpose(IGameObject self, nint puppet) {
         if(puppet != 0) foreach(var obj in Objects) if(obj.Address == puppet && obj is ICharacter) return obj;
-        var name = self.Name.TextValue;
-        foreach(var obj in Objects)
-            if(obj.ObjectIndex >= 200 && obj is ICharacter && obj.Name.TextValue == name) return obj;
-        return null;
+        return CopyOf(self);
     }
 
     private const int MostIdents = 400;

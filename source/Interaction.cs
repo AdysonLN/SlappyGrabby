@@ -551,7 +551,7 @@ public sealed partial class Plugin {
             if(HiddenForClone(obj.Address)) continue;   // (an NPC hidden while its copy walks with you)
             // (Actor Hands: "yourself" is the actor whose hands they are)
             var isSelf = selfScoped != null ? obj.Address == selfScoped.Address
-                : self != null && (obj.Address == self.Address || (gpose && obj.ObjectIndex >= 200 && obj.Name.TextValue == self.Name.TextValue));
+                : self != null && (obj.Address == self.Address || (gpose && Presence.IsCopyOf(obj, self)));
             if(isSelf ? !config.Self : !config.Others) continue;
             // other players: only your pairs (GPose's own copies aside); NPCs: anyone
             if(!isSelf && obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter &&

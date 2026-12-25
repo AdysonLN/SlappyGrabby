@@ -131,7 +131,7 @@ public sealed partial class Plugin {
             if(Client.IsGPosing)
                 foreach(var obj in Objects)
                     if(obj.Address == real) {
-                        if(obj.ObjectIndex >= 200 && obj.Name.TextValue == self.Name.TextValue) return config.HairOff;
+                        if(Presence.IsCopyOf(obj, self)) return config.HairOff;
                         break;
                     }
         }

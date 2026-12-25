@@ -814,22 +814,8 @@ public sealed partial class Plugin {
         return null;
     }
 
-    /// <summary>In GPose: a character's GPose copy (the one drawn there - the same name, among the GPose objects), or 0
-    /// if they have none. Outside GPose: themselves.</summary>
-    private nint InGPose(nint actor) {
-        if(!Client.IsGPosing || actor == 0) return actor;
-        string? name = null;
-        foreach(var obj in Objects)
-            if(obj.Address == actor) {
-                if(obj.ObjectIndex >= 200) return actor;
-                name = obj.Name.TextValue;
-                break;
-            }
-        if(string.IsNullOrEmpty(name)) return 0;
-        foreach(var obj in Objects)
-            if(obj.ObjectIndex >= 200 && obj is Dalamud.Game.ClientState.Objects.Types.ICharacter && obj.Name.TextValue == name) return obj.Address;
-        return 0;
-    }
+    /// <summary>In GPose: a character's GPose copy (the one drawn there), or 0 if they have none. Outside GPose: themselves.</summary>
+    private nint InGPose(nint actor) => Client.IsGPosing ? GposeCopyOf(actor) : actor;
 
     /// <summary>This one's leash unclipped (back in your hands as the free one).</summary>
     private void UnclipLeash(nint actor) {

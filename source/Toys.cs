@@ -44,9 +44,7 @@ public sealed partial class Plugin {
     internal static Dalamud.Game.ClientState.Objects.Types.IGameObject? ToySelf() {
         var self = Objects.LocalPlayer;
         if(self == null || !Client.IsGPosing) return self;
-        foreach(var obj in Objects)
-            if(obj.ObjectIndex >= 200 && obj is Dalamud.Game.ClientState.Objects.Types.ICharacter && obj.Name.TextValue == self.Name.TextValue) return obj;
-        return null;
+        return Presence.CopyOf(self);
     }
 
     /// <summary>(The bone update) how deep a shaft is in (0 to 1), noted if it's yours or in you.</summary>

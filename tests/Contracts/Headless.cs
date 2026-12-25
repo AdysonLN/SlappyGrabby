@@ -108,6 +108,12 @@ internal sealed class Headless {
 
     public static void Answer(string what, Func<object?[], object?> answer) => StandIn.Answers[what] = (_, args) => answer(args);
 
+    /// <summary>What other plugins answer, by the end of the IPC name (GetState for Glamourer.GetState). Null, or one not named: nobody's there.</summary>
+    public static void Plugins(Dictionary<string, Func<object?[], object?>>? answers) => StandIn.Answers["IDalamudPluginInterface.GetIpcSubscriber"] = (method, args) => {
+        if(answers == null || !answers.TryGetValue(((string)args[0]!).Split('.')[1], out var answer)) return StandIn.Make(method.ReturnType);
+        return StandIn.Make(method.ReturnType, new Dictionary<string, StandIn.Answer> { ["HasFunction"] = (_, _) => true, ["InvokeFunc"] = (_, given) => answer(given) });
+    };
+
     // ---- what's inside it, by name
 
     public static FieldInfo? Field(Type type, string name) {

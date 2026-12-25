@@ -150,26 +150,26 @@ public sealed partial class Plugin {
         GposePairsFind();
     }
 
-    // (GPose: a pair's actor there - the same name - goes by that pair's settings, as they sent them; till it's given
+    // (GPose: a pair's actor there - their copy - goes by that pair's settings, as they sent them; till it's given
     // settings of its own there)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, RemotePlayer> gposePairs = ByAddress.Shared<RemotePlayer>();
     private double gposePairsAt = -10;
 
-    /// <summary>(GPose, now and then) which actors there are your pairs' - by name.</summary>
+    /// <summary>(GPose, now and then) which actors there are your pairs'.</summary>
     private void GposePairsFind() {
         var now = clock.Elapsed.TotalSeconds;
         if(now - gposePairsAt < 0.5) return;
         gposePairsAt = now;
-        Dictionary<string, RemotePlayer>? byName = null;
-        foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || !ObjectAlive(remote.Owner)) continue;
-            var name = NameOf(remote.Owner);
-            if(name.Length > 0) (byName ??= new())[name] = remote;
-        }
+        var pairs = new List<(Dalamud.Game.ClientState.Objects.Types.IGameObject Who, RemotePlayer Remote)>();
+        foreach(var remote in remotes.Values)
+            if(remote.Owner != 0 && Presence.At(PairOfCopy(remote.Owner) is var real and not 0 ? real : remote.Owner) is { } who) pairs.Add((who, remote));
         var found = new Dictionary<nint, RemotePlayer>();
-        if(byName != null)
-            foreach(var obj in Objects)
-                if(obj.ObjectIndex >= 200 && obj is Dalamud.Game.ClientState.Objects.Types.ICharacter && !IsActor(obj.Address) && byName.TryGetValue(obj.Name.TextValue, out var theirs)) found[obj.Address] = theirs;
+        var mine = pairs.Count > 0 ? GposeSelfCopy()?.Address ?? 0 : 0;
+        if(pairs.Count > 0)
+            foreach(var obj in Objects) {
+                if(obj.ObjectIndex < 200 || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == mine || IsActor(obj.Address)) continue;
+                foreach(var (who, remote) in pairs) if(Presence.IsCopyOf(obj, who)) { found[obj.Address] = remote; break; }
+            }
         foreach(var gone in gposePairs.Keys) if(!found.ContainsKey(gone)) gposePairs.TryRemove(gone, out _);
         foreach(var (actor, theirs) in found) gposePairs[actor] = theirs;
     }
