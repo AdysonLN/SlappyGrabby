@@ -81,7 +81,6 @@ public sealed partial class Plugin {
                 new("carried weapons", HideCarriedWeapons),
                 new("trace: carry", () => { LegTrace("carry"); HeadTrace("carry"); }),
                 new("kiss: pose", ApplyKiss),
-                new("pet", ApplyPet),
                 new("trace: kiss", () => { LegTrace("kiss"); HeadTrace("pet"); }),
                 new("dangle", () => ApplyDangle(false)),
                 new("limits", ApplyJointLimits),

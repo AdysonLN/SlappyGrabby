@@ -615,7 +615,7 @@ public sealed partial class Plugin {
     internal static bool LalaOff(ZoneKind kind) => kind is ZoneKind.Butt or ZoneKind.Breasts or ZoneKind.Thighs or ZoneKind.Penis or ZoneKind.Balls;
 
     internal static unsafe bool Allowed(IGameObject obj) {
-        if(obj is not ICharacter || IsMinion(obj.Address)) return false;   // (minions: no body like ours - only petted and kissed, Pet.cs)
+        if(obj is not ICharacter || IsMinion(obj.Address)) return false;   // (minions: no body like ours - only kissed, Pet.cs)
         return !DrawnLalafell(obj.Address);
     }
 

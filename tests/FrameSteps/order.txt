@@ -44,7 +44,6 @@ Bones | carry: pose | ApplyCarry
 Bones | carried weapons | HideCarriedWeapons
 Bones | trace: carry | () => { LegTrace("carry"); HeadTrace("carry"); }
 Bones | kiss: pose | ApplyKiss
-Bones | pet | ApplyPet
 Bones | trace: kiss | () => { LegTrace("kiss"); HeadTrace("pet"); }
 Bones | dangle | () => ApplyDangle(false)
 Bones | limits | ApplyJointLimits
