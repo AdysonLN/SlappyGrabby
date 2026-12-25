@@ -112,7 +112,8 @@ public sealed partial class Plugin {
     private void UpdateRpPairs() {
         var any = false;
         foreach(var remote in remotes.Values) any |= remote.RpProps.Count > 0;
-        if(!any && !rpItems.Values.Any(i => i.From.Length > 0)) return;
+        if(!any) foreach(var item in rpItems.Values) any |= item.From.Length > 0;
+        if(!any) return;
         if(!RpReady()) return;
         RpWhoseIsIt();
         var scene = RpSceneNow();
@@ -121,8 +122,9 @@ public sealed partial class Plugin {
         rpPairsAt = now;
         rpSaidOf.Clear();
         foreach(var remote in remotes.Values) for(var i = 0; i < remote.RpProps.Count; i++) rpSaidOf.TryAdd((remote.Uid, remote.RpProps[i].Number), i);
-        foreach(var item in rpItems.Values.Where(i => i.From.Length > 0).ToArray())
-            if(!remotes.TryGetValue(item.From, out var from) || from.Owner != item.P.Owner || !rpSaidOf.TryGetValue((item.From, item.Theirs), out var on) || from.RpProps[on] is var s && !(s.Type == item.P.Type && RpStill(s.Key, s.Touched, s.Host))) { rpEditsTheirs.Remove(item.P.Id); RpLetGo(item.P.Id); }
+        using var lentAll = Spare.List(rpItems.Values, out var all);
+        foreach(var item in all)
+            if(item.From.Length > 0) if(!remotes.TryGetValue(item.From, out var from) || from.Owner != item.P.Owner || !rpSaidOf.TryGetValue((item.From, item.Theirs), out var on) || from.RpProps[on] is var s && !(s.Type == item.P.Type && RpStill(s.Key, s.Touched, s.Host))) { rpEditsTheirs.Remove(item.P.Id); RpLetGo(item.P.Id); }
         rpTheirs.Clear();
         foreach(var one in rpItems.Values) if(one.From.Length > 0 && !one.Going) rpTheirs[(one.From, one.Theirs)] = one;
         foreach(var remote in remotes.Values) {
@@ -199,7 +201,8 @@ public sealed partial class Plugin {
                         if(busy) {
                             if(item.WaitsFrom == 0) item.WaitsFrom = now;
                             if(now - item.WaitsFrom < .6) continue;
-                            foreach(var one in rpItems.Values.ToArray()) if(one.P.Owner == p.Owner && one.P.Busy) scene.Break(one.P.Id);
+                            using var lent1 = Spare.List(rpItems.Values, out var now1);
+                            foreach(var one in now1) if(one.P.Owner == p.Owner && one.P.Busy) scene.Break(one.P.Id);
                         }
                     }
                     (item.WaitsFrom, item.DoneFrom) = (0, 0);

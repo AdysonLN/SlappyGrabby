@@ -242,6 +242,13 @@ public sealed partial class Plugin {
 
     private static readonly float JetGlow = Aftertouch.Render.EffectSprite.Colour(new(.30f, .50f, 1)), JetHeart = Aftertouch.Render.EffectSprite.Colour(new(.75f, .90f, 1));
 
+    private sealed class SmokeFarFirst : IComparer<SmokePuff> {
+        private static readonly SmokeFarFirst only = new();
+        private Vector3 eye;
+        internal static SmokeFarFirst From(Vector3 eye) { only.eye = eye; return only; }
+        public int Compare(SmokePuff a, SmokePuff b) => Vector3.DistanceSquared(b.At, eye).CompareTo(Vector3.DistanceSquared(a.At, eye));
+    }
+
     /// <summary>All of it, the furthest first, to be drawn.</summary>
     private void RpSmokePublish() {
         var fizz = 0;
@@ -298,7 +305,7 @@ public sealed partial class Plugin {
         RpSmokeScreens = viewSize.X < 1 ? 8 : RpSmokeScreensFor(viewSize);
         if((view_ ?? RpViewNow()) is { } through) n = RpSmokeFits(puffs, n, anchor, through);
         var eye = camera - anchor;
-        Array.Sort(puffs, 0, n, Comparer<SmokePuff>.Create((a, b) => Vector3.DistanceSquared(b.At, eye).CompareTo(Vector3.DistanceSquared(a.At, eye))));
+        Array.Sort(puffs, 0, n, SmokeFarFirst.From(eye));
         Volatile.Write(ref smokeFrame, n == 0 ? null : new SmokeFrame(puffs, n, anchor, rpSmokeTime, now, view_));
     }
 }

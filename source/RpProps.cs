@@ -350,8 +350,11 @@ public sealed partial class Plugin {
         if(rpItems.Count == 0) return;
         if(config.Enabled && between) RpKeepMine();
         if(!config.Enabled || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51]) { RpClear(); return; }
-        if(rpItems.Values.Any(i => i.From.Length == 0 && !ObjectAlive((nint)i.P.Owner))) RpKeepMine();
-        foreach(var id in rpItems.Where(i => !ObjectAlive((nint)i.Value.P.Owner)).Select(i => i.Key).ToArray()) RpRemove(id);
+        using var lentEnds = Spare.List(out List<long> ends);
+        var mineGone = false;
+        foreach(var (id, i) in rpItems) if(!ObjectAlive((nint)i.P.Owner)) { ends.Add(id); mineGone |= i.From.Length == 0; }
+        if(mineGone) RpKeepMine();
+        foreach(var id in ends) RpRemove(id);
         // (a lighter lent to light one with: done with)
         if(rpLightNext is { } next) {
             // (there to be seen first: a stand-in takes a moment)
@@ -373,9 +376,15 @@ public sealed partial class Plugin {
             }
         }
         // (never taken out: gone with its pack)
-        foreach(var id in rpItems.Where(i => i.Value.From.Length == 0 && i.Value.P is { Pack: not null, Busy: false } && rpTakeNext?.One != i.Key && rpWithNext?.One != i.Key).Select(i => i.Key).ToArray()) RpRemove(id);
-        foreach(var id in rpItems.Where(i => i.Value.Lent && !i.Value.P.Busy && rpLightNext?.With != i.Key && rpTakeNext?.Pack != i.Key && rpWithNext?.With != i.Key && rpWithNext?.One != i.Key && rpStep == null && !(rpMaking != null && i.Value.P.Kept)).Select(i => i.Key).ToArray()) RpLetGo(id);
-        foreach(var by in rpItems.Values.Where(i => i.PutBy >= 0).ToArray()) if((by.PutBy += Math.Clamp(lastDt, 0, .1f)) > .15f) RpRemove(by.P.Id);
+        ends.Clear();
+        foreach(var (id, i) in rpItems) if(i.From.Length == 0 && i.P is { Pack: not null, Busy: false } && rpTakeNext?.One != id && rpWithNext?.One != id) ends.Add(id);
+        foreach(var id in ends) RpRemove(id);
+        ends.Clear();
+        foreach(var (id, i) in rpItems) if(i.Lent && !i.P.Busy && rpLightNext?.With != id && rpTakeNext?.Pack != id && rpWithNext?.With != id && rpWithNext?.One != id && rpStep == null && !(rpMaking != null && i.P.Kept)) ends.Add(id);
+        foreach(var id in ends) RpLetGo(id);
+        ends.Clear();
+        foreach(var by in rpItems.Values) if(by.PutBy >= 0 && (by.PutBy += Math.Clamp(lastDt, 0, .1f)) > .15f) ends.Add(by.P.Id);
+        foreach(var id in ends) RpRemove(id);
         RpPlacedLeft(Math.Clamp(lastDt, 0, .1f));
         RpWhoHasModels();
         foreach(var item in rpItems.Values) {
@@ -426,7 +435,7 @@ public sealed partial class Plugin {
     }
 
     private unsafe void StepRpProps(PropScene scene) {
-        var owners = new HashSet<nint>();
+        using var lent1 = Spare.Set(out HashSet<nint> owners);
         foreach(var item in rpItems.Values) owners.Add((nint)item.P.Owner);
         foreach(var key in rpArms.Keys) owners.Add(key.Who);
         foreach(var who in rpHeads.Keys) owners.Add(who);
@@ -443,8 +452,9 @@ public sealed partial class Plugin {
             rpReaches[((nint)to.Actor, RpSide(to.Side))] = (to.Wrist, Environment.TickCount64);
             if(SelfActor()?.Address == (nint)to.Actor) leanLooks = Math.Max(leanLooks, Environment.TickCount64 - 250);
         }
-        var posed = new List<nint>();
-        foreach(var (key, arm) in rpArms.ToArray()) try {
+        using var lent2 = Spare.List(out List<nint> posed);
+        using var lent3 = Spare.List(rpArms, out var now3);
+        foreach(var (key, arm) in now3) try {
             if(!rpArms.ContainsKey(key)) continue;         // (their other one failed: put away)
             var item = RpHeld(key.Who, key.Side);
             // (that hand's on someone now: what it had is out of the way, and there again after)
@@ -475,27 +485,31 @@ public sealed partial class Plugin {
         } catch(Exception ex) { RpPutOff(key.Who, ex); }
         lastDtRp = Math.Clamp(lastDt, 0, .1f);
         // (a hand that's down again: what it had's put away)
-        foreach(var gone in rpItems.Values.Where(i => i.Going && (i.P.Side is not { } was || !rpArms.TryGetValue(((nint)i.P.Owner, RpSide(was)), out var down) || down.Weight <= 0)).ToArray()) RpRemove(gone.P.Id);
+        using var lentGone = Spare.List(out List<long> gone);
+        foreach(var i in rpItems.Values) if(i.Going && (i.P.Side is not { } was || !rpArms.TryGetValue(((nint)i.P.Owner, RpSide(was)), out var down) || down.Weight <= 0)) gone.Add(i.P.Id);
+        foreach(var id in gone) RpRemove(id);
         foreach(var item in rpItems.Values) {
             var most = (item.Going || item.P.Side is { } on && !item.P.Mouth && RpStowed((nint)item.P.Owner, RpSide(on))) && item.P.Side is { } side && rpArms.TryGetValue(((nint)item.P.Owner, RpSide(side)), out var held) ? Math.Clamp((held.Weight - .04f) / .30f, 0, 1) : 1;
             if(item.PutBy >= 0) most = MathF.Min(most, 1 - Math.Clamp(item.PutBy / .14f, 0, 1));
             item.There = item.Hidden ? most : item.Shown ? MathF.Min(most, item.There + lastDtRp / .22f) : item.There;
         }
-        foreach(var item in rpItems.Values.ToArray()) try {
+        using var lent4 = Spare.List(rpItems.Values, out var now4);
+        foreach(var item in now4) try {
             if(!rpItems.ContainsKey(item.P.Id)) continue;
             if(!item.P.Placed && RpUnseen((nint)item.P.Owner)) RpHide(item);
             else { item.Hidden = false; if(item.P.Pack == null && !RpRests(item)) RpPlace(item); }
         } catch(Exception ex) { RpPutOff((nint)item.P.Owner, ex); }
-        foreach(var item in rpItems.Values.ToArray()) try {
+        using var lent5 = Spare.List(rpItems.Values, out var now5);
+        foreach(var item in now5) try {
             if(item.P.Pack != null && !item.Hidden && rpItems.ContainsKey(item.P.Id)) RpPlace(item);   // (as its pack's drawn)
         } catch(Exception ex) { RpPutOff((nint)item.P.Owner, ex); }
         RpEffects(scene);
         RpHear(scene);
         RpSmokeStep(scene);
         if(posed.Count == 0) return;
-        var all = new List<nint>(deltaActors);
+        using var lent6 = Spare.List(deltaActors, out var all);
         foreach(var who in posed) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
-        deltaActors = all.ToArray();
+        deltaActors = Spare.Same(deltaActors, all);
     }
 
     private void RpForget(nint who) {
