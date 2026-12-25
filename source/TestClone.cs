@@ -132,6 +132,7 @@ public sealed partial class Plugin {
         testCloneIndex = ushort.MaxValue;
         testCloneAnim = 0;
         testCloneWasFrozen = false;
+        SparringStillThere();
     }
 
     /// <summary>Every frame: drawn once it's set up; gone (a zone change, the game cleared it): forgotten.</summary>
@@ -141,6 +142,7 @@ public sealed partial class Plugin {
         if(com == null || (nint)com->GetObjectByIndex(testCloneIndex) != testClone) {
             if(com != null) ownCharacters.Forget(testCloneIndex, testClone);
             testClone = 0; testCloneIndex = ushort.MaxValue; testCloneAnim = 0; testCloneNote = "the copy's gone";
+            SparringStillThere();
             return;
         }
         if(!testCloneDrawn) { ((GameObjectStruct*)testClone)->EnableDraw(); testCloneDrawn = true; }

@@ -76,11 +76,11 @@ public sealed partial class Plugin {
 
     internal static Quaternion FightTurn(Quaternion q, bool mirror) => mirror ? new Quaternion(q.X, -q.Y, -q.Z, q.W) : q;
 
-    /// <summary>Every frame (render): the fighters posed - you, and the pairs who say they fight.</summary>
+    /// <summary>Every frame (render): the fighters posed - you, the one of yours you fight, and the pairs who say they fight.</summary>
     private unsafe void ApplyFight() {
         var now = clock.Elapsed.TotalSeconds;
         if((FightActive || now - fightMe.UpAt < FightUpTime) && SelfActor() is { } self) PoseFighter(self.Address, fightMe, now);
-        if((fightDummy.In || fightDummy.Down || now - fightDummy.UpAt < FightUpTime) && ObjectAlive(testClone)) PoseFighter(testClone, fightDummy, now);
+        if(fightSparring.Busy(now) && LocalOne(fightSparring.Who) && ObjectAlive(fightSparring.Who)) PoseFighter(fightSparring.Who, fightSparring.Side, now);
         foreach(var remote in remotes.Values) {
             var f = remote.Fight;
             if(remote.Owner != 0 && (f.In || f.Down || now - f.UpAt < FightUpTime) && ObjectAlive(remote.Owner)) PoseFighter(remote.Owner, f, now);

@@ -200,6 +200,7 @@ public sealed partial class Plugin {
         }
         actorAddresses = actors.Select(a => a.Address).ToArray();
         actorsShown = actors.ToArray();
+        SparringStillThere();
         ActorAnimWatch();
     }
 

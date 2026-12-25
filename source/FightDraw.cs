@@ -14,7 +14,7 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } self) return;
         if(FightActive) {
             DrawFightBarOver(self.Address, fightMe, now, true);
-            if(fightDummyOn && testClone != 0) DrawFightBarOver(testClone, fightDummy, now, false);
+            if(fightSparring.Fighting) DrawFightBarOver(fightSparring.Who, fightSparring.Side, now, false);
             foreach(var (ident, remote) in fightByIdent)
                 if(fightGroup.ContainsKey(ident) && remote.Fight.In) DrawFightBarOver(remote.Owner, remote.Fight, now, false);
         }
@@ -65,7 +65,7 @@ public sealed partial class Plugin {
             if(age < 0 || age > 1.1f) continue;
             FightSide? side = null;
             if(Objects.LocalPlayer is { } self && self.Address == actor) side = fightMe;
-            else if(actor == testClone && actor != 0) side = fightDummy;
+            else if(actor == fightSparring.Who && actor != 0) side = fightSparring.Side;
             else if(RemoteFor(actor) is { } remote) side = remote.Fight;
             if(side == null || !FightHeadOnScreen(actor, side, now, 0.62f, out var screen)) continue;
             var textSize = ImGui.CalcTextSize(text);

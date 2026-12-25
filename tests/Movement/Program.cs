@@ -190,8 +190,8 @@ namespace GrabbySlappy.Tests {
             h.Call("FightEnd", "");
             Check("over: the game's again", !Taken());
             h.Call("FightStart");
-            h["fightDummyOn"] = true;
-            Check("your test copy: the fight's", Taken());
+            Headless.Set(Headless.Field(h.Get("fightSparring")!.GetType(), "Side")!.GetValue(h.Get("fightSparring"))!, "In", true);
+            Check("an actor of yours or the test copy: the fight's", Taken());
             h.Call("FightEnd", "");
             Headless.Set(h.Get("fightMe")!, "Down", true);
             Check("knocked out: the fight's, till you're up", Taken());
