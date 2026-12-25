@@ -39,6 +39,14 @@ internal static class Spare {
     /// <summary>What's in the list, as an array others keep: the one from before while that has the same in it.</summary>
     internal static T[] Same<T>(T[] was, List<T> now) => was.AsSpan().SequenceEqual(CollectionsMarshal.AsSpan(now)) ? was : now.ToArray();
 
+    /// <summary>...a set and a map others keep: the same, whatever the order.</summary>
+    internal static HashSet<T> Same<T>(HashSet<T> was, HashSet<T> now) => was.SetEquals(now) ? was : new(now);
+    internal static Dictionary<TKey, T> Same<TKey, T>(Dictionary<TKey, T> was, Dictionary<TKey, T> now) where TKey : notnull {
+        if(was.Count != now.Count) return new(now);
+        foreach(var (key, one) in now) if(!was.TryGetValue(key, out var had) || !EqualityComparer<T>.Default.Equals(had, one)) return new(now);
+        return was;
+    }
+
     private static class Pool<TOne> where TOne : class {
         [ThreadStatic] private static Stack<TOne>? free;
         internal static TOne? Take() => free is { Count: > 0 } some ? some.Pop() : null;

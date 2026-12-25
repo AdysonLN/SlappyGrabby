@@ -111,8 +111,9 @@ public sealed partial class Plugin {
             RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Transform(axis, turn)), angle), receiverTouched);
         }
         // (where the hands and feet are - as the animation has them - and the head: kept, the body moved under them)
-        var hold = new List<(string Upper, string Lower, string End, Vector3 At, Quaternion Turn)>();
-        var follow = HipsFollowers(me, body, pose, handSet);
+        using var lent1 = Spare.List(out List<(string Upper, string Lower, string End, Vector3 At, Quaternion Turn)> hold);
+        using var lentFollow = Spare.List(out List<(string Upper, string Lower, string End, Vector3 Local, Quaternion Rel)> follow);
+        HipsFollowers(me, body, pose, handSet, follow);
         foreach(var (upper, lower, end, side) in ReceiverLimbs) {
             if(side >= 0 && handSet != null && handSet[side] != null) continue;   // (a hand that's holding something: left to that)
             var e = BoneIndex(body, pose, end);
@@ -155,15 +156,13 @@ public sealed partial class Plugin {
 
     /// <summary>The hands fingering their own body (pussy, butthole): where each is against the hips now - before the
     /// body's moved.</summary>
-    private unsafe List<(string Upper, string Lower, string End, Vector3 Local, Quaternion Rel)> HipsFollowers(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, HandHold?[]? handSet) {
-        var follow = new List<(string, string, string, Vector3, Quaternion)>();
-        if(handSet == null || !Read(pose, BoneIndex(body, pose, "j_kosi"), out var hipsAt, out var hipsTurn)) return follow;
+    private unsafe void HipsFollowers(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, HandHold?[]? handSet, List<(string Upper, string Lower, string End, Vector3 Local, Quaternion Rel)> follow) {
+        if(handSet == null || !Read(pose, BoneIndex(body, pose, "j_kosi"), out var hipsAt, out var hipsTurn)) return;
         var back = Quaternion.Inverse(hipsTurn);
         foreach(var (upper, lower, end, side) in ReceiverLimbs) {
             if(side < 0 || side >= handSet.Length || handSet[side] is not { Finger: true, Releasing: false } h || h.Actor != actor) continue;
             if(Read(pose, BoneIndex(body, pose, end), out var at, out var turn)) follow.Add((upper, lower, end, Vector3.Transform(at - hipsAt, back), Quaternion.Normalize(back * turn)));
         }
-        return follow;
     }
 
     /// <summary>...and after: each brought back to the same spot against the hips, the arm bending to it.</summary>

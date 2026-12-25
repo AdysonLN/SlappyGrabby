@@ -2,7 +2,7 @@
 # Written by "dotnet run --project tests/Garbage -- write", once one leaves less.
 alone | Bones | emote record | 24
 alone | Bones | crouch before hands | 96
-alone | Bones | soft | 280
+alone | Bones | soft | 56
 alone | Bones | leash | 368
 alone | Bones | climax pose | 96
 alone | Bones | faces | 96
@@ -17,7 +17,7 @@ alone | UiOn | animation sync | 32
 alone | UiOn | leash consent | 64
 alone | UiOn | fight | 24
 alone | UiOn | lineup | 88
-alone | UiOn | dps | 456
+alone | UiOn | dps | 64
 alone | UiOn | remote toys | 280
 alone | UiOn | tits hands | 336
 alone | UiOn | dps rates | 32
@@ -35,7 +35,7 @@ alone | UiOn | face pose export | 32
 alone | UiOn | interaction | 128
 a pair | Bones | emote record | 24
 a pair | Bones | crouch before hands | 96
-a pair | Bones | soft | 568
+a pair | Bones | soft | 96
 a pair | Bones | leash | 368
 a pair | Bones | climax pose | 96
 a pair | Bones | faces | 96
@@ -50,7 +50,7 @@ a pair | UiOn | animation sync | 32
 a pair | UiOn | leash consent | 64
 a pair | UiOn | fight | 24
 a pair | UiOn | lineup | 88
-a pair | UiOn | dps | 488
+a pair | UiOn | dps | 64
 a pair | UiOn | remote toys | 280
 a pair | UiOn | tits hands | 336
 a pair | UiOn | dps rates | 32

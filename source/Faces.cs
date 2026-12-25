@@ -489,13 +489,13 @@ public sealed partial class Plugin {
         // new pose, their change went on twice: the face's C+ sizes doubled on every frame the game left the face be)
         var drawn = w.Drawn is { } wasDrawn && wasDrawn.Length == count ? wasDrawn : null;
         w.Drawn = null;
-        var game = new hkQsTransformf[count];
+        using var lentGame = Spare.Array(count, out hkQsTransformf[] game);
         for(var i = 0; i < count; i++) {
             var now_ = pose->ModelPose[i];
             game[i] = w.Result[i].Rotation.W != 0 && (SameBone(now_, w.Result[i]) || (drawn != null && Near(now_, drawn[i]))) ? w.Base[i] : now_;
         }
         // (each bone against the one it hangs on)
-        var local = new (Vector3 At, Quaternion Turn, Vector3 Size)[count];
+        using var lentLocal = Spare.Array(count, out (Vector3 At, Quaternion Turn, Vector3 Size)[] local);
         for(var i = 0; i < count; i++) {
             int p = parents[i];
             local[i] = p >= 0 && p < i ? Relative(game[p], game[i]) : (V(game[i].Translation), Q(game[i].Rotation), V(game[i].Scale));
@@ -532,7 +532,7 @@ public sealed partial class Plugin {
             shape = new Vector3[count];
             faceShapes[actor] = (Skeletons.Of(pose), tongueRoot, shape);
         }
-        var sizes = new Vector3[count];
+        using var lentSizes = Spare.Array(count, out Vector3[] sizes);
         for(var i = 0; i < count; i++) sizes[i] = local[i].Size;
         // (the animation's own expression taken off first - the face at rest, the eyes still looking where they look)
         var idleLook = m.Idle && m.Style is { } worn ? IdleLookFor(worn.Id) : null;
@@ -730,7 +730,7 @@ public sealed partial class Plugin {
             Blend(FaceBlink, (float)(b < 0.08 ? b / 0.08 : 1.0 - (b - 0.08) / 0.12) *
                 MathF.Min(1f, MathF.Max(sign.Weight, m.Strength) + 0.3f) * (1f - m.KissHide), guide: m.Idle);
         // (back to the character's space: each from the one it hangs on - and written)
-        var result = new hkQsTransformf[count];
+        using var lentResult = Spare.Array(count, out hkQsTransformf[] result);
         var pop = upperLook?.Gesture == IdleGesture.DoubleTake
             ? m.Motion.EyePop * baseAmount * MathF.Min(1.45f, 1 + over * .2f) : 0;
         int popHead = -1, popLeft = -1, popRight = -1;

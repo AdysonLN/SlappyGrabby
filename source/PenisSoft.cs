@@ -164,7 +164,7 @@ public sealed partial class Plugin {
         }
         // (a hole's DPS - mouth, anus, pussy - starting with theirs, or lining up for one: hard at once, as it'll be
         // lined up and go in by its hard shape. A hand's starts as it is)
-        var inHoleNow = new HashSet<nint>();
+        using var lent1 = Spare.Set(out HashSet<nint> inHoleNow);
         foreach(var (from, on, which, _) in dpsNow) if(!DpsHand(which) && !OralLicked(from, on, which)) inHoleNow.Add(from);   // (licked: no shaft there)
         foreach(var a in inHoleNow) if(!softInHoleWas.Contains(a)) softSnapHard.Enqueue(a);
         softInHoleWas.Clear(); softInHoleWas.UnionWith(inHoleNow);
@@ -196,7 +196,7 @@ public sealed partial class Plugin {
         // (never crowded out by the pairs about: a handful at most)
         else foreach(var actor in actorAddresses) if(GposePenisOn(actor) || ActorPermaSoft(actor)) SoftStateOf(actor, now);
         // (each hand on a shaft - yours or anyone's: a stroke's worth of sliding along it, or a slap, makes it harder)
-        var touches = new Dictionary<nint, float>();
+        using var lent2 = Spare.Map(out Dictionary<nint, float> touches);
         void Hand(HandHold? hold) {
             if(hold == null || hold.Releasing || hold.Finger || hold.Pat || hold.Zone < 0 || hold.Zone >= ZoneDef.All.Length || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis) return;
             softHands.TryGetValue(hold, out var was);
@@ -209,11 +209,11 @@ public sealed partial class Plugin {
         foreach(var h in hands) Hand(h);
         foreach(var remote in remotes.Values) foreach(var h in remote.Hands) Hand(h);
         foreach(var set in gposeHands.Values) foreach(var h in set) Hand(h);
-        if(softHands.Count > 16) foreach(var old in softHands.Keys.Where(k => k.Releasing).ToList()) softHands.Remove(old);
+        if(softHands.Count > 16) foreach(var old in softHands.Keys) if(old.Releasing) softHands.Remove(old);
         if(softHands.Count > 48) softHands.Clear();
         foreach(var (_, on, _, finger) in handStrokesNow) if(!finger) touches[on] = (touches.TryGetValue(on, out var t) ? t : 0f) + 0.05f * dt * FirmByStrokes;
         // (turned on: their own holes or mouth in use, or their hand on someone else - it firms up too, a bit slower than touched)
-        var aroused = new Dictionary<nint, float>();
+        using var lent3 = Spare.Map(out Dictionary<nint, float> aroused);
         void Arouse(nint a, float rate) { if(a != 0) aroused[a] = (aroused.TryGetValue(a, out var t) ? t : 0f) + rate * dt; }
         foreach(var (from, on, which, _) in dpsNow) {
             if(from == on) continue;

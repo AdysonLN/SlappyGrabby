@@ -149,8 +149,8 @@ public sealed partial class Plugin {
     private unsafe void ApplyPatKicks() {
         if(patKicks.Count == 0 && patKicksWritten.Count == 0) return;
         var now = clock.Elapsed.TotalSeconds;
-        KeyValuePair<nint, PatKick>[] kicks;
-        lock(patKicks) kicks = new List<KeyValuePair<nint, PatKick>>(patKicks).ToArray();
+        using var lent = Spare.List(out List<KeyValuePair<nint, PatKick>> kicks);
+        lock(patKicks) kicks.AddRange(patKicks);
         foreach(var (actor, kick) in kicks) {
             var u = (float)((now - kick.At) / Math.Max(kick.Period, 0.2));
             if(u >= 1f || !ObjectAlive(actor)) {
@@ -194,9 +194,9 @@ public sealed partial class Plugin {
                 for(var p = bone; p >= 0 && p < parents.Length; p = parents[p]) if(p == above) return true;
                 return false;
             }
-            foreach(var side in new[] { "l", "r" }) {
-                int kougan = BoneIndex(body, pose, $"iv_kougan_{side}"), phys = BoneIndex(body, pose, $"iv_kintama_phys_{side}");
-                foreach(var ball in new[] { kougan, phys }) {
+            for(var side = 0; side < 2; side++) {
+                int kougan = BoneIndex(body, pose, side == 0 ? "iv_kougan_l" : "iv_kougan_r"), phys = side == 0 ? bl : br;
+                foreach(var ball in (ReadOnlySpan<int>)[kougan, phys]) {
                     if(ball < 0 || (ball == phys && kougan >= 0 && Under(phys, kougan)) || (ball == kougan && phys >= 0 && Under(kougan, phys))) continue;
                     if(Read(pose, ball, out var ballAt, out _)) RotateSubtree(body, pose, ball, ballAt, Quaternion.CreateFromAxisAngle(left, ballsBy * rad), patTouched);
                 }

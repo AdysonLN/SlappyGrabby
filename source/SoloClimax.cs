@@ -223,7 +223,7 @@ public sealed partial class Plugin {
         var root = BoneIndex(body, pose, "n_hara");
         if(root < 0 || BoneIndex(body, pose, "j_kosi") < 0) return;
         var tree = Subtree(body, pose, root);
-        var before = new Dictionary<int, hkQsTransformf>(tree.Length);
+        using var lentBefore = Spare.Map(out Dictionary<int, hkQsTransformf> before);
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return;
@@ -243,10 +243,11 @@ public sealed partial class Plugin {
             RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(axis, angle), soloTouched);
         }
         // (the feet: kept where they stand - the legs bend to them)
-        var feet = new List<(string Upper, string Lower, string End, Vector3 At, Quaternion Turn)>();
+        using var lent1 = Spare.List(out List<(string Upper, string Lower, string End, Vector3 At, Quaternion Turn)> feet);
         foreach(var (upper, lower, end, side) in ReceiverLimbs)
             if(side < 0 && Read(pose, BoneIndex(body, pose, end), out var endAt, out var endTurn)) feet.Add((upper, lower, end, endAt, endTurn));
-        var follow = HipsFollowers(actor, body, pose, handSet);
+        using var lentFollow = Spare.List(out List<(string Upper, string Lower, string End, Vector3 Local, Quaternion Rel)> follow);
+        HipsFollowers(actor, body, pose, handSet, follow);
         climaxMoved.Add(actor);
         // the rocking: from a little under once a second to over twice, as it builds - stopping as it hits
         var ts = (float)t;

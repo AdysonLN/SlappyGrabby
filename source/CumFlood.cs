@@ -251,28 +251,23 @@ public sealed partial class Plugin {
     private unsafe void DrawFlood(nint me, double now, Vector3 mouth, bool known) {
         CameraPosition(out var camera);
         // the stream, newest (at the hole) first: runs between the pauses
-        var runs = new List<List<Vector3>>();
-        var widths = new List<List<float>>();
-        List<Vector3>? run = null;
-        List<float>? runWidths = null;
+        using var lentPoints = Spare.List(out List<(Vector3 At, float Width)> pts);   // (all the runs, one after another)
+        using var lentRuns = Spare.List(out List<int> runs);                          // (where each starts in it)
         for(var i = floodPoints.Count - 1; i >= 0; i--) {
             var p = floodPoints[i];
-            if(run == null || (i + 1 < floodPoints.Count && floodPoints[i + 1].Starts) || Vector3.Distance(run[^1], p.At) > 0.2f) {
-                run = new(); runWidths = new(); runs.Add(run); widths.Add(runWidths);
+            if(runs.Count == 0 || (i + 1 < floodPoints.Count && floodPoints[i + 1].Starts) || Vector3.Distance(pts[^1].At, p.At) > 0.2f) {
+                runs.Add(pts.Count);
                 // (the newest run still pouring: it starts right at the hole)
-                if(runs.Count == 1 && known && !floodPaused) { run.Add(mouth); runWidths.Add(p.Width); }
+                if(runs.Count == 1 && known && !floodPaused) pts.Add((mouth, p.Width));
             }
-            run.Add(p.At); runWidths!.Add(p.Width);
+            pts.Add((p.At, p.Width));
         }
         // (cut into tubes of five points, each starting where the one before ended)
-        var tubes = new List<(Vector3[] P, float[] W)>();
+        using var lentTubes = Spare.List(out List<(int From, int Count)> tubes);
         for(var r = 0; r < runs.Count; r++) {
-            var pts = runs[r];
-            if(pts.Count < 2) continue;
-            for(var start = 0; start < pts.Count - 1 && tubes.Count < FloodStreamSlots.Length * StrandTubes; start += StrandPoints - 1) {
-                var n = Math.Min(StrandPoints, pts.Count - start);
-                tubes.Add((pts.GetRange(start, n).ToArray(), widths[r].GetRange(start, n).ToArray()));
-            }
+            var end = r + 1 < runs.Count ? runs[r + 1] : pts.Count;
+            for(var start = runs[r]; start < end - 1 && tubes.Count < FloodStreamSlots.Length * StrandTubes; start += StrandPoints - 1)
+                tubes.Add((start, Math.Min(StrandPoints, end - start)));
         }
         var anchor = known ? mouth : (Root(me, out var meAt, out _, out _) ? meAt : camera);
         for(var slot = 0; slot < FloodStreamSlots.Length; slot++) {
@@ -284,18 +279,19 @@ public sealed partial class Plugin {
                 var have = index < tubes.Count ? tubes[index] : default;
                 for(var k = 0; k < StrandPoints; k++) {
                     var bone = tube * 5 + k;
-                    if(have.P == null) { PutStrandBone(pose, bone, standAt, toModel, standScale, anchor, Quaternion.Identity, 0.0001f, k); continue; }
-                    var last = have.P.Length - 1;
+                    if(have.Count == 0) { PutStrandBone(pose, bone, standAt, toModel, standScale, anchor, Quaternion.Identity, 0.0001f, k); continue; }
+                    var last = have.Count - 1;
                     var n = Math.Min(k, last);
-                    var along = SafeNormal(have.P[Math.Min(n + 1, last)] - have.P[Math.Max(n - 1, 0)], -Vector3.UnitY);
+                    var (at, width) = pts[have.From + n];
+                    var along = SafeNormal(pts[have.From + Math.Min(n + 1, last)].At - pts[have.From + Math.Max(n - 1, 0)].At, -Vector3.UnitY);
                     // (its wide side to the camera - a falling stream seen full on, not edge on)
-                    var up = camera - have.P[n];
+                    var up = camera - at;
                     up -= along * Vector3.Dot(up, along);
                     up = SafeNormal(up, Vector3.Cross(along, Vector3.UnitX));
                     var across = Vector3.Cross(up, along);
                     var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
-                    var grow = k <= last ? MathF.Max(have.W[n], 0.0001f) : 0.0001f;
-                    PutStrandBone(pose, bone, standAt, toModel, standScale, have.P[n], turn, grow, k);
+                    var grow = k <= last ? MathF.Max(width, 0.0001f) : 0.0001f;
+                    PutStrandBone(pose, bone, standAt, toModel, standScale, at, turn, grow, k);
                 }
             }
         }

@@ -113,14 +113,14 @@ public sealed partial class Plugin {
         if(count <= 0 || count > 1024) return;
         var parents = pose->Skeleton->ParentIndices;
         var names = FaceBoneIndex(pose);
-        var local = new (Vector3 At, Quaternion Turn, Vector3 Size)[count];
-        var game = new hkQsTransformf[count];
+        using var lentLocal = Spare.Array(count, out (Vector3 At, Quaternion Turn, Vector3 Size)[] local);
+        using var lentGame = Spare.Array(count, out hkQsTransformf[] game);
         for(var i = 0; i < count; i++) game[i] = pose->ModelPose[i];
         for(var i = 0; i < count; i++) {
             int p = parents[i];
             local[i] = p >= 0 && p < i ? Relative(game[p], game[i]) : (V(game[i].Translation), Q(game[i].Rotation), V(game[i].Scale));
         }
-        var touched = new bool[count];
+        using var lentTouched = Spare.Array(count, out bool[] touched);
         for(var side = 0; side < 2; side++) {
             var weight = Math.Clamp(amount[side], 0f, 1f);
             if(weight <= 0.002f) continue;
@@ -134,8 +134,8 @@ public sealed partial class Plugin {
             }
         }
         // (back to the body's space - only the lids and what hangs on them written)
-        var result = new hkQsTransformf[count];
-        var moved = new bool[count];
+        using var lentResult = Spare.Array(count, out hkQsTransformf[] result);
+        using var lentMoved = Spare.Array(count, out bool[] moved);
         for(var i = 0; i < count; i++) {
             int p = parents[i];
             moved[i] = touched[i] || (p >= 0 && p < i && moved[p]);

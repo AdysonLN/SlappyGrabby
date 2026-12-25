@@ -54,8 +54,8 @@ public sealed partial class Plugin {
     internal static Vector3 DpsPath(Vector3[] p, float round, float s) {
         var n = p.Length;
         if(n < 2) return n == 1 ? p[0] : default;
-        var at = new float[n];   // (how far along each point is)
-        var len = new float[n];
+        using var lentAt = Spare.Array(n, out float[] at);   // (how far along each point is)
+        using var lentLen = Spare.Array(n, out float[] len);
         for(var i = 0; i < n - 1; i++) { len[i] = Vector3.Distance(p[i + 1], p[i]); at[i + 1] = at[i] + len[i]; }
         Vector3 Way(int i) => len[i] > 1e-6f ? (p[i + 1] - p[i]) / len[i] : i > 0 ? Way(i - 1) : Vector3.UnitZ;
         // a corner: rounded within its reach either side (never more than a good part of the lines it joins)
@@ -77,7 +77,9 @@ public sealed partial class Plugin {
         // that one's spot - true: that one's into theirs) - any number at once
         public readonly List<(string To, int Hole, bool Bottom)> Links = new();
         public readonly HashSet<(string To, int Hole, bool Bottom)> Anal = new();   // (of those: on the butthole instead)
-        public readonly HashSet<string> Said = new();   // (what of it you've been told in chat)
+        public readonly HashSet<string> Said = new();   // (what of it you've been told in chat - each by its SaidAs)
+        internal static string SaidAs(int hole, bool bottom) => hole is >= 0 and < 8 ? saidNames[hole * 2 + (bottom ? 1 : 0)] : $"{hole}{(bottom ? 'b' : 't')}";
+        private static readonly string[] saidNames = Enumerable.Range(0, 16).Select(i => $"{i / 2}{(i % 2 == 1 ? 'b' : 't')}").ToArray();
         public DpsHole?[] Holes = new DpsHole?[3];
         public readonly HashSet<string> Accepts = new();   // whom they've said yes to, right now
         public readonly HashSet<string> Denies = new();    // whom they've just said no to (their ask over)
@@ -506,6 +508,16 @@ public sealed partial class Plugin {
     private string Occupant(nint who, bool shaft = false) =>
         who == 0 ? "someone" : who == (Objects.LocalPlayer?.Address ?? 0) ? (shaft ? "your own hand" : "your own") : NameOf(who);
 
+    /// <summary>Anything of this side's is with that one.</summary>
+    private static bool DpsLinked(DpsSide side, string with) {
+        foreach(var link in side.Links) if(link.To == with) return true;
+        return false;
+    }
+
+    /// <summary>What's no longer going with you isn't said any more: told again if it starts again.</summary>
+    private static void DpsSaidStill(DpsSide side, string mine) =>
+        side.Said.RemoveWhere(k => !side.Links.Exists(l => l.To == mine && DpsSide.SaidAs(l.Hole, l.Bottom) == k));
+
     /// <summary>(Every frame) one of yours: someone else in that spot of yours (a bottom, your own hand) or with your
     /// shaft (a top, your own hand) first - over, saying so; otherwise it's in, and keeps it.</summary>
     private bool DpsHoldOrStop(Dictionary<int, nint> held, MyDps m, nint self) {
@@ -523,7 +535,7 @@ public sealed partial class Plugin {
     /// <summary>A pair's link with you is turned away: someone else is in that spot of yours (their top) or has your
     /// shaft (their bottom), as <paramref name="held"/> has it - and it isn't theirs, in already.</summary>
     private bool DpsTurnedAway(Dictionary<int, nint> held, RemotePlayer remote, int hole, bool bottom) =>
-        !remote.Dps.Said.Contains($"{hole}{(bottom ? 'b' : 't')}") && (bottom ? PairTopUsesShaft(remote, hole) && DpsShaftElsewhere(held, RealActor(remote.Owner), hole, out _)
+        !remote.Dps.Said.Contains(DpsSide.SaidAs(hole, bottom)) && (bottom ? PairTopUsesShaft(remote, hole) && DpsShaftElsewhere(held, RealActor(remote.Owner), hole, out _)
             : held.TryGetValue(hole, out var holder) && holder != RealActor(remote.Owner));
 
     private void DpsStop(MyDps one, string why) {
@@ -597,8 +609,8 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         if(Objects.LocalPlayer is not { } self) { dpsNow = Array.Empty<(nint, nint, int, DpsHole)>(); dpsAsking = string.Empty; dpsHeld.Clear(); return; }
         var mine = MyIdent();
-        var active = new List<(nint, nint, int, DpsHole)>();
-        var analNow = new HashSet<(nint From, nint On, int Which)>();
+        using var lent3 = Spare.List(out List<(nint, nint, int, DpsHole)> active);
+        using var lent4 = Spare.Set(out HashSet<(nint From, nint On, int Which)> analNow);
         // (a Lalafell: none of it at all - no spots, no markers, nobody's into theirs or theirs into anybody's)
         var small = SelfLalafell;
         if(small) dpsPicking = -1;
@@ -607,7 +619,7 @@ public sealed partial class Plugin {
         if((!config.DpsOn || NoFollowHere || small) && myDps.Count > 0) DpsStop("stopped.");
         // each of your spots takes one at a time, and your shaft goes one place: whoever's in keeps it - a pair's already
         // in (said yes to, even out of sight a moment), then yours already in (gone a moment or not); one new is turned away
-        var occupied = new Dictionary<int, nint>();
+        using var lent5 = Spare.Map(out Dictionary<int, nint> occupied);
         if(!off && !small) {
             foreach(var remote in remotes.Values) {
                 // (not said yes to - in sight or not: not in with you, so back again it's new)
@@ -615,7 +627,7 @@ public sealed partial class Plugin {
                 if(remote.Owner != 0 && DrawnLalafell(remote.Owner)) continue;
                 // (yours into theirs: only while their spot's set up - DPS off there, nothing of yours is in it)
                 foreach(var (to, hole, bottom) in remote.Dps.Links)
-                    if(to == mine && remote.Dps.Said.Contains($"{hole}{(bottom ? 'b' : 't')}") && (!bottom || TheirHole(remote, hole) is { Set: true } && PairTopUsesShaft(remote, hole)))
+                    if(to == mine && remote.Dps.Said.Contains(DpsSide.SaidAs(hole, bottom)) && (!bottom || TheirHole(remote, hole) is { Set: true } && PairTopUsesShaft(remote, hole)))
                         occupied.TryAdd(bottom ? ShaftKey(hole) : hole, RealActor(remote.Owner));
             }
             foreach(var m in myDps)
@@ -626,7 +638,8 @@ public sealed partial class Plugin {
         }
 
         // yours: gone, too far for a moment, or ended by them - over
-        foreach(var m in myDps.ToArray()) {
+        using var lent6 = Spare.List(myDps, out var mineNow);
+        foreach(var m in mineNow) {
             // (drawn as a Lalafell or a child since - them or you: over)
             if(ObjectAlive(m.Target) && LalaGuard(m.Target)) { DpsStop(m, "stopped."); continue; }
             var pet = !LocalOne(m.Target) && LocalOrPet(m.Target);
@@ -685,8 +698,8 @@ public sealed partial class Plugin {
         // the pairs': each one's with you (if you said yes) or with another pair (if that one did)
         // (ones you ended: their game's dropped it - the no's over, they can start one again right away)
         if(dpsEndedSoft.Count > 0)
-            foreach(var uid in dpsEndedSoft.ToList()) {
-                var still = remotes.TryGetValue(uid, out var r) && r.Dps.Links.Any(l => l.To == mine);
+            foreach(var uid in dpsEndedSoft) {
+                var still = remotes.TryGetValue(uid, out var r) && DpsLinked(r.Dps, mine);
                 var held = dpsDenied.TryGetValue(uid, out var till) && till > DateTime.UtcNow;
                 if(!still || !held) { if(!still) dpsDenied.Remove(uid); dpsEndedSoft.Remove(uid); }
             }
@@ -713,7 +726,7 @@ public sealed partial class Plugin {
                         else if(TheirHole(remote, hole) is { Set: true } into) { active.Add((self.Address, remote.Owner, hole, into)); if(PairTopUsesShaft(remote, hole)) occupied.TryAdd(ShaftKey(hole), RealActor(remote.Owner)); }
                         else continue;
                         if(d.Anal.Contains((to, hole, bottom))) analNow.Add((active[^1].Item1, active[^1].Item2, hole));
-                        if(d.Said.Add($"{hole}{(bottom ? 'b' : 't')}")) {
+                        if(d.Said.Add(DpsSide.SaidAs(hole, bottom))) {
                             // (the mouth, a hand on the butthole)
                             if(d.Anal.Contains((to, hole, bottom)) && hole == 2)
                                 Say(bottom ? $"[Slappy & Grabby] DPS: {NameOf(remote.Owner)} has their mouth on your anus. /slappy stop ends it."
@@ -745,7 +758,7 @@ public sealed partial class Plugin {
                     if(active.Count > otherWas && d.Anal.Contains((to, hole, bottom))) analNow.Add((active[^1].Item1, active[^1].Item2, hole));
                 }
                 // (what's no longer going with you: told again if it starts again)
-                d.Said.RemoveWhere(k => !d.Links.Any(l => l.To == mine && $"{l.Hole}{(l.Bottom ? 'b' : 't')}" == k));
+                if(d.Said.Count > 0) DpsSaidStill(d, mine);
             }
         // GPose: who's posed into whom there (picked in the DPS tab) - on your screen only, as all of GPose is
         // (...and out of it, between you and actors of your own - the actors' panel's Scene)
@@ -766,8 +779,10 @@ public sealed partial class Plugin {
         if(dpsPoseKinds.Count > 0) foreach(var key in dpsPoseKinds.Keys.ToList()) if(!dpsPose.Contains(key)) dpsPoseKinds.Remove(key);
         DpsPoseByIpcPrune();   // (whatever's left GPose's list - gone, taken off, cleared: no longer the other plugin's)
         // (the same one twice - both sides started it: once)
-        dpsNow = active.Distinct().ToArray();
-        dpsAnal = analNow;
+        using var lentOnce = Spare.List(out List<(nint, nint, int, DpsHole)> once);
+        foreach(var one in active) if(!once.Contains(one)) once.Add(one);
+        dpsNow = Spare.Same(dpsNow, once);
+        dpsAnal = Spare.Same(dpsAnal, analNow);
         dpsFinger = fingerNow ?? dpsFingerNone;
         TitsLeadsFind();
         if(!Client.IsGPosing) { dpsBeforeGpose = dpsNow; dpsAnalBeforeGpose = dpsAnal; }   // (what's going, should GPose come next - GposeScene.cs)
@@ -775,13 +790,15 @@ public sealed partial class Plugin {
         foreach(var (shaft, on, which, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); if(which == 2) MouthRoomNote(on); }
         DpsLogTick();
         SoftLogTick();
-        if(dpsLeft.Count > 0) foreach(var key in dpsLeft.Keys.ToArray()) if(!active.Any(a => a.Item1 == key)) { dpsLeft.Remove(key); dpsAfter.Remove(key); dpsAcrossAfter.Remove(key); }
-        if(dpsWeight.Count > 0) foreach(var key in dpsWeight.Keys.ToArray()) if(!active.Any(a => a.Item1 == key)) dpsWeight.Remove(key);
+        using var lentGoing = Spare.Set(out HashSet<nint> going);
+        foreach(var (shaft, _, _, _) in active) going.Add(shaft);
+        foreach(var key in dpsLeft.Keys) if(!going.Contains(key)) { dpsLeft.Remove(key); dpsAfter.Remove(key); dpsAcrossAfter.Remove(key); }
+        foreach(var key in dpsWeight.Keys) if(!going.Contains(key)) dpsWeight.Remove(key);
         // (whoever stopped asking: their "once" is used up)
-        if(dpsOnce.Count > 0) dpsOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || !r.Dps.Links.Any(l => l.To == mine));
+        foreach(var uid in dpsOnce) if(!remotes.TryGetValue(uid, out var r) || !DpsLinked(r.Dps, mine)) dpsOnce.Remove(uid);
 
         dpsAsking = asking;
-        dpsHeld = occupied;
+        dpsHeld = Spare.Same(dpsHeld, occupied);
         dpsAskingHole = askingHole;
         dpsAskingBottom = askingBottom;
         // (one question at a time: hands, the leash, undressing, a fight - then this)
@@ -1147,7 +1164,7 @@ public sealed partial class Plugin {
         if(!DpsChain(from, out var chain, out var whichChain) || !DpsHoleWorld(on, which, hole, out var holeAt, out _, out var holeMid, out var holeInside)) return;
         var body = HandBody(from);
         // from what the game (and the bounce) left - not from last frame's bend
-        var starts = new Dictionary<int, hkQsTransformf>();
+        using var lent1 = Spare.Map(out Dictionary<int, hkQsTransformf> starts);
         // (moved already this frame with the body - a crouch, a kiss's legs: from there, as it is now. What that noted
         // as "before" is before the crouch - started from that, the shaft stayed where the body isn't any more)
         foreach(var index in Subtree(body, pose, chain[0])) {
@@ -1178,18 +1195,18 @@ public sealed partial class Plugin {
                 model = null; modelOff = true;
                 break;
             }
-        var startAt = new Vector3[count];
-        var startTurn = new Quaternion[count];
+        using var lentStartAt = Spare.Array(count, out Vector3[] startAt);
+        using var lentStartTurn = Spare.Array(count, out Quaternion[] startTurn);
         for(var i = 0; i < count; i++) {
             if(!starts.TryGetValue(chain[i], out var joint)) return;
             startAt[i] = ToVector(joint.Translation);
             startTurn[i] = DpsQ(joint);
         }
-        var places = new Vector3[count];
-        var turns = new Quaternion[count];
+        using var lentPlaces = Spare.Array(count, out Vector3[] places);
+        using var lentTurns = Spare.Array(count, out Quaternion[] turns);
         DpsDrawn(model, startAt, startTurn, places, turns);
         for(var i = 0; i < count; i++) if(!float.IsFinite(places[i].X + places[i].Y + places[i].Z) || !float.IsFinite(turns[i].W)) return;
-        var along = new float[count];
+        using var lentAlong = Spare.Array(count, out float[] along);
         for(var i = 1; i < count; i++) along[i] = along[i - 1] + Vector3.Distance(places[i], places[i - 1]);
         var tip = count > 1 ? along[count - 1] - along[count - 2] : 0.03f;
         // (the skin goes on past the last joint - the glans: as far as this body's own model does, where that's known)
@@ -1269,7 +1286,7 @@ public sealed partial class Plugin {
                 if(radius > 0f && weight > 0.5f && length - far > 0f) HoleFitNote(on, which, radius);
             }
         }
-        var keptAll = new float[count];
+        var keptAll = new float[count];   // (its own: DpsLeftAs keeps it)
         Array.Fill(keptAll, 1f);
         if(DpsLogging(from, on)) {
             dpsLog!.Append("R f=").Append(renderFrame).Append(" dt=").Append(LogN(lastDt)).Append(" spot=").Append(which).Append(" joints=").Append(count)
@@ -1284,7 +1301,8 @@ public sealed partial class Plugin {
         if(weight <= 0.001f) { DpsLeftAs(from, pose, chain, keptAll); return; }
         dpsBentAt[from] = renderFrame;
         // the line it follows: straight to the spot, then on along the way in
-        var line = new[] { baseAt, entry, between, deepest };
+        using var lentLine = Spare.Array(4, out Vector3[] line);
+        (line[0], line[1], line[2], line[3]) = (baseAt, entry, between, deepest);
         Vector3 Path(float s) => DpsPath(line, length * 0.22f, s);
         // as deep as it goes: the point between the spot and the inside point. What's past it is pushed into itself -
         // only that part: the joints past the point bunched up at it and shrunk away (the tip with them), the rest of
@@ -1300,9 +1318,11 @@ public sealed partial class Plugin {
             return s + (mapped - s) * knotHold;
         }
         float Placed(float s) => Pushed(Knot(s));
-        var bentAt = (Vector3[])places.Clone();
-        var bentTurn = (Quaternion[])turns.Clone();
-        var shrunk = new float[count];
+        using var lentBentAt = Spare.Array(count, out Vector3[] bentAt);
+        using var lentBentTurn = Spare.Array(count, out Quaternion[] bentTurn);
+        places.CopyTo(bentAt, 0);
+        turns.CopyTo(bentTurn, 0);
+        using var lentShrunk = Spare.Array(count, out float[] shrunk);
         Array.Fill(shrunk, 1f);
         for(var i = 0; i < count; i++) {
             var at = bentAt[i];
@@ -1342,9 +1362,10 @@ public sealed partial class Plugin {
         // (the mouth: each joint thinned across - not along - as far as its skin's in (the middle of its stretch of the
         // shaft: the last's, of the glans): from a little before the lips, all of it just past them. Which way is along:
         // toward the next joint, in this one's own axes. Never under what's shrunk all the way past the point)
+        using var lentAcross = Spare.Array(count, out Vector3[] thinned);
         Vector3[]? across = null;
         if(thin < 0.999f && count > 1) {
-            across = new Vector3[count];
+            across = thinned;
             for(var i = 0; i < count; i++) {
                 var inside = (Placed(0.5f * (along[i] + (i < count - 1 ? along[i + 1] : along[i] + tip))) - far) * size;
                 var by = 1f + (thin - 1f) * weight * SmoothStep(Math.Clamp((inside + MouthThinBefore) / (MouthThinBefore + MouthThinPast), 0f, 1f));
@@ -1355,13 +1376,13 @@ public sealed partial class Plugin {
             }
         }
         // as to be written: what comes after us taken back off
-        var leftAt = new Vector3[count];
-        var leftTurn = new Quaternion[count];
+        using var lentLeftAt = Spare.Array(count, out Vector3[] leftAt);
+        using var lentLeftTurn = Spare.Array(count, out Quaternion[] leftTurn);
         DpsUndrawn(model, bentAt, bentTurn, leftAt, leftTurn);
         for(var i = 0; i < count; i++)
             if(!float.IsFinite(leftAt[i].X + leftAt[i].Y + leftAt[i].Z) || !float.IsFinite(leftTurn[i].W)) { DpsLeftAs(from, pose, chain, keptAll); return; }
         // written: the joints so; whatever else hangs off one goes with it
-        var jointOf = new Dictionary<int, int>(count);
+        using var lent2 = Spare.Map(out Dictionary<int, int> jointOf);
         for(var i = 0; i < count; i++) jointOf[chain[i]] = i;
         var parents = pose->Skeleton->ParentIndices;
         foreach(var (index, start) in starts) {

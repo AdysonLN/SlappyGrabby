@@ -34,6 +34,9 @@ internal static class Pieces {
         using(Spare.Lists(out Dictionary<string, List<int>> lists)) Program.Case("...given back with its lists, all empty", lists.Count == 0 && under.Count == 0);
         var kept = new nint[] { 1, 2 };
         Program.Case("the same in it: the same array - else a new one", ReferenceEquals(Spare.Same(kept, new() { 1, 2 }), kept) && Spare.Same(kept, new() { 2, 1 }).SequenceEqual(new nint[] { 2, 1 }) && Spare.Same(kept, new()).Length == 0);
+        var (set1, map1) = (new HashSet<int> { 1, 2 }, new Dictionary<int, int> { [1] = 5 });
+        Program.Case("...a set and a map too", ReferenceEquals(Spare.Same(set1, new HashSet<int> { 2, 1 }), set1) && Spare.Same(set1, new HashSet<int> { 1, 3 }).Contains(3) &&
+            ReferenceEquals(Spare.Same(map1, new Dictionary<int, int> { [1] = 5 }), map1) && Spare.Same(map1, new Dictionary<int, int> { [1] = 6 })[1] == 6 && Spare.Same(map1, new Dictionary<int, int>()).Count == 0);
         long Left() {
             var before = System.GC.GetAllocatedBytesForCurrentThread();
             for(var i = 0; i < 100; i++) {

@@ -92,7 +92,8 @@ public sealed partial class Plugin {
         if(owner == self.Address) return true;
         var dps = dpsNow;
         var strokes = handStrokesNow;
-        var scene = new HashSet<nint> { self.Address };
+        using var lent = Spare.Set(out HashSet<nint> scene);
+        scene.Add(self.Address);
         // (from you out, one DPS at a time - till nobody more joins)
         for(var grew = true; grew;) {
             grew = false;
