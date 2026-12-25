@@ -16,7 +16,7 @@ public sealed partial class Plugin {
     private volatile bool renderBehind;       // (Customize+ was seen running before us)
     /// <summary>Whether Customize+ has changed the bones by the time we pose them.</summary>
     private bool CustomizeBeforeUs => renderBehind;
-    private long renderOrderAt;               // (looked last)
+    private readonly OrderLooks renderLooks = new();
     private DateTime renderOnAt;
     private const int RenderHooksMost = 12;   // (never on and on: something keeps getting in front - left at that)
 
@@ -36,6 +36,8 @@ public sealed partial class Plugin {
 
     private void HookRender(nint address) {
         renderAddress = address;
+        if(renderHooks.Count == 0) Interface.ActivePluginsChanged += PluginsChanged;
+        renderLooks.Again();
         Hook<RenderDelegate>? mine = null;
         var original = new HookOriginal<RenderDelegate>();
         mine = Hooked(original, address, (a1, a2, a3, a4) =>
@@ -46,18 +48,19 @@ public sealed partial class Plugin {
         renderOnAt = DateTime.UtcNow;
     }
 
+    private void PluginsChanged(Dalamud.Plugin.IActivePluginsChangedEventArgs _) => renderLooks.Again();
+
     private void UnhookRender() {
+        Interface.ActivePluginsChanged -= PluginsChanged;
         for(var i = renderHooks.Count - 1; i >= 0; i--) {
             try { renderHooks[i].Disable(); renderHooks[i].Dispose(); } catch(Exception ex) { Log.Warning($"[unload] {ex.Message}"); }
         }
         renderHooks.Clear();
     }
 
-    /// <summary>(In the bone update, once a second:) is Customize+ further up the calls that got here - run before us?</summary>
+    /// <summary>(In the bone update, now and then - OrderLooks.cs:) is Customize+ further up the calls that got here - run before us?</summary>
     private void LookAtRenderOrder() {
-        var now = Environment.TickCount64;
-        if(renderBehind || now - renderOrderAt < 1000) return;
-        renderOrderAt = now;
+        if(renderBehind || !renderLooks.Due(Environment.TickCount64)) return;
         try {
             var calls = new StackTrace(false);
             for(var i = 0; i < calls.FrameCount; i++)
