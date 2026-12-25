@@ -247,7 +247,7 @@ public sealed partial class Plugin {
 
     private static readonly int PenisZone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Penis);
 
-    private readonly Dictionary<nint, LooseRun> looseRuns = new();
+    private readonly Dictionary<nint, LooseRun> looseRuns = ByAddress.Map<LooseRun>();
     private readonly Dictionary<int, hkQsTransformf> looseStarts = new();
     private readonly HashSet<int> looseTouched = new();
     private readonly HashSet<int> looseTree = new();
@@ -290,7 +290,7 @@ public sealed partial class Plugin {
         remote.DangleStyle = d.TryGetProperty("dgy", out var st) && st.ValueKind == JsonValueKind.Number && st.TryGetInt32(out var styleAt) ? Math.Clamp(styleAt, 0, LooseStyles.Length - 1) : 0;
     }
 
-    private readonly Dictionary<nint, LooseRun> looseRunsPenis = new();
+    private readonly Dictionary<nint, LooseRun> looseRunsPenis = ByAddress.Map<LooseRun>();
 
     /// <summary>The bone update: your loose parts, and your pairs'. The penis first of all (before grabs): a hand that
     /// takes it takes it where it hangs - the rest after the hands, the leash, the carry.</summary>

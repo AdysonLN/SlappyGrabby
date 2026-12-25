@@ -16,7 +16,7 @@ public sealed partial class Plugin {
         public Vector3 Nudge;     // (cm: +X left, +Y up, +Z forward - its own)
         public float NudgeTurn;   // (degrees)
     }
-    private readonly Dictionary<nint, ScenePlace> scenePlaces = new();
+    private readonly Dictionary<nint, ScenePlace> scenePlaces = ByAddress.Map<ScenePlace>();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Mover, nint Other, int Which, bool MoverGives)> sceneAlignAsked = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Mover, Vector3 By, float Turn, string? Failed)> sceneAlignDone = new();
 

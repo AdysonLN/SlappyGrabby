@@ -204,7 +204,39 @@ internal static class Program {
             return all.Count == 2 && all.Contains(Me.Address) && ident.Length == 24 && ident == (string)h.Call("MyIdent")! && ident == (string)h.Call("IdentOf", Me.Address)!;
         });
 
-        // ---- who has gone, noted (Presence.cs): nothing's let go of for it yet
+        // ---- what's kept by their address (source/ByAddress.cs): every field of the plugin's own, but those in tests/Structure/byaddress.txt
+        Case("somebody else at the address of one who's gone: nothing of the one before, whatever's kept of you stays", h => {
+            var all = Kept(h);
+            IdOf(Pal, 0xA1);
+            Phase();
+            foreach(var (_, map, key) in all) { Keep(map, key, Me.Address); Keep(map, key, Pal.Address); }
+            h["gposeEditing"] = Pal.Address;
+            Phase();
+            var lost = all.Where(a => !Has(a.Map, a.Key, Me.Address) || !Has(a.Map, a.Key, Pal.Address)).Select(a => a.Name).ToList();
+            IdOf(Pal, 0xB2);
+            Phase();
+            IdOf(Pal, 0);
+            var wrong = all.Where(a => !Has(a.Map, a.Key, Me.Address) || Has(a.Map, a.Key, Pal.Address)).Select(a => a.Name).ToList();
+            Console.WriteLine($"     {all.Count} fields");
+            if(lost.Count + wrong.Count > 0) throw new InvalidOperationException($"dropped with nobody gone: {string.Join(" ", lost)}; not right after: {string.Join(" ", wrong)}");
+            return all.Count > 200 && (nint)h.Get("gposeEditing")! == 0;
+        });
+        Case("...another zone: yours stay, somebody's who isn't there goes, though never seen going. Logged out: all of it goes", h => {
+            var all = Kept(h);
+            Noted(h, () => {
+                Phase();
+                foreach(var (_, map, key) in all) { Keep(map, key, Me.Address); Keep(map, key, Gone); }
+                Zone(131);
+                Phase();
+            }, false);
+            var wrong = all.Where(a => !Has(a.Map, a.Key, Me.Address) || Has(a.Map, a.Key, Gone)).Select(a => a.Name).ToList();
+            var leave = Headless.Dll.GetType("GrabbySlappy.Presence", true)!.GetMethod("Leave", Headless.Any)!;
+            leave.Invoke(null, [Enum.Parse(leave.GetParameters()[0].ParameterType, "LoggedOut"), ""]);
+            wrong.AddRange(all.Where(a => Has(a.Map, a.Key, Me.Address)).Select(a => a.Name + " (logged out)"));
+            return wrong.Count == 0 ? true : throw new InvalidOperationException(string.Join(" ", wrong));
+        });
+
+        // ---- who has gone, noted (Presence.cs)
         Case("who goes, who's somebody else, and everybody left behind: in the log, with logging on", h => {
             var told = Noted(h, () => {
                 Phase();
@@ -229,6 +261,30 @@ internal static class Program {
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
+
+    /// <summary>Every field of the plugin's that's kept by an address and isn't in the list of those that aren't dropped with who was there.</summary>
+    private static List<(string Name, object Map, Type Key)> Kept(Headless h) {
+        var listed = File.ReadAllLines(Path.Combine(Headless.Meta("Here"), "..", "Structure", "byaddress.txt")).Where(l => l.StartsWith("  Plugin.")).Select(l => l.Trim()["Plugin.".Length..]).ToHashSet();
+        var all = new List<(string, object, Type)>();
+        foreach(var field in Headless.PluginType.GetFields(Headless.Any)) {
+            if(listed.Contains(field.Name) || field.FieldType is not { IsGenericType: true } type || type.GetGenericTypeDefinition().Name is not ("Dictionary`2" or "ConcurrentDictionary`2" or "HashSet`1")) continue;
+            var key = type.GetGenericArguments()[0];
+            if(key == typeof(nint) || key.IsGenericType && key.FullName!.StartsWith("System.ValueTuple") && key.GetGenericArguments().Contains(typeof(nint))) all.Add((field.Name, h.Get(field.Name)!, key));
+        }
+        return all;
+    }
+
+    private static object KeyOf(Type key, nint who) => key == typeof(nint) ? who
+        : Activator.CreateInstance(key, key.GetGenericArguments().Select(t => t == typeof(nint) ? who : t == typeof(string) ? "invented" : Activator.CreateInstance(t)).ToArray())!;
+
+    private static void Keep(object map, Type key, nint who) {
+        var one = KeyOf(key, who);
+        if(map is IDictionary by) by[one] = map.GetType().GetGenericArguments()[1] is { IsValueType: true } value ? Activator.CreateInstance(value) : null;
+        else map.GetType().GetMethod("Add")!.Invoke(map, [one]);
+    }
+
+    private static bool Has(object map, Type key, nint who) =>
+        map is IDictionary by ? by.Contains(KeyOf(key, who)) : (bool)map.GetType().GetMethod("Contains", [key])!.Invoke(map, [KeyOf(key, who)])!;
 
     private static void Phase() => Headless.Dll.GetType("GrabbySlappy.Presence", true)!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["the tick"]);
     private static unsafe void IdOf(IPlayerCharacter who, uint id) => ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who.Address)->EntityId = id;

@@ -116,7 +116,7 @@ public sealed partial class Plugin {
     // (let go of - the string unclipped, the holder gone: off they float, up and away. A player: till they move, or
     // 40 s; an NPC: 40 s - then gone from your screen)
     private readonly Dictionary<nint, (float Since, Vector3 RealAt, bool Npc)> balloonAway = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, byte> balloonGone = new();   // (NPCs floated off: not drawn any more)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, byte> balloonGone = ByAddress.Shared<byte>();   // (NPCs floated off: not drawn any more)
     private const float BalloonAwayFor = 40f;
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> balloonDespawnAsk = new();   // (NPCs floated off: gone - on the UI side)
 

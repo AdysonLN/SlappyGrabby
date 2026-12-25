@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> nippleScratch = new();
     private readonly List<SkinVertex> nippleWhich = new();
-    private readonly Dictionary<(nint Actor, Vector3 Spot), (SkinCloud Cloud, int Left, int Right)> nippleVertexCache = new();
+    private readonly Dictionary<(nint Actor, Vector3 Spot), (SkinCloud Cloud, int Left, int Right)> nippleVertexCache = ByAddress.Map<(nint Actor, Vector3 Spot), (SkinCloud Cloud, int Left, int Right)>(k => k.Actor);
     private LeashLine? nippleDragging;
     private bool nippleMouseWas;
 

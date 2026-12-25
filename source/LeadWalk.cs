@@ -645,7 +645,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- held: standing idle (or swimming with you)
 
-    private readonly Dictionary<nint, LedOne> idled = new();
+    private readonly Dictionary<nint, LedOne> idled = ByAddress.Map<LedOne>();
     private Dictionary<uint, string>? timelineKeys;
     private ushort lastSwim;
 
@@ -1228,7 +1228,7 @@ public sealed partial class Plugin {
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
     private readonly List<NpcClone> npcClones = new();
     private readonly OwnCharacters ownCharacters = new(CharacterIn, HideCharacter, DeleteCharacter);   // every copy made (so none is ever left behind)
-    private readonly HashSet<nint> cloneTried = new();       // NPCs a copy was tried for while held (not again till let go)
+    private readonly HashSet<nint> cloneTried = ByAddress.Set();       // NPCs a copy was tried for while held (not again till let go)
     private string cloneNote = string.Empty;                 // (debug: what the copies last did)
 
     private void CloneSay(string note) {

@@ -24,9 +24,9 @@ public sealed partial class Plugin {
         public long CheckedAt;
     }
 
-    private readonly ConcurrentDictionary<nint, CreatureCloud> creatureSkins = new();
-    private readonly Dictionary<nint, Body> creatureBodies = new();
-    private readonly Dictionary<(nint Actor, Vector3 Spot), (CreatureCloud Cloud, int Point)> creatureSpotCache = new();
+    private readonly ConcurrentDictionary<nint, CreatureCloud> creatureSkins = ByAddress.Shared<CreatureCloud>();
+    private readonly Dictionary<nint, Body> creatureBodies = ByAddress.Map<Body>();
+    private readonly Dictionary<(nint Actor, Vector3 Spot), (CreatureCloud Cloud, int Point)> creatureSpotCache = ByAddress.Map<(nint Actor, Vector3 Spot), (CreatureCloud Cloud, int Point)>(k => k.Actor);
     private (nint Actor, Vector3 Spot)? minionPicked;   // (carrying a leash: the spot picked on the minion it's being clipped on)
     private LeashLine? minionDragging;
     private bool minionMouseWas;

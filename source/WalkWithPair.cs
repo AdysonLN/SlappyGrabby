@@ -1129,7 +1129,7 @@ public sealed partial class Plugin {
         return text.Length == 0 ? string.Empty : ",\"l\":[" + text + "]";
     }
 
-    private readonly System.Collections.Generic.Dictionary<nint, string> leadWhyWas = new();
+    private readonly System.Collections.Generic.Dictionary<nint, string> leadWhyWas = ByAddress.Map<string>();
     private void LeadWhy(nint who, string why) {
         if(leadWhyWas.TryGetValue(who, out var was) && was == why) return;
         leadWhyWas[who] = why;

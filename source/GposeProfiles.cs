@@ -12,8 +12,8 @@ namespace GrabbySlappy;
 // plugin sends (StyleFor) - so everything that goes by a pair's settings goes by these. Forgotten when GPose ends; the
 // preset bar saves and loads them like your own (while that actor's picked).
 public sealed partial class Plugin {
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Settings> gposeSettings = new();     // (each actor's own - edited in the window)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, RemotePlayer> gposeStyles = new();   // (...the same, as a pair's would come)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Settings> gposeSettings = ByAddress.Shared<Settings>();     // (each actor's own - edited in the window)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, RemotePlayer> gposeStyles = ByAddress.Shared<RemotePlayer>();   // (...the same, as a pair's would come)
     internal nint gposeEditing;                                             // (the actor whose settings the window shows - 0: yours)
     private bool gposeProfilesWas;
     private string? gposeMineBefore;   // (your DPS settings as they were going into GPose - back to them coming out)
@@ -160,7 +160,7 @@ public sealed partial class Plugin {
 
     // (GPose: a pair's actor there - the same name - goes by that pair's settings, as they sent them; till it's given
     // settings of its own there)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, RemotePlayer> gposePairs = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, RemotePlayer> gposePairs = ByAddress.Shared<RemotePlayer>();
     private double gposePairsAt = -10;
 
     /// <summary>(GPose, now and then) which actors there are your pairs' - by name.</summary>

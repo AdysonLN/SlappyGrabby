@@ -25,7 +25,7 @@ public sealed partial class Plugin {
     private readonly List<nint> weaponModels = new();
 
     // (NPCs being carried: their weapons out of sight - put back once they're down)
-    private readonly HashSet<nint> weaponsHidden = new();
+    private readonly HashSet<nint> weaponsHidden = ByAddress.Set();
 
     private unsafe void HideCarriedWeapons() {
         var now = new HashSet<nint>();

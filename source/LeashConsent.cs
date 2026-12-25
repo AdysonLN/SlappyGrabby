@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     private readonly HashSet<string> balloonOnce = new();                   // (the same two for a balloon's string: one's yes isn't the other's)
     private readonly Dictionary<string, DateTime> balloonOnAt = new();
     private string leashAsking = string.Empty;                              // the pair being asked about now
-    private readonly HashSet<nint> leashWaitSaid = new();                   // (your leash on a pair: "waiting for them" said)
+    private readonly HashSet<nint> leashWaitSaid = ByAddress.Set();                   // (your leash on a pair: "waiting for them" said)
 
     /// <summary>This pair's grabs and slaps on you are taken (their Touch tick - on unless you took it off).</summary>
     private bool PairTouchAllowed(string uid) {

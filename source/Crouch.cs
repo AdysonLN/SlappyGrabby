@@ -50,7 +50,7 @@ public sealed partial class Plugin {
     private nint crouchFor;
     private bool crouchWasGposing;
     private nint crouchSelfCopy;      // (GPose: your own copy there - its crouch is yours again on the way out)
-    private readonly Dictionary<nint, DateTime> crouchSeen = new();   // (when each one was last down by hand: seen up again from there)
+    private readonly Dictionary<nint, DateTime> crouchSeen = ByAddress.Map<DateTime>();   // (when each one was last down by hand: seen up again from there)
 
     /// <summary>Every frame (UI): the crouch key and the wheel.</summary>
     private void UpdateCrouch() {
@@ -218,7 +218,7 @@ public sealed partial class Plugin {
     // (each one put back as the game had them and crouched from there, before the hands this frame - the hands start from
     // the bones as they are then: put back again "as the game had them" - by the crouch's own record - the arm went back
     // to standing height on a crouched body. And which bones the crouch moved: their record's under them)
-    private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> crouchPosed = new();
+    private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> crouchPosed = ByAddress.Map<(int Frame, HashSet<int> Bones)>();
 
     private void NoteCrouchPosed(nint who, bool posed, bool more = false) {   // (more: on top of what it's been already this frame)
         if(!posed) return;   // (nothing put back or crouched: the hands start as ever)
@@ -233,7 +233,7 @@ public sealed partial class Plugin {
 
     // (how the crouch moved each one's head, chest and hips this frame: the game's pose, then crouched - for what's read off
     // the bone update, which sees the game's pose: hair, ears and the tail where they're drawn, not where they'd stand)
-    private readonly Dictionary<nint, (int Frame, hkQsTransformf[] Before, hkQsTransformf[] After)> crouchShift = new();
+    private readonly Dictionary<nint, (int Frame, hkQsTransformf[] Before, hkQsTransformf[] After)> crouchShift = ByAddress.Map<(int Frame, hkQsTransformf[] Before, hkQsTransformf[] After)>();
     private static readonly string[] CrouchShiftBones = { "j_kao", "j_sebo_c", "j_kosi" };
     internal const int CrouchShiftHead = 0, CrouchShiftChest = 1, CrouchShiftHips = 2;
 

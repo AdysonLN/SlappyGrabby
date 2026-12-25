@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     private volatile HashSet<nint> autoHandledFound = new();     // (asked in the game's update - see below)
     // (the last time a sync plugin said it syncs each one - and who they were then: their plugin drops them for a moment
     // whenever it applies them again (new clothes, mods, undressing), kept as an auto pair through that)
-    private readonly Dictionary<nint, (string Ident, DateTime At)> autoSeen = new();
+    private readonly Dictionary<nint, (string Ident, DateTime At)> autoSeen = ByAddress.Map<(string Ident, DateTime At)>();
     private const double AutoKeepSeconds = 30;
     internal sealed record AutoReport(List<string> Responded, List<string> Active, DateTime At);
     private volatile AutoReport autoReport = new(new(),new(),default);

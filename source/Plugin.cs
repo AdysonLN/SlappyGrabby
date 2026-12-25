@@ -149,6 +149,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 ShowInHelp = name == CommandNames[0],
             });
         PresenceStart();
+        Presence.Gone += who => { if(gposeEditing == who) gposeEditing = 0; };
         CrashNote.Start(Interface.GetPluginConfigDirectory(), typeof(Plugin).Assembly.GetName().Version?.ToString() ?? string.Empty, line => Log.Warning(line));   // (before the first hook)
         if(CrashNote.Now?.ClosedDrawing == true) picture.TurnOff("the game closed while Slappy was drawing in it, or had just begun to.");
         try {

@@ -50,7 +50,7 @@ public sealed partial class Plugin {
         public float[]? Samples;          // (the ground's height at RopeGroundSamples points from A to B)
         public DateTime SeenAt;
     }
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint, nint), RopeGround> ropeGrounds = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint, nint), RopeGround> ropeGrounds = ByAddress.Shared<(nint, nint), RopeGround>(k => k.Item1, k => k.Item2);
     private const int RopeGroundSamples = 9;
 
     /// <summary>The ground under a point of the chain: between the samples it's over (along the line between the ends).</summary>
@@ -96,7 +96,7 @@ public sealed partial class Plugin {
         }
     }
     // how big each leashed one is (to the size the leash is made for) - worked out in the bone update, read when walking
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, float> leashBodyScales = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, float> leashBodyScales = ByAddress.Shared<float>();
     /// <summary>(Logged out.)</summary>
     private void LeashScalesForget() => leashBodyScales.Clear();
 
@@ -146,7 +146,7 @@ public sealed partial class Plugin {
         public bool Following;   // (this frame: following your hand's reach)
         public bool Rising;      // (clipped on without a reach - someone else's, or from holding hands: down and up again)
     }
-    private readonly Dictionary<nint, LeashBendState> leashBends = new();
+    private readonly Dictionary<nint, LeashBendState> leashBends = ByAddress.Map<LeashBendState>();
 
     private LeashBendState? BendStateFor(nint leashed, nint holder, int side, string type) {
         if(!config.LeashBend || leashed == 0 || holder == 0) return null;
@@ -219,12 +219,12 @@ public sealed partial class Plugin {
         foreach(var who in bends.Keys) leashBentLast.Add(who);
     }
 
-    private readonly HashSet<nint> leashBentLast = new();
+    private readonly HashSet<nint> leashBentLast = ByAddress.Set();
 
     // ------------------------------------------------------------------ the yank
 
     internal sealed class YankState { public nint Holder; public int Side; public float T; public Vector3 Toward; }
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, YankState> yanks = new();   // (by the one yanked)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, YankState> yanks = ByAddress.Shared<YankState>();   // (by the one yanked)
     private int yankCount;
     private nint yankTo;
     private DateTime yankAt;
@@ -620,7 +620,7 @@ public sealed partial class Plugin {
     private bool leashCarry;                          // a free leash in your hands (to clip on someone)
     private string leashCarrySkin = LeashSkinClassic; // (...its skin)
     private const int LeashesPerHand = 3;
-    private readonly Dictionary<nint, float> carryWeight = new();   // (the carrying arms, eased in / out, per character)
+    private readonly Dictionary<nint, float> carryWeight = ByAddress.Map<float>();   // (the carrying arms, eased in / out, per character)
     private bool leashMouseWas;
     private nint leashReachTo;                        // clipping it on: the clip hand reaching to their throat
     private float leashReachT;                        // (0 .. 1: how far the reach has got)
@@ -680,7 +680,7 @@ public sealed partial class Plugin {
             if(leashReachT >= 1) { leashReachT = 1; leashReachClipped = true; AttachLeash(leashReachTo); leashTurned.Clear(); }
         } else if(Objects.LocalPlayer is not { } me || !carryWeight.ContainsKey(me.Address)) leashReachTo = 0;   // (the arm's back)
     }
-    private readonly Dictionary<nint, float> leashTurned = new();   // (turned to face you while being clipped on: as they faced before)
+    private readonly Dictionary<nint, float> leashTurned = ByAddress.Map<float>();   // (turned to face you while being clipped on: as they faced before)
 
     /// <summary>Someone being clipped on turned toward you (on your screen - an NPC, or anyone who isn't a pair: a pair's
     /// own game turns them).</summary>
@@ -1703,7 +1703,7 @@ public sealed partial class Plugin {
 
     // ---- handcuffs: the cuffed one's arms - wrists together behind the back (or in front), eased in and out
     internal sealed class CuffState { public float Weight; public bool Front, Seen; }
-    private readonly Dictionary<nint, CuffState> cuffs = new();
+    private readonly Dictionary<nint, CuffState> cuffs = ByAddress.Map<CuffState>();
 
     private void WantCuffs(nint who, bool front) {
         if(!cuffs.TryGetValue(who, out var state)) cuffs[who] = state = new CuffState();
@@ -2052,7 +2052,7 @@ public sealed partial class Plugin {
     private readonly HashSet<nint> leashCancelled = new();
     private readonly Dictionary<(nint, int), (Vector3 At, Vector3 Strap, Vector3 HandAt, Quaternion HandTurn, bool Known)> leashFistPosed = new();   // (this frame: fists as posed, before Customize+ was undone)   // (this frame: whose arms had Customize+ undone - measured again next frame)
 
-    private readonly Dictionary<nint, float> frontArmWeight = new();   // (walking them in front: how far the arms are forward, eased)
+    private readonly Dictionary<nint, float> frontArmWeight = ByAddress.Map<float>();   // (walking them in front: how far the arms are forward, eased)
 
     /// <summary>Hands holding leash handles: closed in fists - the arms as animated, or swung forward a little (by
     /// <paramref name="forward"/>: walking them in front of you).</summary>

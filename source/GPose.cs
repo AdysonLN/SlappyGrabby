@@ -19,7 +19,7 @@ public sealed partial class Plugin {
     internal Window gposeWindow = null!;
     private static nint gposePuppet;                                // (who your hands are, in GPose: 0 - your GPose copy)
     private static bool GposePuppetOn => gposePuppet != 0 && Client.IsGPosing;   // (GPose: someone targeted is "you" there)
-    private readonly Dictionary<nint, HandHold?[]> gposeHands = new();   // (the others' grabs, kept while you work on someone else)
+    private readonly Dictionary<nint, HandHold?[]> gposeHands = ByAddress.Map<HandHold?[]>();   // (the others' grabs, kept while you work on someone else)
     private bool wasGposing;
 
 
@@ -298,7 +298,7 @@ public sealed partial class Plugin {
 
     // ---- export: the pose as it's drawn at the end of a frame (everything we did in it), every skeleton's bones by
     // name in model space - as Brio's .pose files have them
-    private readonly HashSet<nint> exportAsked = new();
+    private readonly HashSet<nint> exportAsked = ByAddress.Set();
     private string exportSaid = string.Empty;
 
     private string PosesFolder => System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "Poses");

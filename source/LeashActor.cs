@@ -91,7 +91,7 @@ public sealed partial class Plugin {
     // (new looks, by who holds them: a handful at once, then about one a second - someone going through colours had one
     // made for each, a collection, a file and a stand-in every time)
     private const float LooksAtOnce = 8;
-    private readonly Dictionary<nint, (float Left, DateTime At)> looksLeft = new();
+    private readonly Dictionary<nint, (float Left, DateTime At)> looksLeft = ByAddress.Map<(float Left, DateTime At)>();
 
     /// <summary>How many new looks this holder can have made now (one that's made already: always).</summary>
     private float LooksLeft(nint holder, string skin) {

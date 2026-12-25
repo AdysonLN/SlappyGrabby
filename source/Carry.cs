@@ -162,7 +162,7 @@ public sealed partial class Plugin {
     internal readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, float Weight, float T, float Size, bool Drag, Vector3 DragAt, Quaternion DragTurn, bool Loose, CarryFit? Fit);
     private CarryPair[] carryNow = Array.Empty<CarryPair>();
     internal sealed class CarryEase { public int Kind; public float W, DragFloor, DragYaw, T, KUnit, DUnit; public nint Carrier, Carried; public bool DragOn, DragYawOn; public Vector3 DragAt; public CarryFit? Fit; }
-    private readonly Dictionary<(nint, nint), CarryEase> carryEase = new();
+    private readonly Dictionary<(nint, nint), CarryEase> carryEase = ByAddress.Map<(nint, nint), CarryEase>(k => k.Item1, k => k.Item2);
 
     private const float CarryLooseWithin = 18f;   // (metres from the camera)
     private const float CarryPickUpWithin = 2f;   // (how close you have to stand to pick someone up)
@@ -1096,7 +1096,7 @@ public sealed partial class Plugin {
         public float Dt;
     }
 
-    private readonly Dictionary<nint, DangleRun> carryDangles = new();
+    private readonly Dictionary<nint, DangleRun> carryDangles = ByAddress.Map<DangleRun>();
 
     /// <summary>What dangles on this carried one, this way of being carried - ready for this frame.</summary>
     private DangleRun? CarryDangleFor(nint actor, CarrySkeleton info, int kind, int count, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {

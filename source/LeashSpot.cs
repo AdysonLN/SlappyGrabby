@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> spotScratch = new();
     private readonly List<SkinVertex> spotWhich = new();
-    private readonly Dictionary<(nint Actor, Vector3 Spot), (SkinCloud Cloud, int Index)> spotVertexCache = new();
+    private readonly Dictionary<(nint Actor, Vector3 Spot), (SkinCloud Cloud, int Index)> spotVertexCache = ByAddress.Map<(nint Actor, Vector3 Spot), (SkinCloud Cloud, int Index)>(k => k.Actor);
     private LeashLine? spotDragging;
     private bool spotMouseWas;
     private bool spotWheelHover;   // (this frame: Ctrl over one whose clip has a spot of its own - the wheel's the clip's)
