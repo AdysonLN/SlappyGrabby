@@ -66,6 +66,7 @@ public sealed partial class Plugin {
         if(skeleton == null || skeleton->PartialSkeletons == null || skeleton->PartialSkeletonCount < 1) return null;
         var pose = skeleton->PartialSkeletons[0].GetHavokPose(0);
         if(pose == null || pose->Skeleton == null || pose->Skeleton->Bones.Length > 4096) return null;
+        FirstTouch.Of(actor);
         return pose;
     }
 

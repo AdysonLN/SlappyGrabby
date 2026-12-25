@@ -44,6 +44,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.duoSigns
   Plugin.soloPace
   Plugin.moanStrokeRates
+  FirstTouch.touched
 
 another one takes its place each time, whole:
   Plugin.autoHandledFound

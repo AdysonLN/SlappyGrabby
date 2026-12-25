@@ -21,7 +21,7 @@ public sealed partial class Plugin {
         public int Frame;
     }
     private readonly Dictionary<nint, WeaponSeat> weaponSeats = new();
-    private readonly List<nint> weaponOwners = new();
+    private Action<nint>? weaponsNoted;
     private readonly List<nint> weaponModels = new();
 
     // (NPCs being carried: their weapons out of sight - put back once they're down)
@@ -102,41 +102,50 @@ public sealed partial class Plugin {
         return float.IsFinite(at.X + at.Y + at.Z) && float.IsFinite(turn.X + turn.Y + turn.Z + turn.W);
     }
 
-    /// <summary>(Before anything of ours) how each weapon sits on its limb, as the game's put it.</summary>
-    private unsafe void WeaponsNote() {
-        WeaponBearers(weaponOwners);
-        foreach(var who in weaponOwners) {
-            var pose = Pose(who, out var skeleton);
-            if(pose == null || pose->ModelInSync == 0) continue;
-            WeaponsOf(who, weaponModels);
-            foreach(var pointer in weaponModels) {
-                var model = (CharacterBase*)pointer;
-                if(model->Skeleton == null) continue;
-                Vector3 at = model->Skeleton->Transform.Position;
-                Quaternion turn = model->Skeleton->Transform.Rotation;
-                var bone = WeaponLimb(model, skeleton, pose);
-                // (it doesn't say: the one it was on, left as we put it - or the nearest)
-                if(bone < 0) bone = weaponSeats.TryGetValue(pointer, out var was) && was.Owner == who && was.Left ? was.Bone : WeaponNearest(who, pose, at);
-                if(bone < 0 || !float.IsFinite(at.X + at.Y + at.Z + turn.W) || !WeaponLimbAt(who, pose, bone, out var limbAt, out var limbTurn)) { weaponSeats.Remove(pointer); continue; }
-                if(LoggingOn && !weaponSeats.ContainsKey(pointer)) Log.Trace("weapon", $"{pointer:X} on {pose->Skeleton->Bones[bone].Name.String}, {Vector3.Distance(at, limbAt):0.00} m from it (type {model->Attach.ExecuteType}, {model->Attach.AttachmentCount} bones)");
-                if(!weaponSeats.TryGetValue(pointer, out var seat) || seat.Owner != who || seat.Bone != bone) weaponSeats[pointer] = seat = new WeaponSeat { Owner = who, Bone = bone };
-                seat.Frame = renderFrame;
-                // (just as we left it: the game hasn't put it anywhere since. It sits as it sat)
-                if(seat.Left && Vector3.DistanceSquared(at, seat.LeftAt) < 1e-10f && MathF.Abs(Quaternion.Dot(turn, seat.LeftTurn)) > .999999f) continue;
-                var back = Quaternion.Inverse(limbTurn);
-                (seat.At, seat.Turn, seat.Left) = (Vector3.Transform(at - limbAt, back), Quaternion.Normalize(back * turn), false);
-            }
-        }
+    /// <summary>(Before anything of ours) from here on each body is noted before it's first posed: WeaponsNoteOf.</summary>
+    private void WeaponsNote() {
         // (put away, or whoever had it gone: only those let go of. All of them at once, past so many, and with more than that about nobody's
         // weapon went with their hand any more)
-        if(weaponSeats.Count > 256) foreach(var (pointer, seat) in weaponSeats) if(seat.Frame != renderFrame) weaponSeats.Remove(pointer);
+        if(weaponSeats.Count > 256) foreach(var (pointer, seat) in weaponSeats) if(seat.Frame != renderFrame - 1) weaponSeats.Remove(pointer);
+        FirstTouch.Begin(weaponsNoted ??= WeaponsNoteOf);
     }
 
-    /// <summary>Everyone there is.</summary>
-    private void WeaponBearers(List<nint> all) { all.Clear(); foreach(var o in Objects) if(o is Dalamud.Game.ClientState.Objects.Types.ICharacter) all.Add(o.Address); }
+    /// <summary>(In whatever asks for their pose first: a failure here isn't its.) Our loose models are nobody, they've no weapons to read.</summary>
+    private void WeaponsNoteOf(nint who) {
+        if(IsLooseBody(who)) return;
+        using var _ = Time("weapons: noted");
+        var stance = previewStance;   // (where they stand, not where a hand's tried from: HandPreview.cs)
+        previewStance = null;
+        try { WeaponsSeat(who); } catch(Exception ex) { frameLists?.Bones.Say("weapons couldn't be noted", "weapons", ex); } finally { previewStance = stance; }
+    }
+
+    /// <summary>How each of their weapons sits on its limb, as the game's put it.</summary>
+    private unsafe void WeaponsSeat(nint who) {
+        var pose = Pose(who, out var skeleton);
+        if(pose == null || pose->ModelInSync == 0) return;
+        WeaponsOf(who, weaponModels);
+        foreach(var pointer in weaponModels) {
+            var model = (CharacterBase*)pointer;
+            if(model->Skeleton == null) continue;
+            Vector3 at = model->Skeleton->Transform.Position;
+            Quaternion turn = model->Skeleton->Transform.Rotation;
+            var bone = WeaponLimb(model, skeleton, pose);
+            // (it doesn't say: the one it was on, left as we put it - or the nearest)
+            if(bone < 0) bone = weaponSeats.TryGetValue(pointer, out var was) && was.Owner == who && was.Left ? was.Bone : WeaponNearest(who, pose, at);
+            if(bone < 0 || !float.IsFinite(at.X + at.Y + at.Z + turn.W) || !WeaponLimbAt(who, pose, bone, out var limbAt, out var limbTurn)) { weaponSeats.Remove(pointer); continue; }
+            if(LoggingOn && !weaponSeats.ContainsKey(pointer)) Log.Trace("weapon", $"{pointer:X} on {pose->Skeleton->Bones[bone].Name.String}, {Vector3.Distance(at, limbAt):0.00} m from it (type {model->Attach.ExecuteType}, {model->Attach.AttachmentCount} bones)");
+            if(!weaponSeats.TryGetValue(pointer, out var seat) || seat.Owner != who || seat.Bone != bone) weaponSeats[pointer] = seat = new WeaponSeat { Owner = who, Bone = bone };
+            seat.Frame = renderFrame;
+            // (just as we left it: the game hasn't put it anywhere since. It sits as it sat)
+            if(seat.Left && Vector3.DistanceSquared(at, seat.LeftAt) < 1e-10f && MathF.Abs(Quaternion.Dot(turn, seat.LeftTurn)) > .999999f) continue;
+            var back = Quaternion.Inverse(limbTurn);
+            (seat.At, seat.Turn, seat.Left) = (Vector3.Transform(at - limbAt, back), Quaternion.Normalize(back * turn), false);
+        }
+    }
 
     /// <summary>(After all of ours) each sat on its limb as it was, where that is by now.</summary>
     private unsafe void WeaponsFollow() {
+        FirstTouch.End();
         foreach(var (pointer, seat) in weaponSeats) {
             if(seat.Frame != renderFrame) continue;
             var pose = Pose(seat.Owner, out _);
