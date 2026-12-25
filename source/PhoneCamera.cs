@@ -12,6 +12,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private unsafe delegate void GetCameraPositionDelegate(nint camera, nint target, Vector3* position, byte swapPerson);
     private Hook<GetCameraPositionDelegate>? getCameraPositionHook;
+    private readonly HookOriginal<GetCameraPositionDelegate> getCameraPositionOriginal = new();
     private bool phoneCameraHookFailed;
     private DateTime phoneCameraFailedAt;
 
@@ -44,7 +45,7 @@ public sealed partial class Plugin {
             if(camera == null) return;
             var table = *(nint**)camera;
             if(table == null || table[16] == 0) return;
-            getCameraPositionHook = Interop.HookFromAddress<GetCameraPositionDelegate>(table[16], GetCameraPositionDetour);
+            getCameraPositionHook = Hooked(getCameraPositionOriginal, table[16], GetCameraPositionDetour);
             getCameraPositionHook.Enable();
             Log.Warning("[phone] camera hooked");
         } catch(Exception ex) {
@@ -62,8 +63,11 @@ public sealed partial class Plugin {
     }
 
     private unsafe void GetCameraPositionDetour(nint camera, nint target, Vector3* position, byte swapPerson) {
-        getCameraPositionHook!.Original(camera, target, position, swapPerson);
+        var original = getCameraPositionOriginal.Wait();
+        original?.Invoke(camera, target, position, swapPerson);
         try {
+            // (the game's own not known: what the camera looked at last - not whatever was in there)
+            if(original == null && position != null && CameraOrbit(out _, out var looked)) *position = looked;
             if(phoneCameraMode < 0 || !phoneUp || !phonePivotKnown || position == null) return;
             var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
             if(manager == null || camera != (nint)manager->GetActiveCamera()) return;

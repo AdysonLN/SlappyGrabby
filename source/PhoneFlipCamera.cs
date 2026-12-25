@@ -18,6 +18,7 @@ public sealed partial class Plugin {
     // virtual function: our place / look / up go in before it, our matrix over what it made after)
     private unsafe delegate void UpdateRenderDelegate(nint camera);
     private Dalamud.Hooking.Hook<UpdateRenderDelegate>? updateRenderHook;
+    private readonly HookOriginal<UpdateRenderDelegate> updateRenderOriginal = new();
     private bool updateRenderHookFailed;
 
     private unsafe void EnsureFlipCameraHook() {
@@ -27,7 +28,7 @@ public sealed partial class Plugin {
             if(manager == null || manager->CurrentCamera == null) return;
             var table = *(nint**)manager->CurrentCamera;
             if(table == null || table[4] == 0) return;
-            updateRenderHook = Interop.HookFromAddress<UpdateRenderDelegate>(table[4], UpdateRenderDetour);
+            updateRenderHook = Hooked(updateRenderOriginal, table[4], UpdateRenderDetour);
             updateRenderHook.Enable();
             Log.Warning("[phone] flip camera hooked");
         } catch(Exception ex) {
@@ -47,7 +48,7 @@ public sealed partial class Plugin {
         Matrix4x4 matrix = default;
         try { ours = FlipCameraView(camera, out matrix); }
         catch(Exception ex) { Log.Warning($"[phone] flip camera: {ex.Message}"); }
-        updateRenderHook!.Original(camera);
+        updateRenderOriginal.Wait()?.Invoke(camera);   // (not known: the view stays the last frame's)
         if(!ours || flipCameraLogged >= 2) return;
         // (a couple of looks at what the game made of it - for working out its view)
         try {

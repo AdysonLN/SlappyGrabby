@@ -55,8 +55,8 @@ public sealed partial class Plugin {
         if(ObjectAlive(real)) {
             var obj = (GameObjectStruct*)real;
             var to = HeldTrueSpot(real, h);
-            setPositionHook!.Original(obj, to.X, to.Y, to.Z);
-            setRotationHook!.Original(obj, h.ServerFacing);
+            setPositionOriginal.Wait()?.Invoke(obj, to.X, to.Y, to.Z);
+            setRotationOriginal.Wait()?.Invoke(obj, h.ServerFacing);
         }
         int left;
         lock(heldLock) left = held.Count;
@@ -64,10 +64,11 @@ public sealed partial class Plugin {
         CloneSay("let go of a held real character - the game has them again");
     }
 
+    /// <summary>The hooks on set position / rotation, made once - for the held ones and the freeze test. (Not turned on yet.)</summary>
     private unsafe bool EnsureHoldHooks() {
         try {
-            setPositionHook ??= Interop.HookFromAddress<SetPositionDelegate>((nint)GameObjectStruct.Addresses.SetPosition.Value, SetPositionDetour);
-            setRotationHook ??= Interop.HookFromAddress<SetRotationDelegate>((nint)GameObjectStruct.Addresses.SetRotation.Value, SetRotationDetour);
+            setPositionHook ??= Hooked(setPositionOriginal, (nint)GameObjectStruct.Addresses.SetPosition.Value, SetPositionDetour);
+            setRotationHook ??= Hooked(setRotationOriginal, (nint)GameObjectStruct.Addresses.SetRotation.Value, SetRotationDetour);
             return true;
         } catch(Exception ex) {
             Log.Error(ex, "Couldn't hook set position / rotation - pairs shown as copies instead.");

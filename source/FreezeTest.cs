@@ -16,6 +16,8 @@ public sealed partial class Plugin {
     private unsafe delegate void SetRotationDelegate(GameObjectStruct* obj, float value);
     private Hook<SetPositionDelegate>? setPositionHook;
     private Hook<SetRotationDelegate>? setRotationHook;
+    private readonly HookOriginal<SetPositionDelegate> setPositionOriginal = new();
+    private readonly HookOriginal<SetRotationDelegate> setRotationOriginal = new();
     private nint frozen;
     private string frozenName = string.Empty;
     private Vector3 frozenAt, frozenLastSaid;
@@ -33,11 +35,7 @@ public sealed partial class Plugin {
             Chat.Print("[Slappy & Grabby] freeze test: target another player first");
             return;
         }
-        try {
-            setPositionHook ??= Interop.HookFromAddress<SetPositionDelegate>((nint)GameObjectStruct.Addresses.SetPosition.Value, SetPositionDetour);
-            setRotationHook ??= Interop.HookFromAddress<SetRotationDelegate>((nint)GameObjectStruct.Addresses.SetRotation.Value, SetRotationDetour);
-        } catch(Exception ex) {
-            Log.Error(ex, "Freeze test: couldn't hook set position / rotation.");
+        if(!EnsureHoldHooks()) {
             Chat.Print("[Slappy & Grabby] freeze test: couldn't find the game's set position / rotation");
             return;
         }
@@ -48,8 +46,8 @@ public sealed partial class Plugin {
         frozenTurned = 0;
         blockedMoves = blockedTurns = blockedMovesAll = blockedTurnsAll = 0;
         frozenSaidAt = DateTime.UtcNow;
-        setPositionHook.Enable();
-        setRotationHook.Enable();
+        setPositionHook!.Enable();
+        setRotationHook!.Enable();
         var character = (CharacterStruct*)frozen;
         var standing = character->Timeline.TimelineSequencer.GetSlotTimeline(0);
         frozenStanding = standing != 0 && !MovementTimeline(standing) ? standing : Idle;
@@ -72,13 +70,14 @@ public sealed partial class Plugin {
         frozen = 0;
     }
 
-    // (the game's own thread: an error of ours here would crash the game - caught, and the game's own done instead)
+    // (the game's own thread: an error of ours here would crash the game - caught, and the game's own done instead. That one
+    // not known: they stay where they are, till the game sets them again)
     private unsafe void SetPositionDetour(GameObjectStruct* obj, float x, float y, float z) {
         try {
             if((nint)obj == frozen && frozen != 0) { blockedMoves++; blockedMovesAll++; return; }
             if(HeldSetPosition(obj, x, y, z)) return;
         } catch(Exception ex) { HookFailed("set position", ex); }
-        setPositionHook!.Original(obj, x, y, z);
+        setPositionOriginal.Wait()?.Invoke(obj, x, y, z);
     }
 
     private unsafe void SetRotationDetour(GameObjectStruct* obj, float value) {
@@ -86,7 +85,7 @@ public sealed partial class Plugin {
             if((nint)obj == frozen && frozen != 0) { blockedTurns++; blockedTurnsAll++; return; }
             if(HeldSetRotation(obj, value)) return;
         } catch(Exception ex) { HookFailed("set rotation", ex); }
-        setRotationHook!.Original(obj, value);
+        setRotationOriginal.Wait()?.Invoke(obj, value);
     }
 
     private DateTime hookFailedSaidAt;
@@ -107,7 +106,7 @@ public sealed partial class Plugin {
         frozenTurned += MathF.Abs(WrapAngle(obj->Rotation - frozenRotation));
         if(obj->Rotation != frozenRotation) {
             obj->Rotation = frozenRotation;
-            setRotationHook!.Original(obj, frozenRotation);   // (and their model with it)
+            setRotationOriginal.Wait()?.Invoke(obj, frozenRotation);   // (and their model with it)
         }
         if((DateTime.UtcNow - frozenSaidAt).TotalSeconds < 2) return;
         var now = (Vector3)((GameObjectStruct*)frozen)->Position;
