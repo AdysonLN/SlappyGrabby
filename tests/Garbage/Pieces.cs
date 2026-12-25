@@ -26,6 +26,12 @@ internal static class Pieces {
             Program.Case("a lent array: that long, nothing in it", three.Length == 3 && three.All(x => x == 0) && five.Length == 5 && none.Length == 0);
         try { using var lent = Spare.Set(out HashSet<int> some); some.Add(1); throw new System.InvalidOperationException(); } catch(System.InvalidOperationException) { }
         using(Spare.Set(out HashSet<int> set)) Program.Case("one whose work failed comes back empty", set.Count == 0);
+        List<int> under;
+        using(Spare.Lists(out Dictionary<string, List<int>> lists)) {
+            (under = Spare.Under(lists, "a")).Add(1);
+            Program.Case("a map of lists: a key's own, the same one each time", ReferenceEquals(under, Spare.Under(lists, "a")) && Spare.Under(lists, "b").Count == 0 && lists.Count == 2);
+        }
+        using(Spare.Lists(out Dictionary<string, List<int>> lists)) Program.Case("...given back with its lists, all empty", lists.Count == 0 && under.Count == 0);
         var kept = new nint[] { 1, 2 };
         Program.Case("the same in it: the same array - else a new one", ReferenceEquals(Spare.Same(kept, new() { 1, 2 }), kept) && Spare.Same(kept, new() { 2, 1 }).SequenceEqual(new nint[] { 2, 1 }) && Spare.Same(kept, new()).Length == 0);
         long Left() {
@@ -34,6 +40,8 @@ internal static class Pieces {
                 using var a = Spare.List(kept, out var list);
                 using var b = Spare.Map(out Dictionary<nint, int> map);
                 using var c = Spare.Array(9, out float[] line);
+                using var d = Spare.Lists(out Dictionary<nint, List<int>> lists);
+                foreach(var who in kept) Spare.Under(lists, who).Add(3);
                 foreach(var who in list) map[who] = line.Length;
                 kept = Spare.Same(kept, list);
             }

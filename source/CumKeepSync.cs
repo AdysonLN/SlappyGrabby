@@ -160,7 +160,7 @@ public sealed partial class Plugin {
         }
         // yours: once a second - at once after it's wiped (cleaned this frame, or all of it gone some other way - run out,
         // given way: what was going out is done with)
-        if(!keptSyncStale && keptSyncMine is { Pages.Length: > 0 } && Objects.LocalPlayer is { } me && !keptGroups.ContainsKey($"b{KeptOwnerOf(me.Address)}")) {
+        if(!keptSyncStale && keptSyncMine is { Pages.Length: > 0 } && Objects.LocalPlayer is { } me && !keptGroups.ContainsKey(KeptGroup.On(KeptOwnerOf(me.Address)))) {
             KeptSyncWiped();
         }
         if(!keptCleanSelfAsked && (keptSyncStale || now - keptSyncMadeAt >= 1.0)) {
@@ -177,7 +177,7 @@ public sealed partial class Plugin {
                 had.Wiped = null;   // (gone on their own screen: whatever comes now came since)
                 had.WipedAt = had.StrandsTill = -1;
                 had.Seen.Clear();
-                var key = $"b{got.Owner}";
+                var key = KeptGroup.On(got.Owner);
                 keptGroups.TryGetValue(key, out var group);
                 KeptSyncOff(had, key, group, "they cleaned themselves");
                 continue;
@@ -287,7 +287,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update) a strand on them or by them that isn't kept yet, or only just (it may hang on there a while
     /// longer): on their screen it's only sent once it is.</summary>
     private bool KeptSyncComing(uint owner, nint actor, double now) =>
-        (keptGroups.TryGetValue($"b{owner}", out var g) && g.Strands.Exists(s => s.SyncLocalAt >= 0 && now - s.SyncLocalAt < KeptSyncStrandLate / 2)) ||
+        (keptGroups.TryGetValue(KeptGroup.On(owner), out var g) && g.Strands.Exists(s => s.SyncLocalAt >= 0 && now - s.SyncLocalAt < KeptSyncStrandLate / 2)) ||
         (actor != 0 && ObjectAlive(actor) && Root(actor, out var at, out _, out _) && Array.Exists(cumStrands, s => s.On &&
             Array.Exists(s.P, p => p.State == 2 ? p.Actor == actor : p.State == 1 && Vector3.Distance(p.At, at) < 2f)));
 
@@ -361,7 +361,7 @@ public sealed partial class Plugin {
         keptSyncEyesWas = config.CumEyeClose;
         List<(uint Owner, KeptSyncHeld H, Vector3 At, float Far)>? near = null;
         foreach(var (owner, h) in keptSyncHeld) {
-            var key = $"b{owner}";
+            var key = KeptGroup.On(owner);
             keptGroups.TryGetValue(key, out var group);
             // (gone from under it, not with everything else (KeptSyncCleared): cleaned off - only what's come on them since)
             if(h.On && group?.SentVersion != h.Set.Version) { h.On = false; if(h.SentCount > 0) { keptSyncTouchedAt.Remove(owner); KeptSyncWipe(h, now); } }
@@ -419,7 +419,7 @@ public sealed partial class Plugin {
         near.Sort((a, b) => a.Far.CompareTo(b.Far));
         int blobs = 0, strands = 0;
         foreach(var (owner, h, at, _) in near) {
-            var key = $"b{owner}";
+            var key = KeptGroup.On(owner);
             keptGroups.TryGetValue(key, out var group);
             // (more near you than the kept cum's own most: the further ones wait)
             if(blobs + h.Blobs > KeptBlobsMost || strands + h.Strands > KeptStrandsMost) { KeptSyncOff(h, key, group, "more near you than kept cum's most"); continue; }
@@ -543,7 +543,7 @@ public sealed partial class Plugin {
     private KeptSyncOut? KeptSyncWrite(double now) {
         if(Client.IsGPosing || Objects.LocalPlayer is not { } self) return null;   // (GPose: what went before it stays with your pairs)
         var me = self.Address;
-        keptGroups.TryGetValue($"b{KeptOwnerOf(me)}", out var g);
+        keptGroups.TryGetValue(KeptGroup.On(KeptOwnerOf(me)), out var g);
         skins.TryGetValue(me, out var cloud);
         if(cloud is { Done: false }) cloud = null;
         var any = g != null && g.Blobs.Count + g.Strands.Count > 0;

@@ -22,6 +22,14 @@ internal static class Spare {
     internal static Lent<HashSet<T>> Set<T>(out HashSet<T> set) => new(set = Pool<HashSet<T>>.Take() ?? new(), static s => s.Clear());
     internal static Lent<Dictionary<TKey, T>> Map<TKey, T>(out Dictionary<TKey, T> map) where TKey : notnull => new(map = Pool<Dictionary<TKey, T>>.Take() ?? new(), static m => m.Clear());
 
+    /// <summary>A map of lists, each lent with it: <see cref="Under"/> gives the one a key has.</summary>
+    internal static Lent<Dictionary<TKey, List<T>>> Lists<TKey, T>(out Dictionary<TKey, List<T>> map) where TKey : notnull => new(map = Pool<Dictionary<TKey, List<T>>>.Take() ?? new(), static m => {
+        foreach(var list in m.Values) { list.Clear(); Pool<List<T>>.Back(list); }
+        m.Clear();
+    });
+    internal static List<T> Under<TKey, T>(Dictionary<TKey, List<T>> lists, TKey key) where TKey : notnull =>
+        lists.TryGetValue(key, out var list) ? list : lists[key] = Pool<List<T>>.Take() ?? new();
+
     /// <summary>One of exactly that length, nothing in it.</summary>
     internal static LentArray<T> Array<T>(int length, out T[] array) {
         array = Arrays<T>.Take(length);

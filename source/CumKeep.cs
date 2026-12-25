@@ -87,6 +87,14 @@ public sealed partial class Plugin {
         private int added;
         public void Add(KeptBlob b) { b.Nth = ++added; Blobs.Add(b); }
         public void Add(KeptStrand s) { s.Nth = ++added; Strands.Add(s); }
+
+        /// <summary>The name of the group on that owner's body (asked for every frame).</summary>
+        internal static string On(uint owner) {
+            if(names.TryGetValue(owner, out var name)) return name;
+            if(names.Count >= 256) names.Clear();
+            return names[owner] = $"b{owner}";
+        }
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, string> names = new();
     }
 
     private readonly Dictionary<string, KeptGroup> keptGroups = new();
@@ -207,7 +215,7 @@ public sealed partial class Plugin {
             OnSkin = true, Vertex = p.OnVertex, Around = p.OnAround, Lay = p.OnLay, Size = p.Size, Streak = p.Streak, Points = cloud.Vertices.Count,
             Anchor = p.OnAnchor.Known ? p.OnAnchor : KeptAnchorOf(cloud, p.OnVertex), Own = p.OnOwn, Read = cloud.Read, Race = cloud.Race,
         };
-        var key = $"b{owner}";
+        var key = KeptGroup.On(owner);
         KeptGroupFor(key, owner, p.At).Add(b);
         KeptAdded(key, b);
         KeptSyncLocal(owner, b);   // (on a pair who sends what's on them: theirs to say - CumKeepSync.cs)
@@ -254,7 +262,7 @@ public sealed partial class Plugin {
             k.P[i] = kp;
             k.Drawn[i] = (p.At, Vector3.Zero, p.State is 2 or 3 ? p.Normal : Vector3.UnitY);   // (as it is right now: from there on, KeptStrandSwing)
         }
-        var key = owner != 0 ? $"b{owner}" : FloorKey(s.P[0].At);
+        var key = owner != 0 ? KeptGroup.On(owner) : FloorKey(s.P[0].At);
         KeptGroupFor(key, owner, s.P[0].At).Add(k);
         KeptAdded(key, k);
         KeptSyncLocal(owner, k);   // (on a pair who sends what's on them - CumKeepSync.cs)
@@ -484,26 +492,27 @@ public sealed partial class Plugin {
         // (someone cleaned themselves: off them here too)
         while(cleanAsked.TryDequeue(out var cleaned)) {
             if(!ObjectAlive(cleaned.Owner)) continue;
-            var theirs = $"b{KeptOwnerOf(cleaned.Owner)}";
+            var theirs = KeptGroup.On(KeptOwnerOf(cleaned.Owner));
             if(keptGroups.Remove(theirs)) keptOrder.RemoveAll(e => e.Group == theirs);
             foreach(var p in shotPieces) if(p.OnActor == cleaned.Owner && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; }
             ClearCumEyes(cleaned.Owner);
         }
-        keptOnMe = keptGroups.ContainsKey($"b{KeptOwnerOf(self.Address)}");
+        keptOnMe = keptGroups.ContainsKey(KeptGroup.On(KeptOwnerOf(self.Address)));
         // (wiped clean: everything on your own body - kept, and still settling - gone)
         if(keptCleanSelfAsked) {
             KeptSyncWiped();   // (what of yours was going out to your pairs: done with - CumKeepSync.cs)
             keptCleanSelfAsked = false;
-            var mine = $"b{KeptOwnerOf(self.Address)}";
+            var mine = KeptGroup.On(KeptOwnerOf(self.Address));
             ClearCumEyes(self.Address);
             ClearHoleUse();
             if(keptGroups.Remove(mine)) keptOrder.RemoveAll(e => e.Group == mine);
             foreach(var p in shotPieces) if(p.OnActor == self.Address && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; }
-            foreach(var s in cumStrands) if(s.On && Array.Exists(s.P, x => x.State == 2 && x.Actor == self.Address)) s.On = false;
+            var me = self.Address;   // (its own: a frame without this makes nothing for it)
+            foreach(var s in cumStrands) if(s.On && Array.Exists(s.P, x => x.State == 2 && x.Actor == me)) s.On = false;
         }
         while(keptCleanActorsAsked.TryDequeue(out var whom)) {
             if(ObjectAlive(whom)) {
-                var theirs = $"b{KeptOwnerOf(whom)}";
+                var theirs = KeptGroup.On(KeptOwnerOf(whom));
                 ClearCumEyes(whom);
                 if(keptGroups.Remove(theirs)) keptOrder.RemoveAll(e => e.Group == theirs);
                 foreach(var p in shotPieces) if(p.OnActor == whom && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; }
@@ -525,17 +534,19 @@ public sealed partial class Plugin {
             return;
         }
         // (the test copy gone: what was on it goes with it)
-        if(testClone == 0 && keptGroups.Remove($"b{KeptCloneOwner}")) keptOrder.RemoveAll(e => e.Group == $"b{KeptCloneOwner}");
+        if(testClone == 0 && keptGroups.Remove(KeptGroup.On(KeptCloneOwner))) keptOrder.RemoveAll(e => e.Group == KeptGroup.On(KeptCloneOwner));
         // whose bodies: asked of the UI; where they are: as it found them
-        var owners = new List<uint>();
+        using var lent1 = Spare.List(out List<uint> owners);
         foreach(var g in keptGroups.Values) if(g.Owner != 0) owners.Add(g.Owner);
-        if(owners.Count != keptOwnersWanted.Length || !owners.All(keptOwnersWanted.Contains)) keptOwnersWanted = owners.ToArray();
+        var asked = owners.Count == keptOwnersWanted.Length;
+        foreach(var owner in owners) asked &= Array.IndexOf(keptOwnersWanted, owner) >= 0;
+        if(!asked) keptOwnersWanted = owners.ToArray();
         var at = keptOwnerAt;
         // every kept piece near the camera - the nearest first - packed onto as few stand-ins as can hold them (16 blobs to
         // one, 3 strands): only the ones needed are made, so nothing else is starved of the game's few object slots
-        var blobsNear = new List<(KeptGroup G, KeptBlob B, nint Body, float Far)>();
-        var strandsNear = new List<(KeptGroup G, KeptStrand S, nint Body, float Far)>();
-        var bodiesNow = new List<nint>();
+        using var lent2 = Spare.List(out List<(KeptGroup G, KeptBlob B, nint Body, float Far)> blobsNear);
+        using var lent3 = Spare.List(out List<(KeptGroup G, KeptStrand S, nint Body, float Far)> strandsNear);
+        using var lent4 = Spare.List(out List<nint> bodiesNow);
         foreach(var g in keptGroups.Values) {
             nint body = 0;
             var bodyAt = g.Anchor;
@@ -559,9 +570,9 @@ public sealed partial class Plugin {
         if(bodiesNow.Count > 0) {
             foreach(var body in bodiesNow)
                 if(skins.TryGetValue(body, out var cloud) && cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
-            var followedNow = new List<nint>(deltaActors);
+            using var lent5 = Spare.List(deltaActors, out var followedNow);
             foreach(var body in bodiesNow) { RecordPre(body); if(!followedNow.Contains(body)) followedNow.Add(body); }
-            deltaActors = followedNow.ToArray();
+            deltaActors = Spare.Same(deltaActors, followedNow);
         }
         // (the nearest as many as can be shown - then put back in their groups' order, so each stand-in holds pieces lying
         // together, and the same ones frame to frame: sorted by distance alone they swapped stand-ins as the camera moved)
@@ -579,42 +590,44 @@ public sealed partial class Plugin {
         // again)
         var myLook = CumShotLook;
         var shooting = CumStays && now < cumShotUntil;
-        var lookBlobs = new Dictionary<string, List<(KeptGroup G, KeptBlob B, nint Body, float Far)>>();
-        var lookStrands = new Dictionary<string, List<(KeptGroup G, KeptStrand S, nint Body, float Far)>>();
-        var lookNear = new Dictionary<string, float>();
-        var bodyNear = new Dictionary<nint, float>();
-        var bodyLooks = new Dictionary<nint, List<string>>();
+        using var lentBlobs = Spare.Lists(out Dictionary<string, List<(KeptGroup G, KeptBlob B, nint Body, float Far)>> lookBlobs);
+        using var lentStrands = Spare.Lists(out Dictionary<string, List<(KeptGroup G, KeptStrand S, nint Body, float Far)>> lookStrands);
+        using var lent6 = Spare.Map(out Dictionary<string, float> lookNear);
+        using var lent7 = Spare.Map(out Dictionary<nint, float> bodyNear);
+        using var lentLooks = Spare.Lists(out Dictionary<nint, List<string>> bodyLooks);
         void Note(string look, nint body, float far) {
             if(!lookNear.TryGetValue(look, out var was) || far < was) lookNear[look] = far;
             if(!bodyNear.TryGetValue(body, out var bodyWas) || far < bodyWas) bodyNear[body] = far;
-            if(!bodyLooks.TryGetValue(body, out var on)) bodyLooks[body] = on = new();
+            var on = Spare.Under(bodyLooks, body);
             if(!on.Contains(look)) on.Add(look);
         }
         foreach(var x in blobsNear) {
             var look = x.B.Look ?? myLook;
-            if(!lookBlobs.TryGetValue(look, out var list)) lookBlobs[look] = list = new();
-            list.Add(x);
+            Spare.Under(lookBlobs, look).Add(x);
             Note(look, x.Body, x.Far);
         }
         foreach(var x in strandsNear) {
             var look = x.S.Look ?? myLook;
-            if(!lookStrands.TryGetValue(look, out var list)) lookStrands[look] = list = new();
-            list.Add(x);
+            Spare.Under(lookStrands, look).Add(x);
             Note(look, x.Body, x.Far);
         }
-        foreach(var on in bodyLooks.Values) on.Sort((a, b) => lookNear[a].CompareTo(lookNear[b]));
-        var held = new HashSet<(string, int, nint)>();
+        foreach(var on in bodyLooks.Values)   // (the nearest first)
+            for(var i = 1; i < on.Count; i++)
+                for(var k = i; k > 0 && lookNear[on[k]] < lookNear[on[k - 1]]; k--) (on[k], on[k - 1]) = (on[k - 1], on[k]);
+        using var lent8 = Spare.Set(out HashSet<(string, int, nint)> held);
         foreach(var hold in keptSlotHolds) if(hold is { } h) held.Add(h);
         int Need(string look) => Math.Max(((lookBlobs.TryGetValue(look, out var lb) ? lb.Count : 0) + ShotPerStandIn - 1) / ShotPerStandIn,
             ((lookStrands.TryGetValue(look, out var ls) ? ls.Count : 0) + StrandTubes - 1) / StrandTubes);
-        var granted = new Dictionary<string, int>();
-        var grantedFor = new Dictionary<(string, int), nint>();   // (each stand-in given: for whose body)
-        var perBody = new Dictionary<nint, int>();
+        using var lent9 = Spare.Map(out Dictionary<string, int> granted);
+        using var lent10 = Spare.Map(out Dictionary<(string, int), nint> grantedFor);   // (each stand-in given: for whose body)
+        using var lent11 = Spare.Map(out Dictionary<nint, int> perBody);
         var free = KeptSlots.Length;
         if(lookNear.ContainsKey(myLook)) {
             // (yours: for your body if it's on it - else the nearest body it's on; your body counted only for what's on it)
             var onMe = bodyLooks.TryGetValue(self.Address, out var mineOn) && mineOn.Contains(myLook);
-            var mineFor = onMe ? self.Address : bodyLooks.Where(e => e.Value.Contains(myLook)).OrderBy(e => bodyNear[e.Key]).First().Key;
+            var mineFor = onMe ? self.Address : 0;
+            var nearest = float.PositiveInfinity;
+            if(!onMe) foreach(var (body, on) in bodyLooks) if(on.Contains(myLook) && bodyNear[body] < nearest) { mineFor = body; nearest = bodyNear[body]; }
             var mine = Math.Min(Need(myLook), KeptMineFirst);
             granted[myLook] = mine;
             for(var part = 0; part < mine; part++) grantedFor[(myLook, part)] = mineFor;
@@ -641,8 +654,9 @@ public sealed partial class Plugin {
             if(pick == null) return null;
             return (pick, part, body == self.Address ? float.MinValue : bodyNear[body] - (held.Contains((pick, part, body)) ? 3f : 0f));
         }
+        using var lentWaiting = Spare.List(out List<(nint Body, float Key)> waiting);
         for(var round = 1; free > 0 && round <= KeptSlots.Length + 1; round++) {
-            var waiting = new List<(nint Body, float Key)>();
+            waiting.Clear();
             foreach(var body in bodyLooks.Keys)
                 if(perBody.GetValueOrDefault(body) < round && Next(body) is { } w) waiting.Add((body, w.Key));
             waiting.Sort((a, b) => a.Key.CompareTo(b.Key));
@@ -657,23 +671,22 @@ public sealed partial class Plugin {
         }
         // (a colour on more than one stand-in: each stand-in filled with what's on the body it was given for first, then
         // with what's left - so each holds its own body's, not the oldest from anywhere)
-        List<T> Arrange<T>(List<T> pieces, Func<T, nint> bodyOf, int each, string look, int parts) {
-            var left = new List<T>(pieces);
-            var arranged = new List<T>(pieces.Count);
+        void Arrange<T>(List<T> pieces, Func<T, nint> bodyOf, int each, string look, int parts) {
+            using var lentLeft = Spare.List(pieces, out var left);
+            pieces.Clear();
             for(var part = 0; part < parts && left.Count > 0; part++) {
                 var owner = grantedFor.GetValueOrDefault((look, part));
                 var taken = 0;
                 for(var i = 0; i < left.Count && taken < each; ) {
-                    if(bodyOf(left[i]) == owner) { arranged.Add(left[i]); left.RemoveAt(i); taken++; } else i++;
+                    if(bodyOf(left[i]) == owner) { pieces.Add(left[i]); left.RemoveAt(i); taken++; } else i++;
                 }
-                while(taken < each && left.Count > 0) { arranged.Add(left[0]); left.RemoveAt(0); taken++; }
+                while(taken < each && left.Count > 0) { pieces.Add(left[0]); left.RemoveAt(0); taken++; }
             }
-            arranged.AddRange(left);
-            return arranged;
+            pieces.AddRange(left);
         }
         foreach(var (look, has) in granted) {
-            if(lookBlobs.TryGetValue(look, out var lb) && lb.Count > ShotPerStandIn) lookBlobs[look] = Arrange(lb, x => x.Body, ShotPerStandIn, look, has);
-            if(lookStrands.TryGetValue(look, out var ls) && ls.Count > StrandTubes) lookStrands[look] = Arrange(ls, x => x.Body, StrandTubes, look, has);
+            if(lookBlobs.TryGetValue(look, out var lb) && lb.Count > ShotPerStandIn) Arrange(lb, x => x.Body, ShotPerStandIn, look, has);
+            if(lookStrands.TryGetValue(look, out var ls) && ls.Count > StrandTubes) Arrange(ls, x => x.Body, StrandTubes, look, has);
         }
         // (the stand-ins: each colour where it was; one just gone rests where it was a moment, folded away, in case it's
         // back - a body drawn again by a sync plugin; the rest where that colour was last, else the first free - while a
@@ -697,9 +710,13 @@ public sealed partial class Plugin {
             }
             return any >= 0 ? any : mySpare >= 0 ? mySpare : resting;
         }
+        bool Held(string look, int part) {
+            foreach(var hold in keptSlotHolds) if(hold is { } h && h.Look == look && h.Part == part) return true;
+            return false;
+        }
         foreach(var (look, has) in granted)
             for(var part = 0; part < has; part++) {
-                if(Array.Exists(keptSlotHolds, x => x is { } y && y.Look == look && y.Part == part)) continue;
+                if(Held(look, part)) continue;
                 var i = FreeSlot(look);
                 if(i < 0) break;
                 keptSlotHolds[i] = (look, part, grantedFor.GetValueOrDefault((look, part)));
@@ -712,8 +729,8 @@ public sealed partial class Plugin {
             top = i + 1;
             keptSlotLook[i] = h.Look;
             if(Wanted(h))
-                DrawKept(self.Address, KeptSlots[i], lookBlobs.TryGetValue(h.Look, out var bl) ? bl : new(), h.Part * ShotPerStandIn,
-                    lookStrands.TryGetValue(h.Look, out var st) ? st : new(), h.Part * StrandTubes, now, h.Look);
+                DrawKept(self.Address, KeptSlots[i], Spare.Under(lookBlobs, h.Look), h.Part * ShotPerStandIn,
+                    Spare.Under(lookStrands, h.Look), h.Part * StrandTubes, now, h.Look);
             else if(hasRoot) WarmKept(self.Address, KeptSlots[i], meAt, now, h.Look);   // (resting: kept, nothing on it)
         }
         // (while a shot's still going: a stand-in of yours made ahead, nothing on it - so what's kept next shows at once,
@@ -811,7 +828,7 @@ public sealed partial class Plugin {
                                  List<(KeptGroup G, KeptStrand S, nint Body, float Far)> strands, int strandFirst, double now, string look) {
         // (the stand-in in the middle of its pieces, big enough to take them all in: the game leaves it out when where it
         // stands, at its size, is off screen - its pieces round the edge of the view flickered as it was)
-        var where = new List<Vector3>();
+        using var lent12 = Spare.List(out List<Vector3> where);
         for(var i = blobFirst; i < Math.Min(blobFirst + ShotPerStandIn, blobs.Count); i++)
             where.Add(blobs[i].B.OnSkin && Root(blobs[i].Body, out var bodyAt, out _, out _) ? bodyAt : blobs[i].B.Centre);
         for(var i = strandFirst; i < Math.Min(strandFirst + StrandTubes, strands.Count); i++)
@@ -898,9 +915,9 @@ public sealed partial class Plugin {
 
     private unsafe void DrawKeptStrands(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot,
                                         List<(KeptGroup G, KeptStrand S, nint Body, float Far)> near, int first) {
-        var points = new Vector3[StrandPoints];
-        var normals = new Vector3[StrandPoints];
-        var from0 = new Vector3[StrandPoints];
+        using var lentPoints = Spare.Array(StrandPoints, out Vector3[] points);
+        using var lentNormals = Spare.Array(StrandPoints, out Vector3[] normals);
+        using var lentFrom = Spare.Array(StrandPoints, out Vector3[] from0);
         for(var tube = 0; tube < StrandTubes; tube++) {
             var i = first + tube;
             KeptStrand? s = null;
