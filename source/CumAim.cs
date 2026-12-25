@@ -58,7 +58,7 @@ public sealed partial class Plugin {
         if(CameraPosition(out var camera)) {
             var best = float.MaxValue;
             var within = 12f * UiScale;
-            var bodies = new List<nint>(ShotTargets());
+            using var lent = Spare.List(ShotTargets(), out var bodies);
             if(!bodies.Contains(me)) bodies.Add(me);
             // (GPose: any actor there - yourself too, whoever you pose as; an actor of yours controlled: you)
             if(Client.IsGPosing) { foreach(var (address, _) in DpsPoseActors()) if(!bodies.Contains(address)) bodies.Add(address); }

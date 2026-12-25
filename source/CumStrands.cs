@@ -111,10 +111,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update) every strand a frame on: out of the tip, flying, tied together, pinned where it touches.</summary>
-    private void StepStrands(nint me, double now, float dt) {
+    private void StepStrands(nint me, double now, float dt, nint[] targets) {
         if(dt <= 0) return;
         var gravity = new Vector3(0, -9.8f, 0);
-        var targets = ShotTargets();
         foreach(var s in cumStrands) {
             if(!s.On) continue;
             var age = now - s.Born;
@@ -177,7 +176,7 @@ public sealed partial class Plugin {
                 if(!any) break;
             }
             // the flying ones: gravity, tied to their neighbours, and onto skin / the floor where they touch it
-            var before = new Vector3[s.Count];
+            using var lent = Spare.Array(s.Count, out Vector3[] before);
             for(var i = 0; i < s.Count; i++) {
                 var p = s.P[i];
                 before[i] = p.At;

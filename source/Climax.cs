@@ -68,7 +68,8 @@ public sealed partial class Plugin {
     /// <summary>Whose skin the shots can land on: yours, and your test copy - their skin read when it starts.</summary>
     private nint[] ShotTargets() {
         var me = SelfActor()?.Address ?? 0;
-        var list = new List<nint> { me };
+        using var lent = Spare.List(out List<nint> list);
+        list.Add(me);
         if(testClone != 0) list.Add(testClone);
         foreach(var actor in actorAddresses) list.Add(actor);
         // (GPose, posing as someone else: yourself there can be landed on too)
@@ -97,8 +98,8 @@ public sealed partial class Plugin {
                 if(aim.Actor != 0 && !list.Contains(aim.Actor) && ObjectAlive(aim.Actor) && (LocalOne(aim.Actor) || RemoteFor(aim.Actor) != null)) list.Add(aim.Actor);
         // (never on a Lalafell: nothing lands on one, nothing's aimed at one)
         // (nor on someone who's gone: their body isn't there to read)
-        list.RemoveAll(a => a != 0 && (!ObjectAlive(a) || DrawnLalafell(a)));
-        return list.ToArray();
+        for(var i = list.Count - 1; i >= 0; i--) if(list[i] != 0 && (!ObjectAlive(list[i]) || DrawnLalafell(list[i]))) list.RemoveAt(i);
+        return Spare.Same(shotPeople, list);   // (never written into: given out again while it's the same ones - ShotsAt)
     }
 
     private const float CumPairsWithin = 4f;   // (m from you: pairs this near get cum on them)
@@ -616,7 +617,7 @@ public sealed partial class Plugin {
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { ShotsOver(); return; }
         var me = self.Address;
         var t = now - climaxAt;
-        var shotTargets = ShotTargets();   // (this frame's - worked out once)
+        var shotTargets = ShotTargets();   // (this frame's - worked out once, the strands' too)
         ShotsAt(shotTargets);
         // (the skin worked out again for this frame - the jiggle and the rest have moved the bodies since the hands looked)
         foreach(var target in shotTargets)
@@ -631,7 +632,7 @@ public sealed partial class Plugin {
             if(o.Inside) o.PulseNext = ClimaxPulses.Length;
             if(ot < ClimaxLength && o.PulseNext < ClimaxPulses.Length && ot >= ClimaxPulses[o.PulseNext] && ObjectAlive(o.Actor)) { EmitPulse(o.Actor, o.PulseNext, now); o.PulseNext++; }
         }
-        otherClimaxes.RemoveAll(o => now - o.At > ClimaxLength + 1);
+        for(var i = otherClimaxes.Count - 1; i >= 0; i--) if(now - otherClimaxes[i].At > ClimaxLength + 1) otherClimaxes.RemoveAt(i);
         shooterTips.Clear();
         if(shotsDue.Count > 0) {
             for(var i = 0; i < shotsDue.Count;) {
@@ -661,7 +662,7 @@ public sealed partial class Plugin {
         }
         // the strands a frame on (their points out of the tip as they're due - where the tip is now)
         PenisTipWorld(me, true, out _, out _);   // (from the climax's start on, not only once something's shot: it notes where the end is posed, for TipDrawn.cs)
-        StepStrands(me, now, dt);
+        StepStrands(me, now, dt, shotTargets);
         // a frame on for every piece
         foreach(var p in shotPieces) {
             switch(p.Stage) {
@@ -733,14 +734,14 @@ public sealed partial class Plugin {
         // (Customize+ & co: the bodies the shots land on compared, as we leave them, with how they're drawn - so their skin's
         // where their profile puts it, the copy's too, not just whoever a hand's on)
         {
-            var followedNow = new List<nint>(deltaActors);
+            using var lent1 = Spare.List(deltaActors, out var followedNow);
             foreach(var target in shotTargets) {
                 if(target == 0) continue;
                 RecordPre(target);
                 ShotSoon(target);
                 if(!followedNow.Contains(target)) followedNow.Add(target);
             }
-            deltaActors = followedNow.ToArray();
+            deltaActors = Spare.Same(deltaActors, followedNow);
         }
         var busy = t < ClimaxLength || otherClimaxes.Count > 0 || shotsDue.Count > 0 || Array.Exists(shotPieces, p => p.Stage is not (0 or 6)) || Array.Exists(cumStrands, x => x.On);
         if(!busy) { cumShotUntil = 0; return; }
@@ -748,7 +749,7 @@ public sealed partial class Plugin {
         // onto the stand-ins: each one's cum on stand-ins of its own look (its owner's colour) - yours on yours, a pair's
         // on theirs - 34 blobs and 6 strands to one
         var groups = LiveLookGroups(me);
-        var usedSlots = new HashSet<nint>();
+        using var lent2 = Spare.Set(out HashSet<nint> usedSlots);
         foreach(var (look, blobs, strands, mine) in groups) {
             var need = Math.Max(Math.Max((blobs.Count + ShotPerStandIn - 1) / ShotPerStandIn, (strands.Count + StrandTubes - 1) / StrandTubes), mine ? 1 : 0);
             var slots = LiveSlotsFor(look, mine, need);
