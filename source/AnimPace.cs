@@ -8,8 +8,9 @@ internal static class AnimPace {
     /// <summary>A rate it can give (anything else: as if it hadn't).</summary>
     public static bool Ok(float rate) => rate is >= Least and <= Most;   // (no number, no end to it: neither)
 
-    /// <summary>The rate they play at by its doing - null: none told lately, or it doesn't hold this one.</summary>
-    public static float? Of(float rate, bool told, bool held) => told && held ? rate : null;
+    /// <summary>The rate one plays at by its doing - null: none told lately, or it doesn't hold this one, or hasn't named it (one
+    /// it holds in place only, playing something of their own).</summary>
+    public static float? Of(float rate, bool told, bool held, bool named) => told && held && named ? rate : null;
 
     /// <summary>What's kept as its own: what it was found at - but never a rate of the other plugin's, that's 1.</summary>
     public static float Own(float? pace, float found) => pace == null && float.IsFinite(found) && found > 0 ? found : 1f;

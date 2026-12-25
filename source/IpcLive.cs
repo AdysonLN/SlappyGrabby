@@ -21,8 +21,9 @@ public sealed partial class Plugin {
         var pairs = Interface.GetIpcProvider<List<(int Giver, int Receiver, int Spot, bool Mine)>>("GrabbySlappy.Dps.Live.Pairs");
         pairs.RegisterFunc(() => IpcTry("Dps.Live.Pairs", IpcDpsLivePairs, new List<(int Giver, int Receiver, int Spot, bool Mine)>()));
         ipcGposeOff.Add(pairs.UnregisterFunc);
-        var end = Interface.GetIpcProvider<int, int, bool>("GrabbySlappy.Dps.Live.End");
-        end.RegisterFunc((partner, spot) => IpcTry("Dps.Live.End", () => IpcDpsLiveEnd(partner, spot), false));
+        // (which way: receive as Start has it - both can run at one spot)
+        var end = Interface.GetIpcProvider<int, int, bool, bool>("GrabbySlappy.Dps.Live.End");
+        end.RegisterFunc((partner, spot, receive) => IpcTry("Dps.Live.End", () => IpcDpsLiveEnd(partner, spot, receive), false));
         ipcGposeOff.Add(end.UnregisterFunc);
 
         // (the speed and the heart, for that plugin's own window. Asked every frame, Speed and State: nothing made anew for a call)
@@ -100,12 +101,12 @@ public sealed partial class Plugin {
         return list;
     }
 
-    /// <summary>The one between you and them at that spot ended, as its row's X does (both ways at once there: the first, as
-    /// Pairs has them).</summary>
-    private bool IpcDpsLiveEnd(int partner, int spot) {
+    /// <summary>The one between you and them at that spot ended, as its row's X does: theirs into yours
+    /// (<paramref name="receive"/>), or yours into theirs. False: that one isn't going.</summary>
+    private bool IpcDpsLiveEnd(int partner, int spot, bool receive) {
         if(!IpcDpsLiveReady || Objects.LocalPlayer?.Address is not (var me and not 0) || RealActor(IpcActorAt(partner)) is not (var who and not 0)) return false;
         foreach(var one in dpsNow) {
-            if(one.Which != spot || !(one.From == me && RealActor(one.On) == who || one.On == me && RealActor(one.From) == who)) continue;
+            if(one.Which != spot || (receive ? one.On != me || RealActor(one.From) != who : one.From != me || RealActor(one.On) != who)) continue;
             DpsEnd(one.From, one.On, one.Which);
             // (gone from what's going right away: asked again before the next frame, it would be theirs that's refused)
             dpsNow = dpsNow.Where(d => d != one).ToArray();

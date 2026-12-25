@@ -19,9 +19,10 @@ internal static class Program {
         foreach(var rate in new[] { 0.05f, 0.25f, 1f, 2f, 8f }) Check($"rate {rate}", AnimPace.Ok(rate), true);
         foreach(var rate in new[] { 0f, -1f, 0.049f, 8.01f, float.NaN, float.PositiveInfinity, float.NegativeInfinity }) Check($"no rate {rate}", AnimPace.Ok(rate), false);
 
-        Check("told and held", AnimPace.Of(0.5f, true, true) ?? -1, 0.5f);
-        Check("told, not held", AnimPace.Of(0.5f, true, false) ?? -1, -1);
-        Check("held, not told", AnimPace.Of(0.5f, false, true) ?? -1, -1);
+        Check("told, held and named", AnimPace.Of(0.5f, told: true, held: true, named: true) ?? -1, 0.5f);
+        Check("told, not held", AnimPace.Of(0.5f, told: true, held: false, named: true) ?? -1, -1);
+        Check("held, not told", AnimPace.Of(0.5f, told: false, held: true, named: true) ?? -1, -1);
+        Check("held, not named", AnimPace.Of(0.5f, told: true, held: true, named: false) ?? -1, -1);
 
         // (no rate: as it's always been)
         Check("found at 1", AnimPace.Own(null, 1f), 1f);
@@ -50,6 +51,12 @@ internal static class Program {
         emote = AnimPace.Own(0.5f, 2f);
         Check("emote held at 0.5, 200%", AnimPace.From(0.5f, emote) * 2f, 1f);
         Check("emote easing out", AnimPace.Back(0.5f, emote, leaving: true), 1f);
+
+        // (held, but on an emote of their own - not named: as found, and put back as found)
+        var theirs = AnimPace.Of(0.5f, told: true, held: true, named: false);
+        var kept = AnimPace.Own(theirs, 0.8f);
+        Check("not named, at 200%", AnimPace.From(theirs, kept) * 2f, 1.6f);
+        Check("not named, put back", AnimPace.Back(theirs, kept, leaving: false), 0.8f);
 
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
