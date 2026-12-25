@@ -455,9 +455,8 @@ public sealed partial class Plugin {
             // (no longer needed: gone at once - it used to linger, lying stiff where it was left)
             var gone = (now - a.WantedAt).TotalSeconds > 0.3 || a.Territory != territory || !ObjectAlive(holder) ||
                 (key.Leashed != 0 && !PropStandInSlot(key.Leashed) && !ObjectAlive(key.Leashed));
-            var now2 = (nint)com->GetObjectByIndex(a.Index);
-            if(now2 == 0) { lock(leashActorsLock) leashActors.Remove(key); ForgetCloneIndex(a.Index); continue; }
-            a.Address = now2;
+            // (the game's taken it - somebody else in its slot isn't it either)
+            if(!ownCharacters.There(a.Index, a.Address)) { lock(leashActorsLock) leashActors.Remove(key); ownCharacters.Forget(a.Index, a.Address); continue; }
             if(gone) { RemoveLeashActor(key, a); continue; }
             var obj = (GameObjectStruct*)a.Address;
             // (nameless and not targetable: it showed the name of the NPC it was copied from - "GATE Keeper")
@@ -581,9 +580,9 @@ public sealed partial class Plugin {
         var index = MakeCharacter(com);
         if(index == 0xFFFFFFFF && RpSlot(key.Leashed)) { RpNoRoom(holder); return; }
         if(index == 0xFFFFFFFF) { Log.Warning("[leash] no free object slot for a leash"); return; }
-        cloneIndices.Add((ushort)index);
         var made = com->GetObjectByIndex((ushort)index);
-        if(made == null) { DeleteCloneIndex((ushort)index); return; }
+        if(made == null) return;
+        ownCharacters.Made((ushort)index, (nint)made);
         // (set up from you - not an NPC nearby: a copy of an NPC kept being that NPC to the game - its chat bubbles
         // came up over the leash. Penumbra's link to you is undone below, and the leash's own files go on it)
         var source = (CharacterStruct*)you.Address;
@@ -634,15 +633,14 @@ public sealed partial class Plugin {
 
     private static unsafe void KindBack(LeashActor a) {
         if(a.Kind == ObjectKind.None) return;
-        var com = ClientObjectManager.Instance();
-        if(com != null && (nint)com->GetObjectByIndex(a.Index) == a.Address) ((GameObjectStruct*)a.Address)->ObjectKind = a.Kind;
+        if(CharacterIn(a.Index) == a.Address) ((GameObjectStruct*)a.Address)->ObjectKind = a.Kind;
         a.Kind = ObjectKind.None;
     }
 
     private unsafe void RemoveLeashActor((nint, nint) key, LeashActor a) {
         lock(leashActorsLock) leashActors.Remove(key);
         KindBack(a);   // (the game takes it away by its kind)
-        DeleteCloneIndex(a.Index);
+        DeleteCloneIndex(a.Index, a.Address);
         Log.Warning($"[leash] leash object {a.ObjectIndex} taken away");
     }
 

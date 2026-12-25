@@ -90,9 +90,9 @@ public sealed partial class Plugin {
         if(com == null) { testCloneNote = "no client object manager"; return; }
         var index = MakeCharacter(com);
         if(index == 0xFFFFFFFF) { testCloneNote = "no free slot for a copy"; return; }
-        cloneIndices.Add((ushort)index);   // (taken away with every other copy of ours, whatever happens)
         var clone = com->GetObjectByIndex((ushort)index);
-        if(clone == null) { testCloneNote = $"copy #{index} made but not found"; DeleteCloneIndex((ushort)index); return; }
+        if(clone == null) { testCloneNote = $"copy #{index} made but not found"; return; }
+        ownCharacters.Made((ushort)index, (nint)clone);   // (taken away with every other copy of ours, whatever happens)
         var source = (CharacterStruct*)self.Address;
         // (not your name: a copy of ours with your name is taken for your GPose self)
         clone->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position);
@@ -127,7 +127,7 @@ public sealed partial class Plugin {
     }
 
     internal void RemoveTestClone() {
-        if(testCloneIndex != ushort.MaxValue) DeleteCloneIndex(testCloneIndex);
+        if(testCloneIndex != ushort.MaxValue) DeleteCloneIndex(testCloneIndex, testClone);
         testClone = 0;
         testCloneIndex = ushort.MaxValue;
         testCloneAnim = 0;
@@ -139,9 +139,8 @@ public sealed partial class Plugin {
         if(testClone == 0) return;
         var com = ClientObjectManager.Instance();
         if(com == null || (nint)com->GetObjectByIndex(testCloneIndex) != testClone) {
-            var was = testCloneIndex;
+            if(com != null) ownCharacters.Forget(testCloneIndex, testClone);
             testClone = 0; testCloneIndex = ushort.MaxValue; testCloneAnim = 0; testCloneNote = "the copy's gone";
-            if(com != null) ForgetCloneIndex(was);
             return;
         }
         if(!testCloneDrawn) { ((GameObjectStruct*)testClone)->EnableDraw(); testCloneDrawn = true; }

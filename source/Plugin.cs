@@ -1812,6 +1812,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         heartCan = heartPressed = 0;   // (pressed over IPC and not done yet: not done once it's on again)
         Try(ClearDpsWatch);
         Try(RemoveAllLeashActors);
+        Try(ActorsRemoveAll);   // (nothing looks after them while it's off: the game may take them, and what's then in their slots isn't ours)
+        Try(RemoveTestClone);
         Say("[Slappy & Grabby] turned off - everything stopped, sync disconnected.");
     }
 

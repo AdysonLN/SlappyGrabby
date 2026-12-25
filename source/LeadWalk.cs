@@ -1053,7 +1053,7 @@ public sealed partial class Plugin {
         if(cloneNote.Length > 0 || npcClones.Count > 0 || travelling.Count > 0) {
             var vp = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
             draw.AddText(vp.Pos + new Vector2(20, vp.Size.Y * 0.35f), 0xFF66FFFF,
-                $"NPC copies: {npcClones.Count} live, {cloneIndices.Count} made, {travelling.Count} travelling | last: {cloneNote}");
+                $"NPC copies: {npcClones.Count} live, {ownCharacters.Count} made, {travelling.Count} travelling | last: {cloneNote}");
         }
         foreach(var (who, l) in led) {
             if(!GameGui.WorldToScreen(l.At + Vector3.UnitY * 2.1f, out var at)) continue;
@@ -1120,11 +1120,12 @@ public sealed partial class Plugin {
 
     private void StopLead() {
         EndLed();
-        foreach(var index in new List<ushort>(cloneIndices)) DeleteCloneIndex(index);
+        StandInKindsBack();   // (the game takes them away by their kind)
+        foreach(var (index, address) in ownCharacters.All) DeleteCloneIndex(index, address);
     }
 
-    /// <summary>Everyone led or held standing put back as they were, all at once - their copies gone. (Actors of your own
-    /// and the test copy aren't: they stay.)</summary>
+    /// <summary>Everyone led or held standing put back as they were, all at once - their copies gone. (Not actors of your own
+    /// and the test copy: whoever calls this takes those away too.)</summary>
     private void EndLed() {
         foreach(var (who, st) in idled) { try { if(ObjectAlive(who)) EndHeldIdle(who, st); } catch { } }
         idled.Clear();
@@ -1228,7 +1229,7 @@ public sealed partial class Plugin {
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
         Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
     private readonly List<NpcClone> npcClones = new();
-    private readonly HashSet<ushort> cloneIndices = new();   // every copy made (so none is ever left behind)
+    private readonly OwnCharacters ownCharacters = new(CharacterIn, HideCharacter, DeleteCharacter);   // every copy made (so none is ever left behind)
     private readonly HashSet<nint> cloneTried = new();       // NPCs a copy was tried for while held (not again till let go)
     private string cloneNote = string.Empty;                 // (debug: what the copies last did)
 
@@ -1252,9 +1253,9 @@ public sealed partial class Plugin {
         if(com == null) { CloneSay("no client object manager"); return; }
         var index = MakeCharacter(com);
         if(index == 0xFFFFFFFF) { CloneSay("no free slot for a copy"); return; }
-        cloneIndices.Add((ushort)index);
         var clone = com->GetObjectByIndex((ushort)index);
-        if(clone == null) { CloneSay($"copy #{index} made but not found"); DeleteCloneIndex((ushort)index); return; }
+        if(clone == null) { CloneSay($"copy #{index} made but not found"); return; }
+        ownCharacters.Made((ushort)index, (nint)clone);
         var source = (CharacterStruct*)original;
         clone->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position | CharacterSetupContainer.CopyFlags.Name);
         // the look, as the game has it for the NPC (its model, body, gear, weapons) - set before it's first drawn
@@ -1296,62 +1297,34 @@ public sealed partial class Plugin {
 
     // (objects of ours taken away: not at once from the UI - queued, and taken away in the bone update once every plugin's
     // done with this frame - see OnRender)
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(ushort Index, nint Address, double At)> objectsToDelete = new();
     private volatile bool objectsGoing;
-    private const double ObjectGoneAfter = 0.3;   // (seconds hidden before it's taken away)
 
-    /// <summary>One of ours found gone by itself (a zone change, the game cleared it): its slot isn't ours any more - what's
-    /// in it later is someone else's. (Unless another of ours is in it by now.)</summary>
-    private void ForgetCloneIndex(ushort index) {
-        if(index == testCloneIndex || npcClones.Exists(c => c.Index == index) || actors.Exists(a => a.Index == index) || leashActors.Values.Any(a => a.Index == index)) return;
-        cloneIndices.Remove(index);
+    private static unsafe nint CharacterIn(ushort index) {
+        var com = ClientObjectManager.Instance();
+        return com == null ? 0 : (nint)com->GetObjectByIndex(index);
+    }
+
+    private static unsafe void HideCharacter(ushort index) => ClientObjectManager.Instance()->GetObjectByIndex(index)->DisableDraw();
+
+    private static unsafe void DeleteCharacter(ushort index) {
+        CrashNote.Now?.Object("deleting a character");
+        ClientObjectManager.Instance()->DeleteObjectByIndex(index, 0);
     }
 
     // (taken away in two steps: hidden at once - the game takes its model down, and what hangs on it: its gear's effects -
     // and only a moment later deleted. Deleted outright, an effect on its gear - a headpiece's glow - could still be in
     // the middle of being drawn on the game's own threads: it crashed)
-    private unsafe void DeleteCloneIndex(ushort index) {
-        cloneIndices.Remove(index);
-        var com = ClientObjectManager.Instance();
-        var obj = com != null ? com->GetObjectByIndex(index) : null;
-        if(obj != null) obj->DisableDraw();
-        if(objectsGoing || renderHook == null) { DeleteObjectNow(index); return; }   // (no hook: nothing would ever empty the queue)
-        objectsToDelete.Enqueue((index, (nint)obj, clock.Elapsed.TotalSeconds));
-    }
+    // (address: where it was made. Another one there: ours is gone, and that one's left alone - OwnObjects.cs)
+    private void DeleteCloneIndex(ushort index, nint address) =>
+        ownCharacters.LetGo(index, address, clock.Elapsed.TotalSeconds, objectsGoing || renderHook == null);   // (no hook: nothing would ever empty the queue)
 
     /// <summary>One of ours let go of - hidden, and there a moment still.</summary>
-    private bool ObjectGoing(nint obj) {
-        foreach(var going in objectsToDelete) if(going.Address == obj) return true;
-        return false;
-    }
+    private bool ObjectGoing(nint obj) => ownCharacters.Going(obj);
 
-    private unsafe void DeleteQueuedObjects() {
-        var now = clock.Elapsed.TotalSeconds;
-        while(objectsToDelete.TryPeek(out var next) && (now - next.At >= ObjectGoneAfter || objectsGoing)) {
-            if(!objectsToDelete.TryDequeue(out var item)) break;
-            // (only if it's still the one we hid - the slot not taken by something else meanwhile)
-            var com = ClientObjectManager.Instance();
-            if(com != null && (nint)com->GetObjectByIndex(item.Index) == item.Address && item.Address != 0) {
-                CrashNote.Now?.Object("deleting a character");
-                com->DeleteObjectByIndex(item.Index, 0);
-            }
-        }
-    }
+    private void DeleteQueuedObjects() => ownCharacters.Step(clock.Elapsed.TotalSeconds, objectsGoing);
 
-    private static unsafe void DeleteObjectNow(ushort index) {
-        var com = ClientObjectManager.Instance();
-        if(com == null || com->GetObjectByIndex(index) == null) return;
-        CrashNote.Now?.Object("deleting a character at once");
-        com->DeleteObjectByIndex(index, 0);
-    }
-
-    private unsafe bool CloneAlive(NpcClone c) {
-        var com = ClientObjectManager.Instance();
-        if(com == null) return false;
-        var now = (nint)com->GetObjectByIndex(c.Index);
-        if(now != c.Clone && now != 0 && c.Clone != 0) { CloneSay($"copy #{c.Index} moved in memory - following it"); c.Clone = now; }
-        return now != 0;
-    }
+    /// <summary>The copy's still there. (Somebody else in its slot: it's gone - it doesn't move.)</summary>
+    private bool CloneAlive(NpcClone c) => ownCharacters.There(c.Index, c.Clone);
 
     /// <summary>The real NPC is still there (the same one - not something else in its place).</summary>
     private unsafe bool OriginalAlive(NpcClone c) {
@@ -1466,9 +1439,9 @@ public sealed partial class Plugin {
         if(com == null) return;
         var index = MakeCharacter(com);
         if(index == 0xFFFFFFFF) { CloneSay("no free slot for the copy after the teleport"); return; }
-        cloneIndices.Add((ushort)index);
         var clone = com->GetObjectByIndex((ushort)index);
-        if(clone == null) { DeleteCloneIndex((ushort)index); return; }
+        if(clone == null) return;
+        ownCharacters.Made((ushort)index, (nint)clone);
         // set up by the game as a copy of someone here (what makes it drawable at all), then given the NPC's look.
         // Someone: an NPC if there's one about - Penumbra / Glamourer treat a copy as the one it was copied from, so a
         // copy of you would get your mods and outfit put back on; only with no NPC about is it you (and Penumbra's link
@@ -1661,7 +1634,7 @@ public sealed partial class Plugin {
         skins.TryRemove(c.Clone, out _);
         tailKnown.TryRemove(c.Clone, out _);
         deltaActors = Array.FindAll(deltaActors, a => a != c.Clone);
-        DeleteCloneIndex(c.Index);
+        DeleteCloneIndex(c.Index, c.Clone);
         if(c.Pair && originalAlive && c.Swapped) { ShowReal(c); NamePlates.RequestRedraw(); }
         else if(originalAlive && c.Swapped) ((GameObjectStruct*)c.Original)->EnableDraw();
         if(c.Pair) bodyScales.Remove(c.Original);

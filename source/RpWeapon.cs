@@ -50,6 +50,7 @@ public sealed partial class Plugin {
     private readonly object looseLock = new();
     private bool looseTextures, looseWorks, looseAgain;
     private double looseTriedAt = -99, looseAddedAt;
+    private readonly RetiredModels looseRetired = new(InTheWorld, m => LooseState(m) is LooseLoaded or LooseFailed, LooseHidden, LooseDestroyed);   // (let go of, not destroyed yet)
     private uint looseIn;
     private int looseMade;
 
@@ -273,18 +274,25 @@ public sealed partial class Plugin {
 
     /// <summary>(The game's tick, before its own update) made, swapped, taken away.</summary>
     private void UpdateLoose() {
-        if(loose.Count == 0) return;
-        try { StepLoose(clock.Elapsed.TotalSeconds); } catch(Exception ex) {
+        if(objectsGoing) return;                             // (unloading: all of them go at once, none made any more - DisposeLoose)
+        var now = clock.Elapsed.TotalSeconds;
+        try { if(loose.Count > 0) StepLoose(now); } catch(Exception ex) {
             Log.Warning(ex, "[props] loose models: stand-ins instead");
-            LooseNone(false);
-            (looseWorks, looseTriedAt) = (false, clock.Elapsed.TotalSeconds);
+            LooseNone();
+            (looseWorks, looseTriedAt) = (false, now);
         }
+        // (always, and after that: what's let go of in this tick isn't seen in this frame any more)
+        LooseRetired(now, false);
+    }
+
+    private void LooseRetired(double now, bool all) {
+        if(looseRetired.Step(now, all) is > 0 and var gone) Log.Warning($"[props] {gone} loose models weren't in the world any more: not destroyed");
     }
 
     private void StepLoose(double now) {
-        // (between two places, logged out: all of them, before the game clears up)
-        if(!config.Enabled || !config.RpLoose || BetweenAreas || Objects.LocalPlayer == null) { LooseNone(false); return; }
-        if(looseIn != Client.TerritoryType) { LooseNone(true); looseIn = Client.TerritoryType; return; }
+        // (between two places, logged out: all of them)
+        if(!config.Enabled || !config.RpLoose || BetweenAreas || Objects.LocalPlayer == null) { LooseNone(); return; }
+        if(looseIn != Client.TerritoryType) { LooseNone(); looseIn = Client.TerritoryType; return; }
         if(looseAgain) { looseAgain = false; LooseForget(); }
         looseFiles?.Tidy(now, 2);                            // (what nobody's asked for since: they've gone, or want another)
         KeyValuePair<(nint Owner, nint Slot), Loose>[] all;
@@ -363,8 +371,8 @@ public sealed partial class Plugin {
     }
 
     private unsafe void LooseArrives(Loose one, LooseModel next, double now) {
-        var state = ((DrawObject*)next.Model)->LoadState;
-        if(state != LooseLoaded && state != LooseFailed && now - next.MadeAt < 6) return;
+        var state = LooseState(next.Model);
+        if(state != LooseLoaded && state != LooseFailed && now - next.MadeAt < RetiredModels.LoadsAtMost) return;
         if(next.Slot is { } slot) { slot.Loading--; next.Slot = null; }
         var file = state == LooseLoaded ? LooseModelFile(next.Model) : null;
         var why = state != LooseLoaded ? $"not loaded ({state})"
@@ -388,27 +396,33 @@ public sealed partial class Plugin {
         Log.Warning($"[props] {look} as a loose model: {why} - a stand-in instead for now");
     }
 
-    // (as the game lets go of its own: what it's drawn with, then itself)
-    private unsafe void LooseAway(LooseModel? one) {
+    /// <summary>The only way out for one: hidden at the end of this tick, destroyed in one a moment later, if the world still has it (OwnObjects.cs).
+    /// The weapon it's still loading from is taken till it's done.</summary>
+    private void LooseAway(LooseModel? one) {
         if(one == null) return;
-        if(one.Slot is { } slot) { slot.Loading--; one.Slot = null; }
-        var model = (SceneObject*)one.Model;
-        one.Model = 0;
-        if(model == null) return;
-        CrashNote.Now?.Object("destroying a loose model");
-        model->CleanupRender();
-        model->Dtor(1);
+        var slot = one.Slot;
+        looseRetired.Add(one.Model, one.MadeAt, clock.Elapsed.TotalSeconds, slot == null ? null : () => slot.Loading--);
+        (one.Model, one.Slot) = (0, null);
     }
 
-    /// <summary>All of them away. moved: the place has changed since - only those the world still has.</summary>
-    private void LooseNone(bool moved) {
+    private static unsafe byte LooseState(nint model) => ((DrawObject*)model)->LoadState;
+    private static unsafe void LooseHidden(nint model) => ((DrawObject*)model)->IsVisible = false;
+
+    // (as the game lets go of its own: what it's drawn with, then itself)
+    private static unsafe void LooseDestroyed(nint model) {
+        CrashNote.Now?.Object("destroying a loose model");
+        var weapon = (SceneObject*)model;
+        weapon->CleanupRender();
+        weapon->Dtor(1);
+    }
+
+    /// <summary>All of them away.</summary>
+    private void LooseNone() {
         if(loose.Count == 0) return;
         Loose[] all;
         lock(looseLock) { all = loose.Values.ToArray(); loose.Clear(); }
-        var there = moved ? InTheWorld() ?? new() : null;
         foreach(var one in all) foreach(var model in new[] { one.Now, one.Next, one.Before }) {
             LooseLeaves(one);
-            if(model != null && there != null && !there.Contains(model.Model)) model.Model = 0;
             LooseAway(model);
         }
     }
@@ -420,13 +434,12 @@ public sealed partial class Plugin {
         lock(looseLock) looseBad.Clear();
     }
 
-    /// <summary>All that's in the world now (once round: its last one's next is its first).</summary>
-    private static unsafe HashSet<nint>? InTheWorld() {
+    /// <summary>All that's in the world now (once round: its last one's next is its first). False: there's no world.</summary>
+    private static unsafe bool InTheWorld(HashSet<nint> there) {
         var world = World.Instance();
-        if(world == null) return null;
-        var there = new HashSet<nint>();
+        if(world == null) return false;
         foreach(var child in world->Object.ChildObjects) if(child == null || !there.Add((nint)child) || there.Count > 100000) break;
-        return there;
+        return true;
     }
 
     private static unsafe hkaPose* ModelPose(nint model, out Skeleton* skeleton) {
@@ -465,8 +478,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Hidden this moment.</summary>
-    private unsafe void LooseHide(nint owner, nint slot) {
-        lock(looseLock) if(loose.TryGetValue((owner, slot), out var one) && one.Now is { Model: not 0 } now) ((DrawObject*)now.Model)->IsVisible = false;
+    private void LooseHide(nint owner, nint slot) {
+        lock(looseLock) if(loose.TryGetValue((owner, slot), out var one) && one.Now is { Model: not 0 } now) LooseHidden(now.Model);
     }
 
     /// <summary>Where a prop's model is, for the game: what of it's in sight goes by that, and by how big it's said to be.</summary>
@@ -492,7 +505,7 @@ public sealed partial class Plugin {
             if(of is { Model: not 0 } now && !loosePosed.Contains(now.Model)) {
                 // (and nothing of it either way, should it be drawn once more)
                 if(ModelPose(now.Model, out var skeleton) != null) PlaceModel(now.Model, skeleton, ((DrawObject*)now.Model)->Object.Position, .0001f);
-                ((DrawObject*)now.Model)->IsVisible = false;
+                LooseHidden(now.Model);
             }
         }
     }
@@ -506,15 +519,19 @@ public sealed partial class Plugin {
 
     /// <summary>(Unloading) gone, on the game's own thread.</summary>
     private void DisposeLoose() {
-        if(loose.Count == 0 && !looseTextures && !looseSkinsIn) return;
+        if(loose.Count == 0 && looseRetired.Count == 0 && !looseTextures && !looseSkinsIn) return;
         void Gone() {
-            LooseNone(false);
+            LooseNone();
+            LooseRetired(clock.Elapsed.TotalSeconds, true);
             if(!looseTextures && !looseSkinsIn) return;
             looseTextures = looseSkinsIn = false;
             foreach(var tag in looseSlots.Where(s => s.Look.Length > 0).Select(s => $"{LooseTag}{s.Weapon}").Append(LooseTag).Append(LooseSkinTag))
                 try { PenumbraFunc<string, int, int>("Penumbra.RemoveTemporaryModAll.V5", tag, 99); } catch(Exception) { }
         }
-        if(!Framework.RunOnFrameworkThread(Gone).Wait(2000)) Log.Warning("[props] loose models couldn't be taken away");
+        var job = new LastJob(Gone);
+        var done = Framework.RunOnFrameworkThread(job.Run);
+        // (not begun by then: called off, or it'd run in the middle of the rest of unloading, or after it. Begun: it's let finish)
+        if(!done.Wait(2000) && (job.CallOff() || !done.Wait(5000))) Log.Warning("[props] loose models couldn't be taken away");
     }
 
     /// <summary>(Dev) /slappy prop dev: what they're drawn with now. old: the other way, or back.</summary>
