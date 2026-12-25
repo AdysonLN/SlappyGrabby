@@ -143,13 +143,12 @@ public sealed partial class Plugin {
         RemovePhoneLight();
         phoneCameraMode = -1;
         phonePivotKnown = false;
-        ShowGameUi(true);
         Log.Warning("[phone] put away");
     }
 
     // ------------------------------------------------------------------ the camera (UI thread)
 
-    private bool phoneCamHeld, phoneUiHidden;
+    private bool phoneCamHeld;
     private nint phoneCamera;
     private float camMinWas, camMaxWas, camDistanceWas, camTiltWas, camYawWas, camPitchWas;
     private bool phoneWasFirstPerson;
@@ -246,22 +245,6 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>The game's own UI hidden while you look through the phone (put back as it was after). Not its
-    /// "shortcuts": hidden too, the game took commands as unavailable (/dance: "unavailable at this time").</summary>
-    private unsafe void ShowGameUi(bool show) {
-        if(!show) return;   // (not hidden any more: hidden, the game refused commands - /dance "unavailable at this time")
-        if(show == !phoneUiHidden) return;
-        if(!show && GameGui.GameUiHidden) return;   // (hidden already - by you: left as it is)
-        var ui = FFXIVClientStructs.FFXIV.Client.UI.UIModule.Instance();
-        if(ui == null) return;
-        const FFXIVClientStructs.FFXIV.Client.UI.UiFlags all =
-            FFXIVClientStructs.FFXIV.Client.UI.UiFlags.Hud |
-            FFXIVClientStructs.FFXIV.Client.UI.UiFlags.Nameplates | FFXIVClientStructs.FFXIV.Client.UI.UiFlags.Chat |
-            FFXIVClientStructs.FFXIV.Client.UI.UiFlags.ActionBars | FFXIVClientStructs.FFXIV.Client.UI.UiFlags.TargetInfo;
-        ui->ToggleUi(all, show, true);
-        phoneUiHidden = !show;
-    }
-
     /// <summary>Every frame (UI): the camera held as the phone's, where the phone is, you turned to it.</summary>
     private unsafe void UpdatePhone() {
         ApplyFaces();   // (the face poses held - yours and pairs')
@@ -330,7 +313,6 @@ public sealed partial class Plugin {
             ReleasePhoneCamera();
             SetPhonePivot(-1);
             RemovePhoneLight();
-            ShowGameUi(true);
             wanted = PhoneForRemote ? SpotOf(config.PhoneRemote) : PhoneFilming ? BackPhoneSpot() : lastSelfieOffset is { } left ? SeenSpot(left) : MeSpot;
         }
         // (eased only just after a mode change - moving to its new spot; otherwise straight there, no lag behind the camera)
