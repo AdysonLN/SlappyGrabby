@@ -68,8 +68,10 @@ public sealed partial class Plugin {
     /// <summary>The hooks on set position / rotation, on while somebody's held: both, or neither.</summary>
     private unsafe bool HoldHooksOn() {
         var now = clock.Elapsed.TotalSeconds;
-        if(setPositionHook.Ready(now, () => (nint)GameObjectStruct.Addresses.SetPosition.Value, SetPositionDetour) &&
-           setRotationHook.Ready(now, () => (nint)GameObjectStruct.Addresses.SetRotation.Value, SetRotationDetour)) return true;
+        // (0: not found as the game started, and it won't be later - said, not waited for)
+        static nint Found(nint at) => at != 0 ? at : throw new InvalidOperationException("the game's function isn't known");
+        if(setPositionHook.Ready(now, () => Found(GameObjectStruct.Addresses.SetPosition.Value), SetPositionDetour) &&
+           setRotationHook.Ready(now, () => Found(GameObjectStruct.Addresses.SetRotation.Value), SetRotationDetour)) return true;
         setPositionHook.Rest();   // (nobody's held then: that takes both)
         return false;
     }

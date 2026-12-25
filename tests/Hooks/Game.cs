@@ -10,10 +10,10 @@ namespace Dalamud.Hooking {
         internal readonly nint Address = address;
         internal readonly T Detour = detour;
         internal bool On, Gone;
-        internal bool EnableFails, DisposeFails;
+        internal bool EnableFails, DisableFails, DisposeFails;
         public T Original => Gone ? throw new ObjectDisposedException("hook") : original;
         public void Enable() { if(Gone) throw new ObjectDisposedException("hook"); if(EnableFails) throw new InvalidOperationException("not to be enabled"); On = true; }
-        public void Disable() { if(Gone) throw new ObjectDisposedException("hook"); On = false; }
+        public void Disable() { if(Gone) throw new ObjectDisposedException("hook"); if(DisableFails) throw new InvalidOperationException("not to be disabled"); On = false; }
         public void Dispose() { if(DisposeFails) throw new InvalidOperationException("not to be disposed"); (On, Gone) = (false, true); }
     }
 }

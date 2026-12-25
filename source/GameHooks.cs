@@ -112,8 +112,11 @@ internal sealed class GameHook<T>(string name) where T : Delegate {
     internal void Off() {
         if(hook is not { } mine) return;
         on = false;
-        try { mine.Disable(); } finally { mine.Dispose(); }
-        hook = null;
-        GameHooks.Gone(this);
+        try { mine.Disable(); } finally {
+            mine.Dispose();
+            // (gone, also if it couldn't be turned off first: kept, it would be turned on again and again, and none made anew)
+            hook = null;
+            GameHooks.Gone(this);
+        }
     }
 }

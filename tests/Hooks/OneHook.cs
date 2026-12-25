@@ -78,6 +78,15 @@ internal static class OneHook {
             one.Hook.Off();
         }
         {
+            var one = new Ours();
+            Log.Errors.Clear();
+            Interop.Then = made => { var hook = (Hook<Func<int>>)made; hook.EnableFails = hook.DisableFails = true; };
+            Check("can't be turned on, nor off: given back all the same", !one.Ready(0) && one.Last.Gone);
+            Interop.Then = null;
+            Check("...made anew later, not off for good", one.Ready(5) && one.Hooks == 2 && one.Call() == 107, string.Join(" / ", Log.Errors));
+            one.Hook.Off();
+        }
+        {
             // (Dalamud turns it on for a moment while it makes it, and the game calls it on another thread)
             var one = new Ours();
             var got = 0;
