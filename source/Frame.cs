@@ -162,7 +162,8 @@ public sealed partial class Plugin {
                 new("turn off", TurnOffEverything),
                 new("restore DPS speed", RestoreDpsSpeed)),
             UiOff: List(CrashNote.Phase.Ui, false,
-                new FrameSteps.Step("sync while off", () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); })),   // (the let go sent first)
+                new("sync while off", () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); }),   // (the let go sent first)
+                new("gpose settings over", () => { if(!Client.IsGPosing) UpdateGposeProfiles(); })),   // (turned off in GPose: yours back coming out of it all the same)
             UiOn: List(CrashNote.Phase.Ui, false,
                 new("sync", UpdateSync),
                 new("code trust", UpdateTrust),

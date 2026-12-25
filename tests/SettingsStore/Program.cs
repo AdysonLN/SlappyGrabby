@@ -40,6 +40,7 @@ namespace GrabbySlappy.Tests {
                 Alone();
                 Built();
                 Older();
+                TurnedOff();
             } finally { try { Directory.Delete(Folder, true); } catch(IOException) { } }
             Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
             return failed;
@@ -268,6 +269,27 @@ namespace GrabbySlappy.Tests {
         private static readonly List<string> done = new();
         private static void First(object settings) => done.Add("first");
         private static void Second(object settings) => done.Add("second");
+
+        // ---- turned off in GPose
+
+        private static void TurnedOff() {
+            var h = Headless.Start();
+            h["DpsSpeed"] = 1f;
+            (h["gposeMineBefore"], h["gposeProfilesWas"]) = (h.Call("GposeMineSnapshot"), true);
+            (h["DpsSpeed"], h["Enabled"]) = (3f, false);
+            void Off() { var lists = h.Get("frameLists")!; var off = lists.GetType().GetProperty("UiOff", Headless.Any)!.GetValue(lists)!; off.GetType().GetMethod("Run", Headless.Any)!.Invoke(off, null); }
+            Headless.Answer("IClientState.IsGPosing", _ => true);
+            Off();
+            Check("turned off in GPose: what's set there stays while it lasts", (float)Of(h.Settings, "DpsSpeed")! == 3f);
+            Headless.Answer("IClientState.IsGPosing", _ => false);
+            Off();
+            Check("...yours back as it ends, still off", (float)Of(h.Settings, "DpsSpeed")! == 1f && h.Get("gposeMineBefore") == null);
+            h["DpsSpeed"] = 2f;
+            h.Call("Save");
+            Flush(h);
+            Off();
+            Check("...and what you set after it is kept", Kept(h).Value<float>("DpsSpeed") == 2f && (float)Of(h.Settings, "DpsSpeed")! == 2f);
+        }
 
         /// <summary>One of its kind into every empty list and dictionary of the settings.</summary>
         private static int Fill(object settings) {
