@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at ce84dee. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 0787103. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -79,7 +79,7 @@ Known gaps of the placed arm (way 2). None is a bug to patch around in a feature
 
 | Feature | Decision | State |
 |---|---|---|
-| Flip camera ("Camera follows flips", dev option, `PhoneFlipCamera.cs`) | stays | on `main` |
+| Flip camera ("Camera follows flips", dev option, `PhoneFlipCamera.cs`) | stays | on `main`, but its hook is never made: `EnsureFlipCameraHook` has no caller, so the option turns no camera. Left for the phone's own step (6.6) |
 | Remote phone | stays | on `main`; the remote's screen on the phone is still marked "off for now" in `RemoteToy.cs` |
 | Eyes on the phone through the game's own look-at (`PhoneEyesByGame`) | removed | fca19c7. It crashed the game for some characters and was off. The eyes are turned by `LookEyesAt`, as they were with the option off. The saved field stays, unread |
 | Your arm jumps as the phone goes out or away in Selfie (`[snap] j_te_l` in the debug log, 22.8 and 25.6 cm) | left as it is | By reading, not yet checked in the game. See below |
@@ -155,6 +155,9 @@ No crash report named a cause when this began. The crash work removes mechanisms
 | The bone hook is never switched off, and "deleting objects" always gets its turn, last | Objects waiting for deletion must go | Emptying the queue in the tick: characters taken away outside the bone update crashed Customize+ | `Frame.cs` |
 | A detour waits at most 2 s for its original, and not at all on the thread that is making the hook | An endless wait hangs the game | - | `HookOriginal.cs`, e0b8b06 |
 | Sounds, toys, phone light, props and walking with a pair are tried again: toys, light, walking and the look for the game's sound device after 5 s, doubling to a minute; a sound output after 5 s; the prop pack after 30 s | One error used to switch them off until a reload | - | `Retry.cs`, `PackFolder.cs`, f7bae56, 102aab8, a635051 |
+| A hook that couldn't be made is tried again after 5 s, doubling to a minute; after an hour if its function isn't found | The cameras, the movement input and the bone update stayed unhooked until a reload. Looking for a function goes through the whole of the game's program, so that one waits longer | - | `GameHooks.cs`, 4805d35 |
+| Every hook is given back in its own place in `Stops`, and one last row gives back and names what is left | Their order means something: held people are put back through the game's own functions | - | `Unload.cs`, 44494b8 |
+| No hook is made once unloading has begun | Windows and tick run on for some steps, and could make one again that was just given back | - | `GameHooks.Close`, 4805d35 |
 | One person's failing props put away theirs, not everyone's | - | - | `RpProps.cs`, f7bae56 |
 
 For you:

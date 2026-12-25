@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `ce84dee`. Where this page and the code differ, the code is right.
+Describes `main` at `0787103`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 34 offline suites. All pass on `ce84dee`, in a Debug build with 14 warnings. Run the suites before you start.
+- 34 offline suites. All pass on `0787103`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Two builds were checked in the game, by script: `b897906` and `46ca094`. **After `46ca094` only the first uses after one load of `c4f2c2b` are recorded here** (section 8).
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -157,7 +157,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Presence` | Who is there, on a made-up object list; by the source's text, that `Pose`, `MinionPose` and `FacePose` ask it; `ByAddress` |
 | `OwnObjects` | Built dll. Our characters and models: ended late enough, once, and only while they are ours |
 | `Skeleton` | Built dll. Another skeleton at the same address is looked at anew |
-| `Hooks` | The game's function behind a hook that is still being made: nobody waits for good |
+| `Hooks` | The game's function behind a hook that is still being made: nobody waits for good. `GameHook` and `RenderOrder` on a made-up game (`Game.cs`): made twice, failed and made later, given back twice or while a call is in it, none made once unloading begins, none left at the end, ours in front of Customize+ |
 | `OverlayGate` | Built dll. When we may draw in the game's picture; what trouble does; a renderer that fails, on Windows' software renderer; and by the source's text, that all who draw there ask |
 | `FilesAhead` | Files written off the game's thread; the props' pack; whole files only; `Retry` |
 | `SettingsStore` | Built dll. When settings are written, whole, with unknown fields kept, the same bytes as Dalamud writes, a copy before a migration |
@@ -311,6 +311,13 @@ Offline only, or by reading:
   - `/slappy mark` says its number, and it is in the file. The game ended hard: the line at the next start names the file, and its last lines are there.
   - A favourite face on the quick bar, if one fails: `facefav` in the file, not its name.
   - How the Diagnostics page and its button in the settings' overview look.
+- Hooks (3.1; `620b76e`, `4805d35`, `44494b8`, `0787103`):
+  - **First: load, unload and load again ten times**, half of them with the phone out, some with somebody held and led, Customize+ loaded before us and after us. No line with `was still there at the end of unloading`, `couldn't be hooked` or `[stop]`.
+  - Customize+ loaded after us: `Customize+ ran before us - now after` once, and sizes are right after it.
+  - The phone out and away twice: the camera is on it each time.
+  - Somebody held and led, let go, held again: placed by us, then by the game again.
+  - Walking with a pair, and walking over to somebody you grab from a few metres off.
+  - Hand previews and smoke, and the window resized while one shows.
 - A held hand kept through GPose (`793e3ce`). Hold a copy, an actor and a pair, go into GPose and out again: the hand is there within a few seconds each time. The same with a kiss, with the hand lock on, and going out within the first half second.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.

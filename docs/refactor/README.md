@@ -1,6 +1,6 @@
 # The refactor of Slappy & Grabby: start here
 
-For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `ce84dee` (2026-12-26). Where a document and the code differ, the code is right.
+For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `0787103` (2026-12-26). Where a document and the code differ, the code is right.
 
 ## What it is and why
 
@@ -23,13 +23,14 @@ Don't compare with the merge `7997df4` alone: stages 0 and 1 landed before it.
 | 0 | One arm (APE), contract tests, test runner, pose recording | Done |
 | 1 | Crash safety: guards, presence of characters, hooks, our own objects, the drawing gate, the crash note | Done |
 | 2 | Order: `Plugin.cs` split, frame lists, one table for ending things, settings store, state per person and per skeleton, less garbage, four pull requests | Its steps have landed and were read through as a whole. `Presence.Acts` is still off. Slap fights (#114), statuses (part of #109) and the support log (#115) have landed since |
-| 3 to 7 | Owners for hooks, background work, drawing, sound, skins; hands; facts and sync; features one by one; windows, IPC, commands | **Planned. Nothing of it is on `main`** |
+| 3 | Owners for hooks, background work, drawing, our own objects, sound, skeletons, skins | **Begun.** Hooks have theirs (`GameHooks`, step 3.1). The rest is planned |
+| 4 to 7 | Hands; facts and sync; features one by one; windows, IPC, commands | **Planned. Nothing of it is on `main`** |
 
-So `Plugin` is still one `partial class` over 319 files with 2780 fields. Don't expect the features to be classes yet.
+So `Plugin` is still one `partial class` over 318 files with 2767 fields. Don't expect the features to be classes yet.
 
 ### What is not tested
 
-- **Almost nothing after `46ca094` has a recorded game check.** That is much of stage 2. Recorded here are only the first uses after one load of `c4f2c2b`.
+- **Almost nothing after `46ca094` has a recorded game check.** That is much of stage 2, and all of 3.1. Recorded here are only the first uses after one load of `c4f2c2b`.
 - **Never checked at all:** a second player, a pair on 0.1.1885, a zone change, a teleport, a logout, a crowd.
 - No reported crash was reproduced. The crash fixes close paths found by reading.
 - The arm's numbers are from before the refactor. They are to be measured again on this build.
@@ -44,7 +45,7 @@ So `Plugin` is still one `partial class` over 319 files with 2780 fields. Don't 
 4. **What you keep per person** is made with `ByAddress`, what you know of a skeleton is a field of `Rig`. `Presence.Acts` is off, so entries stay until logout. Don't switch it on, and don't rely on `Presence.Gone`.
 5. **No new field in `Plugin`.** New state goes into a class of its own with private fields. The limits in `tests/Structure/limits.txt` only go down.
 6. **Work per frame is a named step** in a list in `Frame.cs`. Something that must end is a row in `Stops` (`Unload.cs`). The order of both is written down and tested, and comments say why. Don't rearrange it.
-7. **Hooks only through `Hooked` with a `HookOriginal`.** Ours is guarded, the game's function is called exactly once, outside the guard. No game memory is read off the game's thread.
+7. **A hook is a `GameHook<T>`** (`GameHooks.cs`), made nowhere else. Ours is guarded, the game's function is called exactly once, outside the guard. No game memory is read off the game's thread.
 8. **Our characters and loose models are never destroyed at once.** Use `MakeCharacter`, `DeleteCloneIndex(index, address)`, `LooseAway` and `ShowStandIn`. Drawing in the game's picture asks `GhostHostReady` first. `CanUnloadAsync` stays `false`.
 9. **An error never changes a setting and never turns something off until a reload.** Use `Retry`. `Save()` only marks the settings; `store.Flush()` writes them now. Never call `SavePluginConfig`.
 10. **A log line may be sent to strangers.** Write `$"..."` right in the call to `Log`. What you put into it is hidden in the support log unless it is a number or marked: [porting.md, section 6](porting.md#a-log-line).

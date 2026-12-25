@@ -99,7 +99,7 @@ An open pull request doesn't apply as a patch either: of those open at the time,
 
 ### Split out of `Plugin.cs`
 
-It had 1851 lines in `4787f92` and has 184 now.
+It had 1851 lines in `4787f92` and has 183 now.
 
 | What | Now in |
 |---|---|
@@ -131,7 +131,7 @@ A change to the old arm has nowhere to go. Every arm is placed by APE (submodule
 
 | For | Files |
 |---|---|
-| Frame, unloading, errors | `Frame`, `FrameSteps`, `Unload`, `Retry`, `CrashNote`, `Commands`, `Globals`, `OrderLooks` (who runs before us on the bone update) |
+| Frame, unloading, errors | `Frame`, `FrameSteps`, `Unload`, `Retry`, `CrashNote`, `Commands`, `Globals`, `OrderLooks` (who runs before us on the bone update), `GameHooks` (every hook of ours) |
 | Settings | `Settings`, `SettingsStore`, `Migrations` |
 | Who is there, what is kept of them | `Presence`, `PresenceCopies`, `PresenceIdents`, `ByAddress`, `Skeletons`, `OwnObjects`, `FirstTouch` |
 | Drawing in the game's picture | `OverlayGate`, `OverlaySwap` |
@@ -160,6 +160,9 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `WriteSkinMaterial`, `DeleteSkinMaterials` | `WrittenFiles.NextMaterial`, asked off the game's thread | `7c33e1d` |
 | `WriteCumSkeleton` | `WrittenFiles` | `a7eb5a9` |
 | `WeaponBearers` | Weapons are noted by `FirstTouch.Of(actor)` | `417fd82` |
+| `EnsureHoldHooks` | `HoldHooksOn`: makes both and turns them on | `4805d35` |
+| `StopWalkHook`, `StopFlipCameraHook` | `walkHook.Off`, `updateRenderHook.Off` in `Stops` | `4805d35` |
+| `HookRender(address)`, `UnhookRender`, `KeepRenderOrder`, `LookAtRenderOrder` in `Plugin` | The same names in the class `RenderOrder`; `HookRender` and `KeepRenderOrder` take the time | `620b76e`, `4805d35` |
 | `FightDummyStart`, `UpdateFightDummy` | A fight with an actor of yours: `FightSparring.cs` | `aa43b20` |
 | `UpdateClimaxBeat`, `HeartbeatPreview` | Nothing. The pace is in `SoundDemo.cs` (`7e7d97e`) | `57a0c8c` |
 | `StopPet`, `MinionHover`, `UpdatePetPick`, `ApplyPet` | Nothing: petting minions was commented out at its only call | `823be19`, `31cd34c` |
@@ -204,18 +207,23 @@ setPositionHook ??= Interop.HookFromAddress<SetPositionDelegate>((nint)GameObjec
 Now (`HeldPlayers.cs`):
 
 ```csharp
-setPositionHook ??= Hooked(setPositionOriginal, (nint)GameObjectStruct.Addresses.SetPosition.Value, SetPositionDetour);
+private readonly GameHook<SetPositionDelegate> setPositionHook = new("set position");
+
+if(setPositionHook.Ready(now, () => Found(GameObjectStruct.Addresses.SetPosition.Value), SetPositionDetour) && ...
 
 private unsafe void SetPositionDetour(GameObjectStruct* obj, float x, float y, float z) {
     try {
         if(HeldSetPosition(obj, x, y, z)) return;
     } catch(Exception ex) { HookFailed("set position", ex); }
-    setPositionOriginal.Wait()?.Invoke(obj, x, y, z);
+    setPositionHook.Original?.Invoke(obj, x, y, z);
 }
 ```
 
-- The game can call the function on another thread before `HookFromAddress` has returned. `HookOriginal<T>` makes that call wait, 2 s at most.
+- The game can call the function on another thread before `HookFromAddress` has returned. `Original` makes that call wait, 2 s at most.
 - Ours is inside the `try`. The game's own function is called outside it, once.
+- `if(walkHook != null)` is `if(walkHook.IsOn)` now. The field is never null.
+- A `...HookFailed = true` goes: `Ready` rests and tries again.
+- All members: [architecture.md, 5.5](architecture.md#55-hooks-gamehooks-and-gamehook).
 
 ### The frame
 
@@ -361,7 +369,7 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | Suite says | Why | Do |
 |---|---|---|
 | **Structure**: `Plugin fields` or `used in other files` above its limit | You added state to Plugin | Put it in a class of its own. Not possible: raise the limit in a commit of its own that says why |
-| **Structure**: `HookFromAddress` | A hook made by hand | `Hooked(...)` |
+| **Structure**: `HookFromAddress`, or the same `outside GameHooks.cs` | A hook made by hand | `GameHook<T>` |
 | **Structure**: `casts of an address` | A kept address read unasked | `ObjectAt`, `Presence.Has` |
 | **Structure**: `Task.Run` | One more background job | `filesAhead`, or raise it with the reason |
 | **Structure**: `partial files` | A new file with `partial class Plugin` | A class of its own |
@@ -389,10 +397,11 @@ Never regenerate `tests/Contracts/reference/1163ef5` or `03bfa75` from today's b
 
 ### A hook
 
-1. A `HookOriginal<T>` field beside the `Hook<T>?` field, in a class of its own if you can.
-2. Make it with `Hooked(original, address, detour)`. The detour as in [section 6](#hooks).
-3. A row in `Stops` with `Unloaded` that disables and disposes it.
-4. `tests/StopAll -- write`.
+1. A field `readonly GameHook<T> hook = new("what it's on")`, in a class of its own if you can. The name goes into the log.
+2. Where it is wanted: `hook.Ready(now, () => address, Detour)`. Asked every frame: `if(!hook.Settled(now)) hook.Ready(...)`. Let the address function throw if the function isn't found, and give 0 only for "not known yet", because that isn't logged.
+3. The detour as in [section 6](#hooks), with `hook.Original`, which may be null.
+4. A row in `Stops` with `Unloaded`: `hook.Off`. It belongs after `hooks made` and before `hooks left`.
+5. `tests/StopAll -- write`.
 
 ### A frame step
 
@@ -543,6 +552,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, stages 3 to 7 are planned. Don't build on these names yet: `GameHooks`, `Background`, `Overlay`, `SoundEngine`, `SkinLibrary`, `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so has 3.1 (`GameHooks`). The rest of stage 3 and stages 4 to 7 are planned. Don't build on these names yet: `Background`, `Overlay`, `SoundEngine`, `SkinLibrary`, `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).

@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `ce84dee`: stages 0 and 1, the steps of stage 2, and what was fixed since. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `0787103`: stages 0 and 1, the steps of stage 2, what was fixed since, and step 3.1. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -89,6 +89,18 @@ Read this before relying on the list:
 - **Cause:** Dalamud's hook is live for a moment before it is returned. The phone camera, the flip camera, set position and set rotation asked their field for the game's function in that moment. The wait that upstream's `HookOriginal` had for this could also spin without end.
 - **Fix:** `e0b8b06`, `54c7908`. All hooks go through `Hooked` with a `HookOriginal`. The wait ends after 2 s with one log line, and at once on the thread that makes the hook. Each detour has something to do when there is no original.
 - **Sure:** Test: Hooks. Game 2: 10 reloads with the phone out in half of them. The crash itself: Reading.
+
+### Hooks off until a reload, or made again while unloading
+
+None of these was seen in the game. All were found by reading.
+
+| What could be seen | Cause | Fix | Commit | Sure |
+|---|---|---|---|---|
+| After one failure to hook them, the phone's camera, walking with a pair, or all posing stayed off until a reload | A flag that nothing cleared, or nobody who tried again | Each hook tries again: after 5 s, doubling to 60 s, or after an hour if the game's function isn't found | `4805d35` | Test: Hooks. Reading |
+| Possibly a crash after unloading: a hook of the phone's camera left on the game | The windows run on after the hook was given back, and could make it again | None is made once unloading has begun. What is left at the end is given back and named in the log | `4805d35`, `44494b8` | Test: Hooks, StopAll (the order). Reading |
+| Possibly Customize+'s spacing on a soft shaft put on a second time, until it was noticed again that Customize+ runs before us | A new hook of ours that couldn't be put in front of it was taken as done | It stays known that Customize+ runs before us, and it is tried again | `4805d35` | Test: Hooks |
+
+Two more were made and fixed within this step, so no earlier build has them: a hook that couldn't be turned off was kept although it was disposed of, and stayed off for good (`0787103`, Test: Hooks); and an unknown address of set position or set rotation was no longer logged (`0787103`, no test).
 
 ### Loose models destroyed too early, twice, or after their world
 
@@ -414,6 +426,9 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 
 - Changing the phone's mode to Me may leave the camera on the lens for one frame while your drawn arm is no longer kept out of the shot. The toolbar and the dev window change `phoneCam` after `UpdatePhone` has run, and the camera follows in the next one. By reading, not seen in the game.
 
+- **Camera follows flips** (dev option) turns no camera: nothing calls `EnsureFlipCameraHook`, so its hook is never made. It was so before the refactor. Left for 6.6.
+- The hook of the phone's camera is still made in the frame of the first phone.
+
 ### Drawing
 
 - After a crash in the drawing it is off for one start only. A crash that repeats comes back every second start until the setting is turned off.
@@ -452,7 +467,7 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 
 ### Planned, not done
 
-Stages 3 to 7 are not on `main`. Of the faults found by reading, these wait there: background tasks that unloading doesn't wait for (3.2), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
+Of stages 3 to 7 only 3.1 is on `main`. Of the faults found by reading, these wait there: background tasks that unloading doesn't wait for (3.2), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
 
 ## Every other commit
 
@@ -461,7 +476,7 @@ These change no behaviour. They are listed so that every commit of the refactor 
 | Kind | Commits |
 |---|---|
 | Step for the merge only | `c09b662`. The helpers `4fac0c4` and `b407c4a` and the merges `183b102`, `8755657` and `7997df4` are merge commits |
-| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`) |
+| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`) |
 | Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |
 | Comments only | `26851cd` |
 | Follow-up without a change in behaviour | `8a68b4d` (a wrong reason taken out of `StopAll`), `bc65ca7` (rows of `StopAll` that `ByAddress` made needless) |
