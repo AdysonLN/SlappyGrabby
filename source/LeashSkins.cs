@@ -65,7 +65,7 @@ public sealed partial class Plugin {
         DeleteSkinMaterials(id);
         var file = Path.Combine(folder, $"skin_{SkinFileName(id)}_{version}.mtrl");
         leashSkinFiles.Add(file);
-        File.WriteAllBytes(file, SkinMaterialBytes(id));
+        WrittenFiles.Put(file, SkinMaterialBytes(id));
         return file;
     }
 
@@ -112,18 +112,16 @@ public sealed partial class Plugin {
     }
 
     internal const string DripNormalPath = "chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_drip_n.tex";
-    internal const byte DripAlpha = 170;
+    internal const byte DripAlpha = 170;   // (how much of a drip shows: 0 none, 255 solid)
     internal const string CumIdPath = "chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_cum_id.tex";
     private const string DroolTexturePath = "chara/monster/m8146/obj/body/b0001/texture/v01_m8146b0001_";
     private static readonly string[] DroolMaps = { "drool2_n.tex", "drool2_m.tex", "drool2_id.tex" };
 
     /// <summary>The cum's colour map: all of it the first pair of the colour table, cloudy between its two rows - the cum's
     /// colour and a darker, thinner one (which the fade shows more through) - in soft blotches that tile.</summary>
-    private string WriteCumId() {
-        var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
-        Directory.CreateDirectory(folder);
-        var file = Path.Combine(folder, "cum_id_2.tex");
-        if(File.Exists(file)) return file;
+    private string WriteCumId() => leashWritten.Ready(Path.Combine(Interface.GetPluginConfigDirectory(), "leash", "cum_id_2.tex"), CumIdBytes);
+
+    private static byte[] CumIdBytes() {
         const int size = 64;
         using var stream = new MemoryStream();
         var w = new BinaryWriter(stream);
@@ -151,16 +149,13 @@ public sealed partial class Plugin {
                 w.Write((byte)0);                            // (R: the first pair)
                 w.Write((byte)255);
             }
-        File.WriteAllBytes(file, stream.ToArray());
-        return file;
-    }   // (how much of a drip shows: 0 none, 255 solid)
+        return stream.ToArray();
+    }
 
     /// <summary>The drips' normal map: flat, its alpha how see-through they are - a small uncompressed texture, written out.</summary>
-    private string WriteDripNormal(byte alpha = DripAlpha) {
-        var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
-        Directory.CreateDirectory(folder);
-        var file = Path.Combine(folder, $"drip_n_{alpha}.tex");
-        if(File.Exists(file)) return file;
+    private string WriteDripNormal(byte alpha = DripAlpha) => leashWritten.Ready(Path.Combine(Interface.GetPluginConfigDirectory(), "leash", $"drip_n_{alpha}.tex"), () => DripNormalBytes(alpha));
+
+    private static byte[] DripNormalBytes(byte alpha) {
         const int size = 8;
         using var stream = new MemoryStream();
         var w = new BinaryWriter(stream);
@@ -173,8 +168,7 @@ public sealed partial class Plugin {
         for(var i = 1; i < 13; i++) w.Write(0u);
         // (B, G, R, A: straight out - how solid in both the blue and the alpha, whichever the shader reads it from)
         for(var i = 0; i < size * size; i++) { w.Write(alpha); w.Write((byte)128); w.Write((byte)128); w.Write(alpha); }
-        File.WriteAllBytes(file, stream.ToArray());
-        return file;
+        return stream.ToArray();
     }
 
     /// <summary>A skin tuned: its material made again and given to its Penumbra collection, its leashes drawn again.</summary>

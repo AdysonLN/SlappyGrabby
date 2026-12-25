@@ -78,6 +78,7 @@ internal static class Program {
         }
         TryAgain.Run(Check);
         Paths.Run(Check);
+        Written.Run(Check);
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} wrong");
         return failed == 0 ? 0 : 1;
     }

@@ -207,11 +207,11 @@ public sealed partial class Plugin {
         Directory.CreateDirectory(folder);
         if(!looseOldGone) {
             looseOldGone = true;
-            foreach(var old in Directory.GetFiles(folder, "loose_*.mtrl")) try { if(File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1)) File.Delete(old); } catch(Exception) { }
+            WrittenFiles.OldGone(folder, "loose_*.mtrl");
         }
         var bytes = LooseRenamed(skin ?? File.ReadAllBytes(leashPaths[LeashMaterialPath]));
         var material = Path.Combine(folder, $"loose_{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..16].ToLowerInvariant()}.mtrl");
-        if(!File.Exists(material)) File.WriteAllBytes(material, bytes);
+        WrittenFiles.Put(material, bytes);
         var paths = PathsFor(look, material);
         paths[LeashMaterialPath] = material;
         return paths;

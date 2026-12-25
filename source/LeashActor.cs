@@ -162,64 +162,46 @@ public sealed partial class Plugin {
         var type = TypePart(key);
         if(type != LeashTypeChain) {
             var resource = $"m8146b0001_{type}.mdl";
-            var file = Path.Combine(Interface.GetPluginConfigDirectory(), "leash", resource);
-            if(!File.Exists(file) || leashTypeWritten.Add(type)) {
-                using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Leash.{resource}");
-                if(stream == null) throw new FileNotFoundException($"{resource} missing from the plugin");
-                using var output = File.Create(file);
-                stream.CopyTo(output);
-            }
+            var file = LeashResource(resource);
             // (a see-through toy: the model's vertex colours' alpha is how solid it's drawn, as the cum's - a copy with it set)
             if(Array.IndexOf(ToyTypes, type) >= 0 && ToySolidOf(SkinPart(key)) is { } toySolid) file = ToyModelSolid(file, type, toySolid);
             paths[LeashModelPath] = file;
             if(type == DroolType) {
-                foreach(var map in DroolMaps) {
-                    var texture = Path.Combine(Interface.GetPluginConfigDirectory(), "leash", map);
-                    using var data = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Leash.{map}")
-                        ?? throw new FileNotFoundException($"{map} missing from the plugin");
-                    using(var output = File.Create(texture)) data.CopyTo(output);
-                    paths[DroolTexturePath + map] = texture;
-                }
+                foreach(var map in DroolMaps) paths[DroolTexturePath + map] = LeashResource(map);
             } else if(CumType(type)) { paths[DripNormalPath] = WriteDripNormal(); paths[CumIdPath] = WriteCumId(); }
             else if(Array.IndexOf(ToyTypes, type) >= 0 && ToySolidOf(SkinPart(key)) is { } solid) paths[ToyNormalPath(solid)] = WriteDripNormal(solid);   // (a see-through toy)
             // (the cum model - blobs and strands in one: on the cum skeleton, the leash's own with many more bones,
             // j_leash_00..247; only its look's collection gets it, the leash keeps its 16)
-            if(CumBigType(type)) paths[LeashSkeletonPath] = WriteCumSkeleton();
+            if(CumBigType(type)) paths[LeashSkeletonPath] = LeashResource(CumSkeleton);
         }
         return paths;
     }
     private readonly System.Threading.Lock lookFilesLock = new();   // (a look's files: written for a loose weapon off the game's thread, for a stand-in on it)
 
-    private readonly HashSet<string> leashTypeWritten = new();
+    private readonly WrittenFiles leashWritten = new();
+
+    /// <summary>One of the leash's files in the dll, written out - where it is.</summary>
+    private string LeashResource(string name) => leashWritten.Ready(Path.Combine(Interface.GetPluginConfigDirectory(), "leash", name), () => ResourceBytes(name) ?? throw new FileNotFoundException($"{name} missing from the plugin"));
+
+    private static byte[]? ResourceBytes(string name) {
+        using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Leash.{name}");
+        if(stream == null) return null;
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        return bytes;
+    }
 
     /// <summary>A toy's model with every vertex's colour alpha set (the toys' models: ToyModels/build_toys.py's layout - the
     /// vertex count at 648, the second stream after the first, 28 bytes each, its colour at 16..19).</summary>
-    private string ToyModelSolid(string from, string type, byte solid) {
-        var file = Path.Combine(Path.GetDirectoryName(from)!, $"m8146b0001_{type}_a{solid:x2}.mdl");
-        if(File.Exists(file) && File.GetLastWriteTimeUtc(file) >= File.GetLastWriteTimeUtc(from)) return file;
+    private string ToyModelSolid(string from, string type, byte solid) => leashWritten.Ready(Path.Combine(Path.GetDirectoryName(from)!, $"m8146b0001_{type}_a{solid:x2}.mdl"), () => {
         var bytes = File.ReadAllBytes(from);
         const int VertexAt = 1456;
         int count = BitConverter.ToUInt16(bytes, 648), second = VertexAt + 28 * count;
-        if(second + 28 * count > bytes.Length) return from;
-        for(var j = 0; j < count; j++) bytes[second + 28 * j + 19] = solid;
-        File.WriteAllBytes(file, bytes);
-        return file;
-    }
+        if(second + 28 * count <= bytes.Length) for(var j = 0; j < count; j++) bytes[second + 28 * j + 19] = solid;
+        return bytes;
+    });
     private const string LeashSkeletonPath = "chara/monster/m8146/skeleton/base/b0001/skl_m8146b0001.sklb";
-    private bool cumSkeletonWritten;
-
-    /// <summary>The cum skeleton (248 leash bones) written out (once a session) - its file.</summary>
-    private string WriteCumSkeleton() {
-        var file = Path.Combine(Interface.GetPluginConfigDirectory(), "leash", "skl_m8146b0001_cum.sklb");
-        if(!File.Exists(file) || !cumSkeletonWritten) {
-            using var stream = typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.Leash.skl_m8146b0001_cum.sklb");
-            if(stream == null) throw new FileNotFoundException("skl_m8146b0001_cum.sklb missing from the plugin");
-            using var output = File.Create(file);
-            stream.CopyTo(output);
-            cumSkeletonWritten = true;
-        }
-        return file;
-    }   // (this session: the type's model written out)
+    private const string CumSkeleton = "skl_m8146b0001_cum.sklb";   // (248 leash bones)
 
     /// <summary>Which skin this leash has: yours - the carried one's, or the one on them; a pair's - as they said.</summary>
     private string LeashSkinOf(nint holder, nint leashed) => BalloonLeash(holder, leashed, LeashSkinOfPicked(holder, leashed));
@@ -850,15 +832,10 @@ public sealed partial class Plugin {
             if(model == 0) return new(0, paths, "the Wind-Up Leviathan's model wasn't found", 0);
         }
         Directory.CreateDirectory(folder);
-        // (materials of looks from days before: nothing uses them - a day old, as another game running may have made one)
-        foreach(var old in Directory.GetFiles(folder, "skin_*.mtrl"))
-            try { if(File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1) && !ours.Contains(old)) File.Delete(old); } catch(Exception) { }
+        WrittenFiles.OldGone(folder, "skin_*.mtrl", ours);   // (materials of looks from days before)
         foreach(var (resource, gamePath) in LeashFileList) {
-            using var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Leash.{resource}");
-            if(stream == null) return new(model, paths, $"{resource} missing from the plugin", 0);
-            var file = Path.Combine(folder, resource);
-            using(var output = File.Create(file)) stream.CopyTo(output);
-            paths[gamePath] = file;
+            if(ResourceBytes(resource) is not { } bytes) return new(model, paths, $"{resource} missing from the plugin", 0);
+            WrittenFiles.Put(paths[gamePath] = Path.Combine(folder, resource), bytes);
         }
         return new(model, paths, null, System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds);
     }

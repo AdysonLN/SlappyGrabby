@@ -74,7 +74,7 @@ public sealed partial class Plugin {
         Vector3? tint = HandlePart(key) is { } c ? new Vector3(MathF.Pow(c.X, 2.2f), MathF.Pow(c.Y, 2.2f), MathF.Pow(c.Z, 2.2f)) : null;
         foreach(var (game, file) in PropFiles.Stage(rpFolder, rpLooks, key, ++rpLookVersion, rigs, tint)) paths[game] = file;
         // (a drink's points are a bone each: on the fluids' skeleton, the leash's with many more)
-        if(rigs[type].Kind == "drink" || rigs[type].Many != 0) paths[LeashSkeletonPath] = WriteCumSkeleton();
+        if(rigs[type].Kind == "drink" || rigs[type].Many != 0) paths[LeashSkeletonPath] = LeashResource(CumSkeleton);
         return paths;
     }
 
