@@ -17,8 +17,8 @@ public sealed partial class Plugin {
     private volatile bool warmStop, warmDone, librariesDone;
     private readonly long warmFrom = Stopwatch.GetTimestamp();
 
-    /// <summary>Our part of the frame can run: the code's compiled - or it's taking too long (a very busy start).</summary>
-    private bool CodeReady => warmDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 20;
+    /// <summary>Our part of the frame can run: the constructor's through, and the code's compiled - or that's taking too long (a very busy start).</summary>
+    private bool CodeReady => frameLists != null && (warmDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 20);
 
     /// <summary>...and the bodies' measuring: its libraries are, or couldn't be - or that's taking too long.</summary>
     private bool LibrariesReady => librariesDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 30;

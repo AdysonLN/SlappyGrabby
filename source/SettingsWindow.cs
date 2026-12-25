@@ -156,6 +156,14 @@ public sealed partial class Plugin {
                 ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), plugin.hookProblem);
                 ImGui.Spacing();
             }
+            // (parts of the bone update that keep failing: left out for up to a minute, then tried again - FrameSteps.cs)
+            if(plugin.frameLists?.Resting is { Length: > 0 } resting) {
+                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.75f, 0.4f, 1f));
+                ImGui.TextWrapped($"Paused after errors, tried again by itself: {resting}.");
+                ImGui.PopStyleColor();
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Everything else goes on. What went wrong is in /xllog.");
+                ImGui.Spacing();
+            }
             // (the last game closed with us in it: what was running, till it's clicked or the plugin's loaded again)
             if(CrashNote.Now is { Closed.Length: > 0 } crash) {
                 ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.75f, 0.4f, 1f));

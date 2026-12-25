@@ -1309,7 +1309,7 @@ public sealed partial class Plugin {
         var com = ClientObjectManager.Instance();
         var obj = com != null ? com->GetObjectByIndex(index) : null;
         if(obj != null) obj->DisableDraw();
-        if(objectsGoing || renderHook == null || !renderHook.IsEnabled) { DeleteObjectNow(index); return; }
+        if(objectsGoing || renderHook == null) { DeleteObjectNow(index); return; }   // (no hook: nothing would ever empty the queue)
         objectsToDelete.Enqueue((index, (nint)obj, clock.Elapsed.TotalSeconds));
     }
 

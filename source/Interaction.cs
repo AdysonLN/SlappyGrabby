@@ -131,7 +131,7 @@ public sealed partial class Plugin {
         var grabOn = ComboDown(config.Key);
         var kissKey = CapturingKey == 0 && config.KissKey != 0 && ComboDown(config.KissKey);
         KissKeyPress(kissKey);
-        var held = config.Enabled && renderHook != null && renderHook.IsEnabled && CapturingKey == 0 &&
+        var held = config.Enabled && HandsRunning && CapturingKey == 0 &&
             Client.IsLoggedIn && (grabOn || group || kissKey) && !(SelfLalafell && kissKey) &&
             !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
             (config.InGpose || !Client.IsGPosing) && (config.InDuty || !InDuty || InCutscene);
@@ -146,7 +146,7 @@ public sealed partial class Plugin {
             holdElbow = null;
             ResetSlidePick();
             if(press != null) {
-                Log.Warning($"[hands] let go: the grab key's off / not allowed now (enabled {config.Enabled}, render {renderHook?.IsEnabled}, combat {Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]}, duty {InDuty})");
+                Log.Warning($"[hands] let go: the grab key's off / not allowed now (enabled {config.Enabled}, hands running {HandsRunning}, combat {Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]}, duty {InDuty})");
                 Release(now);
             }
             targets.Clear();

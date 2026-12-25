@@ -1,0 +1,194 @@
+# What we do in a frame, in order: list | step | what it runs | what cleans up when that threw.
+# Written by "dotnet run --project tests/FrameSteps -- write", only when the order is meant to change.
+Tick | stand-in kinds | StandInKindsBack
+Tick | loose models | UpdateLoose
+Tick | phone mouse | EnsurePhoneMouse
+Tick | fight keys | FightKeysTick
+Tick | photo key | PhotoKeyTick
+Tick | combo keys | ComboKeysTick
+Tick | bone updates a frame | CheckBoneUpdatesPerFrame
+Tick | ipc changes | IpcGposeTick
+Tick | ask sync plugins | AskSyncPlugins | ForgetSyncPlugins
+Skins | tidy skins | TidySkins
+Bones | emote record | EmoteRecordFrame
+Bones | timeline record | TimelineRecordFrame
+Bones | face record | FaceRecordFrame
+Bones | weapons | WeaponsNote
+Bones | trace: start | () => { LegTrace("start"); HeadTrace("start"); }
+Bones | hair start | HairStart
+Bones | test copy | LayTestClone
+Bones | actors | LayActors
+Bones | trace: lay | () => HeadTrace("lay")
+Bones | balloon | ApplyBalloons
+Bones | lineup: bodies | () => { LineUpRender(); SceneAlignRender(); IpcAlignRender(); }
+Bones | dangle: penis | () => ApplyDangle(true)
+Bones | physics | StepAndApply
+Bones | trace: physics | () => { LegTrace("physics"); HeadTrace("physics"); }
+Bones | crouch before hands | CrouchBeforeHands
+Bones | tipsy | TipsyBodies
+Bones | trace: crouch-first | () => HeadTrace("crouch-first")
+Bones | free elbows | SwingFreeElbows
+Bones | dps prop in hand | () => { if(DpsPropInHands) ApplyDpsProp(); }
+Bones | soft | () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }
+Bones | holds gone | DropGoneHolds
+Bones | hand preview | DrawHandPreviewRender
+Bones | lean ghost | LeanGhost
+Bones | pose record | () => PoseRecorder.Now?.Before()
+Bones | hands | ApplyHands
+Bones | trace: hands | () => { LegTrace("hands"); HeadTrace("hands"); }
+Bones | leash | ApplyLeashes
+Bones | fight: pose | ApplyFight
+Bones | trace: leash+fight | () => { LegTrace("leash+fight"); HeadTrace("leash+fight"); }
+Bones | carry: pose | ApplyCarry
+Bones | carried weapons | HideCarriedWeapons
+Bones | trace: carry | () => { LegTrace("carry"); HeadTrace("carry"); }
+Bones | kiss: pose | ApplyKiss
+Bones | pet | ApplyPet
+Bones | trace: kiss | () => { LegTrace("kiss"); HeadTrace("pet"); }
+Bones | dangle | () => ApplyDangle(false)
+Bones | limits | ApplyJointLimits
+Bones | tipsy late | TipsyLate
+Bones | trace: dangle+limits | () => HeadTrace("dangle+limits")
+Bones | dps: pose | ApplyDps
+Bones | dps prop | ApplyDpsProp
+Bones | remote toys: pose | ApplyRemoteToys
+Bones | toybox: pose | ApplyToybox
+Bones | rp props: pose | ApplyRpProps
+Bones | free elbows seen | SeeFreeElbows
+Bones | trace: dps | () => HeadTrace("dps")
+Bones | belly | ApplyBellyFill
+Bones | jiggle | () => { ApplyJiggle(); jiggledFrame = renderFrame; }
+Bones | remote clamps | ApplyRemoteClamps
+Bones | pat kicks | ApplyPatKicks
+Bones | trace: jiggle | () => HeadTrace("jiggle")
+Bones | climax pose | () => { ApplyReceiverClimax(); LiftHeldShafts(); PoseClimaxShafts(); }
+Bones | finger follow | ApplyFingerFollow
+Bones | stroke grips | FollowStrokeGrips
+Bones | leash: tied | TieLeashes
+Bones | trace: finger-follow | () => HeadTrace("finger-follow")
+Bones | expression capture | ExpressionCaptureNow
+Bones | face capture | FaceCaptureFrame
+Bones | faces | ApplyFaceMoods
+Bones | hair | HairEnd
+Bones | trace: faces | () => HeadTrace("faces")
+Bones | mouth | ApplyMouths
+Bones | throats | RpThroats
+Bones | holes | ApplyHoles
+Bones | clits | ApplyClits
+Bones | trace: mouth | () => HeadTrace("mouth")
+Bones | drip test | ApplyDripTest
+Bones | fluids | ApplyFluidTest
+Bones | climax: shots | ApplyClimax
+Bones | flood | ApplyFlood
+Bones | string drip | ApplyStringDrip
+Bones | drool | ApplyDrool
+Bones | pull out | ApplyPullOut
+Bones | drip pools | TidyDripPools
+Bones | kept cum: bodies | ApplyKeptCum
+Bones | cum eyes | ApplyCumEyes
+Bones | climax capture | CaptureFrame
+Bones | sound demo: frame | SoundDemoTick
+Bones | trace: climax | () => HeadTrace("climax")
+Bones | gpose export | GposeExportFrame
+Bones | snap watch | WatchSnaps
+Bones | trace: legs | () => LegTrace("dps")
+Bones | frozen facing | HoldFrozenFacing
+Bones | held facing | HoldHeldFacing
+Bones | trace: facing | () => HeadTrace("facing")
+Bones | weapons follow | WeaponsFollow
+Bones | head watch | () => HeadWatchEnd(frozenStartsNow, frozenAfterOthersNow)
+Bones | finger watch | WatchFingers
+Bones | loose models unposed | LooseUnposed
+Bones | first person head | ApplyPovHead
+Bones | fluid spots | FluidRecordPre
+Drawn | faces as drawn | RecordFacesDrawn
+Drawn | prop hands as drawn | () => { RecordRpHeads(); RecordRpHands(); }
+Drawn | handle ghost | RecordHandleGhost | DropHandleGhost
+Drawn | shafts as drawn | RecordShaftsDrawn | softDrawnNow.Clear
+Drawn | pose record as drawn | () => PoseRecorder.Now?.Drawn()
+Drawn | deleting objects | DeleteQueuedObjects
+UiFirst | frame start | FrameStart
+UiFirst | server info bar | UpdateServerInfoBar
+UiFirst | toys | UpdateToys | StopToys
+UiFirst | measured bodies | UpdateMeasured | MeasuredDrop
+UiFirst | status notes | UpdateStatusNotes | () => { CloseNoteToasts(); RemoveNoteBars(); }
+UiTurnOff | reset character effects | () => ResetCharacterEffects(false)
+UiTurnOff | turn off | TurnOffEverything
+UiTurnOff | restore DPS speed | RestoreDpsSpeed
+UiOff | sync while off | () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); }
+UiOn | freeze test | UpdateFreezeTest
+UiOn | floor probe | UpdateFloorProbe
+UiOn | sync | UpdateSync
+UiOn | code trust | UpdateTrust
+UiOn | hand consent | UpdateHandConsent
+UiOn | pair emotes | UpdateDuo
+UiOn | animation sync | UpdateAnimSync
+UiOn | leash consent | UpdateLeashConsent
+UiOn | balloons off | DespawnFloatedOff
+UiOn | lead | () => { heldWriting = true; try { UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); } finally { heldWriting = false; } }
+UiOn | tidy held | TidyHeld
+UiOn | floor to copies | CopyFloorToCopies
+UiOn | being led | UpdateBeingLed
+UiOn | let go key | UpdateLetGoKey
+UiOn | undress | () => { UpdateUndressKey(); UpdateUndressConsent(); }
+UiOn | fight | UpdateFight
+UiOn | lineup | UpdateLineUp
+UiOn | dps | UpdateDps
+UiOn | remote toys | UpdateRemoteToys | () => { toyRuns = Array.Empty < ToyRun >(); remoteToyFelt = 0f; }
+UiOn | oral | UpdateOral
+UiOn | tits hands | () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }
+UiOn | group | UpdateCumGroup
+UiOn | collide | UpdateCollideBodies
+UiOn | hole fit | UpdateHoleFits
+UiOn | dps rates | UpdateRates
+UiOn | hand dps | UpdateHandDps
+UiOn | gpose settings | UpdateGposeProfiles
+UiOn | climax | UpdateClimax
+UiOn | kept cum | UpdateKeptOwners
+UiOn | timeline partner | UpdateTimelinePartner
+UiOn | timeline sequence | UpdateSequence
+UiOn | solo climax | UpdateSoloSeq
+UiOn | dps speed | UpdateDpsSpeed | () => animPacing = [ ]
+UiOn | receiver shoot | UpdateReceiverShoot
+UiOn | carry | UpdateCarry
+UiOn | tail drag | UpdateTailDrag
+UiOn | kiss | UpdateKiss
+UiOn | hug | UpdateHug
+UiOn | dps rest hands | UpdateDpsRest
+UiOn | crouch | UpdateCrouch
+UiOn | tits crouch | UpdateTitsCrouch
+UiOn | command keys | UpdateCommandKeys
+UiOn | touch | UpdateTouchRefused
+UiOn | hold hands key | UpdateHoldHandsKey
+UiOn | walk with pair | UpdateWalkWithPair | () => { walkTarget = null; walkFacing = float.NaN; leashedByPair = false; onPairLeash = false; carriedLocked = false; }
+UiOn | first person camera | TurnFirstPersonCamera
+UiOn | watching pairs | UpdateWatchers
+UiOn | target circle | UpdateTargetCircle
+UiOn | C+ undo (draw) | UndoDeltas
+UiOn | refresh hands | () => { DropGoneHolds(); RefreshHands(); }
+UiOn | arm body | UpdateArmBody
+UiOn | leash reach | UpdateLeashReach
+UiOn | leash window | UpdateLeashWindow
+UiOn | rope grounds | UpdateRopeGrounds
+UiOn | moans | UpdateMoans
+UiOn | mouth sounds | UpdateMouthSounds
+UiOn | sound demo | SoundDemoBeat
+UiOn | sounds | UpdateSounds
+UiOn | leash actors | UpdateLeashActors
+UiOn | render order | KeepRenderOrder
+UiOn | phone | UpdatePhone
+UiOn | toybox | UpdateToybox
+UiOn | rp props | () => { UpdateRpPairs(); UpdateRpProps(); UpdateLeans(); UpdateTipsy(); } | () => { RpClear(); leans.Clear(); tipsies.Clear(); }
+UiOn | sign handles | () => { BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); LightHoldElbow(); EndHandles(); }
+UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
+UiOn | face pose export | UpdateFacePoseExport
+UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || UpdateDroolPick() || signGizmoBusy) return; if(! UpdateDpsPick() && ! UpdatePenisTipPick() && ! UpdateFluidPick() && ! UpdateLipsPick() && ! UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); } | EndGrab
+UiOn | zoom lock | UpdateZoomLock
+UiOn | hand debug | DrawHandDebug
+UiOn | draw skin dots | DrawSkin
+UiLast | windows | () => { if(! GameGui.GameUiHidden) windows.Draw(); }
+UiLast | quick bar | DrawQuickBar
+UiLast | dev windows | devWindows.Draw
+UiLast | perf test | () => { if(perfTestAt >= 0) DrawPerfTest(); }
+UiLast | consent notifications | () => CloseConsentToasts()
+UiLast | phone screen | DrawPhoneScreen | PutPhoneAway

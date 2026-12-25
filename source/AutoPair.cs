@@ -60,38 +60,31 @@ public sealed partial class Plugin {
         if(!CodeReady) return;   // (loading - Warm.cs)
         using var noted = CrashNote.Now?.During(CrashNote.Phase.Tick);
         using var allUpdate = Time("all: update");
-        StandInKindsBack();   // (first: before the game's own update - LeashActor.cs)
-        UpdateLoose();        // (the props' models: RpWeapon.cs)
-        EnsurePhoneMouse();   // (the selfie's right mouse button kept from the game: put on from the window's own thread)
-        FightKeysTick();      // (a fight's keys: read, and kept from the game, before it reads them)
-        PhotoKeyTick();       // (the phone out: Space held - PhoneSnap.cs)
-        ComboKeysTick();      // (a key combo held: its key kept from the game - KeyCombos.cs)
-        CheckBoneUpdatesPerFrame();
-        IpcTry("changed", IpcGposeTick);
-        try {
-            if(!config.AutoPair || sync == null || (DateTime.UtcNow - autoQueriedAt).TotalSeconds < 2) return;
-            autoQueriedAt = DateTime.UtcNow;
-            var found = new HashSet<nint>();
-            var names = new List<string>();
-            var active = new List<string>();
-            if(!Client.IsGPosing)
-                foreach(var (name, gate) in SyncPlugins) {
-                    try {
-                        var addresses = Interface.GetIpcSubscriber<List<nint>>(gate).InvokeFunc();
-                        if(addresses == null) continue;
-                        if(!names.Contains(name)) names.Add(name);
-                        var any = false;
-                        foreach(var a in addresses) if(a != 0) { found.Add(a); any = true; }
-                        if(any && !active.Contains(name)) active.Add(name);
-                    } catch(Exception) { }   // (not installed / not ready / an older version without it)
-                }
-            autoHandledFound = found;
-            autoReport = new(names,active,Client.IsGPosing ? default : DateTime.UtcNow);
-        } catch(Exception ex) {
-            autoHandledFound = new();
-            Log.Warning($"[auto] asking the sync plugins failed ({ex.Message})");
-        }
+        frameLists!.Tick.Run();   // (there: CodeReady)
     }
+
+    /// <summary>Who the other sync plugins sync around you, asked every other second.</summary>
+    private void AskSyncPlugins() {
+        if(!config.AutoPair || sync == null || (DateTime.UtcNow - autoQueriedAt).TotalSeconds < 2) return;
+        autoQueriedAt = DateTime.UtcNow;
+        var found = new HashSet<nint>();
+        var names = new List<string>();
+        var active = new List<string>();
+        if(!Client.IsGPosing)
+            foreach(var (name, gate) in SyncPlugins) {
+                try {
+                    var addresses = Interface.GetIpcSubscriber<List<nint>>(gate).InvokeFunc();
+                    if(addresses == null) continue;
+                    if(!names.Contains(name)) names.Add(name);
+                    var any = false;
+                    foreach(var a in addresses) if(a != 0) { found.Add(a); any = true; }
+                    if(any && !active.Contains(name)) active.Add(name);
+                } catch(Exception) { }   // (not installed / not ready / an older version without it)
+            }
+        autoHandledFound = found;
+        autoReport = new(names,active,Client.IsGPosing ? default : DateTime.UtcNow);
+    }
+    private void ForgetSyncPlugins() => autoHandledFound = new();   // (asking failed: nobody)
 
     /// <summary>Every couple of seconds: who the other sync plugins sync around you - sent to the server (their hashes).</summary>
     private void UpdateAutoPairs() {
