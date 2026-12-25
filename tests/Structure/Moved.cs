@@ -13,7 +13,8 @@ namespace GrabbySlappy.Tests;
 // Whether a move was only a move: each method, field, property and type by its name, before and after, wherever it is
 // now. Where it stands, spaces and line ends don't count; comments do. Two things a class taken out of Plugin can't do
 // without are only named, not shown: another access keyword (private to internal), and "old." in front of what's still
-// Plugin's.
+// Plugin's. A type whose full name changed is always shown, even word for word the same: the settings file holds
+// some by namespace and nesting.
 // It doesn't see: usings and what else stands outside of a type, and the order of fields, which matters where one is
 // made from another.
 internal static class Moved {
@@ -22,7 +23,8 @@ internal static class Moved {
     /// <param name="Text">as written, comments with it, without spaces</param>
     /// <param name="Open">the same without its access keyword</param>
     /// <param name="Bare">and without "old."</param>
-    private sealed record Member(string Name, string Type, string Signature, string At, string Text, string Open, string Bare, string[] Written) {
+    /// <param name="Full">a type's name with its namespace and the types around it, nothing for the others</param>
+    private sealed record Member(string Name, string Type, string Full, string Signature, string At, string Text, string Open, string Bare, string[] Written) {
         public string Place => $"{Type}.{Name}{Signature}";
         public string Shown => Type.Length == 0 ? Name : $"{Type}.{Name}";
     }
@@ -73,21 +75,27 @@ internal static class Moved {
                     then(a, b);
                 }
             }
-            Pair((a, b) => a.Place == b.Place && a.Text == b.Text, (a, b) => { if(FileOf(a) == FileOf(b)) stayed++; else moved++; });
-            Pair((a, b) => a.Text == b.Text, (a, b) => {
-                moved++;
+            void Whereto(Member a, Member b) {
+                if(a.Full != b.Full) {
+                    shown++;
+                    lines.Add($"another full name  {a.Full}  {a.At}  is now {b.Full}  {b.At}");
+                }
                 // (the two classes both have one of this name, and had before: whoever calls it gets the other's now)
-                if(!placesNow.Contains(a.Place) || !placesWas.Contains(b.Place)) return;
-                shown++;
-                lines.Add($"changed places  {a.Shown}  {a.At}  is now {b.Shown}  {b.At}");
-            });
-            Pair((a, b) => a.Place == b.Place && a.Open == b.Open, (a, b) => access.Add(b.Shown));
-            Pair((a, b) => a.Open == b.Open, (a, b) => access.Add(b.Shown));
-            Pair((a, b) => a.Bare == b.Bare, (a, b) => old.Add(b.Shown));
+                else if(a.Place != b.Place && placesNow.Contains(a.Place) && placesWas.Contains(b.Place)) {
+                    shown++;
+                    lines.Add($"changed places  {a.Shown}  {a.At}  is now {b.Shown}  {b.At}");
+                }
+            }
+            Pair((a, b) => a.Place == b.Place && a.Text == b.Text, (a, b) => { if(FileOf(a) == FileOf(b)) stayed++; else moved++; Whereto(a, b); });
+            Pair((a, b) => a.Text == b.Text, (a, b) => { moved++; Whereto(a, b); });
+            Pair((a, b) => a.Place == b.Place && a.Open == b.Open, (a, b) => { access.Add(b.Shown); Whereto(a, b); });
+            Pair((a, b) => a.Open == b.Open, (a, b) => { access.Add(b.Shown); Whereto(a, b); });
+            Pair((a, b) => a.Bare == b.Bare, (a, b) => { old.Add(b.Shown); Whereto(a, b); });
             void Changed(Member a, Member b) {
                 shown++;
                 lines.Add($"changed  {a.Shown}  {a.At}{(a.Shown == b.Shown ? "" : $"  is now {b.Shown}")}  {b.At}");
                 lines.AddRange(Difference(a.Written, b.Written).Select(l => "    " + l));
+                if(a.Full != b.Full) lines.Add($"    another full name: {a.Full} is now {b.Full}");
             }
             Pair((a, b) => a.Place == b.Place, Changed);
             Pair((a, b) => a.Type == b.Type, Changed);
@@ -111,21 +119,21 @@ internal static class Moved {
         var parts = new HashSet<(string, string)>();
         foreach(var (path, text) in files.OrderBy(f => f.Key, StringComparer.Ordinal)) {
             var tree = CSharpSyntaxTree.ParseText(text, CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview), path);
-            void Into(SyntaxList<MemberDeclarationSyntax> list, string type) {
+            void Into(SyntaxList<MemberDeclarationSyntax> list, string space, string type) {
                 foreach(var m in list) {
-                    if(m is BaseNamespaceDeclarationSyntax space) { Into(space.Members, type); continue; }
-                    var member = Of(m, type, path);
+                    if(m is BaseNamespaceDeclarationSyntax n) { Into(n.Members, $"{space}{n.Name}.", type); continue; }
+                    var member = Of(m, space, type, path);
                     // (a class in parts says the same first line in each)
-                    if(m is not TypeDeclarationSyntax t || !t.Modifiers.Any(SyntaxKind.PartialKeyword) || parts.Add((member.Place, member.Text))) members.Add(member);
-                    if(m is TypeDeclarationSyntax inner) Into(inner.Members, member.Shown);
+                    if(m is not TypeDeclarationSyntax t || !t.Modifiers.Any(SyntaxKind.PartialKeyword) || parts.Add((member.Full, member.Text))) members.Add(member);
+                    if(m is TypeDeclarationSyntax inner) Into(inner.Members, space, member.Shown);
                 }
             }
-            Into(tree.GetCompilationUnitRoot().Members, "");
+            Into(tree.GetCompilationUnitRoot().Members, "", "");
         }
         return members;
     }
 
-    private static Member Of(MemberDeclarationSyntax m, string type, string path) {
+    private static Member Of(MemberDeclarationSyntax m, string space, string type, string path) {
         var (name, signature) = m switch {
             MethodDeclarationSyntax x => (x.Identifier.Text, Types(x.ParameterList)),
             ConstructorDeclarationSyntax x => (x.Identifier.Text + (x.Modifiers.Any(SyntaxKind.StaticKeyword) ? " (static constructor)" : " (constructor)"), Types(x.ParameterList)),
@@ -156,7 +164,8 @@ internal static class Moved {
         }
         var line = m.SyntaxTree.GetLineSpan(m.Span).StartLinePosition.Line + 1;
         var written = m is TypeDeclarationSyntax ? [string.Join(' ', text)] : m.ToFullString().Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
-        return new(name, type, signature, $"{path}:{line}", string.Join('\n', text), string.Join('\n', open), string.Join('\n', bare), written);
+        var full = m is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax ? space + (type.Length == 0 ? name : $"{type}.{name}") : "";
+        return new(name, type, full, signature, $"{path}:{line}", string.Join('\n', text), string.Join('\n', open), string.Join('\n', bare), written);
     }
 
     private static string Types(BaseParameterListSyntax list) => $"({string.Join(", ", list.Parameters.Select(p => $"{p.Modifiers} {p.Type}".Trim()))})";

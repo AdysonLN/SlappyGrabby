@@ -24,7 +24,8 @@ internal sealed record Counted(string Name, IReadOnlyDictionary<string, int> Fil
 // - HookFromAddress: hooks made, by any of Dalamud's HookFrom...
 // - Task.Run
 // - casts of an address: a number, void* or byte* cast to a pointer to one of the game's own structs (FFXIVClientStructs)
-// - uses of old.: what a class taken out of Plugin still asks of it, under whatever name it has it
+// - uses of old.: what a class taken out of Plugin still asks of it, under whatever name it has it. What it asks of the class
+//   itself (static, by the name Plugin) is not counted
 internal static class Counter {
     public static Seen Source(string root) {
         var dir = Path.Combine(root, "source");

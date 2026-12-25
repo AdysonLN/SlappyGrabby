@@ -24,7 +24,12 @@ $failed = 0
 foreach ($suite in $suites) {
     $project = (Get-ChildItem $suite.FullName -Filter *.csproj)[0].FullName
     $said = @(dotnet run --project $project 2>&1 | ForEach-Object { "$_" })
-    if ($LASTEXITCODE -eq 0) { Write-Host "ok      $($suite.Name), $(@($said | Where-Object { $_ -match '^\s*ok\b' }).Count) checks"; continue }
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "ok      $($suite.Name), $(@($said | Where-Object { $_ -match '^\s*ok\b' }).Count) checks"
+        # (a number that fell and is not written down could rise again unseen)
+        $said | Where-Object { $_ -match 'below its limit' } | ForEach-Object { Write-Host "        $_" }
+        continue
+    }
     $failed++
     Write-Host "FAILED  $($suite.Name)"
     $wrong = @($said | Where-Object { $_ -notmatch '^\s*ok\b' -and $_ -match '\bFAIL\b|error|exception|^\s+at ' })

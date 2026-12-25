@@ -116,6 +116,10 @@ internal static class Samples {
         (string, string)[] two = [("source/A.cs", Class("A", "void Draw() { One(); }")), ("source/B.cs", Class("B", "void Draw() { Two(); }"))];
         Shows("two methods of one name that changed places", Compare(two, ("source/A.cs", Class("A", "void Draw() { Two(); }")), ("source/B.cs", Class("B", "void Draw() { One(); }"))), 2, "changed places  A.Draw");
         Shows("one of two overloads changed", Compare([("source/A.cs", Class("A", "int Of(int a) => a;", "int Of(float a) => 1;"))], ("source/A.cs", Class("A", "int Of(float a) => 2;", "int Of(int a) => a;"))), 1, "- int Of(float a) => 1;", "+ int Of(float a) => 2;");
+        const string look = "public sealed class Look { public int Kind; }";
+        Shows("a type taken out of Plugin", Compare([("source/Plugin.cs", Part(rest, look))], ("source/Plugin.cs", Part(rest)), ("source/Look.cs", "namespace GrabbySlappy;\n" + look)), 1, "another full name  GrabbySlappy.Plugin.Look  ", "is now GrabbySlappy.Look  ");
+        Shows("a type in another namespace, its access changed too", Compare([("source/Look.cs", "namespace GrabbySlappy;\n" + look)], ("source/Look.cs", "namespace GrabbySlappy.Data;\n" + look.Replace("public sealed", "internal sealed"))), 1, "is now GrabbySlappy.Data.Look  ");
+        Shows("two that changed places, their access changed too", Compare(two, ("source/A.cs", Class("A", "internal void Draw() { Two(); }")), ("source/B.cs", Class("B", "internal void Draw() { One(); }"))), 2, "changed places  A.Draw");
         Shows("a class that got a base", Compare(two, ("source/A.cs", two[0].Item2.Replace("(Plugin old)", "(Plugin old) : Base")), two[1]), 1, "changed  A  ");
     }
 }
