@@ -109,7 +109,7 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame after the phones, pose signs on the available hands.</summary>
     private unsafe void ApplySigns() {
-        var wanted = new List<(nint Who, int Sign, SignPlace Place)>();
+        using var lent1 = Spare.List(out List<(nint Who, int Sign, SignPlace Place)> wanted);
         if(mySign != 0 && !SignOffered(mySign)) mySign = 0;
         if(SelfActor() is { } self && phoneUp && mySign != 0) wanted.Add((self.Address, mySign, MySignPlace(mySign)));
         foreach(var remote in remotes.Values)
@@ -117,8 +117,9 @@ public sealed partial class Plugin {
                 wanted.Add((remote.Owner, remote.Sign, remote.SignHeld));
         foreach(var (who, _, _) in wanted) if(!signWeight.ContainsKey(who)) signWeight[who] = 0;
         var dt = Math.Clamp(lastDt, 0, 0.1f);
-        var recorded = new List<nint>();
-        foreach(var who in new List<nint>(signWeight.Keys)) {
+        using var lent2 = Spare.List(out List<nint> recorded);
+        using var lent3 = Spare.List(signWeight.Keys, out var now3);
+        foreach(var who in now3) {
             if(!ObjectAlive(who)) { ForgetSign(who); continue; }
             var item = wanted.Find(w => w.Who == who);
             var target = item.Who != 0 ? item.Sign : 0;
@@ -151,9 +152,9 @@ public sealed partial class Plugin {
         }
         ApplyCharacterSigns(recorded, dt);
         if(recorded.Count > 0) {
-            var all = new List<nint>(deltaActors);
+            using var lent4 = Spare.List(deltaActors, out var all);
             foreach(var who in recorded) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
-            deltaActors = all.ToArray();
+            deltaActors = Spare.Same(deltaActors, all);
         }
     }
 
@@ -166,7 +167,7 @@ public sealed partial class Plugin {
         var onPhone = actor == SelfActor()?.Address ? phoneUp : RemoteFor(actor)?.PhoneUp == true;
         if(onPhone && side == PhoneSideOf(actor)) return;
         var s = SideName[side];
-        int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
+        int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
         int chestIndex = BoneIndex(body, pose, "j_sebo_c"), headIndex = BoneIndex(body, pose, "j_kao");
         if(upper < 0 || fore < 0 || hand < 0 || headIndex < 0) return;
         if(raised != null && (HandsPosed(actor, hand) || HandsPosed(actor, fore))) return;
@@ -178,8 +179,8 @@ public sealed partial class Plugin {
             UpperBodyFree(actor, body, pose, side);
         var bodyTurns = placed != null && (placed.Body > 0 || bodyHelps && placed.Share > 0);
         var bodyTurned = Quaternion.Identity;
-        var touched = new HashSet<int>();
-        var starts = new Dictionary<int, hkQsTransformf>();
+        using var lent5 = Spare.Set(out HashSet<int> touched);
+        using var lent6 = Spare.Map(out Dictionary<int, hkQsTransformf> starts);
         foreach(var index in Subtree(body, pose, top)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;

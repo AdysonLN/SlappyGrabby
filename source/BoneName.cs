@@ -27,5 +27,9 @@ internal static unsafe class BoneName {
 /// <summary>A bone's name with its side, made once: "j_te_" and "l".</summary>
 internal static class Sided {
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Stem, string Side), string> made = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Finger, string Side), string[]> fingers = new();
     public static string Bone(string stem, string side) => made.GetOrAdd((stem, side), static k => k.Stem + k.Side);
+    /// <summary>A finger's bones, the first to the last (the thumb, "oya": two). Not to be changed.</summary>
+    public static string[] Finger(string finger, string side) => fingers.GetOrAdd((finger, side), static k => k.Finger == "oya" ? [$"j_oya_a_{k.Side}", $"j_oya_b_{k.Side}"]
+        : [$"j_{k.Finger}_a_{k.Side}", $"j_{k.Finger}_b_{k.Side}", $"iv_{k.Finger}_c_{k.Side}"]);
 }

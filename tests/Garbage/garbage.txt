@@ -3,8 +3,7 @@
 alone | Bones | emote record | 24
 alone | Bones | crouch before hands | 96
 alone | Bones | soft | 280
-alone | Bones | hands | 232
-alone | Bones | leash | 688
+alone | Bones | leash | 592
 alone | Bones | climax pose | 96
 alone | Bones | faces | 96
 alone | Bones | fluids | 488
@@ -23,7 +22,6 @@ alone | UiOn | dps | 456
 alone | UiOn | remote toys | 280
 alone | UiOn | tits hands | 336
 alone | UiOn | dps rates | 32
-alone | UiOn | hand dps | 424
 alone | UiOn | climax | 2080
 alone | UiOn | solo climax | 64
 alone | UiOn | dps speed | 512
@@ -40,9 +38,7 @@ alone | UiOn | interaction | 128
 a pair | Bones | emote record | 24
 a pair | Bones | crouch before hands | 96
 a pair | Bones | soft | 568
-a pair | Bones | holds gone | 96
-a pair | Bones | hands | 232
-a pair | Bones | leash | 688
+a pair | Bones | leash | 592
 a pair | Bones | climax pose | 96
 a pair | Bones | faces | 96
 a pair | Bones | fluids | 488
@@ -61,14 +57,12 @@ a pair | UiOn | dps | 488
 a pair | UiOn | remote toys | 280
 a pair | UiOn | tits hands | 336
 a pair | UiOn | dps rates | 32
-a pair | UiOn | hand dps | 424
 a pair | UiOn | climax | 2080
 a pair | UiOn | solo climax | 64
 a pair | UiOn | dps speed | 512
 a pair | UiOn | carry | 200
 a pair | UiOn | kiss | 32
 a pair | UiOn | dps rest hands | 48
-a pair | UiOn | refresh hands | 96
 a pair | UiOn | arm body | 760
 a pair | UiOn | moans | 64
 a pair | UiOn | sounds | 680

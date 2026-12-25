@@ -182,7 +182,7 @@ public sealed partial class Plugin {
     /// <summary>Each hand being held (by your hand or a pair's) gets its arm moved to meet the one holding it; it lets
     /// go (blending back) when that hand does.</summary>
     private void UpdatePartners() {
-        var wanted = new Dictionary<(nint Actor, int Side), (nint Owner, HandHold By)>();
+        using var lent1 = Spare.Map(out Dictionary<(nint Actor, int Side), (nint Owner, HandHold By)> wanted);
         void Consider(nint owner, HandHold?[] set) {
             foreach(var h in set)
                 if(h is { Releasing: false, Away: false, Partner: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand)
@@ -221,7 +221,8 @@ public sealed partial class Plugin {
         foreach(var (who, set) in partners)
             for(var side = 0; side < 2; side++)
                 if(set[side] is { Releasing: false } held && !wanted.ContainsKey((who, side))) held.Releasing = true;
-        foreach(var who in new List<nint>(partners.Keys))
+        using var lent2 = Spare.List(partners.Keys, out var now2);
+        foreach(var who in now2)
             if(partners[who][0] == null && partners[who][1] == null) partners.Remove(who);
     }
 
@@ -245,10 +246,13 @@ public sealed partial class Plugin {
             // UpdateRemotes puts it all back, once they are)
             if(Gone(remote.Owner)) { remote.Hands[0] = remote.Hands[1] = null; remote.LeashLines = new(); remote.Owner = 0; continue; }
             Drop(remote.Hands);
-            if(remote.LeashLines.Exists(line => Gone(line.Actor))) remote.LeashLines = remote.LeashLines.FindAll(line => !Gone(line.Actor));
+            var lost = false;
+            foreach(var line in remote.LeashLines) lost |= Gone(line.Actor);
+            if(lost) remote.LeashLines = remote.LeashLines.FindAll(static line => line.Actor == 0 || Presence.Has(line.Actor));
         }
         foreach(var set in gposeHands.Values) Drop(set);
-        foreach(var who in new List<nint>(partners.Keys))
+        using var lent3 = Spare.List(partners.Keys, out var now3);
+        foreach(var who in now3)
             if(Gone(who)) partners.Remove(who);
             else Drop(partners[who]);
     }

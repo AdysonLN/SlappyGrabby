@@ -233,8 +233,8 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.1f);
         // whose hands on whose shaft: yours (from the DPS with you) - in GPose, anyone's picked there
-        var wanted = new Dictionary<nint, nint[]>();
-        var wantedAnal = new HashSet<(nint On, int Side)>();   // (those on the butthole: fingering it, whatever's in front)
+        using var lent1 = Spare.Map(out Dictionary<nint, nint[]> wanted);
+        using var lent2 = Spare.Set(out HashSet<(nint On, int Side)> wantedAnal);   // (those on the butthole: fingering it, whatever's in front)
         if(me != 0 && config.Enabled && PenisZone >= 0)
             foreach(var (from, on, which, _) in dpsNow) {
                 if(!DpsHand(which) || on == 0 || (on != me && !Client.IsGPosing && !LocalOrPet(on))) continue;
@@ -253,7 +253,8 @@ public sealed partial class Plugin {
         // (her body changed under it - a shaft now, or none - for a moment: let go, taken again the other way (a blip -
         // a frame the shaft didn't read - changes nothing); a DPS into her pussy meanwhile: the fingers out at once)
         var clockNow = clock.Elapsed.TotalSeconds;
-        foreach(var key in new List<(nint On, int Side)>(handDps.Keys)) {
+        using var lent3 = Spare.List(handDps.Keys, out var now3);
+        foreach(var key in now3) {
             var was = handDps[key];
             var from = wanted.TryGetValue(key.On, out var w) ? w[key.Side] : 0;
             var set = !ObjectAlive(key.On) ? null : key.On == me ? hands : gposeHands.GetValueOrDefault(key.On);
@@ -418,9 +419,9 @@ public sealed partial class Plugin {
                 h.GripGoal = float.NaN;
             }
         // strokes - each one coming back down to the base end: the giver's moan, their face (whoever's hand it is)
-        var seen = new HashSet<(nint, nint, int)>();
+        using var lent4 = Spare.Set(out HashSet<(nint, nint, int)> seen);
         // (the DPS here - and pairs' stroking hands this game doesn't know the DPS of: on themselves, say)
-        var strokes = new List<(nint From, nint On, int Which)>();
+        using var lent5 = Spare.List(out List<(nint From, nint On, int Which)> strokes);
         foreach(var (from, on, which, _) in dpsNow) if(DpsHand(which)) strokes.Add((from, on, which));
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
@@ -429,8 +430,8 @@ public sealed partial class Plugin {
                     strokes.Add((h.Actor, remote.Owner, h.Side == 0 ? DpsLeftHand : DpsRightHand));
         }
         var counted = strokes.Count;
-        var fingering = new HashSet<(nint, nint, int)>();
-        var fingersIn = new HashSet<nint>();
+        using var lent6 = Spare.Set(out HashSet<(nint, nint, int)> fingering);
+        using var lent7 = Spare.Set(out HashSet<nint> fingersIn);
         var toyTug = 0f;
         // (your hands on the test toy: stroking it too - but nobody moans for it, nothing's counted, no face for it)
         if(toyActor != 0 && me != 0)
@@ -519,13 +520,13 @@ public sealed partial class Plugin {
                 handStrokeSeen[key] = (grip, way, eased, movedAt);
             } else handStrokeSeen[key] = (grip, 0, 0f, -1);
         }
-        var now = new (nint From, nint On, int Which, bool Finger)[counted];
-        for(var i = 0; i < counted; i++) now[i] = (strokes[i].From, strokes[i].On, strokes[i].Which, fingering.Contains(strokes[i]));
-        handStrokesNow = now;
-        fingersInNow = fingersIn;
+        using var lentNow = Spare.List(out List<(nint From, nint On, int Which, bool Finger)> now);
+        for(var i = 0; i < counted; i++) now.Add((strokes[i].From, strokes[i].On, strokes[i].Which, fingering.Contains(strokes[i])));
+        handStrokesNow = Spare.Same(handStrokesNow, now);
+        if(!fingersInNow.SetEquals(fingersIn)) fingersInNow = new(fingersIn);
         dpsPropTug = toyTug;
-        if(handStrokeSeen.Count > seen.Count) foreach(var k in new List<(nint, nint, int)>(handStrokeSeen.Keys)) if(!seen.Contains(k)) handStrokeSeen.Remove(k);
-        if(patPhaseSeen.Count > 0) foreach(var k in new List<(nint, nint, int)>(patPhaseSeen.Keys)) if(!seen.Contains(k)) patPhaseSeen.Remove(k);
+        if(handStrokeSeen.Count > seen.Count) foreach(var k in handStrokeSeen.Keys) if(!seen.Contains(k)) handStrokeSeen.Remove(k);
+        if(patPhaseSeen.Count > 0) foreach(var k in patPhaseSeen.Keys) if(!seen.Contains(k)) patPhaseSeen.Remove(k);
     }
 
     /// <summary>A point that far along a chain of joints (0 the first, 1 the last; past 1: on out along the end) - on a

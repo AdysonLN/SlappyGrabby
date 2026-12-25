@@ -832,7 +832,7 @@ public sealed partial class Plugin {
             if(remote.Owner != 0 && PairCopyOf(remote.Owner) is var copy and not 0) remote.Owner = copy;
             KeptSyncHandOver(remote, owner);   // (the cum on them as they sent it: for their own body here - CumKeepSync.cs)
             // their leashes: on whom, here
-            var lines = new List<LeashLine>();
+            var lines = remote.WantedLeashes.Count == 0 && remote.LeashLines.Count == 0 ? remote.LeashLines : new List<LeashLine>();
             var self = Objects.LocalPlayer?.Address ?? 0;
             if(remote.Owner != 0 && config.Enabled)
                 foreach(var w in remote.WantedLeashes) {

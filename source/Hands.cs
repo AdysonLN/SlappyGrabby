@@ -1781,7 +1781,7 @@ public sealed partial class Plugin {
         back = Quaternion.Slerp(Quaternion.Identity, back, Math.Clamp(weight, 0f, 1f));
         var want = Quaternion.Normalize(back * now);
         var tree = Subtree(body, pose, neck);
-        var bases = new Dictionary<int, hkQsTransformf>(tree.Length);
+        using var lent4 = Spare.Map(out Dictionary<int, hkQsTransformf> bases);
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return;
@@ -1847,7 +1847,7 @@ public sealed partial class Plugin {
         if(root < 0) return false;
         if(!twistWritten.TryGetValue(actor, out var written)) { ByAddress.MakeRoom(twistWritten, 64, actor); twistWritten[actor] = written = new(); }
         var tree = Subtree(body, pose, root);
-        var bases = new Dictionary<int, hkQsTransformf>(tree.Length);
+        using var lent2 = Spare.Map(out Dictionary<int, hkQsTransformf> bases);
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return false;
@@ -1917,7 +1917,7 @@ public sealed partial class Plugin {
         var on = !Seated(actor) && !carryPosed.Contains(actor) && !carryCarriers.Contains(actor) && !kissWeight.ContainsKey(actor);
         // (their mouth on someone: the body's where the mouth needs it - a bend would take the head off it)
         foreach(var o in oralNow) if(o.On == actor) { on = false; break; }
-        var spine = new int[3];
+        using var lentSpine = Spare.Array(3, out int[] spine);
         for(var j = 0; j < 3; j++) { spine[j] = BoneIndex(body, pose, TwistJoints[j]); if(spine[j] < 0) on = false; }
         float most = 0;
         foreach(var hold in hands) if(hold is { Finger: true }) most = MathF.Max(most, SmoothStep(hold.Weight));
@@ -1941,7 +1941,7 @@ public sealed partial class Plugin {
             }
         // (the face's, hair's skeletons hung on the head: back with it)
         if(putBack != null) MoveHungSkeletons(actor, pose, putBack);
-        var spineAt = new Vector3[3];
+        using var lentSpineAt = Spare.Array(3, out Vector3[] spineAt);
         for(var j = 0; j < 3 && on; j++) if(!Read(pose, spine[j], out spineAt[j], out _)) on = false;
         var left = Vector3.UnitX;   // (model: left x up = front - turned round it, up goes to the front)
         if(Read(pose, BoneIndex(body, pose, "j_asi_a_l"), out var hipLeft, out _) && Read(pose, BoneIndex(body, pose, "j_asi_a_r"), out var hipRight, out _))
@@ -1957,8 +1957,8 @@ public sealed partial class Plugin {
             if(hold.Actor == actor && hold.FingerWhich == 1) { reaching = true; ownBehind = true; continue; }
             if(hold.Actor == actor) ownFront = true;
             var s = SideName[side];
-            if(!Read(pose, BoneIndex(body, pose, $"j_ude_a_{s}"), out var shoulder, out _) || !Read(pose, BoneIndex(body, pose, $"j_ude_b_{s}"), out var elbow, out _) ||
-               !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _) || !Read(pose, BoneIndex(body, pose, $"j_naka_a_{s}"), out var knuckle, out _)) continue;
+            if(!Read(pose, BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), out var shoulder, out _) || !Read(pose, BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), out var elbow, out _) ||
+               !Read(pose, BoneIndex(body, pose, Sided.Bone("j_te_", s)), out var wrist, out _) || !Read(pose, BoneIndex(body, pose, Sided.Bone("j_naka_a_", s)), out var knuckle, out _)) continue;
             var target = Vector3.Transform(hold.FingerReachWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
             if(!float.IsFinite(target.X) || !float.IsFinite(target.Y) || !float.IsFinite(target.Z)) continue;
             reaching = true;
@@ -2002,7 +2002,7 @@ public sealed partial class Plugin {
         if(now < 0.002f || tree == null) { bendWritten.Remove(actor); return false; }
         // the spine as it is now - the game's (or the crouch's, this frame), put back above if frozen since last frame's bend
         if(written == null) { ByAddress.MakeRoom(bendWritten, 64, actor); bendWritten[actor] = written = new(); }
-        var bases = new Dictionary<int, hkQsTransformf>(tree.Length);
+        using var lent3 = Spare.Map(out Dictionary<int, hkQsTransformf> bases);
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return false;
@@ -2268,7 +2268,7 @@ public sealed partial class Plugin {
     private unsafe void ApplyHands() {
         if(!gposeHandAsks.IsEmpty) GposeHandAsksRun();   // (GPose's Action list: a hand held - GposeActions.cs)
         for(var i = 0; i < 2; i++) handDebug[i].Valid = false;
-        var followed = new List<nint>();
+        using var lent1 = Spare.List(out List<nint> followed);
         if(AnyHand) {
             var self = SelfActor();
             if(self == null) hands[0] = hands[1] = null;
@@ -2310,7 +2310,7 @@ public sealed partial class Plugin {
         if(followed.Count == 0) return;
         // the bones as we leave them (the hands' owners, and whoever is held): compared with how they're drawn, for Customize+ & co
         using(Time("hands: C+ record")) foreach(var a in followed) RecordPre(a);
-        deltaActors = followed.ToArray();
+        deltaActors = Spare.Same(deltaActors, followed);
     }
 
     /// <summary>A pair's hands not posed this frame (off the screen, far off): only their time goes on - a slap that's over
@@ -2353,7 +2353,7 @@ public sealed partial class Plugin {
         var metArm = MetArm(actor, hands, pose, local, preview, afterKiss, out var meetGoal);   // (your other arm, coming to meet the hand on it: ArmMeet.cs)
         for(var side = 0; side < 2; side++) {
             if(hands[side] == null && side != metArm) continue;
-            var upper = BoneIndex(body, pose, $"j_ude_a_{SideName[side]}");
+            var upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
             if(upper < 0) { hands[side] = null; continue; }
             // (from the collarbone down - it's turned toward the reach too, so it eases back with the arm on letting go)
             foreach(var index in Subtree(body, pose, ArmTop(body, pose, side, upper))) {
@@ -2429,7 +2429,7 @@ public sealed partial class Plugin {
                 blendFrom = SpareStarts();
                 foreach(var (index, start) in starts) blendFrom[index] = start;
             }
-            foreach(var index in Subtree(body, pose, BoneIndex(body, pose, $"j_ude_a_{SideName[metArm]}")))
+            foreach(var index in Subtree(body, pose, BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[metArm]))))
                 if(BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) blendFrom[index] = *bone;
         }
         PhaseEnd(ref phase);
@@ -2465,7 +2465,7 @@ public sealed partial class Plugin {
                 hold.SlapImpact = null;
             }
             var s = SideName[side];
-            int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
+            int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
             if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out _, out _) || !Read(pose, hand, out _, out _)) {
                 if(local) Log.Warning($"[hands] hand dropped (side {side}): its arm bones couldn't be read");
                 hands[side] = null;
@@ -2681,9 +2681,9 @@ public sealed partial class Plugin {
                 // (the joints and tip off the knuckle as far as your own middle finger's long against the pose's (as drawn:
                 // knuckle to middle joint, to the last, and on to its tip - FingerTip): a longer, shorter hand's tip lands too)
                 float myLength = 0;
-                if(Read(pose, BoneIndex(body, pose, $"j_naka_a_{SideName[side]}"), out var myKnuckle, out _) && Read(pose, BoneIndex(body, pose, $"j_naka_b_{SideName[side]}"), out var myMiddle, out _)) {
+                if(Read(pose, BoneIndex(body, pose, Sided.Bone("j_naka_a_", SideName[side])), out var myKnuckle, out _) && Read(pose, BoneIndex(body, pose, Sided.Bone("j_naka_b_", SideName[side])), out var myMiddle, out _)) {
                     var myFirst = Vector3.Distance(myKnuckle, myMiddle);
-                    myLength = (Read(pose, BoneIndex(body, pose, $"iv_naka_c_{SideName[side]}"), out var myLast, out _) ? myFirst + Vector3.Distance(myMiddle, myLast) * 1.8f : myFirst * 2.1f) * handGrow;
+                    myLength = (Read(pose, BoneIndex(body, pose, Sided.Bone("iv_naka_c_", SideName[side])), out var myLast, out _) ? myFirst + Vector3.Distance(myMiddle, myLast) * 1.8f : myFirst * 2.1f) * handGrow;
                 }
                 var poseLength = Vector3.Distance(knuckleAt, middleAt) + Vector3.Distance(middleAt, lastAt) + Vector3.Distance(lastAt, tipAt);
                 var fingerScale = poseLength > 1e-5f && myLength > 1e-5f ? Math.Clamp(myLength / poseLength, 0.5f, 2f) : 1f;
@@ -3262,7 +3262,7 @@ public sealed partial class Plugin {
             Phase(ref phase, "set: 4 shoulder, elbow");
             // the shoulder helps a little: the collarbone turns toward where the hand is going (forward / in when
             // reaching across, down when reaching down...) - then the arm does the rest
-            var collar = BoneIndex(body, pose, $"j_sako_{s}");
+            var collar = BoneIndex(body, pose, Sided.Bone("j_sako_", s));
             // (a spot or a turn that's no number: nothing's turned for it, the arm's left as animated - below)
             var asked = float.IsFinite(palmTarget.LengthSquared() + palmFace.LengthSquared() + fingerWay.LengthSquared());
             if(asked && collar >= 0 && config.ShoulderHelp > 0 && Read(pose, collar, out var collarAt, out _) && Read(pose, upper, out var shoulderAt, out _)) {
@@ -3405,7 +3405,7 @@ public sealed partial class Plugin {
                         FingerKnuckleBend * MathF.PI / 180, FingerMiddleBend * MathF.PI / 180, FingerLastBend * MathF.PI / 180, touched);
                     // (where the hand is against her hips now: whatever moves her - or you - later this frame (a bob, a
                     // lean, a crouch), the hand's put back there after it: FingerFollow)
-                    if(herPose != null && Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wristPosed, out var handPosed) && Root(hold.Actor, out var hipsRootAt, out var hipsRootTurn, out var hipsRootScale) &&
+                    if(herPose != null && Read(pose, BoneIndex(body, pose, Sided.Bone("j_te_", s)), out var wristPosed, out var handPosed) && Root(hold.Actor, out var hipsRootAt, out var hipsRootTurn, out var hipsRootScale) &&
                        Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_kosi"), out var hipsModel, out var hipsModelTurn)) {
                         var hipsBack = Quaternion.Inverse(Quaternion.Normalize(hipsRootTurn * hipsModelTurn));
                         hold.FollowLocal = Vector3.Transform(ToWorld(wristPosed) - (hipsRootAt + Vector3.Transform(hipsModel * hipsRootScale, hipsRootTurn)), hipsBack);
@@ -3444,14 +3444,14 @@ public sealed partial class Plugin {
                     if(tune != null) {
                         // touching the skin decides the fingers' curl then (extra curl would push them in)
                         if(!contactOn) foreach(var finger in Fingers)
-                            Curl(body, pose, new[] { $"j_{finger}_a_{s}", $"j_{finger}_b_{s}", $"iv_{finger}_c_{s}" }, palmFacing, tune[6], touched);
-                        Curl(body, pose, new[] { $"j_oya_a_{s}", $"j_oya_b_{s}" }, palmFacing, tune[7], touched);
+                            Curl(body, pose, Sided.Finger(finger, s), palmFacing, tune[6], touched);
+                        Curl(body, pose, Sided.Finger("oya", s), palmFacing, tune[7], touched);
                     }
                 }
                 else {
                     foreach(var finger in Fingers)
-                        Curl(body, pose, new[] { $"j_{finger}_a_{s}", $"j_{finger}_b_{s}", $"iv_{finger}_c_{s}" }, palmFacing, config.FingerCurl, touched);
-                    Curl(body, pose, new[] { $"j_oya_a_{s}", $"j_oya_b_{s}" }, palmFacing, config.ThumbCurl, touched);
+                        Curl(body, pose, Sided.Finger(finger, s), palmFacing, config.FingerCurl, touched);
+                    Curl(body, pose, Sided.Finger("oya", s), palmFacing, config.ThumbCurl, touched);
                 }
                 // out of your arm's reach (they walked off): let go for now - the part springs back - and take hold again
                 // once they're back in reach (a bit inside it: no flickering at the edge)
@@ -3603,9 +3603,9 @@ public sealed partial class Plugin {
             tubeOn = contactOn = false;
             if(cancelling) {
                 var tree = Subtree(body, pose, upper);
-                hkQsTransformf[]? plain = null;
-                if(w < 0.999f) {
-                    plain = new hkQsTransformf[tree.Length];
+                using var lentPlain = Spare.Array(w < 0.999f ? tree.Length : 0, out hkQsTransformf[] was);
+                var plain = w < 0.999f ? was : null;
+                if(plain != null) {
                     for(var k = 0; k < tree.Length; k++) {
                         var bone = BoneAt(pose, tree[k], hkaPose.PropagateOrNot.DontPropagate);
                         if(bone != null) plain[k] = *bone;
@@ -3652,7 +3652,7 @@ public sealed partial class Plugin {
         else {
             // (the body only turned under it: whatever else is posed on it goes on from there)
             NoteLowered(actor, touched);
-            var slapUpper = BoneIndex(body, pose, $"j_ude_a_{SideName[slapTurns]}");
+            var slapUpper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[slapTurns]));
             if(slapUpper >= 0) foreach(var index in Subtree(body, pose, ArmTop(body, pose, slapTurns, slapUpper))) if(touched.Contains(index)) posedNow.Add(index);
         }
         HandBack(starts);
