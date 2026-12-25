@@ -1520,6 +1520,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 new("holds gone", DropGoneHolds),
                 new("hand preview", DrawHandPreviewRender),
                 new("lean ghost", LeanGhost),
+                new("hands before", ForgetHandsPosed),       // (each frame, also while the hands themselves are left out)
                 new("pose record", () => PoseRecorder.Now?.Before()),
                 new(HandsStep, ApplyHands),
                 new("trace: hands", () => { LegTrace("hands"); HeadTrace("hands"); }),
@@ -1592,7 +1593,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 new("fluid spots", FluidRecordPre)),         // (the liquids' spots: Customize+ measured against the body as we leave it)
             // (after the game's own part: the faces and mouths as drawn - Customize+ and all - before anything's taken away)
             Drawn: List(CrashNote.Phase.Bones, false,
-                new("faces as drawn", RecordFacesDrawn),
+                new("faces as drawn", RecordFacesDrawn, ForgetFacesDrawn),
                 new("prop hands as drawn", () => { RecordRpHeads(); RecordRpHands(); }),
                 new("handle ghost", RecordHandleGhost, DropHandleGhost),
                 new("shafts as drawn", RecordShaftsDrawn, softDrawnNow.Clear),

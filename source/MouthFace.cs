@@ -64,6 +64,7 @@ public sealed partial class Plugin {
         }
         mouthWrittenNow.Clear();
     }
+    private void ForgetFacesDrawn() { faceDrawnNow.Clear(); mouthWrittenNow.Clear(); }   // (it failed: these poses may be gone by the next frame)
 
     private const float MouthFull = 0.05f;   // (m in for the jaw to be open all the way)
 

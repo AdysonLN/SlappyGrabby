@@ -2314,14 +2314,19 @@ public sealed partial class Plugin {
         foreach(var who in followed) kissDone.Add(who);   // (noted with the kiss's: KissRecord)
     }
 
-    private unsafe void ApplyHands() {
+    /// <summary>(Before the hands, a part of its own:) what they left for the parts after them the frame before. Those go on while
+    /// the hands are left out after errors, and would take it for this frame's.</summary>
+    private void ForgetHandsPosed() {
         strokeLinks.Clear();
         handsAfterKiss.Clear();
         handsWithPhone.Clear();
         handsAfterPhones.Clear();
+        handsPosedNow.Clear();
+    }
+
+    private unsafe void ApplyHands() {
         if(!gposeHandAsks.IsEmpty) GposeHandAsksRun();   // (GPose's Action list: a hand held - GposeActions.cs)
         for(var i = 0; i < 2; i++) handDebug[i].Valid = false;
-        handsPosedNow.Clear();
         var followed = new List<nint>();
         if(AnyHand) {
             var self = SelfActor();

@@ -33,6 +33,7 @@ Bones | soft | () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) Apply
 Bones | holds gone | DropGoneHolds
 Bones | hand preview | DrawHandPreviewRender
 Bones | lean ghost | LeanGhost
+Bones | hands before | ForgetHandsPosed
 Bones | pose record | () => PoseRecorder.Now?.Before()
 Bones | hands | ApplyHands
 Bones | trace: hands | () => { LegTrace("hands"); HeadTrace("hands"); }
@@ -101,7 +102,7 @@ Bones | finger watch | WatchFingers
 Bones | loose models unposed | LooseUnposed
 Bones | first person head | ApplyPovHead
 Bones | fluid spots | FluidRecordPre
-Drawn | faces as drawn | RecordFacesDrawn
+Drawn | faces as drawn | RecordFacesDrawn | ForgetFacesDrawn
 Drawn | prop hands as drawn | () => { RecordRpHeads(); RecordRpHands(); }
 Drawn | handle ghost | RecordHandleGhost | DropHandleGhost
 Drawn | shafts as drawn | RecordShaftsDrawn | softDrawnNow.Clear
