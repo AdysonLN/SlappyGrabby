@@ -64,6 +64,7 @@ internal static class Program {
         OwnActor.Run(Check);
         Copies.Run(Check);
         PairChoices.Run(Check);
+        SyncOff.Run(Check);
         Tried();
         Console.WriteLine(failed == 0 ? "all as it was" : $"{failed} failed");
         return failed;

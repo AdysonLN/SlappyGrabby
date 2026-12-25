@@ -869,17 +869,24 @@ public sealed partial class Plugin {
         private readonly SemaphoreSlim wake = new(0);
         private readonly CancellationTokenSource cancel = new();
 
-        public void Start(SyncEndpoint endpoint, string key) => Task.Run(() => Loop(endpoint, key, cancel.Token));
+        private Task running = Task.CompletedTask;
+        private bool over;
+
+        public void Start(SyncEndpoint endpoint, string key) => running = Task.Run(() => Loop(endpoint, key, cancel.Token));
 
         public void Send(string json) {
-            if(outbox.Count > 256) return;
+            if(over || outbox.Count > 256) return;
             outbox.Enqueue(json);
             wake.Release();
         }
 
+        /// <summary>(The game's thread, as Start and Send.) What it runs on is let go of once it has said goodbye.</summary>
         public void Dispose() {
+            if(over) return;
+            over = true;
             cancel.Cancel();
             Status = "Off";
+            running.ContinueWith(_ => { cancel.Dispose(); wake.Dispose(); }, TaskScheduler.Default);
         }
 
         private async Task Loop(SyncEndpoint endpoint, string key, CancellationToken token) {
