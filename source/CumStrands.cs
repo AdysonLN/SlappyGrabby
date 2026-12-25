@@ -61,7 +61,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < used; i++) if(!cumStrands[i].On) { strand = cumStrands[i]; break; }
         if(strand == null) { strand = cumStrands[0]; for(var i = 0; i < used; i++) if(cumStrands[i].Born < strand.Born) strand = cumStrands[i]; }
         var style = CumStyleOf(from);
-        var thick = style.Thickness * (0.85f + 0.15f * style.Amount) * RopeThickness(-1, style);
+        var thick = style.Thickness * (0.85f + 0.15f * style.Amount) * RopeThickness(style);
         strand.On = true;
         strand.From = from;
         strand.Born = now;

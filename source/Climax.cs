@@ -42,15 +42,8 @@ public sealed partial class Plugin {
     /// <summary>The hand held at the base: while it lasts, and a moment after.</summary>
     private bool ClimaxHoldsHand => clock.Elapsed.TotalSeconds - climaxAt < ClimaxLength + 0.4;
 
-    /// <summary>How thick a rope is: somewhere between the two set - one rope's pieces all alike (picked by its number),
-    /// a loose drop its own.</summary>
-    private float RopeThickness(int rope, CumStyle? style = null) {
-        style ??= MyCumStyle();
-        var lo = style.RopeMin;
-        var hi = style.RopeMax;
-        var r = rope < 0 ? (float)climaxRandom.NextDouble() : (MathF.Sin(rope * 12.9898f + 4.1f) * 43758.547f) % 1f;
-        return lo + (hi - lo) * MathF.Abs(r);
-    }
+    /// <summary>How thick a rope or a loose drop is: somewhere between the two set, each its own.</summary>
+    private float RopeThickness(CumStyle style) => style.RopeMin + (style.RopeMax - style.RopeMin) * (float)climaxRandom.NextDouble();
 
     /// <summary>How far this throb goes: somewhere between the two set (the nearer, the slower it comes out).</summary>
     private float ShotDistance(CumStyle? style = null) {
@@ -60,7 +53,6 @@ public sealed partial class Plugin {
 
     internal sealed class ShotPiece {
         public int Stage;              // (0 free, 1 flying, 2 on the floor, 3 soaking away, 4 on someone's skin, 5 fading off it, 6 kept - CumKeep.cs)
-        public int WasStage;           // (kept: where it was - 2 the floor, 4 skin - for the one ahead of it to line up to)
         public nint OnActor;           // (on skin: whose, which of their skin points - and which way it lies, their model space)
         public int OnVertex = -1;
         public int OnRead;             // (the skin's reading that point is a number in - read again since: put back by OnAnchor)
@@ -68,10 +60,9 @@ public sealed partial class Plugin {
         public int[] OnAround = Array.Empty<int>();   // (the skin points round it - their facing averaged: the skin's lie there, not one point's)
         public OwnPoint? OnOwn;        // (measured: right where it landed - gone by while the skin's reading is that one's, instead of OnVertex)
         public Vector3 OnLay;
-        public Vector3 At, Speed, Lay;   // (Lay: which way it was going as it landed - a strand's piece lands as a streak)
+        public Vector3 At, Speed, Lay;   // (Lay: which way it was going as it landed)
         public float Size, Stretch, Floor, Streak;
         public double Since;
-        public int Strand = -1, Next = -1;   // (part of a strand: its id, and the piece behind it in it)
         public nint From;              // (whose it is - shot out of whose tip)
     }
 
@@ -228,10 +219,8 @@ public sealed partial class Plugin {
         return result;
     }
 
-    // (what's still to come out this throb: each a piece at its moment - a strand's pieces one right after another)
-    private readonly List<(double At, int Strand, int Seg, float Speed, float Size, float Stretch, float Strength, nint From, Vector3 Aim)> shotsDue = new();
-    private readonly Dictionary<int, int> strandLast = new();   // (each strand's piece last out - the next one links behind it)
-    private int strandIds;
+    // (the loose drops still to come out this throb, each at its moment)
+    private readonly List<(double At, float Speed, float Size, float Stretch, float Strength, nint From, Vector3 Aim)> shotsDue = new();
     // (each throb: the strand's length in pieces - 0 none - and the loose drops with it)
     private static readonly int[] ClimaxPulseStrand = { 6, 5, 4, 3, 0, 0 };
     private static readonly int[] ClimaxPulseDrops = { 2, 2, 1, 1, 2, 1 };
@@ -558,7 +547,7 @@ public sealed partial class Plugin {
         foreach(var obj in Objects) here.Add(obj.Address);
         otherClimaxes.RemoveAll(o => !here.Contains(o.Actor));
         foreach(var p in shotPieces)
-            if(p.OnActor != 0 && !here.Contains(p.OnActor)) { p.Stage = 0; p.Strand = -1; p.Next = -1; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
+            if(p.OnActor != 0 && !here.Contains(p.OnActor)) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
         foreach(var strand in cumStrands)
             if(strand.On && Array.Exists(strand.P, p => p.State == 2 && p.Actor != 0 && !here.Contains(p.Actor))) strand.On = false;
     }
@@ -572,7 +561,7 @@ public sealed partial class Plugin {
         leftOutNow.Clear();
         var any = false;
         foreach(var p in shotPieces)
-            if(p.Stage is 4 or 5 && Left(p.OnActor)) { p.Stage = 0; p.Strand = -1; p.Next = -1; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); any = true; }
+            if(p.Stage is 4 or 5 && Left(p.OnActor)) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); any = true; }
         foreach(var s in cumStrands)
             if(s.On && Array.Exists(s.P, x => x.State == 2 && Left(x.Actor))) { s.On = false; any = true; }
         if(!any || SelfActor() is not { } self) return;
@@ -605,7 +594,6 @@ public sealed partial class Plugin {
                 strand.On = false;
             }
             shotsDue.RemoveAll(d => d.From == 0 || d.From == mine);
-            strandLast.Clear();
         }
         if(now > cumShotUntil) { ShotsOver(); return; }
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { ShotsOver(); return; }
@@ -633,14 +621,11 @@ public sealed partial class Plugin {
                 var due = shotsDue[i];
                 if(now < due.At) { i++; continue; }
                 if(!ShooterTip(due.From, me, out var tip, out var tipDir)) { if(!ObjectAlive(due.From)) shotsDue.RemoveAt(i); else i++; continue; }
-                shotsDue.RemoveAt(i);   // (in order: a strand's pieces out first to last, each linked behind the one before)
+                shotsDue.RemoveAt(i);
                 var style = CumStyleOf(due.From);
                 var thick = style.Thickness * (0.85f + 0.15f * style.Amount);
-                var ground = Root(due.From, out var rootAt, out _, out _) ? rootAt.Y : tip.Y - 1f;
                 var floorHere = CumFloor(tip, due.From != 0 ? due.From : me);
-                var index = FreeShotPieceIndex();
-                var piece = shotPieces[index];
-                // (the strand's pieces almost the same way - a loose drop more scattered)
+                var piece = FreeShotPiece();
                 var jitter = Vector3.Normalize(new Vector3((float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f) + new Vector3(1e-4f));
                 var way = SafeNormal(tipDir + due.Aim + jitter * (0.1f + 0.3f * style.Spread) + Vector3.UnitY * 0.12f, tipDir);
                 // (aimed: thrown to land where you clicked - a little scatter left)
@@ -649,27 +634,19 @@ public sealed partial class Plugin {
                 piece.Stage = 1;
                 piece.At = tip;
                 piece.Speed = way * speedNow;
-                piece.Size = due.Size * thick * RopeThickness(due.Strand, style) * (0.6f + 0.4f * due.Strength);
+                piece.Size = due.Size * thick * RopeThickness(style) * (0.6f + 0.4f * due.Strength);
                 piece.Stretch = due.Stretch;
                 piece.Floor = floorHere;
                 piece.From = due.From;
                 piece.Since = now;
-                piece.Strand = due.Strand;
-                piece.Next = -1;
-                piece.Streak = due.Strand >= 0 ? 1.5f + 0.6f * (float)climaxRandom.NextDouble() : 1.1f + 0.5f * (float)climaxRandom.NextDouble();
-                // (linked behind the strand's last piece out)
-                if(due.Strand >= 0) {
-                    if(strandLast.TryGetValue(due.Strand, out var ahead) && shotPieces[ahead].Strand == due.Strand) shotPieces[ahead].Next = index;
-                    strandLast[due.Strand] = index;
-                }
+                piece.Streak = 1.1f + 0.5f * (float)climaxRandom.NextDouble();
             }
         }
         // the strands a frame on (their points out of the tip as they're due - where the tip is now)
         PenisTipWorld(me, true, out _, out _);   // (from the climax's start on, not only once something's shot: it notes where the end is posed, for TipDrawn.cs)
         StepStrands(me, now, dt);
         // a frame on for every piece
-        for(var pieceIndex = 0; pieceIndex < shotPieces.Length; pieceIndex++) {
-            var p = shotPieces[pieceIndex];
+        foreach(var p in shotPieces) {
             switch(p.Stage) {
                 case 1: {
                     p.Speed += new Vector3(0, -9.8f, 0) * dt;
@@ -708,11 +685,10 @@ public sealed partial class Plugin {
                 case 4: {
                     // (the body read again since it landed - a new outfit: put back where it sat, or let go)
                     if(!SkinPointStill(p.OnActor, ref p.OnRead, ref p.OnVertex, ref p.OnAround, p.OnAnchor, ref p.OnOwn)) { p.Stage = 5; p.Since = now - 2; break; }
-                    // (on skin: going with it - a while, then fading off; staying: kept, once the one behind it's down too)
+                    // (on skin: going with it - a while, then fading off; staying: kept)
                     if(ShotOnSkin(p, out var skinAt, out _, out _)) p.At = skinAt;
-                    var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
-                    if(CumStays && now - p.Since > 0.3 && (behind is not { Stage: 1 } || now - p.Since > 1.5) && KeepSkinBlob(p, behind)) {
-                        p.WasStage = 4; p.Stage = 6;
+                    if(CumStays && now - p.Since > 0.3 && KeepSkinBlob(p)) {
+                        p.Stage = 6;
                         break;
                     }
                     if(now - p.Since > 7) { p.Stage = 5; p.Since = now; }
@@ -720,20 +696,19 @@ public sealed partial class Plugin {
                 }
                 case 5:
                     if(SkinPointStill(p.OnActor, ref p.OnRead, ref p.OnVertex, ref p.OnAround, p.OnAnchor, ref p.OnOwn) && ShotOnSkin(p, out var fadingAt, out _, out _)) p.At = fadingAt;
-                    if(now - p.Since > 2) { p.Stage = 0; p.Strand = -1; p.Next = -1; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
+                    if(now - p.Since > 2) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
                     break;
                 case 2: {
-                    var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
-                    if(CumStays && now - p.Since > 0.4 && (behind is not { Stage: 1 } || now - p.Since > 2)) {
-                        KeepFloorBlob(p, behind is { Stage: 2 or 3 } || behind is { Stage: 6, WasStage: 2 } ? behind : null);
-                        p.WasStage = 2; p.Stage = 6;
+                    if(CumStays && now - p.Since > 0.4) {
+                        KeepFloorBlob(p);
+                        p.Stage = 6;
                         break;
                     }
                     if(now - p.Since > 2.6) { p.Stage = 3; p.Since = now; }
                     break;
                 }
                 case 3:
-                    if(now - p.Since > 2.2) { p.Stage = 0; p.Strand = -1; p.Next = -1; }
+                    if(now - p.Since > 2.2) { p.Stage = 0; }
                     break;
             }
         }
@@ -794,22 +769,11 @@ public sealed partial class Plugin {
             switch(p.Stage) {
                 case 1: {
                     var w = p.Size;
-                    var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
-                    var gap = behind != null ? behind.At - p.At : Vector3.Zero;
-                    if(behind is { Stage: 1 } && behind.Strand == p.Strand && gap.Length() is > 0.002f and < 0.3f) {
-                        // (a strand's piece: reaching back to the one behind it - the strand one unbroken rope, as long as
-                        // the two are; thick and thin by each piece's own size)
-                        var half = gap.Length() / 2f;
-                        turn = FromTo(Vector3.UnitY, gap / (half * 2f));
-                        stretch = new Vector3(w, (half + 0.004f * w) / 0.005f, w);
-                        centre = p.At + gap / 2f;
-                    } else {
-                        // (a loose drop, or a strand's last: long along the way it goes)
-                        var fast = p.Speed.Length();
-                        turn = FromTo(Vector3.UnitY, SafeNormal(p.Speed, Vector3.UnitY));
-                        stretch = new Vector3(w, w * (1f + (p.Stretch - 1f) * Math.Clamp(fast / 3f, 0.3f, 1f)), w);
-                        centre = p.At;
-                    }
+                    // (long along the way it goes)
+                    var fast = p.Speed.Length();
+                    turn = FromTo(Vector3.UnitY, SafeNormal(p.Speed, Vector3.UnitY));
+                    stretch = new Vector3(w, w * (1f + (p.Stretch - 1f) * Math.Clamp(fast / 3f, 0.3f, 1f)), w);
+                    centre = p.At;
                     break;
                 }
                 case 2:
@@ -818,60 +782,30 @@ public sealed partial class Plugin {
                     var gone = p.Stage == 3 ? Math.Min(1f, (float)(now - p.Since) / 2.2f) : 0f;
                     var grow = p.Stage == 2 ? Math.Min(1f, 0.3f + (float)(now - p.Since) / 0.35f) : 1f - 0.65f * gone;
                     var flat = p.Size * 0.1f * (1f - gone * 0.8f);
-                    var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
-                    var gap = behind != null ? behind.At - p.At : Vector3.Zero;
-                    gap.Y = 0;
-                    if((behind is { Stage: 2 or 3 } || behind is { Stage: 6, WasStage: 2 }) && behind.Strand == p.Strand && p.Strand >= 0 && gap.Length() is > 0.002f and < 0.35f) {
-                        // (a strand's piece, the one behind it down too: a flat line on the floor to it - the strand lies
-                        // where it fell, one long uneven streak)
-                        var half = gap.Length() / 2f;
-                        var w = p.Size * 1.25f * grow;
-                        turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(gap.X, gap.Z));
-                        stretch = new Vector3(w, flat, (half + 0.004f * w) / 0.005f);
-                        centre = p.At + gap / 2f - Vector3.UnitY * (0.003f * gone);
-                    } else {
-                        // (a loose drop - or a strand's end: a splat, longer the way it was going)
-                        var w = p.Size * (p.Strand >= 0 ? 1.4f : 2.5f) * grow;
-                        turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(p.Lay.X, p.Lay.Z));
-                        stretch = new Vector3(w, flat, w * p.Streak);
-                        centre = p.At - Vector3.UnitY * (0.003f * gone);
-                    }
+                    // (a splat, longer the way it was going)
+                    var w = p.Size * 2.5f * grow;
+                    turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(p.Lay.X, p.Lay.Z));
+                    stretch = new Vector3(w, flat, w * p.Streak);
+                    centre = p.At - Vector3.UnitY * (0.003f * gone);
                     break;
                 }
                 case 4:
                 case 5: {
-                    // (on someone's skin: flat to it, along the way it was going - a strand's piece reaching to the one
-                    // behind it if that's stuck on them too: a line over the skin)
+                    // (on someone's skin: flat to it, along the way it was going)
                     var gone = p.Stage == 5 ? Math.Min(1f, (float)(now - p.Since) / 2f) : 0f;
                     var grow = p.Stage == 4 ? Math.Min(1f, 0.4f + (float)(now - p.Since) / 0.25f) : 1f - 0.7f * gone;
                     if(!ShotOnSkin(p, out var skinAt, out var skinNormal, out var bodyTurn)) { turn = Quaternion.Identity; stretch = new Vector3(0.0001f); centre = standFrom; break; }
                     var flat = p.Size * 0.09f * (1f - 0.8f * gone);
                     var w = p.Size * 1.35f * grow;
-                    var behind = p.Next >= 0 ? shotPieces[p.Next] : null;
-                    Vector3 along;
-                    float length;
                     // (off the skin: by its own thickness, and by how far a flat piece this wide sinks into a curved
                     // surface at its edges - so it rests on the skin, not in it)
                     var halfWide = 0.005f * w;
                     var lift = 0.0012f + 0.005f * flat + halfWide * halfWide / (2f * 0.04f);
-                    if((behind is { Stage: 4 or 5 } || behind is { Stage: 6, WasStage: 4 }) && behind.OnActor == p.OnActor && behind.OnRead == p.OnRead && behind.Strand == p.Strand && p.Strand >= 0 &&
-                       ShotOnSkin(behind, out var behindAt, out var behindNormal, out _) && Vector3.Distance(behindAt, skinAt) is > 0.002f and < 0.06f) {
-                        // (a line to the one behind: straight across, so lifted at its middle by how much the skin bulges
-                        // between the two - from how far apart their facings are)
-                        var gap = behindAt - skinAt;
-                        var bend = MathF.Acos(Math.Clamp(Vector3.Dot(skinNormal, behindNormal), -1f, 1f));
-                        var middleNormal = SafeNormal(skinNormal + behindNormal, skinNormal);
-                        along = gap - middleNormal * Vector3.Dot(gap, middleNormal);
-                        length = (gap.Length() / 2f + 0.003f * p.Size) / 0.005f;
-                        skinAt += gap / 2f + middleNormal * (gap.Length() * bend / 8f);
-                        skinNormal = middleNormal;
-                    } else {
-                        along = Vector3.Transform(p.OnLay, bodyTurn);
-                        length = p.Size * 1.3f * grow * p.Streak;
-                        // (a long splat sinks at its ends too)
-                        var halfLong = 0.005f * length;
-                        lift += halfLong * halfLong / (2f * 0.06f);
-                    }
+                    var along = Vector3.Transform(p.OnLay, bodyTurn);
+                    var length = p.Size * 1.3f * grow * p.Streak;
+                    // (a long splat sinks at its ends too)
+                    var halfLong = 0.005f * length;
+                    lift += halfLong * halfLong / (2f * 0.06f);
                     skinAt += skinNormal * lift;
                     along = SafeNormal(along - skinNormal * Vector3.Dot(along, skinNormal), Vector3.Cross(skinNormal, Vector3.UnitX));
                     // (its own axes: y out of the skin, z along it)
@@ -897,7 +831,6 @@ public sealed partial class Plugin {
         var style = CumStyleOf(from);
         var strength = ClimaxPulseStrength[pulse];
         var strandLength = ClimaxPulseStrand[pulse];
-        var strandId = strandLength > 0 ? ++strandIds : -1;
         var baseSpeed = (1.5f + 2.5f * strength) * ShotDistance(style);
         // (the strand: a rope of its own - CumStrands.cs)
         // (spread: each throb aimed a little off the tip's way - its own way each time, the weaker ones more)
@@ -905,18 +838,18 @@ public sealed partial class Plugin {
         var aim = RandomUnit() * (0.05f + 0.35f * spread) * (1.2f - 0.4f * strength);
         // (how much: more blobs per throb, a second strand on the strong throbs, a strand on the weak ones too, thicker)
         var amount = style.Amount;
-        if(strandLength == 0 && amount >= 1.4f && strength > 0.2f) { strandLength = 3; strandId = ++strandIds; }
+        if(strandLength == 0 && amount >= 1.4f && strength > 0.2f) strandLength = 3;
         // (ropes only - no droplets: every throb a rope, the weak ones short)
-        if(!style.Droplets && strandLength == 0) { strandLength = strength > 0.2f ? 3 : 2; strandId = ++strandIds; }
+        if(!style.Droplets && strandLength == 0) strandLength = strength > 0.2f ? 3 : 2;
         if(amount < 0.6f && strength < 0.7f) strandLength = 0;
         if(strandLength > 0) StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed, strength, now, aim, from);
         if(strandLength > 0 && amount >= 1.8f && strength >= 0.6f)
             StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed * 0.9f, strength * 0.85f, now + 0.05, aim + RandomUnit() * 0.08f, from);
         var drops = !style.Droplets ? 0 : (int)MathF.Floor(ClimaxPulseDrops[pulse] * amount + (float)climaxRandom.NextDouble());
         for(var d = 0; d < drops; d++)
-            shotsDue.Add((now + 0.03 + climaxRandom.NextDouble() * 0.12, -1, 0, baseSpeed * (0.55f + 0.35f * (float)climaxRandom.NextDouble()),
+            shotsDue.Add((now + 0.03 + climaxRandom.NextDouble() * 0.12, baseSpeed * (0.55f + 0.35f * (float)climaxRandom.NextDouble()),
                 0.7f + 0.6f * (float)climaxRandom.NextDouble(), 1.2f + 0.8f * (float)climaxRandom.NextDouble(), strength, from, aim));
-            }
+    }
 
     // (each throb's load runs up the shaft: a bulge from the root to the tip, there just as the shot comes out)
     private const float ThrobTravel = 0.3f;   // (seconds from root to tip - the pulses are 0.6 s apart at the least)
@@ -1009,21 +942,19 @@ public sealed partial class Plugin {
     /// <summary>How many of the stand-in's blobs a shot may use - by the Amount: the rest stay folded away, hidden.</summary>
     private int ShotPiecesUsed => Math.Clamp((int)MathF.Round(32f * CumAmountMost()), 12, CumShotPieces);
 
-    private int FreeShotPieceIndex() {
+    private ShotPiece FreeShotPiece() {
         var oldest = -1;
         var kept = -1;
         var limit = ShotPiecesUsed;
         for(var i = 0; i < limit; i++) {
             var p = shotPieces[i];
-            if(p.Stage == 0) { p.OnActor = 0; return i; }
-            if(p.Stage == 6) { if(kept < 0 || p.Since < shotPieces[kept].Since) kept = i; continue; }   // (kept already: only a stand-in for the one ahead's line)
+            if(p.Stage == 0) { p.OnActor = 0; return p; }
+            if(p.Stage == 6) { if(kept < 0 || p.Since < shotPieces[kept].Since) kept = i; continue; }   // (kept already)
             if(p.Stage >= 2 && (oldest < 0 || p.Since < shotPieces[oldest].Since)) oldest = i;   // (on the floor or on skin the longest)
         }
         var pick = kept >= 0 ? kept : oldest >= 0 ? oldest : climaxRandom.Next(limit);
-        // (taken from a strand: nothing links to it any more)
-        foreach(var p in shotPieces) if(p.Next == pick) p.Next = -1;
-        shotPieces[pick].OnActor = 0;   // (nor is it on whoever it was on)
-        return pick;
+        shotPieces[pick].OnActor = 0;   // (not on whoever it was on any more)
+        return shotPieces[pick];
     }
 
     /// <summary>One blob's bone: its middle at <paramref name="centre"/>, its own axes turned by <paramref name="turn"/> and

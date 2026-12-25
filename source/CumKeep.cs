@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         public float Size, Streak;
         public bool Shown;
         public int Nth;                          // (its place in its group - KeptGroup.Add)
-        public int BehindVertex = -1;            // (a strand's piece: the one behind it on the same skin - a line to it)
+        public int BehindVertex = -1;            // (a pair on an older version sends a strand's piece: the one behind it on the same skin - a line to it)
         public int[] BehindAround = Array.Empty<int>();
         public KeptAnchor Anchor, BehindAnchor;  // (where those points sat on the body at rest, as first kept - the same in any outfit)
         public OwnPoint? Own, BehindOwn;         // (landed on a measured body: right where, gone by instead of those points while what's worn is the same - never sent: ShotHits.cs)
@@ -185,31 +185,20 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>A blob settled on the floor: kept as it lies (a strand's piece: a flat line to the one behind it).</summary>
-    private void KeepFloorBlob(ShotPiece p, ShotPiece? behind) {
-        var flat = p.Size * 0.1f;
-        var gap = behind != null ? behind.At - p.At : Vector3.Zero;
-        gap.Y = 0;
-        var b = new KeptBlob { Look = CumLookOf(p.From), Shooter = ShooterOf(p.From), Where = p.At };
-        if(behind != null && p.Strand >= 0 && behind.Strand == p.Strand && gap.Length() is > 0.002f and < 0.35f) {
-            var half = gap.Length() / 2f;
-            var w = p.Size * 1.25f;
-            b.Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(gap.X, gap.Z));
-            b.Stretch = new Vector3(w, flat, (half + 0.004f * w) / 0.005f);
-            b.Centre = p.At + gap / 2f;
-        } else {
-            var w = p.Size * (p.Strand >= 0 ? 1.4f : 2.5f);
-            b.Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(p.Lay.X, p.Lay.Z));
-            b.Stretch = new Vector3(w, flat, w * p.Streak);
-            b.Centre = p.At;
-        }
+    /// <summary>A blob settled on the floor: kept as it lies.</summary>
+    private void KeepFloorBlob(ShotPiece p) {
+        var w = p.Size * 2.5f;
+        var b = new KeptBlob {
+            Look = CumLookOf(p.From), Shooter = ShooterOf(p.From), Where = p.At, Centre = p.At,
+            Turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(p.Lay.X, p.Lay.Z)), Stretch = new Vector3(w, p.Size * 0.1f, w * p.Streak),
+        };
         var key = FloorKey(b.Centre);
         KeptGroupFor(key, 0, b.Centre).Add(b);
         KeptAdded(key, b);
     }
 
     /// <summary>A blob settled on someone's skin: kept by whose it is and which skin point.</summary>
-    private bool KeepSkinBlob(ShotPiece p, ShotPiece? behind) {
+    private bool KeepSkinBlob(ShotPiece p) {
         var owner = KeptOwnerOf(p.OnActor);
         // (the body read again since it landed: its point is a number in the reading before - not kept)
         if(owner == 0 || !skins.TryGetValue(p.OnActor, out var cloud) || !cloud.Done || p.OnRead != cloud.Read) return false;
@@ -218,13 +207,6 @@ public sealed partial class Plugin {
             OnSkin = true, Vertex = p.OnVertex, Around = p.OnAround, Lay = p.OnLay, Size = p.Size, Streak = p.Streak, Points = cloud.Vertices.Count,
             Anchor = p.OnAnchor.Known ? p.OnAnchor : KeptAnchorOf(cloud, p.OnVertex), Own = p.OnOwn, Read = cloud.Read, Race = cloud.Race,
         };
-        if(behind != null && p.Strand >= 0 && behind.Strand == p.Strand && behind.OnActor == p.OnActor && behind.OnVertex >= 0 &&
-           behind.OnRead == cloud.Read && (behind.Stage is 4 or 5 || behind is { Stage: 6, WasStage: 4 })) {
-            b.BehindVertex = behind.OnVertex;
-            b.BehindAround = behind.OnAround;
-            b.BehindAnchor = behind.OnAnchor.Known ? behind.OnAnchor : KeptAnchorOf(cloud, behind.OnVertex);
-            b.BehindOwn = behind.OnOwn;
-        }
         var key = $"b{owner}";
         KeptGroupFor(key, owner, p.At).Add(b);
         KeptAdded(key, b);
@@ -481,10 +463,9 @@ public sealed partial class Plugin {
             ClearHoleUse();
             // (everything of it, not just what's kept: what's still flying or settling, the strands, the drips, the
             // puddles, a flood, the rope, a stringy drip)
-            foreach(var p in shotPieces) { p.Stage = 0; p.Strand = -1; p.Next = -1; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
+            foreach(var p in shotPieces) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
             foreach(var s in cumStrands) s.On = false;
             shotsDue.Clear();
-            strandLast.Clear();
             dripPools.Clear();
             floodPools.Clear();
             if(floodHole >= 0) EndFlood();
@@ -505,7 +486,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(cleaned.Owner)) continue;
             var theirs = $"b{KeptOwnerOf(cleaned.Owner)}";
             if(keptGroups.Remove(theirs)) keptOrder.RemoveAll(e => e.Group == theirs);
-            foreach(var p in shotPieces) if(p.OnActor == cleaned.Owner && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.Next = -1; }
+            foreach(var p in shotPieces) if(p.OnActor == cleaned.Owner && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; }
             ClearCumEyes(cleaned.Owner);
         }
         keptOnMe = keptGroups.ContainsKey($"b{KeptOwnerOf(self.Address)}");
@@ -517,7 +498,7 @@ public sealed partial class Plugin {
             ClearCumEyes(self.Address);
             ClearHoleUse();
             if(keptGroups.Remove(mine)) keptOrder.RemoveAll(e => e.Group == mine);
-            foreach(var p in shotPieces) if(p.OnActor == self.Address && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.Next = -1; }
+            foreach(var p in shotPieces) if(p.OnActor == self.Address && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; }
             foreach(var s in cumStrands) if(s.On && Array.Exists(s.P, x => x.State == 2 && x.Actor == self.Address)) s.On = false;
         }
         while(keptCleanActorsAsked.TryDequeue(out var whom)) {
@@ -525,7 +506,7 @@ public sealed partial class Plugin {
                 var theirs = $"b{KeptOwnerOf(whom)}";
                 ClearCumEyes(whom);
                 if(keptGroups.Remove(theirs)) keptOrder.RemoveAll(e => e.Group == theirs);
-                foreach(var p in shotPieces) if(p.OnActor == whom && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.Next = -1; }
+                foreach(var p in shotPieces) if(p.OnActor == whom && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; }
                 foreach(var s in cumStrands) if(s.On && Array.Exists(s.P, x => x.State == 2 && x.Actor == whom)) s.On = false;
             }
         }
