@@ -76,6 +76,20 @@ internal static class Program {
             begun.Wait();
             Check("unloading: what's begun ends, the next isn't", files.Stop(TimeSpan.FromSeconds(5)) && ended && !next);
         }
+        {
+            var late = new FilesAhead();
+            using var begun = new ManualResetEventSlim();
+            var wrote = new List<int>();
+            bool next = false;
+            var here = Environment.CurrentManagedThreadId;
+            late.Surely(() => { begun.Set(); Thread.Sleep(80); wrote.Add(1); });
+            late.Later(() => next = true);
+            late.Surely(() => { wrote.Add(2); if(Environment.CurrentManagedThreadId == here) wrote.Add(-1); });
+            begun.Wait();
+            Check("a recording saved as it unloads: written, in its turn, off this thread", late.Stop(TimeSpan.FromSeconds(5)) && !next && wrote.SequenceEqual(new[] { 1, 2 }), string.Join(",", wrote));
+            late.Surely(() => wrote.Add(3));
+            Check("...and one after that at once", wrote.Count == 3);
+        }
         TryAgain.Run(Check);
         Paths.Run(Check);
         Written.Run(Check);

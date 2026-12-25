@@ -18,7 +18,16 @@ internal sealed class FilesAhead {
         }
     }
 
-    /// <summary>(Unloading) what's begun ends, nothing else does. False: it's still at it.</summary>
+    /// <summary>What someone made and would miss: written also when it's unloading by then. (Asked for after that: at once.)</summary>
+    internal Task Surely(Action work) {
+        lock(one) {
+            if(!stopped) return last = last.ContinueWith(_ => work(), TaskScheduler.Default);
+        }
+        work();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>(Unloading) what's begun ends, and what's to be written for sure; nothing else does. False: it's still at it.</summary>
     internal bool Stop(TimeSpan wait) {
         stopped = true;
         try { return last.Wait(wait); } catch(AggregateException) { return true; }

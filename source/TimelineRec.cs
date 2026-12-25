@@ -319,9 +319,13 @@ public sealed partial class Plugin {
     }
 
     internal void SaveTimelineRecordings() {
-        try { File.WriteAllText(TimelineFile, JsonSerializer.Serialize(TimelineRecordings, new JsonSerializerOptions { IncludeFields = true })); }
-        catch(Exception ex) { Log.Warning($"[timeline] couldn't save the recordings ({ex.Message})"); }
+        try {
+            // (as they are now - written off the game's thread)
+            var (file, text) = (TimelineFile, JsonSerializer.Serialize(TimelineRecordings, new JsonSerializerOptions { IncludeFields = true }));
+            filesAhead.Surely(() => { try { File.WriteAllText(file, text); } catch(Exception ex) { TimelineNotSaved(ex); } });
+        } catch(Exception ex) { TimelineNotSaved(ex); }
     }
+    private static void TimelineNotSaved(Exception ex) => Log.Warning($"[timeline] couldn't save the recordings ({ex.Message})");
 
     // ---------------------------------------------------------------- the window
 

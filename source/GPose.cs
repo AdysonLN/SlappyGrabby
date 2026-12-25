@@ -296,7 +296,7 @@ public sealed partial class Plugin {
 
     private string PosesFolder => System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "Poses");
 
-    /// <summary>(Render, last.) Exports asked for: written out now.</summary>
+    /// <summary>(Render, last.) Exports asked for: the pose taken now, its file written off the game's thread.</summary>
     private unsafe void GposeExportFrame() {
         if(exportAsked.Count == 0) return;
         var asked = exportAsked.ToList();
@@ -305,19 +305,29 @@ public sealed partial class Plugin {
             try {
                 var json = PoseJson(who);
                 if(json == null) { exportSaid = "Couldn't read their skeleton."; continue; }
-                System.IO.Directory.CreateDirectory(PosesFolder);
-                // (two in the same second - both asked at once: _2, _3, not one written over the other)
+                var folder = PosesFolder;
                 var stamp = $"pose_{DateTime.Now:yyyyMMdd_HHmmss}";
-                var file = System.IO.Path.Combine(PosesFolder, $"{stamp}.pose");
-                for(var n = 2; System.IO.File.Exists(file); n++) file = System.IO.Path.Combine(PosesFolder, $"{stamp}_{n}.pose");
-                System.IO.File.WriteAllText(file, json);
-                exportSaid = $"Saved {System.IO.Path.GetFileName(file)}";
-                Log.Information($"[gpose] pose saved: {file}");
-            } catch(Exception ex) {
-                exportSaid = $"Couldn't save it ({ex.GetType().Name}).";
-                Log.Warning($"[gpose] pose export failed: {ex}");
-            }
+                filesAhead.Surely(() => PoseWrite(folder, stamp, json));
+            } catch(Exception ex) { PoseNotSaved(ex); }
         }
+    }
+
+    /// <summary>(Off the game's thread, one after another.)</summary>
+    private void PoseWrite(string folder, string stamp, string json) {
+        try {
+            System.IO.Directory.CreateDirectory(folder);
+            // (two in the same second - both asked at once: _2, _3, not one written over the other)
+            var file = System.IO.Path.Combine(folder, $"{stamp}.pose");
+            for(var n = 2; System.IO.File.Exists(file); n++) file = System.IO.Path.Combine(folder, $"{stamp}_{n}.pose");
+            System.IO.File.WriteAllText(file, json);
+            exportSaid = $"Saved {System.IO.Path.GetFileName(file)}";
+            Log.Information($"[gpose] pose saved: {file}");
+        } catch(Exception ex) { PoseNotSaved(ex); }
+    }
+
+    private void PoseNotSaved(Exception ex) {
+        exportSaid = $"Couldn't save it ({ex.GetType().Name}).";
+        Log.Warning($"[gpose] pose export failed: {ex}");
     }
 
     internal static string F3(Vector3 v) => FormattableString.Invariant($"{v.X}, {v.Y}, {v.Z}");
