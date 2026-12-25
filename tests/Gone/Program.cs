@@ -232,7 +232,10 @@ internal static class Program {
 
     private static void Phase() => Headless.Dll.GetType("GrabbySlappy.Presence", true)!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["the tick"]);
     private static unsafe void IdOf(IPlayerCharacter who, uint id) => ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who.Address)->EntityId = id;
-    private static void Zone(int id) => Headless.Answer("IClientState.TerritoryType", _ => Convert.ChangeType(id, typeof(IClientState).GetProperty("TerritoryType")!.PropertyType));
+    private static void Zone(int id) {
+        Headless.Answer("IClientState.IsLoggedIn", _ => id != 0);
+        Headless.Answer("IClientState.TerritoryType", _ => Convert.ChangeType(id, typeof(IClientState).GetProperty("TerritoryType")!.PropertyType));
+    }
 
     /// <summary>What Presence writes to the log meanwhile.</summary>
     private static List<string> Noted(Headless h, Action what, bool logging = true) {

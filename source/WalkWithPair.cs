@@ -849,7 +849,7 @@ public sealed partial class Plugin {
             }
         }
         Presence.Use(InTable, Presence.ListSize, InSlot, MadeSlots, Loose, line => Log.Warning(line));
-        Presence.Watch(Everybody, () => Client.TerritoryType, () => LoggingOn, () => Environment.TickCount64);
+        Presence.Watch(Everybody, () => Client.IsLoggedIn ? Client.TerritoryType : 0u, () => LoggingOn, () => Environment.TickCount64);
     }
 
     /// <summary>Where in the game's list it is right now. -1: nowhere.</summary>
