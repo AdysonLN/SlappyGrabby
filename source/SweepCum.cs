@@ -13,7 +13,7 @@ public sealed partial class Plugin {
     private const double SweptRemembered = 300;   // (s: a pair's puddle sent again in a spot swept - left off this long)
     private HashSet<uint>? sweepTimelines;
     private double sweepCheckedAt;
-    private readonly List<(Vector3 At, double Until)> sweptSpots = new();
+    private readonly SweptSpots sweptSpots = new(SweepReach, SweptRemembered);
     private readonly Dictionary<nint, double> sweepingSince = ByAddress.Map<double>();
     private const double SweepStartsAfter = 1.2, SweepWidensFor = 1.5;   // (s: the broom's going first - then out from the feet to a metre)
 
@@ -41,7 +41,6 @@ public sealed partial class Plugin {
     private void UpdateSweeping(double now) {
         if(now - sweepCheckedAt < 0.25) return;
         sweepCheckedAt = now;
-        sweptSpots.RemoveAll(s => now >= s.Until);
         var who = new HashSet<nint>();
         if(SelfActor() is { } self) who.Add(self.Address);
         foreach(var remote in remotes.Values) if(remote.Owner != 0) who.Add(remote.Owner);
@@ -55,8 +54,7 @@ public sealed partial class Plugin {
             var reach = SweepReach * (float)Math.Clamp(0.25 + 0.75 * into / SweepWidensFor, 0, 1);
             if(SweepFloor(at, reach) && LoggingOn) Log.Warning($"[sweep] {sweeper:X} swept the floor at {at.X:0.0},{at.Z:0.0} ({reach:0.00} m round)");
             if(reach < SweepReach) continue;
-            if(sweptSpots.Count > 32) sweptSpots.RemoveAt(0);
-            sweptSpots.Add((at, now + SweptRemembered));
+            sweptSpots.Add(at, now);
         }
         foreach(var gone in new List<nint>(sweepingSince.Keys)) if(!who.Contains(gone)) sweepingSince.Remove(gone);
     }
@@ -81,9 +79,5 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Swept a little while ago (a pair's puddle sent for here: not put back).</summary>
-    private bool SweptHere(Vector3 at) {
-        foreach(var (spot, _) in sweptSpots)
-            if(new Vector2(spot.X - at.X, spot.Z - at.Z).Length() <= SweepReach && MathF.Abs(spot.Y - at.Y) < 1.5f) return true;
-        return false;
-    }
+    private bool SweptHere(Vector3 at) => sweptSpots.Here(at, clock.Elapsed.TotalSeconds);
 }
