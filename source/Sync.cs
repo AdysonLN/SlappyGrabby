@@ -926,18 +926,11 @@ public sealed partial class Plugin {
         }
 
         private async Task Receive(ClientWebSocket socket, CancellationToken token) {
-            var buffer = new byte[16 * 1024];
+            var messages = new SyncMessages(socket);
             while(socket.State == WebSocketState.Open && !token.IsCancellationRequested) {
-                var length = 0;
-                WebSocketReceiveResult result;
-                do {
-                    if(length >= buffer.Length) return;
-                    result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer, length, buffer.Length - length), token);
-                    if(result.MessageType == WebSocketMessageType.Close) return;
-                    length += result.Count;
-                } while(!result.EndOfMessage);
-                if(result.MessageType == WebSocketMessageType.Text && Inbox.Count < 1000)
-                    Inbox.Enqueue(Encoding.UTF8.GetString(buffer, 0, length));
+                if(await messages.Next(token) is not { } message) return;
+                if(message.Length == 0) Log.Debug("Sync: a message left out (too long, or no text)");
+                else if(Inbox.Count < 1000) Inbox.Enqueue(message);
             }
         }
 
