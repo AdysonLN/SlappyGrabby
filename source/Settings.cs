@@ -24,6 +24,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool DebugLog;                       // logging on (/slappy debug, or the dev window) - off by default: nothing logged but errors
     public bool PerfLog;                        // (dev) the time each step takes, logged every few seconds
     public bool LegacyWasOn;                    // (legacy movement switched to standard while following - to put back)
+    public List<ulong> LegacyWasOnOf = new();   // (...whose: each character's content id. Empty with it on: an older version's, it didn't say)
     public bool LeadStrangersTest;             // (test, dev only) another player who isn't synced: led / leashed on your screen too, held and placed like a real pair
     public bool RealPairs = true;               // a pair walking with you: their real character held and placed by us (else a copy)
     public bool HoldHandsToggle;                // the hold hands key: pressed once on / once off (else held)

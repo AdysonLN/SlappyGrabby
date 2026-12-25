@@ -7,6 +7,7 @@ namespace GrabbySlappy {
     /// <summary>(Stands in for the plugin's: StandardMovement.cs only writes down in it what's to be put back.)</summary>
     internal sealed class Settings {
         public bool LegacyWasOn;
+        public List<ulong> LegacyWasOnOf = new();
     }
 }
 
@@ -26,6 +27,9 @@ namespace GrabbySlappy.Tests {
         private static int Main(string[] args) {
             Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
             Alone();
+            Closed();
+            Characters();
+            Built();
             Reasons();
             Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
             return failed;
@@ -33,22 +37,27 @@ namespace GrabbySlappy.Tests {
 
         // ---- by itself
 
-        /// <summary>A game with the one setting, sixty frames a second.</summary>
+        /// <summary>A game with the one setting, sixty frames a second. A character logging in brings their own.</summary>
         private sealed class Game {
             public uint? Mode = StandardMovement.Legacy;
-            public readonly Settings Settings = new();
+            public ulong Who = 1;
+            public bool Deaf;   // (what's set isn't taken)
+            public readonly Settings Settings;
             public readonly List<uint> Set = new();
             public int Saves;
             public double Now = 100;
             private readonly StandardMovement movement;
-            public Game() => movement = new(Settings, () => Saves++, () => Mode, mode => { Set.Add(mode); Mode = mode; }, _ => { });
+            public Game(Settings? kept = null) {
+                Settings = kept ?? new();
+                movement = new(Settings, () => Saves++, () => Who, () => Mode, mode => { Set.Add(mode); if(!Deaf) Mode = mode; }, _ => { });
+            }
 
             public Game For(double seconds, StandardWhy why = StandardWhy.None) {
                 for(var till = Now + seconds; Now < till; Now += 1 / 60.0) movement.Tick(Now, why);
                 return this;
             }
             public void GiveBack() => movement.GiveBack();
-            public string Is => $"mode {Mode}, to be put back {Settings.LegacyWasOn}, set {string.Join(",", Set)}, saved {Saves}";
+            public string Is => $"mode {Mode}, to be put back {Settings.LegacyWasOn} [{string.Join(",", Settings.LegacyWasOnOf)}], set {string.Join(",", Set)}, saved {Saves}";
         }
 
         private static void Alone() {
@@ -75,7 +84,82 @@ namespace GrabbySlappy.Tests {
             Check("...and only once", g.Set.Count == 2, g.Is);
         }
 
+        /// <summary>The game closed, or you logged out, with it on standard: back once you're there, not before (#48).</summary>
+        private static void Closed() {
+            var kept = new Game().For(5, StandardWhy.Following).Settings;
+            var g = new Game(kept) { Who = 0, Mode = 1 }.For(60);
+            Check("the title screen: nothing's done, and it's still written down", g is { Set.Count: 0, Saves: 0, Settings.LegacyWasOn: true }, g.Is);
+            (g.Who, g.Mode) = (1, 0);
+            g.For(1);
+            Check("just logged in: not at once", g.Set.Count == 0, g.Is);
+            g.For(5);
+            Check("...then legacy again", g is { Mode: 1, Settings.LegacyWasOn: false, Settings.LegacyWasOnOf.Count: 0, Saves: 1 }, g.Is);
+
+            g = new Game { Deaf = true };
+            g.For(1, StandardWhy.Phone);
+            g.Mode = 0;
+            g.For(10);
+            Check("the game doesn't take it: tried again, still written down", g is { Mode: 0, Settings.LegacyWasOn: true, Set.Count: > 3 }, g.Is);
+            g.GiveBack();
+            Check("...turned off then: the same", g.Settings.LegacyWasOn, g.Is);
+            g.Deaf = false;
+            g.For(5);
+            Check("...once it does: done", g is { Mode: 1, Settings.LegacyWasOn: false }, g.Is);
+
+            g = new Game().For(1, StandardWhy.Phone).For(1.6);
+            g.Mode = 0;
+            g.For(5);
+            Check("standard again right after it was put back (your settings came in late): once more", g is { Mode: 1, Settings.LegacyWasOn: false }, g.Is);
+
+            g = new Game().For(1, StandardWhy.Phone);
+            g.Who = 0;
+            g.GiveBack();
+            Check("turned off between areas: not yet", g is { Mode: 0, Settings.LegacyWasOn: true }, g.Is);
+            g.Who = 1;
+            g.For(5);
+            Check("...once you're there", g is { Mode: 1, Settings.LegacyWasOn: false }, g.Is);
+
+            g = new Game().For(1, StandardWhy.Following);
+            g.Mode = 1;
+            g.For(5, StandardWhy.Following);
+            Check("set to legacy by yourself meanwhile: left alone", g is { Mode: 1, Set.Count: 1 }, g.Is);
+            g.For(5);
+            Check("...and nothing's left to put back", g is { Mode: 1, Set.Count: 1, Settings.LegacyWasOn: false }, g.Is);
+        }
+
+        private static void Characters() {
+            var g = new Game().For(1, StandardWhy.Following);
+            (g.Who, g.Mode) = (0, 0);
+            g.For(5);
+            g.Who = 2;
+            g.For(30);
+            Check("another character, on standard by choice: theirs isn't touched", g is { Mode: 0, Set.Count: 1, Settings.LegacyWasOn: true }, g.Is);
+            g.Mode = 1;
+            g.For(1, StandardWhy.Fight);
+            Check("...one on legacy: written down beside the first", g.Mode == 0 && g.Settings.LegacyWasOnOf.SequenceEqual([1ul, 2ul]), g.Is);
+            g.For(5);
+            Check("...and put back, the first one's kept", g is { Mode: 1, Settings.LegacyWasOn: true } && g.Settings.LegacyWasOnOf.SequenceEqual([1ul]), g.Is);
+            (g.Who, g.Mode) = (1, 0);
+            g.For(5);
+            Check("the first one again: put back too", g is { Mode: 1, Settings.LegacyWasOn: false, Settings.LegacyWasOnOf.Count: 0 }, g.Is);
+
+            g = new Game(new Settings { LegacyWasOn = true }) { Mode = 0 }.For(5);
+            Check("written down by an older version, without whose: put back", g is { Mode: 1, Settings.LegacyWasOn: false }, g.Is);
+            g = new Game(new Settings { LegacyWasOn = false, LegacyWasOnOf = { 1 } }) { Mode = 0 }.For(5);
+            Check("...put back by an older version, which left whose: not again", g is { Mode: 0, Set.Count: 0 }, g.Is);
+        }
+
         // ---- the built one
+
+        /// <summary>At the title screen nothing is put back, whatever is still to be.</summary>
+        private static void Built() {
+            Headless.Around();
+            Headless.Answer("IClientState.IsLoggedIn", _ => false);
+            var h = Headless.Start();
+            h["LegacyWasOn"] = true;
+            foreach(var call in new[] { "StandardMovementTick", "LegacyMovementOff", "LegacyMovementBack" }) h.Call(call);
+            Check("built, nobody logged in: still written down", (bool)Headless.Field(Headless.SettingsType, "LegacyWasOn")!.GetValue(h.Settings)!);
+        }
 
         /// <summary>All that needs it counts, whatever else is going on (it was two callers, each knowing some of it).</summary>
         private static void Reasons() {

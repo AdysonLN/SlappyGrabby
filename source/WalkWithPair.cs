@@ -379,13 +379,15 @@ public sealed partial class Plugin {
 
     // ---- "legacy" movement: standard for the while (StandardMovement.cs)
     private StandardMovement? standardMovement;
-    private StandardMovement Movement => standardMovement ??= new(mainConfig, Save, MoveMode, mode => GameConfig.UiControl.Set("MoveMode", mode), line => Log.Warning(line));
+    private StandardMovement Movement => standardMovement ??= new(mainConfig, Save, () => WorldSteady() ? LocalCharacterId() : 0,
+        MoveMode, mode => GameConfig.UiControl.Set("MoveMode", mode), line => Log.Warning(line));
 
     /// <summary>All there is just now that needs standard movement.</summary>
     private StandardWhy StandardWhyNow =>
         (followingPair ? StandardWhy.Following : 0) | (CarryingNow ? StandardWhy.Carrying : 0) | (phoneUp ? StandardWhy.Phone : 0) | (FightActive ? StandardWhy.Fight : 0);
 
     private void StandardMovementTick() => Movement.Tick(clock.Elapsed.TotalSeconds, StandardWhyNow);
+    private void LegacyMovementOff() => Movement.Tick(clock.Elapsed.TotalSeconds, StandardWhy.None);
     private void LegacyMovementBack() => Movement.GiveBack();
 
     private static uint? MoveMode() => GameConfig.UiControl.TryGet("MoveMode", out uint mode) ? mode : null;
