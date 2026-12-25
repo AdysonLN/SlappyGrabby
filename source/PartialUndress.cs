@@ -167,11 +167,11 @@ public sealed partial class Plugin {
             var locked = new HashSet<string>();
             var temporary = new List<string>();   // (for the log when no option is found)
             foreach(var (dir, s) in settings) {
-                if(!s.Item5) continue;
+                if(!s.Item5 || !s.Item1) continue;   // (one that's off isn't looked at either: FindPartial)
                 var (queried, _, holder) = QueryTemporary(collection, dir);
                 var left = LeftAlone(queried, holder, presets);
                 if(left) locked.Add(dir);
-                temporary.Add($"{dir} ({(s.Item1 ? "on" : "off")} p{s.Item2}, '{holder}' {queried}{(left ? ", left alone" : "")})");
+                temporary.Add($"{dir} (p{s.Item2}, '{holder}' {queried}{(left ? ", left alone" : "")})");
             }
             var why = $"presets {presets}; temporary settings: {string.Join("; ", temporary)}";
             var (at, facing, race, parents) = (spot.Rest, Vector3.Normalize(spot.RestNormal), cloud.Race, cloud.Parents);

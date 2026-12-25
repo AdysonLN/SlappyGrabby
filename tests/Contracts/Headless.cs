@@ -73,6 +73,7 @@ internal sealed class Headless {
         Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Control.Control), "Instance", Zeros);
         // (...and who's there: its own list - Around fills it - and no character of a plugin's)
         Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager), "Instance", (nint)There);
+        Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState), "Instance", Zeros);
         Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager), "Instance", Zeros);
         var it = new Headless();
         var here = it.Folder = Path.Combine(folder, (++made).ToString());

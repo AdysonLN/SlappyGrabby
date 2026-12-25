@@ -66,6 +66,7 @@ internal static class Program {
         PairChoices.Run(Check);
         SyncOff.Run(Check);
         Looks.Run(Check);
+        Clothes.Run(Check);
         Tried();
         Console.WriteLine(failed == 0 ? "all as it was" : $"{failed} failed");
         return failed;

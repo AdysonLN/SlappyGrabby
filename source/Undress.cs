@@ -129,10 +129,8 @@ public sealed partial class Plugin {
         ForgetOthersClothes();
         try {
             var index = (int)self.ObjectIndex;
-            if(dressedState == null) {
-                var (code, state) = Interface.GetIpcSubscriber<int, uint, (int, string?)>("Glamourer.GetStateBase64").InvokeFunc(index, 0u);
-                if(code == 0 && !string.IsNullOrEmpty(state)) dressedState = state;
-            }
+            var before = dressedState == null ? GlamourerState(index) : null;
+            dressedState ??= before;
             // which layer: the underwear one, unless it's off, has nothing for this area, or is already worn (or the naked one is)
             var wearAs = config.UndressAs;
             var wearWith = config.UndressWith;
@@ -142,7 +140,7 @@ public sealed partial class Plugin {
                 foreach(var (row, _) in UndressRows) if(GoesWith(config.UnderwearWith, row) == slot) rows.Add(row);
                 if(rows.Count > 0) {
                     bool inUnderwear, inNaked = false;
-                    if(WornNow(index) is { } worn) {
+                    if(WornIn(before ?? GlamourerState(index)) is { } worn) {
                         inUnderwear = rows.TrueForAll(r => Wearing(worn, r, config.UnderwearAs)) ||
                             // (just put on by us: its picked pieces are what's worn - a "nothing" Glamourer numbers its own way isn't held against it)
                             underwearOn.Contains(slot) && rows.TrueForAll(r => !(config.UnderwearAs.TryGetValue(r, out var p) && p is { Item: > 0 }) || Wearing(worn, r, config.UnderwearAs));
@@ -190,12 +188,25 @@ public sealed partial class Plugin {
         (3, "Head"), (4, "Body"), (5, "Hands"), (7, "Legs"), (8, "Feet"), (9, "Ears"), (10, "Neck"), (11, "Wrists"), (12, "RFinger"), (14, "LFinger"),
     };
 
-    /// <summary>What your character wears now, per slot (Glamourer's item ids; facewear: its glasses id) - null: it couldn't be read.
-    /// (Glamourer's state text: a version byte, then gzipped JSON.)</summary>
+    /// <summary>Glamourer's own text of what that character looks like now - null: it has none.</summary>
+    private static string? GlamourerState(int index) {
+        var (code, state) = Interface.GetIpcSubscriber<int, uint, (int, string?)>("Glamourer.GetStateBase64").InvokeFunc(index, 0u);
+        return code == 0 && !string.IsNullOrEmpty(state) ? state : null;
+    }
+
+    /// <summary>What your character wears now, per slot (Glamourer's item ids; facewear: its glasses id) - null: it couldn't be read.</summary>
     private Dictionary<int, ulong>? WornNow(int index) {
+        try { return WornIn(GlamourerState(index)); }
+        catch(Exception ex) {
+            if(LoggingOn) Log.Warning($"[undress] what's worn couldn't be read: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>The same out of that text: a version byte, then gzipped JSON.</summary>
+    private Dictionary<int, ulong>? WornIn(string? state) {
+        if(state == null) return null;
         try {
-            var (code, state) = Interface.GetIpcSubscriber<int, uint, (int, string?)>("Glamourer.GetStateBase64").InvokeFunc(index, 0u);
-            if(code != 0 || string.IsNullOrEmpty(state)) return null;
             var bytes = Convert.FromBase64String(state);
             if(bytes.Length < 2) return null;
             using var input = new System.IO.MemoryStream(bytes, 1, bytes.Length - 1);
