@@ -225,7 +225,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The face's skeleton (the one with the jaw on it).</summary>
-    private static unsafe hkaPose* FacePose(nint actor, bool alternateJaw = false) {
+    private static unsafe hkaPose* FacePose(nint actor, bool alternateJaw = false, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") {
+        if(!Presence.Has(actor, reader)) return null;
         var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
         var skeleton = ((CharacterBase*)draw)->Skeleton;

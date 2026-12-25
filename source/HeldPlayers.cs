@@ -78,6 +78,7 @@ public sealed partial class Plugin {
 
     /// <summary>The game's "set position": for one held, kept aside (unless it's us placing them).</summary>
     private unsafe bool HeldSetPosition(GameObjectStruct* obj, float x, float y, float z) {
+        Presence.OnThread("set position");
         HeldOne? h;
         lock(heldLock) if(!held.TryGetValue((nint)obj, out h)) return false;
         if(heldWriting) return false;
@@ -86,6 +87,7 @@ public sealed partial class Plugin {
     }
 
     private unsafe bool HeldSetRotation(GameObjectStruct* obj, float value) {
+        Presence.OnThread("set rotation");
         HeldOne? h;
         lock(heldLock) if(!held.TryGetValue((nint)obj, out h)) return false;
         if(heldWriting) { h.Facing = value; return false; }

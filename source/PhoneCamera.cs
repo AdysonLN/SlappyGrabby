@@ -66,6 +66,7 @@ public sealed partial class Plugin {
         var original = getCameraPositionOriginal.Wait();
         original?.Invoke(camera, target, position, swapPerson);
         try {
+            Presence.OnThread("the camera's position");
             // (the game's own not known: what the camera looked at last - not whatever was in there)
             if(original == null && position != null && CameraOrbit(out _, out var looked)) *position = looked;
             if(phoneCameraMode < 0 || !phoneUp || !phonePivotKnown || position == null) return;

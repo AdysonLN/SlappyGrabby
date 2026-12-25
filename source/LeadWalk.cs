@@ -1283,7 +1283,9 @@ public sealed partial class Plugin {
         for(var slot = GposeSlots; slot < MadeSlots; slot++)
             if(com->BattleCharas[slot].ObjectKind == ObjectKind.None) {
                 CrashNote.Now?.Object("making a character");
-                return com->CreateBattleCharacter((uint)slot);
+                var made = com->CreateBattleCharacter((uint)slot);
+                Presence.Made();
+                return made;
             }
         return 0xFFFFFFFF;
     }

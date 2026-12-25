@@ -1085,8 +1085,10 @@ public sealed partial class Plugin {
         return 0;
     }
 
-    private static unsafe hkaPose* MinionPose(nint actor, out Skeleton* skeleton) {
+    /// <summary>The same as Pose, for what isn't drawn as a person: a minion, a stand-in, a loose model of ours.</summary>
+    private static unsafe hkaPose* MinionPose(nint actor, out Skeleton* skeleton, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") {
         skeleton = null;
+        if(!Presence.Has(actor, reader)) return null;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
         skeleton = ((CharacterBase*)draw)->Skeleton;

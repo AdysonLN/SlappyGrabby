@@ -61,10 +61,13 @@ internal sealed class Headless {
     public static string Meta(string key) => typeof(Headless).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value!;
 
     /// <summary>The plugin started with these settings (null: its first start ever) - in a folder of its own, nothing kept from the last.</summary>
-    public static Headless Start(object? settings = null) {
+    public static unsafe Headless Start(object? settings = null) {
         // (what the game itself is asked: the animation someone's in - none - and how you walk)
         Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Character.TimelineContainer).GetField("TimelineSequencer")!.FieldType, "GetSlotTimeline", Nothing);
         Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Control.Control), "Instance", Zeros);
+        // (...and who's there: its own list - Around fills it - and no character of a plugin's)
+        Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager), "Instance", (nint)There);
+        Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager), "Instance", Zeros);
         var it = new Headless();
         var here = Path.Combine(folder, (++made).ToString());
         Directory.CreateDirectory(here);
@@ -84,6 +87,8 @@ internal sealed class Headless {
 
     private static void Asked(Type of, string what, nint answer) => ((InteropGenerator.Runtime.Address)of.GetNestedType("Addresses", Any)!.GetField(what, Any)!.GetValue(null)!).Value = answer;
     private static readonly unsafe nint Zeros = (nint)NativeMemory.AllocZeroed(0x20000);
+    private static readonly unsafe FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager* There =
+        (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager*)NativeMemory.AllocZeroed(FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager.StructSize);
 
     private object Gate(string name, MethodInfo asked) {
         Ipc.TryAdd(name, (asked.GetGenericArguments(), null));
@@ -198,7 +203,11 @@ internal sealed class Headless {
     private static unsafe nint Nothing => (nint)(delegate* unmanaged<nint>)&Zero;
 
     /// <summary>Who's around: the first of them you.</summary>
-    public static void Around(params IGameObject[] people) {
+    public static unsafe void Around(params IGameObject[] people) {
+        var list = There->Objects.IndexSorted;
+        list.Clear();
+        foreach(var p in people) list[p.ObjectIndex] = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)p.Address;
+        Dll.GetType("GrabbySlappy.Presence")?.GetMethod("Made", Any)!.Invoke(null, null);   // (who wasn't there is looked for again)
         Answer("IObjectTable.LocalPlayer", _ => people.FirstOrDefault());
         Answer("IObjectTable.Length", _ => people.Length);
         Answer("IReadOnlyCollection`1.Count", _ => people.Length);

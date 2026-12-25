@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -55,9 +56,11 @@ public sealed partial class Plugin {
     private const float BounceScale = 1.5f;
     internal readonly HashSet<string> missingBones = new();
 
-    /// <summary>The body's pose (the main skeleton: everything we touch is in it).</summary>
-    private static unsafe hkaPose* Pose(nint actor, out Skeleton* skeleton) {
+    /// <summary>The body's pose (the main skeleton: everything we touch is in it). Null: not drawn as a person, or not there
+    /// any more - whatever address is kept somewhere, nobody gone is read. (<paramref name="reader"/>: for the log.)</summary>
+    private static unsafe hkaPose* Pose(nint actor, out Skeleton* skeleton, [CallerMemberName] string reader = "") {
         skeleton = null;
+        if(!Presence.Has(actor, reader)) return null;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
         var characterBase = (CharacterBase*)draw;
@@ -561,9 +564,9 @@ public sealed partial class Plugin {
         a.Scale.X == b.Scale.X && a.Scale.Y == b.Scale.Y && a.Scale.Z == b.Scale.Z;
 
     /// <summary>The character's root (model space to world): position, turn and scale.</summary>
-    private static unsafe bool Root(nint actor, out Vector3 position, out Quaternion rotation, out Vector3 scale) {
+    private static unsafe bool Root(nint actor, out Vector3 position, out Quaternion rotation, out Vector3 scale, [CallerMemberName] string reader = "") {
         position = default; rotation = Quaternion.Identity; scale = Vector3.One;
-        if(Pose(actor, out var skeleton) == null || skeleton == null) return false;
+        if(Pose(actor, out var skeleton, reader) == null || skeleton == null) return false;
         var transform = skeleton->Transform;
         position = (Vector3)transform.Position;
         rotation = transform.Rotation;

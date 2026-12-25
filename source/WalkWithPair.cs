@@ -819,26 +819,23 @@ public sealed partial class Plugin {
         leaderCopyOffset = null;
     }
 
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, int> objectPlaces = new();   // (asked from the windows and the bone update)
+    /// <summary>Where Presence looks: the game's own list, read as it is that moment (Dalamud's is only for its main thread) - the slots
+    /// characters of plugins' and GPose's are made in, all of them: one of ours let go of is there till it's taken away - and our loose models,
+    /// there as long as they're drawn.</summary>
+    private static unsafe void PresenceStart() {
+        static nint InTable(int place) => (nint)FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager.Instance()->Objects.IndexSorted[place].Value;
+        static nint InSlot(int slot) {
+            var com = FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager.Instance();
+            return com == null || com->BattleCharas[slot].ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.None ? 0 : (nint)com->GetObjectByIndex((ushort)slot);
+        }
+        static bool? Loose(nint address) => IsLooseBody(address) ? ((GameObjectStruct*)address)->DrawObject != null : null;
+        Presence.Use(InTable, 819, InSlot, MadeSlots, Loose, line => Log.Warning(line));
+    }
 
     /// <summary>Where in the game's list it is right now. -1: nowhere.</summary>
-    private int ObjectPlace(nint address) {
-        if(address == 0) return -1;
-        if(objectPlaces.TryGetValue(address, out var place) && Objects.GetObjectAddress(place) == address) return place;
-        foreach(var o in Objects) {
-            if(o.Address != address) continue;
-            if(objectPlaces.Count > 2048) objectPlaces.Clear();
-            return objectPlaces[address] = o.ObjectIndex;
-        }
-        return -1;
-    }
+    private int ObjectPlace(nint address) => Presence.Place(address);
 
-    private unsafe bool ObjectAlive(nint address) {
-        // (asked some 8 times a frame for each pair about, and the list's 819 places long: first where they were last - still there, that's all
-        // there is to know. Not there any more: gone through, as ever)
-        if(ObjectPlace(address) >= 0) return true;
-        return IsLooseBody(address) && ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)address)->DrawObject != null;   // (a toy of ours: there as long as it's drawn)
-    }
+    private bool ObjectAlive(nint address) => Presence.Has(address);
 
     // ---- the game's walk toggle: on while holding hands (leading), matched to the leader's while following - and
     // yours, as it was before any of it, put back once it's all over (one remembered toggle for both: with two, going

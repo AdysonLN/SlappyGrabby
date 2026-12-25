@@ -1346,6 +1346,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 HelpMessage = "Open Slappy & Grabby settings. /slappy on | off: the whole plugin. /slappy stop (or letgo): let go of everything. /slappy clean: wipe all the cum around away (clean me: just you). /slappy climax: the heart's buttons out (again: away). /slappy cum: climax now. /slappy soft | hard: your penis (/slappy penis 0-100: how hard). /slappy flood (extreme) (pussy | anus): let it out. /slappy unleash: slip off a pair's leash. /slappy move: drag the status notes where you want them.",
                 ShowInHelp = name == CommandNames[0],
             });
+        PresenceStart();
         CrashNote.Start(Interface.GetPluginConfigDirectory(), typeof(Plugin).Assembly.GetName().Version?.ToString() ?? string.Empty, line => Log.Warning(line));   // (before the first hook)
         try {
             var address = Scanner.ScanText(RenderSignature);
@@ -1831,6 +1832,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     private void DrawFrame() {
+        Presence.Begin("the windows");
         var lists = frameLists!;   // (there: CodeReady)
         using var allUi = Time("all: ui");
         lists.UiFirst.Run();
@@ -1940,6 +1942,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             savedMs = 0;
             watch = FreezeWatch();
             LookAtRenderOrder();
+            Presence.Begin("the bone update");
             if(!WorldSteady()) return watch;
             renderFrame++;
             loosePosed.Clear();
