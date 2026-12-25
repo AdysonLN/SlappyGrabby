@@ -137,7 +137,8 @@ A change to the old arm has nowhere to go. Every arm is placed by APE (submodule
 | Drawing in the game's picture | `OverlayGate`, `OverlaySwap` |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
 | Bodies as drawn | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots`, `SoftLog` |
-| Parts of features | `StandardMovement`, `SharedClimax`, `FightSparring`, `SyncMessages` |
+| Parts of features | `StandardMovement`, `SharedClimax`, `FightSparring`, `SyncMessages`, `SlapQueue` |
+| Statuses over names (#109) | `CharacterStatus`, `StatusLine` |
 | Less garbage, measuring | `Spare`, `PoseFile`, `PoseRecord` |
 
 What each does is in [architecture.md](architecture.md).
@@ -387,7 +388,7 @@ Never regenerate `tests/Contracts/reference/1163ef5` or `03bfa75` from today's b
    | `UiTurnOff`, `UiOff` | As the plugin is turned off; while it is off |
    | `UiOn`, `UiLast` | While it is on; last |
 
-2. `new("name", Run, WhatToCleanUp)`. The name goes into the crash note: fixed text, 47 bytes at most, never a character's name. `FrameSteps` allows 210 steps in all lists together, and there are 208 now. The crash note has room for 240 names, and 30 are kept for other work. For more steps raise `CrashNote.MostNames` in a commit of its own, or call your part from a step that belongs to it.
+2. `new("name", Run, WhatToCleanUp)`. The name goes into the crash note: fixed text, 47 bytes at most, never a character's name. `FrameSteps` allows 210 steps in all lists together, and there are 209 now. The crash note has room for 240 names, and 30 are kept for other work. For more steps raise `CrashNote.MostNames` in a commit of its own, or call your part from a step that belongs to it.
 3. Give a clean-up when something later in the frame reads what your step fills. Otherwise it reads the last frame's.
 4. Fixed places: `soft spacing off` is last in `Bones`, `deleting objects` last in `Drawn`.
 5. `tests/FrameSteps -- write`, then look at the diff of `order.txt`: one line. In `Tick`, `Skins`, `Bones`, `Drawn`, `UiFirst` or `UiOn` also `tests/Garbage -- write`: it counts how many steps ran.
@@ -474,8 +475,8 @@ A copy of the settings from before is kept beside them, named `settings_before_<
 3. Clamp every number, refuse what isn't finite, limit every list. What arrives is from someone else's client.
 4. **No word means "no" or "off".** 0.1.1885 never sends yours, and doesn't know it when you do. Decide what each side then sees.
 5. Decide whether it may be left out when a state is too long: props go first, then looks, then jiggle, mouth and holes. Consent, refusals, letting go and hands are never left out. Lengths are UTF-8 bytes.
-6. A list sent by its number (gestures, toys, leash skins, ...) only grows at the end.
-7. Add a case to `tests/Contracts/Wire.cs`.
+6. A list sent by its number (gestures, toys, leash skins, statuses, ...) only grows at the end.
+7. Add a case to `tests/Contracts/Wire.cs`. Contracts only counts words the older versions don't have, so what a new one means needs a suite of its own, as `stl` has in `tests/Statuses`.
 
 ### Something kept per actor
 

@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `51dea60`: stages 0 and 1, the steps of stage 2, and what was fixed since. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `701df35`: stages 0 and 1, the steps of stage 2, and what was fixed since. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -351,6 +351,7 @@ Step 2.6. These change nothing a player should see. **No time was measured for a
 15. **Keep Customize+ spacing** is a new option, off by default (`4fb0444`).
 16. **A message in the chat** when an auto pair's choices are forgotten past 500 (`762e9f1`).
 17. **Both hands slap at once**, and a click too soon for its hand goes as that hand's last slap lands. The second button within 0.5 s of the first one's press slaps too, and doesn't take the first hand's elbow. After that it takes the elbow, as before (`0773371`).
+18. **A status over your name**, one of 14 fixed lines, by the main window's new Status button or `/slappy status`. Pairs on this version see it. Interface settings: **Show pairs' statuses** (on) and **Show 18+ statuses** (off) (`42e9fb2`).
 
 For other plugins: DPS calls from another thread than the game's now do nothing (`13cbaa3`).
 
@@ -452,5 +453,5 @@ These change no behaviour. They are listed so that every commit of the refactor 
 | Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |
 | Comments only | `26851cd` |
 | Follow-up without a change in behaviour | `8a68b4d` (a wrong reason taken out of `StopAll`), `bc65ca7` (rows of `StopAll` that `ByAddress` made needless) |
-| Tests and checks | `cd2f2c2`, `c6037b1` (Structure, `run.ps1`), `b9bfdbd`, `691513d` (Contracts), `3b428c4` (Gone), `dc3782b` (address-keyed fields), `002d72f`, `bffbd96` (Garbage), `c4f2c2b` (a race in a FilesAhead check that failed once in a while) |
-| Limits in `tests/Structure/limits.txt` | `5f49583`, `7888df2`, `2960f60`, `2e71d38`, `e084251`, `7628086`, `72ed3ec`, `8c50a04`, `7c9a68b`, `8d60f98`, `39f1389` |
+| Tests and checks | `cd2f2c2`, `c6037b1` (Structure, `run.ps1`), `b9bfdbd`, `691513d` (Contracts), `3b428c4` (Gone), `dc3782b` (address-keyed fields), `002d72f`, `bffbd96` (Garbage), `c4f2c2b` (a race in a FilesAhead check that failed once in a while), `701df35` (Garbage counts 194 parts; 187 was written down, so up to seven could have dropped out unseen) |
+| Limits in `tests/Structure/limits.txt` | `5f49583`, `7888df2`, `2960f60`, `2e71d38`, `e084251`, `7628086`, `72ed3ec`, `8c50a04`, `7c9a68b`, `8d60f98`, `39f1389`, `0015eae` (up by one, for the statuses) |

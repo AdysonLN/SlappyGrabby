@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2)
 
-This describes `main` at **51dea60**. Where this text and the code differ, the code is right.
+This describes `main` at **701df35**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -27,7 +27,7 @@ Contents:
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; what landed after `46ca094` hasn't been checked in the game. Stages 3 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 318 files, 2779 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
+- **`Plugin` is still one very large `partial class`**: 318 files, 2780 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -110,7 +110,7 @@ Each one waits for `CodeReady` (the lists are made and the warm-up is done or ha
 | `Skins` | Bone update, world steady | Tidies the skins |
 | `Bones` | Bone update, world steady, plugin on (and up to 0.5 s after turning off) | Everything that poses, before the game's own |
 | `Drawn` | Bone update, always, after the game's own | What must be known as drawn. Last: `deleting objects` |
-| `UiFirst` | Each UI frame | Frame start, server info bar, toys, measured bodies, status notes |
+| `UiFirst` | Each UI frame | Frame start, server info bar, toys, measured bodies, status notes, statuses over names |
 | `UiTurnOff` | Once, when turned off | Resets, `TurnOffEverything`, DPS speed |
 | `UiOff` | While off | Sync winding down, GPose settings, legacy movement put back |
 | `UiOn` | While on | Sync, consent, movement, phone, props, signs, interaction, drawing helpers |
@@ -278,7 +278,7 @@ It keeps a small memory-mapped file, `crash_note_<pid>.bin`, in the plugin's fol
 | `Object(what)` | Making or deleting an object |
 | `Drawing(unproven)` | The drawing gate's mark |
 
-It holds feature names only, never a character's name, and nothing is sent. At most 240 names, for steps, sections and object work together. The frame's steps may use 210 of them (`FrameSteps` checks it) and use 208 now. The bone phase only ends on a normal return, so a crash within the game's original is noted too. What it says shows what was running, not what the cause was.
+It holds feature names only, never a character's name, and nothing is sent. At most 240 names, for steps, sections and object work together. The frame's steps may use 210 of them (`FrameSteps` checks it) and use 209 now. The bone phase only ends on a normal return, so a crash within the game's original is noted too. What it says shows what was running, not what the cause was.
 
 ### 5.7 The drawing gate
 
@@ -335,6 +335,7 @@ File: `Skeletons.cs`. Commits `cd92091`, `68d9f00`, `9bbc637`, `beb28bf`, `cd1d7
 | `StandardMovement` | `StandardMovement.cs` | The only switch between legacy and standard movement. Reasons: `StandardWhy`. `LegacyWasOnOf` remembers what to put back |
 | `SharedClimax`, `FightSparring` | same names | Rules without the game in them, tested offline |
 | `SlapQueue` | `SlapQueue.cs` (`0773371`) | Which click's slap goes when: each hand waits for its own last one, one click waits per hand. What may be slapped is asked in `Interaction.cs`: `GrabAllowed`, `SlapAllowed`, `SlapStillMeant`. Which of your own arms the mouse goes through: `ArmsNotThere`, for both ways of picking |
+| `CharacterStatus`, `StatusLine` | same names (`42e9fb2`) | A status over a name: see 5.12 |
 | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots` | same names | Geometry without the game in it. For a shaft's joints as drawn, ask `ShaftJoints` |
 | `PoseRecorder`, `PoseFile` | `PoseRecord.cs`, `PoseFile.cs` | Pose recordings |
 | `GatedLog` | `GatedLog.cs` | `Log.Trace(area, text)` is only written with logging on |
@@ -342,6 +343,16 @@ File: `Skeletons.cs`. Commits `cd92091`, `68d9f00`, `9bbc637`, `beb28bf`, `cd1d7
 ### 5.11 A pair's state arriving
 
 `ReceiveState` (`RemoteHands.cs`; `13cbaa3`, `d9c87c1`) is a list of parts, each guarded. Consent, touch, hair and letting go come first. A part that can't be read costs only itself. A new word gets its own `Part(…)`, after those. If your own state is too long for one message, props are left out first, then looks, then jiggle, mouth and holes. Everything else stays in, because its absence would mean "off" or "no" on the other side.
+
+### 5.12 Statuses over names
+
+Files: `StatusLine.cs` (the list, and the bytes of a line; no game in it), `CharacterStatus.cs` (state, name plates, command, and the window `StatusWindow`). Commit `42e9fb2`. An example of a feature in a class of its own: `Plugin` has one field for it, and it gets what it needs in its constructor (settings, pairs, who a character is, who is hidden), not `Plugin`. Only its window takes `Plugin`, as every `ZoomWindow` does.
+
+- What you picked is kept in memory only. It ends with a click, another character or a new load. A pair's is `RemotePlayer.Status`.
+- The step `statuses` (`Tick`) is last in `UiFirst`, so it runs with the plugin off too: that is how turning off takes the lines away. It asks the game to draw the plates again only when who has which changed, and once after loading.
+- `Write` puts the line before whatever comes first on the plate: a title over the name, else the online status icon, else the name. It takes an old line of ours off first, because the game doesn't write a plate's text anew each time. It is subscribed before `HideHiddenNamePlates`, so that a hidden character shows none.
+- When a copy walks in a pair's place, the line is over the copy.
+- Unloading (`Stop`) takes our lines out of the game's own name plate texts (`StringArrayType.NamePlate`). A redraw alone would leave them, as nobody of ours is called any more by then.
 
 ## 6. The arms now
 
@@ -391,12 +402,12 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at 51dea60:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at 701df35:
 
 | Counted | First | Now |
 |---|---|---|
-| Fields of `Plugin` | 2909 | 2779 |
-| Fields of `Plugin` used in other files | 1036 | 1010 |
+| Fields of `Plugin` | 2909 | 2780 |
+| Fields of `Plugin` used in other files | 1036 | 1011 |
 | Partial files of `Plugin` | 320 | 318 |
 | Partial files in `source/Forward` | 0 | 0 |
 | `HookFromAddress` | 7 | 1 |
@@ -405,7 +416,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | Uses of `old.` | 0 | 0 |
 
 - `source/Forward/` doesn't exist yet. `old.` counts classes that still reach back into `Plugin`. Both are for the planned stages.
-- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why.
+- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last one: `0015eae`, both fields by one, for the field that holds `CharacterStatus`.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
 - Not counted: static uses of `Plugin.X`, and threads that aren't started with `Task.Run`.
 
@@ -430,7 +441,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 32 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 33 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.

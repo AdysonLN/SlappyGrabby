@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `51dea60`. Where this page and the code differ, the code is right.
+Describes `main` at `701df35`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,8 +19,8 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 32 offline suites. All pass on `51dea60`, in a Debug build with 14 warnings. Run the suites before you start.
-- `tests/Garbage/garbage.txt` still says that 187 steps run. `9f80e9f` added six to `UiOn` without writing it again. Until that is done, a few steps could stop working without that suite noticing. Run it with `-- write` in your next change to the frame.
+- 33 offline suites. All pass on `701df35`, in a Debug build with 14 warnings. Run the suites before you start.
+- `tests/Garbage/garbage.txt` says that 194 steps run (`701df35`). The suite only fails when fewer do, so write it again whenever you add one.
 - Two builds were checked in the game, by script: `b897906` and `46ca094`. **After `46ca094` only the first uses after one load of `c4f2c2b` are recorded here** (section 8).
 - No check with a second player, a real pair or an older version on the other side has been made.
 - The maintainer looked at the arm and liked it. Nobody has judged by eye the scripted checks below.
@@ -91,7 +91,7 @@ These take a path to another `GrabbySlappy.dll`, for example one from before you
 dotnet run --project tests/Gone -- <path to GrabbySlappy.dll>
 ```
 
-`Contracts`, `FirstUse`, `Fluids`, `Gone`, `Movement`, `OverlayGate`, `OwnClimax`, `OwnObjects`, `SettingsStore`, `SlapQueue`, `Sparring`, `StopAll`. `Garbage` has `-- show <dll>`, which prints instead of comparing. Use it to see that a new check fails on the old build.
+`Contracts`, `FirstUse`, `Fluids`, `Gone`, `Movement`, `OverlayGate`, `OwnClimax`, `OwnObjects`, `SettingsStore`, `SlapQueue`, `Sparring`, `Statuses`, `StopAll`. `Garbage` has `-- show <dll>`, which prints instead of comparing. Use it to see that a new check fails on the old build.
 
 ### Commands that write
 
@@ -179,6 +179,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `OwnClimax` | Built dll. One person's climax starts nobody else's (#51) |
 | `Sparring` | Built dll. A fight with your own actor (#62) |
 | `SlapQueue` | The queue by itself on a made-up clock: which click waits, goes or is dropped. Then the built dll: a slap refused or no longer meant doesn't go, the other hand's slap isn't let go of, which button is a slap, which of your arms are left out of picking (#114). Nobody has a skeleton there, so no hand really swings, and the mouse and the window aren't in it |
+| `Statuses` | The list of statuses with its order, and a line put on a text and taken off again. Then the built dll on made-up name plates: where the line goes, yours and a pair's, both switches, broken numbers, a pair's walking copy, off, another character, Lalafell, a plate that can't be written, and the lines taken out at unloading (#109). The game's own plates and texts aren't in it, nor the window |
 | `Fluids` | Built dll. Floods, sweeping, the sound output, reading sounds, a stand-in's own model, log lines |
 | `AnimPace` | An animation's own speed beside another plugin's |
 | `AnimStatus` | What "Right Now" says of a partner animation |
@@ -292,6 +293,13 @@ Offline only, or by reading:
   - A short touch on a butt slaps, and does nothing where no hand reaches. With the hand lock on: slapped with that hand, then back on its hold. A hand with a phone or a prop in it doesn't slap.
   - "No touching" from a pair, combat, letting go of everything, or an actor's hands unticked, each while clicking: no slap after it.
   - A pair on 0.1.1885 watching: both hands swing there.
+- Statuses over names (#109, `42e9fb2`), your own nameplate shown by the game:
+  - **First: one on, then unload and load again.** The line is gone from the plate after unloading, nothing is left on others' plates, and the log has no error. Taking it out of the game's texts was only tried on a made-up array.
+  - On, another one, off; the plugin off and on; another character: none.
+  - With a title over the name, under it, none, and an online status icon. Together with a title from Honorific.
+  - A pair with one: seen with **Show pairs' statuses** on, an 18+ one only with its own switch on. Their walking copy has it, the hidden one doesn't.
+  - A pair on 0.1.1885: sees nothing of it, and everything else goes on.
+  - How the window, the new button in the main window and the two rows in the settings look.
 - A held hand kept through GPose (`793e3ce`). Hold a copy, an actor and a pair, go into GPose and out again: the hand is there within a few seconds each time. The same with a kiss, with the hand lock on, and going out within the first half second.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.

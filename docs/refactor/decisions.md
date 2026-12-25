@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-25, `main` at 51dea60. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-25, `main` at 701df35. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -121,7 +121,7 @@ Known gaps of the placed arm (way 2). None is a bug to patch around in a feature
 |---|---|---|
 | Every saved field stays, even if nothing reads it | A field missing from the class used to vanish from the file at the first save, and somebody going back to 0.1.1885 would lose it | Take out the code, leave the field with a comment. List in section 12 |
 | Saved type names are part of the file format | The file stores names like `GrabbySlappy.AutoPairPref, GrabbySlappy` | Types may move to another file, not to another namespace, class or name. Nested ones stay nested: `Plugin.LeashSkinLook`, `Settings.EmotePolicy`, `Settings.NoteWays` |
-| Wire text stays compatible with 0.1.1885 | Pairs on both versions must work together | New words are added, and sent only while they're needed. Old versions ignore them. The only new word so far is `pst` (section 13, #95) |
+| Wire text stays compatible with 0.1.1885 | Pairs on both versions must work together | New words are added, and sent only while they're needed. Old versions ignore them. The new words so far are `pst` (section 13, #95) and `stl` (#109) |
 | References of the contract tests are built from the two old commits | Made from today's build, they would call a lost field correct | `tests/Contracts/reference/1163ef5` (0.1.1885) and `reference/03bfa75` (the local version). Never regenerate them from today's build |
 | A meant contract change is written down | So that the reason is found later | Add the line the test prints, with its why, to `tests/Contracts/reference/differences.txt` |
 | `Settings` stays one class, the wire text stays built by hand | The field names are the file, the presets and part of the IPC. Splitting shows no gain | - |
@@ -314,10 +314,10 @@ Heads as read on 2026-12-25. If a pull request has a newer head, read what is ne
 | 110 | CalandraH | Cum lands on the body as drawn | a25f3c4, bca6342 (head aa7e95d3) | Customize+ was already in the surface here, so the reported fault wasn't found by reading. What it fixes here: shots at your own face with the head hidden in first person, the first frame of a pull-out, lag on fast movement. A hidden bone goes by neither measure, where the original line would have used the lagging one. Face, eyes and the kept place follow it too. New `DrawnBone.cs` with a suite |
 | 62 | fakegoober | Leash and fight your own actors | 4daedb1 (leash), 907744f and aa43b20 (fight) (head fdfeb037) | Two parts. Leash: the same three places, carried over by hand. Fight: a class `FightSparring` in place of loose fields. One sparring partner at a time. One that is carried or in a DPS is refused, said in chat. The fight ends as its actor is taken away. A fight with pairs isn't won while an actor in it stands |
 | 95 | ginqueerjay | Customize+ spacing on a soft shaft (`PenisSoftTransfer`, off by default) | 4fb0444, b65a8cc (head bf3bcf59) | A class of its own (`SoftSpacing.cs`). Offsets go on before the shaft swings, so it is kept off legs and balls with them on. Taken off in the very last bone step; if that fails, the spacing pauses. Not part of presets. `pst` is also sent in GPose. The profile's text is read again when it is another one or every 5 s |
-
 | 114 | Nyotee | Slap fights: both hands at once, a click waits up to 0.6 s | 0773371 (head 12b546b7); 2531ca0, 5ba4b44 and 51dea60 fix what was found with it | See below |
+| 109, statuses only | AdysonLN | One of 14 fixed lines over your name, seen by your pairs | 42e9fb2 (head 3bf8fcac) | See below |
 
-All five are checked offline or by reading only, none has been seen in the game yet.
+All six are checked offline or by reading only, none has been seen in the game yet.
 
 What is different in #114, and why:
 
@@ -330,12 +330,22 @@ What is different in #114, and why:
 - A second hand's slap on hair takes the lock under the mouse, as a press does.
 - The sync text is unchanged: a slap was already sent for each hand.
 
+What is different in #109, and why:
+
+- **Only the statuses.** The counts as Honorific title and the notice for a failed hook are left out: see "Not taken".
+- **Two switches for others' statuses:** `ShowStatuses` (on) and `ShowAdultStatuses` (off). Auto pairs, whom nobody added by hand, have statuses too, so 18+ ones have to be asked for. Your own is always there, and pairs are told of it whatever your switches are.
+- **The window says that a status is not consent.** It changes no permission, on neither side. Don't let anything read a status as one.
+- Everything sits in one class ([architecture.md, 5.12](architecture.md#512-statuses-over-names)). It is never saved, and a change of character takes it off.
+- It is received as a part of its own, runs its step with the plugin off, and an error on a name plate is logged, once.
+- `/slappy status <name>` wants the whole name, or at least 3 letters that only one status begins with. So a short word can't pick an 18+ one by accident.
+- 18+ ones aren't for Lalafell: not picked, not shown, not sent.
+- Sync text: `"stl":n`, the place in `StatusLine.All`, only while one is on. 0.1.1885 ignores it. A number this version doesn't know is none. **The list may only grow at its end.**
+
 ### Will be taken (planned, not on `main`)
 
 | PR | Author | Topic | How |
 |---|---|---|---|
 | 115 | Nyotee | Support log | Always on, the last 3 sessions, one file to send. No character names, pair codes or identifying file names, also not in exception texts or older log lines; people are "you", "pair 1", "NPC 2". A class of its own beside `CrashNote`. Lines on the disk within about a second. A test feeds names and codes through |
-| 109, statuses | AdysonLN | A status line over the head | With two switches for the viewer: `ShowStatuses` (on) and `ShowAdultStatuses` (off), and a note that a status is not consent |
 | 103 | arandommug | Hide NSFW options | Rebuilt, off by default. Adult options go out of sight; permissions, questions and stop buttons stay visible. While it is on, DPS, undress and toy requests are declined by themselves. How others are shown doesn't change. Comes with the windows (7.3), after `Consents` (5.4) |
 
 ### Waiting for a look in the game
@@ -375,7 +385,7 @@ The layers, the stages and their steps are in [architecture.md, section 14](arch
 
 | Stage | Decision |
 |---|---|
-| Before 3 | Pull requests 109 (statuses) and 115 come first, 114 has landed: 115 changes a line or two in very many files. 108 needs its look in the game before 3.3 |
+| Before 3 | Pull request 115 comes first, 114 and 109 (statuses) have landed: 115 changes a line or two in very many files. 108 needs its look in the game before 3.3 |
 | `Presence.Acts` | Switched on only after a look in a crowd and through a zone change. Nothing in stage 3 may need it, and everything has to be right once it is on |
 | 3 | Each step is a move in place first, then the change. A class of layer 1 or 2 gets no `Plugin old`: what it needs comes in as functions |
 | 4 | No formula changes while cutting. The flags of `HandHold` stay flags, not one enum: they overlap (`TailDrag` and `Fondle` are set on existing holds) |
