@@ -172,10 +172,11 @@ public sealed partial class Plugin {
             if(fixedGrab) lastPickAt = default;
         } else if(previewHover && searchActor != 0 && searchActor == previewSearchActor &&
            Client.IsGPosing == previewSearchGpose && searchAt - previewSearchAt < 45) {
+            // (found a few frames ago: whoever's gone since left out)
             targets.Clear();
-            targets.AddRange(previewSearchTargets);
+            foreach(var found in previewSearchTargets) if(ObjectAlive(found.Actor)) targets.Add(found);
             pickActors.Clear();
-            pickActors.AddRange(previewSearchActors);
+            foreach(var found in previewSearchActors) if(ObjectAlive(found)) pickActors.Add(found);
         } else {
             using(Time("preview: target search")) FindTargets();
             previewSearchActor = searchActor;
@@ -402,7 +403,7 @@ public sealed partial class Plugin {
         if(press != null && leanSide >= 0 && ImGui.GetIO().MouseDelta is var slid && slid != Vector2.Zero) press.StartMouse += slid;
         if(press != null && leanSide >= 0) press.LeanMouse = mouse;
         // (who it's on gone - out of range, zoned: the press is over; their holds go in DropGoneHolds)
-        if(press != null && !ObjectAlive(press.Target.Actor) && CloneOf(press.Target.Actor) == null && !IsStandIn(press.Target.Actor) && PropShaftOf(press.Target.Actor) == null) {
+        if(press != null && !ObjectAlive(press.Target.Actor)) {
             Log.Warning("[hands] let go: who it was on is gone");
             press = null;
         }

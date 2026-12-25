@@ -239,7 +239,7 @@ public sealed partial class Plugin {
         var interval = Math.Clamp(handPreviewSolveMs * (request.Partner == null ? 12.0 : 30.0), 90.0, 230.0);
         if(!ArmGhostDue(request, previous) && (now - handPreviewSolvedAt < interval ||
            previous != null && now - handPreviewSolvedAt < 200 && request.Near(previous.Request)) ||
-           !ObjectAlive(request.Actor) || !ObjectAlive(request.Target.Actor)) return;
+           !ObjectAlive(request.Actor) || !ObjectAlive(request.Target.Actor) || request.Partner is { } other && !ObjectAlive(other.Actor)) return;
         var step = Math.Clamp((now - handPreviewSolvedAt) * 0.001f, 0.016f, 0.1f);
         handPreviewSolvedAt = now;
         using var time = Time("preview: IK");

@@ -46,7 +46,9 @@ public sealed partial class Plugin {
         if(both) {
             if(hands[other] is { Releasing: false } busy && busy.Actor == partner) return true;
             if(hands[other] is { Releasing: false }) { Say("[Slappy & Grabby] your other hand's busy."); return false; }
-            var theirAt = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)partner)->Position;
+            var them = ObjectAt(partner);
+            if(them == null) return false;
+            var theirAt = (Vector3)them->Position;
             var hold = new HandHold {
                 Side = other, Actor = partner, Zone = ZoneDef.HandZone(1 - other), HasTarget = true, Size = 1,
                 SurfaceWorld = theirAt + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
@@ -271,6 +273,7 @@ public sealed partial class Plugin {
             if(toward >= 0 && mineOn >= 0 && mineOn != toward) MoveHoldTo(mineOn, toward);
             return;
         }
+        if(!ObjectAlive(swapperReal)) return;   // (gone since: no hand of theirs to take)
         // you hold hands with the one they swap with: the swapper's hand instead, in the same hand of yours
         for(var s = 0; s < 2; s++) {
             var other = HoldSlotOf(s);
