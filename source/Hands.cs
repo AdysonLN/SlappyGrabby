@@ -2362,8 +2362,6 @@ public sealed partial class Plugin {
                     try { ApplyHandSet(who, set, false, followed); } finally { handsCheapNow = false; }
                 }
             }
-        // ...and look at you (off for now - to be picked up again: see HeadLook.cs)
-        if(HeadLookOn) UpdateHeadLooks();
         // (an elbow swung by hand with nothing held: recorded too - or what changes the arm after us is taken for a new pose, and swung again)
         foreach(var ((who, _), free) in freeArms) if(free.Frame == renderFrame && free.Shown != 0 && !followed.Contains(who)) followed.Add(who);
         // (the rebuilt arm: Customize+'s changes to you known all the time - there from a hold's first frame)
