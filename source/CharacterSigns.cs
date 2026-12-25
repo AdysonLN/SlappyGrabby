@@ -172,7 +172,7 @@ public sealed partial class Plugin {
                 Finger(2, -29, 66, 59, 65);
                 thumb = new(.97f,.25f,.04f); end = new(.86f,.02f,.57f); break;
             case Gesture.CallMe:
-                Finger(11, 50, 7, 12, 16); thumb = new(.26f,.09f,-1); end = new(.21f,0,-1); break;
+                Finger(11, 50, 42, 56, 62); thumb = new(.26f,.09f,-1); end = new(.21f,0,-1); break;
             case Gesture.CheekHook:
                 Finger(2, 0, 18, 78, 105);
                 Finger(5, 5, 56, 144, 164); Finger(8, 6, 63, 154, 172); Finger(11, 8, 70, 161, 181);
@@ -456,13 +456,13 @@ public sealed partial class Plugin {
     private static Vector3 SignElbowPole(Gesture kind, float outward) {
         switch(kind) {
             case Gesture.Salute: return new(1.65f * outward, -.12f, -.28f);
-            case Gesture.CallMe: return new(.94f * outward, -1, -.32f);
+            case Gesture.CallMe: return new(.68f * outward, -1, -.45f);
             case Gesture.Shush:
             case Gesture.CheekHook: return new(.19f * outward, -1, .32f);
-            case Gesture.Thinking: return new(.49f * outward, -1, .48f);
+            case Gesture.Thinking: return new(.62f * outward, -1, .39f);
             case Gesture.BunnyEars: return new(.25f * outward, -1, -.08f);
             case Gesture.Shrug: return new(.33f * outward, -1, .45f);
-            case Gesture.Frame: return new(1.2f * outward, -.7f, .06f);
+            case Gesture.Frame: return new(.48f * outward, -.7f, -1.22f);
             case Gesture.Watching:
             case Gesture.BlowKiss:
             case Gesture.ChefKiss: return new(.39f * outward, -1, .56f);

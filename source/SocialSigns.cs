@@ -47,15 +47,15 @@ public sealed partial class Plugin
             Gesture.Tiny => new(new(.11f, .19f, .44f), 15, -88, 5),
             Gesture.Money => new(new(.1f, .02f, .55f), -23, -117, 21, rub),
             Gesture.Salute => new(new(.9f, .98f, -.14f), -57, -94, -4),
-            Gesture.CallMe => new(new(1.15f, .39f, -1.08f), -31, -94, 32),
+            Gesture.CallMe => new(new(1.15f, .39f, -1.08f), -35, -116, 17),
             Gesture.Shush => new(new(0, .13f, .10f), -8, -99, -6),
-            Gesture.Thinking => new(new(.24f, -.31f, .035f), -34, -131, 0),
+            Gesture.Thinking => new(new(.24f, -.31f, .035f), -52, -128, -12),
             Gesture.CheekHook => new(new(.32f, 0, 0), -11, -140, 11, s.Animate ? .32f + .68f * extend : .88f),
             Gesture.Facepalm => new(new(.05f, .48f, .3f), -10, 180, -8),
             Gesture.ChefKiss => new(new(.10f + .84f * extend, .08f + .59f * extend, .23f + 2.35f * extend), -8 + 30 * extend, 180 - 100 * extend, -28 + 38 * extend, extend),
             Gesture.BlowKiss => new(new(.08f + .48f * extend, .06f, .22f + 3.9f * extend), -9, 180, -13 + 79 * extend, extend),
             Gesture.Watching => new(new(.2f, .56f, .48f + 4.1f * extend), -8, -85, -24 + 90 * extend, extend),
-            Gesture.Frame => new(new(1.23f, 0, 2.2f), 0, 0, 0),
+            Gesture.Frame => new(new(1.24f, 0, 1.91f), 0, 0, 3),
             Gesture.Gasp => new(new(.14f, .06f, .28f), -39, 180, -14),
             _ => default
         };
@@ -71,15 +71,18 @@ public sealed partial class Plugin
         var g = arm.Choice.Kind;
         float side = arm.Side == 0 ? 1 : -1;
         var p = arm.Place;
-        var lift = g == Gesture.Frame ? side * .93f + .38f : p.Up;
+        // (the finger frame: tipped a little as a whole and turned out a little - square on, no wrist gets there)
+        var framing = g == Gesture.Frame;
+        var tipped = framing ? Degrees(Vector3.UnitZ, -8) : Quaternion.Identity;
         var lateral = p.Side + (arm.Choice.ActiveSides == 3 && !PairedSign(g) && p.Side < .4f ? .5f : 0);
-        var target = landmark ?? lips + Vector3.Transform(new Vector3(side * lateral, lift, p.Dist) * hand, head);
+        var off = framing ? Vector3.Transform(new Vector3(lateral, 1.34f, 0) * side, tipped) + new Vector3(0, .5f, p.Dist) : new Vector3(side * lateral, p.Up, p.Dist);
+        var target = landmark ?? lips + Vector3.Transform(off * hand, head);
         if (g == Gesture.CheekHook && landmark == null)
             target += Vector3.Transform(new Vector3(side * .012f, -.004f, .004f) * arm.Travel * arm.FaceWeight, head);
-        var frame = head * Degrees(Vector3.UnitZ, g == Gesture.Frame ? side > 0 ? 90 : 0 : -side * p.Tilt)
+        var frame = head * tipped * Degrees(Vector3.UnitZ, framing ? side > 0 ? 90 : 0 : -side * p.Tilt)
             * Degrees(Vector3.UnitX, arm.Pitch);
         var fingers = Vector3.Transform(Vector3.UnitY, frame);
-        var palm = Vector3.Transform(Vector3.UnitZ, frame * Degrees(Vector3.UnitY, side * p.Turn));
+        var palm = Vector3.Transform(Vector3.UnitZ, frame * Degrees(Vector3.UnitY, framing ? 10 : side * p.Turn));
         var across = -side * Vector3.Cross(palm, fingers);
         var tip = digit ?? g switch
         {

@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-// The back camera: filming someone. The phone's held up under your chin in the hand's own side, the elbow bent, its back
+// The back camera: filming someone. The phone's held up before your chest on the hand's own side, the elbow bent, its back
 // square to what's filmed, your head and eyes on its screen. The arm goes round to where you film first; your feet follow
 // once it's a way off to a side. The camera itself is at your eyes' height - steady while you
 // stand, and with your steps as you walk and run: down as each foot lands, over to the side it lands on.
@@ -38,9 +38,11 @@ public sealed partial class Plugin {
         // (reaching across yourself: nearer, and out in the middle - the arm's shoulder is that much further off)
         var across = Math.Clamp(-phoneBackYaw * side / (60 * MathF.PI / 180), 0, 1);
         var wide = Math.Clamp(phoneBackYaw * side / (90 * MathF.PI / 180), 0, 1);   // (out to its own side: further, or the arm's folded up)
-        var reach = Math.Clamp(config.PhoneBack.BackOut, .16f, .66f) - .08f - .05f * across + .07f * wide;
+        var reach = Math.Clamp(config.PhoneBack.BackOut, .16f, .66f) - .05f * across + .07f * wide;
         var ahead = MathF.Max(reach * MathF.Cos(phoneBackPitch * .8f), MathF.Min(reach, .24f));
-        return Vector3.Transform(new Vector3(.085f * side * (1 - .9f * across), config.PhoneBack.HoldUp - .025f + .24f * MathF.Sin(phoneBackPitch), ahead),
+        // (low enough that the wrist isn't bent over to the side: lower still reaching across, and filming down)
+        var up = config.PhoneBack.HoldUp - .215f - .12f * across + (phoneBackPitch < 0 ? .42f : .24f) * MathF.Sin(phoneBackPitch);
+        return Vector3.Transform(new Vector3(.085f * side * (1 - .9f * across), up, ahead),
             Quaternion.CreateFromAxisAngle(Vector3.UnitY, phoneBackYaw));
     }
 
