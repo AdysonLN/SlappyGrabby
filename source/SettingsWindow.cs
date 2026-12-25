@@ -953,7 +953,7 @@ public sealed partial class Plugin {
                 var changed = which switch {
                     20 => KeyRow(20, "Keybind", ref config.CumKey, true, false, ref none, "Just you come."),
                     21 => KeyRow(21, "Keybind", ref config.CumAimKey, true, false, ref none, "Then click where it goes."),
-                    _ => KeyRow(19, "Keybind", ref config.ClimaxKey, true, false, ref none, "In a DPS: the climax for everyone in it with you - otherwise you come."),
+                    _ => KeyRow(19, "Keybind", ref config.ClimaxKey, true, false, ref none, "You come - in a DPS it's built up to, everyone in it going faster. The others come by their own."),
                 };
                 ImGui.EndTable();
                 if(changed) plugin.Save();
@@ -1485,7 +1485,7 @@ public sealed partial class Plugin {
                 ImGui.EndTable();
             }
             if(Group("DPS", "##keysdps")) {
-                    changed |= KeyRow(19, "Climax", ref config.ClimaxKey, true, false, ref none, "As the climax heart: in a DPS, the climax for everyone in it with you - otherwise you come.  (/slappy dps climax)");
+                    changed |= KeyRow(19, "Climax", ref config.ClimaxKey, true, false, ref none, "As the climax heart: you come - in a DPS it's built up to, everyone in it going faster. The others come by their own.  (/slappy dps climax)");
                     changed |= KeyRow(20, "Cum", ref config.CumKey, true, false, ref none, "As the heart's Cum: just you come.  (/slappy cum)");
                     changed |= KeyRow(21, "Aimed cum", ref config.CumAimKey, true, false, ref none, "As the heart's Aimed cum: then click where it goes.  (/slappy cum aim)");
                     changed |= KeyRow(22, "Milk", ref config.MilkKey, true, false, ref none, "Hold it with a hand on a breast - yours or someone else's: it's squeezed and milk comes out of it, for as long as you hold.\nOnly the breasts held, and only if their owner has milk on (Liquids).");

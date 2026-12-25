@@ -327,7 +327,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the heart (UI)
 
     private bool heartDragged;
-    private int climaxSyncCount;   // (the heart pressed in a DPS: counted - the pair's plugins play it too)
+    private int climaxSyncCount;   // (the heart pressed in a DPS: counted - the pair's plugins play the sequence too, the climax is yours)
     private readonly System.Collections.Concurrent.ConcurrentQueue<RemotePlayer> climaxAsked = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, bool Inside)> remoteClimaxes = new();
 
@@ -398,7 +398,7 @@ public sealed partial class Plugin {
         else if(stringSpot == 2 && stringActor != 0) DpsLearnTip(stringActor);
         // (in a DPS: yours and theirs read - and read again as gear changes - which penis each wears)
         foreach(var a in DpsSpeedGroup()) RequestSkin(a);
-        // (in a DPS - giving or taking: the heart plays the climax sequence for the pair - and theirs, a pair pressing it)
+        // (in a DPS - giving or taking: the heart plays the climax sequence for everyone in it - and theirs, a pair pressing it)
         UpdateRemoteFloods();   // (a pair's push-out: shown here too)
         while(remoteClimaxes.TryDequeue(out var came))
             if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) CumAimFor(came.Remote); OtherClimaxStart(came.Remote.Owner, came.Inside); }
@@ -419,20 +419,30 @@ public sealed partial class Plugin {
         if((!GameGui.GameUiHidden || !config.HeartHideWithUi) && (config.ClimaxUi || heartForced || gposeFluid || bringsUp)) DrawClimaxHeart(self.Address, inDps, idle: !going && !controlling);
     }
 
-    /// <summary>The heart pressed by pairs in a DPS since the last frame.</summary>
+    /// <summary>The heart pressed by pairs in a DPS since the last frame: it's their climax. In one with you, its sequence
+    /// plays here as there, so the two stay in step - you come by your own heart only, whichever version they have.</summary>
     private void TakeHeartsPressed() {
         while(climaxAsked.TryDequeue(out var asker))
             if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) {
                 Log.Warning("[climax] someone in the chain pressed the heart - the sequence");
-                SequenceStart();
-                climaxSyncCount++;   // (passed on: whoever's in the chain with you but not paired with them starts too - already going, it's not taken again)
+                SequenceStart(asker.Owner);
+                climaxSyncCount++;   // (passed on: for whoever's in the chain with you but not paired with them it plays too - already going, it's not taken again)
             }
             // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
             else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && DpsSpeedGroup().Count == 0 && DpsChainOf(asker.Owner, withSelf: false).Count > 0
                     && !FarAway(asker.Owner, KissShownWithin * 2)) {
                 if(LoggingOn) Log.Warning($"[climax] {NameOf(asker.Owner)} pressed the heart near you - their sequence played here");
-                SequenceStart(asker.Owner);
+                SequenceStart(asker.Owner, watch: true);
             }
+    }
+
+    /// <summary>In a DPS, your big heart would do something now: start the sequence, or have you come with a pair's.</summary>
+    private bool HeartInDpsCan(double now) => !ClimaxOn && now >= sharedClimax.ReadyAt && (!SequenceOn || SequenceJoinable);
+
+    /// <summary>Your big heart pressed in a DPS.</summary>
+    private void HeartInDps() {
+        if(SequenceOn) { sharedClimax.Join(); CountClimax(); }   // (a pair's plays already, there too: nothing to send)
+        else { SequenceStart(); climaxSyncCount++; }
     }
 
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>

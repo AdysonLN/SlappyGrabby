@@ -52,16 +52,22 @@ public sealed partial class Plugin {
     // speeding up, held deep and pumping - nobody here coming with it: theirs come from their own plugins)
     private nint seqLead;
     private bool SequenceWatching => seqLead != 0;
+    /// <summary>...and it's your climax: your heart pressed for it. A pair's that you're in: it plays, you don't come.</summary>
+    private bool SequenceYours => SequenceOn && sharedClimax.Yours;
+    /// <summary>A pair's, in a DPS with you, still building up: your heart pressed now, you come with it too.</summary>
+    private bool SequenceJoinable => SequenceOn && !SequenceWatching && !sharedClimax.Yours && clock.Elapsed.TotalSeconds - seqAt < SequenceBuild();
     /// <summary>Whose chain the sequence plays: theirs you're watching - else yours (or your timeline target's).</summary>
     private nint SequenceLead() => seqLead != 0 ? seqLead : TimelineWho();
     internal string SequencePartName => seqPart >= 0 && seqPart < TestSequence.Length ? TestSequence[seqPart].Name : string.Empty;
 
-    internal void SequenceStart(nint watch = 0) {
+    /// <summary><paramref name="by"/>: the pair whose heart it was - none: yours. <paramref name="watch"/>: in a DPS you're not in.</summary>
+    internal void SequenceStart(nint by = 0, bool watch = false) {
         if(SequenceOn) SequenceStop();
-        seqLead = watch;
-        if(watch == 0) CountClimax();   // (the big heart's climax - yours, or a pair's press: one for the stats)
+        seqLead = watch ? by : 0;
+        sharedClimax.Begin(by);
+        if(by == 0) CountClimax();   // (the big heart's climax: one for the stats)
         if(TimelinePausedNow) TimelinePause(false);
-        seqBase = watch == 0 ? SequenceBase() : WatchedSpeed(watch);
+        seqBase = watch ? WatchedSpeed(by) : SequenceBase();
         seqAt = clock.Elapsed.TotalSeconds;
         seqPart = -1;
         seqSpeeds.Clear();
@@ -85,6 +91,7 @@ public sealed partial class Plugin {
                 if(seqSpeeds.Remove(pointer, out var speed)) PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
         }
         seqLead = 0;
+        sharedClimax.Over();
         seqSpeeds.Clear();
     }
 
@@ -179,10 +186,14 @@ public sealed partial class Plugin {
                         if(moanPaced.Contains(taker)) seqTakers.Add(taker);
                     }
                     seqGivers.ExceptWith(seqTakers);
+                    // (only who comes here: a pair's face and voice go by their own climax, as it's sent - FaceDynamics.cs)
+                    var self = SelfActor()?.Address ?? 0;
+                    seqGivers.RemoveWhere(a => !sharedClimax.BroughtHere(a, self, Client.IsGPosing));
+                    seqTakers.RemoveWhere(a => !sharedClimax.BroughtHere(a, self, Client.IsGPosing));
                     foreach(var actor in seqGivers) moanPeaks.Enqueue((actor, now, false));
                     foreach(var actor in seqTakers) moanPeaks.Enqueue((actor, now, true));
                     // (the climax with it: the shots if it's yours going in, the spasms if it's in you)
-                    if(!SequenceWatching) SequenceCome();   // (watched: the giver and taker of theirs - nobody here comes)
+                    SequenceCome();
                 }
             }
         }
@@ -249,8 +260,10 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>The sequence has built up: whoever comes with it here.</summary>
+    /// <summary>The sequence has built up: you come, if it's yours - nobody else with you. A pair's: they come, by their own
+    /// plugin. (An older one's still comes with yours: it takes your heart as pressed for both.)</summary>
     private void SequenceCome() {
+        if(!SequenceYours) return;
         var me = SelfActor()?.Address ?? 0;
         var giving = false; var givingInHole = false; var taking = false;
         foreach(var (from, on, which, _) in dpsNow) {
@@ -263,7 +276,9 @@ public sealed partial class Plugin {
         if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
         if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
         if(taking && !giving && MeHasPenis) ClimaxStart();
-        // (your copy - it has no plugin of its own: it comes here too - in a hole, throbbing; in a hand, shooting)
+        if(!Client.IsGPosing) return;
+        // (GPose: the whole scene's yours, and nobody else's plugin sees it - the big heart is everyone's posed in it)
+        // (your copy - in a hole, throbbing; in a hand, shooting)
         // (no penis on it - fingered, licked: nothing shot - its body comes, as yours would)
         // (an actor of yours the same - each once)
         {
@@ -283,9 +298,11 @@ public sealed partial class Plugin {
         moanPaced.Clear();
         moanPaced.UnionWith(group);
         moanPace = p.Moans;
-        foreach(var actor in moanPaced) FaceDrive(actor, p.Mood);
+        var me = SelfActor()?.Address ?? 0;
+        var scene = Client.IsGPosing;
+        foreach(var actor in moanPaced) FaceDrive(actor, sharedClimax.Mood(p.Mood, actor, me, scene));
         // (about to: strained, now and then)
-        if(p.Name == "About to come" && now >= seqStrainAt) { seqStrainAt = now + 0.4; foreach(var actor in moanPaced) FaceDrive(actor, p.Mood, 3); }
+        if(p.Name == "About to come" && now >= seqStrainAt) { seqStrainAt = now + 0.4; foreach(var actor in moanPaced) if(sharedClimax.IsOf(actor, me, scene)) FaceDrive(actor, p.Mood, 3); }
         if(seqCameAt < 0) return;
         var since = now - seqCameAt;
         // (the taker: on each wave - as the spasms have them)
@@ -300,7 +317,7 @@ public sealed partial class Plugin {
         }
         // (resting: the glow after, once)
         if(p.Name == "Rest" && seqCameAt >= 0 && since > 0) {
-            foreach(var actor in moanPaced) FaceDrive(actor, -0.35f, 2);
+            foreach(var actor in moanPaced) if(sharedClimax.IsOf(actor, me, scene)) FaceDrive(actor, -0.35f, 2);
             seqCameAt = -1;
         }
     }

@@ -244,7 +244,7 @@ public sealed partial class Plugin {
         if(SelfLalafell) return;
         var now = clock.Elapsed.TotalSeconds;
         double t, build = 0, came = 0, rest = 0;
-        if(SequenceOn && !SequenceWatching) {
+        if(SequenceYours) {
             t = now - seqAt;
             var i = 0;
             for(; i < TestSequence.Length && TestSequence[i].Mode != 2; i++) build += TestSequence[i].Length;

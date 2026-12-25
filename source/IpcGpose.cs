@@ -356,7 +356,7 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         if(actor == me && (ClimaxOn || SoloSeqOn)) return false;
         fromHeartButton = true;
-        try { if(actor == me) SoloClimax(me, now); else GposeActorClimax(actor, me, now); } finally { fromHeartButton = false; }
+        try { if(actor == me) SoloClimax(me, now); else GposeActorClimax(actor); } finally { fromHeartButton = false; }
         return true;
     }
 

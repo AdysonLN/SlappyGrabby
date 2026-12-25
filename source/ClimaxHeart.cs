@@ -8,8 +8,9 @@ using Dalamud.Plugin.Services;
 namespace GrabbySlappy;
 
 // The climax heart: a big glass button with a heart in it - the heart grows as you hover it, beats while it's going.
-// Click: in a DPS, everyone in it comes (then a 15 second wait, a ring round it as it passes); stroking yourself, you
-// come. The mouse wheel over it: the DPS speed. Hovering it, four little buttons slide out of it - Cum (you, alone: no
+// Click: in a DPS, it's built up to by everyone in it, and you come - each of the others by their own heart (then a 15
+// second wait, a ring round it as it passes); stroking yourself, you come. The mouse wheel over it: the DPS speed.
+// Hovering it, four little buttons slide out of it - Cum (at once: no
 // speeding up, just more of it in your face and voice), Settings (the DPS window), Clean up, Push out; the last two
 // greyed till there's something for them - and Clean up out by itself the moment you've cum on you. Their names show
 // as you hover each. Drag the heart to move it; its size in the Cum settings.
@@ -99,7 +100,8 @@ public sealed partial class Plugin {
             }
             var build = SequenceBuild();
             var sinceStart = now - seqAt;
-            var building = SequenceOn && !SequenceWatching && sinceStart < build;
+            var building = SequenceYours && sinceStart < build;
+            var theirs = inDps && SequenceOn && !SequenceYours && !SequenceJoinable;   // (a pair's, past its peak: yours after it)
             var cooling = inDps && now < sharedClimax.ReadyAt;
             var playing = SequenceOn || ClimaxOn;
             if(ImGui.IsItemDeactivated()) {
@@ -113,12 +115,12 @@ public sealed partial class Plugin {
                 DpsSpeedSet = MathF.Round((DpsSpeedSet + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f;
             }
             var titsT = GrabTitsHeartT;   // (your hands on someone else's breasts, the heart pressed: theirs - shown as your own would be)
-            var beating = ClimaxOn || SequenceOn || SoloSeqOn || titsT >= 0;
+            var beating = ClimaxOn || SequenceYours || SoloSeqOn || titsT >= 0;
             var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)(now - climaxAt) * 12f)) : 1f;
             Image(draw, "heart_base", centre, heart, 1f);
             // (an actor of yours controlled - Actor Controls: the heart's its own - orange, and saying so)
             var controlled = ActorControlOn;
-            Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling || idle || titsT >= SoloBuild ? 0.55f : 1f, controlled ? new Vector3(1f, 0.62f, 0.2f) : Vector3.One);
+            Image(draw, "heart", centre, heart * (0.82f + 0.12f * heartGrow) * beat, cooling || theirs || idle || titsT >= SoloBuild ? 0.55f : 1f, controlled ? new Vector3(1f, 0.62f, 0.2f) : Vector3.One);
             if(controlled) {
                 var font = ImGui.GetFont();
                 var size = MathF.Max(10f, heart * 0.135f);
@@ -327,15 +329,14 @@ public sealed partial class Plugin {
         return build;
     }
 
-    /// <summary>(Every frame, the heart drawn or not) the wait after your climax in a DPS. One only watched: not yours, no wait.</summary>
-    private void HeartWait(double now) => sharedClimax.Wait(now, SequenceOn && !SequenceWatching, seqAt, SequenceBuild());
+    /// <summary>(Every frame, the heart drawn or not) the wait after your climax in a DPS. A pair's: not yours, no wait.</summary>
+    private void HeartWait(double now) => sharedClimax.Wait(now, SequenceYours, seqAt, SequenceBuild());
 
-    /// <summary>The big heart pressed (or its key, or /slappy dps climax): in a DPS, the climax - everyone in it with you;
-    /// otherwise you come.</summary>
+    /// <summary>The big heart pressed (or its key, or /slappy dps climax): you come - in a DPS, built up to by everyone in it.</summary>
     private void HeartClimax(bool inDps, double now) {
-        // (an actor of yours controlled: it comes - or whoever's in it; nothing of yours started, nothing sent)
-        if(!Client.IsGPosing && HeartGposeActor() is var controlled and not 0) { GposeActorClimax(controlled, SelfActor()?.Address ?? 0, now); return; }
-        if(inDps) { if(!SequenceOn && !ClimaxOn && now >= sharedClimax.ReadyAt) { SequenceStart(); climaxSyncCount++; } }
+        // (an actor of yours controlled: it comes; nothing of yours started, nothing sent)
+        if(!Client.IsGPosing && HeartGposeActor() is var controlled and not 0) { GposeActorClimax(controlled); return; }
+        if(inDps) { if(HeartInDpsCan(now)) HeartInDps(); }
         // (fingering or stroking yourself: built up to - SoloClimax.cs)
         // (your hands on someone else's breasts: they come - GrabTits.cs; theirs already coming: nothing - never yours instead)
         else if(GrabbingTits && grabTitsOf != (SelfActor()?.Address ?? 0)) GrabTitsClimax();
@@ -346,7 +347,7 @@ public sealed partial class Plugin {
     /// <summary>The big heart pressed now would start something - HeartClimax, one way after another.</summary>
     private bool HeartClimaxCan(bool inDps, double now) {
         if(!Client.IsGPosing && HeartGposeActor() != 0) return true;
-        if(inDps) return !SequenceOn && !ClimaxOn && now >= sharedClimax.ReadyAt;
+        if(inDps) return HeartInDpsCan(now);
         if(GrabbingTits && grabTitsOf != (SelfActor()?.Address ?? 0)) return !DrawnLalafell(grabTitsOf) && SoloT(grabTitsOf) < 0 && GrabTitsHeartT < 0;
         if(SoloSeqOn || OnYourself()) return !SoloSeqOn && !ClimaxOn && !ReceiverClimaxOn && !SequenceOn;
         return !ClimaxOn && MeHasPenis;
@@ -366,7 +367,7 @@ public sealed partial class Plugin {
     // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
     // (fingering yourself: the heart too - its climax is your own, built up to)
     private bool HeartGoing(bool inDps) =>
-        StrokingYourself() || FingeringYourself() || ToyOnMe() || GrabbingTits || GrabbedTitsNow(SelfActor()?.Address ?? 0) || SoloSeqOn || inDps || CumGroupCount > 0 || ClimaxOn || (SequenceOn && !SequenceWatching);
+        StrokingYourself() || FingeringYourself() || ToyOnMe() || GrabbingTits || GrabbedTitsNow(SelfActor()?.Address ?? 0) || SoloSeqOn || inDps || CumGroupCount > 0 || ClimaxOn || SequenceYours;
 
     /// <summary>Something for Clean up (GPose: any fluid at all - all of it cleaned up).</summary>
     private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : KeptCount > 0 && CumOnMe(me);
@@ -402,7 +403,7 @@ public sealed partial class Plugin {
     /// <summary>The climax key, /slappy dps climax: as the big heart.</summary>
     internal void ClimaxCommand() {
         if(SelfActor() == null || SelfLalafell) { Chat.Print("[Slappy & Grabby] can't now"); return; }
-        if(SequenceOn || ClimaxOn) return;
+        if((SequenceOn && !SequenceJoinable) || ClimaxOn) return;
         HeartClimax(DpsSpeedGroup().Count > 0, clock.Elapsed.TotalSeconds);
     }
 
@@ -422,7 +423,7 @@ public sealed partial class Plugin {
     private void HeartButton(int button, nint me, bool inDps, double now) {
         switch(button) {
             case 0:
-                if(HeartGposeActor() is var actor and not 0 && actor != me) { fromHeartButton = true; try { GposeActorClimax(actor, me, now); } finally { fromHeartButton = false; } }
+                if(HeartGposeActor() is var actor and not 0 && actor != me) { fromHeartButton = true; try { GposeActorClimax(actor); } finally { fromHeartButton = false; } }
                 else { fromHeartButton = true; try { SoloClimax(me, now); } finally { fromHeartButton = false; } }
                 break;
             case 1: OpenDps(true); break;
