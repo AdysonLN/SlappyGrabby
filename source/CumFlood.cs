@@ -16,6 +16,7 @@ public sealed partial class Plugin {
     private static readonly nint FloodPoolSlot = 36;
     private const double FloodOpenFor = 0.6;     // (the hole opening, before it pours)
     private const float FloodEvery = 0.03f;      // (a point let out this often while it pours)
+    private const int FloodMost = 40;            // (points falling at once)
 
     internal sealed class FloodPoint {
         public Vector3 At, Speed;
@@ -164,7 +165,7 @@ public sealed partial class Plugin {
             if(now - floodLastPoint >= FloodEvery) {
                 floodLastPoint = now;
                 var jitter = new Vector3((float)floodRandom.NextDouble() - 0.5f, 0, (float)floodRandom.NextDouble() - 0.5f) * 0.12f;
-                floodPoints.Add(new FloodPoint {
+                FloodOut(floodPoints, new FloodPoint {
                     // (a real amount: barely pushed - it runs out and down, more than it's shot)
                     At = mouth, Speed = SafeNormal(outward + jitter, outward) * (floodExtreme ? 0.15f + 0.55f * flow : 0.04f + 0.12f * flow),
                     Width = (floodExtreme ? 0.9f + 1.6f * flow : 0.6f + 1.2f * flow) * thick, Starts = floodPaused,
@@ -182,7 +183,7 @@ public sealed partial class Plugin {
                 Pool(new Vector3(p.At.X, floodFloor + 0.0012f, p.At.Z), p.Width, now);
                 // (the one after it now starts the stream there - nothing reaching down to where this one was)
                 floodPoints.RemoveAt(i);
-            } else if(p.At.Y < floodFloor - 1f || floodPoints.Count > 40) floodPoints.RemoveAt(i);
+            } else if(p.At.Y < floodFloor - 1f) floodPoints.RemoveAt(i);
         }
         // run dry: the drips after it (the drip test's), then it's done
         var pourDone = t > FloodOpenFor + floodLength;
@@ -192,6 +193,12 @@ public sealed partial class Plugin {
             if(floodPools.Count == 0) { floodHole = -1; return; }
         }
         DrawFlood(me, now, mouth, known);
+    }
+
+    /// <summary>One more out of the hole. Too many falling (a long way down): the oldest goes, at the far end - never the one just let out.</summary>
+    internal static void FloodOut(List<FloodPoint> stream, FloodPoint point) {
+        stream.Add(point);
+        if(stream.Count > FloodMost) stream.RemoveRange(0, stream.Count - FloodMost);
     }
 
     /// <summary>The stream landing on the floor here: the pool by it grows - none near, a new one.</summary>
