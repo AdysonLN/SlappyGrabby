@@ -351,6 +351,7 @@ public sealed partial class Plugin {
         }
         slot.UsedAt = now;
         var info = new WeaponCreateInfo { WeaponModelId = new WeaponModelId { Id = slot.Weapon, Type = 1, Variant = 1 } };
+        CrashNote.Now?.Object("making a loose model");
         var made = Weapon.Create(&info);
         if(made == null) { LooseFails(one.Look, now, "the game made none"); return; }
         var draw = (DrawObject*)made;
@@ -394,6 +395,7 @@ public sealed partial class Plugin {
         var model = (SceneObject*)one.Model;
         one.Model = 0;
         if(model == null) return;
+        CrashNote.Now?.Object("destroying a loose model");
         model->CleanupRender();
         model->Dtor(1);
     }

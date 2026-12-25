@@ -1344,6 +1344,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 HelpMessage = "Open Slappy & Grabby settings. /slappy on | off: the whole plugin. /slappy stop (or letgo): let go of everything. /slappy clean: wipe all the cum around away (clean me: just you). /slappy climax: the heart's buttons out (again: away). /slappy cum: climax now. /slappy soft | hard: your penis (/slappy penis 0-100: how hard). /slappy flood (extreme) (pussy | anus): let it out. /slappy unleash: slip off a pair's leash. /slappy move: drag the status notes where you want them.",
                 ShowInHelp = name == CommandNames[0],
             });
+        CrashNote.Start(Interface.GetPluginConfigDirectory(), typeof(Plugin).Assembly.GetName().Version?.ToString() ?? string.Empty, line => Log.Warning(line));   // (before the first hook)
         try {
             var address = Scanner.ScanText(RenderSignature);
             HookRender(address);
@@ -1352,7 +1353,6 @@ public sealed partial class Plugin : IDalamudPlugin {
             Log.Error(ex, "Render hook failed.");
         }
         StartWalkHook();
-        StartCrashTrace();
         StartLookAtHook();
         StartIpc();
         NamePlates.OnNamePlateUpdate += HideHiddenNamePlates;
@@ -1361,6 +1361,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     public void Dispose() {
+        using var noted = CrashNote.Now?.During(CrashNote.Phase.Unload);
         warmStop = true;
         perfOn = false;
         try { optionsWindow.FlushChanges(); (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); } catch(Exception ex) { Log.Error(ex, "Saving pending settings failed."); }
@@ -1396,7 +1397,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(StopFlipCameraHook);
         Step(StopPhoneSnap);
         Step(StopPhoneMouse);
-        Step(StopCrashTrace);
         Step(() => Interface.UiBuilder.Draw -= OnDraw);
         Step(SharpFonts.Stop);
         Step(() => Framework.Update -= OnFrameworkUpdate);
@@ -1433,6 +1433,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(() => { SequenceStop(); CaptureStop(); if(TimelinePausedNow) TimelinePause(false); });   // (an animation held on the timeline: played on)
         Step(() => windows.RemoveAllWindows());
         Step(() => devWindows.RemoveAllWindows());
+        Step(CrashNote.Stop);   // (last: it tells how far unloading got)
     }
 
     private void OpenSettings() => settingsWindow.IsOpen = true;
@@ -1567,6 +1568,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private void OnDraw() {
         if(!CodeReady) return;   // (loading: still being compiled - Warm.cs)
+        using var noted = CrashNote.Now?.During(CrashNote.Phase.Ui);
         slowest = default;
         savedMs = 0;
         var watch = FreezeWatch();
@@ -1744,12 +1746,17 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     private nint OnRender(nint a1, nint a2, nint a3, int a4) {
         if(!CodeReady) return renderHook!.Original(a1, a2, a3, a4);
+        var noted = CrashNote.Now?.During(CrashNote.Phase.Bones);
         inBoneUpdate = true;
         slowest = default;
         savedMs = 0;
         var watch = FreezeWatch();
         LookAtRenderOrder();
-        try { return OnRenderBones(a1, a2, a3, a4); } finally { inBoneUpdate = false; SayFreeze("the bone update (the game's own in it)", watch); }
+        try {
+            var result = OnRenderBones(a1, a2, a3, a4);
+            noted?.Dispose();   // (not after an error: one that gets out of here takes the game down, and the note has to say so)
+            return result;
+        } finally { inBoneUpdate = false; SayFreeze("the bone update (the game's own in it)", watch); }
     }
 
     private nint OnRenderBones(nint a1, nint a2, nint a3, int a4) {
@@ -1846,7 +1853,9 @@ public sealed partial class Plugin : IDalamudPlugin {
             hookProblem = "The bone update failed and was switched off - reload the plugin to try again. See /xllog.";
             renderHook?.Disable();
         }
+        CrashNote.Now?.Step(CrashNote.Phase.Bones, "the game's own part");   // (other plugins' too)
         var result = renderHook!.Original(a1, a2, a3, a4);
+        CrashNote.Now?.Step(CrashNote.Phase.Bones, "as drawn");
         // (the faces and mouths as drawn - Customize+ and all - before anything's taken away below)
         try { RecordFacesDrawn(); } catch(Exception ex) { Log.Warning($"[faces] recording them as drawn failed ({ex.Message})"); }
         try { RecordRpHeads(); RecordRpHands(); } catch(Exception ex) { Log.Warning($"[props] measuring the hands as drawn failed ({ex.Message})"); }

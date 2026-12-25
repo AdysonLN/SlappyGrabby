@@ -156,6 +156,15 @@ public sealed partial class Plugin {
                 ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), plugin.hookProblem);
                 ImGui.Spacing();
             }
+            // (the last game closed with us in it: what was running, till it's clicked or the plugin's loaded again)
+            if(CrashNote.Now is { Closed.Length: > 0 } crash) {
+                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.75f, 0.4f, 1f));
+                ImGui.TextWrapped(crash.Closed);
+                ImGui.PopStyleColor();
+                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Tell this if you report a crash. Click: hide it.");
+                if(ImGui.IsItemClicked()) crash.Closed = string.Empty;
+                ImGui.Spacing();
+            }
             // ---- the window: as wide as it's dragged - what fits shows more (icons; their names too; then Together
             // and Fun side by side), as tall as what's in it. The text: Dalamud's own size - and Ctrl + the wheel on top, kept
             // (none kept yet: the size last picked for any window, as the other windows open)

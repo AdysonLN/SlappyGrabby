@@ -1281,7 +1281,10 @@ public sealed partial class Plugin {
     /// <summary>A new character of ours, in the first free slot past GPose's: its slot (0xFFFFFFFF: none free).</summary>
     private static unsafe uint MakeCharacter(ClientObjectManager* com) {
         for(var slot = GposeSlots; slot < MadeSlots; slot++)
-            if(com->BattleCharas[slot].ObjectKind == ObjectKind.None) return com->CreateBattleCharacter((uint)slot);
+            if(com->BattleCharas[slot].ObjectKind == ObjectKind.None) {
+                CrashNote.Now?.Object("making a character");
+                return com->CreateBattleCharacter((uint)slot);
+            }
         return 0xFFFFFFFF;
     }
 
@@ -1322,13 +1325,18 @@ public sealed partial class Plugin {
             if(!objectsToDelete.TryDequeue(out var item)) break;
             // (only if it's still the one we hid - the slot not taken by something else meanwhile)
             var com = ClientObjectManager.Instance();
-            if(com != null && (nint)com->GetObjectByIndex(item.Index) == item.Address && item.Address != 0) com->DeleteObjectByIndex(item.Index, 0);
+            if(com != null && (nint)com->GetObjectByIndex(item.Index) == item.Address && item.Address != 0) {
+                CrashNote.Now?.Object("deleting a character");
+                com->DeleteObjectByIndex(item.Index, 0);
+            }
         }
     }
 
     private static unsafe void DeleteObjectNow(ushort index) {
         var com = ClientObjectManager.Instance();
-        if(com != null && com->GetObjectByIndex(index) != null) com->DeleteObjectByIndex(index, 0);
+        if(com == null || com->GetObjectByIndex(index) == null) return;
+        CrashNote.Now?.Object("deleting a character at once");
+        com->DeleteObjectByIndex(index, 0);
     }
 
     private unsafe bool CloneAlive(NpcClone c) {

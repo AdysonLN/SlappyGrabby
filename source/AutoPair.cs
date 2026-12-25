@@ -58,6 +58,7 @@ public sealed partial class Plugin {
 
     private void OnFrameworkUpdate(Dalamud.Plugin.Services.IFramework framework) {
         if(!CodeReady) return;   // (loading - Warm.cs)
+        using var noted = CrashNote.Now?.During(CrashNote.Phase.Tick);
         using var allUpdate = Time("all: update");
         StandInKindsBack();   // (first: before the game's own update - LeashActor.cs)
         UpdateLoose();        // (the props' models: RpWeapon.cs)
