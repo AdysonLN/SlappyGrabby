@@ -132,7 +132,7 @@ public sealed partial class Plugin {
                 Take(one);
                 if(one.Mesh != null && (oldest == null || one.Used < oldest.Used)) oldest = one;
             }
-            if(oldest == null) return;   // (all of them still on their way)
+            if(oldest == null || cards.Count < CardsMost) return;   // (all of them still on their way, or a bad one made room)
             oldest.Mesh!.Dispose();
             cards.Remove(oldest);
         }

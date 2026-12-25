@@ -112,6 +112,13 @@ internal static partial class Program {
         // (more than there's room for, every other one bad)
         var many = Enumerable.Range(0, 30).Select(i => (Good: i % 2 == 0, Mesh: Mesh(i % 2 == 0 ? 3 : 0))).ToArray();
         Check("many of both, one after another: each good one gets there", many.All(one => { OnCard(one.Mesh); return !one.Good || Till(() => OnCard(one.Mesh) != null); }) && cards.Count <= 11, cards.Count);
+        // (full, and one of them found to be bad as room's made: that's room enough)
+        var full = Enumerable.Range(0, 10).Select(_ => Mesh(3)).ToArray();
+        var there = full.All(one => Till(() => OnCard(one) != null));
+        OnCard(Mesh(0));
+        Thread.Sleep(300);
+        OnCard(Mesh(3));
+        Check("a bad one's place is taken before a good one's", there && cards.Count == 10, cards.Count);
         ((IDisposable)gpu).Dispose();
         ((IDisposable)gpu).Dispose();
         Check("let go of: nothing holds on to the device", Count() == before, $"{Count()}, {before} before");
