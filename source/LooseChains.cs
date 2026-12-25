@@ -301,6 +301,7 @@ public sealed partial class Plugin {
         public Vector3[] Speed = Array.Empty<Vector3>();
         public Vector3 Reach;   // held in a hand: the extra bend that brings the held spot to meet the hand (axis * angle)
         public Dictionary<int, hkQsTransformf>? PinLocal;   // held: its bones as they were against their parents (see Pin)
+        public Rig? Rig;        // (...in this skeleton)
         public float PinWeight;
         public string Chain = string.Empty;   // (which chain it's swinging - hair: another lock taken, this one's put back)
         public nint Pose;
@@ -531,6 +532,7 @@ public sealed partial class Plugin {
         }
         sim.Pose = (nint)pose;
         sim.Under = under;
+        if(Skeletons.Of(pose) is var rig && sim.Rig != rig) (sim.Rig, sim.PinLocal) = (rig, null);
         // held: its own animation (a tail's sway) stops - it stays as it was when taken, still moving with the body
         // (a hand on it holds it, the mouse's or not: a hand kept after the button's let go - locked, a tail you drag them by,
         // a pair's - left its own sway playing, and the hand chased it back and forth)

@@ -169,6 +169,21 @@ internal static unsafe class Program {
             Phase();
             return (was == 2 && kept && Index("j_kao") == 1 && last.Count == 0, $"{was} {kept} {Index("j_kao")} {last.Count}");
         });
+        Case("...and what's held of a part, by the old one's bones", () => {
+            var p = new Place(8).Make(Chain(1, 10, "n_root", "j_kosi", "j_kao"));
+            Phase();
+            var body = BodyOf();
+            Call("BoneNames", body, Ptr(p));
+            var pins = (Array)Headless.Field(body.GetType(), "PinLocal")!.GetValue(body)!;
+            pins.SetValue(Activator.CreateInstance(pins.GetType().GetElementType()!), 0);
+            Phase();
+            Call("BoneNames", body, Ptr(p));
+            var kept = pins.GetValue(0) != null;
+            p.Make(Chain(1, 10, "n_root", "j_kao", "j_kosi"));
+            Phase();
+            Call("BoneNames", body, Ptr(p));
+            return (kept && pins.GetValue(0) == null, kept);
+        });
         Case("how a bone rests: the new one's (hands-9)", () => {
             var p = new Place(8).Make(Chain(1, 10, "n_root", "j_te_l"));
             Phase();

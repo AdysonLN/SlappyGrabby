@@ -92,6 +92,7 @@ public sealed partial class Plugin {
             body.Jiggled.Clear();
             body.Subtrees.Clear();
             body.Carried.Clear();
+            Array.Clear(body.PinLocal);   // (by bone index too: a part still held is taken anew, as the new one has it)
         }
         return rig.Names;
     }
