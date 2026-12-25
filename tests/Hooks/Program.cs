@@ -89,6 +89,10 @@ internal static class Program {
             var late = new Call(original);
             Check("...the next call isn't kept waiting again", late.Answer == 0 && late.Took < Most / 2, $"{late.Took} ms");
             Check("...one line for all of them", told.Count == 1, string.Join(" / ", told));
+            original.Begin(told.Enqueue);
+            late = new Call(original);
+            Check("...tried again: waited for anew", late.Waits);
+            Check("...let go in the end again, and told once more", late.Answer == 0 && late.Took >= Most - 50 && told.Count == 2, $"{late.Took} ms, {told.Count} lines");
             original.Set(() => 9);
             Check("...made after all: there", new Call(original).Answer == 9);
         }
