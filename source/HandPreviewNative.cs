@@ -11,6 +11,7 @@ using Dalamud.Hooking;
 using KernelDevice = FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Device;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
 using TerraFX.Interop.DirectX;
+using static GrabbySlappy.GameHooks;
 
 namespace GrabbySlappy;
 

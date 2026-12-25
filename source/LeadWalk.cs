@@ -1314,7 +1314,7 @@ public sealed partial class Plugin {
     // the middle of being drawn on the game's own threads: it crashed)
     // (address: where it was made. Another one there: ours is gone, and that one's left alone - OwnObjects.cs)
     private void DeleteCloneIndex(ushort index, nint address) =>
-        ownCharacters.LetGo(index, address, clock.Elapsed.TotalSeconds, objectsGoing || renderHook == null);   // (no hook: nothing would ever empty the queue)
+        ownCharacters.LetGo(index, address, clock.Elapsed.TotalSeconds, objectsGoing || renderOrder.renderHook == null);   // (no hook: nothing would ever empty the queue)
 
     /// <summary>One of ours let go of - hidden, and there a moment still.</summary>
     private bool ObjectGoing(nint obj) => ownCharacters.Going(obj);

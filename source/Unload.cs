@@ -45,7 +45,7 @@ public sealed partial class Plugin {
         new("objects at once", () => objectsGoing = true, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
         new("loose models", DisposeLoose, Unloaded),   // (while the game's thread still runs ours)
         new("files being written", () => { if(!filesAhead.Stop(TimeSpan.FromSeconds(5))) Log.Warning("[props] still writing files"); }, Unloaded),
-        new("bone update", UnhookRender, Unloaded),
+        new("bone update", renderOrder.UnhookRender, Unloaded),
         new("ghost at work", () => nativeGhostWork?.Wait(TimeSpan.FromSeconds(5)), Unloaded),   // (none of ours left running in code that's gone)
         new("picture hooks", () => nativeGhostHost?.Dispose(), Unloaded),
 

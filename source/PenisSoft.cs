@@ -408,7 +408,7 @@ public sealed partial class Plugin {
 
     private unsafe void SoftSpacingPut(nint actor, hkaPose* pose, float length, float eased) {
         // (Customize+ before us: it's in the pose already. And never put on while the part that takes it off again is left out)
-        if(CustomizeBeforeUs || frameLists?.Bones.Rests("soft spacing off") != false) return;
+        if(renderOrder.CustomizeBeforeUs || frameLists?.Bones.Rests("soft spacing off") != false) return;
         if(mainConfig.PenisSoftTransfer && Spacing.Mine is { Moves: { } mine, Shown: >= 0 and var me } && Objects[me]?.Address == actor) Spacing.Put(actor, pose, mine, null, length, eased, renderFrame);
         else if(!MineFor(actor) && StyleFor(actor) is { PenisSoftTransfer: true, Owner: not 0, Uid.Length: > 0 } pair) Spacing.Put(actor, pose, null, pair.Uid, length, eased, renderFrame);
     }

@@ -22,7 +22,7 @@ public sealed partial class Plugin {
     private const string HandsStep = "hands";
 
     /// <summary>Hands can be posed: we're on the bone update, and their part of it isn't left out for now.</summary>
-    private bool HandsRunning => renderHook != null && frameLists?.Bones.Rests(HandsStep) == false;
+    private bool HandsRunning => renderOrder.renderHook != null && frameLists?.Bones.Rests(HandsStep) == false;
 
     private FrameLists MakeFrameLists() {
         var clear = ClearScoped;
@@ -239,7 +239,7 @@ public sealed partial class Plugin {
                 new("sound demo", SoundDemoBeat),
                 new("sounds", UpdateSounds),
                 new("leash actors", UpdateLeashActors),
-                new("render order", KeepRenderOrder),
+                new("render order", renderOrder.KeepRenderOrder),
                 new("soft spacing profile", SoftProfileUpdate),
                 new("held faces", ApplyFaces),               // (the face poses held - yours and pairs')
                 new("test copy kept", UpdateTestClone),
@@ -396,7 +396,7 @@ public sealed partial class Plugin {
     /// outside every guard: an error of its own (or of another plugin's on it) isn't ours to swallow. The hook's never switched off:
     /// what's let go of is taken away in here (DeleteQueuedObjects).</summary>
     private nint OnRender(nint a1, nint a2, nint a3, int a4) {
-        var hook = renderHook!;   // (the same all through: another may be put in front of it meanwhile - RenderOrder.cs)
+        var hook = renderOrder.renderHook!;   // (the same all through: another may be put in front of it meanwhile - RenderOrder.cs)
         if(!CodeReady || frameLists is not { } lists) return hook.Original(a1, a2, a3, a4);
         var noted = CrashNote.Now?.During(CrashNote.Phase.Bones);
         inBoneUpdate = true;
@@ -415,7 +415,7 @@ public sealed partial class Plugin {
         try {
             slowest = default;
             watch = FreezeWatch();
-            LookAtRenderOrder();
+            renderOrder.LookAtRenderOrder();
             Presence.Begin("the bone update");
             if(!WorldSteady()) return watch;
             renderFrame++;

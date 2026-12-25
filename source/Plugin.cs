@@ -1,6 +1,5 @@
 using System;
 using Dalamud.Game.Command;
-using Dalamud.Hooking;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
@@ -57,10 +56,11 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly OptionsWindow optionsWindow;
     internal readonly Window tuningWindow;
     internal readonly CharacterStatus characterStatus;
-    private Hook<RenderDelegate>? renderHook;
+    private readonly RenderOrder renderOrder;
     private string hookProblem = string.Empty;
 
     public Plugin() {
+        renderOrder = new RenderOrder(OnRender);
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         StartSupportLog();
         LoadKnownCodes();
@@ -158,7 +158,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(CrashNote.Now?.ClosedDrawing == true) picture.TurnOff("the game closed while Slappy was drawing in it, or had just begun to.");
         try {
             var address = Scanner.ScanText(RenderSignature);
-            HookRender(address);
+            renderOrder.HookRender(address);
         } catch(Exception ex) {
             hookProblem = "Couldn't hook into the game's rendering (a game update may have moved it). Grabbing is off.";
             Log.Error(ex, "Render hook failed.");

@@ -96,10 +96,10 @@ internal static class Program {
         Headless.Answer("ICondition.Item", args => fighting && (ConditionFlag)args[0]! == ConditionFlag.InCombat);
         h.Setting("Enabled", true);
         // (a bone update that runs, as far as anyone asks)
-        var hook = Headless.Field(Headless.PluginType, "renderHook")!;
+        var hook = Headless.Field(h.Get("renderOrder")!.GetType(), "renderHook")!;
         var of = hook.FieldType.GetGenericArguments();
         var real = hook.FieldType.Assembly.GetTypes().First(t => t is { IsAbstract: false, IsGenericTypeDefinition: true, BaseType: { IsGenericType: true } b } && b.GetGenericTypeDefinition() == hook.FieldType.GetGenericTypeDefinition());
-        hook.SetValue(h.Plugin, RuntimeHelpers.GetUninitializedObject(real.MakeGenericType(of)));
+        hook.SetValue(h.Get("renderOrder"), RuntimeHelpers.GetUninitializedObject(real.MakeGenericType(of)));
         pair = Headless.New("RemotePlayer", ("Uid", "PAIR1"), ("Owner", other.Address));
         ((IDictionary)h.Get("remotes")!).Add("PAIR1", pair);
     }

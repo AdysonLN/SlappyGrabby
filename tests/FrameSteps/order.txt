@@ -185,7 +185,7 @@ UiOn | mouth sounds | UpdateMouthSounds
 UiOn | sound demo | SoundDemoBeat
 UiOn | sounds | UpdateSounds
 UiOn | leash actors | UpdateLeashActors
-UiOn | render order | KeepRenderOrder
+UiOn | render order | renderOrder.KeepRenderOrder
 UiOn | soft spacing profile | SoftProfileUpdate
 UiOn | held faces | ApplyFaces
 UiOn | test copy kept | UpdateTestClone

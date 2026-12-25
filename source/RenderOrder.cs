@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Dalamud.Hooking;
+using static GrabbySlappy.GameHooks;
 
 namespace GrabbySlappy;
 
@@ -10,31 +11,18 @@ namespace GrabbySlappy;
 // may have it - a face put on wiped its moves off (the plain face under every expression), and on a frame the game didn't
 // pose the face again its sizes went onto our last result, over and over. So: seen running before us, we get on again, on
 // top. Nobody's hook is taken off - our old one stays, only passing the call on.
-public sealed partial class Plugin {
+internal sealed class RenderOrder(Plugin.RenderDelegate OnRender) {
+    internal Hook<RenderDelegate>? renderHook;
     private readonly List<Hook<RenderDelegate>> renderHooks = new();   // (every one we've put on, oldest first)
     private nint renderAddress;
     private volatile bool renderBehind;       // (Customize+ was seen running before us)
     /// <summary>Whether Customize+ has changed the bones by the time we pose them.</summary>
-    private bool CustomizeBeforeUs => renderBehind;
+    internal bool CustomizeBeforeUs => renderBehind;
     private readonly OrderLooks renderLooks = new();
     private DateTime renderOnAt;
     private const int RenderHooksMost = 12;   // (never on and on: something keeps getting in front - left at that)
 
-    /// <summary>A hook on what another thread may be calling right now (we're loaded beside the game's own, the drawing has
-    /// its own): the game's function is told to <paramref name="original"/>, for a detour that's run before this returns.</summary>
-    internal static Hook<T> Hooked<T>(HookOriginal<T> original, nint address, T detour) where T : Delegate {
-        original.Begin(text => Log.Warning($"{new OurText(text)}"));
-        try {
-            var hook = Interop.HookFromAddress(address, detour);
-            original.Set(hook.Original);
-            return hook;
-        } catch {
-            original.Fail();
-            throw;
-        }
-    }
-
-    private void HookRender(nint address) {
+    internal void HookRender(nint address) {
         renderAddress = address;
         if(renderHooks.Count == 0) Interface.ActivePluginsChanged += PluginsChanged;
         renderLooks.Again();
@@ -50,7 +38,7 @@ public sealed partial class Plugin {
 
     private void PluginsChanged(Dalamud.Plugin.IActivePluginsChangedEventArgs _) => renderLooks.Again();
 
-    private void UnhookRender() {
+    internal void UnhookRender() {
         Interface.ActivePluginsChanged -= PluginsChanged;
         for(var i = renderHooks.Count - 1; i >= 0; i--) {
             try { renderHooks[i].Disable(); renderHooks[i].Dispose(); } catch(Exception ex) { Log.Warning($"[unload] {ex}"); }
@@ -59,7 +47,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(In the bone update, now and then - OrderLooks.cs:) is Customize+ further up the calls that got here - run before us?</summary>
-    private void LookAtRenderOrder() {
+    internal void LookAtRenderOrder() {
         if(renderBehind || !renderLooks.Due(Environment.TickCount64)) return;
         try {
             var calls = new StackTrace(false);
@@ -69,7 +57,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Every frame, the game's thread:) Customize+ runs before us - on again, in front of it.</summary>
-    private void KeepRenderOrder() {
+    internal void KeepRenderOrder() {
         if(!renderBehind || renderHook is not { IsEnabled: true } || (DateTime.UtcNow - renderOnAt).TotalSeconds < 1) return;
         if(renderHooks.Count >= RenderHooksMost) return;   // (left as seen: it does run before us, and SoftSpacingPut goes by that)
         renderBehind = false;
