@@ -97,6 +97,8 @@ public sealed partial class Plugin {
     }
     // how big each leashed one is (to the size the leash is made for) - worked out in the bone update, read when walking
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, float> leashBodyScales = new();
+    /// <summary>(Logged out.)</summary>
+    private void LeashScalesForget() => leashBodyScales.Clear();
 
     /// <summary>How big this one is to the leash's own size: their neck's height standing (their skeleton's rest pose -
     /// race and height, not crouching or sitting) over the neck height the leash is made for.</summary>

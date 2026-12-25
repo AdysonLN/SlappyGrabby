@@ -12,6 +12,9 @@ public sealed partial class Plugin {
     private bool gposeStanceIn;
     private long gposeStanceUntil;
 
+    /// <summary>(Logged out) nobody's legs to hand over.</summary>
+    private void GposeStanceForget() { gposeStanceMoved.Clear(); stanceMoves.Clear(); }
+
     /// <summary>(Every frame, the game's update.)</summary>
     private void GposeStanceTick() {
         var gposing = Client.IsGPosing;

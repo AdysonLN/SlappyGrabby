@@ -67,6 +67,7 @@ internal static class Program {
         Order(stops, File.ReadAllLines(order));
         OnItsOwn();
         Ends();
+        Forgets();
 
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
@@ -94,6 +95,7 @@ internal static class Program {
         Before(LoggedOut, "character effects", "phone");                  // (it puts back the face from before it)
         Before(Unloaded, "tick", "settings store");
         Before(Unloaded, "walking", "settings store");                    // (what they change is still written)
+        Before(LoggedOut, "pairs' hands", "bodies");                      // (they let go of a part of one)
         Before(TurnedOff, "sequence", "DPS watch");                       // (it plays on whoever's in one)
         Check("unloading: the crash note goes last", stops.Last(s => s.For.Contains(Unloaded)).Name == "crash note");
         Check("logged out: the settings are written last", stops.Last(s => s.For.Contains(LoggedOut)).Name == "settings written");
@@ -116,6 +118,29 @@ internal static class Program {
         }
     }
     private static void Note<T>(List<string> to, T why) => to.Add(why!.ToString()!);
+
+    /// <summary>Logged out: nothing's kept by the address of somebody who was there.</summary>
+    private static void Forgets() {
+        var h = Start();
+        nint who = 0x10, copy = 0x20;
+        h.Put("bodies", who, Headless.New("Body", ("Actor", who)));
+        ((IDictionary)h.Get("leashBodyScales")!).Add(who, 1.2f);
+        h.Put("clitNudges", new object[] { who, new object[] { default(System.Numerics.Vector3), 1 } });
+        ((IDictionary)h.Get("gposeSettings")!).Add(who, h.Settings);
+        ((IDictionary)h.Get("gposeStyles")!).Add(who, Headless.New("RemotePlayer", ("Owner", who)));
+        ((IDictionary)h.Get("gposePairs")!).Add(who, Headless.New("RemotePlayer", ("Owner", who)));
+        h.Put("gposeStanceMoved", who, copy);
+        h["gposeEditing"] = who;
+        h.Put("otherClimaxes", Headless.New("OtherClimax", ("Actor", who)));
+        foreach(var (queue, item) in new (string, object)[] { ("stanceMoves", (who, copy)), ("otherClimaxAsked", (who, true)) }) h.Get(queue)!.GetType().GetMethod("Enqueue")!.Invoke(h.Get(queue), [item]);
+        h["gposeMineBefore"] = "{}";
+        string[] kept = ["bodies", "leashBodyScales", "clitNudges", "gposeSettings", "gposeStyles", "gposePairs", "gposeStanceMoved", "stanceMoves", "otherClimaxAsked", "otherClimaxes"];
+        string Left() => string.Join(", ", kept.Where(k => ((ICollection)h.Get(k)!).Count > 0));
+        Check("(somebody in each)", Left() == string.Join(", ", kept), Left());
+        var told = Failing(() => h.Call("OnLogout", 0, 0));
+        Check("logged out: forgotten in each", Left().Length == 0 && told.Count == 0 && (nint)h.Get("gposeEditing")! == 0, Left() + string.Join(" / ", told));
+        Check("...yours from before GPose are not", h.Get("gposeMineBefore") is "{}");
+    }
 
     /// <summary>With nothing going on, none of it fails: what a part goes by is there.</summary>
     private static void Ends() {

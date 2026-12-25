@@ -150,6 +150,14 @@ public sealed partial class Plugin {
         GposePairsFind();
     }
 
+    /// <summary>(Logged out) nobody's there with settings of their own. Yours from before GPose are kept: put back as it ends.</summary>
+    private void GposeProfilesForget() {
+        gposeSettings.Clear();
+        gposeStyles.Clear();
+        gposePairs.Clear();
+        gposeEditing = 0;
+    }
+
     // (GPose: a pair's actor there - the same name - goes by that pair's settings, as they sent them; till it's given
     // settings of its own there)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, RemotePlayer> gposePairs = new();

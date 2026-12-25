@@ -461,6 +461,9 @@ public sealed partial class Plugin {
     private int climaxStartCount;     // (your climaxes - sent: the others' plugins show yours)
     private bool climaxStartInside;
 
+    /// <summary>(Logged out) nobody's there to come any more.</summary>
+    private void OtherClimaxesForget() { otherClimaxAsked.Clear(); otherClimaxes.Clear(); }
+
     /// <summary>Someone else coming: their throbs and shots shown here, out of their own tip (in a hole: throbs only).</summary>
     internal void OtherClimaxStart(nint actor, bool inside) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;

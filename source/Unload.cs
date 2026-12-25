@@ -140,8 +140,8 @@ public sealed partial class Plugin {
         new("DPS watch", ClearDpsWatch, TurnedOff, LoggedOut),
         // (nothing looks after them while it's off: the game may take them, and what's then in their slots isn't ours)
         new("actors", ActorsRemoveAll, Unloaded, TurnedOff, LoggedOut),   // (their collections, Customize+ profiles and Glamourer state with them)
-        new("leash objects", RemoveAllLeashActors, Unloaded, TurnedOff),
-        new("test copy", RemoveTestClone, TurnedOff),   // (unloading: gone with the other copies)
+        new("leash objects", RemoveAllLeashActors, Unloaded, TurnedOff, LoggedOut),
+        new("test copy", RemoveTestClone, TurnedOff, LoggedOut),   // (unloading: gone with the other copies)
         new("loose bodies", LooseBodiesGone, Unloaded),
         new("objects still waiting", DeleteQueuedObjects, Unloaded),   // (the bone update's off: they go at once)
         new("capture", CaptureStop, Unloaded),
@@ -150,6 +150,13 @@ public sealed partial class Plugin {
         new("posed DPS over ipc", () => dpsPoseByIpc.Clear(), LoggedOut),
         new("timing over ipc", () => externalTiming = false, LoggedOut),
         new("pairs' hands", DropAllRemotes, LoggedOut),
+        // (what's kept by address: after logging in again that could be somebody else)
+        new("bodies", () => bodies.Clear(), LoggedOut),   // (after the hands on them)
+        new("leash sizes", LeashScalesForget, LoggedOut),
+        new("clits", ClitsForget, LoggedOut),
+        new("others' climaxes", OtherClimaxesForget, LoggedOut),
+        new("gpose settings", GposeProfilesForget, LoggedOut),
+        new("gpose legs", GposeStanceForget, LoggedOut),
         new("windows", () => windows.RemoveAllWindows(), Unloaded),
         new("dev windows", () => devWindows.RemoveAllWindows(), Unloaded),
 

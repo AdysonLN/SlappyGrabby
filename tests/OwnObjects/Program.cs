@@ -220,6 +220,14 @@ internal static class BuiltPlugin {
             h.Call("TurnOffEverything");
             return deleted.SequenceEqual([11]) && Count(h, "actors") == 0;
         });
+        Case("logged out with those and a leash's stand-in out: all taken away", h => {
+            ActorAndCopy(h);
+            Made(h, 12, Theirs);
+            h.Put("leashActors", new object[] { Ours, 0 }, Headless.New("LeashActor", ("Address", Theirs), ("Index", (ushort)12), ("Stage", 2)));
+            (inSlot[10], inSlot[11], inSlot[12]) = (Ours, OursToo, Theirs);
+            h.Call("OnLogout", 0, 0);
+            return deleted.Order().SequenceEqual([10, 11, 12]) && Count(h, "actors") == 0 && Count(h, "leashActors") == 0 && (nint)h.Get("testClone")! == 0;
+        });
         Case("unloading: every copy of ours there still is, nobody else's", h => {
             Made(h, 10, Ours); Made(h, 11, OursToo); Made(h, 12, Gone);
             (inSlot[10], inSlot[11]) = (Ours, Theirs);
