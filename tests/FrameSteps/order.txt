@@ -174,6 +174,12 @@ UiOn | sound demo | SoundDemoBeat
 UiOn | sounds | UpdateSounds
 UiOn | leash actors | UpdateLeashActors
 UiOn | render order | KeepRenderOrder
+UiOn | held faces | ApplyFaces
+UiOn | test copy kept | UpdateTestClone
+UiOn | actors kept | UpdateActors
+UiOn | phone crowd | FindCrowd
+UiOn | scene align | UpdateSceneAlign
+UiOn | standard movement | () => ForceStandardMovement(followingPair)
 UiOn | phone | UpdatePhone
 UiOn | toybox | UpdateToybox
 UiOn | rp props | () => { UpdateRpPairs(); UpdateRpProps(); UpdateLeans(); UpdateTipsy(); } | () => { RpClear(); leans.Clear(); tipsies.Clear(); }

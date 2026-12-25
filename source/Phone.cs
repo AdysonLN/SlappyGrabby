@@ -246,12 +246,6 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI): the camera held as the phone's, where the phone is, you turned to it.</summary>
     private unsafe void UpdatePhone() {
-        ApplyFaces();   // (the face poses held - yours and pairs')
-        UpdateTestClone();
-        UpdateActors();
-        FindCrowd();
-        UpdateSceneAlign();   // (the actors of your own - Actors.cs)
-        ForceStandardMovement(followingPair);   // (legacy movement: standard while the phone's out, put back after)
         selfieMouseBlock = phoneUp && phoneCam == 0 && !signGizmoBusy;   // (a sign's handle under the mouse: the right button's its own)
         var display = ImGui.GetIO().DisplaySize;
         if(display.Y > 0) phoneAspect = Math.Clamp(display.X / display.Y, .5f, 5f);

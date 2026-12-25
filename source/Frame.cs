@@ -227,6 +227,12 @@ public sealed partial class Plugin {
                 new("sounds", UpdateSounds),
                 new("leash actors", UpdateLeashActors),
                 new("render order", KeepRenderOrder),
+                new("held faces", ApplyFaces),               // (the face poses held - yours and pairs')
+                new("test copy kept", UpdateTestClone),
+                new("actors kept", UpdateActors),
+                new("phone crowd", FindCrowd),
+                new("scene align", UpdateSceneAlign),        // (the actors of your own - Actors.cs)
+                new("standard movement", () => ForceStandardMovement(followingPair)),   // (legacy movement: standard while the phone's out, put back after)
                 new("phone", UpdatePhone),
                 new("toybox", UpdateToybox),
                 new("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateLeans(); UpdateTipsy(); }, () => { RpClear(); leans.Clear(); tipsies.Clear(); }),
