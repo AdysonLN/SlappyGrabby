@@ -298,6 +298,12 @@ public sealed partial class Plugin {
     private int cameraYawMode;            // 0: not learned yet; 1..4: how the camera's turn maps to a facing
     private int cameraYawVotes, cameraYawVote;
 
+    internal static float WrapPi(float a) {
+        // (no loops: a huge number (a pair's bad data) can't be brought in by subtracting turns - it would never end)
+        if(!float.IsFinite(a)) return 0;
+        return MathF.IEEERemainder(a, 2 * MathF.PI);
+    }
+
     internal static float YawFromCamera(int mode, float dirH) => mode switch {
         1 => WrapPi(dirH + MathF.PI), 2 => WrapPi(MathF.PI - dirH), 3 => WrapPi(dirH), _ => WrapPi(-dirH),
     };
