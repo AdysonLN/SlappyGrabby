@@ -62,11 +62,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         mainConfig = Interface.GetPluginConfig() as Settings ?? new Settings();
         LoadKnownCodes();
         LoadCounts();
-        MigrateByMarks();
+        Migrations.MigrateByMarks(mainConfig);
+        syncEndpoint = draftEndpoint = SyncEndpoint.Parse(config.SyncServer);
+        syncServerDraft = config.SyncServer;
         LoggingOn = config.DebugLog;
         ChatQuiet = config.ChatMuted;
         Log.Warning($"[NPC copy] Slappy & Grabby {typeof(Plugin).Assembly.GetName().Version} loaded (keep NPCs in view: {config.KeepNpcsInView})");
-        MigrateByVersion();
+        Migrations.MigrateByVersion(mainConfig, Save);
         if(!ArmFewCores()) Log.Warning("[arm] APE's own number of cores kept");
         GiveAutoPrefsCodes();
         settingsWindow = new SettingsWindow(this);

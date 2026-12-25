@@ -6,10 +6,10 @@ namespace GrabbySlappy;
 
 // Settings saved by an older version, brought up to now as the plugin starts. The order counts: a later step finds what an
 // earlier one left.
-public sealed partial class Plugin {
+internal static class Migrations {
     /// <summary>What is done once and marked by a setting of its own - and what is put right at every start.</summary>
-    private void MigrateByMarks() {
-        if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = mainConfig.IdleFaceMouth = 0;
+    internal static void MigrateByMarks(Settings config) {
+        if(!config.PreserveEmotion) config.IdleFace = config.IdleFaceMouth = 0;
         // (a cigarette held reversed: up by the shoulder now by itself - what it was moved by before, dropped once)
         if(config.RpHolds < 1) {
             if(config.RpEdits != null) foreach(var key in new List<string>(config.RpEdits.Keys)) if(key.Contains(".4:")) config.RpEdits.Remove(key);
@@ -67,8 +67,6 @@ public sealed partial class Plugin {
         config.VanillaFollow = false;   // (its tick's gone: the plugin does the walking)
         config.SyncServer = config.SyncServer?.Trim() ?? string.Empty;
         if(config.SyncServer.Contains("sync.slappygrabby.top", StringComparison.OrdinalIgnoreCase)) config.SyncServer = string.Empty;
-        syncEndpoint = draftEndpoint = SyncEndpoint.Parse(config.SyncServer);
-        syncServerDraft = config.SyncServer;
         // (the mouth as it now comes: the jaw at 18, and the mouth's spot's way in as it's now set up - for whoever still
         // had them as they came before, once)
         if(!config.MouthDefaults2) {
@@ -111,7 +109,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What is done once and counted by the settings' version.</summary>
-    private void MigrateByVersion() {
+    internal static void MigrateByVersion(Settings config, Action Save) {
         // vanilla and soft-bone belly / thighs are one or the other
         if(config.RueBelly && config.Belly) { config.Belly = false; Save(); }
         if(config.ThighJiggleBones && config.Thighs) { config.Thighs = false; Save(); }
