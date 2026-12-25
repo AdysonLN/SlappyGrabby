@@ -68,8 +68,8 @@ public sealed partial class Plugin {
     /// <summary>(Every frame, the game's thread:) Customize+ runs before us - on again, in front of it.</summary>
     private void KeepRenderOrder() {
         if(!renderBehind || renderHook is not { IsEnabled: true } || (DateTime.UtcNow - renderOnAt).TotalSeconds < 1) return;
+        if(renderHooks.Count >= RenderHooksMost) return;   // (left as seen: it does run before us, and SoftSpacingPut goes by that)
         renderBehind = false;
-        if(renderHooks.Count >= RenderHooksMost) return;
         try {
             HookRender(renderAddress);
             Log.Trace("render", "Customize+ ran before us - now after");
