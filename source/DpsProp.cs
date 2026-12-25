@@ -378,7 +378,7 @@ public sealed partial class Plugin {
         var rootScale = MathF.Max(root.Scale.Y, 0.01f);
         var toModel = Quaternion.Inverse(rootTurn);
         for(var k = 0; k <= J; k++) {
-            var index = LeashBone(pose, $"j_leash_{k:00}");
+            var index = LeashBoneN(pose, k);
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return;
             var i = Math.Max(k - 1, 0);

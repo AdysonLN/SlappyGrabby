@@ -131,7 +131,7 @@ public sealed partial class Plugin {
 
     /// <summary>The rest of a leash type's bones (its chain, its handle) out of sight where the toy is.</summary>
     internal static unsafe void HideToyBones(hkaPose* pose, Skeleton* skeleton, int from, Vector3 at, Quaternion turn) {
-        for(var k = from; k < LeashBones; k++) PutToyBone(pose, skeleton, LeashBone(pose, $"j_leash_{k:00}"), at, turn, new Vector3(0.0001f));
+        for(var k = from; k < LeashBones; k++) PutToyBone(pose, skeleton, LeashBoneN(pose, k), at, turn, new Vector3(0.0001f));
     }
 
     // ---- the toys' own models (ToyModels/build_toys.py rvibe / rplug / rring / rclamps): their colour, a darker one for
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
     /// <summary>A bone of a toy's model put so that the model's point <paramref name="jointModel"/> is at <paramref name="at"/>
     /// (world), the model turned <paramref name="turn"/>, <paramref name="size"/> its size.</summary>
     internal static unsafe bool PutModelBone(hkaPose* pose, Skeleton* skeleton, int k, Vector3 at, Quaternion turn, Vector3 jointModel, float size) {
-        var index = LeashBone(pose, $"j_leash_{k:00}");
+        var index = LeashBoneN(pose, k);
         if(index < 0) return false;
         var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
         return PutToyBone(pose, skeleton, index, at + Vector3.Transform((boneRest - jointModel) * size, turn), Quaternion.Normalize(turn * boneRestTurn), new Vector3(size));
@@ -237,7 +237,7 @@ public sealed partial class Plugin {
         }
         PlaceStandIn(prop, skeleton, baseAt, 2f);
         for(var k = 0; k <= J; k++) {
-            var index = LeashBone(pose, $"j_leash_{k:00}");
+            var index = LeashBoneN(pose, k);
             if(index < 0) return;
             var i = Math.Max(k - 1, 0);
             var jointTurn = k == 0 ? baseTurn : turns[i];

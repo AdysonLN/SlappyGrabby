@@ -291,7 +291,7 @@ public sealed partial class Plugin {
             if(toyShown[k] != want && now - toyLookChangedAt[k] > 0.35) toyShown[k] = want;
         }
         if(toyEditDirty && toyGizmoDrag < 0 && elbowDrag == null) { toyEditDirty = false; Save(); }
-        var list = new List<(nint, bool, ToyHeld)>();
+        using var lent1 = Spare.List(out List<(nint, bool, ToyHeld)> list);
         if(on) {
             var motion = ToyMotionOn;
             for(var side = 0; side < 2; side++) {
@@ -305,7 +305,7 @@ public sealed partial class Plugin {
             }
         }
         // (the NPCs and actors about - near you: yours may go for them; near a pair: their wand's felt by them here too)
-        var npcs = new List<(nint Address, Vector3 At)>();
+        using var lent2 = Spare.List(out List<(nint Address, Vector3 At)> npcs);
         var anyToys = HoldingToys;
         foreach(var remote in remotes.Values) if(remote.Toybox[0] != null || remote.Toybox[1] != null) anyToys = true;
         if(config.Enabled && config.DpsOn && me != null && anyToys)
@@ -339,7 +339,8 @@ public sealed partial class Plugin {
                     // (a pair's wand: felt here by whoever it's allowed on - as on their screen: themselves, you if you've let
                     // them, the pairs who've let them, the NPCs and actors near them)
                     if(Toys[sent.Kind].Form == ToyForm.Wand && Root(remote.Owner, out var holderAt, out _, out _)) {
-                        var feelers = new List<nint> { remote.Owner };
+                        using var lentFeelers = Spare.List(out List<nint> feelers);
+                        feelers.Add(remote.Owner);
                         if(me != null && !SelfLalafell && ToyOkFrom(remote)) feelers.Add(me.Address);
                         foreach(var other in remotes.Values)
                             if(other != remote && other.Owner != 0 && ObjectAlive(other.Owner) && !DrawnLalafell(other.Owner) && ToyTargetAllowed(remote, other.Owner)) feelers.Add(other.Owner);
@@ -349,9 +350,9 @@ public sealed partial class Plugin {
                     list.Add((remote.Owner, false, toy));
                 }
             }
-        toyboxNow = list.ToArray();
+        toyboxNow = list.Count == 0 ? Array.Empty<(nint, bool, ToyHeld)>() : list.ToArray();
         // (the spots yours may go for: your own, pairs' who allow DPS with you, NPCs' and actors' about)
-        var targets = new List<(nint, int)>();
+        using var lent3 = Spare.List(out List<(nint, int)> targets);
         if(on && HoldingToys) {
             AddToyTargets(targets, me!.Address);
             var mine = MyIdent();
@@ -361,7 +362,7 @@ public sealed partial class Plugin {
             }
             foreach(var (npc, npcAt) in npcs) if(Vector3.Distance(npcAt, me.Position) <= 4f) AddToyTargets(targets, npc);
         }
-        toyTargetsNow = targets.ToArray();
+        toyTargetsNow = Spare.Same(toyTargetsNow, targets);
         ToyAsks(me, on);
     }
 
@@ -466,10 +467,10 @@ public sealed partial class Plugin {
             if(toyboxStandIns.Length > 0) toyboxStandIns = Array.Empty<nint>();
             myToyPick[0] = myToyPick[1] = default;
         } else {
-            var standIns = new List<nint>();
-            var posed = new List<nint>();
+            using var lent4 = Spare.List(out List<nint> standIns);
+            using var lent5 = Spare.List(out List<nint> posed);
             toyPropHolders.Clear();
-            var seen = new HashSet<(nint, int)>();
+            using var lent6 = Spare.Set(out HashSet<(nint, int)> seen);
             try {
                 foreach(var (actor, mine, toy) in list) {
                     if(!ObjectAlive(actor)) continue;
@@ -511,19 +512,20 @@ public sealed partial class Plugin {
                 wandGivenNow = 0f;
             }
             if(toyboxRuns.Count > seen.Count) foreach(var key in new List<(nint, int)>(toyboxRuns.Keys)) if(!seen.Contains(key)) toyboxRuns.Remove(key);
-            toyboxStandIns = standIns.ToArray();
+            toyboxStandIns = Spare.Same(toyboxStandIns, standIns);
             if(posed.Count > 0) {
-                var all = new List<nint>(deltaActors);
+                using var lent7 = Spare.List(deltaActors, out var all);
                 foreach(var who in posed) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
-                deltaActors = all.ToArray();
+                deltaActors = Spare.Same(deltaActors, all);
             }
         }
         // (who's taking one: kept a moment past the last frame it was in, so the moans don't stutter)
         if(toyTakenSeen.Count > 0) {
-            var taken = new List<(nint, int)>();
-            foreach(var (key, at) in new List<KeyValuePair<(nint, int), double>>(toyTakenSeen))
+            using var lent8 = Spare.List(out List<(nint, int)> taken);
+            using var lent9 = Spare.List(toyTakenSeen, out var now9);
+            foreach(var (key, at) in now9)
                 if(now - at > 0.6) toyTakenSeen.Remove(key); else taken.Add(key);
-            toyTakenNow = taken.ToArray();
+            toyTakenNow = Spare.Same(toyTakenNow, taken);
         } else if(toyTakenNow.Length > 0) toyTakenNow = Array.Empty<(nint, int)>();
     }
 
@@ -543,7 +545,7 @@ public sealed partial class Plugin {
         if(onPhone && side == PhoneSideOf(actor)) { run.Rise.At = 0; return false; }
         var body = HandBody(actor);
         var s = SideName[side];
-        int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
+        int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
         if(upper < 0 || fore < 0 || hand < 0) return false;
         var lenM = Math.Clamp(toy.Length, 0.3f, 3f);             // (the toy's length and thickness in the body's own units...)
         var widM = Math.Clamp(toy.Width, 0.3f, 3f) * def.Thick;
@@ -583,10 +585,14 @@ public sealed partial class Plugin {
         var count = def.Joints;
         var step = def.Form == ToyForm.Sleeve ? def.Tip / (count - 1) : def.Tip / count;
         var tipPast = def.Form == ToyForm.Sleeve ? step * 0.5f : def.Tip - (count - 1) * step;   // (the tip past the last joint)
-        var points = new Vector3[ends][];
-        var turns = new Quaternion[ends][];
-        var shrink = new float[ends][];
-        var tips = new Vector3[ends];
+        using var lentPoints = Spare.Array(ends, out Vector3[][] points);
+        using var lentTurns = Spare.Array(ends, out Quaternion[][] turns);
+        using var lentTips = Spare.Array(ends, out Vector3[] tips);
+        using var lentPoints0 = Spare.Array(count, out points[0]);
+        using var lentTurns0 = Spare.Array(count, out turns[0]);
+        using var lentPoints1 = Spare.Array(ends > 1 ? count : 0, out Vector3[] points1);
+        using var lentTurns1 = Spare.Array(ends > 1 ? count : 0, out Quaternion[] turns1);
+        if(ends > 1) (points[1], turns[1]) = (points1, turns1);
         if(run.TipAt == null || run.TipAt.Length != ends) {
             run.TipAt = new Vector3[ends];
             run.TipSpeed = new Vector3[ends];
@@ -595,9 +601,9 @@ public sealed partial class Plugin {
         }
         for(var e = 0; e < ends; e++) {
             var way = e == 0 ? 1f : -1f;
-            var rigid = new Vector3[count + 1];
-            var rigidTurn = new Quaternion[count + 1];
-            var zs = new float[count + 1];
+            using var lentRigid = Spare.Array(count + 1, out Vector3[] rigid);
+            using var lentRigidTurn = Spare.Array(count + 1, out Quaternion[] rigidTurn);
+            using var lentZs = Spare.Array(count + 1, out float[] zs);
             var at = baseAt;
             var turn = baseTurn;
             for(var i = 0; i <= count; i++) {
@@ -611,7 +617,7 @@ public sealed partial class Plugin {
                 at += Vector3.Transform(Vector3.UnitZ * way, turn) * (length * lenW);
             }
             // (held - hard: inside the hand, and the wand's handle)
-            var pinned = new bool[count + 1];
+            using var lentPinned = Spare.Array(count + 1, out bool[] pinned);
             for(var i = 0; i <= count; i++) {
                 var z = MathF.Abs(zs[i]);
                 pinned[i] = def.Form switch {
@@ -621,17 +627,13 @@ public sealed partial class Plugin {
                 };
             }
             if(Array.IndexOf(pinned, true) < 0) pinned[0] = true;
-            var bent = new Vector3[count + 1];
+            using var lentBent = Spare.Array(count + 1, out Vector3[] bent);
             ToyBend(rigid, zs, pinned, bent, ref run.TipAt[e], ref run.TipSpeed![e], ref run.TipWas![e], def.Flop * toy.Flop, dt);
-            points[e] = new Vector3[count];
-            turns[e] = new Quaternion[count];
-            shrink[e] = new float[count];
             for(var i = 0; i < count; i++) {
                 points[e][i] = bent[i];
                 var was = rigid[i + 1] - rigid[i];
                 var nowWay = bent[i + 1] - bent[i];
                 turns[e][i] = was.LengthSquared() > 1e-12f && nowWay.LengthSquared() > 1e-12f ? Quaternion.Normalize(FromTo(was, nowWay) * rigidTurn[i]) : rigidTurn[i];
-                shrink[e][i] = 1f;
             }
             tips[e] = bent[count];
         }
@@ -687,7 +689,7 @@ public sealed partial class Plugin {
         if(def.Form == ToyForm.Sleeve) {
             run.Expand ??= new float[count];
             if(run.Expand.Length != count) run.Expand = new float[count];
-            var want = new float[count];
+            using var lentWant = Spare.Array(count, out float[] want);
             for(var i = 0; i < count; i++) want[i] = 1f;
             if(run.Weight > 0.01f && run.Shaft is { Count: >= 2 } && float.IsFinite(run.SleeveAt)) {
                 var shaftLength = LineLength(run.Shaft!);
@@ -741,7 +743,6 @@ public sealed partial class Plugin {
                 jointAt = points[e][i];
                 jointTurn = turns[e][i];
                 jointRest = new Vector3(0, 0, (e == 0 ? 1 : -1) * i * step);
-                along = lenW * shrink[e][i];
                 if(def.Form == ToyForm.Sleeve && run.Expand != null && run.Expand[i] > 0) round = widW * run.Expand[i];
             }
             // (from nothing as the hand sets off with it, to nothing as it's down again)
@@ -749,7 +750,7 @@ public sealed partial class Plugin {
                 jointAt = heldAt + (jointAt - heldAt) * there;
                 (along, round) = (along * there, round * there);
             }
-            var index = LeashBone(standPose, $"j_leash_{k:00}");
+            var index = LeashBoneN(standPose, k);
             var bone = BoneAt(standPose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             var (boneRest, boneRestTurn) = DpsPropRest(standPose, index);
