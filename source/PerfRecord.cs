@@ -12,14 +12,15 @@ namespace GrabbySlappy;
 
 // A test run kept frame by frame and written out at the end: a report to read, and every frame as a table (csv). By hand
 // (/slappy perf start, mark <what you're doing>, stop) or guided (/slappy perf test: what to do is said on the screen, each
-// part timed the same for everyone, so two runs can be put side by side). No names in either file. Nothing's written while
+// part timed the same for everyone, so two runs can be put side by side; /slappy perf test crowd, gpose or props: the same for
+// a scene that's set up first - what was there is counted in the report). No names in either file. Nothing's written while
 // it runs - a slow disk would be in the numbers.
 public sealed partial class Plugin {
     internal sealed class PerfRun {
         public readonly List<PerfFrameCost> Frames = new();
         public readonly List<PerfPart> Parts = new();
         public DateTime Began = DateTime.Now;
-        public bool Guided;
+        public PerfTestStep[] Test = Array.Empty<PerfTestStep>();   // (guided: its parts)
     }
 
     /// <summary>One stretch of a run: what was being done, which frames, and the plugin's steps in it.</summary>
@@ -30,8 +31,8 @@ public sealed partial class Plugin {
         public (string Name, double Own, double Whole, double Calls, double Worst)[] Steps = Array.Empty<(string, double, double, double, double)>();
     }
 
-    private sealed record PerfTestStep(string Name, string Say, float Seconds, bool Preview = false);
-    private static readonly PerfTestStep[] PerfTest = {
+    internal sealed record PerfTestStep(string Name, string Say, float Seconds, bool Preview = false);
+    private static readonly Dictionary<string, PerfTestStep[]> PerfTests = new(StringComparer.OrdinalIgnoreCase) { ["hands"] = new PerfTestStep[] {
         new("1 idle", "Stand still. Don't touch any key or the mouse.", 15),
         new("2 first preview", "Hold the grab key and move the mouse slowly over the body. Don't click.", 15, Preview: true),
         new("3 preview", "The same again: grab key held, mouse slowly over the body.", 15, Preview: true),
@@ -39,7 +40,14 @@ public sealed partial class Plugin {
         new("5 both hands still", "Grab with both hands and hold still.", 15),
         new("6 both hands moving", "Keep both hands on and pull them about.", 15),
         new("7 idle again", "Let go of everything. Stand still.", 15),
-    };
+    }, ["crowd"] = new PerfTestStep[] {
+        new("crowd 1 idle", "Stand still with the crowd in sight. Don't touch any key or the mouse.", 20),
+        new("crowd 2 both hands", "Grab with both hands and hold still, the crowd in sight.", 20),
+    }, ["gpose"] = new PerfTestStep[] {
+        new("gpose, four posed actors", "GPose, four posed actors in sight. Don't touch any key or the mouse.", 20),
+    }, ["props"] = new PerfTestStep[] {
+        new("eight props", "Eight props out and in sight. Don't touch any key or the mouse.", 20),
+    } };
     private const float PerfReady = 6f;
 
     private PerfRun? perfRecord;
@@ -53,9 +61,11 @@ public sealed partial class Plugin {
     internal void PerfCommand(string arg) {
         var say = "[Slappy & Grabby] ";
         if(arg.Length == 0) { perfWindow.Toggle(); return; }
-        if(arg.Equals("test", StringComparison.OrdinalIgnoreCase)) {
-            PerfStart(guided: true);
-            Chat.Print(say + "test started: follow the text on the screen (about 3 minutes). /slappy perf stop ends it early.");
+        if(arg.Equals("test", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("test ", StringComparison.OrdinalIgnoreCase)) {
+            var test = arg[4..].Trim() is { Length: > 0 } named ? named : "hands";
+            if(!PerfTests.TryGetValue(test, out var steps)) { Chat.Print(say + "/slappy perf test, or with the scene set up first: perf test " + string.Join(", ", PerfTests.Keys.Where(k => k != "hands"))); return; }
+            PerfStart(guided: true, test);
+            Chat.Print(say + FormattableString.Invariant($"test started: follow the text on the screen (about {steps.Sum(s => s.Seconds + PerfReady):0} seconds). /slappy perf stop ends it early."));
         } else if(arg.Equals("start", StringComparison.OrdinalIgnoreCase)) {
             PerfStart(guided: false);
             Chat.Print(say + "recording. /slappy perf mark <what you're doing> between parts, /slappy perf stop to end.");
@@ -67,11 +77,12 @@ public sealed partial class Plugin {
         } else if(arg.Equals("stop", StringComparison.OrdinalIgnoreCase)) {
             if(perfRecord == null) Chat.Print(say + "not recording.");
             else PerfStop();
-        } else Chat.Print(say + "/slappy perf, perf test, perf start, perf mark <what>, perf stop");
+        } else Chat.Print(say + "/slappy perf, perf test (crowd | gpose | props), perf start, perf mark <what>, perf stop");
     }
 
-    internal void PerfStart(bool guided) {
-        perfRecord = new PerfRun { Guided = guided };
+    internal void PerfStart(bool guided, string test = "hands") {
+        perfRecord = new PerfRun();
+        if(guided) perfRecord.Test = PerfTests[test];
         lock(perfGate) perf.Clear();
         perfNote = string.Empty;
         if(guided) { perfTestAt = -1; PerfTestNext(); }
@@ -80,7 +91,7 @@ public sealed partial class Plugin {
 
     private void PerfTestNext() {
         perfTestAt++;
-        if(perfTestAt >= PerfTest.Length) { PerfStop(); return; }
+        if(perfRecord == null || perfTestAt >= perfRecord.Test.Length) { PerfStop(); return; }
         perfTestReady = true;
         perfTestUntil = clock.Elapsed.TotalSeconds + PerfReady;
         PerfNextPart("(getting ready)", false);
@@ -94,15 +105,17 @@ public sealed partial class Plugin {
         if(perfTestAt < 0 || clock.Elapsed.TotalSeconds < perfTestUntil) return;
         if(!perfTestReady) { PerfTestNext(); return; }
         perfTestReady = false;
-        perfTestUntil = clock.Elapsed.TotalSeconds + PerfTest[perfTestAt].Seconds;
-        PerfNextPart(PerfTest[perfTestAt].Name, true);
+        perfTestUntil = clock.Elapsed.TotalSeconds + perfRecord.Test[perfTestAt].Seconds;
+        PerfNextPart(perfRecord.Test[perfTestAt].Name, true);
     }
 
     private void PerfNextPart(string name, bool counted) {
         if(perfRecord is not { } run) return;
         PerfEndPart(run);
         var about = string.Empty;
-        try { about = PerfScene(1); } catch(Exception) { }
+        try {
+            about = PerfScene(1) + $", props out {rpItems.Values.Count(i => !i.Going)}, toys out {toyboxNow.Length}" + (Client.IsGPosing ? $", GPose with {DpsPoseActors().Count} actors" : "");
+        } catch(Exception) { }
         run.Parts.Add(new PerfPart { Name = name, About = about, Counted = counted, From = run.Frames.Count, To = -1 });
         lock(perfGate) perf.Clear();
     }
@@ -153,11 +166,11 @@ public sealed partial class Plugin {
     private static string PerfReport(PerfRun run, string setup) {
         var text = new StringBuilder();
         void Line(FormattableString line) => text.AppendLine(FormattableString.Invariant(line));
-        Line($"SLAPPY & GRABBY PERFORMANCE REPORT - {PerfBuild}, {run.Began:yyyy-MM-dd HH:mm}{(run.Guided ? ", guided test" : "")}");
+        Line($"SLAPPY & GRABBY PERFORMANCE REPORT - {PerfBuild}, {run.Began:yyyy-MM-dd HH:mm}{(run.Test.Length > 0 ? ", guided test" : "")}");
         text.AppendLine(setup);
         var parts = run.Parts.Where(p => p.Counted && p.To > p.From).ToList();
         text.AppendLine().AppendLine("1. EACH PART (ms a frame; 'ours' is this plugin)");
-        text.AppendLine("   fps    usual  1in100   worst    ours  ours1in100  share  main thread  garbage KB ours/all  spikes  part");
+        text.AppendLine("   fps    usual  1in100   worst  >40ms    ours  ours usual  ours1in100  share  main thread  garbage KB ours/all  spikes  part");
         var spikes = new List<(string Part, PerfFrameCost F)>();
         foreach(var part in parts) {
             var frames = run.Frames.GetRange(part.From, part.To - part.From);
@@ -176,7 +189,7 @@ public sealed partial class Plugin {
             spikes.AddRange(found.Select(f => (part.Name, f)));
             var busy = frames.Where(f => f.Busy >= 0).Select(f => f.Busy).DefaultIfEmpty(-1).Average();
             float mean = ms.Average(), oursMean = ours.Average();
-            Line($"{1000 / mean,6:0.0} {usual,8:0.00} {PerfPercentile(ms, 0.99f),7:0.00} {ms[^1],7:0.0} {oursMean,7:0.00} {PerfPercentile(ours, 0.99f),11:0.00} {oursMean / mean * 100,5:0}% {(busy < 0 ? "?" : $"{busy * 100:0}%"),12} {frames.Average(f => f.OurKb),13:0.0} / {frames.Average(f => f.AllKb),-6:0} {found.Count,6}  {part.Name}");
+            Line($"{1000 / mean,6:0.0} {usual,8:0.00} {PerfPercentile(ms, 0.99f),7:0.00} {ms[^1],7:0.0} {ms.Count(m => m > 40),6} {oursMean,7:0.00} {PerfPercentile(ours, 0.5f),11:0.000} {PerfPercentile(ours, 0.99f),11:0.00} {oursMean / mean * 100,5:0}% {(busy < 0 ? "?" : $"{busy * 100:0}%"),12} {frames.Average(f => f.OurKb),13:0.0} / {frames.Average(f => f.AllKb),-6:0} {found.Count,6}  {part.Name}");
         }
         text.AppendLine().AppendLine("2. WHERE THE SPIKES CAME FROM (a frame half as long again as usual, and 5 ms over)");
         if(spikes.Count == 0) text.AppendLine("   none");
@@ -210,12 +223,12 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- what to do now, on the screen
 
     private void DrawPerfTest() {
-        if(perfRecord == null || perfTestAt < 0 || perfTestAt >= PerfTest.Length) return;
-        var step = PerfTest[perfTestAt];
+        if(perfRecord == null || perfTestAt < 0 || perfTestAt >= perfRecord.Test.Length) return;
+        var step = perfRecord.Test[perfTestAt];
         var left = Math.Max(0, perfTestUntil - clock.Elapsed.TotalSeconds);
         var draw = ImGui.GetForegroundDrawList();
         var scale = UiScale;
-        var first = $"{(perfTestReady ? "Get ready" : "Now")} ({perfTestAt + 1} of {PerfTest.Length}) - {Math.Ceiling(left):0} s";
+        var first = $"{(perfTestReady ? "Get ready" : "Now")} ({perfTestAt + 1} of {perfRecord.Test.Length}) - {Math.Ceiling(left):0} s";
         var second = step.Say;
         var third = step.Preview && !config.ShowHandPreview ? "Turn on Hand preview for grabs for this part." : string.Empty;
         float wide = 0, high = 14 * scale;

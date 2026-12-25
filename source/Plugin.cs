@@ -1290,6 +1290,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 else if(arg.Equals("signs off", StringComparison.OrdinalIgnoreCase)) LowerSign();
                 else if(arg.StartsWith("face ", StringComparison.OrdinalIgnoreCase) && !arg.Equals("face record", StringComparison.OrdinalIgnoreCase) &&
                         !arg.Equals("face capture", StringComparison.OrdinalIgnoreCase)) FaceByName(arg[5..].Trim());
+                else if(arg.Equals("pose record", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("pose record ", StringComparison.OrdinalIgnoreCase)) { if(TuningAllowed()) PoseRecordCommand(arg[11..].Trim()); }
                 else if(arg.StartsWith("sign ", StringComparison.OrdinalIgnoreCase)) SignByName(arg[5..].Trim());
                 else if(arg.StartsWith("pose ", StringComparison.OrdinalIgnoreCase)) SignByName(arg[5..].Trim());
                 else if(arg.StartsWith("emote ", StringComparison.OrdinalIgnoreCase) && !arg.Equals("emote record", StringComparison.OrdinalIgnoreCase)) SignByName(arg[6..].Trim());
@@ -1782,7 +1783,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
             using(Time("soft")) { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }   // (before the hands: a hand on a soft shaft holds it where it hangs)
-            using(Time("hands")) { DropGoneHolds(); DrawHandPreviewRender(); LeanGhost(); ApplyHands(); }
+            using(Time("hands")) { DropGoneHolds(); DrawHandPreviewRender(); LeanGhost(); PoseRecorder.Now?.Before(); ApplyHands(); }
             LegTrace("hands");
             HeadTrace("hands");
             using(Time("leash")) ApplyLeashes();
@@ -1851,6 +1852,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         try { RecordRpHeads(); RecordRpHands(); } catch(Exception ex) { Log.Warning($"[props] measuring the hands as drawn failed ({ex.Message})"); }
         try { RecordHandleGhost(); } catch(Exception ex) { DropHandleGhost(); Log.Warning($"[hands] the hand's own handle failed ({ex.Message})"); }
         try { RecordShaftsDrawn(); } catch(Exception ex) { softDrawnNow.Clear(); Log.Warning($"[soft] measuring them as drawn failed ({ex.Message})"); }
+        PoseRecorder.Now?.Drawn();
         // (the copies / stand-ins let go of: taken away only now - after every plugin's done with this frame's bones.
         // Taken away from the UI before, Customize+ still had them in its list for this frame and read the gone one's
         // skeleton: the game crashed)
