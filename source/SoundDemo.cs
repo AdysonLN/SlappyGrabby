@@ -14,6 +14,7 @@ namespace GrabbySlappy;
 // sound sets read and played for it (DpsSounds.cs). (The window for trying other sets from your own files: put by.)
 public sealed partial class Plugin {
     internal enum DemoWhen { PushIn, PullBack, EveryStroke, GoesIn, PullsOut, ClimaxThrob, Heartbeat }
+    private const double BeatCalm = 0.75, BeatFast = 0.4, BeatSlow = 0.85;   // (s between beats: starting / coming / at the end)
     internal const int DemoHoles = 1, DemoTits = 2, DemoHands = 4, DemoMouth = 8, DemoFingers = 16;
     /// <summary>One set: its file's name, what it's called, where it's listed, when and where it plays by default, how far
     /// off it's heard, and how many of its first variations go by speed (slowest first; 0: none do).</summary>
