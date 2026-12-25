@@ -792,7 +792,7 @@ public sealed partial class Plugin {
         if(rootScaleless <= 0f) return;
         for(var side = 0; side < 2; side++) {
             var hold = hands[side];
-            if(hold == null || hold.Leash || hold.Slap || hold.Releasing || hold.Actor == 0 || hold.Actor == actor || hold.SurfaceWorld == Vector3.Zero) continue;
+            if(hold == null || hold.Leash || hold.Slap || hold.Releasing || hold.DpsRest || hold.Actor == 0 || hold.Actor == actor || hold.SurfaceWorld == Vector3.Zero) continue;   // (resting on them in a DPS: never worth leaving it for)
             if(hold.Zone >= 0 && hold.Zone < ZoneDef.All.Length && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) continue;   // (a hand held - walking hand in hand: not something to crouch to)
             var s = SideName[side];
             int upper = BoneIndex(body, pose, "j_ude_a_" + s), fore = BoneIndex(body, pose, "j_ude_b_" + s), hand = BoneIndex(body, pose, "j_te_" + s);
