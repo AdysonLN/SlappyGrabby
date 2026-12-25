@@ -1101,7 +1101,7 @@ public sealed partial class Plugin {
         }
         // holding a pair's hand, not walked off yet: where they stand (so they turn with you on the spot)
         foreach(var h in hands) {
-            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || led.ContainsKey(h.Actor) || !IsPair(h.Actor) || !HandsAgreedWith(h.Actor)) continue;
+            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || led.ContainsKey(h.Actor) || !ObjectAlive(h.Actor) || !IsPair(h.Actor) || !HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
             if(text.ToString().Contains(IdentOf(h.Actor))) continue;   // (both hands: once)
             Tell(h.Actor, ((GameObjectStruct*)h.Actor)->Position, HoldsBoth(self.Address, h.Actor), false);
         }
