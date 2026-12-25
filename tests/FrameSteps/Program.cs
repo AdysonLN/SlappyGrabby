@@ -15,7 +15,7 @@ internal static class Program {
 
     private static int Main(string[] args) {
         if(args is ["child", var folder]) return Child(folder);
-        var source = Path.Combine(Here(), "..", "..", "source", "Plugin.cs");
+        var source = Path.Combine(Here(), "..", "..", "source", "Frame.cs");
         var order = Path.Combine(Here(), "order.txt");
         if(args is ["write"]) { File.WriteAllLines(order, new Order(File.ReadAllText(source)).Lines()); return 0; }
         OnItsOwn();

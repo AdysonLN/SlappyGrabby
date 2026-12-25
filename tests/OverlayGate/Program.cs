@@ -156,7 +156,7 @@ internal static partial class Program {
             string.Join("; ", found.Select(one => $"{one.File} {one.Asks}")));
         Check("only the gate makes the hooks", Directory.GetFiles(folder, "*.cs").Sum(path => Regex.Matches(File.ReadAllText(path), @"NativeGhostHost\.TryCreate\(").Count) == 1);
 
-        var plugin = Read("Plugin.cs");
+        var plugin = Read("Unload.cs");
         var unload = plugin.IndexOf("    public void Dispose() {", StringComparison.Ordinal);
         var shut = plugin.IndexOf("picture.TurnOff(", Math.Max(unload, 0), StringComparison.Ordinal);
         Check("unloading: turned off before the hooks go, so none are made after", unload > 0 && shut > unload && shut < plugin.IndexOf("nativeGhostHost?.Dispose()", unload, StringComparison.Ordinal));

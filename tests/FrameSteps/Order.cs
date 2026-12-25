@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace GrabbySlappy.Tests;
 
-/// <summary>The lists as source/Plugin.cs makes them (MakeFrameLists), read from its text: the plugin can't run without the game.</summary>
+/// <summary>The lists as source/Frame.cs makes them (MakeFrameLists), read from its text: the plugin can't run without the game.</summary>
 internal sealed class Order {
     internal sealed record Step(string Name, string Run, string? Failed);
     internal sealed record Steps_(string Name, bool Rests, IReadOnlyList<Step> Steps);
