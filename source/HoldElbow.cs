@@ -7,13 +7,15 @@ namespace GrabbySlappy;
 // The elbow of a hand that's holding something: with the grab key (or the group key) held, taken hold of and dragged round, as
 // a sign's or a toy's (ElbowHandle.cs) - the hand stays. The hand's own button still held down: the other hand's button takes
 // its elbow, wherever the mouse is - what's held stays as it's pulled meanwhile. The group key held: both arms, mirrored.
+// An arm that's doing nothing: by its own hand's button only, the other hand's still grabs it (FreeElbow.cs).
 // Drawn on our see-through window over the screen, not one of its own: that has the mouse while the keys are held.
 public sealed partial class Plugin {
     private const float HoldElbowEase = 14f;               // (a second: a pair's, as told 10 times a second, and yours going back)
     private const float HoldElbowSpeed = 240f;             // (...and no quicker than this, degrees a second)
 
     private (int Side, int Button)? holdElbow;             // (the one in hand: whose arm, by which hand's button)
-    private Vector2 holdElbowOff, holdElbowMouse;          // (the mouse off the elbow as it was taken / a frame ago)
+    private Vector2 holdElbowOff, holdElbowMouse;          // (the mouse off the spot on the arm as it was taken / a frame ago)
+    private float holdElbowAlong;                          // (that spot: how far down the forearm from the elbow)
     private (int Side, double At, Vector2 Mouse) holdElbowTap = (-1, 0, default);
     private (int Side, float Off, bool Over, bool Held)? holdElbowLight;
 
@@ -45,6 +47,33 @@ public sealed partial class Plugin {
 
     private bool HoldElbowFree(int side) => hands[side] is { Releasing: false, Slap: false, Away: false } hold && hold.Here > .9f && renderFrame - hold.Joints.Frame <= 3;
 
+    /// <summary>The arm to take by its elbow: one that's holding something, or one that's doing nothing (<paramref name="idle"/>).</summary>
+    private bool ElbowJoints(int side, out ArmJoints arm, out bool idle) {
+        idle = false;
+        if(!HoldElbowFree(side)) return idle = FreeElbowSeen(side, out arm);
+        const float rad = MathF.PI / 180;
+        arm = hands[side]!.Joints with { Swing = -hands[side]!.ElbowTwist * rad };
+        return true;
+    }
+
+    /// <summary>An elbow's angle set (radians, outward) - and the other arm's too, if that's doing the same.</summary>
+    private void SetElbow(int side, bool idle, float swing, bool glide, bool both) {
+        if(idle) {
+            SetFreeSwing(side, swing, both && FreeElbowSeen(1 - side, out _));
+            return;
+        }
+        var degrees = swing * -180 / MathF.PI;
+        SetHoldElbow(hands[side]!, degrees, glide);
+        if(both && hands[1 - side] is { Releasing: false, Slap: false } other) SetHoldElbow(other, degrees, glide);
+    }
+
+    /// <summary>Is it that arm of yours the mouse is on - not something before it, or beside it?</summary>
+    private bool MouseOnArm(int side) {
+        if(!config.MeshPick || lastPick is not { } pick || (DateTime.UtcNow - lastPickAt).TotalMilliseconds > 500) return true;
+        return SelfActor() is { } me && pick.Actor == me.Address && skins.TryGetValue(pick.Actor, out var cloud) && (uint)pick.Vertex < (uint)cloud.Vertices.Count &&
+            ArmOrHandSide(cloud.Vertices[pick.Vertex].PartBone) == side;
+    }
+
     /// <summary>True: an elbow's under the mouse or in hand - the rest of the grabbing waits.</summary>
     private bool UpdateHoldElbow(Vector2 mouse, bool group, double now, ImDrawListPtr draw) {
         holdElbowLight = null;
@@ -55,52 +84,52 @@ public sealed partial class Plugin {
         var radius = 17 * scale;
         var moved = mouse - holdElbowMouse;
         holdElbowMouse = mouse;
-        if(holdElbow is { } had && (!handDown[had.Button] || !HoldElbowFree(had.Side))) holdElbow = null;
+        if(holdElbow is { } had && (!handDown[had.Button] || !ElbowJoints(had.Side, out _, out _))) holdElbow = null;
         // (a grab with its button still down: no elbow in its way - only the other button takes one)
         var holding = press is { Grabbing: true, Hands: true } grab ? grab.Button == ImGuiMouseButton.Right ? 1 : 0 : -1;
         if(press != null && holding < 0) return false;
         int over = -1, near = -1;
-        var least = float.MaxValue;
+        bool overIdle = false;
+        float least = float.MaxValue, overAlong = 0;
         Span<Vector2> at2 = stackalloc Vector2[2];
         Span<bool> lit = stackalloc bool[2];
         for(var side = 0; side < 2; side++) {
-            if(!HoldElbowFree(side)) continue;
-            var arm = hands[side]!.Joints;
-            if(!MouseOffElbow(me.Address, side, World(arm.Shoulder), World(arm.Elbow), World(arm.Wrist), mouse, radius, Screen, out at2[side], out var off, out lit[side]) || off >= least) continue;
+            if(!ElbowJoints(side, out var arm, out var idle) || idle && holding >= 0) continue;
+            if(!MouseOffElbow(me.Address, side, World(arm.Shoulder), World(arm.Elbow), World(arm.Wrist), mouse, radius, Screen, out at2[side], out var off, out lit[side], out var along) || off >= least) continue;
+            if(idle && holdElbow == null && (off > 0 || !MouseOnArm(side))) continue;
             least = off;
             near = off <= 50 * scale ? side : -1;
             over = off <= 0 && grabOverlayUp ? side : -1;
+            (overIdle, overAlong) = (idle, along);
         }
         if(holdElbow == null)
             for(var button = 0; button < 2; button++) {
                 if(!handClicked[button] || !grabOverlayUp) continue;
+                if(overIdle && button != over) continue;   // (the other hand's: it grabs the arm)
                 var side = ElbowTaken(button, over, holding);
                 // (a grab of someone's with the arm of the button that's down - or, that not to be had, the other's: a group grab)
                 if(side == holding && side >= 0 && !HoldElbowFree(side)) side = 1 - side;
-                if(side < 0 || !HoldElbowFree(side) || Screen(World(hands[side]!.Joints.Elbow)) is not { } elbowAt) continue;
+                if(side < 0 || !ElbowJoints(side, out var taken, out var idle) || idle && !overIdle) continue;
+                holdElbowAlong = side == over ? overAlong : 0;
+                if(Screen(World(Vector3.Lerp(taken.Elbow, taken.Wrist, holdElbowAlong))) is not { } takenAt) continue;
                 if(holdElbowTap.Side == side && now - holdElbowTap.At < .35 && Vector2.Distance(holdElbowTap.Mouse, mouse) < 8 * scale) {
                     // (twice: back to where it goes by itself)
                     holdElbowTap.Side = -1;
-                    SetHoldElbow(hands[side]!, 0, true);
-                    if(group && hands[1 - side] is { Releasing: false, Slap: false } too) SetHoldElbow(too, 0, true);
+                    SetElbow(side, idle, 0, true, group);
                     return true;
                 }
                 holdElbowTap = (side, now, mouse);
                 holdElbow = (side, button);
-                holdElbowOff = mouse - elbowAt;
+                holdElbowOff = mouse - takenAt;
                 moved = Vector2.Zero;
                 if(press != null) press.Touch = null;      // (a hand on the skin: it stays there now, not after the mouse any more)
                 break;
             }
-        if(holdElbow is { } mine) {
-            var hold = hands[mine.Side]!;
+        if(holdElbow is { } mine && ElbowJoints(mine.Side, out var held, out var free)) {
             if(press != null) press.StartMouse += moved;   // (what's held: pulled no further by this)
-            var arm = hold.Joints;
             if(moved != Vector2.Zero) {
-                var by = ElbowToward(World(arm.Shoulder), World(arm.Elbow), World(arm.Wrist), mouse - holdElbowOff, Screen);
-                const float rad = MathF.PI / 180;
-                SetHoldElbow(hold, SwingWrap(hold.ElbowTwist * rad + by * (mine.Side == 0 ? -1 : 1)) / rad, false);
-                if(group && hands[1 - mine.Side] is { Releasing: false, Slap: false } other) SetHoldElbow(other, hold.ElbowTwist, false);
+                var by = ElbowToward(World(held.Shoulder), World(Vector3.Lerp(held.Elbow, held.Wrist, holdElbowAlong)), World(held.Wrist), mouse - holdElbowOff, Screen);
+                SetElbow(mine.Side, free, ElbowDragged(held, by * (mine.Side == 0 ? 1 : -1)), false, group);
             }
             holdElbowLight = (mine.Side, 0, true, true);
             if(!lit[mine.Side] || !HandleSeen(me.Address, mine.Side, PosePart.Elbow)) Circle(at2[mine.Side], 2);
@@ -110,6 +139,10 @@ public sealed partial class Plugin {
         holdElbowLight = (near, least, over >= 0, false);
         if(!lit[near] || !HandleSeen(me.Address, near, PosePart.Elbow)) Circle(at2[near], over >= 0 ? 1 : 0);
         if(over < 0) return false;
+        if(overIdle) {
+            PluginTip.Show("Elbow", "The hand stays.", ("Swing", ComboLabel(phoneUp || over == 0 ? config.LeftHandKey : config.RightHandKey) + " + drag"), ("Back to automatic", "Double-click"), ("Both arms", ComboLabel(config.GroupKey)));
+            return false;   // (the other hand may still take the arm)
+        }
         if(HoldElbowFree(1 - over)) PluginTip.Show("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Both arms", ComboLabel(config.GroupKey)));
         else PluginTip.Show("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"));
         return true;

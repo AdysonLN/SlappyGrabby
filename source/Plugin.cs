@@ -1742,6 +1742,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             HeadTrace("physics");
             CrouchBeforeHands();
             HeadTrace("crouch-first");
+            using(Time("free elbows")) SwingFreeElbows();   // (before the hands: whatever poses an arm starts from it - FreeElbow.cs)
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
             using(Time("soft")) { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }   // (before the hands: a hand on a soft shaft holds it where it hangs)
@@ -1764,6 +1765,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("limits")) ApplyJointLimits();
             HeadTrace("dangle+limits");
             using(Time("dps")) { ApplyDps(); ApplyDpsProp(); ApplyRemoteToys(); ApplyToybox(); ApplyRpProps(); }
+            SeeFreeElbows();
             HeadTrace("dps");
             using(Time("jiggle")) { ApplyBellyFill(); ApplyJiggle(); jiggledFrame = renderFrame; ApplyRemoteClamps(); ApplyPatKicks(); }
             HeadTrace("jiggle");

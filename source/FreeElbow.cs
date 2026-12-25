@@ -1,0 +1,172 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Text;
+using System.Text.Json;
+using Ape.Posing;
+using FFXIVClientStructs.Havok.Animation.Rig;
+
+namespace GrabbySlappy;
+
+// The elbow of an arm that's doing nothing of ours: with the grab key held, taken by that arm's own button and dragged round, as
+// a holding one's (HoldElbow.cs) - the hand stays where the animation has it. An angle on top of the animation's own elbow, kept
+// as it plays, as far as the shoulder and the wrist stay natural (APE's ElbowSolver). It goes under everything else that poses
+// the arm - the hands, a sign, a toy: those start from it, and it's there again after. Pairs are told the angle.
+public sealed partial class Plugin {
+    private sealed class FreeArm {
+        public float Shown;                    // (degrees outward: as drawn)
+        public ElbowRoom Room;
+        public ArmTurns Left;                  // (the arm as it was left for the others: did they leave it alone too?)
+        public int Frame = -100;
+        public ArmJoints Joints;
+    }
+
+    private readonly Dictionary<(nint Who, int Side), FreeArm> freeArms = new();
+    private readonly float[] freeSwing = new float[2];   // (yours, as dragged: radians outward - and your GPose copy's)
+    private readonly ConcurrentDictionary<nint, float[]> othersSwing = new();   // (...of whoever else you've worked on: an actor, someone targeted in GPose)
+    private (float Left, float Right) preGposeSwing;     // (yours as you went into GPose: so for your pairs meanwhile, and for you after)
+    private readonly HashSet<nint> freeSwung = new();
+
+    private nint FreeElbowYou() => (Client.IsGPosing ? GposeSelfCopy() : null)?.Address ?? Objects.LocalPlayer?.Address ?? 0;
+
+    /// <summary>(The bone update) whose arms the mouse has - yours, whoever you pose as in GPose, or an actor's (Actor Hands) - and what they hold.</summary>
+    private nint FreeElbowMouse(out HandHold?[]? held) {
+        var actor = actorHandsShown;
+        held = actor != 0 ? gposeHands.GetValueOrDefault(actor) : hands;
+        return actor != 0 ? actor : SelfActor()?.Address ?? 0;
+    }
+
+    private float FreeSwingOf(nint who, nint you, int side) {
+        if(who == you) return freeSwing[side];
+        if(othersSwing.TryGetValue(who, out var set) && set[side] != 0) return set[side];
+        foreach(var remote in remotes.Values) if(remote.Owner == who) return remote.FreeSwing[side];
+        return 0;
+    }
+
+    private void SetFreeSwing(int side, float swing, bool both) {
+        if(SelfActor() is not { } me) return;
+        var set = me.Address == FreeElbowYou() ? freeSwing : othersSwing.GetOrAdd(me.Address, _ => new float[2]);
+        set[side] = swing;
+        if(both) set[1 - side] = swing;
+    }
+
+    private void FreeElbowsLetGo() {
+        freeSwing[0] = freeSwing[1] = 0;
+        foreach(var set in othersSwing.Values) set[0] = set[1] = 0;
+        preGposeSwing = default;
+    }
+
+    /// <summary>Is this arm of yours free to be taken by its elbow - nothing else posing it?</summary>
+    private bool FreeElbowSeen(int side, out ArmJoints joints) {
+        joints = hands[side] == null && SelfActor() is { } me && freeArms.TryGetValue((me.Address, side), out var free) ? free.Joints : default;
+        return joints.Room != null && renderFrame - joints.Frame <= 3;
+    }
+
+    /// <summary>(The bone update, before the hands) every arm with its elbow swung by hand.</summary>
+    private void SwingFreeElbows() {
+        var you = FreeElbowYou();
+        var mouse = FreeElbowMouse(out var held);
+        freeSwung.Clear();
+        One(mouse);
+        One(you);
+        foreach(var who in othersSwing.Keys)
+            if(ObjectAlive(who)) One(who);
+            else othersSwing.TryRemove(who, out _);
+        foreach(var remote in remotes.Values) One(remote.Owner);
+        if(freeArms.Count > 64) freeArms.Clear();
+
+        void One(nint who) {
+            if(who == 0 || !freeSwung.Add(who)) return;
+            for(var side = 0; side < 2; side++)
+                SwingFreeElbow(who, side, config.Enabled ? FreeSwingOf(who, you, side) : 0, who == mouse && (grabOverlayUp || holdElbow != null) && held?[side] == null);
+        }
+    }
+
+    /// <param name="look">It may be taken hold of: looked at even while it isn't swung.</param>
+    private unsafe void SwingFreeElbow(nint who, int side, float wanted, bool look) {
+        var known = freeArms.TryGetValue((who, side), out var free);
+        if(wanted == 0 && !look && (!known || free!.Shown == 0)) return;
+        if(!ObjectAlive(who)) { freeArms.Remove((who, side)); return; }
+        var pose = Pose(who, out _);
+        if(pose == null || pose->ModelInSync == 0) return;
+        var body = HandBody(who);
+        if(ArmBonesOf(body, pose, side) is not { } arm) return;
+        if(!known) freeArms[(who, side)] = free = new FreeArm();
+        // (crouched before the hands: from where the crouch has it, the game's under both)
+        var crouched = CrouchedJustNow(who);
+        var starts = SpareStarts();
+        if(wanted != 0 || free!.Shown != 0) foreach(var index in Subtree(body, pose, arm.Upper)) {
+            // (as the game has it: not as it was left last frame, if it hasn't posed it since)
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone != null) starts[index] = *bone = crouched?.Contains(index) == true ? *bone : StartLowered(body, who, index, *bone);
+        }
+        var touched = SpareSet();
+        if(ReadArm(pose, arm, out var turns, out var collar)) {
+            const float rad = MathF.PI / 180;
+            free!.Shown = ElbowSolver.Follow(arm, turns, wanted / rad, free.Shown, lastDt, out free.Room);
+            free.Left = turns;
+            free.Frame = renderFrame;
+            if(free.Shown != 0) {
+                Read(pose, arm.ShoulderHelper, out _, out var shoulderHelper);
+                Read(pose, arm.WristHelper, out _, out var wristHelper);
+                var swung = ElbowSolver.Swung(arm, turns, collar, shoulderHelper, wristHelper, free.Shown);
+                TurnTo(body, pose, arm.Upper, swung.Arm.Upper, touched);
+                TurnTo(body, pose, arm.ShoulderHelper, swung.ShoulderHelper, touched);
+                TurnTo(body, pose, arm.WristHelper, swung.WristHelper, touched);
+                TurnTo(body, pose, arm.Hand, swung.Arm.Hand, touched);
+                free.Left = swung.Arm;
+            }
+        }
+        foreach(var (index, start) in starts) {
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null) continue;
+            if(crouched?.Contains(index) != true) RememberLowered(body, who, index, start, *bone, touched.Contains(index));
+            else if(touched.Contains(index) && body.Last.TryGetValue(index, out var had) && had.Valid) body.Last[index] = new Written { Valid = true, Base = had.Base, Result = *bone };
+        }
+        if(touched.Count > 0) NoteLowered(who, touched);   // (the others start from here - not from the game's)
+        HandBack(starts);
+        HandBack(touched);
+    }
+
+    /// <summary>Swung by hand this frame, before the hands: what comes after starts from there.</summary>
+    private bool SwungFree(nint who, int side, int index) => freeArms.TryGetValue((who, side), out var free) && free.Frame == renderFrame && free.Shown != 0 && Lowered(who, index);
+
+    /// <summary>The arm still as it was left there - the body under it may have moved, nothing else has turned its joints?</summary>
+    private unsafe bool FreeArmLeft(nint who, int side, Body body, hkaPose* pose, out FreeArm? free) {
+        if(!freeArms.TryGetValue((who, side), out free) || free.Frame != renderFrame || ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out _)) return false;
+        static bool Near(Quaternion x, Quaternion y) => MathF.Abs(Quaternion.Dot(x, y)) > .99999f;
+        var left = free.Left;
+        // (a kiss's lean, a deep crouch's fold: the chest turned, the arm kept as it hung)
+        return (Near(Quaternion.Inverse(now.Chest) * now.Upper, Quaternion.Inverse(left.Chest) * left.Upper) || Near(now.Upper, left.Upper)) && Near(Quaternion.Inverse(now.Upper) * now.Fore, Quaternion.Inverse(left.Upper) * left.Fore) &&
+            Near(Quaternion.Inverse(now.Fore) * now.Hand, Quaternion.Inverse(left.Fore) * left.Hand);
+    }
+
+    /// <summary>(After everything that poses arms) yours that nothing else took: where they are, for the mouse.</summary>
+    private unsafe void SeeFreeElbows() {
+        if(!grabOverlayUp && holdElbow == null) return;
+        var me = FreeElbowMouse(out var held);
+        if(me == 0) return;
+        var pose = Pose(me, out _);
+        if(pose == null || pose->ModelInSync == 0) return;
+        var body = HandBody(me);
+        const float rad = MathF.PI / 180;
+        for(var side = 0; side < 2; side++) {
+            var left = FreeArmLeft(me, side, body, pose, out var free);
+            if(free == null) continue;
+            var s = SideName[side];
+            free.Joints = !left || held?[side] != null ? default : ArmJointsOf(pose, BoneIndex(body, pose, $"j_ude_a_{s}"), BoneIndex(body, pose, $"j_ude_b_{s}"), BoneIndex(body, pose, $"j_te_{s}"),
+                Quaternion.Identity, (free.Shown * rad, new Vector2(free.Room.In, free.Room.Out) * rad));
+        }
+    }
+
+    private string FreeElbowState() {
+        var (left, right) = wasGposing ? preGposeSwing : (freeSwing[0], freeSwing[1]);   // (GPose is yours alone)
+        if(left == 0 && right == 0) return string.Empty;
+        var text = new StringBuilder();
+        SwingState(text, "few", left, right);
+        return text.ToString();
+    }
+
+    private static void ReceiveFreeElbow(RemotePlayer remote, JsonElement d) => (remote.FreeSwing[0], remote.FreeSwing[1]) = ReceiveSwing(d, "few");
+}

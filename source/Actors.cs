@@ -410,6 +410,7 @@ public sealed partial class Plugin {
         if(ActorOfMine(who) is not { } actor) return;
         ActorHandsDrop(actor);
         gposeHands.Remove(actor.Address);
+        othersSwing.TryRemove(actor.Address, out _);
         ActorLookDrop(actor);
         GlamourerForget(actor.Name);
         actors.Remove(actor);

@@ -116,6 +116,7 @@ public sealed partial class Plugin {
         // (a hand resting on someone in a DPS: not taken in - rested again after, as the DPS goes on: DpsRestHands.cs)
         for(var s = 0; s < 2; s++) { preGposeHands[s] = hands[s] is { DpsRest: true } ? null : hands[s]; hands[s] = null; gposeHandTaken[s] = false; }
         preGposeKiss = kissMine; preGposeKissTilt = kissTilt; preGposeKissLocked = kissLocked; gposeKissTaken = false;
+        preGposeSwing = (freeSwing[0], freeSwing[1]);
         gposeOthersTaken.Clear();
         gposeRetargeted.Clear();
         // (every grab, hand held and kiss going - yours, your pairs', your actors': taken in, tried for a while)
@@ -258,6 +259,7 @@ public sealed partial class Plugin {
         }
         foreach(var (hold, was) in gposeRetargeted) if(ObjectAlive(was)) hold.Actor = was;
         gposeRetargeted.Clear();
+        (freeSwing[0], freeSwing[1]) = preGposeSwing;
         // (the kiss you were in: back in it)
         if(preGposeKiss is { } kiss && ObjectAlive(kiss.Actor)) { kissMine = kiss; kissTilt = preGposeKissTilt; kissLocked = preGposeKissLocked; }
         preGposeKiss = null;

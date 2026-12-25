@@ -164,6 +164,7 @@ public sealed partial class Plugin {
         foreach(var h in hands) if(h != null) h.Releasing = true;
         parkedHands[0] = parkedHands[1] = null;
         handLock = false;
+        FreeElbowsLetGo();   // (elbows swung by hand: back to the animation's)
         foreach(var l in led.Values) if(!l.Watch) l.Releasing = true;
         holdHandsMode.On = false;
         holdHandsCommand = false;

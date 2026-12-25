@@ -151,7 +151,7 @@ public sealed partial class Plugin {
     /// <summary>One arm holding one, as it's posed: kept till it's down again.</summary>
     private sealed class RpArm {
         public readonly PlacedHand Placed = new();
-        public readonly HandHold Wrist = new();
+        public readonly PutArm Put = new();
         public readonly Dictionary<int, hkQsTransformf> Starts = new();
         public readonly HashSet<int> Touched = new();
         public float Weight;
@@ -914,21 +914,12 @@ public sealed partial class Plugin {
         }
         if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
         var pole = goes is { } bends ? bends.Elbow : Vector3.Transform(new Vector3(outward * .6f, -1, -.18f), arm.Heading);
-        if(item != null && RpEditOf(item).Swing is var elbowSwing and not 0) pole = ElbowSwung(pole, spot - shoulder, elbowSwing, outward);
-        ReachArm(body, pose, upper, fore, hand, spot, pole, touched);
-        if(Read(pose, fore, out var bent, out _) && Read(pose, hand, out var reached, out _)) {
-            AlignElbow(body, pose, upper, fore, shoulder, bent, reached, touched);
-            if(Read(pose, hand, out var rolled, out _)) RotateSubtree(body, pose, fore, bent, FromTo(rolled - bent, reached - bent), touched);
-        }
-        if(PalmNormal(body, pose, side, out var palmNow, out var fingersNow, out _) && Read(pose, hand, out var wristNow, out _) && Read(pose, fore, out var elbowNow, out _)) {
-            arm.Wrist.Side = side;
-            WristLimited(body, pose, side, fore, hand, elbowNow, wristNow, TurnFrame(fingersNow, palmNow, fingersWay, palmWay), touched, arm.Wrist);
-        }
+        var swung = PlaceArm(body, pose, side, spot, fingersWay, palmWay, pole, item != null ? RpEditOf(item).Swing : 0, arm.Put, touched);
         // (round it by its thickness, from the grip tables - a cigarette between the fingers, a box on the open hand: as curled)
         if((arm.ShapeNow ?? arm.Hold?.Shape) is { } shape) PoseSignFingers(body, pose, side, shape, touched);
         else if(arm.Hold is { } hold) TableGrip(who, body, pose, side, touched, 2 * hold.How.Radius * arm.HoldFor.Size / scale, hold.How.Kind == RpHoldKind.Cup, lastDt, hold.How.Along);
         if(arm.Weight < 1) BlendArm(pose, Subtree(body, pose, top), arm.Starts, touched, SmoothStep(arm.Weight));
-        arm.Joints = ArmJointsOf(pose, upper, fore, hand, arm.Heading);
+        arm.Joints = ArmJointsOf(pose, upper, fore, hand, arm.Heading, swung);
         arm.GizmoAt = Read(pose, hand, out var at, out _) ? at : spot;
         if(PalmNormal(body, pose, side, out var palmPosed, out var fingersPosed, out _) && Read(pose, hand, out var wristPosed, out _))
             (arm.HandAt, arm.HandTurn, arm.HandFrame) = (wristPosed, RpFrame(fingersPosed, palmPosed), renderFrame);

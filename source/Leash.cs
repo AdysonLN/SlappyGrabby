@@ -2111,24 +2111,6 @@ public sealed partial class Plugin {
         NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
     }
 
-    /// <summary>Two-bone reach: the upper arm and forearm turned so the wrist gets to <paramref name="goal"/> (as near as
-    /// the arm goes), the elbow bending toward <paramref name="pole"/> (model space).</summary>
-    private static unsafe void ReachArm(Body body, hkaPose* pose, int upper, int fore, int hand, Vector3 goal, Vector3 pole, HashSet<int> touched) {
-        if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) return;
-        float a = Vector3.Distance(shoulder, elbow), b = Vector3.Distance(elbow, wrist);
-        if(a < 1e-4f || b < 1e-4f) return;
-        var toGoal = goal - shoulder;
-        var dir = SafeNormal(toGoal, Vector3.UnitZ);
-        var d = Math.Clamp(toGoal.Length(), MathF.Abs(a - b) + 1e-3f, a + b - 1e-3f);
-        var cos = Math.Clamp((a * a + d * d - b * b) / (2 * a * d), -1f, 1f);
-        var sin = MathF.Sqrt(1 - cos * cos);
-        var bendWay = SafeNormal(pole - dir * Vector3.Dot(pole, dir), SafeNormal(Vector3.Cross(dir, Vector3.UnitX), -Vector3.UnitY));
-        var newElbow = shoulder + dir * a * cos + bendWay * a * sin;
-        RotateSubtree(body, pose, upper, shoulder, FromTo(elbow - shoulder, newElbow - shoulder), touched);
-        if(!Read(pose, fore, out elbow, out _) || !Read(pose, hand, out wrist, out _)) return;
-        RotateSubtree(body, pose, fore, elbow, FromTo(wrist - elbow, shoulder + dir * d - elbow), touched);
-    }
-
     /// <summary>The leashed one's chest and hips (world) - the chain kept round them.</summary>
     private unsafe bool TorsoLine(nint actor, out Vector3 chest, out Vector3 hips, out float scale) {
         chest = hips = default; scale = 1;

@@ -126,7 +126,7 @@ public sealed partial class Plugin {
         public bool Fixed; public Vector3 FixedAt, FixedWay;
         public ArmJoints Joints;               // (the arm as posed: for the elbow's handle)
         public Vector3 GizmoAt; public Quaternion GizmoHeading = Quaternion.Identity; public float GizmoLength; public int GizmoFrame = -100;
-        public HandHold Wrist = null!;
+        public readonly PutArm Put = new();
         public readonly PlacedHand Placed = new();   // (the arm that goes with the hand - HandPlaceArm.cs)
         public readonly ArmRise Rise = new();  // (up with it, and down again: ArmLife.cs)
         public readonly HandLife Life = new();
@@ -478,7 +478,7 @@ public sealed partial class Plugin {
                     seen.Add((actor, toy.Side));
                     if(!toyboxRuns.TryGetValue((actor, toy.Side), out var run))
                     {
-                        toyboxRuns[(actor, toy.Side)] = run = new ToyboxRun { Wrist = new HandHold { Side = toy.Side } };
+                        toyboxRuns[(actor, toy.Side)] = run = new ToyboxRun();
                         // (in the place of a prop: the arm's up already)
                         if(rpArms.TryGetValue((actor, toy.Side), out var had) && had.Frame >= renderFrame - 2 && had.Hold != null) (run.Rise.At, run.From, run.Over) = (had.Weight, (had.WristOwn, RpFrame(had.Fingers, had.Palm)), 0);
                     }
@@ -1237,21 +1237,10 @@ public sealed partial class Plugin {
         }
         if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
         if(arm is { } bends) pole = ElbowBetween(pole, bends.Elbow, spot - shoulder, share);
-        if(edit.Swing != 0) pole = ElbowSwung(pole, spot - shoulder, edit.Swing, outward);
-        ReachArm(body, pose, upper, fore, hand, spot, pole, touched);
-        if(Read(pose, fore, out var bentAt, out _) && Read(pose, hand, out var reached, out _)) {
-            AlignElbow(body, pose, upper, fore, shoulder, bentAt, reached, touched);
-            if(Read(pose, hand, out var rolled, out _))
-                RotateSubtree(body, pose, fore, bentAt, FromTo(rolled - bentAt, reached - bentAt), touched);
-        }
         // (the hand turned: its fingers round the toy, the palm on it)
-        if(PalmNormal(body, pose, side, out var facingNow, out var fingersAt, out _) && Read(pose, hand, out var wristNow, out _)) {
-            var orient = TurnFrame(fingersAt, facingNow, FingersFor(axis, palmWay), palmWay);
-            if(Read(pose, fore, out var elbowNow, out _)) WristLimited(body, pose, side, fore, hand, elbowNow, wristNow, orient, touched, run.Wrist);
-            else RotateSubtree(body, pose, hand, wristNow, orient, touched);
-        }
+        var swung = PlaceArm(body, pose, side, spot, FingersFor(axis, palmWay), palmWay, pole, edit.Swing, run.Put, touched);
         run.GizmoAt = putAt;
-        run.Joints = ArmJointsOf(pose, upper, fore, hand, heading);
+        run.Joints = ArmJointsOf(pose, upper, fore, hand, heading, swung);
         // (the fingers round it: from the grip opened up, each curled in till it touches - round the toy, or up round a base)
         // (the hand's shape for its size - from the tables - then each finger settled onto it: a small touch pass)
         if(!TableGrip(actor, body, pose, side, touched, gripDiameter, cup, dt)) GripFingersPose(body, pose, side, touched, cup ? 1f : 0.8f);
@@ -1734,7 +1723,7 @@ public sealed partial class Plugin {
             var kind = toyInHand[side];
             if(kind < 0 || !toyboxRuns.TryGetValue((me.Address, side), out var run)) continue;
             var edit = MyToyEdit(kind, side);
-            if(ElbowHandle("toy", me.Address, side, run.Joints, edit.Swing, run.Placed.Shown.Swing, false, out var swing)) SetMyToyEdit(kind, side, edit with { Swing = swing, Elbow = Vector3.Zero });
+            if(ElbowHandle("toy", me.Address, side, run.Joints, edit.Swing, false, out var swing)) SetMyToyEdit(kind, side, edit with { Swing = swing, Elbow = Vector3.Zero });
         }
     }
 

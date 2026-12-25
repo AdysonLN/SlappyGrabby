@@ -91,6 +91,7 @@ public sealed partial class Plugin {
             body.Skeleton = (nint)pose->Skeleton;
             body.BoneCount = pose->Skeleton->Bones.Length;
             body.Names = null;
+            body.Arms = null;
             body.Last.Clear();
             body.Jiggled.Clear();
             body.Subtrees.Clear();

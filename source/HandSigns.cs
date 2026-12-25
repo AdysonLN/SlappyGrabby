@@ -42,7 +42,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, int> signPlaceOf = new();
 
     private void ForgetSign(nint who) {
-        selfieSignWrists.Remove(who);
+        selfieSignArms.Remove(who);
         signWeight.Remove(who); signShown.Remove(who); signLastOf.Remove(who); signPlaceShown.Remove(who); signPlaceOf.Remove(who);
     }
 
@@ -215,6 +215,7 @@ public sealed partial class Plugin {
         var foreLength = Vector3.Distance(elbow, wrist);
         var handLength = PalmNormal(body, pose, side, out _, out var fingersNow, out _) ? fingersNow.Length() : 0.08f;
         Vector3 spot, fingersWay, palmWay, pole;
+        var elbowSwing = 0f;   // (by its handle: ElbowHandle.cs)
         if(raised != null) {
             // Anchor to the moving shoulder. Mirror the whole wrist frame,
             // including the thumb-up pose, when changing hands.
@@ -386,7 +387,7 @@ public sealed partial class Plugin {
             }
             if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
             if(arm is { } bends) pole = ElbowBetween(pole, bends.Elbow, spot - shoulder, share);
-            if(edit is { Swing: var swung and not 0 }) pole = ElbowSwung(pole, spot - shoulder, swung, outward);
+            elbowSwing = edit?.Swing ?? 0;
             // (the little it moves by itself: on top of where it's been put - the handle stays there, and so does what's kept)
             if(SignLoose(raised, onPhone, contact != null) is > 0 and var loose && length > .01f && Root(actor, out var standsAt, out var standsTurn, out var standsScale)) {
                 var toTable = HandPlace.Arm / (length * MathF.Max(standsScale.Y, .05f));
@@ -424,21 +425,9 @@ public sealed partial class Plugin {
         }
         // the wrist where the palm's middle lands on the spot, the arm reaching it, then the hand turned
         var wristGoes = raised != null ? spot : spot - fingersWay * handLength * 0.6f;
-        ReachArm(body, pose, upper, fore, hand, wristGoes, pole, touched);
-        if(Read(pose, fore, out var bent, out _) && Read(pose, hand, out var reached, out _)) {
-            AlignElbow(body, pose, upper, fore, shoulder, bent, reached, touched);
-            if(Read(pose, hand, out var rolled, out _))
-                RotateSubtree(body, pose, fore, bent, FromTo(rolled - bent, reached - bent), touched);
-        }
-        if(PalmNormal(body, pose, side, out var palm, out var fingers, out _) && Read(pose, hand, out var wristNow, out _)) {
-            var orient = TurnFrame(fingers, palm, fingersWay, palmWay);
-            if(Read(pose, fore, out var elbowNow, out _))
-                WristLimited(body, pose, side, fore, hand, elbowNow, wristNow, orient, touched,
-                    raised?.Wrist ?? PhoneWrist(selfieSignWrists, actor, side));
-            else RotateSubtree(body, pose, hand, wristNow, orient, touched);
-        }
+        var swung = PlaceArm(body, pose, side, wristGoes, fingersWay, palmWay, pole, elbowSwing, raised?.Put ?? PutArmOf(selfieSignArms, actor), touched);
         if(raised != null && onPhone && Read(pose, hand, out var solved, out _)) raised.GizmoAt = solved;
-        if(raised != null) raised.Joints = ArmJointsOf(pose, upper, fore, hand, heading);
+        if(raised != null) raised.Joints = ArmJointsOf(pose, upper, fore, hand, heading, swung);
         PoseSignFingers(body, pose, side, shape, touched);
         // the upper arm twisted round its own length as set - that bone alone (its skin): nothing below it moves. The
         // forearm's twist carries the hand round with it (fingers too) - the wrist stays where it is

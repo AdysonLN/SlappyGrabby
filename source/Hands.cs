@@ -2665,6 +2665,8 @@ public sealed partial class Plugin {
             }
         // ...and look at you (off for now - to be picked up again: see HeadLook.cs)
         if(HeadLookOn) UpdateHeadLooks();
+        // (an elbow swung by hand with nothing held: recorded too - or what changes the arm after us is taken for a new pose, and swung again)
+        foreach(var ((who, _), free) in freeArms) if(free.Frame == renderFrame && free.Shown != 0 && !followed.Contains(who)) followed.Add(who);
         // (the rebuilt arm: Customize+'s changes to you known all the time - there from a hold's first frame)
         if(config.ArmRebuild && !Client.IsGPosing && Objects.LocalPlayer is { } you && !followed.Contains(you.Address)) followed.Add(you.Address);
         if(followed.Count == 0) return;
@@ -2726,6 +2728,12 @@ public sealed partial class Plugin {
                 if(afterKiss) {
                     starts[index] = *bone;
                     (crouchBases ??= new())[index] = body.Last.TryGetValue(index, out var kissWrote) && kissWrote.Valid && Same(*bone, kissWrote.Result) ? kissWrote.Base : *bone;
+                    continue;
+                }
+                // (its elbow swung by hand while it was doing nothing: from there - FreeElbow.cs)
+                if(SwungFree(actor, side, index)) {
+                    starts[index] = *bone;
+                    (crouchBases ??= new())[index] = GameUnder(body, actor, index, *bone);
                     continue;
                 }
                 if(crouchedNow != null) {

@@ -243,7 +243,7 @@ public sealed partial class Plugin {
             if((choice.ActiveSides & (1 << side)) == 0 || !signArms.TryGetValue((who, side), out var arm) || arm.Choice.Kind != choice.Kind) continue;
             var edit = SignEditOf(who, arm) ?? SignEditData.None;
             var both = choice.ActiveSides == 3 && signArms.TryGetValue((who, 1 - side), out var other) && other.Choice.Kind == choice.Kind;
-            if(ElbowHandle(signGizmoOf == null ? "sign" : "crowd", who, side, arm.Joints, edit.Swing, arm.Choice.Kind == Gesture.CrossedArms ? edit.Swing : arm.Placed.Shown.Swing, both, out var swing)) {
+            if(ElbowHandle(signGizmoOf == null ? "sign" : "crowd", who, side, arm.Joints, edit.Swing, both, out var swing)) {
                 SetSignEdit(choice.Kind, side, edit with { Swing = swing, Elbow = arm.Placed.Usual.Elbow }, false);
                 if(both && io.KeyCtrl && signArms.TryGetValue((who, 1 - side), out var too))
                     SetSignEdit(choice.Kind, 1 - side, (SignEditOf(who, too) ?? SignEditData.None) with { Swing = swing, Elbow = too.Placed.Usual.Elbow }, false);

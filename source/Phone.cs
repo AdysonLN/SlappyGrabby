@@ -803,13 +803,13 @@ public sealed partial class Plugin {
         if(!phoneArms.TryGetValue(who, out var arm)) phoneArms[who] = arm = new PhoneArm();
         PhoneArmStep(arm, PhoneSideOf(who), up, lastDt);
         var w = phoneWeight[who] = arm.Whole.At;
-        if(!ObjectAlive(who)) { phoneWeight.Remove(who); phoneArms.Remove(who); phoneWrists.Remove(who); phoneHips.Remove(who); phoneTwist.Remove(who); phoneFace.Remove(who); phoneRound.Remove(who); return; }
+        if(!ObjectAlive(who)) { phoneWeight.Remove(who); phoneArms.Remove(who); phonePuts.Remove(who); phoneHips.Remove(who); phoneTwist.Remove(who); phoneFace.Remove(who); phoneRound.Remove(who); return; }
         var offset = up ? item.Offset : arm.Offset ?? MeSpot;
         // (yours, selfie: worked out here from the camera as it is this very frame - not last frame's)
         var live = up && phoneCam == 0 && gameCameraKnown && SelfActor() is { } liveSelf && liveSelf.Address == who;
         var hand = PoseArmWithPhone(who, offset, arm, w <= 0 && !up, live);
         if(SelfActor() is { } meNow && meNow.Address == who) { myPhoneKnown = hand != null && up; if(hand is { } mine) myPhoneAt = mine.At; }
-        if(w <= 0 && !up) { phoneWeight.Remove(who); phoneArms.Remove(who); phoneWrists.Remove(who); phoneHips.Remove(who); phoneTwist.Remove(who); phoneFace.Remove(who); phoneRound.Remove(who); return; }
+        if(w <= 0 && !up) { phoneWeight.Remove(who); phoneArms.Remove(who); phonePuts.Remove(who); phoneHips.Remove(who); phoneTwist.Remove(who); phoneFace.Remove(who); phoneRound.Remove(who); return; }
         recorded.Add(who);
         // (it's changed hands: passed over)
         if(hand is { } now && Root(who, out var bodyAt, out var bodyTurn, out _)) {
@@ -863,13 +863,7 @@ public sealed partial class Plugin {
 
     private static Quaternion Degrees(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);
 
-    private readonly Dictionary<nint, HandHold> phoneWrists = new();
-    private readonly Dictionary<nint, HandHold> selfieSignWrists = new();
-    private static HandHold PhoneWrist(Dictionary<nint, HandHold> cache, nint actor, int side) {
-        if(!cache.TryGetValue(actor, out var wrist) || wrist.Side != side)
-            cache[actor] = wrist = new HandHold { Side = side };
-        return wrist;
-    }
+    private readonly Dictionary<nint, PutArm> phonePuts = new(), selfieSignArms = new();   // (PosedArm.cs)
 
     // Both stock (A/B) and extended (A/B/C) finger rigs. Keep the four pads
     // against the back, curl the ends around the edge and oppose the thumb.
@@ -1173,11 +1167,11 @@ public sealed partial class Plugin {
                     var along = SafeNormal(otherWristWas - otherShoulderAt, Vector3.UnitY);
                     var bentTo = otherElbowWas - otherShoulderAt;
                     bentTo -= along * Vector3.Dot(bentTo, along);
+                    // (a hold's arm: brought back as the hold had it, not placed anew)
                     ReachArm(body, pose, otherUpper, otherFore, otherHand, otherWristWas, bentTo.LengthSquared() > 1e-8f ? bentTo : -Vector3.UnitY, touched);
                     if(Read(pose, otherUpper, out var otherShoulderNow, out _) && Read(pose, otherFore, out var otherElbowNow, out _) && Read(pose, otherHand, out var otherReached, out _))
                         AlignElbow(body, pose, otherUpper, otherFore, otherShoulderNow, otherElbowNow, otherReached, touched);
-                    if(Read(pose, otherHand, out var otherAt, out var otherTurnNow))
-                        RotateSubtree(body, pose, otherHand, otherAt, Quaternion.Normalize(otherTurnWas * Quaternion.Inverse(otherTurnNow)), touched);
+                    TurnTo(body, pose, otherHand, otherTurnWas, touched);
                 }
             }
         }
@@ -1357,17 +1351,7 @@ public sealed partial class Plugin {
             var elbowWay = PhoneArmSolver.ElbowWay(SafeNormal(Own(wristGoes - swingFrom), Vector3.UnitZ), swing);
             pole = lateral * elbowWay.X + armUp * elbowWay.Y + ahead * elbowWay.Z;
         }
-        ReachArm(body, pose, upper, fore, hand, wristGoes, pole, touched);
-        if(Read(pose, upper, out var shoulder, out _) && Read(pose, fore, out var elbowAt, out _) &&
-           Read(pose, hand, out var reached, out _)) {
-            AlignElbow(body, pose, upper, fore, shoulder, elbowAt, reached, touched);
-            if(Read(pose, hand, out var rolled, out _))
-                RotateSubtree(body, pose, fore, elbowAt, FromTo(rolled - elbowAt, reached - elbowAt), touched);
-        }
-        if(PalmNormal(body, pose, phoneSide, out var palm, out var fingers, out _) && Read(pose, hand, out var wrist, out _) &&
-            Read(pose, fore, out var bent, out _))
-            WristLimited(body, pose, phoneSide, fore, hand, bent, wrist, TurnFrame(fingers, palm, fit != null ? gripTop : top, fit != null ? gripPalm : screen),
-                touched, PhoneWrist(phoneWrists, actor, phoneSide));
+        PlaceArm(body, pose, phoneSide, wristGoes, fit != null ? gripTop : top, fit != null ? gripPalm : screen, pole, 0, PutArmOf(phonePuts, actor), touched);
         if(sticking) LeashGripFingers(body, pose, phoneSide, touched);
         else if(fit != null)
             PoseSignFingers(body, pose, phoneSide, BoneIndex(body, pose, $"iv_hito_c_{s}") >= 0 ? fit.Fingers : fit.FingersTwo, touched);
@@ -1407,7 +1391,7 @@ public sealed partial class Plugin {
         if(sticking) EaseArmSwitch(actor, body, pose, collar >= 0 ? collar : upper, true, touched);
         // the phone in the hand as posed: its back on the palm's skin, its middle up the fingers - then moved / turned as set
         (Vector3 At, Quaternion Turn)? result = null;
-        if(PalmNormal(body, pose, phoneSide, out palm, out fingers, out var palmCentre)) {
+        if(PalmNormal(body, pose, phoneSide, out var palm, out var fingers, out var palmCentre)) {
             var y = SafeNormal(palm, screen);
             var z = SafeNormal(fingers - y * Vector3.Dot(fingers, y), top);
             var x = Vector3.Cross(y, z);
@@ -1498,8 +1482,7 @@ public sealed partial class Plugin {
                     ownArmShown = fresh ? solved : Vector4.Lerp(ownArmShown, solved, 1 - MathF.Exp(-Math.Clamp(since, 0, .1f) * 16));
                     var goes = trueWrist + new Vector3(ownArmShown.X, ownArmShown.Y, ownArmShown.Z);
                     var elbowWay = PhoneArmSolver.ElbowWay(SafeNormal(goes - PhoneArmSolver.Shoulder, Vector3.UnitZ), trueSwing + ownArmShown.W);
-                    ReachArm(body, pose, upper, fore, hand, joint + Ours(goes - PhoneArmSolver.Shoulder) / toOwn, Ours(elbowWay), touched);
-                    AlignOwnArm();
+                    BendArm(body, pose, phoneSide, joint + Ours(goes - PhoneArmSolver.Shoulder) / toOwn, Ours(elbowWay), touched);
                     // (the fingers off the shot)
                     if(Read(pose, fore, out var ownElbow, out _) && Read(pose, hand, out var ownWrist, out _) && PalmNormal(body, pose, phoneSide, out _, out var ownFingers, out _)) {
                         var away = PhoneArmSolver.HandAway(SafeNormal(Own(ownWrist - ownElbow), Vector3.UnitZ), shot, At(ownWrist));
@@ -1508,16 +1491,7 @@ public sealed partial class Plugin {
                 } else ownArmMove = null;
             } else if(span > .01f) {
                 var goal = end + back * MathF.Max(0, .28f * span - Vector3.Dot(end - lens, back));
-                if(Vector3.DistanceSquared(goal, end) > 1e-8f) {
-                    ReachArm(body, pose, upper, fore, hand, goal, pole, touched);
-                    AlignOwnArm();
-                }
-            }
-            void AlignOwnArm() {
-                if(!Read(pose, fore, out var clearElbow, out _) || !Read(pose, hand, out var clearHand, out _)) return;
-                AlignElbow(body, pose, upper, fore, joint, clearElbow, clearHand, touched);
-                if(Read(pose, hand, out var rolledHand, out _))
-                    RotateSubtree(body, pose, fore, clearElbow, FromTo(rolledHand - clearElbow, clearHand - clearElbow), touched);
+                if(Vector3.DistanceSquared(goal, end) > 1e-8f) BendArm(body, pose, phoneSide, goal, pole, touched);
             }
         }
         // (off the stick: the hand coming to the phone, that's where it'll be held already)

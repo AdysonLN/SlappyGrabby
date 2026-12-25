@@ -190,42 +190,11 @@ public sealed partial class Plugin {
         int a = BoneIndex(body, pose, upperName), b = BoneIndex(body, pose, lowerName), c = BoneIndex(body, pose, endName);
         if(a < 0 || b < 0 || c < 0) return;
         if(!Read(pose, a, out var pa, out _) || !Read(pose, b, out var pb, out _) || !Read(pose, c, out var pc, out _)) return;
-        var l1 = Vector3.Distance(pa, pb);
-        var l2 = Vector3.Distance(pb, pc);
-        if(l1 < 1e-4f || l2 < 1e-4f) return;
-        var want = Math.Clamp(Vector3.Distance(pa, target), MathF.Abs(l1 - l2) + 1e-3f, l1 + l2 - 1e-3f);
-        // the bend at the middle joint: to the angle that makes the limb that long
-        var normal = Vector3.Cross(pb - pa, pc - pb);
-        // A straight arm has no bend plane. Use the grip's outward elbow
-        // direction so it can fold again as the shoulder moves closer.
-        if(normal.LengthSquared() <= 1e-10f && bendHint != default) {
-            normal = Vector3.Cross(bendHint, pc - pa);
-            if(normal.LengthSquared() <= 1e-10f) normal = Vector3.Cross(Vector3.UnitY, pc - pa);
-        }
-        if(normal.LengthSquared() > 1e-10f) {
-            normal = Vector3.Normalize(normal);
-            float Angle(Vector3 end) => MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(pa - pb), Vector3.Normalize(end - pb)), -1f, 1f));
-            var now = Angle(pc);
-            var wanted = MathF.Acos(Math.Clamp((l1 * l1 + l2 * l2 - want * want) / (2f * l1 * l2), -1f, 1f));
-            var q = Quaternion.CreateFromAxisAngle(normal, wanted - now);
-            if(MathF.Abs(Angle(pb + Vector3.Transform(pc - pb, q)) - wanted) > MathF.Abs(Angle(pb + Vector3.Transform(pc - pb, Quaternion.Inverse(q))) - wanted)) q = Quaternion.Inverse(q);
-            reachTouched.Clear();
-            RotateSubtree(body, pose, b, pb, q, reachTouched);
-        }
-        // the whole limb swung so its end's on the spot
-        if(!Read(pose, c, out pc, out _)) return;
-        // The small-angle cutoff in FromTo can leave several millimetres
-        // of wrist error on a long arm.
-        var from = SafeNormal(pc - pa, Vector3.UnitY);
-        var to = SafeNormal(target - pa, Vector3.UnitY);
-        var dot = Vector3.Dot(from, to);
-        var swing = dot < -.99999f ? FromTo(from, to) : Quaternion.Normalize(new Quaternion(Vector3.Cross(from, to), 1 + dot));
         reachTouched.Clear();
-        RotateSubtree(body, pose, a, pa, swing, reachTouched);
+        // (a straight arm has no way to bend of its own: the grip's outward elbow, so it can fold again as the shoulder comes closer)
+        if(!ReachInPlane(body, pose, a, b, pa, pb, pc, target, reachTouched, bendHint)) return;
         // and the hand / foot turned as it was
-        if(!Read(pose, c, out pc, out var turnNow)) return;
-        reachTouched.Clear();
-        RotateSubtree(body, pose, c, pc, Quaternion.Normalize(endTurn * Quaternion.Inverse(turnNow)), reachTouched);
+        TurnTo(body, pose, c, endTurn, reachTouched);
     }
 
     /// <summary>The head in the character's other skeletons (the face's) moved as the body's head was: from where it was to

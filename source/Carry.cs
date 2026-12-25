@@ -1631,20 +1631,7 @@ public sealed partial class Plugin {
         float upperLong = Vector3.Distance(shoulder, elbow), foreLong = Vector3.Distance(elbow, wrist);
         if(!ArmRange(upperLong, foreLong, 0.995f, out var nearest, out var furthest) || !float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) return;
         // (a spot out of the arm's reach: the arm straight out at it, as far as it goes)
-        var far = Math.Clamp(Vector3.Distance(shoulder, goal), nearest, furthest);
-        var bendTo = MathF.Acos(Math.Clamp((upperLong * upperLong + foreLong * foreLong - far * far) / (2 * upperLong * foreLong), -1f, 1f));
-        Vector3 toShoulder = shoulder - elbow, toWrist = wrist - elbow;
-        var bendNow = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(toShoulder), Vector3.Normalize(toWrist)), -1f, 1f));
-        var hinge = Vector3.Cross(toShoulder, toWrist);
-        if(hinge.LengthSquared() > 1e-10f && float.IsFinite(bendTo) && float.IsFinite(bendNow)) {
-            var bend = Quaternion.CreateFromAxisAngle(Vector3.Normalize(hinge), bendTo - bendNow);
-            RotateSubtree(body, pose, fore, elbow, bend, s.Touched);
-            wrist = elbow + Vector3.Transform(toWrist, bend);
-        }
-        if((wrist - shoulder).LengthSquared() > 1e-8f && (goal - shoulder).LengthSquared() > 1e-8f) {
-            var swing = FromTo(wrist - shoulder, goal - shoulder);
-            if(float.IsFinite(swing.W) && float.IsFinite(swing.X)) RotateSubtree(body, pose, upper, shoulder, swing, s.Touched);
-        }
+        ReachInPlane(body, pose, upper, fore, shoulder, elbow, wrist, goal, s.Touched, near: nearest, far: furthest);
     }
 
     /// <summary>A pose taken from a posed pair (each bone's turn in the model) made into turns this skeleton's joints
@@ -1773,22 +1760,8 @@ public sealed partial class Plugin {
             var goal = Vector3.Lerp(wrist, palmTo - (palmNow - wrist), Math.Clamp(w, 0f, 1f));
             float upperLong = Vector3.Distance(shoulder, elbow), foreLong = Vector3.Distance(elbow, wrist);
             if(!ArmRange(upperLong, foreLong, 0.995f, out var nearest, out var furthest) || !float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) continue;
-            // the elbow bent as far as the distance takes
-            var far = Math.Clamp(Vector3.Distance(shoulder, goal), nearest, furthest);
-            var bendTo = MathF.Acos(Math.Clamp((upperLong * upperLong + foreLong * foreLong - far * far) / (2 * upperLong * foreLong), -1f, 1f));
-            Vector3 toShoulder = shoulder - elbow, toWrist = wrist - elbow;
-            var bendNow = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(toShoulder), Vector3.Normalize(toWrist)), -1f, 1f));
-            var hinge = Vector3.Cross(toShoulder, toWrist);
-            if(hinge.LengthSquared() > 1e-10f && float.IsFinite(bendTo) && float.IsFinite(bendNow)) {
-                var bend = Quaternion.CreateFromAxisAngle(Vector3.Normalize(hinge), bendTo - bendNow);
-                RotateSubtree(body, pose, fore, elbow, bend, s.Touched);
-                wrist = elbow + Vector3.Transform(toWrist, bend);
-            }
-            // ...then the whole arm swung from the shoulder, so the wrist is there
-            if((wrist - shoulder).LengthSquared() > 1e-8f && (goal - shoulder).LengthSquared() > 1e-8f) {
-                var swing = FromTo(wrist - shoulder, goal - shoulder);
-                if(float.IsFinite(swing.W) && float.IsFinite(swing.X)) RotateSubtree(body, pose, upper, shoulder, swing, s.Touched);
-            }
+            // the elbow bent as far as the distance takes, then the whole arm swung from the shoulder, so the wrist is there
+            ReachInPlane(body, pose, upper, fore, shoulder, elbow, wrist, goal, s.Touched, near: nearest, far: furthest);
         }
     }
 

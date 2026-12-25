@@ -230,7 +230,7 @@ public sealed partial class Plugin {
                 changed |= Slider("Back", ref config.ElbowBack, -1f, 2f, "%.2f", "How much the elbow points back (negative: forward).");
                 changed |= Slider("Turn (deg)", ref config.ElbowTurn, -180f, 180f, "%.0f", "Swings the elbow round the shoulder-to-hand line.");
                 changed |= UiToggle("Elbow bends the other way", ref config.ElbowFlip);
-                if(ImGui.IsItemHovered()) PluginTip.Text("Tick if the arm bends backwards at the elbow.");
+                if(ImGui.IsItemHovered()) PluginTip.Text("Tick if the arm bends backwards at the elbow. Only for a hand that's holding something.");
                 changed |= UiToggle("Keep the arm out of the body", ref config.AvoidBody);
                 if(ImGui.IsItemHovered()) PluginTip.Text("Penis grip: swings the elbow a little (75 degrees at most) if the arm would sink into your\nwaist / belly / hips. A light touch and the shoulder / armpit don't count.");
                 changed |= Slider("Arm thickness", ref config.ArmClearance, 0.3f, 2.5f, "%.2f", "How thick the arm counts as when keeping it out of the body (1 = about 8 cm upper arm, 6.5 cm forearm).");

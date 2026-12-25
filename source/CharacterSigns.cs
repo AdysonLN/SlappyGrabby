@@ -482,7 +482,7 @@ public sealed partial class Plugin {
     private sealed class SignArm(int side, SignChoice choice) {
         public ActorOne? PreviewActor;
         public readonly int Side = side;
-        public readonly HandHold Wrist = new() { Side = side };
+        public readonly PutArm Put = new();
         public readonly float[] Shape = GestureShape(choice.Kind, side);
         private readonly float[] startShape = GestureShape(choice.Kind, side);
         private readonly float[]? accentShape = AccentShape(choice.Kind, side);

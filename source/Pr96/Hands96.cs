@@ -684,6 +684,12 @@ public sealed partial class Plugin {
                     (crouchBases ??= new())[index] = body.Last.TryGetValue(index, out var kissWrote) && kissWrote.Valid && Same(*bone, kissWrote.Result) ? kissWrote.Base : *bone;
                     continue;
                 }
+                // (its elbow swung by hand while it was doing nothing: from there - FreeElbow.cs)
+                if(SwungFree(actor, side, index)) {
+                    starts[index] = *bone;
+                    (crouchBases ??= new())[index] = GameUnder(body, actor, index, *bone);
+                    continue;
+                }
                 if(crouchedNow != null) {
                     starts[index] = *bone;
                     (crouchBases ??= new())[index] = crouchedNow.Contains(index) && body.Last.TryGetValue(index, out var crouchWrote) && crouchWrote.Valid ? crouchWrote.Base : *bone;

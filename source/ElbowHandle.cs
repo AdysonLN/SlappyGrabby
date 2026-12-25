@@ -13,26 +13,29 @@ namespace GrabbySlappy;
 // the shoulder to the hand - the hand stays. Kept as an angle on top of where the elbow goes by itself, so it still follows the
 // hand moved after. Pairs are told the angle; an older plugin, about where that has the elbow.
 public sealed partial class Plugin {
-    /// <summary>An arm as posed (model space), and its elbow's way off the line from the shoulder to the wrist (the chest's frame).</summary>
-    private readonly record struct ArmJoints(Vector3 Shoulder, Vector3 Elbow, Vector3 Wrist, Vector3 Way, int Frame);
+    /// <summary>An arm as posed (model space), and its elbow's way off the line from the shoulder to the wrist (the chest's frame).
+    /// How far the elbow's swung by hand (radians, outward) and how far in and out it could be - an arm that's held to that.</summary>
+    private readonly record struct ArmJoints(Vector3 Shoulder, Vector3 Elbow, Vector3 Wrist, Vector3 Way, int Frame, float Swing, Vector2? Room);
 
     private (nint Who, int Side, string Of)? elbowDrag;   // (the one in hand: whose, which, the sign's or the toy's)
-    private Vector2 elbowGrabbed;                         // (the mouse off the elbow as it was taken)
+    private Vector2 elbowGrabbed;                         // (the mouse off the spot on the arm as it was taken)
+    private float elbowAlong;                             // (that spot: how far down the forearm from the elbow)
 
     private static float SwingWrap(float a) => float.IsFinite(a) ? a - MathF.Tau * MathF.Round(a / MathF.Tau) : 0;
     /// <summary>One angle on its way to another, the short way round.</summary>
     internal static float SwingBetween(float a, float b, float t) => SwingWrap(a + SwingWrap(b - a) * t);
 
-    /// <summary>The elbow's way swung round the arm's line (the same angle: outward on either side).</summary>
-    private static Vector3 ElbowSwung(Vector3 pole, Vector3 reach, float swing, float outward) =>
-        swing == 0 ? pole : Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(SafeNormal(reach, Vector3.UnitZ), swing * outward));
-
-    private unsafe ArmJoints ArmJointsOf(hkaPose* pose, int upper, int fore, int hand, Quaternion heading) {
+    private unsafe ArmJoints ArmJointsOf(hkaPose* pose, int upper, int fore, int hand, Quaternion heading, (float Swing, Vector2 Room)? swung = null) {
         if(!Read(pose, upper, out var a, out _) || !Read(pose, fore, out var b, out _) || !Read(pose, hand, out var c, out _)) return default;
         var dir = SafeNormal(c - a, Vector3.UnitZ);
         var off = b - a;
-        return new ArmJoints(a, b, c, Vector3.Transform(SafeNormal(off - dir * Vector3.Dot(off, dir), -Vector3.UnitY), Quaternion.Inverse(heading)), renderFrame);
+        return new ArmJoints(a, b, c, Vector3.Transform(SafeNormal(off - dir * Vector3.Dot(off, dir), -Vector3.UnitY), Quaternion.Inverse(heading)), renderFrame, swung?.Swing ?? 0, swung?.Room);
     }
+
+    /// <summary>An elbow's angle as it's dragged: <paramref name="by"/> on from where it's got to, no further than the arm goes - else it ran on
+    /// past the limit, and had to be dragged all the way back before the elbow moved again.</summary>
+    private static float ElbowDragged(in ArmJoints arm, float by) =>
+        arm.Room is { } room ? Math.Clamp(SwingWrap(arm.Swing + by), room.X, room.Y) : SwingWrap(arm.Swing + by);
 
     /// <summary>What an older plugin's told: a pull strong enough to have the elbow about there (it only knows pulls) - in steps,
     /// not another word of it for every sway of the arm.</summary>
@@ -41,8 +44,8 @@ public sealed partial class Plugin {
         return SafeNormal(steps, -Vector3.UnitY) * 2.9f;
     }
 
-    /// <summary>How far round the elbow has to go to be nearest a spot on the screen: looked for near where it is, so it never
-    /// jumps to the far side. (Radians, round the line from the shoulder to the wrist.)</summary>
+    /// <summary>How far round the elbow (or a spot on the forearm) has to go to be nearest a spot on the screen: looked for near
+    /// where it is, so it never jumps to the far side. (Radians, round the line from the shoulder to the wrist.)</summary>
     private static float ElbowToward(Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector2 goal, Func<Vector3, Vector2?> toScreen) {
         var dir = SafeNormal(wrist - shoulder, Vector3.UnitZ);
         var middle = shoulder + dir * Vector3.Dot(elbow - shoulder, dir);
@@ -73,24 +76,32 @@ public sealed partial class Plugin {
         return best;
     }
 
-    /// <summary>How far the mouse is off an elbow (pixels; 0 or less: on it) - the band round it if that can be lit, else its circle.</summary>
-    private bool MouseOffElbow(nint who, int side, Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector2 mouse, float radius, Func<Vector3, Vector2?> toScreen, out Vector2 screen, out float off, out bool lit) {
+    /// <summary>How far the mouse is off an elbow and the forearm below it (pixels; 0 or less: on it) - the band round it if that can be
+    /// lit, else its circle. <paramref name="along"/>: how far down the forearm it is.</summary>
+    private bool MouseOffElbow(nint who, int side, Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector2 mouse, float radius, Func<Vector3, Vector2?> toScreen, out Vector2 screen, out float off, out bool lit, out float along) {
         screen = default;
         off = float.MaxValue;
         lit = false;
+        along = 0;
         if(toScreen(elbow) is not { } at) return false;
         screen = at;
         off = Vector2.Distance(mouse, at) - radius;
-        if(!HandleReady(who, side, PosePart.Elbow) || !ScreenWays(elbow, out var ways, out _) ||
-           toScreen(Vector3.Lerp(elbow, shoulder, ElbowBand)) is not { } above || toScreen(Vector3.Lerp(elbow, wrist, ElbowBand)) is not { } below) return true;
-        lit = true;
-        off = MathF.Min(DistanceToSegment(mouse, at, above), DistanceToSegment(mouse, at, below)) - ways.Length() * .17f * Vector3.Distance(shoulder, elbow);
+        var ready = HandleReady(who, side, PosePart.Elbow);
+        if(!ScreenWays(elbow, out var ways, out _) ||
+           toScreen(Vector3.Lerp(elbow, shoulder, ElbowBand)) is not { } above || toScreen(Vector3.Lerp(elbow, wrist, ForeBand)) is not { } below) return true;
+        // (the band that can't be lit - its skin still being read, the preview off: taken all along it the same, or by the circle)
+        lit = ready;
+        float up = DistanceToSegment(mouse, at, above), down = DistanceToSegment(mouse, at, below);
+        var band = MathF.Min(up, down) - ways.Length() * .17f * Vector3.Distance(shoulder, elbow);
+        off = lit ? band : MathF.Min(band, off);
+        var fore = below - at;
+        if(down < up && fore.LengthSquared() > 1) along = ForeBand * Math.Clamp(Vector2.Dot(mouse - at, fore) / fore.LengthSquared(), 0, 1);
         return true;
     }
 
     /// <summary>An elbow's handle: lit under the mouse, dragged round - a double click: back to by itself. True: changed, the
-    /// new angle out. A hand under the mouse has it first. <paramref name="shown"/>: the angle it's got to, as drawn.</summary>
-    private bool ElbowHandle(string of, nint who, int side, in ArmJoints arm, float swing, float shown, bool mirrors, out float now) {
+    /// new angle out. A hand under the mouse has it first.</summary>
+    private bool ElbowHandle(string of, nint who, int side, in ArmJoints arm, float swing, bool mirrors, out float now) {
         now = swing;
         var mine = elbowDrag == (who, side, of);
         if(renderFrame - arm.Frame > 3 || (signGizmoBusy || signGizmoDrag >= 0 || toyGizmoDrag >= 0 || elbowDrag != null) && !mine) return false;
@@ -101,7 +112,7 @@ public sealed partial class Plugin {
         var io = ImGui.GetIO();
         var scale = UiScale;
         var radius = 17 * scale;
-        if(!MouseOffElbow(who, side, shoulderW, elbowW, wristW, io.MousePos, radius, Screen, out var screen, out var off, out var lit)) return false;
+        if(!MouseOffElbow(who, side, shoulderW, elbowW, wristW, io.MousePos, radius, Screen, out var screen, out var off, out var lit, out var along)) return false;
         var circle = !lit || !HandleSeen(who, side, PosePart.Elbow);
         var over = off <= 0;
         if(!mine && off > 50 * scale) return false;
@@ -109,7 +120,7 @@ public sealed partial class Plugin {
             LightHandle(who, side, PosePart.Elbow, off, over, mine);
             if(!mine && !over && !circle) return false;
         }
-        ImGui.SetNextWindowPos((lit && (mine || over) ? io.MousePos : screen) - new Vector2(radius), ImGuiCond.Always);
+        ImGui.SetNextWindowPos((mine || over ? io.MousePos : screen) - new Vector2(radius), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         bool held = false, hovered = false, changed = false;
@@ -117,7 +128,7 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2));
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated()) { elbowDrag = (who, side, of); elbowGrabbed = io.MousePos - screen; mine = true; }
+            if(ImGui.IsItemActivated()) { elbowDrag = (who, side, of); elbowAlong = along; elbowGrabbed = io.MousePos - (Screen(Vector3.Lerp(elbowW, wristW, along)) ?? screen); mine = true; }
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
                 signGizmoBusy = true;
@@ -126,9 +137,9 @@ public sealed partial class Plugin {
             }
             if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { changed = swing != 0; now = 0; }
             else if(held && io.MouseDelta != Vector2.Zero) {
-                var by = ElbowToward(shoulderW, elbowW, wristW, io.MousePos - elbowGrabbed, Screen);
+                var by = ElbowToward(shoulderW, Vector3.Lerp(elbowW, wristW, elbowAlong), wristW, io.MousePos - elbowGrabbed, Screen);
                 // (0 is "by itself": swung right back to it, a hair off)
-                now = SwingWrap(shown + by * (side == 0 ? 1 : -1));
+                now = ElbowDragged(arm, by * (side == 0 ? 1 : -1));
                 if(now == 0 && by != 0) now = 1e-3f;
                 changed = now != swing;
             }
@@ -146,7 +157,7 @@ public sealed partial class Plugin {
 
     // ---- the band: the piece of whatever's worn there, or of the skin, round the elbow
 
-    private const float ElbowBand = .3f;   // (each way from the elbow, of the way to the shoulder / the wrist)
+    private const float ElbowBand = .3f, ForeBand = .6f;   // (from the elbow, of the way to the shoulder / the wrist)
 
     private static bool ElbowBone(string bone, string side) => bone.EndsWith("_" + side, StringComparison.Ordinal) &&
         (bone.StartsWith("j_ude_", StringComparison.Ordinal) || bone.StartsWith("n_hhiji", StringComparison.Ordinal) || bone.StartsWith("iv_nitoukin", StringComparison.Ordinal));
@@ -160,14 +171,14 @@ public sealed partial class Plugin {
         if(upper < .02f || fore < .02f) return null;
         up /= upper;
         down /= fore;
-        var band = ElbowBand * MathF.Min(upper, fore);
+        float band = ElbowBand * MathF.Min(upper, fore), below = ForeBand * fore;
         // (off the arm as far as this - a cape, a loose hem hung on its bones - isn't round the elbow)
         var most = .6f * upper;
         return CollectGhostPart(cloud, mesh, bone => ElbowBone(bone, s), reshape, 1.5f, at => {
             var off = at - elbow.At;
             float a = Vector3.Dot(off, up), b = Vector3.Dot(off, down);
             var along = MathF.Max(a, b);
-            return (off - (a > b ? up : down) * along).Length() > most ? float.NaN : (a > b ? -a : b) / band;
+            return (off - (a > b ? up : down) * along).Length() > most ? float.NaN : a > b ? -a / band : b / below;
         }, band: true);
     }
 

@@ -113,37 +113,20 @@ public sealed partial class Plugin {
             // spot, reached for it again next frame and was held back again: it jumped about. Its elbow and wrist are held
             // in the reach itself)
             if(handsPosedNow.TryGetValue(actor, out var handsPosed) && handsPosed.Contains(index)) continue;
+            // (an elbow swung by hand, the arm left so since: within its own ranges already)
+            if(ArmOrHandSide(name) is var armSide and >= 0 && SwungFree(actor, armSide, index) && FreeArmLeft(actor, armSide, hand, pose, out _)) continue;
             var turn = Quaternion.Normalize(new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W));
             var upTurn = Quaternion.Normalize(new Quaternion(up->Rotation.X, up->Rotation.Y, up->Rotation.Z, up->Rotation.W));
             var r = pose->Skeleton->ReferencePose[index].Rotation;
             var rest = Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W));
-            var off = Quaternion.Normalize(Quaternion.Inverse(rest) * Quaternion.Inverse(upTurn) * turn);
-            if(off.W < 0) off = Quaternion.Negate(off);
             // (split as measured: the twist round X, the bend left over)
-            var twistQ = new Quaternion(off.X, 0f, 0f, off.W);
-            if(twistQ.LengthSquared() < 1e-10f) continue;
-            twistQ = Quaternion.Normalize(twistQ);
-            var twist = 2f * MathF.Atan2(twistQ.X, twistQ.W) * 180f / MathF.PI;
-            if(twist > 180f) twist -= 360f;
-            if(twist < -180f) twist += 360f;
-            var bendQ = Quaternion.Normalize(off * Quaternion.Inverse(twistQ));
-            if(bendQ.W < 0) bendQ = Quaternion.Negate(bendQ);
-            var bendAngle = 2f * MathF.Acos(Math.Clamp(bendQ.W, -1f, 1f));
-            var bs = MathF.Sqrt(MathF.Max(1f - bendQ.W * bendQ.W, 0f));
-            var bendVec = (bs > 1e-6f ? new Vector3(bendQ.X, bendQ.Y, bendQ.Z) / bs * bendAngle : Vector3.Zero) * (180f / MathF.PI);
+            var vec = Ape.Posing.JointLimits.Angles(rest, Quaternion.Inverse(upTurn) * turn);
             var room = JointLimitRoom;
-            var twistIn = Math.Clamp(twist, twistMin - room, twistMax + room);
-            var bendIn = new Vector2(Math.Clamp(bendVec.Y, bendMin.X - room, bendMax.X + room), Math.Clamp(bendVec.Z, bendMin.Y - room, bendMax.Y + room));
-            var vec = new Vector3(twist, bendVec.Y, bendVec.Z);
-            var inside = new Vector3(twistIn, bendIn.X, bendIn.Y);
+            var inside = new Vector3(Math.Clamp(vec.X, twistMin - room, twistMax + room), Math.Clamp(vec.Y, bendMin.X - room, bendMax.X + room), Math.Clamp(vec.Z, bendMin.Y - room, bendMax.Y + room));
             if(!float.IsFinite(inside.X + inside.Y + inside.Z) || Vector3.DistanceSquared(inside, vec) < 0.01f) continue;
             held = true;
             // (back to the edge: the bend, then the twist - round its own joint, what hangs on it along)
-            var bendHeld = new Vector3(0f, bendIn.X, bendIn.Y);
-            var bendHeldAngle = bendHeld.Length() * MathF.PI / 180f;
-            var bendHeldQ = bendHeldAngle > 1e-6f ? Quaternion.CreateFromAxisAngle(Vector3.Normalize(bendHeld), bendHeldAngle) : Quaternion.Identity;
-            var heldOff = Quaternion.Normalize(bendHeldQ * Quaternion.CreateFromAxisAngle(Vector3.UnitX, twistIn * MathF.PI / 180f));
-            var want = Quaternion.Normalize(upTurn * rest * heldOff);
+            var want = Quaternion.Normalize(upTurn * Ape.Posing.JointLimits.FromAngles(rest, inside));
             var by = Quaternion.Normalize(want * Quaternion.Inverse(turn));
             if(!float.IsFinite(by.W + by.X + by.Y + by.Z)) continue;
             var at = ToVector(bone->Translation);
