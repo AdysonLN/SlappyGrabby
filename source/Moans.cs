@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using System.Numerics;
 using System.Text.Json;
 using Dalamud.Bindings.ImGui;
@@ -86,21 +85,15 @@ public sealed partial class Plugin {
     // strong syllable even on a take with a long quiet tail. The crossing rate
     // gives a small preference to noisier, breathier takes at low intensity.
     private readonly Dictionary<string, float[]> moanLevels = new();
-    private readonly Dictionary<string, Task<(float[] Clip, float[] Levels)?>> moanReads = new();
+    private sealed record MoanRead(float[] Clip, float[] Levels);
+    private readonly ReadAgain<MoanRead> moanReads = new((family, ex) => Log.Warning($"[moan] {family} couldn't be read: {ex?.Message ?? "not there"}"));
 
     /// <summary>A voice's file read and its takes compared: in the background, the first time it's wanted (it took long
     /// enough to be seen as a hitch). False: not yet - or it isn't there.</summary>
     private bool MoanReady(string family) {
         if(moanLevels.ContainsKey(family)) return true;
-        if(!moanReads.TryGetValue(family, out var read)) {
-            soundClips.TryGetValue(family, out var known);
-            moanReads[family] = Task.Run<(float[], float[])?>(() => {
-                try { return (known ?? OggClip(family)) is { } audio ? (audio, MoanLevels(family, audio)) : null; }
-                catch(Exception ex) { Log.Warning($"[moan] {family} couldn't be read: {ex.Message}"); return null; }
-            });
-            return false;
-        }
-        if(!read.IsCompleted || read.Result is not { } got) return false;
+        soundClips.TryGetValue(family, out var known);
+        if(moanReads.Of(family, clock.Elapsed.TotalSeconds, () => (known ?? OggClip(family)) is { } audio ? new(audio, MoanLevels(family, audio)) : null) is not { } got) return false;
         soundClips[family] = got.Clip;
         moanLevels[family] = got.Levels;
         return true;
