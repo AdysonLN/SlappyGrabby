@@ -1518,6 +1518,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         carryNow = Array.Empty<CarryPair>(); carryEase.Clear();
         Try(HideCarriedWeapons);   // (nobody carried now: their weapons shown again)
         Try(SequenceStop);
+        heartCan = heartPressed = 0;   // (pressed over IPC and not done yet: not done once it's on again)
         Try(ClearDpsWatch);
         Try(RemoveAllLeashActors);
         Say("[Slappy & Grabby] turned off - everything stopped, sync disconnected.");
@@ -1611,7 +1612,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step("timeline partner", UpdateTimelinePartner);
         Step("timeline sequence", UpdateSequence);
         Step("solo climax", UpdateSoloSeq);
-        Step("dps speed", UpdateDpsSpeed);
+        Step("dps speed", UpdateDpsSpeed, () => animPacing = []);   // (it failed: nobody told that their speed's ours - Anim.Paced)
         Step("receiver shoot", UpdateReceiverShoot);
         Step("carry", UpdateCarry);
         Step("tail drag", UpdateTailDrag);

@@ -76,6 +76,16 @@ public sealed partial class Plugin {
         catch(Exception ex) { Log.Warning(ex, $"[ipc] {what}: {ex.Message}"); }
     }
 
+    // (the ones called every frame: the body made once, what it's called with passed on)
+    private static T IpcTry<A, T>(string what, Func<A, T> body, A with, T otherwise) {
+        try { return body(with); }
+        catch(Exception ex) { Log.Warning(ex, $"[ipc] {what}: {ex.Message}"); return otherwise; }
+    }
+    private static void IpcTry<A>(string what, Action<A> body, A with) {
+        try { body(with); }
+        catch(Exception ex) { Log.Warning(ex, $"[ipc] {what}: {ex.Message}"); }
+    }
+
     /// <summary>(Every frame, and as pairs go) the IPC marks of pairs no longer posed: dropped.</summary>
     private void DpsPoseByIpcPrune() {
         if(dpsPoseByIpc.Count > 0) dpsPoseByIpc.RemoveWhere(k => !dpsPose.Any(p => p.Giver == k.Giver && p.Receiver == k.Receiver));

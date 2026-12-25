@@ -62,6 +62,13 @@ public sealed partial class Plugin {
         // that keeps them in time by itself would pull against it. No new Anim.Version: they check it for that very number)
         var place = Interface.GetIpcProvider<int[], object>("GrabbySlappy.Anim.HoldPlace");
         Add(() => place.RegisterAction(indexes => IpcTry("Anim.HoldPlace", () => IpcAnimHold(indexes, paced: true))), place.UnregisterAction);
+        // (how fast those play by its doing: our speed goes on top of that. Called every frame, both - nothing made anew for a call)
+        Action<float> setPace = IpcAnimPace;
+        var pace = Interface.GetIpcProvider<float, object>("GrabbySlappy.Anim.Pace");
+        Add(() => pace.RegisterAction(rate => IpcTry("Anim.Pace", setPace, rate)), pace.UnregisterAction);
+        Func<int, bool> isPaced = IpcAnimPaced;
+        var paced = Interface.GetIpcProvider<int, bool>("GrabbySlappy.Anim.Paced");
+        Add(() => paced.RegisterFunc(index => IpcTry("Anim.Paced", isPaced, index, false)), paced.UnregisterFunc);
         ipcAnimReceived = Interface.GetIpcProvider<string, int, string, string, long, object>("GrabbySlappy.Anim.Received");
     }
 
@@ -259,6 +266,13 @@ public sealed partial class Plugin {
     /// left that to us (SpeedByIpc).</summary>
     private bool AnimHeld(nint actor) => actor != 0 && Environment.TickCount64 - animHeldAt < AnimHereFor && Array.IndexOf(animHeld, actor) >= 0;
 
+    private float animPace = 1f;                 // (Anim.Pace: how fast the ones held by HoldPlace play by the other plugin's doing...)
+    private long animPaceAt = -AnimHereFor;      // (...and when it last said so)
+    private volatile nint[] animPacing = Array.Empty<nint>();   // (whose speed or time is written here now - as the last frame drawn had it)
+
+    /// <summary>The rate the other plugin plays this one at, held by HoldPlace - null: none.</summary>
+    private float? AnimPaceOf(nint actor) => AnimPace.Of(animPace, Environment.TickCount64 - animPaceAt < AnimHereFor, animHeldPaced && AnimHeld(actor));
+
     private bool AnimHolding => animHeld.Length > 0 && Environment.TickCount64 - animHeldAt < AnimHereFor;
 
     /// <summary>One of the other plugin's is on, or getting there: you're in it, or you've asked someone. (Yours that failed is
@@ -337,8 +351,18 @@ public sealed partial class Plugin {
         animHeld = held;
         animHeldPaced = paced;
         animHeldAt = Environment.TickCount64;
+        if(indexes.Length == 0) animPaceAt = -AnimHereFor;   // (let go of: its rate too - not the next ones' it holds)
         if(held.Length > 0) ReleaseTimedByIpc();
         // (your place is the other plugin's as well: no offset of a line-up under it)
         if(taken) { CancelLineUp(false); ResetLineUpOffset(); }
     }
+
+    private void IpcAnimPace(float rate) {
+        if(!Framework.IsInFrameworkUpdateThread || !AnimPace.Ok(rate)) return;
+        animPace = rate;
+        animPaceAt = Environment.TickCount64;
+    }
+
+    /// <summary>The DPS speed (not at 100%) or the climax sequence is on this one: its speed, or its time, is written here.</summary>
+    private bool IpcAnimPaced(int index) => Framework.IsInFrameworkUpdateThread && IpcActorAt(index) is var actor and not 0 && Array.IndexOf(animPacing, actor) >= 0;
 }

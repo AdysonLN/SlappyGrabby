@@ -24,7 +24,7 @@ public sealed partial class Plugin {
     private double groupClimaxReadyAt;      // (the group climax again from then)
     private int heartBindAsked, heartBindShown = 19, heartBindDrawnFrame = -10;   // (the popup last drawn: the UI's frame number)
     private double heartCameFor = -1;   // (the climax whose coming the wait's been started from)   // (right-clicked: the heart 19, Cum 20, Aimed cum 21)
-    private bool sequenceWasOn;             // (the climax sequence playing last frame - its end starts the wait)
+    private bool sequenceWasOn;             // (your climax sequence playing last frame - its end starts the wait)
     private readonly double[] soloBeats = new double[6];
     private int soloBeatNext = 6;
     private double soloAt;
@@ -99,16 +99,9 @@ public sealed partial class Plugin {
                 heartDragged = true;
                 config.HeartAt += ImGui.GetIO().MouseDelta;
             }
-            // (the wait: 15 seconds from when the group climax is over - while it plays, nothing to click, nothing greyed)
-            // (the climax's build-up: how long till you come - once you have, the wait starts from then)
-            double build = 0;
-            foreach(var part in TestSequence) { if(part.Mode == 2) break; build += part.Length; }
+            var build = SequenceBuild();
             var sinceStart = now - seqAt;
             var building = SequenceOn && !SequenceWatching && sinceStart < build;
-            if(SequenceOn && !SequenceWatching && sinceStart >= build && heartCameFor != seqAt) { heartCameFor = seqAt; groupClimaxReadyAt = seqAt + build + 15; }
-            if(sequenceWasOn && !SequenceOn && heartCameFor < 0) groupClimaxReadyAt = now + 15;   // (stopped before coming)
-            if(!SequenceOn) heartCameFor = -1;
-            sequenceWasOn = SequenceOn;
             var cooling = inDps && now < groupClimaxReadyAt;
             var playing = SequenceOn || ClimaxOn;
             if(ImGui.IsItemDeactivated()) {
@@ -167,14 +160,13 @@ public sealed partial class Plugin {
                 draw.AddText(centre + new Vector2(-size.X / 2, heart * 0.5f + 2f * scale), ImGui.GetColorU32(Vector4.One), text);
             }
             // the little ones - out of the heart, each to its corner
-            var dirty = Client.IsGPosing ? GposeFluid : KeptCount > 0 && CumOnMe(me);   // (GPose: any fluid at all - all of it cleaned up)
+            var dirty = HeartDirty(me);
             // (GPose, an actor targeted: its Push out and Cum are theirs)
             var actor = HeartGposeActor();
-            var filled = Client.IsGPosing ? GposeActorFilled(actor) : holeFilled[0] || holeFilled[1];
+            var filled = HeartFilled(actor);
             var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(1, 1) };
-            var penis = actor != 0 ? GposeActorHasPenis(actor) : MeHasPenis;
             var mine = actor == 0 || actor == me;   // (GPose, yourself targeted: yours)
-            var pussy = !penis && (mine ? MeHasPussy : FluidActor(actor) && FingeredInWords(actor));   // (no penis, a pussy: the same button - it squirts)
+            var (penis, pussy) = HeartCums(actor, mine);
             for(var b = 0; b < 4; b++) {
                 if(b == 0 && !penis && !pussy) continue;   // (Cum: only with something to come out of)
                 if(idle && (b == 1 || (b == 3 && !filled))) continue;   // (greyed: Cum and Clean up only - Push out too while full)
@@ -330,6 +322,24 @@ public sealed partial class Plugin {
         draw.AddImage(wrap.Handle, min, min + new Vector2(px), Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(tint.X, tint.Y, tint.Z, alpha)));
     }
 
+    /// <summary>The climax's build-up: how long till you come.</summary>
+    private static double SequenceBuild() {
+        double build = 0;
+        foreach(var part in TestSequence) { if(part.Mode == 2) break; build += part.Length; }
+        return build;
+    }
+
+    /// <summary>(Every frame, the heart drawn or not) the wait: 15 seconds from when you came in the group climax, or from when
+    /// it was stopped before that - while it plays, nothing to click, nothing greyed. One only watched: not yours, no wait.</summary>
+    private void HeartWait(double now) {
+        var mine = SequenceOn && !SequenceWatching;
+        var build = SequenceBuild();
+        if(mine && now - seqAt >= build && heartCameFor != seqAt) { heartCameFor = seqAt; groupClimaxReadyAt = seqAt + build + 15; }
+        if(sequenceWasOn && !mine && heartCameFor < 0) groupClimaxReadyAt = now + 15;   // (stopped before coming)
+        if(!mine) heartCameFor = -1;
+        sequenceWasOn = mine;
+    }
+
     /// <summary>The big heart pressed (or its key, or /slappy dps climax): in a DPS, the climax - everyone in it with you;
     /// otherwise you come.</summary>
     private void HeartClimax(bool inDps, double now) {
@@ -341,6 +351,62 @@ public sealed partial class Plugin {
         else if(GrabbingTits && grabTitsOf != (SelfActor()?.Address ?? 0)) GrabTitsClimax();
         else if(SoloSeqOn || OnYourself()) SoloSeqStart();
         else if(!ClimaxOn) { ClimaxStart(); if(ClimaxOn) CountClimax(); }   // (the big heart: a climax for the stats)
+    }
+
+    /// <summary>The big heart pressed now would start something - HeartClimax, one way after another.</summary>
+    private bool HeartClimaxCan(bool inDps, double now) {
+        if(!Client.IsGPosing && HeartGposeActor() != 0) return true;
+        if(inDps) return !SequenceOn && !ClimaxOn && now >= groupClimaxReadyAt;
+        if(GrabbingTits && grabTitsOf != (SelfActor()?.Address ?? 0)) return !DrawnLalafell(grabTitsOf) && SoloT(grabTitsOf) < 0 && GrabTitsHeartT < 0;
+        if(SoloSeqOn || OnYourself()) return !SoloSeqOn && !ClimaxOn && !ReceiverClimaxOn && !SequenceOn;
+        return !ClimaxOn && MeHasPenis;
+    }
+
+    // ------------------------------------------------ what the heart can do now: for its buttons, and told over IPC (IpcLive.cs)
+
+    private volatile int heartCan;       // (as the last frame drawn had it: 1 the climax, 2 Cum, 4 Clean up, 8 Push out)
+    private volatile int heartPressed;   // (pressed over IPC, the same bits: done as the next frame's drawn)
+    private const int HeartAskedFor = 3000;
+    private long heartAskedAt = -HeartAskedFor;   // (when it was last asked for: worked out only while it is)
+
+    /// <summary>You're coming, or about to: Cum has nothing to start - and would start the body's over each time.</summary>
+    private bool HeartCumBusy => ClimaxOn || ReceiverClimaxOn || receiverClimaxAsked || SoloSeqOn;
+
+    /// <summary>Something's going that the heart is for (else it's greyed, if it's out at all).</summary>
+    // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
+    // (fingering yourself: the heart too - its climax is your own, built up to)
+    private bool HeartGoing(bool inDps) =>
+        StrokingYourself() || FingeringYourself() || ToyOnMe() || GrabbingTits || GrabbedTitsNow(SelfActor()?.Address ?? 0) || SoloSeqOn || inDps || CumGroupCount > 0 || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
+
+    /// <summary>Something for Clean up (GPose: any fluid at all - all of it cleaned up).</summary>
+    private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : KeptCount > 0 && CumOnMe(me);
+
+    /// <summary>Something for Push out.</summary>
+    private bool HeartFilled(nint actor) => Client.IsGPosing ? GposeActorFilled(actor) : holeFilled[0] || holeFilled[1];
+
+    /// <summary>Something for Cum to come out of - no penis, a pussy: the same button, it squirts.</summary>
+    private (bool Penis, bool Pussy) HeartCums(nint actor, bool mine) {
+        var penis = actor != 0 ? GposeActorHasPenis(actor) : MeHasPenis;
+        return (penis, !penis && (mine ? MeHasPussy : FluidActor(actor) && FingeredInWords(actor)));
+    }
+
+    /// <summary>What the heart can do now, as bits (heartCan) - out of GPose.</summary>
+    private int HeartCan(nint me, bool inDps, bool idle) {
+        if(Client.IsGPosing) return 0;
+        var actor = HeartGposeActor();
+        var (penis, pussy) = HeartCums(actor, actor == 0 || actor == me);
+        return (!idle && HeartClimaxCan(inDps, clock.Elapsed.TotalSeconds) ? 1 : 0) | ((penis || pussy) && !HeartCumBusy ? 2 : 0) | (HeartDirty(me) ? 4 : 0) | (HeartFilled(actor) ? 8 : 0);
+    }
+
+    /// <summary>Pressed over IPC since the last frame: as clicked - what can still be.</summary>
+    private void HeartPressesRun(nint me, bool inDps) {
+        var pressed = heartPressed & HeartCan(me, inDps, idle: !HeartGoing(inDps) && !ActorControlOn);
+        heartPressed = 0;
+        var now = clock.Elapsed.TotalSeconds;
+        if((pressed & 1) != 0) HeartClimax(inDps, now);
+        if((pressed & 2) != 0) HeartButton(0, me, inDps, now);
+        if((pressed & 4) != 0) HeartButton(2, me, inDps, now);
+        if((pressed & 8) != 0) HeartButton(3, me, inDps, now);
     }
 
     /// <summary>The climax key, /slappy dps climax: as the big heart.</summary>

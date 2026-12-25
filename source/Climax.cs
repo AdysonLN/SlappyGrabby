@@ -404,6 +404,7 @@ public sealed partial class Plugin {
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
             // (not played for you: let go of - not piling up, and all played at once later)
             climaxAsked.Clear(); remoteClimaxes.Clear(); remoteFloods.Clear(); gposeFloods.Clear();
+            heartCan = heartPressed = 0;
             return;
         }
         // (the marker: only while the DPS window's open on the Penis dropdown)
@@ -446,13 +447,14 @@ public sealed partial class Plugin {
                 SequenceStart(asker.Owner);
             }
         var inDps = DpsSpeedGroup().Count > 0;
-        // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
-        // (fingering yourself: the heart too - its climax is your own, built up to)
-        var going = stroking || FingeringYourself() || ToyOnMe() || GrabbingTits || GrabbedTitsNow(SelfActor()?.Address ?? 0) || SoloSeqOn || inDps || CumGroupCount > 0 || (ClimaxOn && cumSource == 0) || (SequenceOn && !SequenceWatching);
+        HeartWait(clock.Elapsed.TotalSeconds);
+        if(heartPressed != 0) HeartPressesRun(self.Address, inDps);   // (pressed over IPC - IpcLive.cs)
+        var going = HeartGoing(inDps);
         // (GPose with any fluid about: the heart out - its Clean up there for all of it)
         var gposeFluid = GposeFluid || GposeActorFilled(HeartGposeActor());   // (or the actor targeted there's full)
         // (an actor of yours controlled - Actor Controls: the heart out, its own)
         var controlling = ActorControlOn;
+        heartCan = Environment.TickCount64 - heartAskedAt < HeartAskedFor ? HeartCan(self.Address, inDps, idle: !going && !controlling) : 0;
         // (...out of GPose only: there, posing as another actor doesn't bring it up - the DPS window's heart button does)
         var bringsUp = controlling && !Client.IsGPosing;
         if(!going && !heartForced && !gposeFluid && !bringsUp) return;

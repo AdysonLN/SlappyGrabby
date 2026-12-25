@@ -120,21 +120,30 @@ public sealed partial class Plugin {
                 Chain(chain, ChainSpeed(chain));
             }
         foreach(var pointer in new List<nint>(dpsSpeedWhose.Keys)) {
+            // (paced by the other plugin: what's kept as its own is 1, whatever it was found at)
+            if(AnimPaceOf(dpsSpeedWhose[pointer].Actor) is { } paced) dpsSpeedOwn[pointer] = AnimPace.Own(paced, 1f);
             if(wanted.ContainsKey(pointer) || (sequenced != null && seqSpeeds.ContainsKey(pointer))) continue;
             ReleaseDpsControl(pointer);
         }
         foreach(var (pointer, target) in wanted) {
             var c = (hkaDefaultAnimationControl*)pointer;
             var owner = (target.Actor, (nint)c->hkaAnimationControl.Binding.ptr);
+            var pace = AnimPaceOf(target.Actor);
             if(!dpsSpeedWhose.TryGetValue(pointer, out var previous) || previous != owner) {
-                var current = c->PlaybackSpeed;
-                dpsSpeedOwn[pointer] = float.IsFinite(current) && current > 0 ? current : 1f;
+                dpsSpeedOwn[pointer] = AnimPace.Own(pace, c->PlaybackSpeed);
                 dpsSpeedWhose[pointer] = owner;
             }
-            c->PlaybackSpeed = dpsSpeedOwn[pointer] * target.Speed;
+            c->PlaybackSpeed = AnimPace.From(pace, dpsSpeedOwn[pointer]) * target.Speed;
         }
+        // (told over IPC - Anim.Paced: whose speed or time is written here now)
+        if(wanted.Count == 0 && sequenced == null) { animPacing = []; return; }
+        var pacing = new HashSet<nint>();
+        foreach(var target in wanted.Values) pacing.Add(target.Actor);
+        if(sequenced != null) foreach(var actor in sequenced) if(!SpeedByIpc(actor)) pacing.Add(actor);
+        animPacing = pacing.ToArray();
     }
 
+    /// <summary>An animation played at its own speed again - or at the rate the other plugin has it at now.</summary>
     private unsafe void ReleaseDpsControl(nint pointer) {
         var (actor, binding) = dpsSpeedWhose[pointer];
         dpsSpeedWhose.Remove(pointer);
@@ -143,8 +152,12 @@ public sealed partial class Plugin {
         if(!dpsSpeedOwn.TryRemove(pointer, out var own) || !ObjectAlive(actor) ||
             !AnimationControls(actor, includeEasedOut: true).Contains(pointer)) return;
         var c = (hkaDefaultAnimationControl*)pointer;
-        if((nint)c->hkaAnimationControl.Binding.ptr == binding) c->PlaybackSpeed = own;
+        if((nint)c->hkaAnimationControl.Binding.ptr == binding) PlayAtOwn(actor, c, own);
     }
+
+    /// <summary>One of theirs put back at its own speed - or, going on, at the other plugin's rate.</summary>
+    private unsafe void PlayAtOwn(nint actor, hkaDefaultAnimationControl* c, float own) =>
+        c->PlaybackSpeed = AnimPace.Back(AnimPaceOf(actor), own, leaving: c->EaseStatus is hkaDefaultAnimationControl.EaseStatusEnum.EasingOut or hkaDefaultAnimationControl.EaseStatusEnum.EasedOut);
 
     /// <summary>(Timing just given to the other plugin - or a DPS posed while it has it) what the speed and the sequence have
     /// of their animations: at their own speed again now - not at the next frame, over what it's set by then. Nothing when
@@ -158,11 +171,12 @@ public sealed partial class Plugin {
         foreach(var actor in dpsPose.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
             if(!SpeedByIpc(actor) || !ObjectAlive(actor)) continue;
             foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
-                if(seqSpeeds.Remove(pointer, out var speed)) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = speed;
+                if(seqSpeeds.Remove(pointer, out var speed)) PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
         }
     }
 
     private void RestoreDpsSpeed() {
+        animPacing = [];
         foreach(var pointer in new List<nint>(dpsSpeedWhose.Keys)) ReleaseDpsControl(pointer);
         dpsSpeedInGroup = false;
         dpsSpeedSeen = mainConfig.DpsSpeed = 1f;

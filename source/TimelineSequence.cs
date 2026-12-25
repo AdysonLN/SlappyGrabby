@@ -79,12 +79,13 @@ public sealed partial class Plugin {
         seqOralGroup = Array.Empty<nint>();
         moanPace = 1f;
         moanPaced.Clear();
-        // (each played on at its own speed again - only what's still playing)
-        var live = new HashSet<nint>();
-        foreach(var actor in TimelineGroup(SequenceLead())) if(ObjectAlive(actor)) live.UnionWith(AnimationControls(actor, includeEasedOut: true));
+        // (each played on at its own speed again, or the other plugin's rate - only what's still playing)
+        foreach(var actor in TimelineGroup(SequenceLead())) {
+            if(!ObjectAlive(actor)) continue;
+            foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
+                if(seqSpeeds.Remove(pointer, out var speed)) PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
+        }
         seqLead = 0;
-        foreach(var (pointer, speed) in seqSpeeds)
-            if(live.Contains(pointer)) ((hkaDefaultAnimationControl*)pointer)->PlaybackSpeed = speed;
         seqSpeeds.Clear();
     }
 
@@ -141,19 +142,20 @@ public sealed partial class Plugin {
         SequenceMood(group, p, now);
         // (only what plays this animation - the same length as it; the face's and the ears' own little ones left alone,
         // they came apart from the head held at another time)
-        var controls = new List<nint>();
+        var controls = new List<(nint At, float? Pace)>();   // (Pace: the rate the other plugin has it at, if it does)
         foreach(var actor in group) {
             if(SpeedByIpc(actor)) continue;   // (its playing's the other plugin's: it comes, at that speed)
+            var rate = AnimPaceOf(actor);
             var lead = TimelineBase(actor, out _, out var leadLength);
             foreach(var pointer in AnimationControls(actor)) {
                 var c = (hkaDefaultAnimationControl*)pointer;
                 var d = c->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration;
-                if(lead != null && MathF.Abs(d - leadLength) < 0.05f) controls.Add(pointer);
+                if(lead != null && MathF.Abs(d - leadLength) < 0.05f) controls.Add((pointer, rate));
             }
         }
-        foreach(var pointer in controls) {
+        foreach(var (pointer, rate) in controls) {
             var c = (hkaDefaultAnimationControl*)pointer;
-            if(!seqSpeeds.ContainsKey(pointer) && float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed > 0) seqSpeeds[pointer] = DpsOwnSpeed(pointer, c->PlaybackSpeed);
+            if(rate != null || (!seqSpeeds.ContainsKey(pointer) && float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed > 0)) seqSpeeds[pointer] = AnimPace.Own(rate, DpsOwnSpeed(pointer, c->PlaybackSpeed));
         }
         seqFrames = Math.Max(1, (int)MathF.Round(length * TimelineFps));
         var frameNow = time * TimelineFps;
@@ -233,10 +235,10 @@ public sealed partial class Plugin {
             // (a mouth bobbing on a shaft in it: paced by it too, against where it started - Oral.cs)
             seqOralPace = seqBase > 0.01f && float.IsFinite(speed) ? speed / seqBase : 1f;
             seqOralGroup = group.ToArray();
-            foreach(var pointer in controls) {
+            foreach(var (pointer, rate) in controls) {
                 var c = (hkaDefaultAnimationControl*)pointer;
                 var own = seqSpeeds.TryGetValue(pointer, out var s) ? s : 1f;
-                c->PlaybackSpeed = own * speed;
+                c->PlaybackSpeed = AnimPace.From(rate, own) * speed;
             }
             return;
         }
@@ -266,7 +268,7 @@ public sealed partial class Plugin {
         }
         seqFrame = at;
         var seconds = ((at % seqFrames) + seqFrames) % seqFrames / TimelineFps;
-        foreach(var pointer in controls) {
+        foreach(var (pointer, _) in controls) {
             var c = (hkaDefaultAnimationControl*)pointer;
             var duration = c->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration;
             if(!float.IsFinite(duration) || duration <= 0) continue;
