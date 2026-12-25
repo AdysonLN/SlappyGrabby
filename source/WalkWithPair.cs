@@ -848,8 +848,9 @@ public sealed partial class Plugin {
                 (who[Presence.ListSize + i], ids[Presence.ListSize + i]) = ((nint)obj, obj == null ? 0 : obj->EntityId);
             }
         }
+        static string Called(nint address) { var obj = ObjectAt(address); return obj == null ? string.Empty : $"{obj->ObjectKind} \"{obj->NameString}\""; }
         Presence.Use(InTable, Presence.ListSize, InSlot, MadeSlots, Loose, line => Log.Warning(line));
-        Presence.Watch(Everybody, () => Client.IsLoggedIn ? Client.TerritoryType : 0u, () => LoggingOn, () => Environment.TickCount64);
+        Presence.Watch(Everybody, () => Client.IsLoggedIn ? Client.TerritoryType : 0u, () => LoggingOn, () => Environment.TickCount64, Called, line => Log.Error(line));
     }
 
     /// <summary>Where in the game's list it is right now. -1: nowhere.</summary>

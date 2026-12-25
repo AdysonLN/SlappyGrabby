@@ -64,6 +64,8 @@ internal static partial class Presence {
     private static PresenceNotes? notes;
     private static Func<uint> zone = () => 0;
     private static uint zoneNow;
+    private static bool loggedOut;                                  // (till there's no zone: the last one may still be said for a moment)
+    private static Action<string> sayFailed = _ => { };
     private static readonly ConcurrentDictionary<string, bool> failed = new();
 
     /// <summary>Whoever was at this address has gone, or somebody else is there now. Told as a phase starts, never in the middle of a step.</summary>
@@ -76,10 +78,12 @@ internal static partial class Presence {
     /// <param name="zone">Which zone it is, 0: none.</param>
     /// <param name="telling">Whether what's noted is written to the log.</param>
     /// <param name="now">Milliseconds.</param>
-    internal static void Watch(Action<nint[], uint[]> read, Func<uint> zone, Func<bool> telling, Func<long> now) {
+    /// <param name="called">What somebody who just came is called in the log: asked while they're there, told once they've gone too.</param>
+    /// <param name="sayFailed">Where an error goes: seen with logging off too.</param>
+    internal static void Watch(Action<nint[], uint[]> read, Func<uint> zone, Func<bool> telling, Func<long> now, Func<nint, string> called, Action<string> sayFailed) {
         occupants = new(tableSize, slotCount, read);
-        notes = new(telling, Say, now);
-        (Presence.zone, zoneNow) = (zone, 0);
+        notes = new(telling, Say, now, called);
+        (Presence.zone, zoneNow, loggedOut, Presence.sayFailed) = (zone, 0, false, sayFailed);
         failed.Clear();
         (Gone, Left) = (null, null);
     }
@@ -96,6 +100,8 @@ internal static partial class Presence {
             note.Looked(phase, here, Stopwatch.GetElapsedTime(start).TotalMicroseconds);
             // (a zone's told once the next is known: none in between doesn't count, and the same one again isn't another)
             var (was, now) = (zoneNow, zone());
+            if(now == 0) loggedOut = false;
+            else if(loggedOut) now = 0;
             if(now != 0) zoneNow = now;
             if(was != 0 && now != 0 && was != now) Leave(LeftWhy.Zone, $"{was} to {now}");
         } catch(Exception ex) { Failed("looking who's there", ex); }
@@ -107,7 +113,7 @@ internal static partial class Presence {
 
     /// <summary>Everybody's left behind.</summary>
     internal static void Leave(LeftWhy why, string more = "") {
-        if(why == LeftWhy.LoggedOut) zoneNow = 0;   // (logging in again isn't another zone)
+        if(why == LeftWhy.LoggedOut) (zoneNow, loggedOut) = (0, true);   // (logging in again isn't another zone)
         notes?.Left(why, more, occupants?.Count ?? 0);
         if(Left is not { } listeners) return;
         foreach(var listener in listeners.GetInvocationList())
@@ -115,7 +121,8 @@ internal static partial class Presence {
     }
 
     private static void Failed(string what, Exception ex) {
-        if(failed.Count < 50 && failed.TryAdd(what + ex.GetType().Name, true)) Say($"[presence] {what} failed (told once): {ex}");
+        if(failed.Count >= 50 || !failed.TryAdd(what + ex.GetType().Name, true)) return;
+        try { sayFailed($"[presence] {what} failed (told once): {ex}"); } catch(Exception) { }
     }
 
     /// <summary>Is somebody there? With <paramref name="reader"/>, who's about to read them: told in the log when there isn't, once for each
@@ -253,12 +260,13 @@ internal sealed class Occupants(int listSize, int slotCount, Action<nint[], uint
 
 /// <summary>What's to be known before anything's let go of because somebody's gone: is it ever said of one who's still there, and how often
 /// is somebody else at an address by then. Counted always, told in the log when that's on.</summary>
-internal sealed class PresenceNotes(Func<bool> telling, Action<string> say, Func<long> now) {
+internal sealed class PresenceNotes(Func<bool> telling, Action<string> say, Func<long> now, Func<nint, string> called) {
     private const int People = 489;                                 // (the list's places from there on: things)
     private const int Listed = 8, Remembered = 2000;
     private const long Blink = 2000, Every = 60_000;                // (ms: gone for less, and the same one again - it hadn't really gone)
 
     private readonly Dictionary<nint, (Occupants.One Who, long At)> before = new();
+    private readonly Dictionary<nint, string> names = new();        // (of those there, not of things)
     private readonly int[] left = new int[Enum.GetValues<LeftWhy>().Length];
     private int gone, goneThings, replaced, back, maybeBack, others, looks, lateIds, there;
     private double longest, took;
@@ -266,26 +274,32 @@ internal sealed class PresenceNotes(Func<bool> telling, Action<string> say, Func
     private string toldLast = string.Empty;
 
     private static bool IsThing(Occupants.One one) => one.Place is >= People and < Presence.ListSize;
-    private static string Name(nint address, Occupants.One one) =>
-        $"{(one.Place < Presence.ListSize ? $"object {one.Place}" : $"slot {one.Place - Presence.ListSize}, not listed")} ({(Occupants.NoId(one.Id) ? "no id" : $"id {one.Id:X}")}, at {address:X})";
+    private static bool SameOne(Occupants.One was, Occupants.One now) => was.Id == now.Id && (was.Place == now.Place || !Occupants.NoId(now.Id));
+    private static string Name(nint address, Occupants.One one, string? name) =>
+        $"{(one.Place < Presence.ListSize ? $"object {one.Place}" : $"slot {one.Place - Presence.ListSize}, not listed")} ({(Occupants.NoId(one.Id) ? "no id" : $"id {one.Id:X}")}, at {address:X}){(string.IsNullOrEmpty(name) ? "" : " " + name)}";
 
     internal void Looked(string phase, Occupants here, double us) {
         (looks, took, longest, lateIds, there) = (looks + 1, took + us, Math.Max(longest, us), here.LateIds, here.Count);
         var (time, tell) = (now(), telling());
         foreach(var (address, who) in here.Came) {
             if(IsThing(who)) continue;
-            if(here.Gone.TryGetValue(address, out var was)) {
-                replaced++;
-                if(tell) say($"[presence] {phase}: REPLACED, never seen empty: {Name(address, who)}, was {Name(address, was)}");
-            } else if(before.Remove(address, out var earlier)) {
-                var ms = time - earlier.At;
-                if(who.Place != earlier.Who.Place || who.Id != earlier.Who.Id) others++;
-                else if(ms < Blink) {
-                    var sure = !Occupants.NoId(who.Id);
-                    if(sure) back++; else maybeBack++;
-                    if(tell) say($"[presence] {phase}: BACK after {ms} ms, {(sure ? "the same one" : "maybe the same one")}: {Name(address, who)}");
-                }
+            var wasCalled = names.GetValueOrDefault(address);
+            var name = names[address] = called(address);
+            var atOnce = here.Gone.TryGetValue(address, out var was);
+            var ms = 0L;
+            if(!atOnce) {
+                if(!before.Remove(address, out var earlier)) continue;
+                (was, ms) = (earlier.Who, time - earlier.At);
             }
+            if(SameOne(was, who)) {
+                if(ms >= Blink) continue;   // (left, and came again)
+                var sure = !Occupants.NoId(who.Id);
+                if(sure) back++; else maybeBack++;
+                if(tell) say($"[presence] {phase}: BACK after {ms} ms, {(sure ? "the same one" : "maybe the same one")}: {Name(address, who, name)}{(was.Place != who.Place ? $", was at place {was.Place}" : "")}");
+            } else if(atOnce) {
+                replaced++;
+                if(tell) say($"[presence] {phase}: REPLACED, never seen empty: {Name(address, who, name)}, was {Name(address, was, wasCalled)}");
+            } else others++;
         }
         if(here.Gone.Count > 0) {
             var people = 0;
@@ -294,15 +308,15 @@ internal sealed class PresenceNotes(Func<bool> telling, Action<string> say, Func
             foreach(var (address, who) in here.Gone) before[address] = (who, time);
             if(before.Count > Remembered) foreach(var old in before.OrderBy(b => b.Value.At).Take(before.Count - Remembered / 2).Select(b => b.Key).ToList()) before.Remove(old);
             if(tell && people > 0) say($"[presence] {phase}: gone: {Names(here)}{(people > Listed ? $" and {people - Listed} more" : "")}");
-
+            foreach(var address in here.Gone.Keys) if(!here.Has(address)) names.Remove(address);
         }
         if(time - toldAt < Every) return;
         toldAt = time;
         if(tell) Tell();
     }
 
-    private static string Names(Occupants here) =>
-        string.Join(", ", here.Gone.Where(g => !IsThing(g.Value) && !here.Has(g.Key)).Take(Listed).Select(g => Name(g.Key, g.Value)));
+    private string Names(Occupants here) =>
+        string.Join(", ", here.Gone.Where(g => !IsThing(g.Value) && !here.Has(g.Key)).Take(Listed).Select(g => Name(g.Key, g.Value, names.GetValueOrDefault(g.Key))));
 
     internal void Left(LeftWhy why, string more, int were) {
         left[(int)why]++;

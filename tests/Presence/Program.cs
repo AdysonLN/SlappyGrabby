@@ -154,14 +154,18 @@ internal static class Program {
     private static uint zone;
     private static long time;
     private static bool telling;
+    private static readonly Dictionary<nint, string> called = new();
+    private static readonly List<string> failures = new();
 
     private static void Watched() {
         Fresh();
         Array.Clear(ids);
         gone.Clear();
         left.Clear();
+        called.Clear();
+        failures.Clear();
         (zone, time, telling) = (130, 0, true);
-        Presence.Watch((who, id) => { table.CopyTo(who, 0); slots.CopyTo(who, Size); ids.CopyTo(id, 0); }, () => zone, () => telling, () => time);
+        Presence.Watch((who, id) => { table.CopyTo(who, 0); slots.CopyTo(who, Size); ids.CopyTo(id, 0); }, () => zone, () => telling, () => time, who => called.GetValueOrDefault(who, ""), failures.Add);
         Presence.Gone += gone.Add;
         Presence.Left += left.Add;
     }
@@ -195,7 +199,7 @@ internal static class Program {
         Check("somebody else at once, never seen empty (another id): gone as the next phase starts, and another number", Next() == "100" && Presence.Number(0x100) > number && !told.Last().Contains("gone:") && Told("REPLACED, never seen empty: object 4 (id C3, at 100), was object 4 (id B2, at 100)"), told.LastOrDefault());
         number = Presence.Number(0x100);
         (table[4], table[9], ids[9]) = (0, 0x100, 0xC3);
-        Check("at another place of the list: another one", Next() == "100" && Presence.Number(0x100) != number && Presence.Number(0x100) != 0);
+        Check("at another place of the list: another one - the log says it's the same id", Next() == "100" && Told("BACK after 0 ms, the same one: object 9 (id C3, at 100), was at place 4") && Presence.Number(0x100) != number && Presence.Number(0x100) != 0);
         (table[9], table[4], ids[4]) = (0, 0x100, 0xC3);
         Check("...to a lower place too", Next() == "100" && Presence.Number(0x100) != 0 && Next() == "");
         Put(5, 0x300, 0xD4);
@@ -260,6 +264,26 @@ internal static class Program {
         Check("...not when they haven't", told.Count == lines);
 
         Watched();
+        Put(4, 0x100, 0xA1);
+        called[0x100] = "Pc \"Testa\"";
+        Next();
+        called[0x100] = "Pc \"Other\"";
+        Put(4, 0x100, 0xB2);
+        Next();
+        Check("what they're called: the one there now, and the one who was", Told("(id B2, at 100) Pc \"Other\", was object 4 (id A1, at 100) Pc \"Testa\""), told.LastOrDefault());
+        Put(4, 0);
+        called.Clear();
+        Next();
+        Check("...one who has gone: as they were called while there", Told("gone: object 4 (id B2, at 100) Pc \"Other\""), told.LastOrDefault());
+        Put(4, 0x100, 0xB2);
+        Next(5000);
+        Put(4, 0);
+        Next();
+        Put(9, 0x100, 0xB2);
+        Next(20);
+        Check("missing for a moment, back at another place of the list: the same one", Told("BACK after 20 ms, the same one: object 9") && Told("was at place 4"), told.LastOrDefault());
+
+        Watched();
         for(var i = 0; i < 20; i++) Put(10 + i, 0x1000 + i, 0x50u + (uint)i);
         Put(600, 0x9000);
         Next();
@@ -292,9 +316,15 @@ internal static class Program {
         Next();
         Check("another zone: left, once", left.SequenceEqual([LeftWhy.Zone]) && Told("LEFT: Zone (130 to 131)"), string.Join(" / ", told));
         Presence.Leave(LeftWhy.LoggedOut);
+        Next();   // (the last zone still said for a moment)
+        zone = 0;
+        Next();
         zone = 200;
         Next();
         Check("logged out: at once - logging in somewhere else isn't another zone", left.SequenceEqual([LeftWhy.Zone, LeftWhy.LoggedOut]));
+        zone = 201;
+        Next();
+        Check("...the next one after that is", left.SequenceEqual([LeftWhy.Zone, LeftWhy.LoggedOut, LeftWhy.Zone]));
 
         Watched();
         Put(4, 0x100, 1);
@@ -307,7 +337,7 @@ internal static class Program {
         Presence.Left += _ => throw new InvalidOperationException("invented");
         Presence.Left += left.Add;
         (table[4], table[5]) = (0, 0);
-        Check("one who listens fails: the others are told all the same, and it's in the log once", Next() == "100,200" && told.Count(t => t.Contains("somebody gone failed")) == 1);
+        Check("one who listens fails: the others are told all the same, and it's in the log once", Next() == "100,200" && failures.Count(t => t.Contains("somebody gone failed")) == 1);
         Presence.Leave(LeftWhy.TurnedOff);
         Check("...leaving too", left.SequenceEqual([LeftWhy.TurnedOff]));
 

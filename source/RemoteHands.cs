@@ -275,7 +275,6 @@ public sealed partial class Plugin {
         if(ObjectPlace(actor) is >= 0 and var place && Objects[place] is { } obj && obj.Address == actor) {
             if(obj.ObjectIndex >= 200 || obj is not IPlayerCharacter pc) return string.Empty;   // (GPose copies, NPCs: not shared)
             return Presence.IdentOf(pc).Ident;
-
         }
         return string.Empty;
     }
