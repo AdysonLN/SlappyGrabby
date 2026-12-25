@@ -112,14 +112,16 @@ public sealed partial class Plugin {
 
     private static bool KeptSlot(nint leashed) => leashed >= 20 && leashed <= 37;   // (the kept cum's - and the flood's, CumFlood.cs)
 
-    /// <summary>The owner a body's kept by: the test copy one of its own, anyone else their game id.</summary>
+    /// <summary>The owner a body's kept by: the test copy one of its own, anyone else their game id. 0: nobody there (any more).</summary>
     private unsafe uint KeptOwnerOf(nint actor) {
         if(actor == 0) return 0;
         if(actor == testClone) return KeptCloneOwner;
-        var id = ((GameObjectStruct*)actor)->EntityId;
+        var body = ObjectAt(actor);
+        if(body == null) return 0;
+        var id = body->EntityId;
         // (a posed actor - GPose's, another plugin's: no game id of its own (all of them the same one) - by its place among
         // the objects)
-        return id is 0 or 0xE0000000 ? KeptNoIdOwner | ((GameObjectStruct*)actor)->ObjectIndex : id;
+        return id is 0 or 0xE0000000 ? KeptNoIdOwner | body->ObjectIndex : id;
     }
 
     private const uint KeptNoIdOwner = 0xF1000000;
@@ -239,6 +241,7 @@ public sealed partial class Plugin {
         nint body = 0;
         for(var i = 0; i <= last; i++) if(s.P[i].State == 2 && s.P[i].Actor != 0) { body = s.P[i].Actor; break; }
         var owner = body != 0 ? KeptOwnerOf(body) : 0;
+        if(body != 0 && owner == 0) return;   // (gone: nobody's to keep)
         SkinCloud? cloud = null;
         if(body != 0 && skins.TryGetValue(body, out cloud) && !cloud.Done) return;   // (being read again right now: its points mean nothing - not kept)
         if(body != 0 && cloud == null) { body = 0; owner = 0; }
@@ -314,8 +317,8 @@ public sealed partial class Plugin {
     /// its kept cum isn't moved onto a new reading, only shown while the reading has as many points as before.</summary>
     private unsafe bool KeptOwnBody(nint actor) {
         if(actor == 0 || actor == testClone) return false;
-        var id = ((GameObjectStruct*)actor)->EntityId;
-        return id is not (0 or 0xE0000000);
+        var body = ObjectAt(actor);
+        return body != null && body->EntityId is not (0 or 0xE0000000);
     }
 
     /// <summary>The point a kept one goes on in a new reading: the nearest of the same kind that cum sticks to, facing
@@ -464,6 +467,9 @@ public sealed partial class Plugin {
 
     private unsafe void ApplyKeptCum() {
         KeptRemapFrame();
+        // (whoever's gone since the UI looked them up: not around - nothing below asks again)
+        foreach(var body in keptOwnerAt.Values)
+            if(!ObjectAlive(body)) { keptOwnerAt = keptOwnerAt.Where(o => ObjectAlive(o.Value)).ToDictionary(o => o.Key, o => o.Value); break; }
         var territory = Client.TerritoryType;
         // (cum turned off: all of it gone at once - what's flying too)
         if(cumWasOn && !CumOn) keptClearAsked = true;
@@ -496,7 +502,7 @@ public sealed partial class Plugin {
         { var n = 0; foreach(var g in keptGroups.Values) n += g.Blobs.Count + g.Strands.Count; KeptCount = n; }
         // (someone cleaned themselves: off them here too)
         while(cleanAsked.TryDequeue(out var cleaned)) {
-            if(cleaned.Owner == 0) continue;
+            if(!ObjectAlive(cleaned.Owner)) continue;
             var theirs = $"b{KeptOwnerOf(cleaned.Owner)}";
             if(keptGroups.Remove(theirs)) keptOrder.RemoveAll(e => e.Group == theirs);
             foreach(var p in shotPieces) if(p.OnActor == cleaned.Owner && p.Stage is 4 or 5 or 6) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.Next = -1; }

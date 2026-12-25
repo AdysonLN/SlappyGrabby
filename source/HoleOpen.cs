@@ -250,6 +250,7 @@ public sealed partial class Plugin {
             // (no lick on it this frame - stopped at once, not eased out: put back where it was, once - a paused pose
             // isn't redrawn by the game; her pussy's opening had it this frame: that put it back itself)
             var stale = nudge.Frame != renderFrame;
+            if(!ObjectAlive(actor)) { clitGone.Add(actor); continue; }   // (gone, or there's been another zone since: nothing to put back)
             if(stale) clitGone.Add(actor);
             if((!stale && FarFromCamera(actor)) || clitPosed.Contains(actor)) continue;
             try {

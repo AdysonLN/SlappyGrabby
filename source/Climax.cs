@@ -403,7 +403,7 @@ public sealed partial class Plugin {
         DrawBodyView();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
             // (not played for you: let go of - not piling up, and all played at once later)
-            climaxAsked.Clear(); remoteClimaxes.Clear(); remoteFloods.Clear(); gposeFloods.Clear();
+            climaxAsked.Clear(); remoteClimaxes.Clear(); remoteFloods.Clear(); gposeFloods.Clear(); otherClimaxAsked.Clear();
             heartCan = heartPressed = 0;
             return;
         }
@@ -547,12 +547,14 @@ public sealed partial class Plugin {
     private void PoseClimaxShafts() {
         var now = clock.Elapsed.TotalSeconds;
         while(otherClimaxAsked.TryDequeue(out var asked)) {
+            if(!ObjectAlive(asked.Actor)) continue;   // (gone since they were asked for)
             // (someone not in a DPS with you: seen only if you're close - and what's left of their last shrinks)
             var me0 = SelfActor()?.Address ?? 0;
             var withYou = LocalOne(asked.Actor) || DpsSpeedGroup().Contains(asked.Actor) || CumGroupHas(asked.Actor) ||
                 (me0 != 0 && cumAims.TryGetValue(asked.Actor, out var atYou) && atYou.Actor == me0);   // (in your group; or aimed at you: you're shown it)
             if(withYou) foreignShooters.Remove(asked.Actor);
             else {
+                if(me0 == 0) continue;   // (nobody of yours here - GPose without your copy: they're near nobody)
                 if(!Root(me0, out var meAt0, out _, out _) || !Root(asked.Actor, out var themAt0, out _, out _) || Vector3.Distance(meAt0, themAt0) > ForeignSeen) continue;
                 foreignShooters.Add(asked.Actor);
                 ShrinkForeign(asked.Actor, now);
@@ -596,7 +598,7 @@ public sealed partial class Plugin {
             if(s.On && Array.Exists(s.P, x => x.State == 2 && Left(x.Actor))) { s.On = false; any = true; }
         if(!any || SelfActor() is not { } self) return;
         foreach(var slot in CumShotSlots.Concat(OtherLiveSlots))
-            if(LeashActorOf(self.Address, slot) is var actor and not 0 && ((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) shown->IsVisible = false;
+            if(LeashActorOf(self.Address, slot) is var actor and not 0 && ObjectAt(actor) is var standIn && standIn != null && standIn->DrawObject is var shown && shown != null) shown->IsVisible = false;
 
         // (each body looked up once - gone already: not touched)
         bool Left(nint actor) {
