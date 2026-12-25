@@ -185,9 +185,9 @@ public sealed partial class Plugin {
             if(giver) face.Motion.GiverAt = start;
             else face.Motion.ReceiverAt = start;
         }
-        if((now - receiverClimaxAt < ReceiverLength || (cumSource == 0 && now - climaxAt < ClimaxLength)) && SelfActor() is { } self) {
+        if((now - receiverClimaxAt < ReceiverLength || now - climaxAt < ClimaxLength) && SelfActor() is { } self) {
             Note(self.Address, receiverClimaxAt, false);
-            if(cumSource == 0) Note(self.Address, climaxAt, true);
+            Note(self.Address, climaxAt, true);
         }
         foreach(var other in otherClimaxes) Note(other.Actor, other.At, true);
         if(!soloRuns.IsEmpty) foreach(var (actor, run) in soloRuns) Note(actor, run.At + (run.SpasmOnly ? 0 : SoloBuild), false);

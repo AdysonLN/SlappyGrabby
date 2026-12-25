@@ -158,7 +158,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whether a shaft's owner is coming in what it's in right now - yours or anyone's (its throbs going, not shot out).</summary>
     private bool ShaftComingInside(nint owner) {
-        if(SelfActor() is { } me && me.Address == owner) return ClimaxOn && cumSource == 0 && climaxInside;
+        if(SelfActor() is { } me && me.Address == owner) return ClimaxOn && climaxInside;
         var now = clock.Elapsed.TotalSeconds;
         foreach(var o in otherClimaxes) if(o.Actor == owner && o.Inside && now - o.At < ClimaxLength) return true;
         return false;

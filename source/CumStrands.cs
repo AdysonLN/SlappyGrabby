@@ -112,7 +112,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update) every strand a frame on: out of the tip, flying, tied together, pinned where it touches.</summary>
-    private void StepStrands(nint me, double now, float dt, bool tipKnown, Vector3 tip, Vector3 tipDir) {
+    private void StepStrands(nint me, double now, float dt) {
         if(dt <= 0) return;
         var gravity = new Vector3(0, -9.8f, 0);
         var targets = ShotTargets();
@@ -136,8 +136,7 @@ public sealed partial class Plugin {
             }
             // out of the tip, each at its moment - the way it comes out set then (the tip's way, a little scattered)
             // (whose tip: yours - or the one coming it's from)
-            if(s.From != 0 && s.From != me) tipKnown = ShooterTip(s.From, me, out tip, out tipDir);
-            else tipKnown = ShooterTip(me, me, out tip, out tipDir);
+            var tipKnown = ShooterTip(s.From != 0 ? s.From : me, me, out var tip, out var tipDir);
             for(var i = 0; i < s.Count; i++) {
                 var p = s.P[i];
                 if(p.State != 0) continue;
@@ -153,7 +152,6 @@ public sealed partial class Plugin {
                     : SafeNormal(tipDir + s.Aim + snake + jitter * (0.02f + 0.05f * spreadNow) + Vector3.UnitY * 0.12f, tipDir) * strandSpeed;
                 p.State = 1;
                 if(float.IsNaN(s.Floor)) {
-                    var ground = Root(s.From != 0 ? s.From : me, out var rootAt, out _, out _) ? rootAt.Y : tip.Y - 1f;
                     s.Floor = CumFloor(tip, s.From != 0 ? s.From : me);
                 }
             }

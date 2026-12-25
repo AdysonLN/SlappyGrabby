@@ -40,15 +40,8 @@ public sealed partial class Plugin {
 
     internal bool ClimaxOn => clock.Elapsed.TotalSeconds - climaxAt < ClimaxLength;
     /// <summary>The hand held at the base: while it lasts, and a moment after.</summary>
-    private bool ClimaxHoldsHand => cumSource == 0 && clock.Elapsed.TotalSeconds - climaxAt < ClimaxLength + 0.4;
+    private bool ClimaxHoldsHand => clock.Elapsed.TotalSeconds - climaxAt < ClimaxLength + 0.4;
 
-    // a flood (Cum settings, /slappy flood): the same shots, pushed out of a hole instead - slower, heavier, more of it,
-    // running out in waves; no shaft to throb
-    private int cumSource;   // (0 the shaft's tip, 1 the pussy, 2 the anus)
-    private static readonly double[] FloodPulses = { 0.1, 0.45, 0.8, 1.1, 1.4, 1.7, 2.0, 2.3, 2.6, 2.9 };
-    private static readonly float[] FloodPulseStrength = { 1f, 0.9f, 0.8f, 0.7f, 0.6f, 0.5f, 0.4f, 0.32f, 0.25f, 0.18f };
-    private static readonly int[] FloodPulseStrand = { 5, 4, 0, 4, 3, 0, 3, 0, 2, 0 };
-    private static readonly int[] FloodPulseDrops = { 4, 4, 3, 3, 3, 2, 2, 2, 1, 1 };
     /// <summary>How thick a rope is: somewhere between the two set - one rope's pieces all alike (picked by its number),
     /// a loose drop its own.</summary>
     private float RopeThickness(int rope, CumStyle? style = null) {
@@ -63,19 +56,6 @@ public sealed partial class Plugin {
     private float ShotDistance(CumStyle? style = null) {
         style ??= MyCumStyle();
         return style.DistanceMin + (style.DistanceMax - style.DistanceMin) * (float)climaxRandom.NextDouble();
-    }
-
-    /// <summary>Where the shots come out (world) and which way: the shaft's tip - or, flooding, the hole's opening, out
-    /// of it and a little down.</summary>
-    private bool EmitterWorld(nint me, out Vector3 at, out Vector3 dir) {
-        if(cumSource == 0) return PenisTipWorld(me, true, out at, out dir);
-        at = dir = default;
-        var hole = cumSource - 1;
-        if(MyHole(hole) is not { Set: true } h || !DpsHoleWorld(me, hole, h, out var opening, out var way)) return false;
-        var outward = SafeNormal(-way, -Vector3.UnitY);
-        at = opening + outward * 0.006f;
-        dir = SafeNormal(outward + new Vector3(0, -0.45f, 0), outward);
-        return true;
     }
 
     internal sealed class ShotPiece {
@@ -469,7 +449,6 @@ public sealed partial class Plugin {
         var caged = SelfActor() is { } caging && CageSquirtMode(caging.Address) != 0;
         if(caged && !inside) CageSquirtStart(0.3);   // (in a cage set to squirt: out of its hole instead of cum)
         Count(ref config.StatCame);
-        cumSource = 0;
         climaxInside = inside;
         climaxStartCount++;
         climaxStartInside = inside;
@@ -526,7 +505,7 @@ public sealed partial class Plugin {
         if(shooterTips.TryGetValue(from, out var known)) { at = known.At; dir = known.Dir; return known.Known; }
         bool ok;
         at = default; dir = Vector3.UnitZ;
-        if(from == me) ok = EmitterWorld(me, out at, out dir);
+        if(from == me) ok = PenisTipWorld(me, true, out at, out dir);
         else if(ObjectAlive(from) && (TipSettingsOf(from) != null || MeasuredTip(from, null, out _))) ok = PenisTipWorld(from, true, out at, out dir);   // (theirs, as they set it up)
         else {
             ok = ObjectAlive(from) && PenisTipWorld(from, true, out at, out dir, bare: true);
@@ -568,7 +547,7 @@ public sealed partial class Plugin {
         var me = self.Address;
         var t = now - climaxAt;
         // the throbs: the shaft tipped up a little at each, the stronger ones more (yours - and anyone else's coming)
-        if(cumSource == 0 && t < ClimaxLength) ThrobShaft(me, t);
+        if(t < ClimaxLength) ThrobShaft(me, t);
         foreach(var o in otherClimaxes) if(now - o.At < ClimaxLength && ObjectAlive(o.Actor)) ThrobShaft(o.Actor, now - o.At);
     }
 
@@ -639,15 +618,13 @@ public sealed partial class Plugin {
             if(target != 0 && skins.TryGetValue(target, out var targetCloud) && targetCloud.FrameStamp.Length > 0) Array.Fill(targetCloud.FrameStamp, -1);
         // the shots: at each throb, a strand - pieces one right after another, the first fastest, each a little slower so
         // it draws out long as it flies, thicker and thinner along it - and a few loose drops
-        var flood = cumSource != 0;
-        var pulses = flood ? FloodPulses : ClimaxPulses;
-        if(climaxInside && !flood) climaxPulseNext = pulses.Length;   // (in a hole: nothing comes out - it stays in there)
-        if(t < ClimaxLength && climaxPulseNext < pulses.Length && t >= pulses[climaxPulseNext]) { EmitPulse(me, climaxPulseNext, flood, now); climaxPulseNext++; }
+        if(climaxInside) climaxPulseNext = ClimaxPulses.Length;   // (in a hole: nothing comes out - it stays in there)
+        if(t < ClimaxLength && climaxPulseNext < ClimaxPulses.Length && t >= ClimaxPulses[climaxPulseNext]) { EmitPulse(me, climaxPulseNext, now); climaxPulseNext++; }
         // (anyone else coming - a pair's, your copy: their shots out of their own tips, here)
         foreach(var o in otherClimaxes) {
             var ot = now - o.At;
             if(o.Inside) o.PulseNext = ClimaxPulses.Length;
-            if(ot < ClimaxLength && o.PulseNext < ClimaxPulses.Length && ot >= ClimaxPulses[o.PulseNext] && ObjectAlive(o.Actor)) { EmitPulse(o.Actor, o.PulseNext, false, now); o.PulseNext++; }
+            if(ot < ClimaxLength && o.PulseNext < ClimaxPulses.Length && ot >= ClimaxPulses[o.PulseNext] && ObjectAlive(o.Actor)) { EmitPulse(o.Actor, o.PulseNext, now); o.PulseNext++; }
         }
         otherClimaxes.RemoveAll(o => now - o.At > ClimaxLength + 1);
         shooterTips.Clear();
@@ -688,8 +665,8 @@ public sealed partial class Plugin {
             }
         }
         // the strands a frame on (their points out of the tip as they're due - where the tip is now)
-        var tipKnownNow = EmitterWorld(me, out var tipNow, out var tipDirNow);
-        StepStrands(me, now, dt, tipKnownNow, tipNow, tipDirNow);
+        PenisTipWorld(me, true, out _, out _);   // (from the climax's start on, not only once something's shot: it notes where the end is posed, for TipDrawn.cs)
+        StepStrands(me, now, dt);
         // a frame on for every piece
         for(var pieceIndex = 0; pieceIndex < shotPieces.Length; pieceIndex++) {
             var p = shotPieces[pieceIndex];
@@ -914,14 +891,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One throb's shots (a strand, a few drops) out of <paramref name="from"/>'s tip - its own aim.</summary>
-    private void EmitPulse(nint from, int pulse, bool flood, double now) {
+    private void EmitPulse(nint from, int pulse, double now) {
         if(!CumOn) return;   // (cum off: the throbs, nothing out)
-        if(!flood && CageSquirtMode(ShooterOf(from)) != 0) return;   // (in a cage set to squirt: no cum - it squirts instead, FluidTest.cs)
+        if(CageSquirtMode(ShooterOf(from)) != 0) return;   // (in a cage set to squirt: no cum - it squirts instead, FluidTest.cs)
         var style = CumStyleOf(from);
-        var strength = (flood ? FloodPulseStrength : ClimaxPulseStrength)[pulse];
-        var strandLength = (flood ? FloodPulseStrand : ClimaxPulseStrand)[pulse];
+        var strength = ClimaxPulseStrength[pulse];
+        var strandLength = ClimaxPulseStrand[pulse];
         var strandId = strandLength > 0 ? ++strandIds : -1;
-        var baseSpeed = (flood ? 0.35f + 0.9f * strength : 1.5f + 2.5f * strength) * (flood ? (0.9f + 0.2f * (float)climaxRandom.NextDouble()) * Math.Clamp(config.CumDistance, 0.1f, 1.5f) : ShotDistance(style));
+        var baseSpeed = (1.5f + 2.5f * strength) * ShotDistance(style);
         // (the strand: a rope of its own - CumStrands.cs)
         // (spread: each throb aimed a little off the tip's way - its own way each time, the weaker ones more)
         var spread = style.Spread;
@@ -930,12 +907,12 @@ public sealed partial class Plugin {
         var amount = style.Amount;
         if(strandLength == 0 && amount >= 1.4f && strength > 0.2f) { strandLength = 3; strandId = ++strandIds; }
         // (ropes only - no droplets: every throb a rope, the weak ones short)
-        if(!style.Droplets && !flood && strandLength == 0) { strandLength = strength > 0.2f ? 3 : 2; strandId = ++strandIds; }
+        if(!style.Droplets && strandLength == 0) { strandLength = strength > 0.2f ? 3 : 2; strandId = ++strandIds; }
         if(amount < 0.6f && strength < 0.7f) strandLength = 0;
         if(strandLength > 0) StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed, strength, now, aim, from);
         if(strandLength > 0 && amount >= 1.8f && strength >= 0.6f)
             StartStrand(Math.Min(strandLength, StrandPoints), baseSpeed * 0.9f, strength * 0.85f, now + 0.05, aim + RandomUnit() * 0.08f, from);
-        var drops = !style.Droplets && !flood ? 0 : (int)MathF.Floor((flood ? FloodPulseDrops : ClimaxPulseDrops)[pulse] * amount + (float)climaxRandom.NextDouble());
+        var drops = !style.Droplets ? 0 : (int)MathF.Floor(ClimaxPulseDrops[pulse] * amount + (float)climaxRandom.NextDouble());
         for(var d = 0; d < drops; d++)
             shotsDue.Add((now + 0.03 + climaxRandom.NextDouble() * 0.12, -1, 0, baseSpeed * (0.55f + 0.35f * (float)climaxRandom.NextDouble()),
                 0.7f + 0.6f * (float)climaxRandom.NextDouble(), 1.2f + 0.8f * (float)climaxRandom.NextDouble(), strength, from, aim));
