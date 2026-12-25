@@ -30,8 +30,9 @@ public sealed partial class Plugin {
     private readonly GhostHandMesh[]?[] handleMeshNone = new GhostHandMesh[8][];   // (...one that can't be made: not tried again - a circle)
     private readonly GhostMesh handleCapture = new();
 
-    /// <summary>What the graphics hook draws now: the hand in hand, else the preview.</summary>
-    private NativeGhostFrame? GhostFrameNow => Volatile.Read(ref handleGhostFrame) ?? Volatile.Read(ref rpGhostFrame) ?? Volatile.Read(ref leanGhostFrame) ?? Volatile.Read(ref nativeGhostFrame);
+    /// <summary>What the graphics hook draws now: the hand in hand, else the preview. One left behind from a while ago isn't in the way of the next.</summary>
+    private NativeGhostFrame? GhostFrameNow => OverlayLayers.First(Environment.TickCount64, static frame => frame.At,
+        Volatile.Read(ref handleGhostFrame), Volatile.Read(ref rpGhostFrame), Volatile.Read(ref leanGhostFrame), Volatile.Read(ref nativeGhostFrame));
 
     private void BeginHandles() {
         handleWant = null;

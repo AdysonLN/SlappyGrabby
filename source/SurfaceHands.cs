@@ -1091,8 +1091,8 @@ public sealed partial class Plugin {
     private hkQsTransformf[] leanGhostPose = Array.Empty<hkQsTransformf>();
     private readonly GhostMesh leanGhostCapture = new();
     private readonly GhostSkinMesh?[] leanGhostMesh = new GhostSkinMesh?[2];
-    private Task<GhostSkinMesh?>? leanGhostWork;
-    private int leanGhostFor;
+    private (Task<GhostSkinMesh?> Made, int Side, GhostHandMesh[] Of)? leanGhostWork;
+    private readonly GhostHandMesh[]?[] leanGhostNone = new GhostHandMesh[2][];   // (...one that can't be made: not tried again)
 
     /// <summary>(The bone update) the ghost's bones: a copy of yours, that hand put there.</summary>
     private void LeanGhost() {
@@ -1148,15 +1148,16 @@ public sealed partial class Plugin {
             } finally { handPreviewPose = null; }
         }
         // (the mesh: made once for a hand, off this thread)
-        if(leanGhostWork is { IsCompleted: true } made) {
+        if(leanGhostWork is { Made.IsCompleted: true } work) {
             leanGhostWork = null;
-            if(made.IsCompletedSuccessfully && made.Result != null) leanGhostMesh[leanGhostFor] = made.Result;
+            if(work.Made.IsCompletedSuccessfully && work.Made.Result != null) leanGhostMesh[work.Side] = work.Made.Result;
+            else leanGhostNone[work.Side] = work.Of;
         }
         if(leanGhostMesh[side] is not { } mesh || !GhostSkinFits(mesh, leanGhostCapture.Skins)) {
-            if(leanGhostWork == null) {
+            var of = leanGhostCapture.Skins[0].Meshes;
+            if(leanGhostWork == null && !ReferenceEquals(leanGhostNone[side], of)) {
                 var skinsNow = new List<GhostSkin>(leanGhostCapture.Skins);
-                leanGhostFor = side;
-                leanGhostWork = Task.Run(() => MakeGhostSkin(skinsNow));
+                leanGhostWork = (Task.Run(() => MakeGhostSkin(skinsNow)), side, of);
             }
             return;
         }

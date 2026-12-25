@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Aftertouch.Render;
 using Aftertouch.Scheduler;
@@ -23,7 +24,7 @@ public sealed partial class Plugin {
         }
 
         private const int CardsMost = 10;   // (both hands and elbows lit, the preview, a few props)
-        private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
+        internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);   // (for all that's still being made together)
         private ID3D11Device* device;
         private readonly OverlayRenderer overlay;
         private readonly LatestJob<EffectRenderer> makingEffects = new(unwanted => unwanted.Dispose());
@@ -36,6 +37,8 @@ public sealed partial class Plugin {
         private DepthProbe? wideProbe;
         public DepthPatch? Wide { get; private set; }      // (a second, wider look: SurfaceWish.Wide)
         private readonly List<Card> cards = new();
+        private readonly ConditionalWeakTable<GhostSkinMesh, object> bad = new();   // (couldn't be put on the card: left out, for as long as there's that mesh)
+        private readonly OverlayGate.Rest badSaid = new();
         private long uses;
         private NativeGhostFrame? shown;
         public Action<Matrix4x4?, Matrix4x4>? Seen;
@@ -81,6 +84,7 @@ public sealed partial class Plugin {
             var geometry = frame.Geometry;
             var mesh = OnCard(geometry.Skin.Mesh);
             if(mesh == null) {
+                if(bad.TryGetValue(geometry.Skin.Mesh, out _)) return false;
                 // (still on its way there: the pose before it meanwhile, rather than none)
                 if(frame.AtOnce || shown is not { AtOnce: false } last || last.Geometry.Generation != geometry.Generation) return false;
                 geometry = last.Geometry;
@@ -92,8 +96,9 @@ public sealed partial class Plugin {
             });
         }
 
-        /// <summary>The mesh on the card. Null: on its way (sent on another thread - in the middle of a frame it held that up).</summary>
+        /// <summary>The mesh on the card. Null: on its way (sent on another thread - in the middle of a frame it held that up), or a bad one.</summary>
         private SkinnedMesh? OnCard(GhostSkinMesh mesh) {
+            if(bad.TryGetValue(mesh, out _)) return null;
             Card? card = null;
             foreach(var one in cards) if(ReferenceEquals(one.Of, mesh)) card = one;
             if(card == null) {
@@ -103,14 +108,28 @@ public sealed partial class Plugin {
                 card.Making.TryStart(() => new SkinnedMesh((ID3D11Device*)on, MemoryMarshal.Cast<GhostSkinVertex, Aftertouch.Render.SkinVertex>(mesh.Vertices), mesh.Indices, mesh.Bones.Length) { EndFade = mesh.Fade });
             }
             card.Used = ++uses;
-            if(card.Mesh == null && card.Making.TryTake(out var made)) card.Mesh = made;
+            Take(card);
             return card.Mesh;
+        }
+
+        /// <summary>What's been made for it, if it has. One that couldn't be is bad, and only that one - unless the device itself is gone: that's thrown on.</summary>
+        private void Take(Card card) {
+            if(card.Mesh != null) return;
+            try { if(card.Making.TryTake(out var made)) card.Mesh = made; }
+            catch(Exception ex) when(device->GetDeviceRemovedReason().SUCCEEDED) {
+                cards.Remove(card);
+                bad.AddOrUpdate(card.Of, card);
+                var now = Environment.TickCount64;
+                if(badSaid.On(now)) return;
+                badSaid.Start(now);
+                Log.Warning(ex, $"[overlay] a mesh of {card.Of.Vertices.Length} points can't be put on the graphics card: that one's left out");
+            }
         }
 
         private void DropOldest() {
             Card? oldest = null;
-            foreach(var one in cards) {
-                if(one.Mesh == null && one.Making.TryTake(out var made)) one.Mesh = made;
+            foreach(var one in cards.ToArray()) {
+                Take(one);
                 if(one.Mesh != null && (oldest == null || one.Used < oldest.Used)) oldest = one;
             }
             if(oldest == null) return;   // (all of them still on their way)
@@ -198,28 +217,28 @@ public sealed partial class Plugin {
             wideProbe?.ReleaseTargets();
         }
 
+        /// <summary>(It may wait: not in the middle of a frame. Any thread, once it's not drawn with any more.)</summary>
         public void Dispose() {
             if(device == null) return;
-            // (whatever's still being made uses the device: waited for. Not done by then: the device is left to it)
-            var done = makingEffects.Drain(Patience);
-            foreach(var card in cards) {
-                done &= card.Making.Drain(Patience);
-                card.Mesh?.Dispose();
-            }
-            cards.Clear();
+            foreach(var card in cards) card.Mesh?.Dispose();
             shown = null;
             effects?.Dispose();
             effects = null;
-            done &= makingScreen.Drain(Patience);
             screen?.Dispose();
             screen = null;
-            done &= makingProbe.Drain(Patience);
             probe?.Dispose();
             probe = null;
-            done &= makingWide.Drain(Patience);
             wideProbe?.Dispose();
             wideProbe = null;
             overlay.Dispose();
+            // (whatever's still being made uses the device: waited for, all of it together no longer than this. Not done by then: the device is left to it)
+            var limit = new OverlayLimit(Patience);
+            var done = makingEffects.Drain(limit.Left);
+            done &= makingScreen.Drain(limit.Left);
+            done &= makingProbe.Drain(limit.Left);
+            done &= makingWide.Drain(limit.Left);
+            foreach(var card in cards) done &= card.Making.Drain(limit.Left);
+            cards.Clear();
             if(done) device->Release();
             device = null;
         }

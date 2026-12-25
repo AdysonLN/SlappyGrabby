@@ -196,7 +196,8 @@ public sealed partial class Plugin {
         private readonly HookOriginal<SetTargets> setTargets = new();
         private readonly HookOriginal<Present> present = new();
         private readonly HookOriginal<Resize> resize = new();
-        private NativeGhostGpu? gpu;
+        // (what it's drawn with. Done with: the game's own pictures are let go of at once - its resize fails while one's held - all else on another thread)
+        private readonly OverlaySwap<NativeGhostGpu> renderer = new(gpu => gpu.ReleaseTargets(), gpu => gpu.Dispose(), ex => Log.Warning(ex, "[overlay] letting go of the drawing"));
         private readonly LatestJob<NativeGhostGpu> making = new(unwanted => unwanted.Dispose());   // (on another thread: shaders, textures, buffers - it held up a frame)
         private readonly ScenePasses passes = new();       // (the moment for it: the scene on the screen, the game's windows not yet)
         private bool disposed, resizing, recording;
@@ -287,7 +288,7 @@ public sealed partial class Plugin {
                             ID3D11Texture2D* on = null;
                             if(backbuffer != null && !passes.BeforeUi(context, count, targets, depth, solid, backbuffer, out on, overNames: true) && passes.Next(count, targets, depth, solid, backbuffer)) on = backbuffer;
                             if(on != null) {
-                                var late = Environment.TickCount64 - 150;
+                                var late = Environment.TickCount64 - OverlayLayers.FreshFor;
                                 if(frame != null && frame.At <= late) frame = null;
                                 if(smoke != null && smoke.At <= late) smoke = null;
                                 if(liquid != null && liquid.At <= late) liquid = null;
@@ -329,10 +330,11 @@ public sealed partial class Plugin {
             // (each part's name in the crash note while it's at it: one that takes the game down gets no further)
             CrashNote.Now?.Section("starting");
             try {
-                if(gpu == null) {
-                    if(making.TryTake(out gpu)) proving.Begin();   // (from its first frame on)
+                if(renderer.Now == null && making.TryTake(out var ready)) {
+                    renderer.Now = ready;
+                    proving.Begin();   // (from its first frame on)
                 }
-                if(gpu == null) {
+                if(renderer.Now is not { } gpu) {
                     if(making.Busy) return;
                     proving.Begin();
                     var device = (nint)NativeGhostGpu.DeviceOf(context);
@@ -348,7 +350,7 @@ public sealed partial class Plugin {
                 // (what's under the mouse, for a prop that's put down: RpSurface.cs)
                 if(wish != null && !plugin.picture.Looks.On(now)) try {
                     CrashNote.Now?.Section("a look under the mouse");
-                    if(gpu!.Probe(context, backbuffer, sceneDepth, sceneSize, wish) is { } patch) Volatile.Write(ref plugin.surfaceSeen, new SurfaceSeen(patch, now));
+                    if(gpu.Probe(context, backbuffer, sceneDepth, sceneSize, wish) is { } patch) Volatile.Write(ref plugin.surfaceSeen, new SurfaceSeen(patch, now));
                     if(gpu.Wide is { } wide) Volatile.Write(ref plugin.surfaceWide, new SurfaceSeen(wide, now));
                     passes.Done();
                 } catch(Exception ex) {
@@ -357,9 +359,9 @@ public sealed partial class Plugin {
                     Log.Warning(ex, "[props] what's under the mouse can't be read here: by the game's collision for a while");
                 }
                 if(smoke != null) CrashNote.Now?.Section("smoke");
-                if(smoke != null && gpu!.DrawSmoke(context, backbuffer, sceneDepth, sceneSize, smoke)) passes.Done();
+                if(smoke != null && gpu.DrawSmoke(context, backbuffer, sceneDepth, sceneSize, smoke)) passes.Done();
                 if(frame != null) CrashNote.Now?.Section("a ghost");
-                if(frame != null && gpu!.Draw(context, backbuffer, sceneDepth, sceneSize, frame)) {
+                if(frame != null && gpu.Draw(context, backbuffer, sceneDepth, sceneSize, frame)) {
                     passes.Done();
                     if(started != 0) {
                         var elapsed = Stopwatch.GetTimestamp() - started;
@@ -378,7 +380,7 @@ public sealed partial class Plugin {
                 // (last: over all that's in the picture. Its own trouble is only its own)
                 if((liquid != null || mood != null) && !plugin.picture.Screen.On(now)) try {
                     CrashNote.Now?.Section("pours and the drunk screen");
-                    if(gpu!.DrawScreen(context, backbuffer, sceneDepth, sceneSize, liquid, mood)) passes.Done();
+                    if(gpu.DrawScreen(context, backbuffer, sceneDepth, sceneSize, liquid, mood)) passes.Done();
                 } catch(Exception ex) {
                     plugin.picture.Screen.Start(now);
                     proving.Begin();
@@ -387,9 +389,7 @@ public sealed partial class Plugin {
             } catch(Exception ex) {
                 Failed(ex);
                 Volatile.Write(ref lastDraw, 0);
-                var broken = gpu;
-                gpu = null;   // (first: should letting go of it fail too, it isn't drawn with again)
-                broken?.Dispose();
+                renderer.Retire();
             } finally {
                 recording = false;
                 CrashNote.Now?.Section(null);
@@ -433,12 +433,10 @@ public sealed partial class Plugin {
                 Volatile.Write(ref lastDraw, 0);
                 try {
                     passes.EndFrame();
-                    gpu?.ReleaseTargets();   // (all but the game's own pictures stays: on with it right after)
+                    renderer.Now?.ReleaseTargets();   // (all but the game's own pictures stays: on with it right after)
                 } catch(Exception) {
                     // (one of its pictures still held would make the game's own resize fail: all of ours goes)
-                    var broken = gpu;
-                    gpu = null;
-                    broken?.Dispose();
+                    renderer.Retire();
                     throw;
                 }
             }
@@ -452,12 +450,11 @@ public sealed partial class Plugin {
             targetHook?.Dispose();
             presentHook?.Dispose();
             resizeHook?.Dispose();
-            lock(gate) {
-                gpu?.Dispose();
-                gpu = null;
-                // (one on its way: waited for, and let go of)
-                making.Drain(TimeSpan.FromSeconds(5));
-            }
+            lock(gate) renderer.Retire();
+            // (from here on nobody else comes by: waited for, outside the gate - the ones let go of, and one on its way. All together a little longer than one takes at most)
+            var limit = new OverlayLimit(NativeGhostGpu.Patience + TimeSpan.FromSeconds(1));
+            var made = making.Drain(limit.Left);
+            if(!renderer.Gone(limit.Left) || !made) Log.Warning("[overlay] unloading, and the drawing isn't all let go of yet");
         }
     }
 }

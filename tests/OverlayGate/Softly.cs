@@ -1,0 +1,162 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace GrabbySlappy.Tests;
+
+// What fails in the drawing fails alone, and nobody waits for it in the middle of a frame.
+internal static partial class Program {
+    private sealed class Fake { public bool HandsOff, Gone; public int LetGoOn; }
+
+    private static void Swapping() {
+        var here = Environment.CurrentManagedThreadId;
+        using var slow = new ManualResetEventSlim();   // (letting go of one takes till this is set: five seconds, or for ever)
+        var failures = 0;
+        var swap = new OverlaySwap<Fake>(one => { one.HandsOff = Environment.CurrentManagedThreadId == here; },
+            one => { one.LetGoOn = Environment.CurrentManagedThreadId; slow.Wait(); one.Gone = true; }, _ => Interlocked.Increment(ref failures));
+        swap.Retire();
+        Check("nothing there: nothing to let go of", swap.Now == null && swap.Gone(TimeSpan.Zero));
+        Fake first = new(), second = new(), third = new();
+        swap.Now = first;
+        swap.Retire();
+        Check("a failed one's out at once, hands off the game's pictures, not waited for", swap.Now == null && first.HandsOff && !first.Gone);
+        swap.Now = second;
+        Check("...the next can be there meanwhile", ReferenceEquals(swap.Now, second) && !second.HandsOff);
+        swap.Retire();
+        Check("...and fail too", swap.Now == null && second.HandsOff && !second.Gone);
+        Check("unloading waits no longer than it's told", !swap.Gone(TimeSpan.FromMilliseconds(30)));
+        slow.Set();
+        Check("...and knows when all of them are gone", swap.Gone(TimeSpan.FromSeconds(30)) && first.Gone && second.Gone && first.LetGoOn != here && second.LetGoOn != here);
+        swap.Now = third;
+        swap.Retire();
+        Check("...one after them too", swap.Gone(TimeSpan.FromSeconds(30)) && third.Gone && failures == 0);
+
+        var bad = new OverlaySwap<Fake>(_ => throw new InvalidOperationException("a"), _ => throw new InvalidOperationException("b"), _ => Interlocked.Increment(ref failures)) { Now = new() };
+        bad.Retire();
+        Check("letting go fails: said, never thrown, and it's out all the same", bad.Gone(TimeSpan.FromSeconds(30)) && bad.Now == null && failures == 2);
+
+        var limit = new OverlayLimit(TimeSpan.FromMilliseconds(60));
+        var began = limit.Left;
+        Thread.Sleep(80);
+        Check("one limit for several waits: runs out once, never below nothing", began > TimeSpan.Zero && began <= TimeSpan.FromMilliseconds(60) && limit.Left == TimeSpan.Zero);
+    }
+
+    private sealed record Layer(string Name, long At);
+
+    private static void Layers() {
+        const long now = 10_000, old = now - OverlayLayers.FreshFor;
+        static string? First(params Layer?[] all) => OverlayLayers.First(now, static one => one.At, all)?.Name;
+        Check("the first layer there is", First(null, new("prop", now), null, new("preview", now)) == "prop");
+        Check("an old one isn't in the way of the next", First(new("handle", old), null, new("lean", old + 1), new("preview", now)) == "lean");
+        Check("its place counts, not how new it is", First(new("handle", old + 1), new("preview", now)) == "handle");
+        Check("all old, or none: nothing", First(new("handle", old), new("preview", 0)) == null && First(null, null) == null);
+    }
+
+    private static void SourceSoftly() {
+        var native = Read("HandPreviewNative.cs");
+        foreach(var name in new[] { "AtTargets", "Run", "Failed", "AtPresent", "OnResize", "BeforeResize" }) {
+            var body = Method(native, name);
+            Check($"{name}: no wait in it, nothing disposed", body.Length > 0 && !Regexed(body, @"\.(Dispose|Drain|Gone|Wait)\((?!\))") && !body.Contains(".Dispose()"));
+        }
+        Check("a renderer that failed is let go of beside the frame", Method(native, "Run").Contains("renderer.Retire();") && Method(native, "BeforeResize").Contains("renderer.Retire();"));
+        Check("a lost device still takes the whole renderer", Read("HandPreviewGpu.cs").Contains("catch(Exception ex) when(device->GetDeviceRemovedReason().SUCCEEDED)"));
+    }
+
+    private static bool Regexed(string text, string what) => System.Text.RegularExpressions.Regex.IsMatch(text, what);
+
+    // ---------------------------------------------------------------- the built plugin
+
+    private static void Built(string[] args) {
+        Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        var h = Headless.Start();
+        Try("a mesh the card can't take", BadMesh);
+        Try("a grip that can't be worked out", () => BadGrip(h));
+    }
+
+    private static void Try(string what, Action check) {
+        try { check(); } catch(Exception ex) { Check($"{what}: {(ex.InnerException ?? ex).Message}", false); }
+    }
+
+    private static bool Till(Func<bool> so) {
+        for(var i = 0; i < 3000; i++, Thread.Sleep(10)) if(so()) return true;
+        return false;
+    }
+
+    [DllImport("d3d11")] private static extern int D3D11CreateDevice(nint adapter, int type, nint software, uint flags, nint levels, uint count, uint sdk, out nint device, nint level, nint context);
+
+    /// <summary>The card's side, on Windows' own renderer in software: real meshes, no window.</summary>
+    private static unsafe void BadMesh() {
+        const int warp = 5;
+        Marshal.ThrowExceptionForHR(D3D11CreateDevice(0, warp, 0, 0, 0, 0, 7, out var device, 0, 0));
+        int Count() { Marshal.AddRef(device); return Marshal.Release(device); }
+        var before = Count();
+        Marshal.AddRef(device);   // (the renderer's own)
+        var type = Headless.PluginType.GetNestedType("NativeGhostGpu", Headless.Any)!;
+        var make = type.GetConstructors(Headless.Any).Single(c => c.GetParameters() is [var one] && one.ParameterType.Name == "ID3D11Device*");
+        var gpu = make.Invoke([Pointer.Box((void*)device, make.GetParameters()[0].ParameterType)]);
+        object? OnCard(object mesh) => type.GetMethod("OnCard", Headless.Any)!.Invoke(gpu, [mesh]);
+        var cards = (ICollection)type.GetField("cards", Headless.Any)!.GetValue(gpu)!;
+
+        object good = Mesh(3), broken = Mesh(0);
+        Check("a mesh gets on the card", Till(() => OnCard(good) != null));
+        var its = OnCard(good);
+        OnCard(broken);
+        Check("one that can't is left out", Till(() => { Check1(OnCard(broken) == null); return cards.Count == 1; }));
+        Check("...stays out, not tried again", Enumerable.Range(0, 20).All(_ => OnCard(broken) == null) && cards.Count == 1);
+        Check("...and the others stay", ReferenceEquals(OnCard(good), its));
+        // (more than there's room for, every other one bad)
+        var many = Enumerable.Range(0, 30).Select(i => (Good: i % 2 == 0, Mesh: Mesh(i % 2 == 0 ? 3 : 0))).ToArray();
+        Check("many of both, one after another: each good one gets there", many.All(one => { OnCard(one.Mesh); return !one.Good || Till(() => OnCard(one.Mesh) != null); }) && cards.Count <= 11, cards.Count);
+        ((IDisposable)gpu).Dispose();
+        ((IDisposable)gpu).Dispose();
+        Check("let go of: nothing holds on to the device", Count() == before, $"{Count()}, {before} before");
+        Marshal.Release(device);
+
+        static void Check1(bool so) { if(!so) throw new InvalidOperationException("a mesh of nothing is on the card"); }
+    }
+
+    private static object Mesh(int points) {
+        var type = Headless.PluginType.GetNestedType("GhostSkinMesh", Headless.Any)!;
+        var mesh = Activator.CreateInstance(type, true)!;
+        void Give(string field, int many) { var f = type.GetField(field)!; f.SetValue(mesh, Array.CreateInstance(f.FieldType.GetElementType()!, many)); }
+        Give("Vertices", points);
+        Give("Bones", 1);
+        type.GetField("Indices")!.SetValue(mesh, points == 0 ? [] : new[] { 0, 1, 2 });
+        return mesh;
+    }
+
+    private static void BadGrip(Headless h) {
+        var kinds = Enum.GetNames(Headless.PluginType.GetNestedType("RpHoldKind", Headless.Any)!);
+        // (a hand with no knuckles: looking for a grip on it throws. Each kind in a size of its own, so none's taken for another)
+        var form = Headless.New("RpHandForm");
+        Headless.Set(form, "Root", Array.CreateInstance(typeof(System.Numerics.Vector3), 0));
+        var wrong = new List<string>();
+        for(var kind = 0; kind < kinds.Length; kind++) {
+            var how = Headless.New("RpHow", ("Kind", kind), ("Radius", .01f));
+            object?[] asked = [how, form, .1f, 1f + kind, 0f];
+            if(!Till(() => (bool)h.Call("RpGripReady", asked)!)) { wrong.Add($"{kinds[kind]} never ready"); continue; }
+            var grip = h.Call("RpGripFor", asked);
+            if(grip == null || !ReferenceEquals(grip, h.Call("RpGripFor", asked)) || !Whole(grip)) wrong.Add(kinds[kind]);
+        }
+        Check($"a grip that can't be worked out is a plain one, in all {kinds.Length} ways of holding", wrong.Count == 0, string.Join(", ", wrong));
+        // (asked for at once, nobody having waited for it)
+        Check("...asked for at once too", h.Call("RpGripFor", Headless.New("RpHow", ("Kind", 0), ("Radius", .01f)), form, .1f, 99f, 0f) is { } now && Whole(now));
+        // (nothing thrown, but no way was any good either)
+        var nowhere = Headless.New("RpHandForm");
+        Headless.Set(nowhere, "Root", Enumerable.Repeat(new System.Numerics.Vector3(float.NaN), 5).ToArray());
+        Check("...and a hand that can't be measured", h.Call("RpGripFor", Headless.New("RpHow", ("Kind", Array.IndexOf(kinds, "Cup")), ("Radius", .01f)), nowhere, .1f, 199f, 0f) is { } cup && Whole(cup));
+    }
+
+    /// <summary>A grip that can be posed: fingers, a place and two ways across each other, all of them numbers.</summary>
+    private static bool Whole(object grip) {
+        T Of<T>(string name) => (T)grip.GetType().GetProperty(name)!.GetValue(grip)!;
+        var (at, axis, side) = (Of<System.Numerics.Vector3>("At"), Of<System.Numerics.Vector3>("Axis"), Of<System.Numerics.Vector3>("Side"));
+        return Of<float[]>("Shape") is { Length: 84 } shape && shape.All(float.IsFinite) && float.IsFinite(at.LengthSquared()) &&
+            MathF.Abs(axis.Length() - 1) < 1e-3f && MathF.Abs(side.Length() - 1) < 1e-3f && MathF.Abs(System.Numerics.Vector3.Dot(axis, side)) < 1e-3f;
+    }
+}

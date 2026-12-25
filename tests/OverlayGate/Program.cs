@@ -9,8 +9,8 @@ using System.Threading;
 namespace GrabbySlappy.Tests;
 
 // When something may be drawn in the game's picture (source/OverlayGate.cs), how trouble turns that off, how new drawing is proven. And, by
-// the source's text, that all who draw there ask the gate, and that the graphics hooks call the game's own once whatever happens. No game needed.
-internal static class Program {
+// the source's text, that all who draw there ask the gate, and that the graphics hooks call the game's own once whatever happens. What fails there: Softly.cs. No game needed.
+internal static partial class Program {
     private static int failed;
 
     private static void Check(string what, bool ok, object? saw = null) {
@@ -18,12 +18,16 @@ internal static class Program {
         if(!ok) failed++;
     }
 
-    private static int Main() {
+    private static int Main(string[] args) {
         Asking();
         Troubles();
         Resting();
         Proven();
         Source();
+        Swapping();
+        Layers();
+        SourceSoftly();
+        Built(args);
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }

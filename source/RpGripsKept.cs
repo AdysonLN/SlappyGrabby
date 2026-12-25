@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Threading.Tasks;
 using SlappyProps;
 
@@ -13,7 +14,6 @@ public sealed partial class Plugin {
         public required RpHandForm Hand;
         public float Palm, Size, Spot;
         public volatile RpGripped? Grip;
-        public volatile bool Failed;
         public long Used;
         public bool For(in RpHow how, RpHandForm hand, float palm, float size, float spot) => How == how && MathF.Abs(Size - size) < .005f * size &&
             MathF.Abs(Palm - palm) <= .01f * palm && MathF.Abs(Spot - spot) < 1e-5f && (ReferenceEquals(Hand, hand) || Hand.Like(hand));
@@ -50,17 +50,33 @@ public sealed partial class Plugin {
         var kept = RpGripKnown(how, hand, palm, size, spot);
         if(kept?.Grip is { } known) return known;
         kept ??= RpGripAdd(how, hand, palm, size, spot);
-        return kept.Grip = RpGripWork(how, hand, palm, size, spot);
+        return kept.Grip = RpGripMade(how, hand, palm, size, spot);
+    }
+
+    /// <summary>Worked out - or a plain one, where that goes wrong: it'd go wrong again, the same way.</summary>
+    private static RpGripped RpGripMade(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
+        try {
+            if(RpGripWork(how, hand, palm, size, spot) is { } found) return found;   // (null: no way was any good - a hand that can't be measured)
+            Log.Warning($"[props] no grip found ({how.Kind}): a plain one");
+        } catch(Exception ex) { Log.Warning(ex, $"[props] a grip couldn't be worked out ({how.Kind}): a plain one"); }
+        return RpGripPlain(how, hand, palm, size, spot);
+    }
+
+    /// <summary>A hold with nothing looked for: what's held from under lies on the open palm, round all else the hand's half closed.</summary>
+    private static RpGripped RpGripPlain(in RpHow how, RpHandForm hand, float palm, float size, float spot) {
+        if(how.Kind is RpHoldKind.Cup or RpHoldKind.Palm or RpHoldKind.Cradle) return RpOnPalm(how, hand, spot * size / palm);
+        var radius = how.Radius * size / palm;
+        var place = GripPlaceAt(false, Math.Clamp(2 * radius / 2.11f, .03f, 4f));   // (as RpWrap's)
+        var axis = how.Upended ? -Vector3.UnitZ : Vector3.UnitZ;
+        return RpShield(how, size / palm) with { At = new Vector3(place[0], place[1] + radius, 0), Axis = axis, Side = RpAcross(axis, Vector3.UnitY, Vector3.UnitX) };
     }
 
     /// <summary>Is it known by now? Not yet: it's being worked out.</summary>
     private static bool RpGripReady(RpHow how, RpHandForm hand, float palm, float size, float spot) {
         palm = MathF.Max(palm, .01f);
-        if(RpGripKnown(how, hand, palm, size, spot) is { } kept) return kept.Grip != null || kept.Failed;
+        if(RpGripKnown(how, hand, palm, size, spot) is { } kept) return kept.Grip != null;
         kept = RpGripAdd(how, hand, palm, size, spot);
-        lock(rpGripsKept) rpGripsWork = rpGripsWork.ContinueWith(_ => {
-            try { kept.Grip ??= RpGripWork(how, hand, palm, size, spot); } catch(Exception) { kept.Failed = true; }
-        }, TaskScheduler.Default);
+        lock(rpGripsKept) rpGripsWork = rpGripsWork.ContinueWith(_ => { kept.Grip ??= RpGripMade(how, hand, palm, size, spot); }, TaskScheduler.Default);
         return false;
     }
 
