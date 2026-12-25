@@ -38,7 +38,7 @@ internal static class Program {
     }
 
     /// <summary>Each part: its name, and what for.</summary>
-    private static List<(string Name, string[] For)> Stops(Headless h) => ((Array)h.Call("Stops")!).Cast<object>()
+    private static List<(string Name, string[] For)> Stops(Headless h) => ((Array)h.Call("Stops", Enum.Parse(Headless.Dll.GetType("GrabbySlappy.LeftWhy", true)!, Unloaded))!).Cast<object>()
         .Select(s => ((string)Of(s, "Name")!, ((Array)Of(s, "For")!).Cast<object>().Select(w => w.ToString()!).ToArray())).ToList();
     private static object? Of(object it, string property) => it.GetType().GetProperty(property, Headless.Any)!.GetValue(it);
 
@@ -77,10 +77,7 @@ internal static class Program {
         var at = Enumerable.Range(0, Math.Max(now.Length, kept.Length)).Where(i => i >= now.Length || i >= kept.Length || now[i] != kept[i]).DefaultIfEmpty(-1).First();
         Check("the parts are in the order kept in order.txt", at < 0, at < 0 ? null : $"line {at + 1} is '{now.ElementAtOrDefault(at)}', kept as '{kept.ElementAtOrDefault(at)}'");
         Check("each is there for something", stops.All(s => s.For.Length > 0 && s.For.All(Reasons.Contains)), string.Join(", ", stops.Where(s => !s.For.All(Reasons.Contains)).Select(s => s.Name)));
-        foreach(var why in Reasons) {
-            var names = stops.Where(s => s.For.Contains(why)).Select(s => s.Name).ToList();
-            Check($"{why}: each once", names.Distinct().Count() == names.Count, string.Join(", ", names.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key)));
-        }
+        Check("each has one place", stops.Select(s => s.Name).Distinct().Count() == stops.Count, string.Join(", ", stops.GroupBy(s => s.Name).Where(g => g.Count() > 1).Select(g => g.Key)));
         void Before(string why, string first, string then) {
             var names = stops.Where(s => s.For.Contains(why)).Select(s => s.Name).ToList();
             Check($"{why}: '{first}' before '{then}'", names.IndexOf(first) >= 0 && names.IndexOf(first) < names.IndexOf(then));
@@ -92,6 +89,9 @@ internal static class Program {
         Before(Unloaded, "leash objects", "objects still waiting");
         Before(Unloaded, "hold hooks", "led and copies");                 // (while someone's held, where they're put isn't taken)
         Before(TurnedOff, "held people", "led");
+        Before(TurnedOff, "let go", "props");                             // (a hand on something is let go of first)
+        Before(TurnedOff, "phone", "camera zoom");
+        Before(LoggedOut, "character effects", "phone");                  // (it puts back the face from before it)
         Before(Unloaded, "tick", "settings store");
         Before(Unloaded, "walking", "settings store");                    // (what they change is still written)
         Before(TurnedOff, "sequence", "DPS watch");                       // (it plays on whoever's in one)

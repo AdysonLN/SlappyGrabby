@@ -43,7 +43,4 @@ public sealed partial class Plugin {
         rpEffectStands.Clear();
         RpSmokeClear();
     }
-
-    /// <summary>(Unloading) nothing of theirs left behind.</summary>
-    private void RpDispose() => RpClear();
 }
