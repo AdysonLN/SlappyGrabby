@@ -26,6 +26,7 @@ public sealed partial class Plugin {
     private sealed partial class Press {
         public Target Target;
         public Vector2 StartMouse;
+        public Vector2? LeanMouse;        // where the mouse was as your other hand last slid along something (null: it's moved on since)
         public double StartTime;
         public bool Grabbing;
         public Target? Pair;          // group grab: the other cheek / breast, moved along with it
@@ -355,7 +356,7 @@ public sealed partial class Plugin {
                                 rubs.AnchorWheel = float.NaN;   // lands again there, gliding over
                             }
                         }
-                    } else if(press is { Grabbing: true, Touch: { Releasing: false } touching } && touching.Actor == pickedActor &&
+                    } else if(press is { Grabbing: true, Touch: { Releasing: false } touching } && touching.Actor == pickedActor && !LeanHeldStill(press, mouse) &&
                         touching.ClickedVertex != pickedVertex && skins.TryGetValue(pickedActor, out var touchCloud) && !MeetStill(touching) && SlideDue(touching)) {
                         // (lands again there, gliding over - if the arm reaches it there: Hands.cs)
                         touching.SlideHit = pickedHit;   // (before SlideTo: the bone update goes by that)
@@ -412,6 +413,7 @@ public sealed partial class Plugin {
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered < 0 && config.UseHands && (press == null || press is { Grabbing: true, Hands: true, Approaching: false, Pair: null } && handDown[press.Button == ImGuiMouseButton.Right ? 0 : 1]) && (grabOn || group) && !RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
         // (your other hand slid along something meanwhile: what this one holds stays as it's pulled)
         if(press != null && leanSide >= 0 && ImGui.GetIO().MouseDelta is var slid && slid != Vector2.Zero) press.StartMouse += slid;
+        if(press != null && leanSide >= 0) press.LeanMouse = mouse;
         // (who it's on gone - out of range, zoned: the press is over; their holds go in DropGoneHolds)
         if(press != null && !ObjectAlive(press.Target.Actor) && CloneOf(press.Target.Actor) == null && !IsStandIn(press.Target.Actor) && PropShaftOf(press.Target.Actor) == null) {
             Log.Warning("[hands] let go: who it was on is gone");
@@ -841,7 +843,7 @@ public sealed partial class Plugin {
     /// <summary>Your hand sent to someone else's butt and let go again at once, nothing pulled: meant as a slap. Told as it's
     /// let go, so taking hold never waits for it.</summary>
     private bool MeantAsSlap(Press p, double now) => p is { Grabbing: true, Hands: true } && config.HandSlaps && SwungSlap(p.Target.Zone, p.Target.Actor, SelfActor()?.Address ?? 0) &&
-        now - p.StartTime < BriefTouch && Vector2.Distance(ImGui.GetMousePos(), p.StartMouse) < BriefDrag * UiScale;
+        now - p.StartTime < BriefTouch && Vector2.Distance(MoodMouse(ImGui.GetMousePos()), p.StartMouse) < BriefDrag * UiScale;
 
     /// <summary>Where a hand let go at once is meant as a slap: on someone else's butt.</summary>
     private static bool SwungSlap(int zone, nint on, nint slapper) => ZoneDef.All[zone].Kind == ZoneKind.Butt && on != slapper;
@@ -1089,6 +1091,15 @@ public sealed partial class Plugin {
         if(t.SlapWay != Vector3.Zero) return t.SlapWay;
         var into = CameraPosition(out var camera) ? SafeNormal(t.Centre - camera, -t.Outward) : -t.Outward;
         return ToModel(into, t);
+    }
+
+    /// <summary>The mouse is your other hand's, sliding along a table or a wall - or hasn't moved since: the hand resting on skin stays where it is.</summary>
+    private bool LeanHeldStill(Press p, Vector2 mouse) {
+        if(leanSide >= 0) return true;
+        if(p.LeanMouse is not { } stood) return false;
+        if(Vector2.Distance(stood, mouse) <= 2 * UiScale) return true;
+        p.LeanMouse = null;
+        return false;
     }
 
     /// <summary>The mouse is sliding a resting hand of yours over this one, its arm the rebuilt one: that slides over all of the

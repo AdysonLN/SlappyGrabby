@@ -308,6 +308,7 @@ public sealed partial class Plugin {
     private void NotePairSession(string uid, int session) {
         var known = pairSessions.TryGetValue(uid, out var last);
         if(known ? last != session : SenderAccess(uid) == PairAccess.Direct) hereAgain = true;
+        if(known && last != session) rpToldTo.Remove(uid);   // (nor any of what you've put down: all of that again too - RpTold.cs)
         if(!known && pairSessions.Count >= 500) pairSessions.Clear();
         pairSessions[uid] = session;
     }

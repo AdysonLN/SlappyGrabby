@@ -60,9 +60,9 @@ public sealed partial class Plugin {
             if(dpsRestHands[side] is not { } held) continue;
             if(held.Releasing || hands[side] != held) {
                 // (let go by something else: left so. Taken off by Slappy - the rebuilt arm didn't take it: a kiss, say -
-                // rested again in a moment)
+                // rested again in a moment. So is one off to slap)
                 if(held.Actor == partner) {
-                    if(held.Releasing || hands[side] != null) dpsRestLeft[side] = true;
+                    if(hands[side] is not { Slap: true } && (held.Releasing || hands[side] != null)) dpsRestLeft[side] = true;
                     else dpsRestRetryAt[side] = now + DpsRestRetry;
                 }
                 dpsRestHands[side] = null;
