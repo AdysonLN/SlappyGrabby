@@ -26,6 +26,9 @@ hold-pull = {"v":1,"h":[{"s":0,"to":"self","z":0,"c":[0.1,1.0,-0.1],"p":[0.01,0.
 hold-loose = {"v":1,"h":[{"s":0,"to":"self","z":16,"g":0.5,"hb":"j_ex_h0101_ke_b","hd":[0.05,0.1,-0.02],"hk":1,"w":0}]}
 props-more = {"v":1,"h":[],"rpp":[],"rps":[7],"rpd":[[7,"rp_wine",-1,0.5,0,0,-1,0,0,0.4,0,0.1,101,5,80,0,0,0,0,0,0,0,0,0,1,0,-1,1,0,1,0,3,4711,"invented7",""]]}
 grasp-older = {"v":1,"h":[{"s":0,"to":"self","z":0,"ng":[0,45,0,0,0,0,10,10,10,10,10,10,10,10,10,10,0,0,0,1,0.01,0.02,0.03]}]}
+leash-ok = {"v":1,"h":[],"ll":[{"to":"0123456789ABCDEF01234567","s":0,"n":1,"ok":1},{"to":"mself","s":1,"n":0,"ms":[0.1,0.2,0.3]}]}
+dpt = {"v":1,"h":[],"dpt":[["14D692A53637BBF8D795A01D",1],["89ABCDEF0123456789ABCDEF",2,1]]}
+props-kept = {"v":1,"h":[],"rpk":1,"rps":[7],"rpd":[[7,"rp_wine",-1,0.5,0,0,-1,0,0,0.4,0,0.1,101,5,80,0,0,0,0,0,0,0,0,0,1,0,-1,1,0,1,0,3,4711,"invented7",""]]}
 # To you: Testa Probe, whose code is TESTASELF4.
 you-yes = {"v":1,"h":[],"hk":["TESTASELF4"],"ha":["TESTASELF4"],"lk":["TESTASELF4"],"hq":["TESTASELF4"],"kyk":["14D692A53637BBF8D795A01D"],"cyk":["14D692A53637BBF8D795A01D"],"dpk":["14D692A53637BBF8D795A01D"],"rtk":["14D692A53637BBF8D795A01D"]}
 you-no = {"v":1,"h":[],"hn":["TESTASELF4"],"hx":["TESTASELF4"],"ln":["TESTASELF4"],"kyn":["14D692A53637BBF8D795A01D"],"cyn":["14D692A53637BBF8D795A01D"],"dpn":["14D692A53637BBF8D795A01D"],"rtn":["14D692A53637BBF8D795A01D"]}

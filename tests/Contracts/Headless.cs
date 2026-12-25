@@ -46,9 +46,17 @@ internal sealed class Headless {
         Dll = AssemblyLoadContext.Default.LoadFromAssemblyPath(dll);
         PluginType = Dll.GetType("GrabbySlappy.Plugin", true)!;
         SettingsType = Dll.GetType("GrabbySlappy.Settings", true)!;
-        folder = Path.Combine(Path.GetTempPath(), "slappy-contracts-" + Environment.ProcessId);
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { Directory.Delete(folder, true); } catch(Exception) { } };
+        // (what a run before left: cut off, or something still written while it ended)
+        foreach(var old in Directory.GetDirectories(Path.GetTempPath(), Folders + "*"))
+            try { if(!int.TryParse(Path.GetFileName(old)[Folders.Length..], out var id) || !System.Diagnostics.Process.GetProcesses().Any(p => p.Id == id)) Directory.Delete(old, true); } catch(Exception) { }
+        folder = Path.Combine(Path.GetTempPath(), Folders + Environment.ProcessId);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => { StopNote(); try { Directory.Delete(folder, true); } catch(Exception) { } };
     }
+
+    private const string Folders = "slappy-contracts-";
+
+    /// <summary>(The crash note of the one before: a file held open, and it listens to every error there is.)</summary>
+    private static void StopNote() => Dll.GetType("GrabbySlappy.CrashNote")?.GetMethod("Stop", Any)?.Invoke(null, null);
 
     public static string Meta(string key) => typeof(Headless).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value!;
 
@@ -67,6 +75,7 @@ internal sealed class Headless {
         StandIn.Answers["IDalamudPluginInterface.GetIpcProvider"] = (method, args) => it.Gate((string)args[0]!, method);
         foreach(var service in PluginType.GetProperties(Any))
             if(service.GetCustomAttribute<PluginServiceAttribute>() != null) service.SetValue(null, StandIn.Make(service.PropertyType));
+        StopNote();
         it.Plugin = Activator.CreateInstance(PluginType)!;
         it.Set("warmStop", true);   // (nothing here is in a hurry)
         it.Settings = it.Get("mainConfig")!;

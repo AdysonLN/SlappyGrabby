@@ -5,13 +5,15 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace GrabbySlappy.Tests;
 
 // What others hold the plugin to - saved settings, what's sent to pairs, what other plugins call - kept as it was. The built
 // GrabbySlappy.dll, started outside the game on stand-ins, against what the two it came from had: upstream's 0.1.1885 (1163ef5)
 // and the local one (03bfa75), written down in reference/ from a build of each. Anything of theirs that's gone or different fails,
-// unless reference/differences.txt says why it is. What's new is only counted.
+// unless reference/differences.txt says why it is. What's new is only counted - but a word, a field or a setting they knew too,
+// turning up where they had none, isn't new: that fails as well.
 //   dotnet run                          today's Debug build
 //   dotnet run -- write <dll> <folder>  a reference, from the build of what it's called after (never from today's)
 internal static class Program {
@@ -51,7 +53,8 @@ internal static class Program {
                 // (theirs read here: what's said by the one of then, not by today's)
                 var today = file == "wire-in" ? Wire.In(Read(Path.Combine(References, of, "wire-out.txt")), Shapes) : now[file];
                 if(file == "wire-out") (reference, today) = (Words(reference, reference), Words(today, reference));
-                var (wrong, known, added) = Compare(reference, today, $"{of}/{file}/", explained, used);
+                var types = file == "migrations" ? Read(Path.Combine(References, of, "types.txt")) : null;
+                var (wrong, known, added) = Compare(reference, today, $"{of}/{file}/", explained, used, KnownTo(file, reference, types));
                 Check($"{of} {file}", wrong, $"{reference.Count - known} as they were, {known} explained, {added} new");
             }
         Check("nothing explained that isn't so any more", explained.Keys.Except(used).ToArray(), $"{explained.Count} lines");
@@ -67,16 +70,31 @@ internal static class Program {
 
     /// <summary>What's gone or different and not explained; how many are explained; how many there are more. An explanation is of what's
     /// there now ("name = what it is now  # why", or "gone"): changed once more, it fails again.</summary>
-    private static (List<string> Wrong, int Known, int Added) Compare(IReadOnlyDictionary<string, string> reference, IReadOnlyDictionary<string, string> today, string at, IReadOnlyDictionary<string, string> explained, HashSet<string> used) {
+    private static (List<string> Wrong, int Known, int Added) Compare(IReadOnlyDictionary<string, string> reference, IReadOnlyDictionary<string, string> today, string at, IReadOnlyDictionary<string, string> explained, HashSet<string> used, Func<string, bool> knew) {
         var wrong = new List<string>();
         var known = 0;
-        foreach(var (name, was) in reference) {
-            var now = today.GetValueOrDefault(name, "gone");
-            if(now == was) continue;
+        foreach(var (name, was) in reference) if(today.GetValueOrDefault(name, "gone") is var now && now != was) Other(name, now, "was " + Say(was));
+        var more = today.Where(t => !reference.ContainsKey(t.Key)).ToArray();
+        foreach(var (name, now) in more) if(knew(name)) Other(name, now, "wasn't there");
+        return (wrong, known, more.Count(m => !knew(m.Key)));
+
+        void Other(string name, string now, string was) {
             if(explained.TryGetValue(at + name, out var why) && why.StartsWith(Say(now) + "  # ")) { used.Add(at + name); known++; }
-            else wrong.Add($"{at}{name} = {Say(now)}  # was {Say(was)}");
+            else wrong.Add($"{at}{name} = {Say(now)}  # {was}");
         }
-        return (wrong, known, today.Keys.Count(k => !reference.ContainsKey(k)));
+    }
+
+    /// <summary>Whether something that's in today's and not in the reference is of what that one knew too: a word said in a case it wasn't
+    /// said in, a field a state didn't touch, a broken state that did nothing, a setting a start left alone.</summary>
+    private static Func<string, bool> KnownTo(string file, IReadOnlyDictionary<string, string> reference, IReadOnlyDictionary<string, string>? types) {
+        static string Last(string name) => Regex.Replace(name[(name.IndexOf('/') + 1)..].TrimEnd('+'), @"\[[^\]]*\]", "[]");
+        var had = reference.Keys.Where(k => k.Contains('/')).Select(Last).ToHashSet();
+        return file switch {
+            "wire-out" => name => name.Contains('/') && had.Contains(Last(name)),
+            "wire-in" => name => name.StartsWith("broken.") ? name.IndexOf(": ") is > 0 and var at && reference.ContainsKey(name[..at]) : name.Contains('/') && had.Contains(Last(name)),
+            "migrations" => name => name.Split('.') is [_, _, var setting] && types!.ContainsKey("GrabbySlappy.Settings." + setting),
+            _ => _ => false,
+        };
     }
     /// <summary>(A long one: how it begins, and a number for the rest.)</summary>
     private static string Say(string text) => text.Length > 160 ? $"{text[..120]}... {Contract.Hash(text)}" : text;
@@ -102,11 +120,13 @@ internal static class Program {
 
     /// <summary>That it does fail.</summary>
     private static void Tried() {
-        void Fails(string what, string file, Action<SortedDictionary<string, string>> change) {
-            var reference = Read(Path.Combine(References, "03bfa75", file + ".txt"));
-            var changed = new SortedDictionary<string, string>(reference, StringComparer.Ordinal);
+        void Fails(string what, string file, Action<SortedDictionary<string, string>> change, int times = 1) {
+            IReadOnlyDictionary<string, string> reference = Read(Path.Combine(References, "03bfa75", file + ".txt")), today;
+            var changed = new SortedDictionary<string, string>((IDictionary<string, string>)reference, StringComparer.Ordinal);
             change(changed);
-            Check($"it fails for {what}", Compare(reference, changed, "", NotExplained, []).Wrong.Count > 0 ? [] : ["it didn't"], "it does");
+            (reference, today) = file == "wire-out" ? (Words(reference, reference), Words(changed, reference)) : (reference, changed);
+            var wrong = Compare(reference, today, "", NotExplained, [], KnownTo(file, reference, Read(Path.Combine(References, "03bfa75", "types.txt")))).Wrong.Count;
+            Check($"{(times > 0 ? "it fails" : "it doesn't fail")} for {what}", wrong > 0 == times > 0 ? [] : [$"{wrong} not as they were"], "so it is");
         }
         void Moved(SortedDictionary<string, string> all, string from, string to) { all.Remove(from, out var was); all[to] = was ?? throw new InvalidOperationException(from); }
         Fails("a setting taken out", "types", t => t.Remove("GrabbySlappy.Settings.DpsOn"));
@@ -115,6 +135,12 @@ internal static class Program {
         Fails("two in a list changed about", "orders", o => (o["DuoNames[001]"], o["DuoNames[002]"]) = (o["DuoNames[002]"], o["DuoNames[001]"]));
         Fails("a word said no more", "wire-out", w => w["dps"] = w["dps"].Replace("\"dpm\":", "\"dpx\":"));
         Fails("another plugin's call gone", "ipc", i => i.Remove("GrabbySlappy.Dps.TurnOn"));
+        Fails("a word said where it wasn't", "wire-out", w => w["nothing"] = w["nothing"][..^1] + ",\"hk\":[\"TESTAPAL22\"]}");
+        Fails("a broken state that did nothing and does now", "wire-in", w => w.Add("broken.hk: planted", "AcceptsMe=true"));
+        Fails("a state that touches one more field", "wire-in", w => w.Add("nothing/AcceptsMe", "true"));
+        Fails("a start that changes a setting it left alone", "migrations", m => m.Add("51.plain.DpsOn", "false -> true"));
+        Fails("a new word", "wire-out", w => w["nothing"] = w["nothing"][..^1] + ",\"brandnew\":1}", 0);
+        Fails("a new setting", "types", t => t.Add("GrabbySlappy.Settings.BrandNew", "System.Boolean = false"), 0);
     }
 
     // ---- "name = value", a line each

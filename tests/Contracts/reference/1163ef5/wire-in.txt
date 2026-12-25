@@ -149,6 +149,11 @@ broken.dpn: far too little = Dps.Denies=["03D53AEB5AC8B05B694EA920"]
 broken.dpn: far too much = Dps.Denies=["03D53AEB5AC8B05B694EA920"]
 broken.dpn: one more = Dps.Denies=["03D53AEB5AC8B05B694EA920"]
 broken.dps2 = read
+broken.dpt = read
+broken.dpt: a text last = Dps.Taken=[(Item1="14D692A53637BBF8D795A01D", Item2=1, Item3=false)]
+broken.dpt: as it is = Dps.Taken=[(Item1="14D692A53637BBF8D795A01D", Item2=1, Item3=false), (Item1="89ABCDEF0123456789ABCDEF", Item2=2, Item3=true)]
+broken.dpt: one less = Dps.Taken=[(Item1="14D692A53637BBF8D795A01D", Item2=1, Item3=false)]
+broken.dpt: one more = Dps.Taken=[(Item1="14D692A53637BBF8D795A01D", Item2=1, Item3=false), (Item1="89ABCDEF0123456789ABCDEF", Item2=2, Item3=true)]
 broken.dsp = read
 broken.dsp: -7 = DpsSpeed=0
 broken.dsp: 1e30 = DpsSpeed=4
@@ -541,6 +546,10 @@ broken.rk: -7 = RatesTaken=true
 broken.rk: 1e30 = RatesTaken=true
 broken.rk: as it is = RatesTaken=true
 broken.rpd = read
+broken.rpk = read
+broken.rpk: -7 = RpKnown=null
+broken.rpk: 1e30 = RpKnown=null
+broken.rpk: as it is = RpKnown=null
 broken.rpp = read
 broken.rpp: a text last = RpProps[0].Number=1, RpProps[0].Type="rp_martini", RpProps[0].Side=-1, RpProps[0].Fill=0.75, RpProps[0].Lit=false, RpProps[0].Fizzy=false, RpProps[0].Doing=-1, RpProps[0].Said=0, RpProps[0].Target=0, ... 146E82AD4B0F8347
 broken.rpp: as it is = RpProps[0].Number=1, RpProps[0].Type="rp_martini", RpProps[0].Side=-1, RpProps[0].Fill=0.75, RpProps[0].Lit=false, RpProps[0].Fizzy=false, RpProps[0].Doing=-1, RpProps[0].Said=0, RpProps[0].Target=0, ... 6680B4793A23812B
@@ -1539,6 +1548,7 @@ other.dpm/Dps.Links[0].Item3 = true
 other.dpm/Dps.Links[1].Item1 = "89ABCDEF0123456789ABCDEF"
 other.dpm/Dps.Links[1].Item2 = 2
 other.dpm/Dps.Links[1].Item3 = false
+other.dpt/Dps.Taken = [(Item1="14D692A53637BBF8D795A01D", Item2=1, Item3=false), (Item1="89ABCDEF0123456789ABCDEF", Item2=2, Item3=true)]
 other.grasp-older/Wanted[0].Amount = 0
 other.grasp-older/Wanted[0].Clicked = null
 other.grasp-older/Wanted[0].Elbow = 0
@@ -1727,6 +1737,34 @@ other.leans/Stance.Off = (X=0.1, Y=-0.05)
 other.leans/Stance.Yaw = 20
 other.leans/Stood.Item1 = (X=100, Y=5, Z=80)
 other.leans/Stood.Item2 = 1
+other.leash-ok/WantedLeashes[0].Balloon = false
+other.leash-ok/WantedLeashes[0].Crotch = false
+other.leash-ok/WantedLeashes[0].CuffFront = false
+other.leash-ok/WantedLeashes[0].Length = 1
+other.leash-ok/WantedLeashes[0].Minion = null
+other.leash-ok/WantedLeashes[0].Nipple = null
+other.leash-ok/WantedLeashes[0].NippleOut = 0
+other.leash-ok/WantedLeashes[0].Ok = true
+other.leash-ok/WantedLeashes[0].Side = 0
+other.leash-ok/WantedLeashes[0].Skin = "classic"
+other.leash-ok/WantedLeashes[0].Slot = 1
+other.leash-ok/WantedLeashes[0].Spot = null
+other.leash-ok/WantedLeashes[0].SpotOut = 0
+other.leash-ok/WantedLeashes[0].To = "0123456789ABCDEF01234567"
+other.leash-ok/WantedLeashes[1].Balloon = false
+other.leash-ok/WantedLeashes[1].Crotch = false
+other.leash-ok/WantedLeashes[1].CuffFront = false
+other.leash-ok/WantedLeashes[1].Length = 1
+other.leash-ok/WantedLeashes[1].Minion = (X=0.1, Y=0.2, Z=0.3)
+other.leash-ok/WantedLeashes[1].Nipple = null
+other.leash-ok/WantedLeashes[1].NippleOut = 0
+other.leash-ok/WantedLeashes[1].Ok = false
+other.leash-ok/WantedLeashes[1].Side = 1
+other.leash-ok/WantedLeashes[1].Skin = "classic"
+other.leash-ok/WantedLeashes[1].Slot = 0
+other.leash-ok/WantedLeashes[1].Spot = null
+other.leash-ok/WantedLeashes[1].SpotOut = 0
+other.leash-ok/WantedLeashes[1].To = "mself"
 other.leash-old/Tune.CrotchDown = 0.3
 other.leash-old/Tune.CrotchOut = 0.3
 other.leash-old/Tune.MinionOut = 0.1
@@ -1896,6 +1934,7 @@ other.point/RaisedSign.Sides = 1
 other.point/RaisedSign.Tilt = 0
 other.point/RaisedSign.Tongue = false
 other.point/RaisedSign.Width = 0
+other.props-kept/RpKnown = null
 other.props-more/RpKnown[7].Item1 = 2769292
 other.props-more/RpKnown[7].Item2.At = (X=101, Y=5, Z=80)
 other.props-more/RpKnown[7].Item2.Doing = -1
