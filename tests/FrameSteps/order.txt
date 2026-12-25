@@ -179,7 +179,7 @@ UiOn | test copy kept | UpdateTestClone
 UiOn | actors kept | UpdateActors
 UiOn | phone crowd | FindCrowd
 UiOn | scene align | UpdateSceneAlign
-UiOn | standard movement | () => ForceStandardMovement(followingPair)
+UiOn | standard movement | StandardMovementTick
 UiOn | phone | UpdatePhone
 UiOn | toybox | UpdateToybox
 UiOn | rp props | () => { UpdateRpPairs(); UpdateRpProps(); UpdateLeans(); UpdateTipsy(); } | () => { RpClear(); leans.Clear(); tipsies.Clear(); }

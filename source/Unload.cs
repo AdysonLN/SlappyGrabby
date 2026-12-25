@@ -97,7 +97,7 @@ public sealed partial class Plugin {
         new("main button", () => Interface.UiBuilder.OpenMainUi -= OpenSettings, Unloaded),
         new("settings button", () => Interface.UiBuilder.OpenConfigUi -= OpenSettings, Unloaded),
         new("counts", () => SaveStats(true), Unloaded),
-        new("legacy movement", RestoreLegacyMovement, Unloaded, TurnedOff),
+        new("legacy movement", LegacyMovementBack, Unloaded, TurnedOff),
         new("walking", RestoreWalkToggle, Unloaded, TurnedOff),   // (your walk / run as it was)
         new("settings store", () => store.Stop(), Unloaded),   // (what these changed too: written. Whatever's saved after it: at once)
         new("held people", LetGoAllHeld, TurnedOff, LoggedOut),   // (before the led: while someone's held, where they're put isn't taken)

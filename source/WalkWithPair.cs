@@ -377,44 +377,22 @@ public sealed partial class Plugin {
             or FFXIVClientStructs.FFXIV.Client.Game.CameraControlMode.LockonFirstPerson or FFXIVClientStructs.FFXIV.Client.Game.CameraControlMode.FirstPersonUnk;
     }
 
-    // ---- following (or the phone out) with "legacy" movement on: switched to standard for the while (legacy moves you by
-    // the camera - zoomed in / first person / looking away, following went all over), put back once you're done
-    private DateTime notFollowingSince;
+    // ---- "legacy" movement: standard for the while (StandardMovement.cs)
+    private StandardMovement? standardMovement;
+    private StandardMovement Movement => standardMovement ??= new(mainConfig, Save, MoveMode, mode => GameConfig.UiControl.Set("MoveMode", mode), line => Log.Warning(line));
 
-    private void ForceStandardMovement(bool following) {
-        following |= phoneUp;   // (the phone out: standard too - legacy turns you to the camera, the selfie camera with you)
-        following |= FightActive;   // (a fight: standard too - you back off still facing them, instead of turning your back)
-        try {
-            if(following) {
-                notFollowingSince = default;
-                if(!config.LegacyWasOn && LegacyMovement()) {
-                    config.LegacyWasOn = true;   // (saved: put back even if the game closes meanwhile)
-                    Save();
-                    GameConfig.UiControl.Set("MoveMode", 0u);
-                    Log.Warning("[walk] following / phone: legacy movement switched to standard for the while");
-                }
-                return;
-            }
-            if(!config.LegacyWasOn) return;
-            // (a moment not following first - a lead swap back and forth doesn't flip it each time)
-            if(notFollowingSince == default) { notFollowingSince = DateTime.UtcNow; return; }
-            if((DateTime.UtcNow - notFollowingSince).TotalSeconds < 1.5) return;
-            RestoreLegacyMovement();
-        } catch(Exception ex) { Log.Warning(ex, "Couldn't switch the movement setting."); }
-    }
+    /// <summary>All there is just now that needs standard movement.</summary>
+    private StandardWhy StandardWhyNow =>
+        (followingPair ? StandardWhy.Following : 0) | (CarryingNow ? StandardWhy.Carrying : 0) | (phoneUp ? StandardWhy.Phone : 0) | (FightActive ? StandardWhy.Fight : 0);
 
-    /// <summary>Legacy movement back on, if we switched it off for following.</summary>
-    private void RestoreLegacyMovement() {
-        if(!config.LegacyWasOn) return;
-        try { GameConfig.UiControl.Set("MoveMode", 1u); } catch(Exception) { return; }
-        config.LegacyWasOn = false;
-        Save();
-        Log.Warning("[walk] not following / phone away: legacy movement back on");
-    }
+    private void StandardMovementTick() => Movement.Tick(clock.Elapsed.TotalSeconds, StandardWhyNow);
+    private void LegacyMovementBack() => Movement.GiveBack();
+
+    private static uint? MoveMode() => GameConfig.UiControl.TryGet("MoveMode", out uint mode) ? mode : null;
 
     /// <summary>The game's "legacy" movement setting (keys move you the way the camera looks).</summary>
     internal static bool LegacyMovement() {
-        try { return GameConfig.UiControl.TryGet("MoveMode", out uint mode) && mode == 1; } catch { return false; }
+        try { return MoveMode() == StandardMovement.Legacy; } catch { return false; }
     }
 
     /// <summary>Every frame: a pair leading you by the hand (and saying where): walk there.</summary>
@@ -432,7 +410,6 @@ public sealed partial class Plugin {
     private bool LeashPlaceNowOn => config.LeashPlaceNow && IsDev();
     private bool statOnLeash, statHoldingHand;
     private volatile bool carriedLocked;   // (carried by a pair: your keys don't move you - whatever way you'd follow them)
-    private bool carryingStandard;
     private volatile bool leashedByPair;   // (you're on a pair's leash - accepted: they move you, you don't)
     private volatile bool onPairLeash;     // (on a pair's leash at all - with the game's /follow your keys still work, but don't take the lead)
     private bool leashedSaid;
@@ -490,9 +467,8 @@ public sealed partial class Plugin {
         if(config.LeadByHand && Objects.LocalPlayer is { } tailHolder)
             foreach(var h in hands)
                 if(TailLeadHold(h, tailHolder.Address) && IsPlayer(h!.Actor) && (!IsPair(h.Actor) || WalkAgreedWith(h.Actor))) leashing = true;
-        // (carrying someone: slow-walking too - and on standard movement, like the one being led; Carry.cs)
+        // (carrying someone: slow-walking too - and on standard movement, like the one being led: StandardWhyNow; Carry.cs)
         var carrying = CarryingNow;
-        carryingStandard = carrying;
         var slowWalk = (holdingHand || leashing || carrying) && config.WalkWhenHolding;
         LeaderWalkToggle(slowWalk && !followingPair);   // (following: their walk / a catch-up run)
         walkTarget = null;
@@ -548,7 +524,6 @@ public sealed partial class Plugin {
             if(!followingPair || remote.ClaimAt > followingSince) followingSince = remote.ClaimAt == default ? DateTime.UtcNow : remote.ClaimAt;
             followingPair = true;
             followedOwner = remote.Owner;
-            ForceStandardMovement(true);
             // the one leading you: a copy of them walking with you, placed as they see themselves against you (smooth -
             // no network steps); standing (holding your hand in an emote, say) or copies off: the real one, nudged
             // (the game's /follow: their real character must stay where the server has them - it's what /follow walks to -
@@ -613,13 +588,12 @@ public sealed partial class Plugin {
         WalkWhy(why);
     }
 
-    /// <summary>Not following anyone (any more): your walk, your movement setting and the one who led you as they were.</summary>
+    /// <summary>Not following anyone (any more): your walk and the one who led you as they were.</summary>
     private void EndFollowing(string why, bool slowWalk) {
         walkSaid = false;
         followingPair = false;
         followedOwner = 0;
         StopGameFollow(why);
-        ForceStandardMovement(carryingStandard);   // (carrying: standard movement for the while - legacy put back after)
         leadWasJumping = false;
         turnOffset = null;
         pairTrail.Clear();

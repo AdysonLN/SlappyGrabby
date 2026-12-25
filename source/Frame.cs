@@ -232,7 +232,7 @@ public sealed partial class Plugin {
                 new("actors kept", UpdateActors),
                 new("phone crowd", FindCrowd),
                 new("scene align", UpdateSceneAlign),        // (the actors of your own - Actors.cs)
-                new("standard movement", () => ForceStandardMovement(followingPair)),   // (legacy movement: standard while the phone's out, put back after)
+                new("standard movement", StandardMovementTick),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
                 new("phone", UpdatePhone),
                 new("toybox", UpdateToybox),
                 new("rp props", () => { UpdateRpPairs(); UpdateRpProps(); UpdateLeans(); UpdateTipsy(); }, () => { RpClear(); leans.Clear(); tipsies.Clear(); }),
