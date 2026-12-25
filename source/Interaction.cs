@@ -53,7 +53,6 @@ public sealed partial class Plugin {
         if(p.Target.Zone == ZoneDef.SkinZone)
             foreach(var h in hands) if(h is { Releasing: false } && h.Zone == ZoneDef.SkinZone && h.Actor == p.Target.Actor && h.ClickedVertex == p.Vertex) p.Touch = h;
     }
-    private double wheelSaveAt;   // when to save a hand distance changed with the wheel
     private readonly List<Target> targets = new();
     private readonly List<(Vector2 At, float Pixels, double Time)> slapRings = new();
     // the strength slider's 100% is 2x the parts' own push (it used to be the 200% setting)
@@ -210,7 +209,6 @@ public sealed partial class Plugin {
             StopHandPreview();
             ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             if(press != null && !handDown[press.Button == ImGuiMouseButton.Right ? 1 : 0]) Release(now);
-            if(wheelSaveAt > 0 && now > wheelSaveAt) { wheelSaveAt = 0; Save(); }
             DrawRings(draw, now);
             ImGui.End();
             return;
@@ -498,10 +496,9 @@ public sealed partial class Plugin {
                 // an ear / the tail / a lock of hair (as thick as an ear): the wheel sets how thick it is (the fingers wrap round it)
                 else if(ZoneDef.All[focus.Zone].Kind == ZoneKind.Tail) config.TailRadius = Math.Clamp(config.TailRadius - wheelTurn * 0.002f, 0.005f, 0.1f);
                 else if(ZoneDef.All[focus.Zone].Kind is ZoneKind.Ears or ZoneKind.Hair) config.EarRadius = Math.Clamp(config.EarRadius - wheelTurn * 0.001f, 0.003f, 0.05f);
-                wheelSaveAt = now + 1;   // (saved once you stop scrolling)
+                Save();   // (written once you stop scrolling)
             }
         }
-        if(wheelSaveAt > 0 && now > wheelSaveAt) { wheelSaveAt = 0; Save(); }
         // the circles
         var pink = ImGui.GetColorU32(new Vector4(1f, 0.45f, 0.75f, 0.9f));
         var pinkFill = ImGui.GetColorU32(new Vector4(1f, 0.45f, 0.75f, 0.18f));

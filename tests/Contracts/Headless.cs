@@ -27,6 +27,8 @@ internal sealed class Headless {
 
     public object Plugin = null!;
     public object Settings = null!;
+    /// <summary>The settings' own file, and the folder beside it.</summary>
+    public string SettingsFile = string.Empty, Folder = string.Empty;
     public readonly ConcurrentQueue<string> Errors = new();
     /// <summary>IPC: each name with its types, and what answers there (null: an event, nothing answers).</summary>
     public readonly SortedDictionary<string, (Type[] Types, Delegate? Answers)> Ipc = new(StringComparer.Ordinal);
@@ -60,7 +62,11 @@ internal sealed class Headless {
 
     public static string Meta(string key) => typeof(Headless).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value!;
 
-    /// <summary>The plugin started with these settings (null: its first start ever) - in a folder of its own, nothing kept from the last.</summary>
+    /// <summary>Settings as Dalamud writes them.</summary>
+    public static string TextOf(object settings) => Newtonsoft.Json.JsonConvert.SerializeObject(settings, Newtonsoft.Json.Formatting.Indented, new Newtonsoft.Json.JsonSerializerSettings {
+        TypeNameAssemblyFormatHandling = Newtonsoft.Json.TypeNameAssemblyFormatHandling.Simple, TypeNameHandling = Newtonsoft.Json.TypeNameHandling.Objects });
+
+    /// <summary>The plugin started with these settings (null: its first start ever; a text: the file as it is) - in a folder of its own, nothing kept from the last.</summary>
     public static unsafe Headless Start(object? settings = null) {
         // (what the game itself is asked: the animation someone's in - none - and how you walk)
         Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Character.TimelineContainer).GetField("TimelineSequencer")!.FieldType, "GetSlotTimeline", Nothing);
@@ -69,8 +75,11 @@ internal sealed class Headless {
         Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager), "Instance", (nint)There);
         Asked(typeof(FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager), "Instance", Zeros);
         var it = new Headless();
-        var here = Path.Combine(folder, (++made).ToString());
+        var here = it.Folder = Path.Combine(folder, (++made).ToString());
         Directory.CreateDirectory(here);
+        it.SettingsFile = here + ".json";
+        if(settings != null) File.WriteAllText(it.SettingsFile, settings as string ?? TextOf(settings));
+        Answer("IDalamudPluginInterface.ConfigFile", _ => new FileInfo(it.SettingsFile));
         Answer("IDalamudPluginInterface.GetPluginConfig", _ => settings);
         Answer("IDalamudPluginInterface.GetPluginConfigDirectory", _ => here);
         Answer("IDalamudPluginInterface.AssemblyLocation", _ => new FileInfo(Dll.Location));
@@ -81,7 +90,8 @@ internal sealed class Headless {
         StopNote();
         it.Plugin = Activator.CreateInstance(PluginType)!;
         it.Set("warmStop", true);   // (nothing here is in a hurry)
-        it.Settings = it.Get("mainConfig")!;
+        // (one from before SettingsStore.cs has them itself)
+        it.Settings = Field(PluginType, "mainConfig") is { } own ? own.GetValue(it.Plugin)! : Field(Dll.GetType("GrabbySlappy.SettingsStore", true)!, "Mine")!.GetValue(it.Get("store"))!;
         return it;
     }
 

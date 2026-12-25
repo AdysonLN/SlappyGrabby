@@ -176,14 +176,15 @@ public sealed partial class Plugin {
 
     /// <summary>A copy of your settings, for an actor to start from.</summary>
     private Settings CopyOfMySettings() {
-        try {
-            var text = Newtonsoft.Json.JsonConvert.SerializeObject(mainConfig, ProfileJson);
-            return Newtonsoft.Json.JsonConvert.DeserializeObject<Settings>(text, ProfileJson) ?? new Settings();
-        } catch(Exception ex) {
+        try { return CopyOf(mainConfig); }
+        catch(Exception ex) {
             Log.Warning($"[gpose settings] couldn't copy yours: {ex.Message}");
             return new Settings();
         }
     }
+    /// <summary>(Throws when it can't: new ones in their place mustn't be saved as yours.)</summary>
+    internal static Settings CopyOf(Settings settings) =>
+        Newtonsoft.Json.JsonConvert.DeserializeObject<Settings>(Newtonsoft.Json.JsonConvert.SerializeObject(settings, ProfileJson), ProfileJson) ?? throw new InvalidOperationException("nothing came of it");
 
     private long gposeSelfMirroredAt;
 

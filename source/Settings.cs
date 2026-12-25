@@ -10,6 +10,9 @@ public sealed class Settings : IPluginConfiguration {
     /// <summary>These, with another set of spots: to look at only (the rest is the same, not a copy).</summary>
     internal Settings WithSpots(DpsHole[] spots) { var s = (Settings)MemberwiseClone(); s.DpsHoles = spots; return s; }
 
+    /// <summary>What's in the file and this version doesn't know - a newer one's, after going back to this: written back as it is (SettingsStore.cs).</summary>
+    [Newtonsoft.Json.JsonExtensionData] internal Dictionary<string, Newtonsoft.Json.Linq.JToken>? Unknown = null;
+
     public int Version { get; set; } = 51;
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)

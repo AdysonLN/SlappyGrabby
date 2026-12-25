@@ -113,14 +113,13 @@ public sealed partial class Plugin {
             if(busy) { syncFileBusyAt = DateTime.UtcNow; return; }
             if(own is { Key.Length: > 0 }) { config.SyncKey = own.Key; config.SyncPairs = own.Pairs ?? new List<SyncPair>(); }
             syncFileFor = character;
-            syncFileWritten = string.Empty;
-            WriteSyncFile();
+            store.SyncFileRead();
             if(sync != null && config.SyncKey != before) StopSync();
         }
         if(sync == null) {
             var endpoint = syncEndpoint;
             if(endpoint == null) return;
-            if(string.IsNullOrEmpty(config.SyncKey)) { config.SyncKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)); Save(); }
+            if(string.IsNullOrEmpty(config.SyncKey)) { config.SyncKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)); Save(); store.Flush(); }   // (at once: the server knows you by it from here on)
             sync = new SyncClient();
             sync.Start(endpoint, config.SyncKey);
         }
@@ -167,7 +166,6 @@ public sealed partial class Plugin {
     }
 
     private ulong syncFileFor;
-    private string syncFileWritten = string.Empty;
     private string SyncFileOf(ulong character) => System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "sync", character.ToString() + ".json");
     private static readonly JsonSerializerOptions SyncFileJson = new() { IncludeFields = true };
 
@@ -195,20 +193,11 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>(With every save) this character's code and pairs in its own file - only when they changed.</summary>
-    private void WriteSyncFile() {
+    /// <summary>(With every save) this character's code and pairs, for its own file. Null: nobody's to write.</summary>
+    private (string Path, string Text)? SyncFileNow() {
         // (your own settings: "config" is an actor's own copy while its are being set in GPose)
-        if(syncFileFor == 0 || syncFileFor != mainConfig.SyncOwner || mainConfig.SyncKey.Length == 0) return;
-        try {
-            var text = JsonSerializer.Serialize(new CharacterSync { Key = mainConfig.SyncKey, Pairs = mainConfig.SyncPairs }, SyncFileJson);
-            if(text == syncFileWritten) return;
-            var path = SyncFileOf(syncFileFor);
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-            var temp = path + ".tmp";
-            System.IO.File.WriteAllText(temp, text);
-            System.IO.File.Move(temp, path, true);
-            syncFileWritten = text;
-        } catch(Exception ex) { Log.Warning($"[sync] couldn't write this character's sync file: {ex.Message}"); }
+        if(syncFileFor == 0 || syncFileFor != mainConfig.SyncOwner || mainConfig.SyncKey.Length == 0) return null;
+        return (SyncFileOf(syncFileFor), JsonSerializer.Serialize(new CharacterSync { Key = mainConfig.SyncKey, Pairs = mainConfig.SyncPairs }, SyncFileJson));
     }
 
     /// <summary>The sync code and pairs of this character in config.SyncKey / SyncPairs (the last one's put away) -
@@ -222,6 +211,7 @@ public sealed partial class Plugin {
             Log.Warning("[sync] this character keeps the sync code from before (codes are per character now)");
             return false;
         }
+        store.Flush();   // (the last one's own file: written while they're still the owner)
         config.CharacterSyncs[config.SyncOwner.ToString()] = new CharacterSync { Key = config.SyncKey, Pairs = config.SyncPairs };
         var mine = config.CharacterSyncs.TryGetValue(character.ToString(), out var kept) ? kept : new CharacterSync();
         config.CharacterSyncs.Remove(character.ToString());

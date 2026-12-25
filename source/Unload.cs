@@ -58,6 +58,7 @@ public sealed partial class Plugin {
         Step(() => SaveStats(true));
         Step(RestoreLegacyMovement);
         Step(RestoreWalkToggle);   // (your walk / run as it was)
+        Step(store.Stop);   // (what these changed too: written. Whatever's saved after it: at once)
         Step(DisposeHoldHooks);
         Step(() => NamePlates.OnNamePlateUpdate -= HideHiddenNamePlates);
         Step(() => NamePlates.OnPostDataUpdate -= HideHiddenPlateNodes);
@@ -171,5 +172,6 @@ public sealed partial class Plugin {
         externalTiming = false;
         Try(DropAllRemotes);
         Try(() => { if(phoneUp) PutPhoneAway(); });
+        Try(store.Flush);
     }
 }

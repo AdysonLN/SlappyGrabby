@@ -40,7 +40,8 @@ public sealed partial class Plugin {
                 new("combo keys", ComboKeysTick),            // (a key combo held: its key kept from the game - KeyCombos.cs)
                 new("bone updates a frame", CheckBoneUpdatesPerFrame),
                 new("ipc changes", IpcGposeTick),
-                new("ask sync plugins", AskSyncPlugins, ForgetSyncPlugins)),
+                new("ask sync plugins", AskSyncPlugins, ForgetSyncPlugins),
+                new("save settings", () => store.Tick(clock.Elapsed.TotalSeconds))),   // (on or off - SettingsStore.cs)
             Skins: List(CrashNote.Phase.Bones, true,
                 new FrameSteps.Step("tidy skins", TidySkins)),
             // (the bone update, before the game's own part. "trace: ..." only do something while one's written to the log)
@@ -279,10 +280,9 @@ public sealed partial class Plugin {
     }
     private const double SlowStepMs = 40;
 
-    // (a freeze, with the logging on: how long, and what of it was code compiled, memory cleaned, settings written)
+    // (a freeze, with the logging on: how long, and what of it was code compiled, memory cleaned)
     private const double FreezeMs = 100;   // (as Dalamud counts one)
     private (string Name, double Ms) slowest;
-    private double savedMs;   // (writing the settings, this frame)
     internal static (long At, TimeSpan Jit, TimeSpan Pause) FreezeWatch() =>
         (System.Diagnostics.Stopwatch.GetTimestamp(), System.Runtime.JitInfo.GetCompilationTime(currentThread: true), GC.GetTotalPauseDuration());
 
@@ -290,7 +290,7 @@ public sealed partial class Plugin {
         var ms = System.Diagnostics.Stopwatch.GetElapsedTime(from.At).TotalMilliseconds;
         if(!LoggingOn || ms < FreezeMs) return;
         var now = FreezeWatch();
-        Log.Warning(FormattableString.Invariant($"[freeze] {what} took {ms:0} ms: compiling {(now.Jit - from.Jit).TotalMilliseconds:0}, garbage {(now.Pause - from.Pause).TotalMilliseconds:0}, saving settings {savedMs:0}{(slowest.Name != null ? $"; most of it '{slowest.Name}' {slowest.Ms:0}" : "")} (code ready: {warmNote})"));
+        Log.Warning(FormattableString.Invariant($"[freeze] {what} took {ms:0} ms: compiling {(now.Jit - from.Jit).TotalMilliseconds:0}, garbage {(now.Pause - from.Pause).TotalMilliseconds:0}{(slowest.Name != null ? $"; most of it '{slowest.Name}' {slowest.Ms:0}" : "")} (code ready: {warmNote})"));
     }
 
     private DateTime offAt;   // (when the plugin was turned off - default while it's on)
@@ -309,7 +309,6 @@ public sealed partial class Plugin {
         if(!CodeReady) return;   // (loading: still being compiled - Warm.cs)
         using var noted = CrashNote.Now?.During(CrashNote.Phase.Ui);
         slowest = default;
-        savedMs = 0;
         var watch = FreezeWatch();
         try { DrawFrame(); } finally { SayFreeze("our drawing", watch); }
     }
@@ -393,7 +392,6 @@ public sealed partial class Plugin {
         (long, TimeSpan, TimeSpan) watch = default;
         try {
             slowest = default;
-            savedMs = 0;
             watch = FreezeWatch();
             LookAtRenderOrder();
             Presence.Begin("the bone update");

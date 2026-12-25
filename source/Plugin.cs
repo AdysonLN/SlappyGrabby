@@ -47,7 +47,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     // Only that thread sees theirs - the bone update and everything else go on with yours)
     [ThreadStatic] private static Settings? configOverride;
     private Settings config { get => configOverride ?? mainConfig; set => configOverride = ReferenceEquals(value, mainConfig) ? null : value; }
-    private Settings mainConfig = null!;   // (yours, always)
+    private readonly SettingsStore store;
+    private Settings mainConfig => store.Mine;   // (yours, always)
     /// <summary>The DPS speed - yours always (the heart's wheel, the slider), even while an actor's settings are being drawn.</summary>
     internal float DpsSpeedSet { get => mainConfig.DpsSpeed; set { mainConfig.DpsSpeed = Math.Clamp(value, 0f, 4f); Save(); } }
     private readonly WindowSystem windows = new("GrabbySlappy");
@@ -59,7 +60,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private string hookProblem = string.Empty;
 
     public Plugin() {
-        mainConfig = Interface.GetPluginConfig() as Settings ?? new Settings();
+        store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error(line));
         LoadKnownCodes();
         LoadCounts();
         Migrations.MigrateByMarks(mainConfig);
@@ -163,21 +164,17 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     private void OpenSettings() => settingsWindow.IsOpen = true;
+    /// <summary>Your settings have changed: written in a moment (SettingsStore.cs).</summary>
     internal void Save() {
         ipcSettingsTouched = true;   // (IPC: whether they're other than they were, told - IpcGpose.cs)
-        var from = System.Diagnostics.Stopwatch.GetTimestamp();
-        try { SaveNow(); } finally { savedMs += System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds; }
+        store.Changed();
     }
 
-    private void SaveNow() {
-        // (in GPose: your DPS settings as they were before it saved - what's changed there is GPose's only)
-        if(gposeMineBefore != null) {
-            var copy = CopyOfMySettings();
-            GposeMineRestore(copy);
-            Interface.SavePluginConfig(copy);
-            WriteSyncFile();   // (pairs and what they may do aren't GPose's: kept now - the game may be closed from here)
-            return;
-        }
-        Interface.SavePluginConfig(mainConfig); WriteSyncFile();
+    /// <summary>What's written of them. In GPose: your DPS settings as they were before it - what's changed there is GPose's only.</summary>
+    private Settings SettingsToSave() {
+        if(gposeMineBefore == null) return mainConfig;
+        var copy = CopyOf(mainConfig);
+        GposeMineRestore(copy);
+        return copy;
     }
 }
