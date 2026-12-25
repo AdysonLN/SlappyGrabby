@@ -41,7 +41,7 @@ public sealed partial class Plugin {
         foreach(var (w, p, count) in faceDrawnNow) {
             var pose = (hkaPose*)p;
             if(pose->ModelPose.Length < count) continue;
-            var drawn = new hkQsTransformf[count];
+            var drawn = w.DrawnIn?.Length == count ? w.DrawnIn : w.DrawnIn = new hkQsTransformf[count];
             for(var i = 0; i < count; i++) drawn[i] = pose->ModelPose[i];
             w.Drawn = drawn;
             // (the head as drawn against as we posed it: its bone, or the face's root)

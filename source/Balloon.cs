@@ -165,7 +165,7 @@ public sealed partial class Plugin {
         var now = (float)clock.Elapsed.TotalSeconds;
         // (who floats now - and who's still coming back down)
         BalloonLines(balloonScratch);
-        var floating = new List<nint>();
+        using var lent1 = Spare.List(out List<nint> floating);
         foreach(var f in balloonScratch) if(!floating.Contains(f.Floating)) floating.Add(f.Floating);
         foreach(var key in balloons.Keys) if(!floating.Contains(key)) floating.Add(key);
         foreach(var actor in floating) {

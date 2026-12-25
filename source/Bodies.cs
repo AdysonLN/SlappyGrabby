@@ -170,17 +170,15 @@ public sealed partial class Plugin {
                 var rawBefore = *bone;   // (debug: as found, before this frame's change - and whether still as we left it)
                 var rawFrozen = body.Last.TryGetValue(index, out var rawLast) && rawLast.Valid && Same(rawBefore, rawLast.Result);
                 // where it and the bones it carries start: as animated - held, as they were when taken (see Pin)
-                var pinBones = new List<int> { index };
+                using var lentBones = Spare.List(out List<int> pinBones);
+                pinBones.Add(index);
                 var carried = CarriedBones(body, pose, spring.Zone);
                 foreach(var ci in carried) if(!pinBones.Contains(ci)) pinBones.Add(ci);
                 pinBones.Sort();
-                var animated = new Dictionary<int, hkQsTransformf>();
+                using var lentAnimated = Spare.Map(out Dictionary<int, hkQsTransformf> animated);
+                using var lentStarts = Spare.Map(out Dictionary<int, hkQsTransformf> held);
                 foreach(var b in pinBones) { var pb = BoneAt(pose, b, hkaPose.PropagateOrNot.DontPropagate); if(pb != null) animated[b] = StartOf(body, b, *pb); }
-                var parentsOf = pose->Skeleton->ParentIndices;
-                var poseAddr = (nint)pose;
-                var parentCount = parentsOf.Length;
-                var starts = Pin(pinBones, animated, b => b >= 0 && b < parentCount ? parentsOf[b] : -1, p => BodyStart(body, (hkaPose*)poseAddr, p),
-                    spring.Held, dt, ref body.PinLocal[z], ref body.PinWeight[z]);
+                var starts = Pin(pinBones, animated, held, pose, body, spring.Held, dt, ref body.PinLocal[z], ref body.PinWeight[z]);
                 var start = starts[index];
                 var turn = spring.Rotation;
                 var grow = 1 + spring.Bulge;
@@ -192,7 +190,6 @@ public sealed partial class Plugin {
                 if(sizeLog) { zoneScaleLogFrame = renderFrame; ZoneScaleLog(actor, spring.Zone.Bone, body, index, spring, rawBefore, rawFrozen, animated[index], result, body.PinWeight[z]); MuneBonesLog(actor); }
                 // the bones hanging off it go along, turning round the same point
                 if(config.MoveCarriedBones) foreach(var childIndex in carried) {
-                    var name = pose->Skeleton->Bones[childIndex].Name.String ?? string.Empty;
                     var child = BoneAt(pose, childIndex, hkaPose.PropagateOrNot.DontPropagate);
                     if(child == null) continue;
                     var childFound = *child;
@@ -201,7 +198,7 @@ public sealed partial class Plugin {
                     var childStart = starts.TryGetValue(childIndex, out var pinnedChild) ? pinnedChild : childAnimated;
                     var childResult = Moved(childStart, pivot, pivot + spring.Offset, turn, grow);
                     *child = childResult;
-                    if(sizeLog) ZoneScaleLog(actor, name, body, childIndex, spring, childFound, childFrozen, childStart, childResult, body.PinWeight[z]);
+                    if(sizeLog) ZoneScaleLog(actor, pose->Skeleton->Bones[childIndex].Name.String ?? string.Empty, body, childIndex, spring, childFound, childFrozen, childStart, childResult, body.PinWeight[z]);
                     body.Last[childIndex] = new Written { Valid = true, Base = childAnimated, Result = childResult };
                 }
             }
@@ -216,14 +213,7 @@ public sealed partial class Plugin {
     /// </summary>
     private unsafe bool ApplyChain(Body body, hkaPose* pose, int zone, BoneSpring driver, float dt) {
         var chains = driver.Zone.Chains!;
-        var links = body.Links[zone] ??= Array.ConvertAll(chains, chain => {
-            var springs = new BoneSpring[chain.Length];
-            for(var i = 0; i < chain.Length; i++) {
-                var along = chain.Length > 1 ? (float)i / (chain.Length - 1) : 0;
-                springs[i] = new BoneSpring(driver.Zone with { Frequency = driver.Zone.Frequency * (1.15f - 0.6f * along), Damping = 0.16f });
-            }
-            return springs;
-        });
+        var links = body.Links[zone] ??= ChainSprings(driver.Zone, chains);
         // never past its limits (a slap's swing included); hitting one takes the speed out of that way
         // (ears, tail: as far as the part's own angle, any way)
         if(driver.Zone.Kind != ZoneKind.Penis) {
@@ -242,7 +232,8 @@ public sealed partial class Plugin {
         if(grip != null && Root(body.Actor, out var rootAt, out var rootTurn, out var rootScale)) {
             moving = true;
             // the chain that shows (erect if the skeleton has it)
-            var chain0 = Array.Find(chains, c => TryStart(body, pose, c[0], out _) && TryStart(body, pose, c[^1], out _)) ?? chains[0];
+            var chain0 = chains[0];
+            foreach(var c in chains) if(TryStart(body, pose, c[0], out _) && TryStart(body, pose, c[^1], out _)) { chain0 = c; break; }
             if(TryStart(body, pose, chain0[0], out var baseAt) && TryStart(body, pose, chain0[^1], out var tipAt)) {
                 var length = Vector3.Distance(baseAt, tipAt);
                 var dir = SafeNormal(tipAt - baseAt, Vector3.UnitZ);
@@ -276,8 +267,9 @@ public sealed partial class Plugin {
         if(driver.Zone.Kind != ZoneKind.Penis)
             for(var c = 0; c < chains.Length && onlyChain < 0; c++) if(BoneIndex(body, pose, chains[c][0]) >= 0) onlyChain = c;
         // held: the chain's own animation stops (each link as it was against the one before when taken)
-        var chainBones = new List<int>();
-        var chainAnimated = new Dictionary<int, hkQsTransformf>();
+        using var lentBones = Spare.List(out List<int> chainBones);
+        using var lentAnimated = Spare.Map(out Dictionary<int, hkQsTransformf> chainAnimated);
+        using var lentStarts = Spare.Map(out Dictionary<int, hkQsTransformf> chainHeld);
         foreach(var names0 in chains)
             foreach(var name in names0) {
                 var ci = BoneIndex(body, pose, name);
@@ -288,11 +280,7 @@ public sealed partial class Plugin {
                 chainAnimated[ci] = StartOf(body, ci, *cb);
             }
         chainBones.Sort();
-        var chainParents = pose->Skeleton->ParentIndices;
-        var poseAddr = (nint)pose;
-        var chainParentCount = chainParents.Length;
-        var chainStarts = Pin(chainBones, chainAnimated, b => b >= 0 && b < chainParentCount ? chainParents[b] : -1, p => BodyStart(body, (hkaPose*)poseAddr, p),
-            driver.Held, dt, ref body.PinLocal[zone], ref body.PinWeight[zone]);
+        var chainStarts = Pin(chainBones, chainAnimated, chainHeld, pose, body, driver.Held, dt, ref body.PinLocal[zone], ref body.PinWeight[zone]);
         if(body.PinWeight[zone] > 0) moving = true;
         for(var c = 0; c < chains.Length; c++) {
             if(onlyChain >= 0 && c != onlyChain) continue;
@@ -313,7 +301,6 @@ public sealed partial class Plugin {
             }
             var turnBefore = Quaternion.Identity;
             Vector3 startBefore = default, placedBefore = default;
-            var placedAll = new List<Vector3>();
             for(var i = 0; i < names.Length; i++) {
                 var index = BoneIndex(body, pose, names[i]);
                 if(index < 0) break;   // this skeleton's chain is shorter (or missing)
@@ -334,13 +321,21 @@ public sealed partial class Plugin {
                 turnBefore = turn;
                 startBefore = startAt;
                 placedBefore = placed;
-                placedAll.Add(placed);
             }
             // (the grip point comes from the drawn pose - see GripFromPose - so the hand follows the shaft as shown)
         }
         if(grip != null) grip.LastBend = gripBend;
         return moving;
     }
+
+    private static BoneSpring[][] ChainSprings(ZoneDef zone, string[][] chains) => Array.ConvertAll(chains, chain => {
+        var springs = new BoneSpring[chain.Length];
+        for(var i = 0; i < chain.Length; i++) {
+            var along = chain.Length > 1 ? (float)i / (chain.Length - 1) : 0;
+            springs[i] = new BoneSpring(zone with { Frequency = zone.Frequency * (1.15f - 0.6f * along), Damping = 0.16f });
+        }
+        return springs;
+    });
 
     private int zoneScaleLogFrame;
 
@@ -418,29 +413,31 @@ public sealed partial class Plugin {
     /// Held: a part's bones stop following their own animation (a tail swaying, a jiggle in the idle) - each stays as it
     /// was against its parent when taken, so it still moves with the body, just not on its own. Eased in when taken and
     /// back out when let go. <paramref name="bones"/>: parents before children; <paramref name="animated"/>: each as the
-    /// game posed it; <paramref name="outside"/>: a bone outside the part as posed (its parent). Returns where each starts.
+    /// game posed it; <paramref name="body"/>: whose pose it is (null: another of their skeletons - its bones outside the part taken as they
+    /// are). Returns where each starts: <paramref name="animated"/>, or <paramref name="result"/> (empty till now) filled.
     /// </summary>
-    internal static Dictionary<int, hkQsTransformf> Pin(List<int> bones, Dictionary<int, hkQsTransformf> animated, Func<int, int> parentOf,
-        Func<int, hkQsTransformf?> outside, bool held, float dt, ref Dictionary<int, hkQsTransformf>? locals, ref float weight) {
+    internal static unsafe Dictionary<int, hkQsTransformf> Pin(List<int> bones, Dictionary<int, hkQsTransformf> animated, Dictionary<int, hkQsTransformf> result, hkaPose* pose, Body? body,
+        bool held, float dt, ref Dictionary<int, hkQsTransformf>? locals, ref float weight) {
+        var parents = pose->Skeleton->ParentIndices;
         weight = Math.Clamp(weight + (held ? dt * 10 : -dt * 3.5f), 0, 1);
         if(held && locals == null) {
             locals = new Dictionary<int, hkQsTransformf>();
             foreach(var b in bones) {
                 if(!animated.TryGetValue(b, out var self)) continue;
-                var p = parentOf(b);
-                hkQsTransformf? parent = animated.TryGetValue(p, out var inside) ? inside : outside(p);
+                var p = b >= 0 && b < parents.Length ? parents[b] : -1;
+                hkQsTransformf? parent = animated.TryGetValue(p, out var inside) ? inside : BodyStart(body, pose, p);
                 if(parent is { } pt) locals[b] = LocalOf(pt, self);
             }
         }
         if(!held && weight <= 0) locals = null;
         if(locals == null || weight <= 0) return animated;
         var w = weight * weight * (3 - 2 * weight);
-        var result = new Dictionary<int, hkQsTransformf>(animated);
-        var pinned = new Dictionary<int, hkQsTransformf>();
+        foreach(var (b, was) in animated) result[b] = was;
+        using var lent = Spare.Map(out Dictionary<int, hkQsTransformf> pinned);
         foreach(var b in bones) {
             if(!animated.TryGetValue(b, out var self) || !locals.TryGetValue(b, out var local)) continue;
-            var p = parentOf(b);
-            hkQsTransformf? parent = pinned.TryGetValue(p, out var inside) ? inside : outside(p);
+            var p = b >= 0 && b < parents.Length ? parents[b] : -1;
+            hkQsTransformf? parent = pinned.TryGetValue(p, out var inside) ? inside : BodyStart(body, pose, p);
             if(parent is not { } pt) continue;
             var full = ComposeWith(pt, local);
             pinned[b] = full;
@@ -449,11 +446,11 @@ public sealed partial class Plugin {
         return result;
     }
 
-    /// <summary>A bone of the body's skeleton as the game posed it (null: none).</summary>
-    internal static unsafe hkQsTransformf? BodyStart(Body body, hkaPose* pose, int index) {
+    /// <summary>A bone of the body's skeleton as the game posed it (null: none; without the body: as it is now).</summary>
+    internal static unsafe hkQsTransformf? BodyStart(Body? body, hkaPose* pose, int index) {
         if(index < 0) return null;
         var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        return bone == null ? null : StartOf(body, index, *bone);
+        return bone == null ? null : body == null ? *bone : StartOf(body, index, *bone);
     }
 
     internal static Quaternion TurnOf(in hkQsTransformf t) => new(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);

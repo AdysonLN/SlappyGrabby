@@ -734,9 +734,10 @@ public sealed partial class Plugin {
                 phonesWanted.Add((remote.Owner, remote.PhoneOffsetShown, remote.PhoneLook, true));
             }
         foreach(var (who, _, _, _) in phonesWanted) if(!phoneWeight.ContainsKey(who)) phoneWeight[who] = 0;
-        var recorded = new List<nint>();
+        using var lent1 = Spare.List(out List<nint> recorded);
         phonesLate.Clear();
-        foreach(var who in new List<nint>(phoneWeight.Keys)) {
+        using var lent2 = Spare.List(phoneWeight.Keys, out var now2);
+        foreach(var who in now2) {
             if(!ObjectAlive(who) || !PhoneLate(who)) { ApplyPhone(who, recorded, posed); continue; }
             // (a kiss or a DPS moves them yet this frame: after it - what they hold not taken for left lying about)
             phonesLate.Add(who);
@@ -750,8 +751,9 @@ public sealed partial class Plugin {
     /// <summary>(After the kisses, their legs and the mouths' DPS) the phones of those they moved.</summary>
     private void ApplyPhonesLate() {
         if(phonesLate.Count == 0) return;
-        var recorded = new List<nint>();
-        foreach(var who in phonesLate) ApplyPhone(who, recorded, new HashSet<nint>());
+        using var lent3 = Spare.List(out List<nint> recorded);
+        using var lentPosed = Spare.Set(out HashSet<nint> posed);
+        foreach(var who in phonesLate) { posed.Clear(); ApplyPhone(who, recorded, posed); }
         phonesLate.Clear();
         RecordPhones(recorded);
     }
@@ -759,9 +761,9 @@ public sealed partial class Plugin {
     /// <summary>The arms as we leave them: what Customize+ does to them after is measured next frame, and undone.</summary>
     private void RecordPhones(List<nint> recorded) {
         if(recorded.Count == 0) return;
-        var all = new List<nint>(deltaActors);
+        using var lent4 = Spare.List(deltaActors, out var all);
         foreach(var who in recorded) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
-        deltaActors = all.ToArray();
+        deltaActors = Spare.Same(deltaActors, all);
     }
 
     private unsafe void ApplyPhone(nint who, List<nint> recorded, HashSet<nint> posed) {

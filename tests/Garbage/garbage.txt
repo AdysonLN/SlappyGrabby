@@ -1,12 +1,10 @@
 # What each part of a frame may leave for the garbage collector, bytes a frame: scene | list | step | bytes. Not in here: nothing.
 # Written by "dotnet run --project tests/Garbage -- write", once one leaves less.
 alone | Bones | emote record | 24
-alone | Bones | balloon | 32
 alone | Bones | crouch before hands | 96
 alone | Bones | soft | 280
 alone | Bones | hands | 232
-alone | Bones | leash | 752
-alone | Bones | carried weapons | 64
+alone | Bones | leash | 688
 alone | Bones | climax pose | 96
 alone | Bones | faces | 96
 alone | Bones | fluids | 488
@@ -32,23 +30,19 @@ alone | UiOn | dps speed | 512
 alone | UiOn | carry | 200
 alone | UiOn | kiss | 32
 alone | UiOn | dps rest hands | 48
-alone | UiOn | watching pairs | 136
 alone | UiOn | arm body | 760
 alone | UiOn | moans | 64
 alone | UiOn | sounds | 680
-alone | UiOn | leash actors | 232
 alone | UiOn | held faces | 112
 alone | UiOn | toybox | 96
 alone | UiOn | face pose export | 32
 alone | UiOn | interaction | 128
 a pair | Bones | emote record | 24
-a pair | Bones | balloon | 32
 a pair | Bones | crouch before hands | 96
 a pair | Bones | soft | 568
 a pair | Bones | holds gone | 96
 a pair | Bones | hands | 232
-a pair | Bones | leash | 752
-a pair | Bones | carried weapons | 64
+a pair | Bones | leash | 688
 a pair | Bones | climax pose | 96
 a pair | Bones | faces | 96
 a pair | Bones | fluids | 488
@@ -74,12 +68,10 @@ a pair | UiOn | dps speed | 512
 a pair | UiOn | carry | 200
 a pair | UiOn | kiss | 32
 a pair | UiOn | dps rest hands | 48
-a pair | UiOn | watching pairs | 136
 a pair | UiOn | refresh hands | 96
 a pair | UiOn | arm body | 760
 a pair | UiOn | moans | 64
 a pair | UiOn | sounds | 680
-a pair | UiOn | leash actors | 232
 a pair | UiOn | held faces | 112
 a pair | UiOn | toybox | 96
 a pair | UiOn | rp props | 40

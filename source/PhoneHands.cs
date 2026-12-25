@@ -63,7 +63,8 @@ public sealed partial class Plugin {
             handsBodyTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist);
             handsBodyMid = chestAt with { Y = 0 };
         }
-        try { ApplyHandSet(actor, waiting.Set, waiting.Local, new List<nint>(), false, true); }
+        using var lent = Spare.List(out List<nint> followed);
+        try { ApplyHandSet(actor, waiting.Set, waiting.Local, followed, false, true); }
         finally { handsCheapNow = false; handsBodyTurn = Quaternion.Identity; handsBodyMid = default; }
         if(upper >= 0) foreach(var index in Subtree(body, pose, ArmTop(body, pose, other, upper))) touched.Add(index);
     }
@@ -77,7 +78,7 @@ public sealed partial class Plugin {
         foreach(var (who, waiting) in handsWithPhone) handsAfterPhones.Add((who, waiting.Set, waiting.Local, waiting.Cheap));
         handsWithPhone.Clear();
         if(handsAfterPhones.Count == 0) return;
-        var followed = new List<nint>();
+        using var lent1 = Spare.List(out List<nint> followed);
         foreach(var (who, set, local, cheap) in handsAfterPhones) {
             if(!ObjectAlive(who)) continue;
             handsCheapNow = cheap;
@@ -85,9 +86,9 @@ public sealed partial class Plugin {
         }
         handsAfterPhones.Clear();
         if(followed.Count == 0) return;
-        var all = new List<nint>(deltaActors);
+        using var lent2 = Spare.List(deltaActors, out var all);
         foreach(var who in followed) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
-        deltaActors = all.ToArray();
+        deltaActors = Spare.Same(deltaActors, all);
     }
 
     private void ForgetSkinNow(nint actor) {

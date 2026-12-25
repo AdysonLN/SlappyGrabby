@@ -388,9 +388,9 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI): leashes made for those who need one, and taken away when they don't any more.</summary>
     private unsafe void UpdateLeashActors() {
-        List<(nint Holder, nint Leashed)> wanted;
-        Dictionary<(nint, nint), string> skins;
-        lock(leashActorsLock) { skins = new(leashActorsWanted); wanted = leashActorsWanted.Keys.ToList(); leashActorsWanted.Clear(); }
+        using var lentWanted = Spare.List(out List<(nint Holder, nint Leashed)> wanted);
+        using var lentSkins = Spare.Map(out Dictionary<(nint, nint), string> skins);
+        lock(leashActorsLock) { foreach(var (which, skin) in leashActorsWanted) { wanted.Add(which); skins[which] = skin; } leashActorsWanted.Clear(); }
         var now = DateTime.UtcNow;
         var territory = Client.TerritoryType;
         var com = ClientObjectManager.Instance();
@@ -406,7 +406,7 @@ public sealed partial class Plugin {
         LeashModAllExpire();
         RefreshLooks();
         // (yours before anyone's: what room there is, for what you hold)
-        if(SelfActor()?.Address is { } self) wanted.Sort((a, b) => (a.Holder == self ? 0 : 1).CompareTo(b.Holder == self ? 0 : 1));
+        if(wanted.Count > 1) if(SelfActor()?.Address is { } self) wanted.Sort((a, b) => (a.Holder == self ? 0 : 1).CompareTo(b.Holder == self ? 0 : 1));
         foreach(var key in wanted) {
             var skin = skins[key];
             var isPhone = PropStandInSlot(key.Leashed);
@@ -450,7 +450,8 @@ public sealed partial class Plugin {
             if(ready == false) { if(RpSlot(key.Leashed) && !LeashSkinFailed(skin)) RpNoRoom(key.Holder); if(isPhone) continue; skin = LeashSkinClassic; }
             MakeLeashActor(key, now, territory, skin, asked);
         }
-        foreach(var (key, a) in leashActors.ToList()) {
+        using var lent1 = Spare.List(leashActors, out var now1);
+        foreach(var (key, a) in now1) {
             var holder = key.Holder;
             // (no longer needed: gone at once - it used to linger, lying stiff where it was left)
             var gone = (now - a.WantedAt).TotalSeconds > 0.3 || a.Territory != territory || !ObjectAlive(holder) ||

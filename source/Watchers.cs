@@ -16,7 +16,7 @@ public sealed partial class Plugin {
         if((config.PairCopies || config.RealPairs) && Objects.LocalPlayer is { } self && !Client.IsGPosing) {
             var now = DateTime.UtcNow;
             // every two walking hand in hand (or on a leash) that pairs tell you of: who leads, who's led, how
-            var links = new List<(RemotePlayer Remote, nint Leader, nint Follower, LeadInfo W)>();
+            using var lent1 = Spare.List(out List<(RemotePlayer Remote, nint Leader, nint Follower, LeadInfo W)> links);
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || remote.Watching is not { } watching) continue;
                 var leaderReal = PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
@@ -32,12 +32,12 @@ public sealed partial class Plugin {
             // a chain (three or more hand in hand / on leashes): placed link by link from whoever's placed already - one
             // walking with you on your screen first, then each placed here in turn - so the whole line moves together
             // however long it is (each placed once a frame, by one link only)
-            var placed = new Dictionary<nint, Vector3>();
+            using var lent2 = Spare.Map(out Dictionary<nint, Vector3> placed);
             foreach(var (_, leader, follower, _) in links) {
                 if(PlacedByYou(leader, out var la)) placed[leader] = la;
                 if(PlacedByYou(follower, out var fa)) placed[follower] = fa;
             }
-            var done = new bool[links.Count];
+            using var lentDone = Spare.Array(links.Count, out bool[] done);
             while(true) {
                 var progress = false;
                 for(var i = 0; i < links.Count; i++) {

@@ -40,7 +40,7 @@ public sealed partial class Plugin {
     }
     // (Drawn: the bones as drawn after our write - Customize+ & co on top - taken once the frame's rendered)
     internal sealed class FaceWrite {
-        public hkQsTransformf[] Base = Array.Empty<hkQsTransformf>(), Result = Array.Empty<hkQsTransformf>(); public hkQsTransformf[]? Drawn;
+        public hkQsTransformf[] Base = Array.Empty<hkQsTransformf>(), Result = Array.Empty<hkQsTransformf>(); public hkQsTransformf[]? Drawn, DrawnIn;   // (DrawnIn: the array Drawn's written into, again and again)
         // (where the head is drawn against where we posed it - Customize+ moving the head (a lower head, say): the drool,
         // and the picking of its spot, go by the head as drawn. Measured on the head bone, after each frame's drawn)
         public Matrix4x4 DrawnShift = Matrix4x4.Identity;

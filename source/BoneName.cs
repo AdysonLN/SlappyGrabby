@@ -23,3 +23,9 @@ internal static unsafe class BoneName {
         return false;
     }
 }
+
+/// <summary>A bone's name with its side, made once: "j_te_" and "l".</summary>
+internal static class Sided {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Stem, string Side), string> made = new();
+    public static string Bone(string stem, string side) => made.GetOrAdd((stem, side), static k => k.Stem + k.Side);
+}

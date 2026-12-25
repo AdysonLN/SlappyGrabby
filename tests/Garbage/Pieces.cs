@@ -8,6 +8,40 @@ internal static class Pieces {
     internal static void Look() {
         Looks();
         Touches();
+        Spares();
+    }
+
+    private static void Spares() {
+        List<int> first, inside, again;
+        using(Spare.List(out first)) {
+            first.Add(7);
+            using(Spare.List(out inside)) Program.Case("a lent list: another one's lent while it's out", !ReferenceEquals(first, inside) && inside.Count == 0);
+        }
+        using(Spare.List(out again)) using(Spare.List(out List<int> other))
+            Program.Case("...given back, it's lent again, empty", again.Count == 0 && other.Count == 0 && (ReferenceEquals(first, again) || ReferenceEquals(first, other)));
+        using(Spare.Map(out Dictionary<int, string> map)) { foreach(var k in new[] { 5, 2, 9 }) map[k] = ""; }
+        using(Spare.Map(out Dictionary<int, string> map)) { foreach(var k in new[] { 9, 1, 5 }) map[k] = ""; Program.Case("a lent map goes in the order it's filled, as a new one", map.Keys.SequenceEqual(new[] { 9, 1, 5 })); }
+        using(Spare.Array(3, out int[] three)) three[1] = 4;
+        using(Spare.Array(3, out int[] three)) using(Spare.Array(5, out int[] five)) using(Spare.Array(0, out int[] none))
+            Program.Case("a lent array: that long, nothing in it", three.Length == 3 && three.All(x => x == 0) && five.Length == 5 && none.Length == 0);
+        try { using var lent = Spare.Set(out HashSet<int> some); some.Add(1); throw new System.InvalidOperationException(); } catch(System.InvalidOperationException) { }
+        using(Spare.Set(out HashSet<int> set)) Program.Case("one whose work failed comes back empty", set.Count == 0);
+        var kept = new nint[] { 1, 2 };
+        Program.Case("the same in it: the same array - else a new one", ReferenceEquals(Spare.Same(kept, new() { 1, 2 }), kept) && Spare.Same(kept, new() { 2, 1 }).SequenceEqual(new nint[] { 2, 1 }) && Spare.Same(kept, new()).Length == 0);
+        long Left() {
+            var before = System.GC.GetAllocatedBytesForCurrentThread();
+            for(var i = 0; i < 100; i++) {
+                using var a = Spare.List(kept, out var list);
+                using var b = Spare.Map(out Dictionary<nint, int> map);
+                using var c = Spare.Array(9, out float[] line);
+                foreach(var who in list) map[who] = line.Length;
+                kept = Spare.Same(kept, list);
+            }
+            return System.GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+        Left();
+        var left = Left();
+        Program.Case("a hundred turns of it leave nothing", left == 0, $"{left} bytes");
     }
 
     private static void Looks() {

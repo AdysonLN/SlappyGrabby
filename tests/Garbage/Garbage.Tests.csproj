@@ -20,6 +20,7 @@
 		<Compile Include="..\Contracts\StandIn.cs" Link="StandIn.cs"/>
 		<Compile Include="..\..\source\OrderLooks.cs" Link="OrderLooks.cs"/>
 		<Compile Include="..\..\source\FirstTouch.cs" Link="FirstTouch.cs"/>
+		<Compile Include="..\..\source\Spare.cs" Link="Spare.cs"/>
 		<Reference Include="Dalamud"><HintPath>$(DalamudLibPath)Dalamud.dll</HintPath><Private>false</Private></Reference>
 		<Reference Include="FFXIVClientStructs"><HintPath>$(DalamudLibPath)FFXIVClientStructs.dll</HintPath><Private>false</Private></Reference>
 		<Reference Include="InteropGenerator.Runtime"><HintPath>$(DalamudLibPath)InteropGenerator.Runtime.dll</HintPath><Private>false</Private></Reference>

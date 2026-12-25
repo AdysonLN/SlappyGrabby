@@ -560,13 +560,13 @@ public sealed partial class Plugin {
     /// <summary>Whoever came, or has some of it on them, gone from the game: what's theirs dropped - their body isn't
     /// there to read any more.</summary>
     private void ForgetGoneFluid() {
-        var here = new HashSet<nint>();
+        using var lent1 = Spare.Set(out HashSet<nint> here);
         foreach(var obj in Objects) here.Add(obj.Address);
-        otherClimaxes.RemoveAll(o => !here.Contains(o.Actor));
+        for(var i = otherClimaxes.Count - 1; i >= 0; i--) if(!here.Contains(otherClimaxes[i].Actor)) otherClimaxes.RemoveAt(i);
         foreach(var p in shotPieces)
             if(p.OnActor != 0 && !here.Contains(p.OnActor)) { p.Stage = 0; p.OnActor = 0; p.OnVertex = -1; p.OnAround = Array.Empty<int>(); }
         foreach(var strand in cumStrands)
-            if(strand.On && Array.Exists(strand.P, p => p.State == 2 && p.Actor != 0 && !here.Contains(p.Actor))) strand.On = false;
+            if(strand.On) foreach(var p in strand.P) if(p.State == 2 && p.Actor != 0 && !here.Contains(p.Actor)) { strand.On = false; break; }
     }
 
     private readonly Dictionary<nint, bool> leftOutNow = new();
