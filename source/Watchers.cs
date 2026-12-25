@@ -154,6 +154,7 @@ public sealed partial class Plugin {
     /// <summary>Every hand lets go, nobody led, no walking with anyone - and pairs are told (their hands on you let go,
     /// and their hold hands key, if it's on, goes off).</summary>
     private void LetGoOfEverything(string why) {
+        SlapsForget();
         LeansLetGo();
         if(handLock) Unlock();
         AnimStop();        // (a partner animation - and the DPS it brought - AnimSync.cs)

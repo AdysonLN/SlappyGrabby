@@ -1572,23 +1572,20 @@ public sealed partial class Plugin {
             if(!any) continue;
             pickPointsSeen += pickScratch.Count;
             using var onScreen = Time("pick: on screen");
-            // (your own arm and hand that's reaching or resting somewhere: not there to that hand's own button - what's under
-            // it is, so the same hand can be put again where it already lies, and never takes itself. To the other hand's
-            // button, and with none pressed, it's there: your other hand can take it. It was gone to both)
+            // (your own arm and hand that's reaching or resting somewhere, or slapping: Interaction.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
             var resting = ownBody && press is not { Grabbing: true, Touch.Releasing: false } ? LeanArms(who) : 0;
             // (/slappy hand demo: an upright wall through the hips, turned to the camera - only the skin on the camera's side)
             var wallOn = false;
             Vector3 wallAt = default, wallWay = default;
             if(handDemoPick >= 2) wallOn = HandDemoWall(who, at, turn, scale, camera, out wallAt, out wallWay, out _, out _);
-            var busyLeft = ownBody && pickHand == 0 && hands[0] is { Releasing: false };
-            var busyRight = ownBody && pickHand == 1 && hands[1] is { Releasing: false };
+            var gone = ownBody ? ArmsNotThere(pickHand) : 0;
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, point) = pickScratch[i];
                 var partKind = point.Kind;
                 // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - SurfaceHands.cs)
                 if(ownBody && resting != 0 && ArmOrHandSide(point.PartBone) is var rests and >= 0 && (resting >> rests & 1) != 0) continue;
-                if((busyLeft || busyRight) && ArmOrHandSide(point.PartBone) is var limb and >= 0 && (limb == 0 ? busyLeft : busyRight)) continue;
+                if(gone != 0 && ArmOrHandSide(point.PartBone) is var limb and >= 0 && (gone >> limb & 1) != 0) continue;
                 // (put on the screen once: near the mouse or not at all)
                 var world = at + Vector3.Transform(model * scale, turn);
                 if(!projection.TryProject(world, out var screen)) continue;

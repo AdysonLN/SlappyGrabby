@@ -541,13 +541,13 @@ public sealed partial class Plugin {
             pickBodiesSeen++;
             var pick = cloud.SurfacePickScratch;
             if(pick == null || pick.Mesh != surface) cloud.SurfacePickScratch = pick = new SurfacePick(surface!, cloud.BoneNames);
-            // (your own arm and hand that's reaching or resting somewhere: not there to that hand's own button - what's under
-            // it is; to the other hand's button, and with none pressed, it's there - as on the points, MeshPick)
+            // (your own arm and hand that's reaching or resting somewhere, or slapping: Interaction.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
             // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - SurfaceHands.cs)
             var resting = ownBody && press is not { Grabbing: true, Touch.Releasing: false } ? LeanArms(who) : 0;
+            var gone = resting | (ownBody ? ArmsNotThere(pickHand) : 0);
             pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || who == pickNoLoose || HairRefused(who), LalaGuard(who),
-                ownBody && pickHand == 0 && hands[0] is { Releasing: false } || (resting & 1) != 0, ownBody && pickHand == 1 && hands[1] is { Releasing: false } || (resting & 2) != 0);
+                (gone & 1) != 0, (gone & 2) != 0);
             pickSurfaces.Add(pick);
             pickPatchesAll += pick.Near.Length;
             int patches = pickCoverPatches, vertices = pickCoverVertices;

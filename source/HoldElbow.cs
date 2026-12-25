@@ -82,8 +82,9 @@ public sealed partial class Plugin {
         var moved = mouse - holdElbowMouse;
         holdElbowMouse = mouse;
         if(holdElbow is { } had && (!handDown[had.Button] || !ElbowJoints(had.Side, out _, out _))) holdElbow = null;
-        // (a grab with its button still down: no elbow in its way - only the other button takes one)
-        var holding = press is { Grabbing: true, Hands: true } grab ? grab.Button == ImGuiMouseButton.Right ? 1 : 0 : -1;
+        // (a grab with its button still down: no elbow in its way - only the other button takes one. Not while the grab's only just begun: that
+        // button's a slap then)
+        var holding = press is { Grabbing: true, Hands: true } grab && !SlapRolled(grab, now) ? grab.Button == ImGuiMouseButton.Right ? 1 : 0 : -1;
         if(press != null && holding < 0) return false;
         int over = -1, near = -1;
         bool overIdle = false;

@@ -130,6 +130,7 @@ public sealed partial class Plugin {
         UpdateHandLock();
         UpdateUpDownMirror();
         UpdateHandButtons();
+        SlapsWaitingTick(now);
         DropUnusedNativeGhost();
         var group = CapturingKey == 0 && ComboDown(config.GroupKey);
         var grabOn = ComboDown(config.Key);
@@ -203,6 +204,8 @@ public sealed partial class Plugin {
         grabOverlayUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         var mouse = MoodMouse(ImGui.GetMousePos());
         var draw = ImGui.GetWindowDrawList();
+        // (slap fights: the other hand's button down before this click's let go of - this one slaps now, the other's a press of its own)
+        if(press is { Grabbing: false } click && grabOverlayUp && ObjectAlive(click.Target.Actor) && SlapRolled(click, now)) Release(now);
         // (an elbow of yours under the mouse, or in hand: the rest waits, held as it is)
         if(UpdateHoldElbow(mouse, group, now, draw)) {
             ResetSlidePick();
@@ -228,6 +231,8 @@ public sealed partial class Plugin {
             var score = distance / targets[i].Pixels + (haveCamera ? (Vector3.Distance(circleCamera, targets[i].Centre) - nearestCircle) * 8f : 0);
             if(score < best) { best = score; hovered = i; }
         }
+        // (slap fights: that button in a grab only just begun - a click of its own on what's there, not something for this hand to slide onto)
+        var otherSlaps = press is { Grabbing: true } begun && SlapRolled(begun, now);
         // on the body itself: the part whose real skin is under the mouse (its circle only where the skin isn't known)
         var meshVertex = -1;
         SurfaceHit meshHit = default;
@@ -241,7 +246,7 @@ public sealed partial class Plugin {
         // ears / tail (no skin dots of their own yet): their circle under the mouse wins over the skin round them (hair,
         // butt). A lock of hair's circle only where the skin in front under the mouse is the hair itself, or there's none
         // (not to a hand sliding over them: what's really under the mouse says where it goes - the tail's circles lie over the butt)
-        var looseHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind is ZoneKind.Ears or ZoneKind.Tail && !SlidesOn(targets[hovered].Actor);
+        var looseHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind is ZoneKind.Ears or ZoneKind.Tail && (otherSlaps || !SlidesOn(targets[hovered].Actor));
         var hairHovered = hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hair;
         if(!fixedGrab && config.MeshPick && !looseHovered && haveCamera) {
             var pickCamera = circleCamera;
@@ -330,7 +335,7 @@ public sealed partial class Plugin {
                 // middle mouse held: the hand already on that part slides to this spot (the group key: both, mirrored)
                 if(slideDown) MoveHandTo(pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit, group);
                 if(pickedKind == ZoneKind.Hand) hovered = -1;
-                else if(config.UseHands && (ZoneDef.Touchable(pickedKind) || SlidesOn(pickedActor) && GlidesOn(pickedActor, pickedKind))) {
+                else if(config.UseHands && (ZoneDef.Touchable(pickedKind) || !otherSlaps && SlidesOn(pickedActor) && GlidesOn(pickedActor, pickedKind))) {
                     // anywhere else on the body (with hands): the hand rests there - and slides along while held (on over the
                     // breasts and butt too, with the rebuilt arm)
                     hovered = -1;
@@ -395,6 +400,7 @@ public sealed partial class Plugin {
             // (hair: the lock under the mouse is the one slapped / pulled)
             if(press.Target.Lock is { } pressedLock) PickHair(press.Target.Actor, pressedLock);
         }
+        if(otherSlaps && hovered >= 0 && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) SlapOther(press!, targets[hovered], meshVertex, meshHit, now);
         // nobody under the mouse: a hand on whatever's there, if it reaches (SurfaceHands.cs)
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered < 0 && config.UseHands && (press == null || press is { Grabbing: true, Hands: true, Approaching: false, Pair: null } && handDown[press.Button == ImGuiMouseButton.Right ? 0 : 1]) && (grabOn || group) && !RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
         // (your other hand slid along something meanwhile: what this one holds stays as it's pulled)
@@ -809,17 +815,7 @@ public sealed partial class Plugin {
         // (a click on the tail you drag them by, with that hand's button: it lets go - TailDrag.cs)
         else if(TailDragClicked(t, press.Button)) { press = null; return; }
         var brief = MeantAsSlap(press, now);
-        if(!press.Grabbing || brief) {
-            // (your last one hasn't landed yet: not another on top of it - as soon as it touches. Nor one that's not wanted, or not here)
-            if(SlapUnderWay(now) || !SlapAllowed(t)) { press = null; return; }
-            // a click: a slap - with your hand, if it reaches (the part jolts when the hand gets there), else at once
-            var pair = press.Pair;
-            var vertex = press.Vertex;
-            // (by hand: harder - a real swing behind it)
-            Action hit = pair is { } both ? () => SlapBoth(t, both, now) : () => SlapOne(t, now, vertex: vertex);
-            Action handHit = pair is { } both2 ? () => SlapBoth(t, both2, now, HandSlapBoost) : () => SlapOne(t, now, HandSlapBoost, vertex);
-            if(!(config.UseHands && config.HandSlaps && HandSlap(t, pair, press.Button, press.Vertex, handHit, press.Hit)) && !brief) { slapNextAt = now + SlapGap; hit(); }
-        }
+        if(!press.Grabbing || brief) SlapClicked(t, press.Pair, press.Button, press.Vertex, press.Hit, brief, now);
         press = null;
     }
 
@@ -837,11 +833,77 @@ public sealed partial class Plugin {
     private bool SlapAllowed(Target t) => GrabAllowed() && ObjectAlive(t.Actor) && !TouchRefused(t.Actor) && !(ZoneDef.All[t.Zone].Kind == ZoneKind.Hair && HairRefused(t.Actor));
 
     private int slapCounter;
-    private double slapNextAt;
-    private const double SlapGap = .28;                    // (without a hand to swing: no quicker than one would)
+    private readonly SlapQueue slaps = new();
+    private const double SlapRollTime = .5;   // (a press younger than this (s): the other hand's button is a slap of its own, not its elbow)
 
-    /// <summary>A slap of yours that hasn't touched yet.</summary>
-    private bool SlapUnderWay(double now) => now < slapNextAt || hands[0] is { Slap: true, SlapHit: false } || hands[1] is { Slap: true, SlapHit: false };
+    /// <summary>The click's hand: the right button the right one, any other the left.</summary>
+    internal static int SlapSide(ImGuiMouseButton button) => button == ImGuiMouseButton.Right ? 1 : 0;
+
+    /// <summary>Your hands with a slap that hasn't touched yet: 1 the left, 2 the right.</summary>
+    private int SlapsSwinging => (hands[0] is { Slap: true, SlapHit: false } ? 1 : 0) | (hands[1] is { Slap: true, SlapHit: false } ? 2 : 0);
+
+    /// <summary>The other hand's button just went down, this single press still young: one click rolled into the next.</summary>
+    private bool SlapRolled(Press p, double now) => p is { Approaching: false, Pair: null } && now - p.StartTime < SlapRollTime && handClicked[1 - SlapSide(p.Button)];
+
+    /// <summary>(A grab only just begun) the other hand slaps what's under the mouse, this one holds on.</summary>
+    private void SlapOther(Press p, Target t, int vertex, SurfaceHit hit, double now) {
+        var button = SlapSide(p.Button) == 1 ? ImGuiMouseButton.Left : ImGuiMouseButton.Right;
+        if(!RpFullPress(SlapSide(button)) && !TailDragClicked(t, button)) SlapClicked(t, null, button, vertex, hit, false, now);
+    }
+
+    /// <summary>A click: a slap - now, or as soon as that hand's last one has landed.</summary>
+    private void SlapClicked(Target t, Target? pair, ImGuiMouseButton button, int vertex, SurfaceHit hit, bool brief, double now) {
+        if(!SlapAllowed(t)) return;
+        var click = new SlapQueue.Click(t, pair, SlapSide(button), vertex, hit, brief, SelfActor()?.Address ?? 0, now, hands[0], hands[1]);
+        if(!slaps.Waits(click, SlapsSwinging, now)) SlapNow(click, now);
+    }
+
+    /// <summary>With your hand, if it reaches (the part jolts when the hand gets there), else at once.</summary>
+    private void SlapNow(SlapQueue.Click click, double now) {
+        var (t, pair, vertex) = (click.Target, click.Pair, click.Vertex);
+        // (hair: the lock that was under the mouse is the one slapped)
+        if(t.Lock is { } lockHit) PickHair(t.Actor, lockHit);
+        // (by hand: harder - a real swing behind it)
+        Action hit = pair is { } both ? () => SlapBoth(t, both, now) : () => SlapOne(t, now, vertex: vertex);
+        Action handHit = pair is { } both2 ? () => SlapBoth(t, both2, now, HandSlapBoost) : () => SlapOne(t, now, HandSlapBoost, vertex);
+        if(config.UseHands && config.HandSlaps && HandSlap(t, pair, click.Side == 1 ? ImGuiMouseButton.Right : ImGuiMouseButton.Left, vertex, handHit, click.Hit) || click.Brief) return;
+        slaps.Handless(click, now);
+        hit();
+    }
+
+    /// <summary>(The UI, every frame) a click that waited goes as soon as its hand's free - if it still may.</summary>
+    private void SlapsWaitingTick(double now) {
+        for(var side = 0; side < 2; side++)
+            if(slaps.Waiting(side) is { } click && slaps.Next(side, SlapsSwinging, SlapStillMeant(click), now) != null)
+                SlapNow(click with { Target = SlapSpotNow(click.Target, click.Vertex), Pair = click.Pair is { } both ? SlapSpotNow(both, -1) : null }, now);
+    }
+
+    /// <summary>What was clicked, where that is by now: they may be walking.</summary>
+    private Target SlapSpotNow(Target t, int vertex) =>
+        t.Lock == null && float.IsNaN(t.Along) && (t.Zone == ZoneDef.SkinZone ? SkinTarget(t.Actor, vertex, out var here) : TargetFor(t.Actor, t.Zone, out here)) ? here : t;
+
+    /// <summary>Not for somebody else's hands meanwhile (an actor's, yours again), nor with one that's grabbing now, has something in it, or has taken
+    /// hold of what it didn't have at the click.</summary>
+    private bool SlapStillMeant(SlapQueue.Click click) {
+        if(!SlapAllowed(click.Target) || click.By != (SelfActor()?.Address ?? 0)) return false;
+        for(var side = 0; side < 2; side++)
+            if(click.Needs(side) && (press is { Grabbing: true } p && (p.Pair != null || SlapSide(p.Button) == side) || RpHandFull(side) || phoneUp && PhoneHandSide == side ||
+               hands[side] is { Slap: false, Releasing: false } holds && holds != click.Had(side))) return false;
+        return true;
+    }
+
+    /// <summary>Clicks still waiting: none any more.</summary>
+    private void SlapsForget() => slaps.Clear();
+
+    /// <summary>Your arms the mouse goes through: 1 the left, 2 the right. The one of the button that's down, holding or reaching: what's under it
+    /// is meant, so the same hand can be put again where it lies, and never takes itself - to the other hand's button, and with none pressed, it's there.
+    /// Any in the middle of a slap, and to a slap of the other hand's the one that's only just taken hold: what's behind it is slapped, not your own arm.</summary>
+    private int ArmsNotThere(int pickHand) {
+        var holding = press is { Grabbing: true, Hands: true } p && SlapRolled(p, clock.Elapsed.TotalSeconds) ? SlapSide(p.Button) : -1;
+        var gone = 0;
+        for(var side = 0; side < 2; side++) if(hands[side] is { } on && (on.Slap || side == holding || side == pickHand && !on.Releasing)) gone |= 1 << side;
+        return gone;
+    }
 
     /// <summary>A slap cut short - that hand's wanted for something else: it lands now, never silently gone.</summary>
     internal static void SlapLandsNow(HandHold? hold) {

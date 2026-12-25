@@ -8,9 +8,18 @@ using System.Runtime.InteropServices;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
 
-namespace GrabbySlappy.Tests;
+namespace GrabbySlappy {
+    /// <summary>(Stand in for the plugin's: what a click keeps, SlapQueue.cs.)</summary>
+    internal static class Plugin {
+        internal readonly record struct Target(nint Actor);
+        internal sealed class HandHold;
+    }
+    internal readonly record struct SurfaceHit;
+}
 
-// Slaps as the built GrabbySlappy.dll has them, outside the game: nobody has a skeleton here, so no hand reaches and each one's done without.
+namespace GrabbySlappy.Tests {
+
+// Slaps: first source/SlapQueue.cs by itself, then the clicks around it as the built GrabbySlappy.dll has them, outside the game: nobody has a skeleton here, so no hand reaches and each one's done without.
 //   dotnet run            today's Debug build
 //   dotnet run -- <dll>   another one
 internal static class Program {
@@ -23,11 +32,50 @@ internal static class Program {
 
     private static int Main(string[] args) {
         Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        ByItself();
         NotWanted();
         OnItsWay();
+        InTurn();
+        Dropped();
+        Rolled();
+        Arms();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
     }
+
+    // ---- by itself
+
+    private static SlapQueue.Click Of(int side, double at, bool both = false) => new(new(0x1000), both ? new(0x1000) : null, side, -1, default, false, 0, at, null, null);
+
+    private static void ByItself() {
+        const int left = 1, right = 2;
+        var q = new SlapQueue();
+        Check("nothing on its way: at once", !q.Waits(Of(Left, 1), 0, 1) && q.Waiting(Left) == null);
+        var first = Of(Left, 1);
+        Check("the left's still swinging: a left click waits", q.Waits(first, left, 1) && q.Waiting(Left) == first);
+        Check("...a right one goes at once", !q.Waits(Of(Right, 1), left, 1));
+        Check("...a second left one is dropped, the first kept", q.Waits(Of(Left, 1.1), left, 1.1) && q.Waiting(Left) == first);
+        Check("...it stays till the hand has landed", q.Next(Left, left, true, 1.2) == null && q.Next(Left, left | right, true, 1.2) == null && q.Waiting(Left) == first);
+        Check("...then goes, once, whatever the right does", q.Next(Left, right, true, 1.3) == first && q.Next(Left, 0, true, 1.3) == null);
+        q.Waits(Of(Left, 1), left, 1);
+        Check("0.6 s and it still hasn't: dropped", q.Next(Left, left, true, 1.59) == null && q.Waiting(Left) != null && q.Next(Left, 0, true, 1.61) == null && q.Waiting(Left) == null);
+        q.Waits(Of(Left, 1), left, 1);
+        Check("not meant any more: dropped, at once", q.Next(Left, left, false, 1.1) == null && q.Waiting(Left) == null);
+        q.Waits(Of(Left, 1), left, 1);
+        q.Waits(Of(Right, 1), right, 1);
+        Check("one waiting for each hand", q.Waiting(Left) != null && q.Waiting(Right) != null);
+        q.Clear();
+        Check("everything let go of: none", q.Waiting(Left) == null && q.Waiting(Right) == null);
+        q.Handless(Of(Left, 2), 2);
+        Check("without a hand: that side's next one 0.28 s later, the other's at once", q.Waits(Of(Left, 2.1), 0, 2.1) && !q.Waits(Of(Right, 2.1), 0, 2.1) &&
+            q.Next(Left, 0, true, 2.27) == null && q.Next(Left, 0, true, 2.29) != null);
+        var group = Of(Left, 3, both: true);
+        Check("a group slap waits for both hands", q.Waits(group, right, 3) && q.Next(Left, right, true, 3.1) == null && q.Next(Left, left, true, 3.1) == null && q.Next(Left, 0, true, 3.2) == group);
+        q.Handless(group, 4);
+        Check("...and keeps both", q.Waits(Of(Right, 4.1), 0, 4.1) && q.Waits(Of(Left, 4.1), 0, 4.1));
+    }
+
+    // ---- the built one
 
     private const int Left = 0, Right = 1;
     private static Headless h = null!;
@@ -106,4 +154,100 @@ internal static class Program {
         h.Call("ReleaseHands", false, true);
         Check("everything let go of: that too", Going(Right));
     }
+
+    private static void Tick(double now) => h.Call("SlapsWaitingTick", now);
+    private static object? Waiting(int side) { var q = h.Get("slaps")!; return q.GetType().GetMethod("Waiting")!.Invoke(q, [side]); }
+
+    private static void InTurn() {
+        Fresh();
+        Click(Left, On(other), 1);
+        Click(Right, On(other), 1.05);
+        Check("left and right right after each other: both", Slaps == 2, Slaps);
+        Click(Left, On(other), 1.1);
+        Click(Left, On(other), 1.15);
+        Check("the left again before it could: it waits", Slaps == 2 && Waiting(Left) != null, Slaps);
+        Tick(1.2);
+        Check("...not yet", Slaps == 2, Slaps);
+        Tick(1.3);
+        Tick(1.7);
+        Check("...then it goes, one of the two", Slaps == 3 && Waiting(Left) == null, Slaps);
+        Hands(null, Hold(Right, slap: true));
+        Click(Right, On(other), 3);
+        Click(Left, On(other), 3);
+        Check("the right hand on its way: its click waits, the left's goes", Slaps == 4 && Waiting(Right) != null, Slaps);
+        Hands(null, Hold(Right, slap: true, landed: true));
+        Tick(3.2);
+        Check("...landed: it goes, that hand still on its way home", Slaps == 5, Slaps);
+        // (no hand of yours reaches anybody here)
+        var brief = Headless.New("SlapQueue+Click", ("Target", On(other)), ("Side", Left), ("Vertex", -1), ("Brief", true));
+        h.Call("SlapNow", brief, 9.0);
+        Check("a short touch no hand can slap: nothing", Slaps == 5, Slaps);
+    }
+
+    /// <summary>What a waiting click is dropped for.</summary>
+    private static void Dropped() {
+        void Case(string what, Action then, bool goes = false) {
+            Fresh();
+            Click(Left, On(other), 1);
+            Click(Left, On(other), 1.05);
+            var waited = Slaps == 1 && Waiting(Left) != null;
+            then();
+            Tick(1.3);
+            Check($"waiting, and {what}: {(goes ? "it goes" : "dropped")}", waited && Slaps == (goes ? 2 : 1) && Waiting(Left) == null, $"{waited}, {Slaps}");
+        }
+        Case("nothing changes", () => { }, goes: true);
+        Case("their Touch goes off for you", () => {
+            var denies = pair.GetType().GetField("TouchDenies", Headless.Any)!.GetValue(pair)!;
+            denies.GetType().GetMethod("Add")!.Invoke(denies, [Headless.PluginType.GetMethod("MyIdent", Headless.Any)!.Invoke(null, null)]);
+        });
+        Case("they're gone", () => Headless.Around(me));
+        Case("combat begins", () => fighting = true);
+        Case("GPose, not wanted there", () => { h.Setting("InGpose", false); Headless.Answer("IClientState.IsGPosing", _ => true); });
+        Headless.Answer("IClientState.IsGPosing", _ => false);
+        Case("the plugin's off", () => h.Setting("Enabled", false));
+        Case("everything's let go of", () => h.Call("LetGoOfEverything", "test"));
+        Case("that hand's grabbing", () => h["press"] = Press(Left, On(other), grabbing: true));
+        Case("the other hand's grabbing", () => h["press"] = Press(Right, On(other), grabbing: true), goes: true);
+        Case("that hand has taken hold of something", () => Hands(Hold(Left, slap: false), null));
+        Case("the other hand has", () => Hands(null, Hold(Right, slap: false)), goes: true);
+        Case("the phone's in that hand", () => { h["phoneUp"] = true; h.Setting("PhoneRightHand", false); });
+    }
+
+    private static void Clicked(int side) { var c = (bool[])h.Get("handClicked")!; (c[Left], c[Right]) = (side == Left, side == Right); }
+
+    private static void Rolled() {
+        Fresh();
+        bool Is(object press, double now) => (bool)h.Call("SlapRolled", press, now)!;
+        Clicked(Right);
+        Check("the other button within half a second of this press: a slap of its own", Is(Press(Left, On(other), at: 1), 1.1) && Is(Press(Left, On(other), grabbing: true, hands: true, at: 1), 1.49));
+        Check("...later: this one's elbow, as ever", !Is(Press(Left, On(other), grabbing: true, hands: true, at: 1), 1.51));
+        Check("...its own button: no", !Is(Press(Right, On(other), at: 1), 1.1));
+        Clicked(-1);
+        Check("...none: no", !Is(Press(Left, On(other), at: 1), 1.1));
+        var grab = Press(Left, On(other), grabbing: true, hands: true, at: 1);
+        h["press"] = grab;
+        h.Call("SlapOther", grab, On(other), -1, Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.SurfaceHit", true)!), 1.2);
+        Check("the other hand slaps, this one's grab goes on", Slaps == 1 && h.Get("press") == grab, Slaps);
+        Click(Left, On(other), 1.25);
+        Check("...with that hand's own wait, not this one's", Slaps == 2, Slaps);
+    }
+
+    /// <summary>Both ways of picking go by this.</summary>
+    private static void Arms() {
+        Fresh();
+        int Gone(int pick) => (int)h.Call("ArmsNotThere", pick)!;
+        Check("nothing in hand: both arms there", Gone(-1) == 0 && Gone(Left) == 0);
+        Hands(Hold(Left, slap: false), null);
+        Check("a hand holding: not there to its own button only", Gone(Left) == 1 && Gone(Right) == 0 && Gone(-1) == 0);
+        Hands(null, Hold(Right, slap: true));
+        Check("one that's slapping: there to neither", Gone(Left) == 2 && Gone(Right) == 2 && Gone(-1) == 2);
+        Hands(Hold(Left, slap: false), null);
+        var now = ((System.Diagnostics.Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds;
+        h["press"] = Press(Left, On(other), grabbing: true, hands: true, at: now);
+        Clicked(Right);
+        Check("a grab only just begun, the other button: that arm isn't either", Gone(Right) == 1);
+        h["press"] = Press(Left, On(other), grabbing: true, hands: true, at: now - 5);
+        Check("...held for longer: the other hand can take it", Gone(Right) == 0);
+    }
+}
 }

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-	<!-- Slaps: which click goes when, and that none goes where it isn't wanted (source/SlapQueue.cs, Interaction.cs), in the built dll outside
-	     the game (tests/Contracts/Headless.cs). dotnet run, after a Debug build of source. No game. -->
+	<!-- Slaps: which click goes when (source/SlapQueue.cs by itself on a made-up clock), then the clicks around it in the built dll, and that
+	     none goes where it isn't wanted (Interaction.cs), outside the game (tests/Contracts/Headless.cs). dotnet run, after a Debug build of source. No game. -->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
 		<TargetFramework>net10.0-windows</TargetFramework>
@@ -16,6 +16,7 @@
 		<DalamudLibPath Condition="$(DALAMUD_HOME) != ''">$(DALAMUD_HOME)/</DalamudLibPath>
 	</PropertyGroup>
 	<ItemGroup>
+		<Compile Include="..\..\source\SlapQueue.cs" Link="SlapQueue.cs"/>
 		<Compile Include="..\Contracts\Headless.cs" Link="Headless.cs"/>
 		<Compile Include="..\Contracts\StandIn.cs" Link="StandIn.cs"/>
 		<Reference Include="Dalamud"><HintPath>$(DalamudLibPath)Dalamud.dll</HintPath><Private>false</Private></Reference>
