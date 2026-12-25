@@ -345,9 +345,12 @@ public sealed partial class Plugin {
         Chat.Print($"[Slappy & Grabby] cum actors: {shown} shown ({ready} ready, {made} made - {kept} of them for what's kept). Pieces: {KeptCount} kept, {flying} flying, {settling} settling, {strands} strands.");
     }
 
-    /// <summary>Their own leash object, if it's made and drawn.</summary>
+    /// <summary>Their own leash object, if it's made and drawn - and there still: the game takes them too (a zone change), and that's only
+    /// seen by the UI pass (UpdateLeashActors), after the props have been posed on it.</summary>
     private nint StandInOf(nint holder, nint leashed) {
-        lock(leashActorsLock) return leashActors.TryGetValue((holder, leashed), out var a) && a.Stage == 2 ? a.Address : 0;
+        nint its;
+        lock(leashActorsLock) its = leashActors.TryGetValue((holder, leashed), out var a) && a.Stage == 2 ? a.Address : 0;
+        return ObjectAlive(its) ? its : 0;
     }
 
     /// <summary>A cum stand-in's model checked to be its own (one that took another's slot can come out with the other's
