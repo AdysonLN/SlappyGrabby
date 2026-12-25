@@ -95,30 +95,36 @@ public sealed partial class Plugin {
         public required Task<(ArmBody Body, ToldSide[] Sides)> Making;
         public int Frame;
         public readonly ArmTrunk Trunk = new();
+        private Matrix4x4[]? copy;
+
+        /// <summary>Their bones as read, to be changed for a look at how they'd be.</summary>
+        public Matrix4x4[] Copy(Matrix4x4[] model) {
+            model.CopyTo(copy ??= new Matrix4x4[model.Length], 0);
+            return copy;
+        }
     }
 
-    private sealed class ToldSide(ArmRig rig) {
-        public readonly ArmRig Rig = rig;
-        public readonly ArmPath Way = new(rig), Over = new(rig);
+    private sealed class ToldSide(ArmRig rig) : ArmMoves(rig) {
         public readonly GraspTube Tube = new(MeasuredRingsMost + 2);   // (a told grasp's shaft, as measured here: HandGrasp.cs)
         public HandHold? Hold;
-        public ToldArm? Goal;          // what it goes by...
+        public ToldArm? Told;          // what it goes by...
+        public float Left;             // ...the seconds it takes there still...
         public Vector3 Wrist;          // ...and how far it's got there, in the same terms
         public Quaternion Hand;
         public float Swing, Raise, Forward;
         public Grip Fingers;
         public GraspSetting? Eased;    // a told grasp's choices as far as they've got here (HandGrasp.cs)
         public SolvedArm? Arm;         // the arm to show: the last one that was good, on its way back
-        public SolvedArm Shown;
-        public SolvedArm? From;        // the arm it goes over from, while it does
-        public float Share, Weight;
+        public float OffFor;           // seconds none could be made of what's told
         public bool Off;               // it's no arm here: they stand further apart, say
+        public bool Came, Ahead;       // an arm was told of last frame; ...and it came while their body was on its way to a lean: it's for that body as it'll be then
         public int Frame = -10;
     }
 
     private readonly Dictionary<nint, ToldPerson> toldPeople = new();   // (the bone update's)
     private const float ToldWithin = 0.004f, ToldHandWithin = 3f, ToldArmWithin = 4f, ToldFingerWithin = 8f;   // told anew past these: metres, degrees
-    private const float ToldEase = 12f, ToldJump = 0.12f;   // a second; metres it goes over, not along the skin
+    private const float ToldOffFor = 0.4f;   // seconds an arm that can't be made here of what's told waits before it goes back
+    private const float ToldTakes = 0.15f, ToldJump = 0.12f;   // seconds to what's just been told: a bit longer than till it's told again, so it doesn't stop in between; metres it goes over, not along the skin
     private const float SkinNearEnough = 0.05f;   // m from a skin point its spot is: further, it may be another limb's
     private const float ToldWait = 5f;      // seconds till the old way shows a hold that can't be shown this way
     private const int ToldKeep = 1800;      // frames someone's bones are kept unused
@@ -262,7 +268,7 @@ public sealed partial class Plugin {
         var data = new BodyData(bones, [], [], [], []);
         ArmRig[] rigs = [new(data, true), new(data, false)];
         var body = new ArmBody {
-            Skeleton = skeleton, Main = bones.Length, Others = [], Hung = [], Data = data, Rigs = rigs,
+            Skeleton = skeleton, Main = bones.Length, Others = [], Hung = [], Data = data, Rigs = rigs, Spine = new(data),
             Rest = Array.ConvertAll(bones, b => b.Reference), Model = Array.ConvertAll(bones, b => b.Reference), Own = new Placed[bones.Length], Change = new Quaternion[bones.Length],
         };
         return (body, new ToldSide[] { new(rigs[0]), new(rigs[1]) });
@@ -291,8 +297,9 @@ public sealed partial class Plugin {
         hold.SmoothFace = hold.SmoothFingers = Vector3.Zero;   // (shown the old way again: from there, not from before)
         var arm = sides[side];
         if(arm.Frame < renderFrame - 1) {   // (not shown meanwhile: off the screen, say)
-            (arm.Hold, arm.Goal, arm.Arm, arm.From, arm.Weight, arm.Off) = (hold, null, null, null, 0, false);
+            (arm.Hold, arm.Told, arm.Arm, arm.From, arm.Weight, arm.Off, arm.OffFor, arm.Came) = (hold, null, null, null, 0, false, 0, false);
             arm.Way.Release();
+            arm.Out();
         }
         arm.Frame = renderFrame;
         // (another hold with that hand: from where it is)
@@ -306,88 +313,111 @@ public sealed partial class Plugin {
         var tree = Subtree(body, pose, ArmRoot(body, pose, side));
         foreach(var index in tree)
             if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
-        ReadArmBody(made, actor, body, pose, only: side);
+        var trunk = person.Trunk;
+        var leans = trunk.Share < 1 && trunk.Frame == renderFrame;
+        ReadArmBody(made, actor, body, pose, only: side, spine: leans);
         var metres = Matrix4x4.CreateScale(rootScale);
         var rig = arm.Rig;
         var frame = rig.Read(made.Model, metres);
+        // (their arm along with their body, as on their own screen: one that comes in while that leans, as it'll be once it has - ArmHand.Ahead.
+        // One that was there already stays on the skin)
+        var comes = !hold.Releasing && hold.Told is { IsNone: false };
+        (arm.Ahead, arm.Came) = (leans && comes && (arm.Ahead || !arm.Came), comes);
+        var there = frame;
+        if(arm.Ahead) {
+            var later = person.Copy(made.Model);
+            made.Spine.Undo(trunk.Now, later);
+            made.Spine.Apply(trunk.To, later);
+            there = rig.Read(later, metres);
+        }
 
-        var holds = false;
+        var (holds, halts) = (false, false);
         if(!hold.Releasing && hold.Told is { IsNone: false } told && skin && Root(hold.Actor, out var theirAt, out var theirTurn, out var theirScale)) {
             var undo = Quaternion.Inverse(rootTurn);
             var to = Quaternion.Normalize(undo * theirTurn);
             var shift = Vector3.Transform(theirAt - rootAt, undo);
             if(told.Cloud != cloud) (told.Cloud, told.Vertex) = (cloud, SkinNearest(cloud, told.Spot, new ArmTold(default, told.Hand, 0, 0, 0, default).Outward(rig)));
             if(SkinAt(theirBody, theirPose, cloud, told, theirScale, out var spot, out var lies)) {
-                if(arm.Goal != told) {
-                    // on from where it is; far off: over to it, not through them
-                    if(arm.Goal is { } was && arm.Weight > 0 && !arm.Off && was.Cloud == cloud && SkinAt(theirBody, theirPose, cloud, was, theirScale, out var wasSpot, out var wasLies)) {
-                        var back = Quaternion.Conjugate(lies);
-                        (arm.Wrist, arm.Hand) = (Vector3.Transform(wasSpot + Vector3.Transform(arm.Wrist, wasLies) - spot, back), Quaternion.Normalize(back * wasLies * arm.Hand));
-                    } else arm.Goal = null;
-                    if(arm.Goal == null || Vector3.Distance(arm.Wrist, told.Wrist) > ToldJump) {
-                        if(arm.Arm != null && arm.Weight > 0) {
-                            (arm.From, arm.Share) = (arm.Shown, 0);
-                            arm.Over.Release();
-                        }
-                        (arm.Wrist, arm.Hand, arm.Swing, arm.Raise, arm.Forward, arm.Fingers) = (told.Wrist, told.Hand, told.Swing, told.Raise, told.Forward, told.Fingers);
+                // another arm, or shown again: gone to at once, as on their screen (Aim) - or over to it, not through them. On its way still, from where it comes to a stand on that
+                var news = arm.Told != told;
+                var next = (news || arm.Off) && arm.Goal.Reaches ? Make(told.Wrist, told.Hand, told.Swing, told.Raise, told.Forward, told.Fingers) : null;
+                var other = next is { } far && Far(arm.Goal.Joints(there), far.Joints(there));
+                var over = other && !ArmFlow.Straight(rig, there, arm.Goal, next!.Value);
+                holds = halts = over && arm.Going.Moves;
+                if(!halts) {
+                    // on from where it is on their skin
+                    if(news) {
+                        if(arm.Told is { } was && was.Cloud == cloud && SkinAt(theirBody, theirPose, cloud, was, theirScale, out var wasSpot, out var wasLies)) {
+                            var back = Quaternion.Conjugate(lies);
+                            (arm.Wrist, arm.Hand) = (Vector3.Transform(wasSpot + Vector3.Transform(arm.Wrist, wasLies) - spot, back), Quaternion.Normalize(back * wasLies * arm.Hand));
+                            arm.Left = ToldTakes;
+                        } else arm.Left = 0;
+                        arm.Told = told;
                     }
-                    arm.Goal = told;
+                    if(over) arm.Leave();
+                    if(other) arm.Left = 0;
+                    var step = arm.Left > dt ? dt / arm.Left : 1;   // (evenly)
+                    arm.Left -= dt;
+                    arm.Wrist = Vector3.Lerp(arm.Wrist, told.Wrist, step);
+                    arm.Hand = Quaternion.Normalize(Quaternion.Slerp(arm.Hand, told.Hand, step));
+                    arm.Swing += MathF.IEEERemainder(told.Swing - arm.Swing, 360) * step;
+                    arm.Raise += (told.Raise - arm.Raise) * step;
+                    arm.Forward += (told.Forward - arm.Forward) * step;
+                    var fingers = told.Fingers;
+                    for(var i = 0; i < 5; i++) arm.Fingers[i] = Vector2.Lerp(arm.Fingers[i], fingers[i], step);
+                    var here = Make(arm.Wrist, arm.Hand, arm.Swing, arm.Raise, arm.Forward, arm.Fingers);
+                    if(here != null) (arm.Arm, arm.OffFor) = (here, 0);
+                    else arm.OffFor += dt;
+                    // (for a moment, from one arm to the next: it waits where it is)
+                    holds = here != null || !arm.Off && arm.Arm != null && arm.OffFor < ToldOffFor;
+                    arm.Off = !holds;
                 }
-                var step = 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * ToldEase);
-                arm.Wrist = Vector3.Lerp(arm.Wrist, told.Wrist, step);
-                arm.Hand = Quaternion.Normalize(Quaternion.Slerp(arm.Hand, told.Hand, step));
-                arm.Swing += MathF.IEEERemainder(told.Swing - arm.Swing, 360) * step;
-                arm.Raise += (told.Raise - arm.Raise) * step;
-                arm.Forward += (told.Forward - arm.Forward) * step;
-                var fingers = told.Fingers;
-                for(var i = 0; i < 5; i++) arm.Fingers[i] = Vector2.Lerp(arm.Fingers[i], fingers[i], step);
-                var here = rig.Build(frame, new ArmTold(shift + Vector3.Transform(spot + Vector3.Transform(arm.Wrist, lies), to), Quaternion.Normalize(to * lies * arm.Hand),
-                    arm.Swing, arm.Raise, arm.Forward, arm.Fingers), out var shortBy);
-                // (they stand or are built otherwise here: a little short is let pass, a broken arm not)
-                arm.Off = !here.Reaches || shortBy > (arm.Off ? 0.08f : 0.15f) || !(ArmLimits.Keep(here.Angles).Most < (arm.Off ? 1.2f : 1.35f));
-                if(!arm.Off) (arm.Arm, holds) = (here, true);
                 hold.TargetWorld = theirAt + Vector3.Transform(spot, theirTurn);
                 hold.TargetFrame = renderFrame;
             }
+
+            static bool Far((Vector3, Vector3 Elbow, Vector3 Wrist) a, (Vector3, Vector3 Elbow, Vector3 Wrist) b) => MathF.Max(Vector3.Distance(a.Elbow, b.Elbow), Vector3.Distance(a.Wrist, b.Wrist)) > ToldJump;
+
+            // The arm by a wrist from the spot. None: they stand or are built otherwise here - a little short is let pass, and more till they've leant all the way, a broken arm not.
+            SolvedArm? Make(Vector3 wrist, Quaternion hand, float swing, float raise, float forward, in Grip fingers) {
+                var made = rig.Build(there, new ArmTold(shift + Vector3.Transform(spot + Vector3.Transform(wrist, lies), to), Quaternion.Normalize(to * lies * hand), swing, raise, forward, fingers), out var shortBy);
+                return made.Reaches && (leans || shortBy <= (arm.Off ? 0.08f : 0.15f)) && ArmLimits.Keep(made.Angles).Most < (arm.Off ? 1.2f : 1.35f) ? made : null;
+            }
         }
-        var weight = arm.Weight;
+        // (as far as its way's own pace has taken it - WayGoes. Let go on its way over to another arm: back from where it comes to a stand)
+        if(hold.Releasing && arm.From != null && !(halts = arm.Over.Moves || arm.Hung < 1)) arm.Arm = arm.Stay();
         if(arm.From != null) hold.Weight = 1;
+        else if(arm.Way.Found && arm.Weight > 0) hold.Weight = arm.Weight;
         hold.Away = !hold.Releasing && !holds;
         if(hold.Away) hold.AwayWhy = arm.Off ? "their arm doesn't reach it here" : "no arm for it on their side";
         if(arm.Arm == null) hold.Weight = 0;
-        arm.Weight = hold.Weight;
         if(arm.Arm is not { } goal || hold.Weight <= 0 || !frame.IsValid) {
             arm.Way.Release();
-            if(hold.Weight <= 0) (arm.Arm, arm.Goal, arm.From) = (null, null, null);
+            arm.Out();
+            if(hold.Weight <= 0) (arm.Arm, arm.Told, arm.From) = (null, null, null);
         } else {
-            if(arm.From is { } left) {
-                left.Write(rig, frame, made.Model, metres);
-                var start = rig.Read(made.Model, metres);
-                // (it stays where it is till its way has been looked for)
-                if(ToldWay(arm.Over, start, made.Model, metres, goal)) arm.Share += dt / ArmReachTime;
-                arm.Shown = arm.Over.Write(SmoothStep(MathF.Min(arm.Share, 1)), start, goal, made.Model, metres) is { Reaches: true } over ? over : left;
-                if(arm.Share >= 1) arm.From = null;
-                arm.Way.Release();
-            } else if(hold.Weight >= 1 && holds) {
-                arm.Way.Release();
-                goal.Write(rig, frame, made.Model, metres);
-                arm.Shown = goal;
-            } else {
-                if(!ToldWay(arm.Way, frame, made.Model, metres, goal)) arm.Weight = hold.Weight = weight;
-                arm.Shown = arm.Way.Write(SmoothStep(hold.Weight), frame, goal, made.Model, metres);
-            }
+            var stays = hold.Weight >= 1 && holds && arm.From == null;
+            // (it stands still till its way has been looked for)
+            if(arm.From is { } left && !arm.Over.Found) {
+                var from = person.Copy(made.Model);
+                left.Write(rig, frame, from, metres);
+                ToldWay(arm.Over, rig.Read(from, metres), from, metres, goal);
+            } else if(arm.From == null && !stays) ToldWay(arm.Way, frame, made.Model, metres, goal);
+            ShowNewArm(hold, arm, goal, stays, halts, frame, made.Model, metres, dt);
             WriteArmBones(made, pose, tree, touched);
         }
+        arm.Weight = hold.Weight;
         if(PalmNormal(body, pose, side, out _, out _, out var palm)) hold.IntendedPalm = rootAt + Vector3.Transform(palm * rootScale, rootTurn);
         return true;
     }
 
-    /// <summary>The way of a told arm, looked for in one go. False: enough of them this frame, the next one then.</summary>
+    /// <summary>The way of a told arm, looked for in one go. False: enough of them this frame, a later one then.</summary>
     private bool ToldWay(ArmPath way, in ArmFrame frame, Matrix4x4[] model, in Matrix4x4 metres, in SolvedArm to) {
         if(way.Found) return true;
         if(toldWays.Frame != renderFrame) toldWays = (renderFrame, 0);
         if(toldWays.Count++ >= ToldWaysMost) return false;
         for(var n = 0; n < 20 && !way.Find(frame, model, metres, to); n++) { }
+        way.Take(frame, model, metres, to);
         return true;
     }
 

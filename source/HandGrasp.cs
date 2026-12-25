@@ -115,6 +115,7 @@ public sealed partial class Plugin {
             }
         }
         if(mine.Pose is not { } arm || !frame.IsValid) return GraspWaits(hold, side, pose, tree, blendFrom, dt, "still looking", false);
+        if(mine.Way.Found && mine.Weight > 0) hold.Weight = mine.Weight;   // (on its way: as far as that one's own pace has taken it - WayGoes)
         if(hold.Weight >= 1 && !hold.Releasing) {
             mine.Way.Release();
             mine.Looked = 0;
@@ -123,9 +124,12 @@ public sealed partial class Plugin {
             // (it stays where it is while its way is looked for - a few frames)
             if(!mine.Way.Found && mine.Looked < ArmWayFrames) {
                 mine.Looked++;
-                if(!bound || !mine.Way.Find(frame, made.Model, metres, arm, scene.Surface, left, ArmWayQueries)) hold.Weight = mine.Weight;
+                if(bound) mine.Way.Find(frame, made.Model, metres, arm, scene.Surface, left, ArmWayQueries);
+                if(mine.Looked >= ArmWayFrames) mine.Way.Take(frame, made.Model, metres, arm);
+                hold.Weight = mine.Weight;
             }
-            mine.Way.Write(SmoothStep(hold.Weight), frame, arm, made.Model, metres);
+            WayGoes(hold, mine.Way, mine.Weight, false, dt, frame, made.Model, metres, arm);
+            mine.Way.Write(hold.Weight, frame, arm, made.Model, metres);
         }
         mine.Weight = hold.Weight;
         WriteArmBones(made, pose, tree, touched);
@@ -209,15 +213,18 @@ public sealed partial class Plugin {
             (arm.Arm, hold.Away) = (here, false);
         }
         if(arm.Arm is not { } goal || !frame.IsValid) return false;
+        if(arm.Way.Found && arm.Weight > 0) hold.Weight = arm.Weight;
         if(hold.Weight >= 1 && !hold.Releasing) {
             arm.Way.Release();
             goal.Write(rig, frame, made.Model, metres);
         } else {
             if(!ToldWay(arm.Way, frame, made.Model, metres, goal)) hold.Weight = arm.Weight;
-            arm.Way.Write(SmoothStep(hold.Weight), frame, goal, made.Model, metres);
+            WayGoes(hold, arm.Way, arm.Weight, false, dt, frame, made.Model, metres, goal);
+            arm.Way.Write(hold.Weight, frame, goal, made.Model, metres);
         }
         arm.Weight = hold.Weight;
         arm.Shown = goal;
+        arm.Out();   // (what a told arm goes on from, ArmTold.cs: this one, not the last of those)
         WriteArmBones(made, pose, tree, touched);
         if(fingering) GraspFingerNote(hold, depth, depth, true);
         return true;

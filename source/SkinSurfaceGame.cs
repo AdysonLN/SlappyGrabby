@@ -868,6 +868,7 @@ public sealed partial class Plugin {
 
     private const float SurfaceFloodReach = 0.16f;   // (m along the surface, at rest: the skin round a landing, for the palm and fingers)
     private const int SurfaceFloodMost = 450;        // (...thinned to this many at most)
+    private const float SurfaceCloseBy = 0.095f;      // (m, at rest: of those, what a facing's read from - SurfaceAround - and a little more)
     private const float SurfaceLandNear = 0.04f;     // (m: the surface nearest a spot is looked for in the patches whose ball comes this near it)
     private const float SurfaceLayers = 0.01f;       // (m: surface this much further off than the nearest is as near - of those, the one facing the shoulder)
 
@@ -1056,6 +1057,8 @@ public sealed partial class Plugin {
         hold.SurfBary = bary;
         hold.SurfSign = sign;
         hold.SurfNear = flood.ToArray();
+        var rest = mesh.Rest[mesh.Tri[tri * 3]] * bary.X + mesh.Rest[mesh.Tri[tri * 3 + 1]] * bary.Y + mesh.Rest[mesh.Tri[tri * 3 + 2]] * bary.Z;
+        hold.SurfClose = Array.FindAll(hold.SurfNear, v => Vector3.Distance(mesh.Rest[v], rest) < SurfaceCloseBy);
         hold.SurfFlooded = flooded;
         hold.SurfSheet = piece >= 0 && piece < mesh.Sheet.Length && mesh.Sheet[piece];
         hold.LandedHow = $"surface ({how})";
@@ -1317,7 +1320,7 @@ public sealed partial class Plugin {
         spot = facing = default;
         var cloud = hold.SurfCloud;
         var mesh = hold.SurfMesh;
-        var near = hold.SurfNear;
+        var near = hold.NewArm == true && hold.SurfClose is { Length: > 30 } close ? close : hold.SurfNear;   // (the new arm finds the skin under the fingers itself)
         if(cloud == null || mesh == null || near == null || mesh != cloud.Surface) return false;
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;

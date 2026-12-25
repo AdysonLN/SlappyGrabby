@@ -158,6 +158,7 @@ public sealed partial class Plugin {
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, GhostMesh mesh) {
         if(outward == Vector3.Zero || RestSpot(hold) is not { } rest || SceneFor(hold, actor, pose) is not { } scene) return false;
         var mineToo = scene.Theirs == null;
+        var leans = ArmMayLean(actor) && ArmStays(hold, actor, scene.Mine);
         ref var kept = ref armLooks[mineToo ? 0 : 1];
         if(kept?.Of != scene) {
             if(kept != null && (armSeen?.Look == kept || armAsked?.Look == kept)) ForgetArmFound();
@@ -194,7 +195,7 @@ public sealed partial class Plugin {
             var me = new PoseInput(0, (Matrix4x4[])made.Model.Clone(), rootScale, Matrix4x4.Identity);
             var search = new ArmSearch(look, side, rest, hold.PreviewFrom, mineToo ? [me] : [me, look.Them with { Model = (Matrix4x4[])look.Them.Model.Clone() }], ask,
                 other != null && side == 1 == leftLast ? [new(0, 0, side + 1), new(0, 0, 2 - side)] : [new(0, 0, side + 1)],
-                mineToo || !ArmMayLean(actor) ? ArmFar : ArmNear, here && found!.Held ? found : null);
+                leans ? ArmNear : ArmFar, here && found!.Held ? found : null);
             armSearching = search.Found = armSearching.ContinueWith(_ => {
                 try { return look.Find(search); } catch(Exception ex) {
                     look.Broken = true;
@@ -211,7 +212,7 @@ public sealed partial class Plugin {
             return armGhostWaits = now - armLookingSince < ArmLookWait;
         }
         armLookingSince = 0;
-        if(!found.Held) { armGhostFar = mineToo || !ArmMayLean(actor); return false; }
+        if(!found.Held) { armGhostFar = !leans; return false; }
         // (made again on the body as it is now, along with the skin it's on)
         var arm = rig.Build(frame, here ? found.Arm with { Wrist = found.Arm.Wrist + ask.Spot - shown!.Ask.Spot } : found.Arm, out _);
         if(!arm.Reaches) return false;

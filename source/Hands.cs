@@ -111,7 +111,7 @@ public sealed partial class Plugin {
         public int SurfTri = -1;            // (...the triangle it's on and its corners' weights there, which way it faces against the
         public Vector3 SurfBary;            // surface's outward (+1 / -1: a sheet's side), and the surface's vertices round it - for the palm and fingers)
         public int SurfSign = 1;
-        public int[]? SurfNear;
+        public int[]? SurfNear, SurfClose;   // (...of those, the ones close by: all the new arm needs - SurfaceAround)
         public SurfaceMesh? SurfTried;      // (the surface it last tried to land on: one it couldn't isn't tried again every frame)
         public bool ReachMoveDue;           // (landed on the surface, not yet checked for being a little too near its shoulder: SurfaceReachGate, once a landing)
         public bool ReachSearchDue;         // (...the frame's judging says it is: the spots round it aimed next frame, the nearest the arm reaches taken)
