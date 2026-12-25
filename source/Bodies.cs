@@ -48,7 +48,7 @@ public sealed partial class Plugin {
         public hkQsTransformf Base, Result;
     }
 
-    private readonly Dictionary<nint, Body> bodies = new();
+    private readonly Dictionary<nint, Body> bodies = ByAddress.Map<Body>();
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private double lastStep;
     private readonly Random random = new();

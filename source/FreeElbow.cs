@@ -22,9 +22,9 @@ public sealed partial class Plugin {
         public ArmJoints Joints;
     }
 
-    private readonly Dictionary<(nint Who, int Side), FreeArm> freeArms = new();
+    private readonly Dictionary<(nint Who, int Side), FreeArm> freeArms = ByAddress.Map<(nint Who, int Side), FreeArm>(k => k.Who);
     private readonly float[] freeSwing = new float[2];   // (yours, as dragged: radians outward - and your GPose copy's)
-    private readonly ConcurrentDictionary<nint, float[]> othersSwing = new();   // (...of whoever else you've worked on: an actor, someone targeted in GPose)
+    private readonly ConcurrentDictionary<nint, float[]> othersSwing = ByAddress.Shared<float[]>();   // (...of whoever else you've worked on: an actor, someone targeted in GPose)
     private (float Left, float Right) preGposeSwing;     // (yours as you went into GPose: so for your pairs meanwhile, and for you after)
     private readonly HashSet<nint> freeSwung = new();
 

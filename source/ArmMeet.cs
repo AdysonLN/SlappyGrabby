@@ -42,7 +42,7 @@ public sealed partial class Plugin {
         public Vector3 Spot;
         public int Frame;
     }
-    private readonly Dictionary<(nint Actor, int Side), MetTurn> metArms = new();
+    private readonly Dictionary<(nint Actor, int Side), MetTurn> metArms = ByAddress.Map<(nint Actor, int Side), MetTurn>(k => k.Actor);
 
     /// <summary>What's left to draw once the hand's arm is posed: from one turn to the other.</summary>
     internal readonly record struct MeetBack(Vector3 Axis, Vector3 UpperWay, Vector3 Turn, Vector3 Drawn);

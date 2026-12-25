@@ -140,7 +140,7 @@ public sealed partial class Plugin {
         public volatile bool SurfaceBuilding;
     }
 
-    private readonly ConcurrentDictionary<nint, SkinCloud> skins = new();
+    private readonly ConcurrentDictionary<nint, SkinCloud> skins = ByAddress.Shared<SkinCloud>();
     private static int skinReads;   // (every reading of anyone's skin, counted - SkinCloud.Read)
     private RaceDeformer? raceDeformer;
     internal bool ShowSkin;
@@ -275,7 +275,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Starts reading a character's skin (once): the skeleton's rest pose here, the models in the background.</summary>
-    private readonly Dictionary<nint, (SkinCloud Old, SkinCloud New)> skinUpgrades = new();
+    private readonly Dictionary<nint, (SkinCloud Old, SkinCloud New)> skinUpgrades = ByAddress.Map<(SkinCloud Old, SkinCloud New)>();
     private unsafe void RequestSkin(nint actor, bool ghostHand = false) {
         string? signature = null;
         var beside = false;
@@ -1218,7 +1218,7 @@ public sealed partial class Plugin {
 
     // (each one's tail as last read: kept while their skin's read again - an outfit / redraw - so a tail leash doesn't jump
     // to the throat and the tail's circles don't go meanwhile)
-    private readonly ConcurrentDictionary<nint, bool> tailKnown = new();
+    private readonly ConcurrentDictionary<nint, bool> tailKnown = ByAddress.Shared<bool>();
 
     /// <summary>Whether they have a tail to take hold of: their skin read (asked for here if it isn't), and some of it
     /// follows the tail's bones. A tail hidden by a mod, or tail bones on a race without one (IVCS skeletons): none.

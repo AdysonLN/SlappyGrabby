@@ -476,7 +476,7 @@ public sealed partial class Plugin {
         return under;
     }
 
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Who, int Side), (RpHandForm? Form, bool Skin, LeanSole Sole)> leanSoles = new();   // (asked for from the bones too)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Who, int Side), (RpHandForm? Form, bool Skin, LeanSole Sole)> leanSoles = ByAddress.Shared<(nint Who, int Side), (RpHandForm? Form, bool Skin, LeanSole Sole)>(k => k.Who);   // (asked for from the bones too)
     /// <summary>That hand's: by its skin, once that's known.</summary>
     private LeanSole LeanSoleFor(nint who, int side, RpHandForm? form) {
         var known = leanSoles.TryGetValue((who, side), out var had);
@@ -888,7 +888,7 @@ public sealed partial class Plugin {
         if(its.Frame != renderFrame) (its.Frame, its.Skin) = (renderFrame, LeanSkinMade(who, its));
         return its.Skin;
     }
-    private readonly Dictionary<nint, LeanSkin> leanSkins = new();   // (asked for more than once a frame)
+    private readonly Dictionary<nint, LeanSkin> leanSkins = ByAddress.Map<LeanSkin>();   // (asked for more than once a frame)
 
     /// <summary>Someone's skin, and what of it stays as it is from frame to frame: which bones there's flesh between, and how thick. By their skeleton.</summary>
     internal sealed class LeanSkin {

@@ -19,7 +19,7 @@ public sealed partial class Plugin {
         public bool Far;           // (a bar: the thumb past round it; a cup: flat)
         public float FarMix;       // (0 to 1 toward that, eased)
     }
-    private readonly Dictionary<(nint Actor, int Side), GripState> gripStates = new();
+    private readonly Dictionary<(nint Actor, int Side), GripState> gripStates = ByAddress.Map<(nint Actor, int Side), GripState>(k => k.Actor);
     private Dictionary<(nint Skeleton, int Bone), (Vector3 Dir, Vector3 Pad)> gripBoneLocal = new();
 
     private static readonly string[] GripBones3 = { "j_hito_a", "j_hito_b", "iv_hito_c", "j_naka_a", "j_naka_b", "iv_naka_c", "j_kusu_a", "j_kusu_b", "iv_kusu_c",

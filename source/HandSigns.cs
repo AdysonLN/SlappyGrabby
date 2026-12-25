@@ -35,11 +35,11 @@ public sealed partial class Plugin {
     private Dictionary<string, float[]> signShapes = new(BuiltInSignShapes);
 
     internal int mySign;                                   // (0: none; 1..8 - SignKeys[n - 1])
-    private readonly Dictionary<nint, float> signWeight = new();
-    private readonly Dictionary<nint, float[]> signShown = new();      // (the fingers as drawn - eased toward the sign's)
-    private readonly Dictionary<nint, int> signLastOf = new();         // (the sign drawn - held while it eases out)
-    private readonly Dictionary<nint, SignPlace> signPlaceShown = new(); // (where it's held as drawn - eased)
-    private readonly Dictionary<nint, int> signPlaceOf = new();
+    private readonly Dictionary<nint, float> signWeight = ByAddress.Map<float>();
+    private readonly Dictionary<nint, float[]> signShown = ByAddress.Map<float[]>();      // (the fingers as drawn - eased toward the sign's)
+    private readonly Dictionary<nint, int> signLastOf = ByAddress.Map<int>();         // (the sign drawn - held while it eases out)
+    private readonly Dictionary<nint, SignPlace> signPlaceShown = ByAddress.Map<SignPlace>(); // (where it's held as drawn - eased)
+    private readonly Dictionary<nint, int> signPlaceOf = ByAddress.Map<int>();
 
     private void ForgetSign(nint who) {
         selfieSignArms.Remove(who);

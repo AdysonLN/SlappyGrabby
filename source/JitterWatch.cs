@@ -17,7 +17,7 @@ public sealed partial class Plugin {
         public string Posed = string.Empty;
     }
 
-    private readonly Dictionary<nint, FingerTrack> fingerTracks = new();
+    private readonly Dictionary<nint, FingerTrack> fingerTracks = ByAddress.Map<FingerTrack>();
     private DateTime fingerTracksSaidAt = DateTime.UtcNow;
     private static int frozenStartsNow;   // (this frame: bones put back as the game had them, its pose not renewed)
     private static int frozenAfterOthersNow;   // (the same, the bone changed after us last frame - Customize+ & co)
@@ -33,7 +33,7 @@ public sealed partial class Plugin {
         public Vector3 At;
     }
 
-    private readonly Dictionary<nint, LegTrack> legTracks = new();
+    private readonly Dictionary<nint, LegTrack> legTracks = ByAddress.Map<LegTrack>();
     private DateTime legTracksSaidAt = DateTime.UtcNow;
     private static readonly string[] WatchedLegs = { "j_asi_b_l", "j_asi_d_l", "j_asi_b_r", "j_asi_d_r" };
 

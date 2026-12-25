@@ -552,7 +552,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private readonly Dictionary<(nint Who, int Side), SignArm> signArms = new();
+    private readonly Dictionary<(nint Who, int Side), SignArm> signArms = ByAddress.Map<(nint Who, int Side), SignArm>(k => k.Who);
     private readonly List<(nint Who, int Side)> signArmKeys = new();
 
     private void ApplyCharacterSigns(List<nint> recorded, float dt) {

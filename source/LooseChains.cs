@@ -37,8 +37,8 @@ public sealed partial class Plugin {
     }
 
     // a bone of the other skeletons, found by name once (looked for again only if its skeleton's gone - a redraw)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, string Name), (nint Pose, int Index)> anyBoneCache = new();   // (asked from the bone update too)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, string Name), long> anyBoneMissing = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, string Name), (nint Pose, int Index)> anyBoneCache = ByAddress.Shared<(nint Actor, string Name), (nint Pose, int Index)>(k => k.Actor);   // (asked from the bone update too)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, string Name), long> anyBoneMissing = ByAddress.Shared<(nint Actor, string Name), long>(k => k.Actor);
 
     /// <summary>Like <see cref="FindAnyBone"/>, remembered (it's asked every frame by the skin points).</summary>
     private unsafe bool CachedAnyBone(nint actor, string name, out hkaPose* pose, out int index) {
@@ -306,10 +306,10 @@ public sealed partial class Plugin {
         public nint Pose;
         public List<int>? Under;
     }
-    private readonly Dictionary<(nint Actor, string Zone), LooseSim> looseSims = new();
+    private readonly Dictionary<(nint Actor, string Zone), LooseSim> looseSims = ByAddress.Map<(nint Actor, string Zone), LooseSim>(k => k.Actor);
     // dragged with the mouse: the spot taken (how far along) and where it's dragged to (the part's model space) - Pair: a
     // pair's hand has it there (RemoteHands.cs)
-    private readonly Dictionary<(nint Actor, string Zone), (float Along, Vector3 To, bool Pair)> looseDrag = new();
+    private readonly Dictionary<(nint Actor, string Zone), (float Along, Vector3 To, bool Pair)> looseDrag = ByAddress.Map<(nint Actor, string Zone), (float Along, Vector3 To, bool Pair)>(k => k.Actor);
 
     /// <summary>How a part swings: joint stiffness at the base (Hz), how much looser the tip is (0..1), damping, drag.</summary>
     internal static (float Hz, float TipLoose, float Damping, float Drag) LooseFeel(ZoneKind kind) => kind switch {
@@ -616,8 +616,8 @@ public sealed partial class Plugin {
     }
     internal sealed record HairSet(long Print, SkinCloud? Skin, List<HairChain> Chains);
     private static readonly List<HairChain> NoHair = new();   // (never changed)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, HairSet> hairSets = new();       // (asked from the bone update too)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, string> hairPicked = new();     // whose hair: the lock being pulled
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, HairSet> hairSets = ByAddress.Shared<HairSet>();       // (asked from the bone update too)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, string> hairPicked = ByAddress.Shared<string>();     // whose hair: the lock being pulled
     private static readonly int HairZone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Hair);
     private (nint Actor, string Key, float Along)? hairAim;   // (the hair mesh under the mouse: the lock and spot HairSpot gives - see HairTarget)
 

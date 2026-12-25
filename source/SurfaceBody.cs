@@ -54,7 +54,7 @@ public sealed partial class Plugin {
         public readonly Vector3 Shoulder(int side) => side == 0 ? Left : Right;
         public readonly float Arm(int side) => side == 0 ? ArmLeft : ArmRight;
     }
-    private readonly Dictionary<(nint Who, int Side), (Vector3 Wrist, long At)> rpReaches = new();   // (a hand pouring into what stands somewhere: where that wrist's to be. The body bends to it as to one that's on something)
+    private readonly Dictionary<(nint Who, int Side), (Vector3 Wrist, long At)> rpReaches = ByAddress.Map<(nint Who, int Side), (Vector3 Wrist, long At)>(k => k.Who);   // (a hand pouring into what stands somewhere: where that wrist's to be. The body bends to it as to one that's on something)
 
     internal sealed class LeanBody {
         public LeanBase Base;                                    // (calm: what's decided isn't, by a breath)

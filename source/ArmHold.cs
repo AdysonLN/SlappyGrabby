@@ -381,10 +381,10 @@ public sealed partial class Plugin {
         }
     }
 
-    private readonly ConcurrentDictionary<nint, ArmBody> armBodies = new();
-    private readonly ConcurrentDictionary<nint, ArmScene> armScenes = new();   // (by whose skin the hand's on)
-    private readonly Dictionary<nint, (SurfaceMesh? Mesh, nint Skeleton, int Bones)> armBodiesAsked = new();
-    private readonly Dictionary<nint, (ArmBody Mine, ArmBody Theirs)> armScenesAsked = new();
+    private readonly ConcurrentDictionary<nint, ArmBody> armBodies = ByAddress.Shared<ArmBody>();
+    private readonly ConcurrentDictionary<nint, ArmScene> armScenes = ByAddress.Shared<ArmScene>();   // (by whose skin the hand's on)
+    private readonly Dictionary<nint, (SurfaceMesh? Mesh, nint Skeleton, int Bones)> armBodiesAsked = ByAddress.Map<(SurfaceMesh? Mesh, nint Skeleton, int Bones)>();
+    private readonly Dictionary<nint, (ArmBody Mine, ArmBody Theirs)> armScenesAsked = ByAddress.Map<(ArmBody Mine, ArmBody Theirs)>();
     private Task? armMaking;   // (one thing at a time)
     private static bool armWarm;
     // A body is about 12 MB, and a second's work on half the cores to make.

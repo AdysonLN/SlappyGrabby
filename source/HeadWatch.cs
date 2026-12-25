@@ -24,7 +24,7 @@ public sealed partial class Plugin {
         public DateTime SaidAt;
     }
 
-    private readonly Dictionary<nint, HeadTrack> headTracks = new();
+    private readonly Dictionary<nint, HeadTrack> headTracks = ByAddress.Map<HeadTrack>();
     private readonly List<nint> headWatched = new();
     private DateTime headTracksSummedAt = DateTime.UtcNow;
     // (a buzz: this many reversals running, each move over this (m); a jump: a frame's move this far off the one before

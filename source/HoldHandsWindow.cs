@@ -179,9 +179,9 @@ public sealed partial class Plugin {
         Log.Warning($"[hands] holding hands ({SideName[side]} hand) from the window");
     }
 
-    private readonly HashSet<nint> bothFaceNow = new();   // (both hands picked: face to face now, standing or not)
+    private readonly HashSet<nint> bothFaceNow = ByAddress.Set();   // (both hands picked: face to face now, standing or not)
     private double holdSwapUntil;   // (two swapped over: they're walked round to their new sides till then)
-    private readonly System.Collections.Generic.Dictionary<nint, float> holdSwapSide = new();   // (...each one's new side: 1 your left, -1 your right)
+    private readonly System.Collections.Generic.Dictionary<nint, float> holdSwapSide = ByAddress.Map<float>();   // (...each one's new side: 1 your left, -1 your right)
 
     /// <summary>The two hands' people swapped over (or one moved to the other hand): each walks round to their new side.</summary>
     private void SwapHoldSlots() {

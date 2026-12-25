@@ -121,7 +121,7 @@ public sealed partial class Plugin {
         public int Frame = -10;
     }
 
-    private readonly Dictionary<nint, ToldPerson> toldPeople = new();   // (the bone update's)
+    private readonly Dictionary<nint, ToldPerson> toldPeople = ByAddress.Map<ToldPerson>();   // (the bone update's)
     private const float ToldWithin = 0.004f, ToldHandWithin = 3f, ToldArmWithin = 4f, ToldFingerWithin = 8f;   // told anew past these: metres, degrees
     private const float ToldOffFor = 0.4f;   // seconds an arm that can't be made here of what's told waits before it goes back
     private const float ToldTakes = 0.15f, ToldJump = 0.12f;   // seconds to what's just been told: a bit longer than till it's told again, so it doesn't stop in between; metres it goes over, not along the skin

@@ -177,7 +177,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the held hand's arm
 
-    private readonly Dictionary<nint, HandHold?[]> partners = new();
+    private readonly Dictionary<nint, HandHold?[]> partners = ByAddress.Map<HandHold?[]>();
 
     /// <summary>Each hand being held (by your hand or a pair's) gets its arm moved to meet the one holding it; it lets
     /// go (blending back) when that hand does.</summary>

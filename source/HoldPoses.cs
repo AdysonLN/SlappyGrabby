@@ -13,7 +13,7 @@ public sealed partial class Plugin {
     private double holdPoseAt;   // (old: one way for everyone - kept for pairs on older versions)
     // the way you hold each one's hand: your pick for them (step, when) - each hand its own; the last one picked,
     // yours or theirs, is the one
-    private readonly Dictionary<nint, (int Step, double At)> myHoldPoses = new();
+    private readonly Dictionary<nint, (int Step, double At)> myHoldPoses = ByAddress.Map<(int Step, double At)>();
 
     /// <summary>What <paramref name="a"/> picked for holding <paramref name="b"/>'s hand (At 0: nothing picked).</summary>
     private (int Step, double At) HoldPickOf(nint a, nint b) {

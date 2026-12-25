@@ -233,7 +233,7 @@ public sealed partial class Plugin {
     // the grabbing - GPose.cs)
     internal static IGameObject? SelfActor() => selfScoped ?? Presence.You(gposePuppet);
 
-    private readonly Dictionary<nint, Body> handBodies = new();
+    private readonly Dictionary<nint, Body> handBodies = ByAddress.Map<Body>();
 
     /// <summary>The record of what was written to a character's arms (yours, or a paired player's).</summary>
     private Body HandBody(nint actor) {
@@ -1732,10 +1732,10 @@ public sealed partial class Plugin {
     }
 
     // ---- the upper body turned toward what the hands hold, off to the side or round behind (each one's own: eased)
-    private readonly Dictionary<nint, float> handsTwist = new();   // (radians, + to the left)
+    private readonly Dictionary<nint, float> handsTwist = ByAddress.Map<float>();   // (radians, + to the left)
     private volatile bool selfTargeting;                           // (you have someone targeted - from the game's update)
-    private readonly Dictionary<nint, float> twistLook = new();    // (how much of the turn the neck gives back: someone targeted - 0 to 1)
-    private readonly Dictionary<nint, Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>> twistWritten = new();
+    private readonly Dictionary<nint, float> twistLook = ByAddress.Map<float>();    // (how much of the turn the neck gives back: someone targeted - 0 to 1)
+    private readonly Dictionary<nint, Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>> twistWritten = ByAddress.Map<Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>>();
     private static readonly string[] TwistJoints = { "j_sebo_a", "j_sebo_b", "j_sebo_c" };
     private static readonly float[] TwistShare = { 0.3f, 0.35f, 0.35f };
     private const float TwistFree = 30f * MathF.PI / 180f;    // (this far round: the arm alone)
@@ -1878,9 +1878,9 @@ public sealed partial class Plugin {
 
     // ---- fingering out of the arm's reach (standing: her pussy's below where the arm gets to without going through her
     // thigh): the body bent forward at the lower back, as far as it takes (each one's own: kept, eased)
-    private readonly Dictionary<nint, (float Kept, float Eased)> fingerBend = new();   // (radians, forward: wanted - changed only past BendKeep - and as eased)
-    private readonly Dictionary<nint, Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>> bendWritten = new();
-    private readonly Dictionary<nint, int> bendFrame = new();   // (the frame each one's bend last ran in)
+    private readonly Dictionary<nint, (float Kept, float Eased)> fingerBend = ByAddress.Map<(float Kept, float Eased)>();   // (radians, forward: wanted - changed only past BendKeep - and as eased)
+    private readonly Dictionary<nint, Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>> bendWritten = ByAddress.Map<Dictionary<int, (hkQsTransformf Base, hkQsTransformf Result)>>();
+    private readonly Dictionary<nint, int> bendFrame = ByAddress.Map<int>();   // (the frame each one's bend last ran in)
     private static readonly float[] BendShare = { 0.4f, 0.35f, 0.25f };   // (j_sebo_a, b, c - TwistJoints)
     private const float BendMost = 45f * MathF.PI / 180f;
     private const float BendBehind = 20f * MathF.PI / 180f;  // (fingering your own butthole: leant forward this far)

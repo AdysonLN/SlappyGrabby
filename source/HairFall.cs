@@ -46,7 +46,7 @@ public sealed partial class Plugin {
         public HairStrands.Hang HangWas = new(), HangNow = new();
         public readonly Dictionary<(int, int), (hkQsTransformf Was, hkQsTransformf Now)> Posed = new();   // (scratch)
     }
-    private readonly Dictionary<nint, HairFall> hairFalls = new();   // (the bone update's: everyone we've posed)
+    private readonly Dictionary<nint, HairFall> hairFalls = ByAddress.Map<HairFall>();   // (the bone update's: everyone we've posed)
 
     /// <summary>(The bone update, before anything of ours) how the game left the hair of everyone we pose, and what it hangs from.</summary>
     private void HairStart() {
