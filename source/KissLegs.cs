@@ -452,11 +452,9 @@ public sealed partial class Plugin {
         // where the legs were drawn last frame against where we left them (Customize+ & co come after us: longer legs go
         // down standing, forward bent - so the feet of a deep squat were drawn off the floor, the knees of a kneel in it)
         legMeasure.Add(actor);
-        var drawnBody = BodyFor(actor);
-        Matrix4x4[]? leftAs = drawnBody.Pre, drawnAs = drawnBody.Post;
-        var measuredNow = drawnBody.LegPreFrame == renderFrame - 1 && drawnBody.LegPostFrame == renderFrame - 1 && leftAs != null && drawnAs != null && leftAs.Length == drawnAs.Length
-            && ankle[0] < leftAs.Length && ankle[1] < leftAs.Length && knee[0] < leftAs.Length && knee[1] < leftAs.Length;
-        float DrawnLower(int bone) => drawnAs![bone].M42 - leftAs![bone].M42;
+        var drawnLegs = BodyFor(actor).Legs;
+        var measuredNow = drawnLegs.Known(renderFrame - 1) && drawnLegs.Has(ankle[0]) && drawnLegs.Has(ankle[1]) && drawnLegs.Has(knee[0]) && drawnLegs.Has(knee[1]);
+        float DrawnLower(int bone) => drawnLegs.Up(bone);
         var standKnown = legStandDrop.TryGetValue(actor, out var standDrop);
         // (standing still, as the game has them: how far down the feet are drawn so - what a squat keeps them at. Not
         // known yet: a few frames waited for it, before anything moves)

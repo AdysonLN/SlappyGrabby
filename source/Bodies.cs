@@ -35,8 +35,7 @@ public sealed partial class Plugin {
         public readonly Turns<Matrix4x4> PreTurns = new(), DeltaTurns = new(), PostTurns = new(), LocalTurns = new();
         public readonly Turns<hkQsTransformf> DrawnTurns = new();
         public nint PreSkeleton;
-        public int LegPostFrame = -10;             // (...and the LegPreFrame that Post was measured for)
-        public int LegPreFrame = -10;              // (the frame Pre was last taken at the very end of the bone update, for the legs - KissLegs.cs)
+        public readonly LegsDrawn Legs = new();    // (posed legs: as left at the very end of the bone update, as drawn - KissLegs.cs)
         public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)
         public int KissPosedFrame = -10;           // (the last frame a kiss - or its crouch, a stance held after it - posed them)
     }

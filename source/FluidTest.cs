@@ -241,7 +241,7 @@ public sealed partial class Plugin {
             var legs = legMeasure.Contains(actor);
             // (one of the hands' list from before, with no hand on anyone now: theirs isn't taken any more)
             if(legs || Array.IndexOf(followed, actor) < 0 || MeasuredUnrecorded(actor)) RecordPre(actor);
-            if(legs) BodyFor(actor).LegPreFrame = renderFrame;
+            if(legs && BodyFor(actor) is { Pre: { } left } body) body.Legs.Left(left, renderFrame);
         }
         // (spots measured: whoever has a remote's nipple clamps on - and whose measured spots something went by this frame -
         // MeasuredBody.cs. Whoever took their bones earlier: these go on once the breasts have bounced)

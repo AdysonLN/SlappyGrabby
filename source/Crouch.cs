@@ -130,11 +130,12 @@ public sealed partial class Plugin {
         line.Append(" | left leg: hip ").Append(Mm(hipAt)).Append(" knee ").Append(Mm(kneeAt)).Append(" (wanted ").Append(Mm(kissLegKnee[0])).Append(')')
             .Append(" ankle ").Append(Mm(ankleAt)).Append(" (wanted ").Append(Mm(kissLegAnkle[0])).Append(", the game's ").Append(Mm(ankleGame)).Append(')')
             .Append(" toes ").Append(Mm(toeAt)).Append(" (the game's ").Append(Mm(toeGame)).Append(')');
-        var measured = BodyFor(who);
-        if(measured.Pre is { } pre && measured.Post is { } post && ankle < pre.Length && ankle < post.Length && toe < pre.Length && toe < post.Length)
-            line.Append(" | last frame, left by us -> drawn: ankle ").Append(Mm(pre[ankle].Translation)).Append(" -> ").Append(Mm(post[ankle].Translation))
-                .Append(", toes ").Append(Mm(pre[toe].Translation)).Append(" -> ").Append(Mm(post[toe].Translation))
-                .Append(", knee ").Append(Mm(pre[knee].Translation)).Append(" -> ").Append(Mm(post[knee].Translation));
+        var measured = BodyFor(who).Legs;
+        if(measured.Has(ankle) && measured.Has(toe) && measured.Has(knee)) {
+            line.Append(" | last frame, left by us -> drawn: ankle ").Append(Mm(measured.LeftAt(ankle))).Append(" -> ").Append(Mm(measured.DrawnAt(ankle)))
+                .Append(", toes ").Append(Mm(measured.LeftAt(toe))).Append(" -> ").Append(Mm(measured.DrawnAt(toe)))
+                .Append(", knee ").Append(Mm(measured.LeftAt(knee))).Append(" -> ").Append(Mm(measured.DrawnAt(knee)));
+        }
         else line.Append(" | as drawn: not measured yet");
         Log.Warning(line.ToString());
     }

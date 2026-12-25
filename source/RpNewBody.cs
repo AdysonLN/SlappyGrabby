@@ -56,6 +56,7 @@ public sealed partial class Plugin {
         var body = BodyFor(who);
         foreach(var had in new[] { body, HandBody(who) }) (had.Skeleton, had.Drawn) = (0, null);   // (its bones' names read again)
         (body.Pre, body.Delta, body.LocalDelta, body.Post, body.Drawn) = (null, null, null, null, null);
+        body.Legs.Forget();
         if(faceWrites.TryGetValue(who, out var face)) face.DrawnShift = Matrix4x4.Identity;
     }
 
