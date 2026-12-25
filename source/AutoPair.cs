@@ -218,11 +218,35 @@ public sealed partial class Plugin {
 
     private AutoPairPref AutoPrefMake(string ident, string name) {
         var pref = AutoPrefFor(ident);
-        if(pref == null) { config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk }); if(config.AutoPairPrefs.Count > 500) config.AutoPairPrefs.RemoveAt(0); }
+        if(pref == null) {
+            AutoPrefsRoom();
+            config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });
+        }
         if(name.Length > 0) pref.Name = name;
         if(CodeOf(ident) is { Length: > 0 } code && pref.Uid != code) { OnlyRefusals(pref); pref.Uid = code; }   // (given to another code: not this one's)
         return pref;
     }
+
+    private const int AutoPrefsMost = 500;
+
+    /// <summary>Room for one more's choices: the oldest that are only what everyone gets go, then the oldest that refuse nothing - those are asked
+    /// about again, and it's said. Never a refusal: with nothing else left there are more of them.</summary>
+    private void AutoPrefsRoom() {
+        var all = config.AutoPairPrefs;
+        while(all.Count >= AutoPrefsMost) {
+            var plain = all.FindIndex(p => !p.Paused && !AutoPrefSet(p));
+            var goes = plain >= 0 ? plain : all.FindIndex(p => !AutoPrefRefuses(p));
+            if(goes < 0) return;
+            if(plain < 0) Say($"[Slappy & Grabby] choices for more than {AutoPrefsMost} auto-pairs: what {(all[goes].Name is { Length: > 0 } name ? name : "the oldest of them")} may do is forgotten - you're asked again.");
+            all.RemoveAt(goes);
+        }
+    }
+
+    /// <summary>Anything kept from them that everyone else gets, or paused, or a "no" of its own.</summary>
+    private bool AutoPrefRefuses(AutoPairPref p) =>
+        p.Paused || p.PairEmotes is not (null or Settings.EmotePolicy.Allow) || p.AnimSync is not (null or Settings.EmotePolicy.Allow) || !p.TouchOk ||
+        !p.HandsOk && config.DefHandsOk || !p.LeashOk && config.DefLeashOk || !p.CarryOk && config.DefCarryOk || !p.KissOk && config.DefKissOk ||
+        !p.UndressOk && config.DefUndressOk || !p.DpsOk && config.DefDpsOk;
 
     /// <summary>An auto pair's own choices (their character's), if they're one - null otherwise.</summary>
     private AutoPairPref? AutoPrefForUid(string uid) =>
