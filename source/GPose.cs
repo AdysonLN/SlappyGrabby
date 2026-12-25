@@ -76,7 +76,7 @@ public sealed partial class Plugin {
         else hands[0] = hands[1] = null;
         press = null;
         if(now != was) { kissMine = null; kissLocked = false; kissTilt = default; }   // (the same one still - your own actor, named as the target: its kiss stays)
-        Log.Warning($"[gpose] your hands are {(now == 0 ? "nobody's" : NameOf(now))} now");
+        Log.Trace("gpose", $"your hands are {(now == 0 ? "nobody's" : NameOf(now))} now");
     }
 
     // ---- holding hands going in: the hands you hold (and the ones holding yours) taken over onto the GPose actors, and
@@ -181,7 +181,7 @@ public sealed partial class Plugin {
                 gposeCrouch = true;
             }
         }
-        if(!missing && LoggingOn) Log.Warning("[gpose] grabs, hands held and kisses going: taken into GPose");
+        if(!missing && LoggingOn) Log.Trace("gpose", "grabs, hands held and kisses going: taken into GPose");
         return !missing;
     }
 

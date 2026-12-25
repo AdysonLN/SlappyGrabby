@@ -34,7 +34,7 @@ public sealed partial class Plugin {
             if(leashReachTo == target && !leashReachClipped) leashReachTo = 0;
             if(target == holdHandsWith) { holdHandsWith = 0; holdHandsDown = false; holdHandsJoined = false; }
             if(!AnyHandHeld()) { holdHandsMode.On = false; holdHandsCommand = false; }
-            Log.Warning($"[hold hands] toggle: let go of {NameOf(target)}");
+            Log.Trace("hold hands", $"toggle: let go of {NameOf(target)}");
             return;
         }
         if(target != 0) {
@@ -46,7 +46,7 @@ public sealed partial class Plugin {
         }
         if(AnyHandHeld()) {
             foreach(var h in hands) if(h is { Releasing: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) h.Releasing = true;
-            Log.Warning("[hold hands] toggle: nobody targeted - let go of everyone");
+            Log.Trace("hold hands", "toggle: nobody targeted - let go of everyone");
         } else Say("[Slappy & Grabby] target someone within 5 m to hold hands with.");
         holdHandsMode.On = false;
         holdHandsCommand = false;
@@ -90,7 +90,7 @@ public sealed partial class Plugin {
                 if(leashReachTo == holdHandsWith && !leashReachClipped) leashReachTo = 0;   // (let go mid-reach: not clipped on)
                 // (clipped on: they stay on the leash - let go of everything unclips)
                 if(!MyLeashOn(holdHandsWith)) ReleaseHandsOn(holdHandsWith);
-                Log.Warning("[hold hands] key let go - hands part");
+                Log.Trace("hold hands", "key let go - hands part");
             }
             holdHandsDown = false;
             holdHandsWith = 0;
@@ -106,7 +106,7 @@ public sealed partial class Plugin {
                 Say("[Slappy & Grabby] target someone within 5 m to hold hands with.");
                 holdHandsCommand = false;
                 holdHandsMode.On = false;
-                Log.Warning("[hold hands] toggle: nobody to hold hands with in 5 m - stays off");
+                Log.Trace("hold hands", "toggle: nobody to hold hands with in 5 m - stays off");
                 return;
             }
             holdHandsDown = true;
@@ -117,8 +117,8 @@ public sealed partial class Plugin {
             if(leashCarry && pick != 0 && !MyLeashOn(pick)) { StartLeashReach(pick); return; }
             if(pick != 0 && RemoteFor(pick) is { } askedPair && !HandsAgreed(askedPair))
                 Say($"[Slappy & Grabby] asked {NameOf(pick)} to hold hands - waiting for them to accept.");
-            Log.Warning(holdHandsWith == 0 ? "[hold hands] key held - nobody to hold hands with in 5 m"
-                : $"[hold hands] key held - holding hands with {NameOf(holdHandsWith)}");
+            Log.Trace("hold hands", holdHandsWith == 0 ? "key held - nobody to hold hands with in 5 m"
+                : $"key held - holding hands with {NameOf(holdHandsWith)}");
         }
         // (on toggle: nobody to hold hands with - gone, out of range - for 5 s: it goes off)
         var lost = holdHandsWith == 0 || !ObjectAlive(holdHandsWith) ||
@@ -129,13 +129,13 @@ public sealed partial class Plugin {
         else if(toggled && holdHandsJoined && !MyLeashOn(holdHandsWith) && leashReachTo != holdHandsWith) {
             holdHandsCommand = false;
             holdHandsMode.On = false;
-            Log.Warning("[hold hands] toggle: the hands parted - off");
+            Log.Trace("hold hands", "toggle: the hands parted - off");
             return;
         }
         if(toggled && holdHandsLostFor > 5) {
             holdHandsCommand = false;
             holdHandsMode.On = false;
-            Log.Warning("[hold hands] toggle: nobody to hold hands with for 5 s - off");
+            Log.Trace("hold hands", "toggle: nobody to hold hands with for 5 s - off");
             return;
         }
         if(holdHandsWith == 0 || !ObjectAlive(holdHandsWith)) { holdHandsWith = 0; return; }
@@ -145,7 +145,7 @@ public sealed partial class Plugin {
         var off = Horizontal(theirAt - self.Position);
         if(off.Length() > HoldHandsRange + 1) return;
         if(off.Length() > HoldHandsGrab) {
-            if(!holdHandsSaid) { holdHandsSaid = true; Log.Warning($"[hold hands] waiting for them to come over ({off.Length():0.0} m)"); }
+            if(!holdHandsSaid) { holdHandsSaid = true; Log.Trace("hold hands", $"waiting for them to come over ({off.Length():0.0} m)"); }
             return;
         }
         // here: the hand toward them takes theirs (their hand toward you - side by side, facing the same way)
@@ -157,7 +157,7 @@ public sealed partial class Plugin {
         };
         hands[mySide] = hold;
         StartGrip(hold, hold.SurfaceWorld);
-        Log.Warning("[hold hands] holding hands");
+        Log.Trace("hold hands", "holding hands");
     }
 
     /// <summary>0: they're on your left (your left hand toward them), 1: your right.</summary>

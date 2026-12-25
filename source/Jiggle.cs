@@ -570,7 +570,7 @@ public sealed partial class Plugin {
         if(SelfActor()?.Address != actor) return;   // (yours only: a crowd's filled the log - and took time doing it)
         if(jiggleLogged++ >= 10) return;
         var who = SelfActor() is { } self && self.Address == actor ? "you" : "them";
-        Log.Warning($"[jiggle] {who}, {spec.Bone} ({JiggleStyleNames[JiggleStyleIndex(actor, spec.Setting)]}): {what}");
+        Log.Trace("jiggle", $"{who}, {spec.Bone} ({JiggleStyleNames[JiggleStyleIndex(actor, spec.Setting)]}): {what}");
     }
 
     /// <summary>Every bone hanging off this one (not it) - kept, a skeleton's.</summary>
@@ -615,7 +615,7 @@ public sealed partial class Plugin {
             var now = clock.Elapsed.TotalSeconds;
             if(now - jiggleFoundSaidAt > 3) {
                 if(jiggleFoundAll > 0)
-                    Log.Warning($"[jiggle] its own change found again under {jiggleFoundAll} bones in {jiggleFoundFrames} of {jiggleFrames} frames (not animated again) - {jiggleMissedAll} of them would have been taken for a new pose; carrying {carryCarriers.Count}, carried {carryPosed.Count}");
+                    Log.Trace("jiggle", $"its own change found again under {jiggleFoundAll} bones in {jiggleFoundFrames} of {jiggleFrames} frames (not animated again) - {jiggleMissedAll} of them would have been taken for a new pose; carrying {carryCarriers.Count}, carried {carryPosed.Count}");
                 jiggleFoundAll = jiggleMissedAll = jiggleFoundFrames = jiggleFrames = 0;
                 jiggleFoundSaidAt = now;
             }

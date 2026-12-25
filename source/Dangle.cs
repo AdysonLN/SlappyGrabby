@@ -504,7 +504,7 @@ public sealed partial class Plugin {
         looseTraces.TryGetValue(k, out var was);
         var jump = was.At > 0 && now - was.At < 0.2 ? MathF.Abs(applied - was.Angle) : 0f;
         var say = jump > 12f || now - was.SaidAt > 1.0;
-        if(say) Log.Warning($"[loose] {l.Bone}{(jump > 12f ? $" JUMPED {jump:0} deg in a frame" : "")}: off the animation {angle * 180f / MathF.PI:0} deg (most {most * 180f / MathF.PI:0}, used {applied:0}), " +
+        if(say) Log.Trace("loose", $"{l.Bone}{(jump > 12f ? $" JUMPED {jump:0} deg in a frame" : "")}: off the animation {angle * 180f / MathF.PI:0} deg (most {most * 180f / MathF.PI:0}, used {applied:0}), " +
             $"{(limited ? "held back by its joint's reach" : "inside its reach")}, swinging {speed:0.00} m/s, strength {strength:0.00}, slump {l.Slump:0}, style {style}");
         looseTraces[k] = (applied, now, say ? now : was.SaidAt);
     }

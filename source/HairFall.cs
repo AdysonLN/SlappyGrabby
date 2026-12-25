@@ -99,7 +99,7 @@ public sealed partial class Plugin {
             hair.Files = null;
             if(read.IsCompletedSuccessfully) HairBuild(skeleton, hair, read.Result);
             if(LoggingOn && (hair.Strands != null || hair.Tries == 6))
-                Log.Warning($"[hair] {actor:X}: {(hair.Strands == null ? "no hair the game swings" : $"{hair.Bones.Length} strand bones")}");
+                Log.Trace("hair", $"{actor:X}: {(hair.Strands == null ? "no hair the game swings" : $"{hair.Bones.Length} strand bones")}");
         }
         if(hair.Strands == null) return;
         // (a bone not posed again by the game since - a frozen pose: what we noted before our change still stands, ours would
@@ -257,7 +257,7 @@ public sealed partial class Plugin {
                 hair.Share[i] = InHand(i) ? 0f : 1f;
                 if(HairSwings(character, strands, i)) swinging++;
             }
-            if(!hair.Told) { hair.Told = true; if(LoggingOn) Log.Warning($"[hair] {actor:X}: head tipped, its hair hung from it ({hair.Bones.Length} bones, {swinging} swinging)"); }
+            if(!hair.Told) { hair.Told = true; if(LoggingOn) Log.Trace("hair", $"{actor:X}: head tipped, its hair hung from it ({hair.Bones.Length} bones, {swinging} swinging)"); }
         }
         var was = strands.Settle(hair.Was, downWas, hair.HangWas);
         var now = strands.Settle(hair.Now, downNow, hair.HangNow);

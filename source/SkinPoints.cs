@@ -297,7 +297,7 @@ public sealed partial class Plugin {
             signature = Signature(actor);
             if(!upgrade && signature == old.Signature) return;
             if(signature != old.Signature && LoggingOn && actor == (SelfActor()?.Address ?? 0))
-                Log.Warning($"[skin] yours read again - what's worn changed:\n  was {old.Signature}\n  now {signature}");
+                Log.Trace("skin", $"yours read again - what's worn changed:\n  was {old.Signature}\n  now {signature}");
             ghostHand |= old.IncludeGhostHand;
             // (only the ghost's hand to add: read beside the one in use, and put in its place once it's done - taken away
             // first, everything on the skin was without it meanwhile)
@@ -627,13 +627,13 @@ public sealed partial class Plugin {
                 if(handCount > 0) parts2.Add($"Hands {handCount}");
                 report.Add($"{shortName} (v{mdl.Version & 0xFF}, race {modelRace:0000}{(named == 0 ? " (guessed)" : string.Empty)}{(reshape != null ? $" -> {cloud.Race:0000}" : string.Empty)}): {mdl.Meshes.Count} meshes, {vertices} verts{(cloud.Masks.TryGetValue(file, out var shownMask) ? $" (drawn: {mdl.Meshes.Sum(m => m.Vertices.Count)} of {mdl.Meshes.Sum(m => m.Total)}; attributes {shownMask.Attributes:x}, shapes {shownMask.Shapes:x})" : string.Empty)}{(parts2.Count > 0 ? ", " + string.Join(", ", parts2) : string.Empty)}");
                 // (the second read, for the surface: quiet - its one line comes with the surface)
-                if(!forSurface) { if(LoggingOn) Log.Warning($"[skin] {Path.GetFileName(file)}: {report[^1]}"); else Log.Information($"[skin] {file}: {report[^1]}"); }
+                if(!forSurface) Log.Trace("skin", $"{Path.GetFileName(file)}: {report[^1]}");
             }
             var kept = new List<string>();
             cloud.EveShaft = EveShaftWorn(found.GetValueOrDefault(ZoneKind.Penis), eveMeshes);
             cloud.BulgeBone = BulgeBoneWorn(cloud, found, out var bulgeWhy);
             kept.Add($"belly bulging by {(cloud.BulgeBone ? BulgeBoneName : "the spine")} ({bulgeWhy})");
-            if(LoggingOn) Log.Warning($"[skin] {kept[^1]}, Eve's shaft {cloud.EveShaft}");
+            if(LoggingOn) Log.Trace("skin", $"{kept[^1]}, Eve's shaft {cloud.EveShaft}");
             for(var side = 0; side < 2; side++) {
                 var visibleHand = ghostFound[side]
                     .Where(entry => handFound[side].TryGetValue(entry.Key, out var points) &&

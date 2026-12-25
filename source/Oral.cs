@@ -148,7 +148,7 @@ public sealed partial class Plugin {
     private void OralBobLog(string why) {
         if(!LoggingOn || (DateTime.UtcNow - oralBobLogged).TotalSeconds < 1) return;
         oralBobLogged = DateTime.UtcNow;
-        Log.Warning($"[oral] bob not leant: {why}");
+        Log.Trace("oral", $"bob not leant: {why}");
     }
 
     // (the shaft's owner coming in the mouth: down to the bob's deepest in this long (s), back up to bobbing in this long after)

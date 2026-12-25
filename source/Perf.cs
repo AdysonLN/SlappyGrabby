@@ -386,40 +386,40 @@ public sealed partial class Plugin {
             var sorted = all.Select(f => f.Ms).Order().ToList();
             float ours = all.Average(f => f.Ours), mean = all.Average(f => f.Ms);
             var busy = all.Where(f => f.Busy >= 0).Select(f => f.Busy).DefaultIfEmpty(-1).Average();
-            Log.Warning(FormattableString.Invariant($"[perf] ==== {all.Count} frames in {seconds:0.0} s: {all.Count / Math.Max(seconds, 0.01):0.0} fps. Frame: usually {PerfPercentile(sorted, 0.5f):0.0} ms, 1 in 100 over {PerfPercentile(sorted, 0.99f):0.0}, worst {sorted[^1]:0.0}. ") +
+            Log.Trace("perf", FormattableString.Invariant($"==== {all.Count} frames in {seconds:0.0} s: {all.Count / Math.Max(seconds, 0.01):0.0} fps. Frame: usually {PerfPercentile(sorted, 0.5f):0.0} ms, 1 in 100 over {PerfPercentile(sorted, 0.99f):0.0}, worst {sorted[^1]:0.0}. ") +
                 FormattableString.Invariant($"Ours {ours:0.00} ms ({ours / mean * 100:0}%): bones {all.Average(f => f.Bones):0.00}, UI {all.Average(f => f.Ui):0.00}, update {all.Average(f => f.Update):0.00}, graphics {all.Average(f => f.Graphics):0.00}. ") +
                 FormattableString.Invariant($"Main thread {(busy < 0 ? "?" : $"{busy * 100:0}%")} busy. Garbage a frame: ours {all.Average(f => f.OurKb):0.0} KB of {all.Average(f => f.AllKb):0} KB"));
-            Log.Warning("[perf] by what you did: " + string.Join("; ", all.GroupBy(f => f.Doing).OrderBy(g => g.Key).Select(g =>
+            Log.Trace("perf", "by what you did: " + string.Join("; ", all.GroupBy(f => f.Doing).OrderBy(g => g.Key).Select(g =>
                 FormattableString.Invariant($"{PerfDoingNames[(int)g.Key]} {1000 / g.Average(f => f.Ms):0} fps, ours {g.Average(f => f.Ours):0.00} ms ({g.Count()} frames)"))));
             var spikes = all.Where(f => f.Cause != PerfCause.None).ToList();
-            if(spikes.Count > 0) Log.Warning($"[perf] spikes: {spikes.Count} - " + string.Join("; ", spikes.GroupBy(f => f.Cause).OrderByDescending(g => g.Count()).Select(g => FormattableString.Invariant($"{g.Count()}x {PerfCauseSay(g.Key)}, worst {g.Max(f => f.Ms):0.0} ms"))));
+            if(spikes.Count > 0) Log.Trace("perf", $"spikes: {spikes.Count} - " + string.Join("; ", spikes.GroupBy(f => f.Cause).OrderByDescending(g => g.Count()).Select(g => FormattableString.Invariant($"{g.Count()}x {PerfCauseSay(g.Key)}, worst {g.Max(f => f.Ms):0.0} ms"))));
             all.Clear();
         }
         List<(string Name, double Own, double Whole, double Calls, double Worst)> rows;
         lock(perfGate) rows = perf.Values.Select(p => (p.Name, p.Self / ms / frames, p.Ticks / ms / frames, p.Calls / (double)frames, p.WorstFrame / ms)).Where(r => r.Item2 > 0.01 || r.Item5 > 1).OrderByDescending(r => r.Item2).ToList();
         if(rows.Count > 0)
-            Log.Warning("[perf] our steps, own ms a frame (worst frame): " + string.Join(", ", rows.Select(r => FormattableString.Invariant($"{r.Name} {r.Own:0.00} ({r.Worst:0.0}){(r.Calls > 1.5 ? $" x{r.Calls:0}" : r.Calls < 0.9 ? $" in {r.Calls * 100:0}% of frames" : "")}"))));
+            Log.Trace("perf", "our steps, own ms a frame (worst frame): " + string.Join(", ", rows.Select(r => FormattableString.Invariant($"{r.Name} {r.Own:0.00} ({r.Worst:0.0}){(r.Calls > 1.5 ? $" x{r.Calls:0}" : r.Calls < 0.9 ? $" in {r.Calls * 100:0}% of frames" : "")}"))));
         var submits = Interlocked.Exchange(ref previewSubmits, 0);
         var submitTicks = Interlocked.Exchange(ref previewSubmitTicks, 0);
         perfSubmitAt = 0;
         if(submits > 0)
-            Log.Warning(FormattableString.Invariant($"[perf] ghost hand drawn on the graphics card: {submitTicks / ms / submits:0.000} ms of CPU each, {submits} draws"));
-        if(perfTargetCalls > 0) Log.Warning(FormattableString.Invariant($"[perf] graphics hook: {perfTargetCalls / (double)frames:0} calls a frame"));
+            Log.Trace("perf", FormattableString.Invariant($"ghost hand drawn on the graphics card: {submitTicks / ms / submits:0.000} ms of CPU each, {submits} draws"));
+        if(perfTargetCalls > 0) Log.Trace("perf", FormattableString.Invariant($"graphics hook: {perfTargetCalls / (double)frames:0} calls a frame"));
         perfTargetCalls = 0;
         if(slideSearches + slideReuses > 0)
-            Log.Warning(FormattableString.Invariant($"[perf] sliding: {slideSearches} searches ({slideSearches / Math.Max(seconds, 0.01):0.0} a second), {slideReuses} reused"));
+            Log.Trace("perf", FormattableString.Invariant($"sliding: {slideSearches} searches ({slideSearches / Math.Max(seconds, 0.01):0.0} a second), {slideReuses} reused"));
         slideSearches = slideReuses = 0;
         var solve = worstSolve;
         worstSolve = default;
         if(solve.Total > 0)
-            Log.Warning(FormattableString.Invariant($"[perf] slowest ghost pose {solve.Total / ms:0.00} ms{(solve.First ? " (the first)" : "")}: plan {solve.Plan / ms:0.00} ({solve.Attempts} tries), copy {solve.Copy / ms:0.00}, prepare {solve.Prepare / ms:0.00}, apply {solve.Apply / ms:0.00} (capture {solve.Capture / ms:0.00}), publish {solve.Publish / ms:0.00}; compiling {solve.Jit / (double)TimeSpan.TicksPerMillisecond:0.0} of it, garbage {solve.Bytes / 1024.0:0} KB"));
+            Log.Trace("perf", FormattableString.Invariant($"slowest ghost pose {solve.Total / ms:0.00} ms{(solve.First ? " (the first)" : "")}: plan {solve.Plan / ms:0.00} ({solve.Attempts} tries), copy {solve.Copy / ms:0.00}, prepare {solve.Prepare / ms:0.00}, apply {solve.Apply / ms:0.00} (capture {solve.Capture / ms:0.00}), publish {solve.Publish / ms:0.00}; compiling {solve.Jit / (double)TimeSpan.TicksPerMillisecond:0.0} of it, garbage {solve.Bytes / 1024.0:0} KB"));
         var init = Interlocked.Exchange(ref initTicks, 0);
         var first = Interlocked.Exchange(ref firstDrawTicks, 0);
         if(init != 0 || first != 0)
-            Log.Warning(FormattableString.Invariant($"[perf] graphics start-up: {init / ms:0.00} ms, first draw with it {first / ms:0.00}"));
-        try { Log.Warning("[perf] about: " + PerfScene(frames)); } catch(Exception ex) { Log.Warning($"[perf] about: {ex.Message}"); }
+            Log.Trace("perf", FormattableString.Invariant($"graphics start-up: {init / ms:0.00} ms, first draw with it {first / ms:0.00}"));
+        try { Log.Trace("perf", "about: " + PerfScene(frames)); } catch(Exception ex) { Log.Warning($"[perf] about: {ex.Message}"); }
         perfPairsFull = perfPairsCheap = 0;
-        if(pickCalls > 0) Log.Warning(FormattableString.Invariant($"[perf] picks: {pickCalls} ({pickCalls / (double)frames * 100:0}% of frames), {pickBodiesSeen / (double)pickCalls:0.0} bodies and {pickPointsSeen / (double)pickCalls:0} skin points looked at each ({pickPatchesNear / (double)pickCalls:0} of {pickPatchesAll / (double)pickCalls:0} patches near the mouse)"));
+        if(pickCalls > 0) Log.Trace("perf", FormattableString.Invariant($"picks: {pickCalls} ({pickCalls / (double)frames * 100:0}% of frames), {pickBodiesSeen / (double)pickCalls:0.0} bodies and {pickPointsSeen / (double)pickCalls:0} skin points looked at each ({pickPatchesNear / (double)pickCalls:0} of {pickPatchesAll / (double)pickCalls:0} patches near the mouse)"));
         pickCalls = pickBodiesSeen = pickPointsSeen = pickPatchesAll = pickPatchesNear = 0;
         // (recording: the steps are its own to clear, section by section - PerfRecord.cs)
         if(perfRecord == null) lock(perfGate) perf.Clear();

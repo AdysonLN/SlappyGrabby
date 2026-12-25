@@ -395,7 +395,7 @@ public sealed partial class Plugin {
             // (drawn here as another race than on their own screen: on all the same, each piece hidden till it's the same -
             // their body asked for again meanwhile, as it's wanted. Their race not known (their body never read): none)
             h.RaceOff = h.Set.Race != 0 && skins.TryGetValue(h.Actor, out var cloud) && cloud.Done && cloud.Race != h.Set.Race;
-            if(h.RaceOff && !h.RaceSaid && LoggingOn) Log.Warning($"[kept sync] {NameOf(h.Actor)}: drawn as another race here than on their screen - theirs hidden till it's the same");
+            if(h.RaceOff && !h.RaceSaid && LoggingOn) Log.Trace("kept sync", $"{NameOf(h.Actor)}: drawn as another race here than on their screen - theirs hidden till it's the same");
             h.RaceSaid |= h.RaceOff;
             if(h.Set.Blobs + h.Set.Strands == 0) {
                 // (none on them now: what they sent before taken off; their eyes as theirs are; what landed here meanwhile
@@ -492,7 +492,7 @@ public sealed partial class Plugin {
         h.EyesDue = false;
         h.SentCount = blobs.Count + strands.Count;
         h.Placed = placed;
-        if(LoggingOn) Log.Warning($"[kept sync] {NameOf(h.Actor)}: their set {h.Set.Version} on them - {blobs.Count} blobs and {strands.Count} strands as they sent it ({same} on already, {carried.Count} of this screen's kept on, {wiped} cleaned off here before)");
+        if(LoggingOn) Log.Trace("kept sync", $"{NameOf(h.Actor)}: their set {h.Set.Version} on them - {blobs.Count} blobs and {strands.Count} strands as they sent it ({same} on already, {carried.Count} of this screen's kept on, {wiped} cleaned off here before)");
     }
 
     /// <summary>(The bone update) what a pair sent taken off them here - with what landed here since it went on - their eyes
@@ -504,7 +504,7 @@ public sealed partial class Plugin {
         keptOrder.RemoveAll(e => e.Group == key);
         h.Placed = null;
         if(h.Actor != 0) ClearCumEyes(h.Actor);
-        if(LoggingOn) Log.Warning($"[kept sync] {(h.Actor != 0 && ObjectAlive(h.Actor) ? NameOf(h.Actor) : "a pair")}: theirs off them here ({why})");
+        if(LoggingOn) Log.Trace("kept sync", $"{(h.Actor != 0 && ObjectAlive(h.Actor) ? NameOf(h.Actor) : "a pair")}: theirs off them here ({why})");
     }
 
     /// <summary>(The bone update) what landed on a pair here and is kept: gone after a while, unless their next set has it.</summary>
@@ -750,7 +750,7 @@ public sealed partial class Plugin {
             keptSyncRoundsLeft = KeptSyncRounds;
             keptSyncPageAt = now;
             keptSyncTurn++;
-            if(LoggingOn) Log.Warning($"[kept sync] yours going out: set {mine.Version} - {mine.Blobs} blobs, {mine.Strands} strands, {mine.Pages.Length} pages ({why})");
+            if(LoggingOn) Log.Trace("kept sync", $"yours going out: set {mine.Version} - {mine.Blobs} blobs, {mine.Strands} strands, {mine.Pages.Length} pages ({why})");
         } else if(again) keptSyncRoundsLeft = Math.Max(keptSyncRoundsLeft, KeptSyncRounds);   // (come in partway round: one whole round after this one)
         if(keptSyncRoundsLeft <= 0) return string.Empty;
         // (the next page once this one's gone - or it's had no room beside what you hold for a good while: on without it)
@@ -769,7 +769,7 @@ public sealed partial class Plugin {
                 if(mine.Version != sending.Version) {
                     keptSyncSending = sending = mine;
                     keptSyncRoundsLeft = KeptSyncRounds;
-                    if(LoggingOn) Log.Warning($"[kept sync] yours going out: set {mine.Version} - {mine.Blobs} blobs, {mine.Strands} strands, {mine.Pages.Length} pages (changed)");
+                    if(LoggingOn) Log.Trace("kept sync", $"yours going out: set {mine.Version} - {mine.Blobs} blobs, {mine.Strands} strands, {mine.Pages.Length} pages (changed)");
                 }
                 else if(--keptSyncRoundsLeft <= 0) return string.Empty;
             }
@@ -835,7 +835,7 @@ public sealed partial class Plugin {
             set.CameAt = clock.Elapsed.TotalSeconds;
             k.Done = set;
             k.Got.Clear();
-            if(LoggingOn) Log.Warning($"[kept sync] {(remote.BoundActor != 0 ? NameOf(remote.BoundActor) : "a pair")}: their set {version} came in - none on them");
+            if(LoggingOn) Log.Trace("kept sync", $"{(remote.BoundActor != 0 ? NameOf(remote.BoundActor) : "a pair")}: their set {version} came in - none on them");
             return;
         }
         // (a page that doesn't read here: that set of theirs not asked for again)
@@ -873,7 +873,7 @@ public sealed partial class Plugin {
         set.StrandsAre = strands.ConvertAll(KeptSyncPiece);
         k.Done = set;
         k.Got.Clear();
-        if(LoggingOn) Log.Warning($"[kept sync] {(remote.BoundActor != 0 ? NameOf(remote.BoundActor) : "a pair")}: their set {version} came in whole - {set.Blobs} blobs, {set.Strands} strands, {pages} pages");
+        if(LoggingOn) Log.Trace("kept sync", $"{(remote.BoundActor != 0 ? NameOf(remote.BoundActor) : "a pair")}: their set {version} came in whole - {set.Blobs} blobs, {set.Strands} strands, {pages} pages");
     }
 
     /// <summary>(UI, every frame, each pair - <paramref name="real"/> their own body here, 0: not here) their last whole set
@@ -909,7 +909,7 @@ public sealed partial class Plugin {
             k.Asks++;
             keptSyncAsk++;
             keptSyncAskedAt = now;
-            if(LoggingOn) Log.Warning($"[kept sync] asked {NameOf(real)} for their set {k.Theirs} ({k.Asks} of {KeptSyncAsksMost})");
+            if(LoggingOn) Log.Trace("kept sync", $"asked {NameOf(real)} for their set {k.Theirs} ({k.Asks} of {KeptSyncAsksMost})");
         }
     }
 

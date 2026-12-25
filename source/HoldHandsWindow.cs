@@ -28,7 +28,7 @@ public sealed partial class Plugin {
     private void SetHoldPose(nint partner, int index, bool facing) {
         var list = facing ? FaceKinds : SideKinds;
         PickHoldStep(partner, index);
-        Log.Warning($"[hands] hold pose: {HoldName(list[index], facing)}");
+        Log.Trace("hands", $"hold pose: {HoldName(list[index], facing)}");
     }
 
     /// <summary>Your hand that holds theirs - its side (-1: none of yours does).</summary>
@@ -56,11 +56,11 @@ public sealed partial class Plugin {
             hands[other] = hold;
             StartGrip(hold, hold.SurfaceWorld);
             bothFaceNow.Add(LedKey(partner));   // (face to face straight away - not only once you walk: LeadWalk.cs)
-            Log.Warning("[hands] hold pose: both hands");
+            Log.Trace("hands", "hold pose: both hands");
         } else {
             // (the hand in the other side's hand let go - the one toward them kept)
             if(hands[other] is { Releasing: false } h && h.Actor == partner) h.Releasing = true;
-            Log.Warning("[hands] hold pose: back to one hand");
+            Log.Trace("hands", "hold pose: back to one hand");
         }
         return true;
     }
@@ -176,7 +176,7 @@ public sealed partial class Plugin {
         hands[side] = hold;
         StartGrip(hold, hold.SurfaceWorld);
         if(RemoteFor(who) is { } asked && !HandsAgreed(asked)) Say($"[Slappy & Grabby] asked {NameOf(who)} to hold hands - waiting for them to accept.");
-        Log.Warning($"[hands] holding hands ({SideName[side]} hand) from the window");
+        Log.Trace("hands", $"holding hands ({SideName[side]} hand) from the window");
     }
 
     private readonly HashSet<nint> bothFaceNow = ByAddress.Set();   // (both hands picked: face to face now, standing or not)
@@ -200,7 +200,7 @@ public sealed partial class Plugin {
             holdChainTo = swapIdent;
             holdChainCount++;
             holdChainUntil = DateTime.UtcNow.AddSeconds(6);
-            Log.Warning($"[hands] holding hands: swapping places with {NameOf(people[only])} (a chain)");
+            Log.Trace("hands", $"holding hands: swapping places with {NameOf(people[only])} (a chain)");
             if(!mine[only]) return;   // (they hold your hand: their side moves it)
         }
         else if((people[0] != 0 && !mine[0]) || (people[1] != 0 && !mine[1])) { Say("[Slappy & Grabby] they're the one holding your hand - they can change that."); return; }
@@ -222,7 +222,7 @@ public sealed partial class Plugin {
             if(led.TryGetValue(LedKey(who), out var l)) l.Side = s == 0 ? 1f : -1f;
         }
         holdSwapUntil = clock.Elapsed.TotalSeconds + 4;
-        Log.Warning("[hands] holding hands: swapped sides");
+        Log.Trace("hands", "holding hands: swapped sides");
     }
 
     // ---- swapping places along a chain: sent to everyone (each one does their own hands)
@@ -259,7 +259,7 @@ public sealed partial class Plugin {
         var swapper = remote.Owner;
         if(swapper == 0 || !byIdent.TryGetValue(to.GetString() ?? string.Empty, out var swapped) || swapped == 0 || SelfActor() is not { } me) return;
         var swapperReal = PairOfCopy(swapper) is var sr and not 0 ? sr : swapper;
-        Log.Warning($"[hands] {NameOf(swapper)} swaps places with {(swapped == me.Address ? "you" : NameOf(swapped))} (a chain)");
+        Log.Trace("hands", $"{NameOf(swapper)} swaps places with {(swapped == me.Address ? "you" : NameOf(swapped))} (a chain)");
         if(swapped == me.Address) {
             // you: everyone but them let go of; their hand moved to the hand toward whoever that was
             var toward = -1;

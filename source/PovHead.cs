@@ -125,7 +125,7 @@ public sealed partial class Plugin {
     private void SayPovHead(bool shrunk, string how) {
         if(shrunk == povHeadShrunk) return;
         povHeadShrunk = shrunk;
-        if(LoggingOn) Log.Warning(shrunk ? $"[povhead] head shrunk ({how})" : "[povhead] head back");
+        if(LoggingOn) Log.Trace("povhead", shrunk ? $"head shrunk ({how})" : "head back");
     }
 }
 

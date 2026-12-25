@@ -146,7 +146,7 @@ public sealed partial class Plugin {
             if(here != lastHere || (DateTime.UtcNow - hereSentAt).TotalSeconds > (hereAgain ? 2 : 30)) {
                 hereAgain = false;
                 var moved = here != lastHere;
-                if(moved) Log.Warning($"[sync] you are here: {here}");
+                if(moved) Log.Trace("sync", $"you are here: {here}");
                 lastHere = here;
                 hereSentAt = DateTime.UtcNow;
                 sync.Send(here);
@@ -208,7 +208,7 @@ public sealed partial class Plugin {
         if(config.SyncOwner == 0) {
             config.SyncOwner = character;
             Save();
-            Log.Warning("[sync] this character keeps the sync code from before (codes are per character now)");
+            Log.Trace("sync", "this character keeps the sync code from before (codes are per character now)");
             return false;
         }
         store.Flush();   // (the last one's own file: written while they're still the owner)
@@ -219,7 +219,7 @@ public sealed partial class Plugin {
         config.SyncPairs = mine.Pairs ?? new List<SyncPair>();
         config.SyncOwner = character;
         Save();
-        Log.Warning($"[sync] another character - its own sync code ({config.SyncPairs.Count} pairs)");
+        Log.Trace("sync", $"another character - its own sync code ({config.SyncPairs.Count} pairs)");
         return true;
     }
 
@@ -386,7 +386,7 @@ public sealed partial class Plugin {
             if(root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("t", out var t) || t.ValueKind != JsonValueKind.String) return;
             switch(t.GetString()) {
                 case "_closed":
-                    Log.Warning("[sync] disconnected");
+                    Log.Trace("sync", "disconnected");
                     ResetSyncSession();
                     break;
                 case "welcome":
@@ -394,7 +394,7 @@ public sealed partial class Plugin {
                     var localUid = Str(root, "uid");
                     if(!ValidSyncUid(localUid)) break;
                     syncUid = localUid;
-                    Log.Warning($"[sync] connected as {syncUid}");
+                    Log.Trace("sync", $"connected as {syncUid}");
                     syncProblem = string.Empty;
                     if(sync != null) sync.Status = "Connected";
                     SendPairs();
@@ -408,7 +408,7 @@ public sealed partial class Plugin {
                             var online = pair.TryGetProperty("online", out var on) && on.ValueKind == JsonValueKind.True;
                             if(online) Peer(uid).Online = true;
                             else ForgetPeer(uid);
-                            Log.Warning($"[sync] pair {uid}: {(online ? "online" : "offline")}");
+                            Log.Trace("sync", $"pair {uid}: {(online ? "online" : "offline")}");
                         }
                     break;
                 case "here": {
@@ -431,7 +431,7 @@ public sealed partial class Plugin {
                     if(ident != peer.Ident || zone != peer.Zone) {
                         DropRemote(uid);
                         directWaiting.Remove(uid);   // (what they had where they were: theirs from here comes after this)
-                        Log.Warning($"[sync] pair {uid} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
+                        Log.Trace("sync", $"pair {uid} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
                     }
                     peer.Online = true;
                     if(peer.Ident != ident) peer.AnimReady = false;
@@ -445,7 +445,7 @@ public sealed partial class Plugin {
                 }
                 case "gone": {
                     var uid = Str(root, "from");
-                    if(syncPeers.ContainsKey(uid)) Log.Warning($"[sync] pair {uid} went offline");
+                    if(syncPeers.ContainsKey(uid)) Log.Trace("sync", $"pair {uid} went offline");
                     autoPairUids.Remove(uid);
                     ForgetPeer(uid);
                     break;

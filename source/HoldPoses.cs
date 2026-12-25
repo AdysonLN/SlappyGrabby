@@ -114,7 +114,7 @@ public sealed partial class Plugin {
         var kind = HoldKindFor(self.Address, partner, facing);
         var name = kind >= 0 ? HoldKinds[kind].Name : facing ? "both hands held, the plain way" : "hand in hand";
         Say($"[Slappy & Grabby] holding hands: {name}.");
-        Log.Warning($"[hands] hold pose: {name}");
+        Log.Trace("hands", $"hold pose: {name}");
         return true;
     }
 

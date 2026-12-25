@@ -396,7 +396,7 @@ public sealed partial class Plugin {
             m.Rests = m.Outfit.Rests;
             m.ClitOnHip = new Matrix4x4?[m.Outfit.Clit.Length];
             m.Body = body;
-            if(LoggingOn) Log.Warning($"[measured] {NameOf(actor)}: {(body.Shape.Missing.Length + body.Parts.Missing.Length == 0 ? "all there" : string.Join(" ", body.Shape.Missing) + " " + string.Join(" ", body.Parts.Missing))}");
+            if(LoggingOn) Log.Trace("measured", $"{NameOf(actor)}: {(body.Shape.Missing.Length + body.Parts.Missing.Length == 0 ? "all there" : string.Join(" ", body.Shape.Missing) + " " + string.Join(" ", body.Parts.Missing))}");
         }
         // (its surface to hit came, was let go of or is a better one: another list of bones)
         var needs = m.Needs is { } had && had.Of == body && had.Hits == person.Hits ? had : new MeasuredNeeds(body, m.Outfit!.Needs, person.Hits);
@@ -404,7 +404,7 @@ public sealed partial class Plugin {
         if(!m.Good) return;
         if(m.Needs != needs) {
             m.Needs = needs;   // (only now that Seen has them all)
-            if(LoggingOn && needs.Hits is { } surface) Log.Warning($"[measured] {NameOf(actor)}: a surface to hit, {surface.Bones.Length} bones ({needs.All.Length - needs.Own} more), {needs.Take.Count(t => t)} of {surface.Parts.Length} parts landed on");
+            if(LoggingOn && needs.Hits is { } surface) Log.Trace("measured", $"{NameOf(actor)}: a surface to hit, {surface.Bones.Length} bones ({needs.All.Length - needs.Own} more), {needs.Take.Count(t => t)} of {surface.Parts.Length} parts landed on");
         }
         // (one opened by us: with its bones put back as they'd be closed - so its place keeps up with the legs under a plug that's
         // worn on and on)

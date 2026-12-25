@@ -145,7 +145,7 @@ public sealed partial class Plugin {
             holdElbow = null;
             ResetSlidePick();
             if(press != null) {
-                Log.Warning($"[hands] let go: the grab key's off / not allowed now (enabled {config.Enabled}, hands running {HandsRunning}, combat {Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]}, duty {InDuty})");
+                Log.Trace("hands", $"let go: the grab key's off / not allowed now (enabled {config.Enabled}, hands running {HandsRunning}, combat {Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]}, duty {InDuty})");
                 Release(now);
             }
             targets.Clear();
@@ -400,12 +400,12 @@ public sealed partial class Plugin {
         if(press != null && leanSide >= 0) press.LeanMouse = mouse;
         // (who it's on gone - out of range, zoned: the press is over; their holds go in DropGoneHolds)
         if(press != null && !ObjectAlive(press.Target.Actor)) {
-            Log.Warning("[hands] let go: who it was on is gone");
+            Log.Trace("hands", "let go: who it was on is gone");
             press = null;
         }
         if(press != null) {
             if(!handDown[press.Button == ImGuiMouseButton.Right ? 1 : 0]) {
-                if(press.Grabbing) Log.Warning($"[hands] let go: the {press.Button} mouse button's not held any more (as ImGui sees it - wants mouse {ImGui.GetIO().WantCaptureMouse})");
+                if(press.Grabbing) Log.Trace("hands", $"let go: the {press.Button} mouse button's not held any more (as ImGui sees it - wants mouse {ImGui.GetIO().WantCaptureMouse})");
                 Release(now);
             }
             else if(!press.Grabbing && (now - press.StartTime > config.ClickTime || Vector2.Distance(mouse, press.StartMouse) > 8 * UiScale)) {
@@ -417,7 +417,7 @@ public sealed partial class Plugin {
                     press.Pair == null ? (press.Button == ImGuiMouseButton.Right ? 1 : 0) : null, press.Vertex, clickedHit: press.Hit);
                 if(press.Hands) HandsStarted(press);
                 if(!press.Hands && SelfActor() is { } why)
-                    Log.Warning($"[hands] no hand on {NameOf(press.Target.Actor)}'s {ZoneDef.All[press.Target.Zone].Name}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
+                    Log.Trace("hands", $"no hand on {NameOf(press.Target.Actor)}'s {ZoneDef.All[press.Target.Zone].Name}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
                         $"movement hook {(walkHook != null)}, hands grab it {HandsGrab(ZoneDef.All[press.Target.Zone])}, riding {SelfRiding()}, " +
                         $"{FlatDistance(ActorAt(press.Target.Actor), why.Position):0.0} m away - {handsMissWhy}");
                 // too far for your hand (someone else - not far off): you walk over to them, and it's grabbed once in reach
@@ -427,7 +427,7 @@ public sealed partial class Plugin {
                     press.Approaching = true;
                     press.ApproachAt = DateTime.UtcNow;
                     press.ActorAtPress = ActorAt(press.Target.Actor);
-                    Log.Warning($"[hands] out of reach - walking over to {NameOf(press.Target.Actor)}");
+                    Log.Trace("hands", $"out of reach - walking over to {NameOf(press.Target.Actor)}");
                 }
                 foreach(var t in press.Pair is { } both ? new[] { press.Target, both } : new[] { press.Target }) {
                     var spring = SpringFor(BodyFor(t.Actor), t.Zone);
@@ -451,14 +451,14 @@ public sealed partial class Plugin {
                     walking.Hands = true;
                     walking.Approaching = false;
                     HandsStarted(walking);
-                    Log.Warning("[hands] in reach now - grabbed");
+                    Log.Trace("hands", "in reach now - grabbed");
                 } else if(walking.ArrivedAt is { } there && (DateTime.UtcNow - there).TotalSeconds > 1.2 && !walking.Closer) {
                     walking.Closer = true;   // (there and still not: right up to them)
                     walking.ArrivedAt = null;
-                    Log.Warning($"[hands] there, but still not in reach ({handsMissWhy}) - stepping closer");
+                    Log.Trace("hands", $"there, but still not in reach ({handsMissWhy}) - stepping closer");
                 } else if(walking.ArrivedAt is { } close && (DateTime.UtcNow - close).TotalSeconds > 1.2 || (DateTime.UtcNow - walking.ApproachAt).TotalSeconds > 8) {
                     walking.Approaching = false;   // (right up to them and still not: the normal grab)
-                    Log.Warning($"[hands] can't reach it from here ({handsMissWhy}) - the normal grab");
+                    Log.Trace("hands", $"can't reach it from here ({handsMissWhy}) - the normal grab");
                 }
             }
             if(press is { Grabbing: true, Approaching: false }) {

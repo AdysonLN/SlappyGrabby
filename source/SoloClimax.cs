@@ -54,7 +54,7 @@ public sealed partial class Plugin {
         soloMine = new SoloRun { At = clock.Elapsed.TotalSeconds };
         soloMineCame = false;
         soloSeqCount++;
-        if(LoggingOn) Log.Warning("[climax] fingering yourself: your own climax started");
+        if(LoggingOn) Log.Trace("climax", "fingering yourself: your own climax started");
         return true;
     }
 

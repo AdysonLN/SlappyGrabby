@@ -288,7 +288,7 @@ public sealed partial class Plugin {
                     // butthole: fingered whatever's in front)
                     var anal = wantedAnal.Contains(key);
                     if(HandFingers(from, on, side, anal) is not { } finger) {
-                        if(LoggingOn && renderFrame % 120 == 0) Log.Warning($"[hand dps] {NameOf(from)}'s models are being read - the {SideName[side]} hand waits");
+                        if(LoggingOn && renderFrame % 120 == 0) Log.Trace("hand dps", $"{NameOf(from)}'s models are being read - the {SideName[side]} hand waits");
                         continue;
                     }
                     DpsHole? pussy = null;
@@ -304,9 +304,9 @@ public sealed partial class Plugin {
                         // the other can be in her butthole meanwhile)
                         var said = LoggingOn && renderFrame % 120 == 0;
                         if(DrawnLalafell(on)) continue;
-                        if(HoleTaken(from, anal ? 1 : 0)) { if(said) Log.Warning($"[hand dps] {NameOf(from)}'s {(anal ? "butthole" : "pussy")} has a DPS in it - the {SideName[side]} hand leaves it"); continue; }
+                        if(HoleTaken(from, anal ? 1 : 0)) { if(said) Log.Trace("hand dps", $"{NameOf(from)}'s {(anal ? "butthole" : "pussy")} has a DPS in it - the {SideName[side]} hand leaves it"); continue; }
                         if(handDps.TryGetValue((on, 1 - side), out var other) && other.From == from && other.Hold.Finger && other.Hold.FingerWhich == (anal ? 1 : 0)) {
-                            if(said) Log.Warning($"[hand dps] {NameOf(on)}'s other hand is in {NameOf(from)} already - the {SideName[side]} hand does nothing");
+                            if(said) Log.Trace("hand dps", $"{NameOf(on)}'s other hand is in {NameOf(from)} already - the {SideName[side]} hand does nothing");
                             continue;
                         }
                         pussy = DpsHoleFor(from, anal ? 1 : 0);
@@ -337,7 +337,7 @@ public sealed partial class Plugin {
                     handDps[key] = (from, hold);
                     // (the second hand on a shaft the first already strokes: a little behind it)
                     handDpsPhase[key] = handDps.TryGetValue((on, 1 - side), out var first) && first.From == from && handDpsPhase.TryGetValue((on, 1 - side), out var firstAt) ? firstAt - (PatsOn(from) ? Math.PI : 0.9) : 0;   // (tapping: the hands take turns)
-                    if(LoggingOn) Log.Warning(finger ? $"[hand dps] {NameOf(on)}'s {SideName[side]} hand fingers {NameOf(from)}" : $"[hand dps] {NameOf(on)}'s {SideName[side]} hand takes {NameOf(from)}'s penis");
+                    if(LoggingOn) Log.Trace("hand dps", finger ? $"{NameOf(on)}'s {SideName[side]} hand fingers {NameOf(from)}" : $"{NameOf(on)}'s {SideName[side]} hand takes {NameOf(from)}'s penis");
                 }
                 var going = handDps[key];
                 var stroke = HandStrokeOf(side, SettingsFor(on));

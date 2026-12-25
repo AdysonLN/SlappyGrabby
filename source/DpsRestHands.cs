@@ -119,7 +119,7 @@ public sealed partial class Plugin {
             StartGrip(hold, at);
             hands[side] = hold;
             dpsRestHands[side] = hold;
-            if(LoggingOn) Log.Warning($"[dps rest] the {SideName[side]} hand rests on {NameOf(partner)} (skin point {vertex})");
+            if(LoggingOn) Log.Trace("dps rest", $"the {SideName[side]} hand rests on {NameOf(partner)} (skin point {vertex})");
         }
     }
 

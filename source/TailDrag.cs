@@ -107,7 +107,7 @@ public sealed partial class Plugin {
         }
         hold.TailDrag = true;
         tailDrag = new TailDragOne { Hold = hold, Real = who, Name = NameOf(who), Along = along, Pair = pair, AskedAt = clock.Elapsed.TotalSeconds };
-        Log.Warning(FormattableString.Invariant($"[tail drag] {(hold.Side == 0 ? "left" : "right")} hand on {tailDrag.Name}'s tail at {along:0.00} along it{(pair ? " - asked" : string.Empty)}"));
+        Log.Trace("tail drag", FormattableString.Invariant($"{(hold.Side == 0 ? "left" : "right")} hand on {tailDrag.Name}'s tail at {along:0.00} along it{(pair ? " - asked" : string.Empty)}"));
         Say(pair ? $"[Slappy & Grabby] asked {tailDrag.Name} - once they accept, walking off drags them along by the tail. /slappy tail on them again: never mind."
                  : $"[Slappy & Grabby] you have {tailDrag.Name} by the tail - walk off and they're dragged along behind you. /slappy tail on them again: let go.");
     }

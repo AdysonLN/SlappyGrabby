@@ -77,7 +77,7 @@ public sealed partial class Plugin {
         ReleaseTimedByIpc();   // (another plugin has the timing already: these too)
         // (a mouth or a hand that was on the butthole: on it still - not round the front)
         foreach(var one in behind) if(dpsPose.Contains(one)) dpsPoseKinds[one] = 2;
-        if(LoggingOn) Log.Warning($"[gpose] {there.Count} of {gposeSceneIn.Length} DPS going taken into GPose");
+        if(LoggingOn) Log.Trace("gpose", $"{there.Count} of {gposeSceneIn.Length} DPS going taken into GPose");
         return true;
     }
 

@@ -81,7 +81,7 @@ public sealed partial class Plugin {
         pinActive[ask.Ident] = (ask.Uid, now);
         codesNew = true;
         SaveKnownCodes(true);
-        Log.Warning($"[sync] {ask.Uid} is that character now - you said so (before: {ask.Known})");
+        Log.Trace("sync", $"{ask.Uid} is that character now - you said so (before: {ask.Known})");
         if(ask.Here.Length > 0) TakeSync(ask.Here);
     }
 

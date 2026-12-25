@@ -55,7 +55,7 @@ public sealed partial class Plugin {
         // into - steadily, its widest after an hour of it, half that after half an hour)
         var most = CumPuddleMost;
         pool.Wants = MathF.Max(2.4f, MathF.Min(most, most * pool.DripFor / PuddleFullAfter));
-        if(LoggingOn) Log.Warning($"[puddle] {hole}: a drop at {at.X:0.00},{at.Y:0.00},{at.Z:0.00} - {pool.Volume:0.0} in it, {pool.Wants:0.0} cm wide (kept groups {keptGroups.Count})");
+        if(LoggingOn) Log.Trace("puddle", $"{hole}: a drop at {at.X:0.00},{at.Y:0.00},{at.Z:0.00} - {pool.Volume:0.0} in it, {pool.Wants:0.0} cm wide (kept groups {keptGroups.Count})");
     }
 
     /// <summary>Still one of the kept blobs (not cleaned up, not past the most kept).</summary>

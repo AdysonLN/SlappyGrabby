@@ -142,7 +142,7 @@ public sealed partial class Plugin {
                 var now = DateTime.UtcNow;
                 if((now - jointLimitLoggedAt).TotalSeconds > 1) { jointLimitLoggedAt = now; jointLimitLogged = 0; }
                 if(jointLimitLogged++ < 6)
-                    Log.Warning(FormattableString.Invariant($"[limits] {(SelfActor() is { } self && self.Address == actor ? "you" : "them")}: {name} held back from twist {vec.X:0} bend <{vec.Y:0}, {vec.Z:0}> to twist {inside.X:0} bend <{inside.Y:0}, {inside.Z:0}> degrees"));
+                    Log.Trace("limits", FormattableString.Invariant($"{(SelfActor() is { } self && self.Address == actor ? "you" : "them")}: {name} held back from twist {vec.X:0} bend <{vec.Y:0}, {vec.Z:0}> to twist {inside.X:0} bend <{inside.Y:0}, {inside.Z:0}> degrees"));
             }
         }
         return held;

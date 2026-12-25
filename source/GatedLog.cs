@@ -12,6 +12,8 @@ public sealed class GatedLog {
     public void Warning(string text) { if(Plugin.LoggingOn) raw().Warning(text); }
     public void Warning(Exception ex, string text) => raw().Warning(ex, text);
     public void Information(string text) { if(Plugin.LoggingOn) raw().Information(text); }
+    /// <summary>What's going on, nothing wrong with it - by what it's about. (A warning is for what didn't work. Not Debug: Dalamud leaves that out unless told.)</summary>
+    public void Trace(string area, string text) { if(Plugin.LoggingOn) raw().Information($"[{area}] {text}"); }
     public void Debug(string text) { if(Plugin.LoggingOn) raw().Debug(text); }
     public void Error(string text) => raw().Error(text);
     public void Error(Exception ex, string text) => raw().Error(ex, text);

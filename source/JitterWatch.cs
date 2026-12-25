@@ -60,7 +60,7 @@ public sealed partial class Plugin {
 
     private void LegTraceEnd() {
         if(legTraceLeft <= 0) return;
-        if(legTraceLine.Length > 0) Log.Warning($"[legs] frame {renderFrame}{legTraceLine}");
+        if(legTraceLine.Length > 0) Log.Trace("legs", $"frame {renderFrame}{legTraceLine}");
         legTraceLine.Clear();
         legTraceLeft--;
     }

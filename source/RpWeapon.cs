@@ -350,7 +350,7 @@ public sealed partial class Plugin {
             var added = PenumbraFunc<string, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryModAll.V5", $"{LooseTag}{slot.Weapon}", files, string.Empty, 99);
             if(added != 0) { LooseFails(one.Look, now, $"Penumbra didn't take its files ({added})"); return; }
             (slot.Look, slot.Model, slot.UsedAt, slot.FiledAt) = (one.Look, files[LooseModelPath(slot.Weapon)], now, now);
-            if(LoggingOn) Log.Warning(FormattableString.Invariant($"[props] {one.Look}: files in {written.Ms:0.0} ms off the game's thread, Penumbra's part {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ms on it"));
+            if(LoggingOn) Log.Trace("props", FormattableString.Invariant($"{one.Look}: files in {written.Ms:0.0} ms off the game's thread, Penumbra's part {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ms on it"));
         }
         // (in place at once - or a moment later, if Penumbra's at something)
         if(slot.Model.Length > 0) {

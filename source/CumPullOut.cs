@@ -57,7 +57,7 @@ public sealed partial class Plugin {
         }
         for(var h = 0; h < 2; h++) {
             if(inNow[h] != 0) {
-                if(!holeWasIn[h]) Log.Warning($"[pullout] hole {h}: in (used {holeUsed[h]:0.0} s of {CumDripAfter:0} s)");
+                if(!holeWasIn[h]) Log.Trace("pullout", $"hole {h}: in (used {holeUsed[h]:0.0} s of {CumDripAfter:0} s)");
                 holeUsed[h] += dt;
                 holeGiver[h] = inNow[h];
                 holeLastIn[h] = now;
@@ -69,7 +69,7 @@ public sealed partial class Plugin {
             } else if(holeWasIn[h]) {
                 // out: full - the rope at once (from where the tip leaves the opening)
                 holeWasIn[h] = false;
-                Log.Warning($"[pullout] hole {h}: out (used {holeUsed[h]:0.0} s - {(HoleFull(h) ? "full: the rope" : "not full yet")})");
+                Log.Trace("pullout", $"hole {h}: out (used {holeUsed[h]:0.0} s - {(HoleFull(h) ? "full: the rope" : "not full yet")})");
                 if(CumOn && HoleFull(h) && pullHole < 0) StartPullRope(me, h, holeGiver[h], now);
             }
             // (full: dripping - in use, and a while after)

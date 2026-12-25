@@ -48,7 +48,7 @@ public sealed partial class Plugin {
             grabTitsAt = clock.Elapsed.TotalSeconds;
             grabTitsT = 0; grabTitsLast = -1;
             grabTitsPlaced = true;
-            if(LoggingOn) Log.Warning($"[grab tits] took over your grab on {NameOf(held)}");
+            if(LoggingOn) Log.Trace("grab tits", $"took over your grab on {NameOf(held)}");
             return;
         }
         if(who != me.Address) {
@@ -68,7 +68,7 @@ public sealed partial class Plugin {
         grabTitsAt = clock.Elapsed.TotalSeconds;
         grabTitsT = 0; grabTitsLast = -1;
         grabTitsPlaced = false;
-        if(LoggingOn) Log.Warning($"[grab tits] on {NameOf(who)}");
+        if(LoggingOn) Log.Trace("grab tits", $"on {NameOf(who)}");
     }
 
     /// <summary>Both your hands on one pair of breasts by a grab of your own: they're Grab Tits' now - and the spot the
@@ -102,7 +102,7 @@ public sealed partial class Plugin {
 
     private void StopGrabTits(string? why = null) {
         foreach(var hold in hands) if(hold is { Fondle: true, Releasing: false }) { hold.Releasing = true; LetPartGo(hold); }
-        if(grabTitsOf != 0 && why != null && LoggingOn) Log.Warning($"[grab tits] {why}");
+        if(grabTitsOf != 0 && why != null && LoggingOn) Log.Trace("grab tits", why);
         grabTitsOf = 0;
         grabTitsPlaced = false;
         grabTitsHad[0] = grabTitsHad[1] = false;
@@ -354,7 +354,7 @@ public sealed partial class Plugin {
             if(heart) {
                 // (only with DPS allowed with them - else nothing: grabbing isn't consent to that)
                 if(on == me && !SoloSeqOn && DpsOkFrom(remote)) SoloSeqStart();
-                else if(on == me && LoggingOn) Log.Warning($"[grab tits] {NameOf(remote.Owner)} pressed the heart - DPS not allowed with them: you don't come");
+                else if(on == me && LoggingOn) Log.Trace("grab tits", $"{NameOf(remote.Owner)} pressed the heart - DPS not allowed with them: you don't come");
             }
         }
         grabTitsNow = list.ToArray();

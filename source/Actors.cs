@@ -239,7 +239,7 @@ public sealed partial class Plugin {
             var subKind = copy->SubKind;
             made->CharacterSetup.CopyFromCharacter(made, CharacterSetupContainer.CopyFlags.None);
             if(copy->TargetableStatus != targetable || copy->ObjectKind != kind || copy->SubKind != subKind) {
-                if(LoggingOn) Log.Warning($"[actor] copied from itself: targetable 0x{(byte)targetable:X2} > 0x{(byte)copy->TargetableStatus:X2}, kind {kind}/{subKind} > {copy->ObjectKind}/{copy->SubKind} - put back");
+                if(LoggingOn) Log.Trace("actor", $"copied from itself: targetable 0x{(byte)targetable:X2} > 0x{(byte)copy->TargetableStatus:X2}, kind {kind}/{subKind} > {copy->ObjectKind}/{copy->SubKind} - put back");
                 copy->TargetableStatus = targetable;
                 copy->ObjectKind = kind;
                 copy->SubKind = subKind;
@@ -269,7 +269,7 @@ public sealed partial class Plugin {
         // the DPS settings turned to it: what's changed there now is this actor's)
         GposeEditActor(actor.Address);
         actorClicked = actor.Address;
-        if(LoggingOn) Log.Warning($"[actor] made: slot {index}, object {copy->ObjectIndex}, kind {copy->ObjectKind}/{copy->SubKind}, targetable 0x{(byte)copy->TargetableStatus:X2}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
+        if(LoggingOn) Log.Trace("actor", $"made: slot {index}, object {copy->ObjectIndex}, kind {copy->ObjectKind}/{copy->SubKind}, targetable 0x{(byte)copy->TargetableStatus:X2}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
         return actor;
     }
 
@@ -346,7 +346,7 @@ public sealed partial class Plugin {
                 if(got == 0 && !string.IsNullOrEmpty(sizes)) look.CustomizePlus = sizes;
             }
         } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex.Message}"); }
-        if(LoggingOn) Log.Warning($"[actor] you, as a look: {look.Redirects.Count} files, other changes {(look.Manipulations.Length > 0 ? "yes" : "none")}, Glamourer {(look.Glamourer.Length > 0 ? "yes" : "none")}, sizes {(look.CustomizePlus.Length > 0 ? "yes" : "none")}");
+        if(LoggingOn) Log.Trace("actor", $"you, as a look: {look.Redirects.Count} files, other changes {(look.Manipulations.Length > 0 ? "yes" : "none")}, Glamourer {(look.Glamourer.Length > 0 ? "yes" : "none")}, sizes {(look.CustomizePlus.Length > 0 ? "yes" : "none")}");
         return look;
     }
 
@@ -398,7 +398,7 @@ public sealed partial class Plugin {
         if(name.Length == 0) return;
         try {
             var answer = Interface.GetIpcSubscriber<string, ushort, uint, int>("Glamourer.DeletePlayerState").InvokeFunc(name, ushort.MaxValue, 0u);
-            if(LoggingOn) Log.Warning($"[actor] Glamourer told to forget \"{name}\": {answer}");
+            if(LoggingOn) Log.Trace("actor", $"Glamourer told to forget \"{name}\": {answer}");
         } catch(Exception) {
             // (no Glamourer: nothing kept)
         }
@@ -448,7 +448,7 @@ public sealed partial class Plugin {
                 a.GameSays = $"T{flagsWere:X2} R{(int)obj->RenderFlags:X} K{(int)obj->ObjectKind}/{obj->SubKind}";
                 if(LoggingOn && !a.SaidUntargetable && (!a.GameTargets || (flagsWere & (byte)ObjectTargetableFlags.IsTargetable) == 0)) {
                     a.SaidUntargetable = true;
-                    Log.Warning($"[actor] {a.Label}: {(a.GameTargets ? "made targetable" : "the game won't target it")} ({a.GameSays})");
+                    Log.Trace("actor", $"{a.Label}: {(a.GameTargets ? "made targetable" : "the game won't target it")} ({a.GameSays})");
                 }
             }
             // (it has you targeted, or not: its head turns to its target by itself)
@@ -490,7 +490,7 @@ public sealed partial class Plugin {
                     if(AnimFile(gamePath) && (animsMine.Count < 6000 || animsMine.ContainsKey(gamePath))) { animsMine[gamePath] = file; found++; }
             }
         } catch(Exception ex) { Log.Warning($"[actor] what's loaded now couldn't be asked: {ex.Message}"); }
-        if(LoggingOn) Log.Warning($"[actor] set anim: {found} modded animation files loaded on you now, {animsMine.Count} known in all");
+        if(LoggingOn) Log.Trace("actor", $"set anim: {found} modded animation files loaded on you now, {animsMine.Count} known in all");
     }
 
     /// <summary>The actor locked into the animation you're in now - it stays in it whatever you do after, till it's let go.</summary>
@@ -633,7 +633,7 @@ public sealed partial class Plugin {
             // (...or whichever race's yours was loaded by: some go by another race's)
             if(file == null && BodyAnim(asked.GamePath))
                 foreach(var code in HumanCodes) if(animsMine.TryGetValue(AnimPathFor(asked.GamePath, code), out var other)) { file = other; break; }
-            if(LoggingOn) Log.Warning($"[actor] {actor.Label} got {asked.GamePath} unmodded - yours: {(file == null ? "none" : "found")}");
+            if(LoggingOn) Log.Trace("actor", $"{actor.Label} got {asked.GamePath} unmodded - yours: {(file == null ? "none" : "found")}");
             if(file == null) continue;
             actor.AnimLent[asked.GamePath] = file;
             (more ??= new()).Add(actor);
@@ -766,7 +766,7 @@ public sealed partial class Plugin {
             look.Stage = 3;
             look.Since = now;
             look.Checks = 0;
-            if(LoggingOn) Log.Warning($"[actor] look on: object {index}, named \"{NameOf(actor.Address)}\"");
+            if(LoggingOn) Log.Trace("actor", $"look on: object {index}, named \"{NameOf(actor.Address)}\"");
             if(said.Count > 0) actor.Note = string.Join(", ", said) + ".";
             return false;
         }

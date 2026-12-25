@@ -146,7 +146,7 @@ public sealed partial class Plugin {
             Dot(s);
             // (where the liquid itself comes out, against the dot - off by much: said, now and then)
             if(LoggingOn && renderFrame % 120 == 0 && FluidSpotNow(who, set.SquirtSpot, false, out var source, out _))
-                Log.Warning($"[fluids] squirt: the liquid comes out {Vector3.Distance(source, s) * 100:0.0} cm from the dot");
+                Log.Trace("fluids", $"squirt: the liquid comes out {Vector3.Distance(source, s) * 100:0.0} cm from the dot");
         }
         if(set.MilkSpotSet) {
             if(FluidDotNow(who, set.MilkSpot, false, out var l)) Dot(l);

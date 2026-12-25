@@ -118,7 +118,7 @@ public sealed partial class Plugin {
                 // (it doesn't say: the one it was on, left as we put it - or the nearest)
                 if(bone < 0) bone = weaponSeats.TryGetValue(pointer, out var was) && was.Owner == who && was.Left ? was.Bone : WeaponNearest(who, pose, at);
                 if(bone < 0 || !float.IsFinite(at.X + at.Y + at.Z + turn.W) || !WeaponLimbAt(who, pose, bone, out var limbAt, out var limbTurn)) { weaponSeats.Remove(pointer); continue; }
-                if(LoggingOn && !weaponSeats.ContainsKey(pointer)) Log.Warning($"[weapon] {pointer:X} on {pose->Skeleton->Bones[bone].Name.String}, {Vector3.Distance(at, limbAt):0.00} m from it (type {model->Attach.ExecuteType}, {model->Attach.AttachmentCount} bones)");
+                if(LoggingOn && !weaponSeats.ContainsKey(pointer)) Log.Trace("weapon", $"{pointer:X} on {pose->Skeleton->Bones[bone].Name.String}, {Vector3.Distance(at, limbAt):0.00} m from it (type {model->Attach.ExecuteType}, {model->Attach.AttachmentCount} bones)");
                 if(!weaponSeats.TryGetValue(pointer, out var seat) || seat.Owner != who || seat.Bone != bone) weaponSeats[pointer] = seat = new WeaponSeat { Owner = who, Bone = bone };
                 seat.Frame = renderFrame;
                 // (just as we left it: the game hasn't put it anywhere since. It sits as it sat)

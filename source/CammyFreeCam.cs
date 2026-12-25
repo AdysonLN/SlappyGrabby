@@ -27,7 +27,7 @@ public sealed partial class Plugin {
                 .FirstOrDefault(f => f.FieldType == typeof(bool) && f.Name.Contains("lock", StringComparison.OrdinalIgnoreCase));
             cammyMissing = cammyEnabled == null;
             if(cammyEnabled == null) return false;
-            Log.Warning($"[cammy] found Cammy's free cam (lock: {(cammyLocked != null ? cammyLocked.Name : "not found")})");
+            Log.Trace("cammy", $"found Cammy's free cam (lock: {(cammyLocked != null ? cammyLocked.Name : "not found")})");
         }
         try {
             if(cammyEnabled.GetValue(null) is not true) return false;
@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         try {
             Commands.ProcessCommand("/cammy freecam");
             Say("[Slappy & Grabby] free cam off while holding hands");
-            Log.Warning("[cammy] holding hands: Cammy's free cam switched off");
+            Log.Trace("cammy", "holding hands: Cammy's free cam switched off");
         } catch(Exception ex) { Log.Warning(ex, "Couldn't switch Cammy's free cam off."); }
     }
 }

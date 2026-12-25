@@ -70,7 +70,7 @@ public sealed partial class Plugin {
         if(renderHooks.Count >= RenderHooksMost) return;
         try {
             HookRender(renderAddress);
-            Log.Warning("[render] Customize+ ran before us - now after");
+            Log.Trace("render", "Customize+ ran before us - now after");
         } catch(Exception ex) { Log.Warning($"[render] couldn't get in front of Customize+: {ex.Message}"); }
     }
 }

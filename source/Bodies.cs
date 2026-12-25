@@ -381,7 +381,7 @@ public sealed partial class Plugin {
         var drawn = body.Drawn is { } d && index < d.Length ? S(d[index]) + FormattableString.Invariant($" at {d[index].Translation.X:0.000}/{d[index].Translation.Y:0.000}/{d[index].Translation.Z:0.000}") : "-";
         var delta = body.Delta is { } dl && index < dl.Length ? FormattableString.Invariant($"{new Vector3(dl[index].M11, dl[index].M12, dl[index].M13).Length():0.000}") : "-";
         var post = body.Post is { } p && index < p.Length ? FormattableString.Invariant($"{new Vector3(p[index].M11, p[index].M12, p[index].M13).Length():0.000}") : "-";
-        Log.Warning(FormattableString.Invariant($"[zone size] {(Objects.LocalPlayer is { } me && me.Address == actor ? "YOU" : "THEM")} {ZoneDefName(spring)} {bone}: found {S(found)}{(frozen ? " (as we left it)" : "")} at {found.Translation.X:0.000}/{found.Translation.Y:0.000}/{found.Translation.Z:0.000}, start {S(start)}, written {S(written)} at {written.Translation.X:0.000}/{written.Translation.Y:0.000}/{written.Translation.Z:0.000}, drawn last frame {drawn}; Customize+ taken as x{delta} (post {post}); held {spring.Held}, squeeze {spring.Bulge:0.000} -> {spring.BulgeTarget:0.000}, pin {pin:0.00}"));
+        Log.Trace("zone size", FormattableString.Invariant($"{(Objects.LocalPlayer is { } me && me.Address == actor ? "YOU" : "THEM")} {ZoneDefName(spring)} {bone}: found {S(found)}{(frozen ? " (as we left it)" : "")} at {found.Translation.X:0.000}/{found.Translation.Y:0.000}/{found.Translation.Z:0.000}, start {S(start)}, written {S(written)} at {written.Translation.X:0.000}/{written.Translation.Y:0.000}/{written.Translation.Z:0.000}, drawn last frame {drawn}; Customize+ taken as x{delta} (post {post}); held {spring.Held}, squeeze {spring.Bulge:0.000} -> {spring.BulgeTarget:0.000}, pin {pin:0.00}"));
     }
 
     internal static string ZoneDefName(BoneSpring spring) => spring.Zone.Name;
@@ -393,7 +393,7 @@ public sealed partial class Plugin {
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return;
         var skeleton = ((CharacterBase*)draw)->Skeleton;
         if(skeleton == null || skeleton->PartialSkeletons == null) return;
-        var line = new System.Text.StringBuilder($"[zone size] {(Objects.LocalPlayer is { } me && me.Address == actor ? "YOU" : "THEM")} skeletons:");
+        var line = new System.Text.StringBuilder($"{(Objects.LocalPlayer is { } me && me.Address == actor ? "YOU" : "THEM")} skeletons:");
         for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
             var partial = skeleton->PartialSkeletons[p];
             var pose = partial.GetHavokPose(0);
@@ -408,7 +408,7 @@ public sealed partial class Plugin {
                 line.Append(FormattableString.Invariant($" {name}[{i}] {t.Scale.X:0.000}/{t.Scale.Y:0.000}/{t.Scale.Z:0.000} at {t.Translation.X:0.000}/{t.Translation.Y:0.000}/{t.Translation.Z:0.000}"));
             }
         }
-        Log.Warning(line.ToString());
+        Log.Trace("zone size", line.ToString());
     }
 
     // ---------------------------------------------------------------- held parts keep still

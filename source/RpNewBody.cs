@@ -22,7 +22,7 @@ public sealed partial class Plugin {
         ByAddress.MakeRoom(rpBodies, 128, who);
         rpBodies[who] = now;
         if(was == default) return false;
-        if(LoggingOn) Log.Warning($"[props] {who:X}: another body ({was.Race:0000} to {now.Race:0000}), measured again");
+        if(LoggingOn) Log.Trace("props", $"{who:X}: another body ({was.Race:0000} to {now.Race:0000}), measured again");
         RpForgetBody(who);
         return true;
     }

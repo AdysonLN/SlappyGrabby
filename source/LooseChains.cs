@@ -495,7 +495,7 @@ public sealed partial class Plugin {
             return false;
         }
         if(looseSaid.Add($"{driver.Zone.Name}:{string.Join(",", names!)}"))
-            Log.Warning($"[zones] {driver.Zone.Name}: bending {string.Join(" > ", names![..links.Count])}");
+            Log.Trace("zones", $"{driver.Zone.Name}: bending {string.Join(" > ", names![..links.Count])}");
         var parents = pose->Skeleton->ParentIndices;
         var count = pose->Skeleton->Bones.Length;
         // everything hanging off the chain's root (in bone order: parents come before their children)
@@ -650,7 +650,7 @@ public sealed partial class Plugin {
         if(hairSets.TryGetValue(actor, out var known) && known.Print == print && known.Skin == skin) return known.Chains;
         var chains = FindHairChains(actor, HairWeighted(skin), out var fromBody);
         hairSets[actor] = new HairSet(print, skin, chains);
-        Log.Warning($"[zones] Hair: found {chains.Count} chains ({fromBody} of them the body skeleton's{(skin == null ? ", its skin not read yet" : string.Empty)}) on {actor:X}" +
+        Log.Trace("zones", $"Hair: found {chains.Count} chains ({fromBody} of them the body skeleton's{(skin == null ? ", its skin not read yet" : string.Empty)}) on {actor:X}" +
             $" ({string.Join(", ", chains.ConvertAll(c => c.Names.Length == 1 ? c.Key : $"{c.Names[0]} > {c.Key} ({c.Names.Length})"))})");
         return chains;
     }

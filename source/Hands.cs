@@ -306,7 +306,7 @@ public sealed partial class Plugin {
             if(hands[sides[i]] is { Releasing: false, Leash: false } holdingHand && ZoneDef.All[holdingHand.Zone].Kind == ZoneKind.Hand &&
                holdingHand.Actor != self.Address && ZoneDef.All[pick[i].Zone].Kind != ZoneKind.Hand) {
                 parkedHands[sides[i]] = holdingHand;
-                Log.Warning($"[hands] holding hands: your {SideName[sides[i]]} hand's put aside for a grab - taken again after");
+                Log.Trace("hands", $"holding hands: your {SideName[sides[i]]} hand's put aside for a grab - taken again after");
             }
             else if(hands[sides[i]] is { } before && (before.Actor != pick[i].Actor || before.Zone != pick[i].Zone)) LetPartGo(before);
             hands[sides[i]] = NewPlannedHold(pick[i], sides[i], looseAt[i], clicked, i != 0, hands[sides[i]]?.Weight ?? 0, preview: false, clickedHit: clickedHit);
@@ -438,7 +438,7 @@ public sealed partial class Plugin {
                 var fits = looseReach > 0 && (looseDistance - lineLength * nearT * 0.8f <= MathF.Min(looseReach + 0.06f, takenAgain) ||
                     reachFactor >= 1f && looseDistance <= MathF.Min(looseReach * GrabStretch + 0.06f, takenAgain));
                 if(!preview && looseSaid.Add($"hand {zoneDef.Name} {fits}"))
-                    Log.Warning($"[zones] {zoneDef.Name}: hand {(fits ? "reaches" : "doesn't reach")} it ({looseDistance:0.00} of {looseReach:0.00} - at {nearT:0.00} along)");
+                    Log.Trace("zones", $"{zoneDef.Name}: hand {(fits ? "reaches" : "doesn't reach")} it ({looseDistance:0.00} of {looseReach:0.00} - at {nearT:0.00} along)");
                 if(!fits && !anyReach) return false;
             }
         }
@@ -519,7 +519,7 @@ public sealed partial class Plugin {
                 var bone = BoneAt(pose, arm[i], hkaPose.PropagateOrNot.DontPropagate);
                 if(bone != null && body.Last.TryGetValue(arm[i], out var last) && last.Valid && SameBone(last.Result, before[i])) body.Last[arm[i]] = new Written { Valid = true, Base = last.Base, Result = *bone };
             }
-            if(LoggingOn && renderFrame % 120 == 0 && off > 0.005f) Log.Warning(FormattableString.Invariant($"[hands] fingering hand put back on the hips it's in: {off * 100f:0.0} cm off after the body moved (side {side})"));
+            if(LoggingOn && renderFrame % 120 == 0 && off > 0.005f) Log.Trace("hands", FormattableString.Invariant($"fingering hand put back on the hips it's in: {off * 100f:0.0} cm off after the body moved (side {side})"));
         }
     }
 
@@ -623,7 +623,7 @@ public sealed partial class Plugin {
             hands[s] = hold;
             StartGrip(hold, hold.SurfaceWorld);
             parkedHands[s] = null;
-            Log.Warning($"[hands] holding hands: your {SideName[s]} hand takes theirs again");
+            Log.Trace("hands", $"holding hands: your {SideName[s]} hand takes theirs again");
         }
     }
 
@@ -1774,7 +1774,7 @@ public sealed partial class Plugin {
         if(back.W < 0) back = new Quaternion(-back.X, -back.Y, -back.Z, -back.W);   // (the short way round)
         var angle = 2f * MathF.Acos(Math.Clamp(back.W, -1f, 1f));
         if(LoggingOn && renderFrame % 60 == 0 && (Objects.LocalPlayer?.Address == actor || SelfActor()?.Address == actor))
-            Log.Warning(FormattableString.Invariant($"[hands] head kept on the target: the reach took it {angle * 180 / MathF.PI:0}° off, given back {Math.Clamp(weight, 0f, 1f) * 100:0}%"));
+            Log.Trace("hands", FormattableString.Invariant($"head kept on the target: the reach took it {angle * 180 / MathF.PI:0}° off, given back {Math.Clamp(weight, 0f, 1f) * 100:0}%"));
         if(!float.IsFinite(angle) || angle < 0.003f) return;
         const float most = 80f * MathF.PI / 180f;
         if(angle > most) back = Quaternion.Slerp(Quaternion.Identity, back, most / angle);
@@ -1874,7 +1874,7 @@ public sealed partial class Plugin {
                 body.Last[index] = new Written { Valid = true, Base = last.Base, Result = *bone };
         }
         if(local && LoggingOn && MathF.Abs(want - now) > 0.2f && renderFrame % 30 == 0)
-            Log.Warning(FormattableString.Invariant($"[hands] turning toward the grab: wants {want * 180 / MathF.PI:0}°, at {now * 180 / MathF.PI:0}°"));
+            Log.Trace("hands", FormattableString.Invariant($"turning toward the grab: wants {want * 180 / MathF.PI:0}°, at {now * 180 / MathF.PI:0}°"));
         return true;
     }
 
@@ -2391,7 +2391,7 @@ public sealed partial class Plugin {
         // (a grab too low or too far for the arms: the legs first - stepped in, crouched, down on the knees, as for a kiss: KissLegs.cs)
         // (someone targeted: the game has the head on them - noted before the body's turned, leant or bent to the reach)
         var headLook = legs ? HeadLookWeight(actor, dt) : 0f;
-        if(legs && local && LoggingOn && renderFrame % 60 == 0) Log.Warning(FormattableString.Invariant($"[hands] head on the target: {headLook * 100:0}% (targeting {(selfTargeting ? "yes" : "no")})"));
+        if(legs && local && LoggingOn && renderFrame % 60 == 0) Log.Trace("hands", FormattableString.Invariant($"head on the target: {headLook * 100:0}% (targeting {(selfTargeting ? "yes" : "no")})"));
         var headWas = Quaternion.Identity;
         if(headLook > 0f && !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out headWas)) headLook = 0f;
         if(legs) {
@@ -2932,7 +2932,7 @@ public sealed partial class Plugin {
                                 var fromDefault = landAt;
                                 landOk = clickPose != null && NearestReadable(BodyFor(hold.Actor), clickPose, skinCloud, clicked, out landAt, out restOff);
                                 if(!landOk) landAt = fromDefault;
-                                if(LoggingOn && local) Log.Warning(FormattableString.Invariant($"[hands] touch: the clicked skin point {hold.ClickedVertex} ({clicked.PartBone}, {clicked.Kind}, {clicked.Area}) can't be read now - {(landOk ? $"the nearest that can, {restOff * 100:0.0} cm from it" : "none near it either: the hand stays")}"));
+                                if(LoggingOn && local) Log.Trace("hands", FormattableString.Invariant($"touch: the clicked skin point {hold.ClickedVertex} ({clicked.PartBone}, {clicked.Kind}, {clicked.Area}) can't be read now - {(landOk ? $"the nearest that can, {restOff * 100:0.0} cm from it" : "none near it either: the hand stays")}"));
                             }
                         } else if(def.Kind == ZoneKind.Skin && hold.ClickedVertex >= 0) {
                             landOk = !onSurface && !onPoints;
@@ -3534,7 +3534,7 @@ public sealed partial class Plugin {
                             hold.Away = true;
                             hold.AwayWhy = FormattableString.Invariant($"{(tooFar ? $"too far ({distance:0.00} of {reach * (1 + letGo):0.00}) " : "")}{(turnedAway > config.FaceAwayAngle ? $"turned away {turnedAway:0}° " : "")}{(shoulderOff ? $"shoulder {shoulderOver:0}° past " : "")}{(riding ? "riding " : "")}").TrimEnd();
                             if(!hold.Finger) LetPartGoForNow(hold);   // (fingering: no part pulled to let go of)
-                            if(local) Log.Warning(FormattableString.Invariant($"[hands] let go for now (side {side}): distance {distance:0.000} reach {reach:0.000} (past by {letGo:0.00}), turned away {turnedAway:0}° (most {config.FaceAwayAngle:0}), shoulder past its range by {shoulderOver:0}°, riding {SelfRiding()}, self {hold.Actor == actor}, target {palmTarget}"));
+                            if(local) Log.Trace("hands", FormattableString.Invariant($"let go for now (side {side}): distance {distance:0.000} reach {reach:0.000} (past by {letGo:0.00}), turned away {turnedAway:0}° (most {config.FaceAwayAngle:0}), shoulder past its range by {shoulderOver:0}°, riding {SelfRiding()}, self {hold.Actor == actor}, target {palmTarget}"));
                         }
                     } else if(theirs || (distance < reach * (1 + config.LetGoPast / 100f - 0.13f) || kissing) && turnedAway < config.FaceAwayAngle - 10 && (shoulderBack <= 0f || noShoulder) &&
                         !(local && hold.Actor != actor && SelfRiding())) {
@@ -3547,7 +3547,7 @@ public sealed partial class Plugin {
                 if(!preview && looseGrip && LoggingOn && (DateTime.UtcNow - hold.LooseLogAt).TotalSeconds >= 0.5) {
                     hold.LooseLogAt = DateTime.UtcNow;
                     var palmAs = Vector3.Dot(SafeNormal(palmFacing, Vector3.UnitZ), SafeNormal(palmFace, Vector3.UnitZ));
-                    Log.Warning(FormattableString.Invariant($"[hands] loose: {(local ? "your" : "a pair's")} {(side == 0 ? "left" : "right")} hand on {(hold.Actor == actor ? "own" : "their")} {def.Name}{(hold.HairLock != null ? $" ({hold.HairLock})" : "")} at {hold.GripT:0.00}, fingers {(hold.LooseFingers >= 0 ? "+" : "-")}, palm as wanted {palmAs:0.00}, distance {distance:0.00} of {reach:0.00}{(hold.Away ? $", away: {hold.AwayWhy}" : "")}"));
+                    Log.Trace("hands", FormattableString.Invariant($"loose: {(local ? "your" : "a pair's")} {(side == 0 ? "left" : "right")} hand on {(hold.Actor == actor ? "own" : "their")} {def.Name}{(hold.HairLock != null ? $" ({hold.HairLock})" : "")} at {hold.GripT:0.00}, fingers {(hold.LooseFingers >= 0 ? "+" : "-")}, palm as wanted {palmAs:0.00}, distance {distance:0.00} of {reach:0.00}{(hold.Away ? $", away: {hold.AwayWhy}" : "")}"));
                 }
                 if(local) handDebug[side] = new HandDebug {
                     Valid = true, Shoulder = ToWorld(shoulder), Elbow = ToWorld(newElbow), Wrist = ToWorld(reached),

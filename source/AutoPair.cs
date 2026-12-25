@@ -125,7 +125,7 @@ public sealed partial class Plugin {
         if(message == autoSent) return;
         autoSent = message;
         sync.Send(message);
-        Log.Warning($"[auto] {idents.Count} synced through {(autoFound.Count > 0 ? string.Join(" / ", autoFound) : "nothing")} around you - sent");
+        Log.Trace("auto", $"{idents.Count} synced through {(autoFound.Count > 0 ? string.Join(" / ", autoFound) : "nothing")} around you - sent");
     }
 
     private void ReceiveAutoPairs(JsonElement root) {
@@ -144,7 +144,7 @@ public sealed partial class Plugin {
         foreach(var uid in autoWaiting.Keys.ToArray()) if(!next.Contains(uid)) autoWaiting.Remove(uid);
         // (someone new: where you are sent again now - with what you hold - so they have you without the 30 s wait)
         if(added) { hereAt = hereSentAt = DateTime.MinValue; }
-        Log.Warning($"[auto] {autoPairUids.Count} auto pair(s) now");
+        Log.Trace("auto", $"{autoPairUids.Count} auto pair(s) now");
     }
 
     private bool AutoOnly(string uid) => SenderAccess(uid) == PairAccess.Auto;

@@ -52,7 +52,7 @@ public sealed partial class Plugin {
             var into = now - since - SweepStartsAfter;
             if(into < 0) continue;
             var reach = SweepReach * (float)Math.Clamp(0.25 + 0.75 * into / SweepWidensFor, 0, 1);
-            if(SweepFloor(at, reach) && LoggingOn) Log.Warning($"[sweep] {sweeper:X} swept the floor at {at.X:0.0},{at.Z:0.0} ({reach:0.00} m round)");
+            if(SweepFloor(at, reach) && LoggingOn) Log.Trace("sweep", $"{sweeper:X} swept the floor at {at.X:0.0},{at.Z:0.0} ({reach:0.00} m round)");
             if(reach < SweepReach) continue;
             sweptSpots.Add(at, now);
         }

@@ -705,7 +705,7 @@ public sealed partial class Plugin {
             foreach(var w in remote.WantedLeashes)
                 if(w.To == mine && IAcceptLeash(remote.Uid, w.Balloon)) {
                     var real = PairOfCopy(remote.Owner) is var lr and not 0 ? lr : remote.Owner;
-                    if(IHoldHandOf(real)) { ReleaseHandsOn(remote.Owner); Log.Warning($"[leash] pair {remote.Uid} put you on their leash - your hand lets go"); }
+                    if(IHoldHandOf(real)) { ReleaseHandsOn(remote.Owner); Log.Trace("leash", $"pair {remote.Uid} put you on their leash - your hand lets go"); }
                     if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
                 }
     }
@@ -725,7 +725,7 @@ public sealed partial class Plugin {
                         Say($"[Slappy & Grabby] {NameOf(line.Actor)} let go of everything - off your leash.");
                         TakeLeashOff(line, quiet: true);
                     }
-                Log.Warning($"[let go] pair {remote.Uid} let go of everything - your hands on them let go");
+                Log.Trace("let go", $"pair {remote.Uid} let go of everything - your hands on them let go");
             }
             remote.LetGoCount = letGo;
         }

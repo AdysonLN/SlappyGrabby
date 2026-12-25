@@ -49,6 +49,6 @@ public sealed partial class Plugin {
         Say(selfMounted
             ? $"[Slappy & Grabby] You got on a mount - let go of {names}."
             : $"[Slappy & Grabby] {names} got on a mount - let go.");
-        Log.Warning($"[mount] let go on a mount ({(selfMounted ? "you" : "them")}): {string.Join(", ", ended)}");
+        Log.Trace("mount", $"let go on a mount ({(selfMounted ? "you" : "them")}): {string.Join(", ", ended)}");
     }
 }

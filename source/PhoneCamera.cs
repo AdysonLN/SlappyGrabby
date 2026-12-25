@@ -47,7 +47,7 @@ public sealed partial class Plugin {
             if(table == null || table[16] == 0) return;
             getCameraPositionHook = Hooked(getCameraPositionOriginal, table[16], GetCameraPositionDetour);
             getCameraPositionHook.Enable();
-            Log.Warning("[phone] camera hooked");
+            Log.Trace("phone", "camera hooked");
         } catch(Exception ex) {
             phoneCameraHookFailed = true;
             getCameraPositionHook = null;

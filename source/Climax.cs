@@ -424,14 +424,14 @@ public sealed partial class Plugin {
     private void TakeHeartsPressed() {
         while(climaxAsked.TryDequeue(out var asker))
             if(asker.Owner != 0 && DpsSpeedGroup().Contains(asker.Owner) && !SequenceOn) {
-                Log.Warning("[climax] someone in the chain pressed the heart - the sequence");
+                Log.Trace("climax", "someone in the chain pressed the heart - the sequence");
                 SequenceStart(asker.Owner);
                 climaxSyncCount++;   // (passed on: for whoever's in the chain with you but not paired with them it plays too - already going, it's not taken again)
             }
             // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
             else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && DpsSpeedGroup().Count == 0 && DpsChainOf(asker.Owner, withSelf: false).Count > 0
                     && !FarAway(asker.Owner, KissShownWithin * 2)) {
-                if(LoggingOn) Log.Warning($"[climax] {NameOf(asker.Owner)} pressed the heart near you - their sequence played here");
+                if(LoggingOn) Log.Trace("climax", $"{NameOf(asker.Owner)} pressed the heart near you - their sequence played here");
                 SequenceStart(asker.Owner, watch: true);
             }
     }

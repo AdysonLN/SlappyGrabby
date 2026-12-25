@@ -1036,10 +1036,10 @@ public sealed partial class Plugin {
             lean.Turn = 0;
             if(!LeanPut(me.Address, clicked, arm, lean, spot)) {
                 if(LeanPlan(me.Address, clicked, arm, spot, 0) is { } short_) leanWish = new LeanWish(spot, short_, clicked, true, now, now);
-                if(handClicked[clicked]) Log.Warning(FormattableString.Invariant($"[hands] no {SideName[clicked]} hand on what's there: {(LeanPlan(me.Address, clicked, arm, spot, 0) is { } far ? $"{far.Short:0.00} m short" : "its form or grip isn't known yet")}, {Vector3.Distance(spot.At, rootAt):0.00} m off, body measured {leanBodies.ContainsKey(me.Address)}, free {LeanFree(me.Address)}"));
+                if(handClicked[clicked]) Log.Trace("hands", FormattableString.Invariant($"no {SideName[clicked]} hand on what's there: {(LeanPlan(me.Address, clicked, arm, spot, 0) is { } far ? $"{far.Short:0.00} m short" : "its form or grip isn't known yet")}, {Vector3.Distance(spot.At, rootAt):0.00} m off, body measured {leanBodies.ContainsKey(me.Address)}, free {LeanFree(me.Address)}"));
                 return;
             }
-            Log.Warning(FormattableString.Invariant($"[hands] {SideName[clicked]} hand on what's there, {Vector3.Distance(spot.At, rootAt):0.00} m off{(spot.Thick > 0 ? $", a bar {spot.Thick * 200:0.0} cm thick" : "")}"));
+            Log.Trace("hands", FormattableString.Invariant($"{SideName[clicked]} hand on what's there, {Vector3.Distance(spot.At, rootAt):0.00} m off{(spot.Thick > 0 ? $", a bar {spot.Thick * 200:0.0} cm thick" : "")}"));
             LeanLeaves(clicked);
             LeanFromCrouch();
             leans[(me.Address, clicked)] = lean;
