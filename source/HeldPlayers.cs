@@ -16,6 +16,12 @@ public sealed partial class Plugin {
         public float Facing;         // how we turn them (held so, right up to drawing)
         public float ServerFacing;
     }
+    internal unsafe delegate void SetPositionDelegate(GameObjectStruct* obj, float x, float y, float z);
+    internal unsafe delegate void SetRotationDelegate(GameObjectStruct* obj, float value);
+    private Hook<SetPositionDelegate>? setPositionHook;
+    private Hook<SetRotationDelegate>? setRotationHook;
+    private readonly HookOriginal<SetPositionDelegate> setPositionOriginal = new();
+    private readonly HookOriginal<SetRotationDelegate> setRotationOriginal = new();
     private readonly Dictionary<nint, HeldOne> held = new();
     // (the game calls its set position / rotation on its own thread - our windows run on another: who's held is only
     // looked at / changed under this lock, or the dictionary breaks mid-change and the game crashes)
@@ -76,6 +82,33 @@ public sealed partial class Plugin {
         }
     }
 
+    // (the game's own thread: an error of ours here would crash the game - caught, and the game's own done instead. That one
+    // not known: they stay where they are, till the game sets them again)
+    private unsafe void SetPositionDetour(GameObjectStruct* obj, float x, float y, float z) {
+        try {
+            if((nint)obj == frozen && frozen != 0) { blockedMoves++; blockedMovesAll++; return; }
+            if(HeldSetPosition(obj, x, y, z)) return;
+        } catch(Exception ex) { HookFailed("set position", ex); }
+        setPositionOriginal.Wait()?.Invoke(obj, x, y, z);
+    }
+
+    private unsafe void SetRotationDetour(GameObjectStruct* obj, float value) {
+        try {
+            if((nint)obj == frozen && frozen != 0) { blockedTurns++; blockedTurnsAll++; return; }
+            if(HeldSetRotation(obj, value)) return;
+        } catch(Exception ex) { HookFailed("set rotation", ex); }
+        setRotationOriginal.Wait()?.Invoke(obj, value);
+    }
+
+    private DateTime hookFailedSaidAt;
+
+    /// <summary>One of our hooks on the game's own thread failed: said (once in a while), never passed on to the game.</summary>
+    private void HookFailed(string which, Exception ex) {
+        if((DateTime.UtcNow - hookFailedSaidAt).TotalSeconds < 10) return;
+        hookFailedSaidAt = DateTime.UtcNow;
+        Log.Error(ex, $"[hook] {which} failed - the game's own used instead");
+    }
+
     /// <summary>The game's "set position": for one held, kept aside (unless it's us placing them).</summary>
     private unsafe bool HeldSetPosition(GameObjectStruct* obj, float x, float y, float z) {
         Presence.OnThread("set position");
@@ -118,5 +151,14 @@ public sealed partial class Plugin {
 
     private void LetGoAllHeld() {
         foreach(var real in new List<nint>(held.Keys)) LetGoReal(real);
+    }
+
+    private void DisposeFreezeTest() {
+        LetGoAllHeld();
+        setPositionHook?.Dispose();
+        setRotationHook?.Dispose();
+        setPositionHook = null;
+        setRotationHook = null;
+        frozen = 0;
     }
 }

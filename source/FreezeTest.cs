@@ -12,12 +12,6 @@ namespace GrabbySlappy;
 // moved anyway - blocked and not moving: the game moves them that way (and we could place them ourselves); moving with
 // nothing blocked: it writes their position some other way.
 public sealed partial class Plugin {
-    internal unsafe delegate void SetPositionDelegate(GameObjectStruct* obj, float x, float y, float z);
-    internal unsafe delegate void SetRotationDelegate(GameObjectStruct* obj, float value);
-    private Hook<SetPositionDelegate>? setPositionHook;
-    private Hook<SetRotationDelegate>? setRotationHook;
-    private readonly HookOriginal<SetPositionDelegate> setPositionOriginal = new();
-    private readonly HookOriginal<SetRotationDelegate> setRotationOriginal = new();
     private nint frozen;
     private string frozenName = string.Empty;
     private Vector3 frozenAt, frozenLastSaid;
@@ -70,33 +64,6 @@ public sealed partial class Plugin {
         frozen = 0;
     }
 
-    // (the game's own thread: an error of ours here would crash the game - caught, and the game's own done instead. That one
-    // not known: they stay where they are, till the game sets them again)
-    private unsafe void SetPositionDetour(GameObjectStruct* obj, float x, float y, float z) {
-        try {
-            if((nint)obj == frozen && frozen != 0) { blockedMoves++; blockedMovesAll++; return; }
-            if(HeldSetPosition(obj, x, y, z)) return;
-        } catch(Exception ex) { HookFailed("set position", ex); }
-        setPositionOriginal.Wait()?.Invoke(obj, x, y, z);
-    }
-
-    private unsafe void SetRotationDetour(GameObjectStruct* obj, float value) {
-        try {
-            if((nint)obj == frozen && frozen != 0) { blockedTurns++; blockedTurnsAll++; return; }
-            if(HeldSetRotation(obj, value)) return;
-        } catch(Exception ex) { HookFailed("set rotation", ex); }
-        setRotationOriginal.Wait()?.Invoke(obj, value);
-    }
-
-    private DateTime hookFailedSaidAt;
-
-    /// <summary>One of our hooks on the game's own thread failed: said (once in a while), never passed on to the game.</summary>
-    private void HookFailed(string which, Exception ex) {
-        if((DateTime.UtcNow - hookFailedSaidAt).TotalSeconds < 10) return;
-        hookFailedSaidAt = DateTime.UtcNow;
-        Log.Error(ex, $"[hook] {which} failed - the game's own used instead");
-    }
-
     /// <summary>Every frame (while testing): their facing held where it was (the game turns them some other way too -
     /// writing it straight), and every 2 s how it's going - in chat.</summary>
     private unsafe void UpdateFreezeTest() {
@@ -130,14 +97,5 @@ public sealed partial class Plugin {
         if(obj->Rotation != frozenRotation) { frozenModelTurned += MathF.Abs(WrapAngle(obj->Rotation - frozenRotation)); obj->Rotation = frozenRotation; }
         var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)obj->DrawObject;
         if(model != null) model->Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, frozenRotation);
-    }
-
-    private void DisposeFreezeTest() {
-        LetGoAllHeld();
-        setPositionHook?.Dispose();
-        setRotationHook?.Dispose();
-        setPositionHook = null;
-        setRotationHook = null;
-        frozen = 0;
     }
 }
