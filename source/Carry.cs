@@ -917,12 +917,9 @@ public sealed partial class Plugin {
         public readonly Dictionary<CarryData.Pose, CarryData.Pose> RawCarrier = new(), RawCarried = new();   // (a posed pair's pose, made for this skeleton - CarryRawFor)
     }
 
-    private readonly Dictionary<nint, CarrySkeleton> carrySkeletons = new();
-
     private unsafe CarrySkeleton CarrySkeletonOf(hkaPose* pose, int count) {
-        var key = (nint)pose->Skeleton;
-        if(carrySkeletons.TryGetValue(key, out var known) && known.Count == count) return known;
-        if(carrySkeletons.Count > 32) carrySkeletons.Clear();
+        var rig = Skeletons.Of(pose);
+        if(rig.Carry is { } known && known.Count == count) return known;
         var made = new CarrySkeleton { Count = count, Data = new int[count], Finger = new int[count], Hand = new int[count], Side = new byte[count],
             Rest = new bool[count], Upper = new bool[count], Head = new bool[count], Spine = new bool[count], Chain = new bool[count], Tail = new bool[count] };
         var bones = pose->Skeleton->Bones;
@@ -948,7 +945,7 @@ public sealed partial class Plugin {
             if(name == "j_sebo_c") made.Chest = i;
         }
         for(var i = 0; i < count; i++) made.Hand[i] = made.Finger[i] >= 0 ? wrists[made.Side[i]] : -1;
-        return carrySkeletons[key] = made;
+        return rig.Carry = made;
     }
 
     internal sealed class CarryScratch {
@@ -1963,4 +1960,8 @@ public sealed partial class Plugin {
         // (the face's, the hair's, a hat's skeleton: carried along with the bone each hangs on)
         MoveHungSkeletons(actor, pose, s.Before);
     }
+}
+
+internal sealed partial class Rig {
+    internal Plugin.CarrySkeleton? Carry;
 }

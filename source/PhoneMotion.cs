@@ -18,7 +18,7 @@ public sealed partial class Plugin {
         public ArmRise Arm = new(), Old = new();                               // (the arm that has it; the one that had it, on its way down)
         public int Side = -1, OldSide = -1;
         public float Since;                                                    // (seconds since it changed hands)
-        public nint Skeleton;
+        public Rig? Rig;
         public Dictionary<int, (Vector3 At, Quaternion Turn)> Shown = new(), OldShown = new();   // (each bone of it as posed - all the way up -, off the chest)
         public (Vector3 At, Quaternion Turn)? Phone, OldPhone;                 // (the phone as drawn: the body's frame)
         public readonly HandLife Life = new();
@@ -73,7 +73,7 @@ public sealed partial class Plugin {
     /// <summary>Everything posed for the phone, part way in: the body as a whole, then the arm joint by joint, off the chest as that's
     /// got to by now. (All the way up: as posed.) And the arm it was in before, on its way down.</summary>
     private unsafe void PhoneArmBlend(nint actor, PhoneArm arm, Body body, hkaPose* pose, int top, int fore, int hand, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched, float weight) {
-        if(arm.Skeleton != (nint)pose->Skeleton) { arm.Skeleton = (nint)pose->Skeleton; arm.Shown.Clear(); arm.OldShown.Clear(); arm.OldSide = -1; }
+        if(Skeletons.Of(pose) is var rig && arm.Rig != rig) { arm.Rig = rig; arm.Shown.Clear(); arm.OldShown.Clear(); arm.OldSide = -1; }
         var tree = Subtree(body, pose, top);
         var mine = new HashSet<int>(tree);
         var on = pose->Skeleton->ParentIndices[top];

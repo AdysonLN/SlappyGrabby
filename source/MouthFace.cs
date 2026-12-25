@@ -339,8 +339,6 @@ public sealed partial class Plugin {
         MouthWrite(pose, neck, s, r);
     }
 
-    private readonly Dictionary<nint, int[]> mouthRows = new();
-    private readonly HashSet<nint> mouthLogged = new();
     private double mouthRingLogAt;
 
     private unsafe void MouthPose(nint actor, float open, float hollow, float thick = 0f, float tongue = 0f, float phase = float.NaN) => MouthPose(actor, open, hollow, thick, true, out _, tongue, phase);
@@ -360,11 +358,11 @@ public sealed partial class Plugin {
         if(pose == null) return false;
         var parents = pose->Skeleton->ParentIndices;
         var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
-        if(!mouthRows.TryGetValue((nint)pose->Skeleton, out var rows)) {
-            if(mouthRows.Count > 512) mouthRows.Clear();
+        var rig = Skeletons.Of(pose);
+        if(rig.MouthRows is not { } rows) {
             rows = new int[MouthShape.Length];
             for(var k = 0; k < rows.Length; k++) rows[k] = FaceBone(pose, MouthShape[k].Bone);
-            mouthRows[(nint)pose->Skeleton] = rows;
+            rig.MouthRows = rows;
         }
         int cheekL = FaceBone(pose, "j_f_hoho_l"), cheekR = FaceBone(pose, "j_f_hoho_r");
         var row = new Dictionary<int, int>();
@@ -395,7 +393,7 @@ public sealed partial class Plugin {
         var toLeft = SafeNormal(Map(Vector3.UnitX), Vector3.UnitX);
         var up = SafeNormal(Map(Vector3.UnitY), Vector3.UnitY);
         var outward = SafeNormal(Map(Vector3.UnitZ), Vector3.UnitZ);
-        if(write && LoggingOn && mouthLogged.Add((nint)pose->Skeleton))
+        if(write && LoggingOn && !rig.MouthLogged && (rig.MouthLogged = true))
             Log.Warning(FormattableString.Invariant($"[mouth] face: {fit.Count} marks, size {big:0.###}, left/right flipped {flipped}, out {outward.X:0.##},{outward.Y:0.##},{outward.Z:0.##}"));
         var size = big;
         // (how far: as open as it is - by the receiving one's own "Jaw", 20 being the shape as made. How big: the shape as
@@ -626,4 +624,9 @@ public sealed partial class Plugin {
         var angle = 2f * MathF.Atan2(s, q.W) * by;
         return Quaternion.CreateFromAxisAngle(axis / s, angle);
     }
+}
+
+internal sealed partial class Rig {
+    internal int[]? MouthRows;                                              // (MouthShape's bones)
+    internal bool MouthLogged;
 }

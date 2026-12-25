@@ -635,7 +635,7 @@ public sealed partial class Plugin {
         for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
             var partial = skeleton->PartialSkeletons[p].GetHavokPose(0);
             print.Add((nint)partial);
-            if(partial != null && partial->Skeleton != null) { print.Add((nint)partial->Skeleton); print.Add(partial->Skeleton->Bones.Length); }
+            if(partial != null && partial->Skeleton != null) print.Add(Skeletons.Of(partial));
         }
         return ((long)print.ToHashCode() << 1) | 1;
     }

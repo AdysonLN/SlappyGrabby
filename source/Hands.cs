@@ -1234,12 +1234,14 @@ public sealed partial class Plugin {
     private static readonly Quaternion[] ThumbPenisRight = { new(0.2265f, -0.0035f, 0.0935f, 0.9695f), new(0.4295f, 0.3481f, -0.1083f, 0.8262f) };
     private static readonly Quaternion[] ThumbPenisLeft = Array.ConvertAll(ThumbPenisRight, q => new Quaternion(q.X, -q.Y, -q.Z, q.W));   // mirrored
 
-    private Dictionary<(nint Skeleton, int Bone), Quaternion> restTurns = new();
-
-    private unsafe Quaternion RestTurn(hkaPose* pose, int index) {
-        var key = ((nint)pose->Skeleton, index);
-        if(!restTurns.TryGetValue(key, out var turn)) restTurns[key] = turn = RestTransform(pose, index).Turn;
-        return turn;
+    private static unsafe Quaternion RestTurn(hkaPose* pose, int index) {
+        var rig = Skeletons.Of(pose);
+        if(rig.RestTurns is not { } turns) {
+            turns = new Quaternion[Math.Min(pose->Skeleton->ParentIndices.Length, pose->Skeleton->ReferencePose.Length)];
+            for(var i = 0; i < turns.Length; i++) turns[i] = RestTransform(pose, i).Turn;
+            rig.RestTurns = turns;
+        }
+        return (uint)index < (uint)turns.Length ? turns[index] : Quaternion.Identity;
     }
 
     /// <summary>Sets the thumb's two joints exactly as in an example pose (relative to the hand as it is now).</summary>
@@ -3833,4 +3835,8 @@ public sealed partial class Plugin {
             }
         }
     }
+}
+
+internal sealed partial class Rig {
+    internal Quaternion[]? RestTurns;                                    // (each bone's turn at rest: RestTurn)
 }

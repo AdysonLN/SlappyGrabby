@@ -28,7 +28,6 @@ public sealed partial class Plugin {
 
     private readonly System.Collections.Generic.Dictionary<(nint Pose, int Bone), (hkQsTransformf Base, hkQsTransformf Result)> povWritten = new();
     private nint povWrittenOn;   // (whose: in GPose "you" is another one, your copy there)
-    private readonly System.Collections.Generic.Dictionary<nint, (nint Skeleton, int Count, int[] Tree)> povHeadTrees = new();   // (with the skeleton it was found in: another at that pose's address, found again)
 
     /// <summary>(The bone update, last) the head and all on it shrunk to nothing - round where it sits on the neck - in
     /// every skeleton of yours that has it: the body's (ears), the face's and the hair's (each drawn from its own).
@@ -89,9 +88,9 @@ public sealed partial class Plugin {
 
     /// <summary>The head bone and all under it, in this skeleton (none: it hasn't the head).</summary>
     private unsafe int[] PovHeadTree(hkaPose* pose) {
-        var key = (nint)pose;
+        var rig = Skeletons.Of(pose);
+        if(rig.HeadTree is { } known) return known;
         var bones = pose->Skeleton->Bones;
-        if(povHeadTrees.TryGetValue(key, out var was) && was.Skeleton == (nint)pose->Skeleton && was.Count == bones.Length) return was.Tree;
         var tree = Array.Empty<int>();
         var parents = pose->Skeleton->ParentIndices;
         var head = -1;
@@ -103,9 +102,7 @@ public sealed partial class Plugin {
             for(var i = head + 1; i < bones.Length && i < parents.Length; i++) { int parent = parents[i]; if(parent >= 0 && inside[parent]) { inside[i] = true; list.Add(i); } }
             tree = list.ToArray();
         }
-        if(povHeadTrees.Count > 32) povHeadTrees.Clear();
-        povHeadTrees[key] = ((nint)pose->Skeleton, bones.Length, tree);
-        return tree;
+        return rig.HeadTree = tree;
     }
 
     /// <summary>Not wanted now: what's still as we left it put back as it was (the face's skeleton keeps it otherwise).</summary>
@@ -130,4 +127,8 @@ public sealed partial class Plugin {
         povHeadShrunk = shrunk;
         if(LoggingOn) Log.Warning(shrunk ? $"[povhead] head shrunk ({how})" : "[povhead] head back");
     }
+}
+
+internal sealed partial class Rig {
+    internal int[]? HeadTree;                                               // (the head and all under it, none: it hasn't one)
 }

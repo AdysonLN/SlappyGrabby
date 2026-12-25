@@ -29,7 +29,7 @@ public sealed partial class Plugin {
     internal sealed class LeashRope {
         public readonly Vector3[] At = new Vector3[LeashBones], Was = new Vector3[LeashBones];
         public bool Started;
-        public nint Skeleton;                         // (the minion's skeleton the bone indices are for)
+        public Rig? Rig;                              // (the minion's skeleton the bone indices are for)
         public readonly int[] Index = new int[LeashBones];
         public DateTime SeenAt;
         public readonly Vector3[] Before = new Vector3[LeashBones];   // (last frame's: how much the chain moves - its jingle)
@@ -1086,24 +1086,19 @@ public sealed partial class Plugin {
 
     // (the stand-ins' j_leash_NN bones by number, looked up once per skeleton - by name every frame it was a string made
     // for every bone it went past, and the cum stand-ins have 64 of them)
-    private static readonly Dictionary<nint, (int Length, int[] Index)> leashBoneCache = new();
     internal static unsafe int LeashBoneN(hkaPose* pose, int k) {
-        var key = (nint)pose->Skeleton;
-        var bones = pose->Skeleton->Bones;
-        lock(leashBoneCache) {
-        if(!leashBoneCache.TryGetValue(key, out var c) || c.Length != bones.Length) {
-            var index = new int[256];
+        var rig = Skeletons.Of(pose);
+        if(rig.LeashBones is not { } index) {
+            var bones = pose->Skeleton->Bones;
+            index = new int[256];
             Array.Fill(index, -1);
             for(var i = 0; i < bones.Length; i++) {
                 var name = bones[i].Name.String;
                 if(name != null && name.Length is 10 or 11 && name.StartsWith("j_leash_", StringComparison.Ordinal) && int.TryParse(name.AsSpan(8), out var n) && n is >= 0 and < 256) index[n] = i;
             }
-            if(leashBoneCache.Count > 256) leashBoneCache.Clear();
-            c = (bones.Length, index);
-            leashBoneCache[key] = c;
+            rig.LeashBones = index;
         }
-        return k is >= 0 and < 256 ? c.Index[k] : -1;
-        }
+        return k is >= 0 and < 256 ? index[k] : -1;
     }
 
     internal static unsafe int LeashBone(hkaPose* pose, string name) {
@@ -1387,8 +1382,8 @@ public sealed partial class Plugin {
         var pose = MinionPose(minion, out var skeleton);
         // (not skipped when the pose is out of sync: a skipped frame drew the leash as modelled, at the minion - gone)
         if(pose == null || skeleton == null) return;
-        if(rope.Skeleton != (nint)pose->Skeleton) {
-            rope.Skeleton = (nint)pose->Skeleton;
+        if(Skeletons.Of(pose) is var rig && rope.Rig != rig) {
+            rope.Rig = rig;
             for(var i = 0; i < LeashBones; i++) rope.Index[i] = LeashBone(pose, $"j_leash_{i:00}");
         }
         foreach(var index in rope.Index) if(index < 0) return;
@@ -2219,4 +2214,8 @@ public sealed partial class Plugin {
         var m = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
         return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(m));
     }
+}
+
+internal sealed partial class Rig {
+    internal int[]? LeashBones;                                             // (j_leash_NN by number: LeashBoneN)
 }

@@ -96,7 +96,7 @@ public sealed partial class Plugin {
            !ObjectAlive(pick.Actor) || (!pick.Idle && LalaGuard(pick.Actor)))) pick = null;
         if(posedDroolPick is { } old && old != pick && faceWrites.TryGetValue(old.Actor, out var w)) {
             var pose = ObjectAlive(old.Actor) ? FacePose(old.Actor, alternateJaw: true) : null;
-            if(pose != null && faceShapes.TryGetValue(old.Actor, out var shape) && shape.Skeleton == (nint)pose->Skeleton &&
+            if(pose != null && faceShapes.TryGetValue(old.Actor, out var shape) && shape.Rig == Skeletons.Of(pose) &&
                pose->ModelPose.Length >= w.Result.Length) {
                 for(var i = 0; i < w.Result.Length; i++)
                     if(SameBone(pose->ModelPose[i], w.Result[i])) pose->ModelPose[i] = w.Base[i];

@@ -62,8 +62,7 @@ public sealed partial class Plugin {
         public Matrix4x4[] Bones = Array.Empty<Matrix4x4>();
         public MeasuredBone[] Now = Array.Empty<MeasuredBone>();   // (as NowNeeds.All, on this skeleton)
         public MeasuredNeeds? NowNeeds;                            // (the bones Now was made for)
-        public nint Skeleton;
-        public int SkeletonBones;
+        public Rig? Rig;                                       // (...and that skeleton)
         public int Recorded = -10, RecordedBefore = -10;       // (the last two frames RecordPre took its bones)
         public int OwnRecorded = -10;                          // (...and the last MeasuredRecord did)
     }
@@ -325,7 +324,7 @@ public sealed partial class Plugin {
     private unsafe void MeasuredRecord(nint actor) {
         if(!measured.TryGetValue(actor, out var m) || m.NowNeeds == null || m.NowNeeds.Of != m.Body || !MeasuredSame(actor, m)) return;
         var pose = Pose(actor, out _);
-        if(pose == null || (nint)pose->Skeleton != m.Skeleton) return;
+        if(pose == null || Skeletons.Of(pose) != m.Rig) return;
         var model = pose->GetSyncedPoseModelSpace();
         if(model == null) return;
         m.OwnRecorded = renderFrame;
@@ -460,7 +459,7 @@ public sealed partial class Plugin {
         var needs = forHits ?? m.Needs;
         if(pose == null || m.Body is not { } measuredBody || needs == null || needs.Of != measuredBody || m.Seen.Length < measuredBody.Bones.Length) return null;
         bodies.TryGetValue(actor, out var body);
-        if(m.NowNeeds != needs || m.Skeleton != (nint)pose->Skeleton || m.SkeletonBones != pose->Skeleton->Bones.Length) MeasuredMap(m, needs, pose, body ?? new Body { Actor = actor });
+        if(m.NowNeeds != needs || m.Rig != Skeletons.Of(pose)) MeasuredMap(m, needs, pose, body ?? new Body { Actor = actor });
         // (posed by a kiss, after this: as drawn last frame)
         var drawn = !posed && body != null && body.KissPosedFrame >= renderFrame - 2 && !(skins.TryGetValue(actor, out var cloud) && cloud.ClimaxPosedFrame == renderFrame) ? body.Drawn : null;
         // (what Customize+ does: only as measured on the last frame's bones - left from longer ago, it has the change of
@@ -496,10 +495,10 @@ public sealed partial class Plugin {
         var of = needs.Of;
         var now = Array.ConvertAll(needs.All, b => new MeasuredBone { At = BoneIndex(body, pose, of.Bones[b].Name), Asked = -10, Recorded = -10, Changed = -10, Hidden = -20 });
         // (only its surface came or went: what's known of Customize+ on the outfit's own bones stays)
-        if(m.NowNeeds?.Of == of && m.Skeleton == (nint)pose->Skeleton && m.SkeletonBones == pose->Skeleton->Bones.Length) Array.Copy(m.Now, now, needs.Own);
+        if(m.NowNeeds?.Of == of && m.Rig == Skeletons.Of(pose)) Array.Copy(m.Now, now, needs.Own);
         m.Now = now;
         if(m.Bones.Length != of.Bones.Length) m.Bones = new Matrix4x4[of.Bones.Length];
-        (m.NowNeeds, m.Skeleton, m.SkeletonBones) = (needs, (nint)pose->Skeleton, pose->Skeleton->Bones.Length);
+        (m.NowNeeds, m.Rig) = (needs, Skeletons.Of(pose));
     }
 
     // ---------------------------------------------------------------- what goes by it

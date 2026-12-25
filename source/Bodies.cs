@@ -17,9 +17,7 @@ public sealed partial class Plugin {
     /// <summary>One character's springs and where its bones are in its skeleton.</summary>
     internal sealed partial class Body {
         public nint Actor;
-        public nint Skeleton;                      // hkaSkeleton*, to notice a redraw
-        public int BoneCount;                      // (and its bone count: a new skeleton can be made where the old one was)
-        public Dictionary<string, int>? Names;   // every bone's name -> its index, read once per skeleton (null: not yet / a new skeleton)
+        public Rig? Rig;                           // the skeleton all this is of: another one, and it's let go of (BoneNames)
         public readonly BoneSpring?[] Springs = new BoneSpring?[ZoneDef.All.Length];
         public readonly Dictionary<int, Written> Last = new();   // by bone index
         public readonly Dictionary<int, Written> Jiggled = new();   // (what the jiggle wrote last, by bone index - it comes after everything that starts from StartOf)
@@ -85,27 +83,17 @@ public sealed partial class Plugin {
 
     /// <summary>The skeleton's bones by name - and what's kept for another skeleton let go of.</summary>
     internal static unsafe Dictionary<string, int> BoneNames(Body body, hkaPose* pose) {
-        if(body.Skeleton != (nint)pose->Skeleton || body.BoneCount != pose->Skeleton->Bones.Length) {
-            body.Skeleton = (nint)pose->Skeleton;
-            body.BoneCount = pose->Skeleton->Bones.Length;
-            body.Names = null;
+        if(body.Rig is { } had && had.IsNow(pose->Skeleton)) return had.Names;   // (asked thousands of times a frame)
+        var rig = Skeletons.Of(pose);
+        if(rig != body.Rig) {
+            body.Rig = rig;
             body.Arms = null;
             body.Last.Clear();
             body.Jiggled.Clear();
             body.Subtrees.Clear();
             body.Carried.Clear();
         }
-        // (every bone's name read once per skeleton - not each bone's again for each name asked: made whole, then put
-        // in place in one go; the first of two bones with the same name is the one, as it was)
-        var names = body.Names;
-        if(names == null) {
-            var bones = pose->Skeleton->Bones;
-            var built = new Dictionary<string, int>(bones.Length, StringComparer.Ordinal);
-            for(var i = 0; i < bones.Length; i++)
-                if(bones[i].Name.String is { } key) built.TryAdd(key, i);
-            body.Names = names = built;
-        }
-        return names;
+        return rig.Names;
     }
 
     private Body BodyFor(nint actor) {

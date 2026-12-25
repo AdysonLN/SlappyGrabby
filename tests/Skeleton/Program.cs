@@ -1,0 +1,229 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+
+namespace GrabbySlappy.Tests;
+
+// What's found out about a skeleton belongs to that one: another one made at the same address, with as many bones, is looked at itself
+// (source/Skeletons.cs). The built GrabbySlappy.dll, started outside the game (tests/Contracts/Headless.cs), on skeletons made up here.
+//   dotnet run            today's Debug build
+internal static unsafe class Program {
+    private static int failed;
+    private static Headless h = null!;
+
+    private static void Check(string what, bool ok, object? saw = null) {
+        Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}{(ok ? "" : $": {saw}")}");
+        if(!ok) failed++;
+    }
+
+    private static void Case(string what, Func<(bool Ok, object? Saw)> right) {
+        try { var (ok, saw) = right(); Check(what, ok, saw); } catch(Exception ex) { Check(what, false, (ex.InnerException ?? ex).ToString()); }
+    }
+
+    // ---- skeletons
+
+    private readonly record struct Bone(string Name, int Parent, Vector3 At, Quaternion Turn);
+
+    /// <summary>A place in memory with room for a skeleton, and a pose of it.</summary>
+    private sealed class Place(int most) {
+        public readonly hkaSkeleton* Skeleton = (hkaSkeleton*)NativeMemory.AllocZeroed((nuint)sizeof(hkaSkeleton));
+        public readonly hkaPose* Pose = (hkaPose*)NativeMemory.AllocZeroed((nuint)sizeof(hkaPose));
+        private readonly hkaBone* bones = (hkaBone*)NativeMemory.AllocZeroed((nuint)(sizeof(hkaBone) * most));
+        private readonly hkQsTransformf* rest = (hkQsTransformf*)NativeMemory.AlignedAlloc((nuint)(sizeof(hkQsTransformf) * most), 16), model = (hkQsTransformf*)NativeMemory.AlignedAlloc((nuint)(sizeof(hkQsTransformf) * most), 16);
+        private readonly short* parents = (short*)NativeMemory.AllocZeroed((nuint)(sizeof(short) * most));
+
+        /// <summary>This skeleton is there from now on: all of it exactly where the last one was.</summary>
+        public Place Make(params Bone[] all) {
+            for(var i = 0; i < all.Length; i++) {
+                *(nint*)&bones[i].Name = Text(all[i].Name);
+                parents[i] = (short)all[i].Parent;
+                rest[i] = model[i] = At(all[i].At, all[i].Turn);
+            }
+            Skeleton->Bones.Data = bones;
+            Skeleton->Bones.Length = all.Length;
+            Skeleton->ReferencePose.Data = rest;
+            Skeleton->ReferencePose.Length = all.Length;
+            Skeleton->ParentIndices.Data = parents;
+            Skeleton->ParentIndices.Length = all.Length;
+            Pose->ModelPose.Data = model;
+            Pose->ModelPose.Length = all.Length;
+            Pose->Skeleton = Skeleton;
+            Pose->ModelInSync = 1;
+            return this;
+        }
+    }
+
+    private static hkQsTransformf At(Vector3 at, Quaternion turn) {
+        hkQsTransformf t = default;
+        (t.Translation.X, t.Translation.Y, t.Translation.Z) = (at.X, at.Y, at.Z);
+        (t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W) = (turn.X, turn.Y, turn.Z, turn.W);
+        (t.Scale.X, t.Scale.Y, t.Scale.Z) = (1, 1, 1);
+        return t;
+    }
+
+    private static readonly Dictionary<string, nint> texts = new();
+    private static nint Text(string text) {
+        if(texts.TryGetValue(text, out var at)) return at;
+        var bytes = Encoding.UTF8.GetBytes(text + "\0");
+        var to = (byte*)NativeMemory.AlignedAlloc((nuint)bytes.Length, 16);   // (the lowest bit's a flag)
+        bytes.CopyTo(new Span<byte>(to, bytes.Length));
+        return texts[text] = (nint)to;
+    }
+
+    private static Quaternion Round(float degrees) => Quaternion.CreateFromAxisAngle(Vector3.UnitZ, degrees * MathF.PI / 180);
+    private static Bone[] Chain(float high, float degrees, params string[] names) =>
+        names.Select((name, i) => new Bone(name, i - 1, new Vector3(0, high, 0.01f * i), Round(degrees))).ToArray();
+
+    // ---- the plugin
+
+    private static Type Of(string type) => Headless.Dll.GetType("GrabbySlappy." + type, true)!;
+    private static void Phase() => Of("Presence").GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+    private static object Rig(Place p) => Of("Skeletons").GetMethod("Of", Headless.Any, [typeof(hkaPose*)])!.Invoke(null, [Pointer.Box(p.Pose, typeof(hkaPose*))])!;
+    private static object? Call(string method, params object?[] args) => h.Call(method, args);
+    private static object Ptr(Place p) => Pointer.Box(p.Pose, typeof(hkaPose*));
+    private static bool Same(Quaternion a, Quaternion b) => MathF.Abs(Quaternion.Dot(a, b)) > 0.99999f;
+    private static object BodyOf() => Headless.New("Body");
+
+    private static int Main() {
+        Headless.Load(Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        return Run();
+    }
+
+    // (Dalamud's own dlls are only found from there on)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static int Run() {
+        Headless.Around(Headless.Someone("Testa Probe", 0, new(100, 5, 80)));
+        h = Headless.Start();
+
+        // ---- the same one, another one
+        Case("asked again in the same phase and in the next: the same", () => {
+            var p = new Place(8).Make(Chain(1, 10, "a", "b", "c"));
+            Phase();
+            var first = Rig(p);
+            var again = Rig(p);
+            Phase();
+            return (first == again && first == Rig(p), null);
+        });
+        Case("another one at its place, with as many bones, seen in the next phase", () => {
+            var p = new Place(8).Make(Chain(1, 10, "a", "b", "c"));
+            Phase();
+            var first = Rig(p);
+            p.Make(Chain(1.2f, 10, "a", "b", "c"));
+            Phase();
+            return (first != Rig(p), null);
+        });
+        Case("...one that rests the same, its bones called otherwise", () => {
+            var p = new Place(8).Make(Chain(1, 10, "a", "b", "c"));
+            Phase();
+            var first = Rig(p);
+            p.Make(Chain(1, 10, "a", "c", "b"));
+            Phase();
+            return (first != Rig(p), null);
+        });
+        Case("...one with more bones, at once", () => {
+            var p = new Place(8).Make(Chain(1, 10, "a", "b", "c"));
+            Phase();
+            var first = Rig(p);
+            p.Make(Chain(1, 10, "a", "b", "c", "d"));
+            return (first != Rig(p), null);
+        });
+        Case("one without a bone doesn't fail", () => (Rig(new Place(1).Make()) != null, null));
+        Case("two hundred bones, the last one another: told", () => {
+            var names = Enumerable.Range(0, 200).Select(i => $"b{i}").ToArray();
+            var bones = Chain(0.01f, 1, names);
+            var p = new Place(200).Make(bones);
+            Phase();
+            var first = Rig(p);
+            bones[^1] = bones[^1] with { At = new(0, 0.02f, 0) };
+            p.Make(bones);
+            Phase();
+            return (first != Rig(p), null);
+        });
+
+        // ---- what's kept
+        Case("a body's bones by name: the new one's, and what was written on the old one's let go of", () => {
+            var p = new Place(8).Make(Chain(1, 10, "n_root", "j_kosi", "j_kao"));
+            Phase();
+            var body = BodyOf();
+            int Index(string name) => (int)Call("BoneIndex", body, Ptr(p), name)!;
+            var was = Index("j_kao");
+            var last = (IDictionary)Headless.Field(body.GetType(), "Last")!.GetValue(body)!;
+            last[2] = Activator.CreateInstance(Of("Plugin+Written"));
+            var kept = Index("j_kosi") == 1 && last.Count == 1;
+            p.Make(Chain(1, 10, "n_root", "j_kao", "j_kosi"));
+            Phase();
+            return (was == 2 && kept && Index("j_kao") == 1 && last.Count == 0, $"{was} {kept} {Index("j_kao")} {last.Count}");
+        });
+        Case("how a bone rests: the new one's (hands-9)", () => {
+            var p = new Place(8).Make(Chain(1, 10, "n_root", "j_te_l"));
+            Phase();
+            var was = (Quaternion)Call("RestTurn", Ptr(p), 1)!;
+            p.Make(Chain(1, 40, "n_root", "j_te_l"));
+            Phase();
+            var now = (Quaternion)Call("RestTurn", Ptr(p), 1)!;
+            return (Same(was, Round(20)) && Same(now, Round(80)) && (Quaternion)Call("RestTurn", Ptr(p), -1)! == Quaternion.Identity, $"{was} {now}");
+        });
+        Case("a face's bones by name, those kept and those that tell (intimate-7)", () => {
+            var p = new Place(8).Make(Chain(1, 0, "j_kao", "j_f_eye_l", "j_f_hoho_l"));
+            Phase();
+            bool Eye(int i) => (bool)Call("KeepFaceBone", Ptr(p), i)!;
+            bool Tells(int i) => ((bool[])Call("FaceTells", Ptr(p))!)[i];
+            int Named(string name) => ((Dictionary<string, int>)Call("FaceBoneIndex", Ptr(p))!)[name];
+            var was = Eye(1) && !Eye(2) && !Tells(1) && Tells(2) && Named("j_f_eye_l") == 1;
+            p.Make(Chain(1, 0, "j_kao", "j_f_hoho_l", "j_f_eye_l"));
+            Phase();
+            return (was && !Eye(1) && Eye(2) && Tells(1) && !Tells(2) && Named("j_f_eye_l") == 2, was);
+        });
+        Case("what hangs off a bone", () => {
+            var p = new Place(8).Make(new Bone("a", -1, default, Round(0)), new("b", 0, default, Round(0)), new("c", 1, default, Round(0)));
+            Phase();
+            var was = ((int[])Call("JiggleBelow", Ptr(p), 1)!).Length;
+            p.Make(new Bone("a", -1, default, Round(0)), new("b", 0, default, Round(0)), new("c", 0, default, Round(0)));
+            Phase();
+            return (was == 1 && ((int[])Call("JiggleBelow", Ptr(p), 1)!).Length == 0, was);
+        });
+        Case("which way a shaft bone points", () => {
+            Bone[] Shaft(Vector3 way) => Enumerable.Range(0, 6).Select(i => new Bone($"iv_ochinko_{(char)('a' + i)}", i - 1, way, Quaternion.Identity)).ToArray();
+            var p = new Place(8).Make(Shaft(Vector3.UnitX));
+            Phase();
+            var was = (int)Call("SoftAlongAxis", BodyOf(), Ptr(p), 1)!;
+            p.Make(Shaft(Vector3.UnitZ));
+            Phase();
+            var now = (int)Call("SoftAlongAxis", BodyOf(), Ptr(p), 1)!;
+            return (was == 0 && now == 2, $"{was} {now}");
+        });
+        Case("a stand-in's bones by number", () => {
+            var p = new Place(8).Make(Chain(1, 0, "n_root", "j_leash_00", "j_leash_01"));
+            Phase();
+            var was = (int)Call("LeashBoneN", Ptr(p), 1)!;
+            p.Make(Chain(1, 0, "n_root", "j_leash_01", "j_leash_00"));
+            Phase();
+            return (was == 2 && (int)Call("LeashBoneN", Ptr(p), 1)! == 1 && (int)Call("LeashBoneN", Ptr(p), 300)! == -1, was);
+        });
+
+        // ---- how many
+        Case("more than there's room for: the ones not asked for the longest go, those of this phase stay", () => {
+            var kept = new Place(2).Make(Chain(1, 0, "kept"));
+            Phase();
+            var rig = Rig(kept);
+            var others = Enumerable.Range(0, 1200).Select(i => new Place(1).Make(Chain(i, 0, "x"))).ToArray();
+            for(var i = 0; i < others.Length; i++) {
+                if(i % 100 == 0) { Phase(); if(Rig(kept) != rig) return (false, $"the one in use went, at {i}"); }
+                Rig(others[i]);
+            }
+            var count = (int)Of("Skeletons").GetProperty("Count", Headless.Any)!.GetValue(null)!;
+            return (count is > 700 and <= 1024 && Rig(kept) == rig, count);
+        });
+
+        Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+}

@@ -20,7 +20,6 @@ public sealed partial class Plugin {
         public float FarMix;       // (0 to 1 toward that, eased)
     }
     private readonly Dictionary<(nint Actor, int Side), GripState> gripStates = ByAddress.Map<(nint Actor, int Side), GripState>(k => k.Actor);
-    private Dictionary<(nint Skeleton, int Bone), (Vector3 Dir, Vector3 Pad)> gripBoneLocal = new();
 
     private static readonly string[] GripBones3 = { "j_hito_a", "j_hito_b", "iv_hito_c", "j_naka_a", "j_naka_b", "iv_naka_c", "j_kusu_a", "j_kusu_b", "iv_kusu_c",
                                                     "j_ko_a", "j_ko_b", "iv_ko_c", "j_oya_a", "j_oya_b" };
@@ -115,8 +114,8 @@ public sealed partial class Plugin {
         var s = SideName[side];
         var index = BoneIndex(body, pose, $"{name}_{s}");
         if(index < 0) return null;
-        var key = ((nint)pose->Skeleton, index);
-        if(gripBoneLocal.TryGetValue(key, out var known)) return known;
+        var kept = Skeletons.Of(pose).GripBones;
+        if(kept.TryGetValue(index, out var known)) return known;
         if(!GripFrame(body, pose, side, true, out _, out var x, out var y, out var z, out _)) return null;
         var rest = RestTransform(pose, index);
         var nextIndex = next != null ? BoneIndex(body, pose, $"{next}_{s}") : -1;
@@ -133,8 +132,7 @@ public sealed partial class Plugin {
         } else pad = SafeNormal(y - dir * Vector3.Dot(y, dir), y);
         var back = Quaternion.Inverse(rest.Turn);
         var local = (Vector3.Transform(dir, back), Vector3.Transform(pad, back));
-        if(gripBoneLocal.Count > 4096) gripBoneLocal.Clear();
-        gripBoneLocal[key] = local;
+        kept[index] = local;
         return local;
     }
 
@@ -196,4 +194,8 @@ public sealed partial class Plugin {
         }
         return true;
     }
+}
+
+internal sealed partial class Rig {
+    internal readonly Dictionary<int, (Vector3 Dir, Vector3 Pad)> GripBones = new();   // (GripLocal)
 }

@@ -71,26 +71,8 @@ not an address, the number of a stand-in's place:
 never anything in it:
   Plugin.dpsFingerNone
 
-by skeleton, pose or bone: whose it was isn't known by it. Found again when the bones aren't as many, or emptied when it's full:
-  Plugin.carrySkeletons
-  Plugin.fightSkeletons
-  Plugin.faceKeptOf
-  Plugin.faceTellsOf
-  Plugin.faceBoneIndex
-  Plugin.restTurns
-  Plugin.gripBoneLocal
-  Plugin.jiggleBelow
-  Plugin.leashBoneCache
-  Plugin.mouthRows
-  Plugin.mouthLogged
-  Plugin.povHeadTrees
-  Plugin.softAxes
-  Plugin.softRests
-  Plugin.eyeBonesOf
-  Plugin.rpHandForms
-  Plugin.seatOffsets
-  Plugin.weaponLimbsIn
-  Plugin.holeFits
+by skeleton, looked at again each phase whether it's still that one, and the only one that is: the rest is kept on its Rig (source/Skeletons.cs):
+  Skeletons.known
 
 by pose: what was last written there, good only while that's still what's on the bone:
   Plugin.jiggleWritten

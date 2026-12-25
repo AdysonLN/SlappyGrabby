@@ -1054,9 +1054,9 @@ public sealed partial class Plugin {
     private const float SeatTiltMost = 15f;  // (degrees: tilted onto the skin no further than this - the lift takes the rest)
     private const float SeatReach = 0.03f;  // (m, in the world: how far round a sample the skin's looked for - none that near: out of it)
     // (each skeleton's hands, left and right: the five samples against the palm's middle, in the hand's own frame - along the
-    // fingers, along the palm's facing, across - from the skeleton's reference pose, with its bone count then (another count:
-    // another skeleton at that spot - read again) and FlipPalm as they're turned for; null: the bones weren't there, at TriedAt)
-    private readonly Dictionary<(nint Skeleton, int Side), (Vector3[]? Offsets, int Bones, bool Flipped, long TriedAt)> seatOffsets = new();
+    // fingers, along the palm's facing, across - from the skeleton's reference pose, and FlipPalm as they're turned for; null:
+    // the bones weren't there, at TriedAt)
+    internal readonly record struct SeatSamples(Vector3[]? Offsets, bool Flipped, long TriedAt);
     private const long SeatRetry = 1000;   // (ms: bones that weren't readable looked for again this often, not every frame)
     private bool seatReadout;   // (DebugSeat has been read: the samples' height as posed worked out too - five more lookups a frame)
 
@@ -1066,16 +1066,16 @@ public sealed partial class Plugin {
     /// again a second on).</summary>
     private unsafe Vector3[]? SeatOffsets(Body body, hkaPose* pose, int side) {
         if(pose == null || pose->Skeleton == null) return null;
-        var key = ((nint)pose->Skeleton, side);
+        var seats = Skeletons.Of(pose).HandSeats;
         var count = pose->Skeleton->ReferencePose.Length;
         var now = Environment.TickCount64;
-        if(seatOffsets.TryGetValue(key, out var known) && known.Bones == count) {
+        if(seats[side] is { } known) {
             if(known.Offsets is not { } cached) { if(now - known.TriedAt < SeatRetry) return null; }
             else {
                 // (FlipPalm turns the palm's facing round - and with it across: those two the other way, at once)
                 if(known.Flipped != config.FlipPalm) {
                     for(var k = 0; k < cached.Length; k++) cached[k] = new Vector3(cached[k].X, -cached[k].Y, -cached[k].Z);
-                    seatOffsets[key] = (cached, count, config.FlipPalm, known.TriedAt);
+                    seats[side] = known with { Flipped = config.FlipPalm };
                 }
                 return cached;
             }
@@ -1106,7 +1106,7 @@ public sealed partial class Plugin {
                 }
             }
         }
-        seatOffsets[key] = (offsets, count, config.FlipPalm, now);
+        seats[side] = new(offsets, config.FlipPalm, now);
         return offsets;
     }
 
@@ -1160,4 +1160,8 @@ public sealed partial class Plugin {
         roll = MathF.Asin(Math.Clamp(hold.SeatSlope.Y, -1, 1)) * 180 / MathF.PI;
         return true;
     }
+}
+
+internal sealed partial class Rig {
+    internal readonly Plugin.SeatSamples?[] HandSeats = new Plugin.SeatSamples?[2];   // (SeatOffsets)
 }

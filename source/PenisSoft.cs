@@ -714,12 +714,10 @@ public sealed partial class Plugin {
         }
     }
 
-    private readonly Dictionary<(nint Skeleton, int K), int> softAxes = new();
-
     /// <summary>Which of a shaft bone's own axes runs along the shaft (to the next one) - as the skeleton rests.</summary>
     private unsafe int SoftAlongAxis(Body body, hkaPose* pose, int k) {
-        var key = ((nint)pose->Skeleton, k);
-        if(softAxes.TryGetValue(key, out var axis)) return axis;
+        var kept = Skeletons.Of(pose).SoftAxes;
+        if(kept.TryGetValue(k, out var axis)) return axis;
         axis = -1;
         int b = BoneIndex(body, pose, ErectBones[k]), next = BoneIndex(body, pose, ErectBones[k + 1]);
         if(b >= 0 && next >= 0) {
@@ -731,8 +729,7 @@ public sealed partial class Plugin {
                 axis = local.X >= local.Y && local.X >= local.Z ? 0 : local.Y >= local.Z ? 1 : 2;
             }
         }
-        if(softAxes.Count > 2048) softAxes.Clear();
-        return softAxes[key] = axis;
+        return kept[k] = axis;
     }
 
     /// <summary>Both balls made bigger or smaller (round where each hangs from) - with all that hangs off them.</summary>
@@ -776,4 +773,8 @@ public sealed partial class Plugin {
             remote.PenisSwing = (Math.Clamp(up, 0f, 180f), Math.Clamp(down, 0f, 180f), Math.Clamp(loose, 0.1f, 2f), lean, outCm, raiseCm);
         }
     }
+}
+
+internal sealed partial class Rig {
+    internal readonly Dictionary<int, int> SoftAxes = new();                // (SoftAlongAxis)
 }

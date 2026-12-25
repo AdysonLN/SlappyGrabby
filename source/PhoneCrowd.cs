@@ -250,14 +250,18 @@ public sealed partial class Plugin {
     }
 
     // (each face's head and eye bones, by its skeleton: looked for once - every name read each frame, for a crowd, is a lot)
-    private readonly Dictionary<nint, (int Head, int Left, int Right)> eyeBonesOf = new();
     private unsafe (int Head, int Left, int Right) EyeBonesIn(hkaSkeleton* skeleton) {
-        if(eyeBonesOf.TryGetValue((nint)skeleton, out var known) && known.Head < skeleton->Bones.Length && known.Left < skeleton->Bones.Length && known.Right < skeleton->Bones.Length) return known;
+        var rig = Skeletons.Of(skeleton);
+        if(rig.EyeBones is { } known) return known;
         var found = (Head: -1, Left: -1, Right: -1);
         var bones = skeleton->Bones;
         for(var i = 0; i < bones.Length; i++)
             switch(bones[i].Name.String) { case "j_kao": found.Head = i; break; case "j_f_eye_l": found.Left = i; break; case "j_f_eye_r": found.Right = i; break; }
-        if(eyeBonesOf.Count > 256) eyeBonesOf.Clear();
-        return eyeBonesOf[(nint)skeleton] = found;
+        rig.EyeBones = found;
+        return found;
     }
+}
+
+internal sealed partial class Rig {
+    internal (int Head, int Left, int Right)? EyeBones;
 }

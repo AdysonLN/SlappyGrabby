@@ -96,7 +96,7 @@ public sealed partial class Plugin {
         public string Look = string.Empty;
         public string From = string.Empty;                 // (a pair's: whose - their code - and their number for it)
         public int Theirs, Said;                            // (Said: how many things have been done with it - told, a pair begins one as it changes: from 0, the first is 1)
-        public nint Skeleton;                              // (the stand-in's: its bones, where they are at rest)
+        public Rig? Rig;                                   // (the stand-in's skeleton: its bones, where they are at rest)
         public int[] Bones = Array.Empty<int>();
         public Part[] Rest = Array.Empty<Part>();
         public Vector3 DrawnAt;                            // (as shown, on its way somewhere or there)
@@ -1310,16 +1310,17 @@ public sealed partial class Plugin {
 
     /// <summary>The bones a prop has in that skeleton, and where they are at rest.</summary>
     internal static unsafe bool RpKnowBones(RpItem kept, hkaPose* pose, int count) {
-        if(kept.Skeleton == (nint)pose->Skeleton && kept.Bones.Length == count) return true;
+        var rig = Skeletons.Of(pose);
+        if(kept.Rig == rig && kept.Bones.Length == count) return true;
         kept.Bones = new int[count];
         kept.Rest = new Part[count];
         for(var i = 0; i < count; i++) {
             kept.Bones[i] = LeashBone(pose, $"j_leash_{i:00}");
-            if(kept.Bones[i] < 0) { kept.Skeleton = 0; kept.Bones = Array.Empty<int>(); return false; }
+            if(kept.Bones[i] < 0) { kept.Rig = null; kept.Bones = Array.Empty<int>(); return false; }
             var rest = RestTransform(pose, kept.Bones[i]);
             kept.Rest[i] = new Part(rest.At, rest.Turn, rest.Scale);
         }
-        kept.Skeleton = (nint)pose->Skeleton;
+        kept.Rig = rig;
         return true;
     }
 

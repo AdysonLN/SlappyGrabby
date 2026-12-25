@@ -378,7 +378,6 @@ public sealed partial class Plugin {
 
     // (this frame's: measured once every plugin's done with the bones)
     private readonly List<(nint Pose, SoftState State, int[] Bones, int[] Axes, float Length, float Across)> softDrawnNow = new();
-    private readonly Dictionary<nint, (float Length, Vector3[] Scale)> softRests = new();   // (by skeleton: the shaft as it rests)
 
     /// <summary>Eve's soft shaft thinned across (its length's done already), as soft as it is.</summary>
     private unsafe void SoftThinEve(Body body, hkaPose* pose, SoftState s, float eased, float length, float free) {
@@ -404,7 +403,8 @@ public sealed partial class Plugin {
         foreach(var (p, s, bones, axes, length, across) in softDrawnNow) {
             var pose = (hkaPose*)p;
             if(pose->Skeleton == null || pose->ModelInSync == 0) continue;
-            if(!softRests.TryGetValue((nint)pose->Skeleton, out var rest)) {
+            var rig = Skeletons.Of(pose);
+            if(rig.SoftRest is not { } rest) {
                 rest = (0f, new Vector3[bones.Length]);
                 var was = Vector3.Zero;
                 for(var k = 0; k < bones.Length; k++) {
@@ -413,8 +413,7 @@ public sealed partial class Plugin {
                     if(k > 0) rest.Length += Vector3.Distance(was, at);
                     was = at;
                 }
-                if(softRests.Count > 512) softRests.Clear();
-                softRests[(nint)pose->Skeleton] = rest;
+                rig.SoftRest = rest;
             }
             float joints = 0f, along = 0f, wide = 0f;
             for(var k = 1; k < bones.Length; k++) {
@@ -451,4 +450,8 @@ public sealed partial class Plugin {
         }
         softDrawnNow.Clear();
     }
+}
+
+internal sealed partial class Rig {
+    internal (float Length, Vector3[] Scale)? SoftRest;                     // (the shaft as it rests)
 }

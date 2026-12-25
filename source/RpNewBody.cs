@@ -50,11 +50,9 @@ public sealed partial class Plugin {
         // (and what was found in its skeletons, by where those were: the next ones can be in the same place)
         foreach(var key in anyBoneCache.Keys) if(key.Actor == who) anyBoneCache.TryRemove(key, out _);
         foreach(var key in anyBoneMissing.Keys) if(key.Actor == who) anyBoneMissing.TryRemove(key, out _);
-        // (new ones, not these emptied: the UI may be reading them)
-        (restTurns, gripBoneLocal) = (new(), new());
         // (what Customize+ did to the last one)
         var body = BodyFor(who);
-        foreach(var had in new[] { body, HandBody(who) }) (had.Skeleton, had.Drawn) = (0, null);   // (its bones' names read again)
+        foreach(var had in new[] { body, HandBody(who) }) (had.Rig, had.Drawn) = (null, null);   // (all that's of its bones let go of)
         (body.Pre, body.Delta, body.LocalDelta, body.Post, body.Drawn) = (null, null, null, null, null);
         body.Legs.Forget();
         if(faceWrites.TryGetValue(who, out var face)) face.DrawnShift = Matrix4x4.Identity;

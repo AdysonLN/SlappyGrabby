@@ -90,8 +90,7 @@ public sealed partial class Plugin {
 
     /// <summary>Someone whose arms are told: their bones, and where each arm is.</summary>
     internal sealed class ToldPerson {
-        public required nint Skeleton;
-        public required int Main;
+        public required Rig Rig;
         public required Task<(ArmBody Body, ToldSide[] Sides)> Making;
         public int Frame;
         public readonly ArmTrunk Trunk = new();
@@ -249,7 +248,8 @@ public sealed partial class Plugin {
     /// <summary>Someone's bones for the arms they tell of: made in the background, null till then.</summary>
     private unsafe (ArmBody Body, ToldSide[] Sides)? ToldBody(nint actor, hkaPose* pose, out ToldPerson person) {
         var main = pose->Skeleton->Bones.Length;
-        if(!toldPeople.TryGetValue(actor, out person!) || person.Skeleton != (nint)pose->Skeleton || person.Main != main) {
+        var rig = Skeletons.Of(pose);
+        if(!toldPeople.TryGetValue(actor, out person!) || person.Rig != rig) {
             foreach(var (who, was) in toldPeople) if(was.Frame < renderFrame - ToldKeep) toldPeople.Remove(who);
             BonesOf(pose, main, out var names, out var parents);
             var bones = new Bone[main];
@@ -257,7 +257,7 @@ public sealed partial class Plugin {
                 var rest = RestTransform(pose, i);
                 bones[i] = new(names[i], parents[i], ToMatrix(rest.At, rest.Turn, rest.Scale));
             }
-            toldPeople[actor] = person = new() { Skeleton = (nint)pose->Skeleton, Main = main, Making = MakeToldBody(bones, (nint)pose->Skeleton) };
+            toldPeople[actor] = person = new() { Rig = rig, Making = MakeToldBody(bones, (nint)pose->Skeleton) };
         }
         person.Frame = renderFrame;
         return person.Making.IsCompletedSuccessfully ? person.Making.Result : null;

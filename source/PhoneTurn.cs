@@ -53,14 +53,12 @@ public sealed partial class Plugin {
     }
 
     // (where the eyes are off the head's joint, at rest: each face's own)
-    private readonly Dictionary<nint, Vector3> phoneEyesAt = ByAddress.Map<Vector3>();
-
     private unsafe Vector3 PhoneEyes(nint actor) {
         var usual = new Vector3(0, .032f, .04f);
         var face = FacePose(actor);
         if(face == null || face->Skeleton == null) return usual;
-        var key = (nint)face->Skeleton;
-        if(phoneEyesAt.TryGetValue(key, out var known)) return known;
+        var rig = Skeletons.Of(face);
+        if(rig.EyesAt is { } known) return known;
         var bones = face->Skeleton->Bones;
         int head = -1, left = -1, right = -1;
         for(var i = 0; i < bones.Length; i++) switch(bones[i].Name.String) { case "j_kao": head = i; break; case "j_f_eye_l": left = i; break; case "j_f_eye_r": right = i; break; }
@@ -71,8 +69,8 @@ public sealed partial class Plugin {
             // (only if it's where eyes are)
             if(between.Y is > 0 and < .15f && between.Z is > 0 and < .15f && MathF.Abs(between.X) < .02f) found = between with { X = 0 };
         }
-        if(phoneEyesAt.Count > 64) phoneEyesAt.Clear();
-        return phoneEyesAt[key] = found;
+        rig.EyesAt = found;
+        return found;
     }
 
     /// <summary>The neck and the head turned, off the chest as it's been left, for the face to be square to the lens.</summary>
@@ -104,4 +102,8 @@ public sealed partial class Plugin {
         if(Read(pose, head, out var at, out var headNow))
             RotateSubtree(body, pose, head, at, Some(Quaternion.Normalize(chest * PhoneHeadSolver.Turn(want.Yaw, want.Pitch) * RestTurn(pose, head) * Quaternion.Inverse(headNow))), touched);
     }
+}
+
+internal sealed partial class Rig {
+    internal Vector3? EyesAt;                                               // (off the head's joint: PhoneEyes)
 }

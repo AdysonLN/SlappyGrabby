@@ -574,20 +574,17 @@ public sealed partial class Plugin {
         Log.Warning($"[jiggle] {who}, {spec.Bone} ({JiggleStyleNames[JiggleStyleIndex(actor, spec.Setting)]}): {what}");
     }
 
-    private readonly Dictionary<(nint, int), int[]> jiggleBelow = new();
-
     /// <summary>Every bone hanging off this one (not it) - kept, a skeleton's.</summary>
     private unsafe int[] JiggleBelow(hkaPose* pose, int root) {
-        var key = ((nint)pose->Skeleton, root);
-        if(jiggleBelow.TryGetValue(key, out var cached)) return cached;
+        var kept = Skeletons.Of(pose).Below;
+        if(kept.TryGetValue(root, out var cached)) return cached;
         var parents = pose->Skeleton->ParentIndices;
         var count = Math.Min(parents.Length, pose->ModelPose.Length);
         var list = new List<int>();
         var inTree = new HashSet<int> { root };
         for(var i = root + 1; i < count; i++)
             if(inTree.Contains(parents[i])) { inTree.Add(i); list.Add(i); }
-        if(jiggleBelow.Count > 256) jiggleBelow.Clear();
-        return jiggleBelow[key] = list.ToArray();
+        return kept[root] = list.ToArray();
     }
 
     private unsafe hkQsTransformf JiggleStart(hkaPose* pose, int index, hkQsTransformf current) =>
@@ -626,4 +623,8 @@ public sealed partial class Plugin {
         }
         jiggleFoundNow = jiggleMissedNow = 0;
     }
+}
+
+internal sealed partial class Rig {
+    internal readonly Dictionary<int, int[]> Below = new();                 // (every bone hanging off one, not it: JiggleBelow)
 }

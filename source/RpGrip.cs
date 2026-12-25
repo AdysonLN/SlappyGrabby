@@ -770,15 +770,11 @@ public sealed partial class Plugin {
 
     // ---- a real hand's
 
-    private readonly System.Collections.Generic.Dictionary<(nint Skeleton, int Side, int Bones, Vector3 Hand, Vector3 Finger), RpHandForm> rpHandForms = new();
-
     /// <summary>This hand's own form, from its skeleton at rest.</summary>
     private unsafe RpHandForm? RpFormOf(Body body, hkaPose* pose, int side) {
         if(pose == null || pose->Skeleton == null) return null;
-        // (the next skeleton's often made where the last one was: told apart by its own measures)
-        Vector3 Its(string name) => BoneIndex(body, pose, $"{name}_{SideName[side]}") is >= 0 and var at && at < pose->Skeleton->ReferencePose.Length ? ToVector(pose->Skeleton->ReferencePose[at].Translation) : default;
-        var key = ((nint)pose->Skeleton, side, pose->Skeleton->Bones.Length, Its("j_te"), Its("j_naka_b"));
-        if(rpHandForms.TryGetValue(key, out var had)) return had;
+        var rig = Skeletons.Of(pose);
+        if(rig.HandForms[side] is { } had) return had;
         // (which way out of the palm is, is learned from it posed)
         if(!GripFrame(body, pose, side, false, out _, out _, out _, out _, out _) || !GripFrame(body, pose, side, true, out var wrist, out var x, out var y, out var z, out var palm)) return null;
         var s = SideName[side];
@@ -790,8 +786,7 @@ public sealed partial class Plugin {
         }
         var form = RpFormFrom(At);
         if(form == null) return null;
-        if(rpHandForms.Count > 64) rpHandForms.Clear();
-        return rpHandForms[key] = form;
+        return rig.HandForms[side] = form;
     }
 
     internal static RpHandForm? RpFormFrom(Func<string, Vector3?> at) {
@@ -811,4 +806,8 @@ public sealed partial class Plugin {
         }
         return form;
     }
+}
+
+internal sealed partial class Rig {
+    internal readonly Plugin.RpHandForm?[] HandForms = new Plugin.RpHandForm?[2];
 }

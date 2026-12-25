@@ -60,8 +60,6 @@ public sealed partial class Plugin {
     /// <summary>/slappy test gape: your pussy (0) or butthole (1) left open as after being used.</summary>
     internal void HoleGapeTest(int which) { if(SelfActor() is { } me) holeGapeTest.Enqueue((me.Address, which)); }
     private readonly Dictionary<(nint Actor, int Which), HoleState> holeStates = ByAddress.Map<(nint Actor, int Which), HoleState>(k => k.Actor);
-    // (a skeleton: the hip bone's directions as the shapes have them, against its own - and how big)
-    private readonly Dictionary<nint, (double[,] Turn, float Big)?> holeFits = new();
 
     /// <summary>(From the shaft's bend) how far into a pussy (0) or butthole (1) it is now.</summary>
     private void HoleNote(nint on, int which, float inside, float weight, float girth) {
@@ -179,11 +177,9 @@ public sealed partial class Plugin {
         var body = HandBody(actor);
         var hip = BoneIndex(body, pose, "j_kosi");
         if(hip < 0 || hip >= pose->ModelPose.Length) return;
-        if(!holeFits.TryGetValue((nint)pose->Skeleton, out var fitted)) {
-            if(holeFits.Count > 64) holeFits.Clear();
-            holeFits[(nint)pose->Skeleton] = fitted = HoleFit(body, pose, hip);
-        }
-        if(fitted is not { } fit) return;
+        var rig = Skeletons.Of(pose);
+        if(!rig.HolesLooked) (rig.HoleFit, rig.HolesLooked) = (HoleFit(body, pose, hip), true);
+        if(rig.HoleFit is not { } fit) return;
         var o = fit.Turn;
         var hipNow = pose->ModelPose[hip];
         var hipTurn = Quaternion.Normalize(new Quaternion(hipNow.Rotation.X, hipNow.Rotation.Y, hipNow.Rotation.Z, hipNow.Rotation.W));
@@ -296,4 +292,10 @@ public sealed partial class Plugin {
         if(!MouthFit(fit, out var o, out var big, out _)) return null;
         return (o, big);
     }
+}
+
+internal sealed partial class Rig {
+    // (the hip bone's directions as the shapes have them, against its own - and how big; none: it hasn't the bones)
+    internal (double[,] Turn, float Big)? HoleFit;
+    internal bool HolesLooked;
 }

@@ -425,7 +425,7 @@ public sealed partial class Plugin {
 
     /// <summary>The face as its mood has it: the steady face for how far gone, the reaction, the blink - each blended onto
     /// what the game has it doing, bone by bone; the bones hung on them moved along.</summary>
-    private readonly Dictionary<nint, (nint Skeleton, Vector3 TongueRoot, Vector3[] Offsets)> faceShapes = ByAddress.Map<(nint Skeleton, Vector3 TongueRoot, Vector3[] Offsets)>();
+    private readonly Dictionary<nint, (Rig Rig, Vector3 TongueRoot, Vector3[] Offsets)> faceShapes = ByAddress.Map<(Rig Rig, Vector3 TongueRoot, Vector3[] Offsets)>();
 
     /// <summary>The lip bones spread for a female Au Ra's tongue out: the corners most, the middle of the lips less.</summary>
     private static readonly (string Bone, float Part)[] AuRaMouthWiden = {
@@ -480,7 +480,7 @@ public sealed partial class Plugin {
         var tongueRoot = names.TryGetValue("j_f_bero_01", out var index) && (uint)index < (uint)count
             ? V(pose->Skeleton->ReferencePose[index].Translation) : Vector3.Zero;
         var knownRig = faceShapes.TryGetValue(actor, out var saved);
-        var changedRig = !knownRig || saved.Skeleton != (nint)pose->Skeleton ||
+        var changedRig = !knownRig || saved.Rig != Skeletons.Of(pose) ||
             saved.TongueRoot != tongueRoot || saved.Offsets.Length != count;
         if(changedRig && knownRig) faceWrites.Remove(actor);
         // (what the game has: our last write undone if nothing's posed it since)
@@ -530,7 +530,7 @@ public sealed partial class Plugin {
             // smile, a face pose, last moment's expression - and it stayed under every expression after, a smirk at low
             // strength. Customize+'s moves go on after ours anyway; the face's sizes are still kept, below)
             shape = new Vector3[count];
-            faceShapes[actor] = ((nint)pose->Skeleton, tongueRoot, shape);
+            faceShapes[actor] = (Skeletons.Of(pose), tongueRoot, shape);
         }
         var sizes = new Vector3[count];
         for(var i = 0; i < count; i++) sizes[i] = local[i].Size;
@@ -871,7 +871,6 @@ public sealed partial class Plugin {
 
     // (left as the animation has them: the eyes' look and the iris, the head and jaw roots)
     private static readonly HashSet<string> FaceKept = new() { "j_kao", "j_ago", "j_f_face", "j_f_eye_l", "j_f_eye_r", "j_f_irisprm_l", "j_f_irisprm_r", "j_f_noanim_ago", "j_f_noanim_eyesize_l", "j_f_noanim_eyesize_r" };
-    private readonly Dictionary<(nint Skeleton, int Count), bool[]> faceKeptOf = new();
     /// <summary>Yours as set (the phone out: always); a pair's as they say; anyone else's: over it, as ever.</summary>
     private bool IdleFaceThroughEmotes(nint actor) =>
         SelfActor() is { } me && me.Address == actor ? phoneUp || mainConfig.IdleFaceInEmotes : CrowdFace(CrowdOf(actor)) != null || RemoteFor(actor) is not { } remote || remote.IdleFaceInEmotes;
@@ -893,39 +892,33 @@ public sealed partial class Plugin {
         } catch(Exception) { return false; }
     }
 
-    private readonly Dictionary<(nint Skeleton, int Count), bool[]> faceTellsOf = new();
-
     /// <summary>The face's bones an expression shows on: brows, cheeks, lips.</summary>
     private unsafe bool[] FaceTells(hkaPose* pose) {
-        var key = ((nint)pose->Skeleton, pose->Skeleton->Bones.Length);
-        if(faceTellsOf.TryGetValue(key, out var tells)) return tells;
-        if(faceTellsOf.Count > 64) faceTellsOf.Clear();
+        var rig = Skeletons.Of(pose);
+        if(rig.FaceTells is { } known) return known;
         var bones = pose->Skeleton->Bones;
-        tells = new bool[bones.Length];
+        var tells = new bool[bones.Length];
         for(var i = 0; i < bones.Length; i++) tells[i] = bones[i].Name.String is { } n && n.StartsWith("j_f_", StringComparison.Ordinal) &&
             (n.Contains("mayu", StringComparison.Ordinal) || n.Contains("miken", StringComparison.Ordinal) || n.Contains("hoho", StringComparison.Ordinal) || n.Contains("lip", StringComparison.Ordinal));
-        return faceTellsOf[key] = tells;
+        return rig.FaceTells = tells;
     }
 
     private unsafe bool KeepFaceBone(hkaPose* pose, int index) {
-        var key = ((nint)pose->Skeleton, pose->Skeleton->Bones.Length);
-        if(!faceKeptOf.TryGetValue(key, out var kept)) {
-            if(faceKeptOf.Count > 64) faceKeptOf.Clear();
+        var rig = Skeletons.Of(pose);
+        if(rig.FaceKept is not { } kept) {
             var bones = pose->Skeleton->Bones;
             kept = new bool[bones.Length];
             for(var i = 0; i < bones.Length; i++) kept[i] = bones[i].Name.String is { } n &&
                 (FaceKept.Contains(n) || n is "j_face" or "n_faceattach" or "n_faceroot");
-            faceKeptOf[key] = kept;
+            rig.FaceKept = kept;
         }
         return index < kept.Length && kept[index];
     }
 
-    private readonly Dictionary<(nint Skeleton, int Count), Dictionary<string, int>> faceBoneIndex = new();
     private unsafe Dictionary<string, int> FaceBoneIndex(hkaPose* pose) {
-        var key = ((nint)pose->Skeleton, pose->Skeleton->Bones.Length);
-        if(faceBoneIndex.TryGetValue(key, out var found)) return found;
-        if(faceBoneIndex.Count > 64) faceBoneIndex.Clear();
-        found = new Dictionary<string, int>();
+        var rig = Skeletons.Of(pose);
+        if(rig.FaceNames is { } known) return known;
+        var found = new Dictionary<string, int>();
         var bones = pose->Skeleton->Bones;
         for(var i = 0; i < bones.Length; i++) if(bones[i].Name.String is { } name) found[name] = i;
         // The alternate Hrothgar rig names the facial jaw j_jaw and omits the f_ prefix.
@@ -935,8 +928,7 @@ public sealed partial class Plugin {
                 if(bones[i].Name.String is { } name && name.StartsWith("j_", StringComparison.Ordinal) &&
                    !name.StartsWith("j_f_", StringComparison.Ordinal)) found.TryAdd("j_f_" + name[2..], i);
         }
-        faceBoneIndex[key] = found;
-        return found;
+        return rig.FaceNames = found;
     }
 
     // (an idle face's parts, each with its own strength when unlinked - and, combined, from its own expression)
@@ -1059,4 +1051,9 @@ public sealed partial class Plugin {
         ImGui.PopID();
         return changed;
     }
+}
+
+internal sealed partial class Rig {
+    internal bool[]? FaceKept, FaceTells;
+    internal Dictionary<string, int>? FaceNames;                            // (FaceBoneIndex)
 }

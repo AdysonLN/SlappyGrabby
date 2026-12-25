@@ -22,8 +22,6 @@ public sealed partial class Plugin {
         public int Hara = -1;
     }
 
-    private readonly Dictionary<nint, FightSkeleton> fightSkeletons = new();
-
     // (how far each part runs behind the hips on the way down, seconds - and how much of the way it bounces back)
     private static readonly float[] FightLag = { 0f, 0.05f, 0f, 0.02f, 0.04f, 0.03f, 0.06f, 0.09f, 0.12f, 0.06f, 0.10f, 0.14f, 0.18f, 0.22f };
     private static readonly float[] FightBounce = { 0.02f, 0.05f, 0.02f, 0.035f, 0.05f, 0.03f, 0.06f, 0.08f, 0.10f, 0.10f, 0.10f, 0.10f, 0.10f, 0.10f };
@@ -45,9 +43,8 @@ public sealed partial class Plugin {
     }
 
     private unsafe FightSkeleton FightSkeletonOf(hkaPose* pose, int count) {
-        var key = (nint)pose->Skeleton;
-        if(fightSkeletons.TryGetValue(key, out var known) && known.Count == count) return known;
-        if(fightSkeletons.Count > 32) fightSkeletons.Clear();
+        var rig = Skeletons.Of(pose);
+        if(rig.Fight is { } known && known.Count == count) return known;
         var made = new FightSkeleton { Count = count, Data = new int[count], Mirror = new int[count], Group = new byte[count], RestIfMissing = new bool[count] };
         var bones = pose->Skeleton->Bones;
         var parents = pose->Skeleton->ParentIndices;
@@ -62,7 +59,7 @@ public sealed partial class Plugin {
             int parent = parents[i];
             made.Group[i] = group != 255 ? group : parent >= 0 && parent < i ? made.Group[parent] : (byte)0;
         }
-        return fightSkeletons[key] = made;
+        return rig.Fight = made;
     }
 
     /// <summary>How far down a part is (0: as animated, 1: on the floor), <paramref name="t"/> seconds into the fall.</summary>
@@ -272,4 +269,8 @@ public sealed partial class Plugin {
             touched.Add(i);
         }
     }
+}
+
+internal sealed partial class Rig {
+    internal Plugin.FightSkeleton? Fight;
 }

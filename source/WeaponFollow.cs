@@ -79,21 +79,14 @@ public sealed partial class Plugin {
     private static readonly string[] WeaponLimbs = { "j_te_r", "j_te_l", "j_ude_b_r", "j_ude_b_l", "j_sebo_c", "j_kosi" };
     internal static unsafe byte* BoneText(hkaPose* pose, int bone) => (byte*)((nint)pose->Skeleton->Bones[bone].Name.StringAndFlag & ~1);
 
-    /// <summary>Which bones those are in that skeleton: looked for once, then only that they still are.</summary>
+    /// <summary>Which bones those are in that skeleton: looked for once.</summary>
     private unsafe int[] WeaponLimbsOf(hkaPose* pose) {
-        var (skeleton, count) = ((nint)pose->Skeleton, pose->Skeleton->Bones.Length);
-        if(weaponLimbsIn.TryGetValue(skeleton, out var known) && known.Count == count) {
-            var still = true;
-            foreach(var i in known.Limbs) still &= BoneName.IsOne(BoneText(pose, i), WeaponLimbs);
-            if(still) return known.Limbs;
-        }
-        if(weaponLimbsIn.Count > 1024) weaponLimbsIn.Clear();
+        var rig = Skeletons.Of(pose);
+        if(rig.WeaponLimbs is { } known) return known;
         var limbs = new List<int>();
-        for(var i = 0; i < count; i++) if(BoneName.IsOne(BoneText(pose, i), WeaponLimbs)) limbs.Add(i);
-        weaponLimbsIn[skeleton] = (count, limbs.ToArray());
-        return weaponLimbsIn[skeleton].Limbs;
+        for(var i = 0; i < pose->Skeleton->Bones.Length; i++) if(BoneName.IsOne(BoneText(pose, i), WeaponLimbs)) limbs.Add(i);
+        return rig.WeaponLimbs = limbs.ToArray();
     }
-    private readonly Dictionary<nint, (int Count, int[] Limbs)> weaponLimbsIn = new();
     private unsafe int WeaponNearest(nint actor, hkaPose* pose, Vector3 at) {
         var (best, least) = (-1, .45f);
         foreach(var i in WeaponLimbsOf(pose))
@@ -162,4 +155,8 @@ public sealed partial class Plugin {
             (seat.LeftAt, seat.LeftTurn, seat.Left) = (at, turn, true);
         }
     }
+}
+
+internal sealed partial class Rig {
+    internal int[]? WeaponLimbs;
 }
