@@ -30,7 +30,7 @@ public sealed partial class Plugin {
     private bool soloMineCame;
     private int soloSeqCount;   // (yours started: counted - sent while it lasts, with how far in)
     // (everyone else's shown here: pairs', your copy's - by whose body)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, SoloRun> soloRuns = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, SoloRun> soloRuns = ByAddress.Shared<SoloRun>();
     private readonly Dictionary<nint, float> soloPace = new();   // (how often each moans meanwhile - Moans.cs)
 
     internal bool SoloSeqOn => clock.Elapsed.TotalSeconds - soloMine.At < SoloLength;

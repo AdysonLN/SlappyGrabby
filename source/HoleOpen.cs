@@ -59,7 +59,7 @@ public sealed partial class Plugin {
 
     /// <summary>/slappy test gape: your pussy (0) or butthole (1) left open as after being used.</summary>
     internal void HoleGapeTest(int which) { if(SelfActor() is { } me) holeGapeTest.Enqueue((me.Address, which)); }
-    private readonly Dictionary<(nint Actor, int Which), HoleState> holeStates = new();
+    private readonly Dictionary<(nint Actor, int Which), HoleState> holeStates = ByAddress.Map<(nint Actor, int Which), HoleState>(k => k.Actor);
     // (a skeleton: the hip bone's directions as the shapes have them, against its own - and how big)
     private readonly Dictionary<nint, (double[,] Turn, float Big)?> holeFits = new();
 
@@ -223,8 +223,8 @@ public sealed partial class Plugin {
 
     // (licking: each one's clit drawn along with the lick - how far, model space, and the frame it's for: Oral.cs; and
     // whose was moved with her pussy's opening already this frame: HolePose)
-    private readonly Dictionary<nint, (Vector3 By, int Frame)> clitNudges = new();
-    private readonly HashSet<nint> clitPosed = new();
+    private readonly Dictionary<nint, (Vector3 By, int Frame)> clitNudges = ByAddress.Map<(Vector3 By, int Frame)>();
+    private readonly HashSet<nint> clitPosed = ByAddress.Set();
 
     /// <summary>(Logged out) nobody's there to put back.</summary>
     private void ClitsForget() { clitNudges.Clear(); clitPosed.Clear(); }

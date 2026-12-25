@@ -62,7 +62,7 @@ public sealed partial class Plugin {
 
     // (each one's last measure, kept through a re-measure - a futa's shaft doesn't drop out of the mouth meanwhile; only
     // ever on the UI's side - UpdateOral, lining up, the wording - so a plain Dictionary)
-    private readonly Dictionary<nint, bool> oralPenisWas = new();
+    private readonly Dictionary<nint, bool> oralPenisWas = ByAddress.Map<bool>();
 
     // ---- every frame (UI): who's bobbing, who's licking - and how, as the mouth's owner has it
 

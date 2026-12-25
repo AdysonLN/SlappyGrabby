@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     internal bool CaptureOn => captureWriter != null;
     private string CaptureFile => Path.Combine(Interface.GetPluginConfigDirectory(), "climax_capture.jsonl");
 
-    private readonly HashSet<nint> captureFaceNamed = new();
+    private readonly HashSet<nint> captureFaceNamed = ByAddress.Set();
 
     /// <summary>/slappy capture (dev): the same, any time - a minute of it (a DPS's faces, say); again: stopped.</summary>
     internal void CaptureCommand() {

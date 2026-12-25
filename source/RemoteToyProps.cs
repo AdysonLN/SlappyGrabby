@@ -20,9 +20,9 @@ public sealed partial class Plugin {
     private readonly Random toyRandom = new();      // (the bone update's own)
 
     internal sealed class ToyShake { public double NextQuiver, NextTremble, NextMoan, NextFace; public float MostWas; }
-    private readonly Dictionary<nint, ToyShake> toyShakes = new();
+    private readonly Dictionary<nint, ToyShake> toyShakes = ByAddress.Map<ToyShake>();
     private readonly Dictionary<(nint Pose, int Index), Written> ownToyWritten = new();
-    private readonly HashSet<(nint Actor, nint Slot)> toyStandInsAsked = new();   // (asked for, not drawn yet)
+    private readonly HashSet<(nint Actor, nint Slot)> toyStandInsAsked = ByAddress.Set<(nint Actor, nint Slot)>(k => k.Actor);   // (asked for, not drawn yet)
     private double toyStandInAskedAt = -10;
 
     /// <summary>(The bone update, with the DPS) every buzzing one's toys and how they take them.</summary>
@@ -301,7 +301,7 @@ public sealed partial class Plugin {
     }
 
     internal sealed class RingSkin { public SkinCloud Cloud = null!; public int Chain; public float At; public int[] Here = Array.Empty<int>(), On = Array.Empty<int>(); }
-    private readonly Dictionary<nint, RingSkin> ringSkins = new();
+    private readonly Dictionary<nint, RingSkin> ringSkins = ByAddress.Map<RingSkin>();
 
     /// <summary>The shaft's cross-section <paramref name="along"/> it (0 base, 1 its last joint) where its skin is drawn now
     /// - its middle, the way along it, how thick (world). False: no skin read, or none there.</summary>
@@ -406,7 +406,7 @@ public sealed partial class Plugin {
 
     // ---- the buzz heard: one-second pieces of a vibrator's hum, one after another while it's on - louder the stronger
 
-    private readonly Dictionary<(nint, int), double> vibeSoundNext = new();
+    private readonly Dictionary<(nint, int), double> vibeSoundNext = ByAddress.Map<(nint, int), double>(k => k.Item1);
     private const int VibePieces = 12;
     private const double VibePieceGap = 1.0;   // (each piece 1.06 s: the next one starts as it fades)
 
@@ -418,7 +418,7 @@ public sealed partial class Plugin {
         PlaySound($"vibe_{toyRandom.Next(1, VibePieces + 1)}", at, 0.2f + 0.7f * Math.Clamp(strength, 0f, 1f), source: source);
     }
 
-    private readonly Dictionary<nint, (SkinCloud Cloud, Vector3 Tip)> toyNippleRest = new();
+    private readonly Dictionary<nint, (SkinCloud Cloud, Vector3 Tip)> toyNippleRest = ByAddress.Map<(SkinCloud Cloud, Vector3 Tip)>();
 
     /// <summary>A clamp's place (world: 0 left, 1 right): the breast's tip on its skin - its most forward point at rest (the
     /// nipple), where it is now. (The breast bones' tip sits inside the breast.) No skin read yet: the bones'.</summary>
@@ -471,7 +471,7 @@ public sealed partial class Plugin {
 
     // ---- the body taking it
 
-    private readonly Dictionary<nint, double> toyTrembleAt = new();   // (the bone update's: who last trembled with a toy, when)
+    private readonly Dictionary<nint, double> toyTrembleAt = ByAddress.Map<double>();   // (the bone update's: who last trembled with a toy, when)
 
     private void ToyReact(ToyRun run, double now) {
         var actor = run.Receiver;

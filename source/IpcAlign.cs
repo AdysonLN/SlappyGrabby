@@ -23,9 +23,9 @@ public sealed partial class Plugin {
     internal sealed record AlignJob(AlignPart From, AlignPart To, int Which, DpsHole? FromHole, DpsHole? ToHole, Vector3 Off, int Asked, bool Level);
 
     private const int AlignAskedFrames = 300;   // (not asked about for this many frames: not measured any more)
-    private readonly ConcurrentDictionary<(nint Doer, nint Other, int Action), AlignJob> ipcAlignJobs = new();
-    private readonly ConcurrentDictionary<(nint Doer, nint Other, int Action), (int Frame, Vector3 From, Vector3 To)> ipcAlignSeen = new();
-    private readonly ConcurrentDictionary<nint, int> dpsBentAt = new();   // (each shaft: the last frame it was bent)
+    private readonly ConcurrentDictionary<(nint Doer, nint Other, int Action), AlignJob> ipcAlignJobs = ByAddress.Shared<(nint Doer, nint Other, int Action), AlignJob>(k => k.Doer, k => k.Other);
+    private readonly ConcurrentDictionary<(nint Doer, nint Other, int Action), (int Frame, Vector3 From, Vector3 To)> ipcAlignSeen = ByAddress.Shared<(nint Doer, nint Other, int Action), (int Frame, Vector3 From, Vector3 To)>(k => k.Doer, k => k.Other);
+    private readonly ConcurrentDictionary<nint, int> dpsBentAt = ByAddress.Shared<int>();   // (each shaft: the last frame it was bent)
 
     /// <summary>The two points as last drawn. The first time a pair's asked about: not yet - from the next frame on.</summary>
     private (bool Ok, float Fx, float Fy, float Fz, float Tx, float Ty, float Tz) IpcAlignPoints(int doerIndex, int otherIndex, int action) {

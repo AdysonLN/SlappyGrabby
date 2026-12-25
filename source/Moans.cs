@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         return StyleFor(actor)?.Moan is { } theirs ? theirs.Voice >= MoanFemaleCount : !DrawnFemale(actor);
     }
 
-    private readonly Dictionary<nint, MoanVoice> moanVoices = new();
+    private readonly Dictionary<nint, MoanVoice> moanVoices = ByAddress.Map<MoanVoice>();
     private readonly ConcurrentQueue<(nint Actor, nint Partner, float Speed, float Depth)> moanImpacts = new();
     private readonly ConcurrentQueue<(nint Actor, double Start, bool Receiver)> moanPeaks = new();
 
@@ -164,7 +164,7 @@ public sealed partial class Plugin {
     /// <summary>Every frame (UI): whoever's in a DPS with moans on - now and then, and after impacts.</summary>
     // The timeline paces everyone playing the same sequence.
     internal float moanPace = 1f;
-    internal readonly HashSet<nint> moanPaced = new();
+    internal readonly HashSet<nint> moanPaced = ByAddress.Set();
 
     private void UpdateMoans() {
         var now = clock.Elapsed.TotalSeconds;

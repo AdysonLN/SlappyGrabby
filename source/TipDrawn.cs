@@ -14,8 +14,8 @@ public sealed partial class Plugin {
     private static bool OnBoneThread => inBoneUpdate;
 
     // (root space - the shaft's end as the bone update read it, its length, when)
-    private readonly ConcurrentDictionary<nint, (Vector3 End, float Length, double At)> tipPosed = new();
-    private readonly ConcurrentDictionary<nint, (Vector3 Delta, float Ratio)> tipFixes = new();
+    private readonly ConcurrentDictionary<nint, (Vector3 End, float Length, double At)> tipPosed = ByAddress.Shared<(Vector3 End, float Length, double At)>();
+    private readonly ConcurrentDictionary<nint, (Vector3 Delta, float Ratio)> tipFixes = ByAddress.Shared<(Vector3 Delta, float Ratio)>();
 
     /// <summary>A pair whose plugin didn't send that setting (an older one): theirs is off - never yours put on them. Not a
     /// pair (GPose's actors, your copy): yours, as ever.</summary>

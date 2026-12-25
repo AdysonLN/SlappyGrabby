@@ -346,7 +346,7 @@ public sealed partial class Plugin {
 
 
     // by character: what the last skin read found worn (being read again: as it was till that's done)
-    private readonly ConcurrentDictionary<nint, (bool EveShaft, bool BulgeBone)> wornParts = new();
+    private readonly ConcurrentDictionary<nint, (bool EveShaft, bool BulgeBone)> wornParts = ByAddress.Shared<(bool EveShaft, bool BulgeBone)>();
 
     private (bool EveShaft, bool BulgeBone) WornParts(nint actor) {
         if(skins.TryGetValue(actor, out var cloud) && cloud.Done) {

@@ -50,7 +50,7 @@ public sealed partial class Plugin {
         if(penisModes.TryGetValue(actor, out var was)) return was.Mode;
         return PenisZone >= 0 ? PenisErect : PenisNone;
     }
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, (int Read, int Mode)> penisModes = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, (int Read, int Mode)> penisModes = ByAddress.Shared<(int Read, int Mode)>();
 
     /// <summary>You wear a penis now (taking it and coming, you shoot).</summary>
     internal bool MeHasPenis => SelfActor() is { } self && PenisZone >= 0 && PenisModeOf(self.Address) != PenisNone;

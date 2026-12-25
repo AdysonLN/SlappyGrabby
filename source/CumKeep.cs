@@ -95,7 +95,7 @@ public sealed partial class Plugin {
     private volatile bool keptClearAsked;
     private volatile uint[] keptOwnersWanted = Array.Empty<uint>();          // (bone update → UI: whose bodies to look up)
     private volatile Dictionary<uint, nint> keptOwnerAt = new();             // (UI → bone update: where they are)
-    private readonly Dictionary<nint, double> keptSlotSince = new();
+    private readonly Dictionary<nint, double> keptSlotSince = ByAddress.Map<double>();
     private int keptMade;   // (how many of each kept stand-in are made - kept while any of it's near)
     private readonly (string Look, int Part, nint Body)?[] keptSlotHolds = new (string, int, nint)?[KeptSlots.Length];   // (each kept stand-in's colour, which of that colour's stand-ins it is - and whose body it was given for)
     private readonly double[] keptSlotHeldAt = new double[KeptSlots.Length];   // (when its colour was last wanted on it)

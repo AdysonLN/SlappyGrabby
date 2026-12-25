@@ -28,7 +28,7 @@ public sealed partial class Plugin {
         public float Tongue, TongueShown;   // (the tongue out, licking - Oral.cs: how far, and as shown, eased)
         public float TonguePhase;    // (...where in its wave it is, radians: the lick's own)
     }
-    private readonly Dictionary<nint, MouthState> mouthStates = new();
+    private readonly Dictionary<nint, MouthState> mouthStates = ByAddress.Map<MouthState>();
     private readonly Dictionary<(nint Pose, int Bone), (hkQsTransformf Base, hkQsTransformf Result)> mouthWritten = new();
     // (each written this frame, and as it was drawn after - Customize+ & co on top: taken once the frame's rendered)
     private readonly HashSet<(nint Pose, int Bone)> mouthWrittenNow = new();
@@ -121,7 +121,7 @@ public sealed partial class Plugin {
     private static readonly string[] BjGagFamilies = { "", "gag_small", "gag_fast", "gag_medium", "gag_slow", "gag_gluck", "suck_male_1", "suck_male_2" };
 
     // (the sounds from a mouth: one at a time from each, a breath between)
-    private readonly Dictionary<nint, (double BusyUntil, string Last)> mouthSounds = new();
+    private readonly Dictionary<nint, (double BusyUntil, string Last)> mouthSounds = ByAddress.Map<(double BusyUntil, string Last)>();
 
     /// <summary>(The bone update) a stroke into a mouth turned back - as deep as it went, as fast as it came: the one
     /// giving maybe moans, and the mouth sucks - or, past where the throat starts, gags (the one with it in their mouth:
@@ -530,7 +530,7 @@ public sealed partial class Plugin {
 
     // by character: the room in their mouth, measured on the UI side - the face as drawn, after Customize+ (the bend runs
     // before it, and would read a scaled head as it was)
-    private readonly Dictionary<nint, float> mouthRooms = new();
+    private readonly Dictionary<nint, float> mouthRooms = ByAddress.Map<float>();
 
     /// <summary>(UI) Something's in this one's mouth: its room measured as their face is drawn now.</summary>
     private void MouthRoomNote(nint actor) {

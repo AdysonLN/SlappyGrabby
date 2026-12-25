@@ -158,10 +158,10 @@ public sealed partial class Plugin {
     private volatile (nint Actor, int Spot)[] toyTargetsNow = Array.Empty<(nint, int)>();
     // (bone update -> UI: the spot each of your hands' toys went for)
     private readonly (nint Actor, int Spot, int End, Vector3 At, Vector3 Way)[] myToyPick = new (nint, int, int, Vector3, Vector3)[2];
-    private readonly Dictionary<(nint Actor, int Side), ToyboxRun> toyboxRuns = new();
+    private readonly Dictionary<(nint Actor, int Side), ToyboxRun> toyboxRuns = ByAddress.Map<(nint Actor, int Side), ToyboxRun>(k => k.Actor);
     private volatile nint[] toyboxStandIns = Array.Empty<nint>();
     // (bone update -> UI: who's taking a toy now, and where - their moans, their face)
-    private readonly Dictionary<(nint Actor, int Spot), double> toyTakenSeen = new();
+    private readonly Dictionary<(nint Actor, int Spot), double> toyTakenSeen = ByAddress.Map<(nint Actor, int Spot), double>(k => k.Actor);
     private volatile (nint Actor, int Spot)[] toyTakenNow = Array.Empty<(nint, int)>();
     private readonly Random toyboxRandom = new();
 
@@ -1319,8 +1319,8 @@ public sealed partial class Plugin {
     private volatile float wandToyTaken, wandToyGiven;
     private float wandGivenNow;
     private long wandToyTicks;
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, nint> toyPropHolders = new();
-    private readonly HashSet<nint> wandOn = new();                 // (who a wand was on last frame - their reactions' timers kept)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, nint> toyPropHolders = ByAddress.Shared<nint>();
+    private readonly HashSet<nint> wandOn = ByAddress.Set();                 // (who a wand was on last frame - their reactions' timers kept)
     private const float WandPussyArea = 0.12f, WandShaftArea = 0.03f, WandBreastArea = 0.05f, WandBallArea = 0.035f;   // (metres past the head's edge, a body's size)
     private const float WandBall = 0.022f;   // (a ball's size round its bone)
 

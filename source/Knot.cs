@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // once. Pulled back out past it: out again.
 public sealed partial class Plugin {
     internal sealed class KnotHold { public bool In; public float Hold; }
-    private readonly Dictionary<(nint From, nint On), KnotHold> knots = new();
+    private readonly Dictionary<(nint From, nint On), KnotHold> knots = ByAddress.Map<(nint From, nint On), KnotHold>(k => k.From, k => k.On);
     private const float KnotPopSeconds = 0.12f;   // (the pop: this quick)
     private const float KnotCreep = 0.25f;        // (held: it still goes on this much of what it's pushed)
 

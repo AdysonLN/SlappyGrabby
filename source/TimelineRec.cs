@@ -46,7 +46,7 @@ public sealed partial class Plugin {
     private nint timelineRecordingWho;
     private volatile TimelineRecording? timelinePartnerRecording;       // (the pair's, alongside)
     private nint timelinePartnerWho;
-    private readonly Dictionary<(nint, string), (double At, string File)> timelineResolved = new();
+    private readonly Dictionary<(nint, string), (double At, string File)> timelineResolved = ByAddress.Map<(nint, string), (double At, string File)>(k => k.Item1);
 
     internal Dictionary<string, TimelineRecording> TimelineRecordings => timelineRecordings ??= LoadTimelineRecordings();
 

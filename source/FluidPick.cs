@@ -14,7 +14,7 @@ public sealed partial class Plugin {
     private bool fluidPickMouseWas = true;
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> fluidScratch = new();
     private readonly List<SkinVertex> fluidWhich = new();
-    private readonly Dictionary<(nint Actor, Vector3 Spot), (SkinCloud Cloud, int Vertex)> fluidVertexCache = new();
+    private readonly Dictionary<(nint Actor, Vector3 Spot), (SkinCloud Cloud, int Vertex)> fluidVertexCache = ByAddress.Map<(nint Actor, Vector3 Spot), (SkinCloud Cloud, int Vertex)>(k => k.Actor);
 
     /// <summary>The skin point nearest a kept spot (its rest place) - cached.</summary>
     private int FluidVertex(nint actor, Vector3 rest, out SkinCloud cloud) {

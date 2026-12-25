@@ -55,7 +55,7 @@ public sealed partial class Plugin {
     }
 
     private readonly Dictionary<nint, KissStance> kissStances = new();
-    private readonly Dictionary<nint, (Vector3 At, int Frame, int Moved)> kissMoves = new();   // (where each one stood last frame - and when they last moved)
+    private readonly Dictionary<nint, (Vector3 At, int Frame, int Moved)> kissMoves = ByAddress.Map<(Vector3 At, int Frame, int Moved)>();   // (where each one stood last frame - and when they last moved)
 
     private const float KissKneeUp = 0.055f, KissAnkleUp = 0.045f;   // (a knee / an ankle joint above the floor it rests on)
     private static readonly float[] KissStandMost = { 38f, 26f, 26f, 34f, 30f }, KissKneelMost = { 95f, 30f, 30f, 38f, 34f }, KissBackMost = { 12f, 6f, 6f, 20f, 25f };
@@ -637,7 +637,7 @@ public sealed partial class Plugin {
 
     // (whose legs are posed this frame - measured, as drawn; and how far down each one's feet are drawn standing, model m)
     private readonly HashSet<nint> legMeasure = new();
-    private readonly Dictionary<nint, float> legStandDrop = new();
+    private readonly Dictionary<nint, float> legStandDrop = ByAddress.Map<float>();
 
     private static readonly string[] HandsLegsBack = { "j_sebo_a", "j_sebo_b", "j_sebo_c" };
 
@@ -671,7 +671,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private readonly Dictionary<nint, int> handsBowFrame = new();   // (the frame each one's bow was last seen to)
+    private readonly Dictionary<nint, int> handsBowFrame = ByAddress.Map<int>();   // (the frame each one's bow was last seen to)
 
     /// <summary>Whoever's bow nobody saw to this frame (their hands not posed any more - let go, and done): let out here.</summary>
     private unsafe void HandsBowsLeft() {
@@ -687,7 +687,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private readonly Dictionary<nint, (Vector3 Goal, float Within, int Shoulder, float All)> handsBowLast = new();   // (what each one last bowed to - let out by, once the hands have let go)
+    private readonly Dictionary<nint, (Vector3 Goal, float Within, int Shoulder, float All)> handsBowLast = ByAddress.Map<(Vector3 Goal, float Within, int Shoulder, float All)>();   // (what each one last bowed to - let out by, once the hands have let go)
 
     /// <summary>The hands have let go: the bow to what they held let out over a moment (not gone in a frame - the back
     /// and the arms with it), the legs kept as they are meanwhile.</summary>
@@ -716,7 +716,7 @@ public sealed partial class Plugin {
         if(kissTouched.Count > 0) KissDone(actor, body, pose, count);
     }
 
-    private readonly Dictionary<nint, float> handsBow = new();   // (how much of the bow to a grab each one's got: let out for a kiss, back after)
+    private readonly Dictionary<nint, float> handsBow = ByAddress.Map<float>();   // (how much of the bow to a grab each one's got: let out for a kiss, back after)
 
     /// <summary>The back bent only as far as it takes to get the shoulder within reach of what the hands hold (each
     /// joint a share, none past 30 degrees - <paramref name="all"/> of that), and the head held most of the way up.</summary>

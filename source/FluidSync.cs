@@ -75,7 +75,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- theirs, here
 
-    private readonly Dictionary<nint, (FluidRun Squirt, FluidRun Milk)> otherFluids = new();
+    private readonly Dictionary<nint, (FluidRun Squirt, FluidRun Milk)> otherFluids = ByAddress.Map<(FluidRun Squirt, FluidRun Milk)>();
 
     private (FluidRun Squirt, FluidRun Milk) OtherFluidsOf(nint who) {
         if(!otherFluids.TryGetValue(who, out var runs)) {
@@ -120,7 +120,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the puddles
 
-    private readonly Dictionary<nint, int> poolOwners = new();
+    private readonly Dictionary<nint, int> poolOwners = ByAddress.Map<int>();
     private int poolOwnersNext;   // (counted on past a clear: a new owner never gets a key a puddle still has)
 
     /// <summary>The puddle key for someone else's hole (yours: 0 pussy, 1 anus).</summary>

@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private const float PatGrip = 0.55f;   // (a tapping hand's GripT: steady, so nothing reads it as strokes)
     private static readonly string[] PatBones = { "iv_funyachin_phy_a", "iv_funyachin_phy_b", "iv_funyachin_phy_c", "iv_funyachin_phy_d" };
-    private readonly Dictionary<(nint, nint, int), double> patPhaseSeen = new();
+    private readonly Dictionary<(nint, nint, int), double> patPhaseSeen = ByAddress.Map<(nint, nint, int), double>(k => k.Item1, k => k.Item2);
 
     // the example's hand (metres, for a character of size 1): the wrist this far above the shaft's root and in front of
     // it; the palm's middle this far from the wrist; each hand this far off the middle, to its own side
@@ -141,8 +141,8 @@ public sealed partial class Plugin {
     // from the hit, back and down most 8 frames on (frame 21), settled by frame 30.
     private const float PatShaftKick = 16.5f, PatBallsKick = 14f;
     internal sealed record PatKick(double At, double Period, float Hard);
-    private readonly Dictionary<nint, PatKick> patKicks = new();
-    private readonly Dictionary<nint, (float Shaft, float Balls, Vector3 ShaftEnd, Vector3 BallL)> patKicksWritten = new();
+    private readonly Dictionary<nint, PatKick> patKicks = ByAddress.Map<PatKick>();
+    private readonly Dictionary<nint, (float Shaft, float Balls, Vector3 ShaftEnd, Vector3 BallL)> patKicksWritten = ByAddress.Map<(float Shaft, float Balls, Vector3 ShaftEnd, Vector3 BallL)>();
     private readonly HashSet<int> patTouched = new();
 
     /// <summary>(Bone update) the tapped flaccid shafts - and their balls - knocked back and settling, on their own bones.</summary>

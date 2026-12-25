@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // 2, everything the DPS tab does in GPose: IpcGpose.cs, IpcFields.cs, IpcAlign.cs.)
 public sealed partial class Plugin {
     // (pairs put there through IPC: their animations' timing is the other plugin's - not started over when they begin)
-    private readonly HashSet<(nint Giver, nint Receiver)> dpsPoseByIpc = new();
+    private readonly HashSet<(nint Giver, nint Receiver)> dpsPoseByIpc = ByAddress.Set<(nint Giver, nint Receiver)>(k => k.Giver, k => k.Receiver);
 
     private ICallGateProvider<int>? ipcVersion;
     private ICallGateProvider<bool>? ipcIsEnabled;

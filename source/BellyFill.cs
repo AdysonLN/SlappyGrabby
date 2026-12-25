@@ -11,7 +11,7 @@ public sealed partial class Plugin {
     private const float BellyFillMost = 0.22f;      // (full: this much wider forward)
     private const float BellyFillDrains = 900f;     // (s: full to empty by itself)
     private volatile float bellyFillWant;           // (yours: how full, 0..1)
-    private readonly Dictionary<nint, float> bellyShown = new();   // (the bone update's: as it looks now, eased)
+    private readonly Dictionary<nint, float> bellyShown = ByAddress.Map<float>();   // (the bone update's: as it looks now, eased)
 
     /// <summary>What's sent of yours (in steps, not every little bit).</summary>
     internal float BellyFillSent => config.BellyFills ? MathF.Round(bellyFillWant * 20f) / 20f : 0f;

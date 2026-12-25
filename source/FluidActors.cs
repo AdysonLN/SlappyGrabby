@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 // and milk as it comes, dripping in a DPS as you do. Not your pairs' (theirs come from them), not your own copy.
 public sealed partial class Plugin {
     private readonly List<(nint Who, bool Milk, double At)> actorFluidPending = new();
-    private readonly Dictionary<nint, (double Fingered, double Dps)> actorDripSince = new();
+    private readonly Dictionary<nint, (double Fingered, double Dps)> actorDripSince = ByAddress.Map<(double Fingered, double Dps)>();
 
     /// <summary>An actor of yours that has liquids of its own: posed in GPose or one you've brought out - not you, not a
     /// pair, not a Lalafell.</summary>

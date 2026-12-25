@@ -102,9 +102,9 @@ public sealed partial class Plugin {
         public double PushedAt, Seen;
         public float Rate;           // (strokes a minute, eased)
     }
-    private readonly Dictionary<(nint From, nint On), DemoThrust> demoThrusts = new();
+    private readonly Dictionary<(nint From, nint On), DemoThrust> demoThrusts = ByAddress.Map<(nint From, nint On), DemoThrust>(k => k.From, k => k.On);
     // (where a shaft was last in something - its throbs there, as it comes)
-    private readonly Dictionary<nint, (Vector3 At, int Where, double When, nint On, int Which)> demoShaftAt = new();
+    private readonly Dictionary<nint, (Vector3 At, int Where, double When, nint On, int Which)> demoShaftAt = ByAddress.Map<(Vector3 At, int Where, double When, nint On, int Which)>();
 
     internal static int DemoWhereOfSpot(int which) => which switch { 2 => DemoMouth, DpsTits => DemoTits, DpsLeftHand or DpsRightHand => DemoHands, _ => DemoHoles };
 
@@ -201,7 +201,7 @@ public sealed partial class Plugin {
 
     private double demoMyClimax = -1;
     private int demoMyThrobs;
-    private readonly Dictionary<(nint, double), int> demoOtherThrobs = new();
+    private readonly Dictionary<(nint, double), int> demoOtherThrobs = ByAddress.Map<(nint, double), int>(k => k.Item1);
 
     /// <summary>(The bone update, every frame, after the climax) the throbs of anyone coming: played where their shaft was
     /// last in something - a hole, the breasts, a hand, a mouth.</summary>

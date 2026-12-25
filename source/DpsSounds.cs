@@ -18,7 +18,7 @@ public sealed partial class Plugin {
     private static readonly SoundDemoSet DpsSoundPick = new() { Variant = 0 };
 
     // (each hole's wetness, 0..1: up with every stroke, more when it's come in - drying off over ten minutes)
-    private readonly Dictionary<(nint On, int Which), (float Wet, double At)> holeWet = new();
+    private readonly Dictionary<(nint On, int Which), (float Wet, double At)> holeWet = ByAddress.Map<(nint On, int Which), (float Wet, double At)>(k => k.On);
     private const float WetPerStroke = 0.025f, WetPerThrob = 0.06f;
     private const double WetDriesIn = 600;
 

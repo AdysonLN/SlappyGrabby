@@ -38,7 +38,7 @@ public sealed partial class Plugin {
     private float seqFrame;                                          // (held: where - frames)
     private float seqHoldFrom, seqHoldTo;                            // (sliding into the hold: from where to where)
     private int seqFrames = 1;
-    private readonly HashSet<nint> seqGivers = new(), seqTakers = new();
+    private readonly HashSet<nint> seqGivers = ByAddress.Set(), seqTakers = ByAddress.Set();
     private double seqCameAt = -1;
     private int seqBeatTaker, seqBeatGiver;
     private double seqStrainAt;

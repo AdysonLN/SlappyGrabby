@@ -14,8 +14,8 @@ namespace GrabbySlappy;
 // vertices weighted to the shaft bones, and how far they sit from the shaft's middle line. Done once per character
 // (in the background); the hand's tube uses it, grown live with the bones' scale (Customize+, height).
 public sealed partial class Plugin {
-    private readonly ConcurrentDictionary<nint, float> measuredRadius = new();   // by character: radius, model units
-    private readonly ConcurrentDictionary<nint, byte> measuring = new();
+    private readonly ConcurrentDictionary<nint, float> measuredRadius = ByAddress.Shared<float>();   // by character: radius, model units
+    private readonly ConcurrentDictionary<nint, byte> measuring = ByAddress.Shared<byte>();
     internal string measureNote = string.Empty;
 
     /// <summary>The measured radius for that character, if it has been measured (0 = not yet / nothing found). Its whole body
@@ -29,8 +29,8 @@ public sealed partial class Plugin {
 
     // by character: whether a penis is drawn - a mesh on the shaft bones, shown (IVCS skeletons carry the bones always,
     // a woman's body too)
-    private readonly ConcurrentDictionary<nint, bool> penisShown = new();
-    private readonly ConcurrentDictionary<nint, long> penisAskedAt = new();
+    private readonly ConcurrentDictionary<nint, bool> penisShown = ByAddress.Shared<bool>();
+    private readonly ConcurrentDictionary<nint, long> penisAskedAt = ByAddress.Shared<long>();
 
     /// <summary>Whether this one has a penis drawn: false with no shaft bones (or scaled away), else as their models have
     /// it. Null: being measured still.</summary>
@@ -44,11 +44,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Starts measuring a character's penis (once). Collects what's needed here, reads the models in the background.</summary>
-    private readonly ConcurrentDictionary<nint, string> measuredFrom = new();   // what it was measured from (changes: again)
+    private readonly ConcurrentDictionary<nint, string> measuredFrom = ByAddress.Shared<string>();   // what it was measured from (changes: again)
 
     private unsafe void RequestMeasure(nint actor) {
         var signature = Signature(actor);
-        if(measuredRadius.ContainsKey(actor) && measuredFrom.TryGetValue(actor, out var was) && was != signature) {
+        if(measuredRadius.ContainsKey(actor) && (!measuredFrom.TryGetValue(actor, out var was) || was != signature)) {   // (not said: of somebody there before, still being read as they went)
             measuredRadius.TryRemove(actor, out _);
             penisShown.TryRemove(actor, out _);
         }

@@ -207,10 +207,10 @@ public sealed partial class Plugin {
     private HashSet<(nint From, nint On, int Which)> dpsAnal = new();
     private static readonly HashSet<(nint From, nint On, int Which)> dpsFingerNone = new();
     internal bool DpsAnal(nint from, nint on, int which) => dpsAnal.Contains((from, on, which));
-    private readonly Dictionary<nint, float> dpsWeight = new();
-    private readonly Dictionary<nint, float> dpsShaftMetres = new();   // (render: each shaft's length as last bent, m - eased)
-    private readonly Dictionary<nint, float> dpsShaftRaw = new();      // (...as measured, not eased - debug logging)
-    private readonly Dictionary<nint, int> dpsShaftSeen = new();       // (...the frame it was last measured)
+    private readonly Dictionary<nint, float> dpsWeight = ByAddress.Map<float>();
+    private readonly Dictionary<nint, float> dpsShaftMetres = ByAddress.Map<float>();   // (render: each shaft's length as last bent, m - eased)
+    private readonly Dictionary<nint, float> dpsShaftRaw = ByAddress.Map<float>();      // (...as measured, not eased - debug logging)
+    private readonly Dictionary<nint, int> dpsShaftSeen = ByAddress.Map<int>();       // (...the frame it was last measured)
     private const float DpsShaftEase = 2f;   // (s to make up most of a change in it)
     // setting a spot up
     internal int dpsPicking = -1;
@@ -1454,9 +1454,9 @@ public sealed partial class Plugin {
     internal static float DpsAngle(Quaternion a, Quaternion b) => 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(a, b)), 0f, 1f));
 
     // by character: its shaft's joints as we left them this frame - and what's done to them after that, as measured
-    private readonly Dictionary<nint, (int Frame, hkQsTransformf[] Joints, float[] Kept)> dpsLeft = new();
+    private readonly Dictionary<nint, (int Frame, hkQsTransformf[] Joints, float[] Kept)> dpsLeft = ByAddress.Map<(int Frame, hkQsTransformf[] Joints, float[] Kept)>();
     internal static Quaternion DpsQ(hkQsTransformf t) => new(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
-    private readonly Dictionary<nint, DpsAfter> dpsAfter = new();
+    private readonly Dictionary<nint, DpsAfter> dpsAfter = ByAddress.Map<DpsAfter>();
 
     private unsafe void DpsLeftAs(nint from, hkaPose* pose, int[] chain, float[] kept) {
         var joints = new hkQsTransformf[chain.Length];
@@ -1470,7 +1470,7 @@ public sealed partial class Plugin {
     }
 
     // by character: how much thicker across its shaft's middle is drawn than we left it (Customize+), eased
-    private readonly Dictionary<nint, float> dpsAcrossAfter = new();
+    private readonly Dictionary<nint, float> dpsAcrossAfter = ByAddress.Map<float>();
 
     /// <summary>(UI) How much thicker across the shaft's middle joint is drawn than we left it: its scale drawn against
     /// as written, on the two axes that aren't the way to the next joint.</summary>
@@ -1622,7 +1622,7 @@ public sealed partial class Plugin {
 
     // by character: how far its shaft's skin goes on past the last joint, as a share of the shaft's length - per chain
     // (and which reading of its skin that's from)
-    private readonly Dictionary<nint, (SkinCloud Cloud, float[] Past)> dpsTips = new();
+    private readonly Dictionary<nint, (SkinCloud Cloud, float[] Past)> dpsTips = ByAddress.Map<(SkinCloud Cloud, float[] Past)>();
 
     /// <summary>(UI) A character's shaft measured, once for each time its skin's read (another outfit or body: again):
     /// where its skin ends past the last joint (from its own model). While it's being read: as it was.</summary>
@@ -1646,7 +1646,7 @@ public sealed partial class Plugin {
     private const float MouthThinUsual = 0.82f, MouthThinThick = 0.22f;
     private const float MouthThinBefore = 0.06f, MouthThinPast = 0.02f;
     private const float MouthThinLeast = 0.45f;   // (fitted to the mouth: never thinner across than this)
-    private readonly Dictionary<nint, float> mouthFitThin = new();   // (by shaft owner: as thin as it's kept in a mouth, eased)
+    private readonly Dictionary<nint, float> mouthFitThin = ByAddress.Map<float>();   // (by shaft owner: as thin as it's kept in a mouth, eased)
 
     // ---------------------------------------------------------------- setting a spot up (a click on yourself)
 

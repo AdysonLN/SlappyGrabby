@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     // (the torso's own bob with each stroke: the lower and upper back tipped this far, degrees - the head kept looking where it was)
     private const float TitsTorsoLow = 4f, TitsTorsoHigh = 5f, TitsNod = 4f;
     // (each one's breasts as pushed this frame - model, from where the chest has them: the shaft's bend goes by it, Dps.cs)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Vector3> titsShift = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Vector3> titsShift = ByAddress.Shared<Vector3>();
 
     internal sealed class TitsRun {
         public nint From;
@@ -40,12 +40,12 @@ public sealed partial class Plugin {
         public Vector3 Wanted, Along;
         public float DepthFix, Settled, Reach;
     }
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, TitsRun> titsRuns = new();   // (render's - the UI reads it: UpdateTitsHands)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, TitsRun> titsRuns = ByAddress.Shared<TitsRun>();   // (render's - the UI reads it: UpdateTitsHands)
     private readonly HashSet<int> titsTouched = new();
     private readonly HashSet<nint> titsBent = new();   // (shafts already bent into a cleavage this frame - the first one's)
     // (a shaft between several pairs of breasts: whose were there first - it's bent into theirs, and how deep between
     // them it sits is as they have it set, for everyone on it; they stop: the next one's)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, nint> titsLead = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, nint> titsLead = ByAddress.Shared<nint>();
 
     /// <summary>(Every frame, UI - after what's going is worked out) each shaft's first pair of breasts kept, while it's still on it.</summary>
     private void TitsLeadsFind() {
@@ -560,10 +560,10 @@ public sealed partial class Plugin {
 
     // (each one's: from the middle of the two breast bones, in the chest's own axes (model units) - where the shaft
     // comes in at the cleavage's bottom, between the breasts as they're drawn; found again a few times a second)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Vector3> titsCleavage = new();
-    private readonly Dictionary<nint, double> titsCleavageWhen = new();
-    private readonly Dictionary<nint, int> titsCleavageRead = new();
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, int Side), Vector3> titsSides = new();   // (each breast's outside on the skin: from its bone, chest axes)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Vector3> titsCleavage = ByAddress.Shared<Vector3>();
+    private readonly Dictionary<nint, double> titsCleavageWhen = ByAddress.Map<double>();
+    private readonly Dictionary<nint, int> titsCleavageRead = ByAddress.Map<int>();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, int Side), Vector3> titsSides = ByAddress.Shared<(nint Actor, int Side), Vector3>(k => k.Actor);   // (each breast's outside on the skin: from its bone, chest axes)
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> titsSkin = new();
     private readonly List<float> titsFwd = new(), titsUp = new();
     private readonly List<SkinVertex> titsSkinVerts = new();

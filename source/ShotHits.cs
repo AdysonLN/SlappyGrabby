@@ -47,7 +47,7 @@ public sealed partial class Plugin {
 
     // (whoever the shots in the air could land on, for the UI to have measured: written by the bone update, a new array each time)
     private volatile nint[] shotPeople = [];
-    private readonly Dictionary<nint, ShotBody> shotBodies = new();
+    private readonly Dictionary<nint, ShotBody> shotBodies = ByAddress.Map<ShotBody>();
     private readonly Dictionary<nint, (int Frame, Matrix4x4 Shift)> hungShifts = new();
 
     private const float ShotLooksWithin = 2.5f;    // (m from the way: whoever's further isn't looked at)

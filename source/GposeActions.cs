@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // a hand held, a leash, a balloon. Each between the giver and the receiver picked there.
 public sealed partial class Plugin {
     // (a posed hand: 1 - fingering her pussy whatever the body has; 2 - the butthole. None: a stroke - or, no shaft there, fingering)
-    private readonly Dictionary<(nint Giver, nint Receiver, int Hole), int> dpsPoseKinds = new();
+    private readonly Dictionary<(nint Giver, nint Receiver, int Hole), int> dpsPoseKinds = ByAddress.Map<(nint Giver, nint Receiver, int Hole), int>(k => k.Giver, k => k.Receiver);
     private HashSet<(nint From, nint On, int Which)> dpsFinger = new();
 
     /// <summary>A hand's: the doer's hand (left 0 / right 1) on the other one - kind 0 a stroke, 1 fingering her pussy, 2 the butthole.</summary>
@@ -57,7 +57,7 @@ public sealed partial class Plugin {
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Giver, nint Receiver)> gposeHandAsks = new();
     // (the way a posed pair holds hands, picked in the row: the giver's pick for the receiver)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Giver, nint Receiver), int> sceneHoldPicks = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Giver, nint Receiver), int> sceneHoldPicks = ByAddress.Shared<(nint Giver, nint Receiver), int>(k => k.Giver, k => k.Receiver);
 
     /// <summary>The giver's hand - the one toward them - takes the receiver's, whose arm comes to meet it (kept, as any
     /// grab in GPose, till it's let go of).</summary>

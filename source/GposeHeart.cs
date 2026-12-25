@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // GPose: the actors posed there come too - and whoever's hole one came in is full, as yours is. The heart goes by the
 // actor you target there: its Push out pushes theirs out, its Cum makes them come (if they have a penis on).
 public sealed partial class Plugin {
-    private readonly ConcurrentDictionary<nint, bool[]> gposeFilled = new();   // (a GPose actor's pussy / anus: came in)
+    private readonly ConcurrentDictionary<nint, bool[]> gposeFilled = ByAddress.Shared<bool[]>();   // (a GPose actor's pussy / anus: came in)
 
     /// <summary>The GPose actor you target - the one your hands are there too (0: none, or out of GPose).</summary>
     // (...out of GPose: the actor of yours you control - Actor Controls, Actors.cs: the heart is its own the same way)
@@ -41,7 +41,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- filled: it drips out a while after
 
     private const double FillDripFor = 60;
-    private readonly ConcurrentDictionary<(nint Actor, int Hole), (double Until, double Next)> fillDrips = new();
+    private readonly ConcurrentDictionary<(nint Actor, int Hole), (double Until, double Next)> fillDrips = ByAddress.Shared<(nint Actor, int Hole), (double Until, double Next)>(k => k.Actor);
     private readonly Random fillRandom = new();
 
     /// <summary>A hole just filled: it drips - now, and every few seconds for a minute (till it's pushed out).</summary>

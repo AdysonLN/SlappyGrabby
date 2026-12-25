@@ -14,7 +14,7 @@ public sealed partial class Plugin {
     private HashSet<uint>? sweepTimelines;
     private double sweepCheckedAt;
     private readonly List<(Vector3 At, double Until)> sweptSpots = new();
-    private readonly Dictionary<nint, double> sweepingSince = new();
+    private readonly Dictionary<nint, double> sweepingSince = ByAddress.Map<double>();
     private const double SweepStartsAfter = 1.2, SweepWidensFor = 1.5;   // (s: the broom's going first - then out from the feet to a metre)
 
     /// <summary>The sweep emote's animations (its start and its loop).</summary>

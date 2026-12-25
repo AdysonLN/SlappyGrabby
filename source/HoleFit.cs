@@ -16,7 +16,7 @@ public sealed partial class Plugin {
         public double MeasuredAt;
         public float Half;                 // (the edge as last measured - m, half across)
     }
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, int Which), HoleFitted> holeFitted = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, int Which), HoleFitted> holeFitted = ByAddress.Shared<(nint Actor, int Which), HoleFitted>(k => k.Actor);
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> holeFitSkin = new();
     private readonly List<SkinVertex> holeFitVerts = new();
     private readonly List<float> holeFitLeft = new(), holeFitRight = new();

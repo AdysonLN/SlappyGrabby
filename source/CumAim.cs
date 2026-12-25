@@ -14,7 +14,7 @@ public sealed partial class Plugin {
     private bool cumAimMouseWas = true;
     // (each shooter's aim: yours as you clicked; a pair's as they sent it)
     internal sealed class CumAimed { public Vector3 At, Local; public nint Actor; public double From, Until; public float Speed = 3f; }
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, CumAimed> cumAims = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, CumAimed> cumAims = ByAddress.Shared<CumAimed>();
     private int climaxAimCount = -1;                       // (which of your climaxes the aim's for - sent with it)
     private Vector3 climaxAimSentAt, climaxAimSentLocal;
     private uint climaxAimSentOn;

@@ -28,8 +28,8 @@ public sealed partial class Plugin {
     private volatile float toyDepthTaken, toyDepthGiven;
     private long toyDepthTicks;
     // (each act's stroke, how far in, m - whoever's: from the bone update, hands from the UI side - and the UI side's own of each)
-    private readonly ConcurrentDictionary<(nint From, nint On, int Which), (float In, long Ticks)> toyStrokesNoted = new();
-    private readonly System.Collections.Generic.Dictionary<(nint From, nint On, int Which), ToyStroke> toyStrokes = new();
+    private readonly ConcurrentDictionary<(nint From, nint On, int Which), (float In, long Ticks)> toyStrokesNoted = ByAddress.Shared<(nint From, nint On, int Which), (float In, long Ticks)>(k => k.From, k => k.On);
+    private readonly System.Collections.Generic.Dictionary<(nint From, nint On, int Which), ToyStroke> toyStrokes = ByAddress.Map<(nint From, nint On, int Which), ToyStroke>(k => k.From, k => k.On);
     private bool toyStopWas;
     private string toyUrlEdit = string.Empty;
     private bool toyUrlEditing;

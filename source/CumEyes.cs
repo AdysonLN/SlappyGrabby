@@ -17,7 +17,7 @@ public sealed partial class Plugin {
         public double Until = double.MaxValue;          // (open again from then - not staying)
     }
 
-    private readonly Dictionary<nint, EyeCover> eyeCovers = new();
+    private readonly Dictionary<nint, EyeCover> eyeCovers = ByAddress.Map<EyeCover>();
     // (made when first needed: a static here can be set up before the blink it's made from - the plugin failed to load)
     private static FaceDelta[][]? blinkSide;
     private static FaceDelta[][] BlinkSide => blinkSide ??= new[] {

@@ -78,8 +78,8 @@ public sealed partial class Plugin {
     private volatile float penisSoftSent = -1f;  // (yours: how soft it's going - sent, -1 not known yet)
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> softHard = new();
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> softSnapHard = new();   // (hard at once - no easing: lining up for a hole)
-    private readonly HashSet<nint> softInHoleWas = new();   // (last frame: who had theirs in a hole's DPS)
-    private readonly Dictionary<nint, SoftState> softStates = new();   // (the bone update's)
+    private readonly HashSet<nint> softInHoleWas = ByAddress.Set();   // (last frame: who had theirs in a hole's DPS)
+    private readonly Dictionary<nint, SoftState> softStates = ByAddress.Map<SoftState>();   // (the bone update's)
     private readonly System.Collections.Concurrent.ConcurrentQueue<nint> softCame = new();
     private readonly HashSet<int> softTouched = new();
     private readonly Dictionary<HandHold, (float GripT, bool Slapped)> softHands = new();   // (each hand on a shaft: where it was along it, its slap counted)

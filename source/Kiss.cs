@@ -440,11 +440,11 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the bone update
 
     private const int KissHeldPack = 1;   // (the wet ones: heard while a kiss is held)
-    private readonly Dictionary<nint, float> kissWeight = new();                        // (how far into it each one is: eased in and out)
-    private readonly Dictionary<nint, (bool On, double At, Vector2 Tilt)> kissSound = new();   // (each one's kisses heard: the last one - when, and how the head was turned)
+    private readonly Dictionary<nint, float> kissWeight = ByAddress.Map<float>();                        // (how far into it each one is: eased in and out)
+    private readonly Dictionary<nint, (bool On, double At, Vector2 Tilt)> kissSound = ByAddress.Map<(bool On, double At, Vector2 Tilt)>();   // (each one's kisses heard: the last one - when, and how the head was turned)
     private Vector3 kissSpotWorld;   // (KissPose: where the spot was, the last one posed - and whether it was)
     private bool kissPosed;
-    private readonly Dictionary<nint, (nint Target, int Vertex, Vector2 Tilt, Vector2 Shown, int Sounds)> kissLast = new();     // (...and where - still, while easing out)
+    private readonly Dictionary<nint, (nint Target, int Vertex, Vector2 Tilt, Vector2 Shown, int Sounds)> kissLast = ByAddress.Map<(nint Target, int Vertex, Vector2 Tilt, Vector2 Shown, int Sounds)>();     // (...and where - still, while easing out)
     private readonly HashSet<nint> kissSeen = new();
     private readonly List<nint> kissScratch = new();
     private readonly Dictionary<int, hkQsTransformf> kissBefore = new();
@@ -750,7 +750,7 @@ public sealed partial class Plugin {
 
     /// <summary>One body leant in till its mouth is on a spot of another's skin: the back, the neck and the head each
     /// bent a share of the way (none past what it may), the head turned to face the skin.</summary>
-    private readonly Dictionary<nint, (nint Target, Vector3 At, Vector3 Normal, int Frame)> kissSpots = new();   // (each one's lips: where on the other's body they're drawn going to)
+    private readonly Dictionary<nint, (nint Target, Vector3 At, Vector3 Normal, int Frame)> kissSpots = ByAddress.Map<(nint Target, Vector3 At, Vector3 Normal, int Frame)>();   // (each one's lips: where on the other's body they're drawn going to)
     private const int KissLipsVertex = -2;   // (not a spot of skin: their lips - the two mouths meet, both heads leant in)
 
     private unsafe void KissPose(nint kisser, nint target, int vertex, float w, Vector2 tilt, bool legs) {
@@ -820,8 +820,8 @@ public sealed partial class Plugin {
     // the least strain on the two bodies together taken. The shorter may go up on tiptoes, the taller down on bent knees
     // (or kneeling, a long way taller); each one's legs only if their own "crouch and kneel" is on. Worked out once for
     // where the two stand; side on, on each body's own lengths.
-    private readonly Dictionary<nint, int> kissLegTargets = new();   // (whose legs a kiss on them has - and the frame)
-    private readonly Dictionary<nint, (nint Target, Vector3 Mine, Vector3 Theirs, int Frame, bool Legs, bool Ok, KissShared Found, int Made)> kissShares = new();
+    private readonly Dictionary<nint, int> kissLegTargets = ByAddress.Map<int>();   // (whose legs a kiss on them has - and the frame)
+    private readonly Dictionary<nint, (nint Target, Vector3 Mine, Vector3 Theirs, int Frame, bool Legs, bool Ok, KissShared Found, int Made)> kissShares = ByAddress.Map<(nint Target, Vector3 Mine, Vector3 Theirs, int Frame, bool Legs, bool Ok, KissShared Found, int Made)>();
 
     internal struct KissShared {
         public float Fx, Fy, Low, High, Slope;   // (how far across from your mouth to theirs; how far up from the lower mouth to the higher - world heights)
@@ -977,7 +977,7 @@ public sealed partial class Plugin {
     // (the lips against the head, in the bone update: read once a frame - the first time, before anything's leant the head
     // - and eased: the lips are read off the face, which can still have some of what the mouth and the face did to it last
     // frame on it. As read, they went back and forth with that each frame - and the head with them, bobbing on a shaft)
-    private readonly Dictionary<nint, (int Frame, Vector3 Local, Vector3 Raw)> kissLipsSteady = new();
+    private readonly Dictionary<nint, (int Frame, Vector3 Local, Vector3 Raw)> kissLipsSteady = ByAddress.Map<(int Frame, Vector3 Local, Vector3 Raw)>();
     private const float KissLipsEase = 0.25f;   // (s to make up most of a change)
 
     private Vector3 KissLipsSteady(nint actor, Vector3? read, Vector3 guess, float unit) {

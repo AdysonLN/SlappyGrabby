@@ -102,8 +102,8 @@ public sealed partial class Plugin {
         public double LastImpact;
     }
 
-    private readonly Dictionary<nint, JiggleRun> jiggleRuns = new();
-    private readonly Dictionary<(nint From, nint On), JiggleThrust> jiggleThrusts = new();
+    private readonly Dictionary<nint, JiggleRun> jiggleRuns = ByAddress.Map<JiggleRun>();
+    private readonly Dictionary<(nint From, nint On), JiggleThrust> jiggleThrusts = ByAddress.Map<(nint From, nint On), JiggleThrust>(k => k.From, k => k.On);
     private readonly Dictionary<(nint Pose, int Index), Written> jiggleWritten = new();
 
     private string JiggleState() {
