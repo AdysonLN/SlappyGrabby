@@ -216,6 +216,12 @@ public sealed partial class Plugin {
                 new("command keys", UpdateCommandKeys),
                 new("touch", UpdateTouchRefused),
                 new("hold hands key", UpdateHoldHandsKey),
+                new("hold pose", HoldPoseTick),
+                new("hold hands window", HoldHandsWindowTick),
+                new("parked hands", ParkedHandsTick),
+                new("slap back", SlapBackTick),
+                new("gpose", GposeTick),
+                new("late hands", LateHandsTick),
                 // (it failed: nothing of a moment ago goes on steering you / holding your keys)
                 new("walk with pair", UpdateWalkWithPair, () => { walkTarget = null; walkFacing = float.NaN; leashedByPair = false; onPairLeash = false; carriedLocked = false; }),
                 new("first person camera", TurnFirstPersonCamera),

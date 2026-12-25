@@ -163,6 +163,12 @@ UiOn | tits crouch | UpdateTitsCrouch
 UiOn | command keys | UpdateCommandKeys
 UiOn | touch | UpdateTouchRefused
 UiOn | hold hands key | UpdateHoldHandsKey
+UiOn | hold pose | HoldPoseTick
+UiOn | hold hands window | HoldHandsWindowTick
+UiOn | parked hands | ParkedHandsTick
+UiOn | slap back | SlapBackTick
+UiOn | gpose | GposeTick
+UiOn | late hands | LateHandsTick
 UiOn | walk with pair | UpdateWalkWithPair | () => { walkTarget = null; walkFacing = float.NaN; leashedByPair = false; onPairLeash = false; carriedLocked = false; }
 UiOn | first person camera | TurnFirstPersonCamera
 UiOn | watching pairs | UpdateWatchers

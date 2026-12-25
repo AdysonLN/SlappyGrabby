@@ -417,12 +417,6 @@ public sealed partial class Plugin {
     private DateTime notWalkedSince;       // (on a leash or carried, but you can't be walked: since when)
 
     private unsafe void UpdateWalkWithPair() {
-        HoldPoseTick();
-        HoldHandsWindowTick();
-        ParkedHandsTick();
-        SlapBackTick();
-        GposeTick();
-        LateHandsTick();
         {
             // (a leash in free mode: you're on it, but it doesn't move you or take your keys - a balloon always does)
             bool onLeash = false, onAnyLeash = false;
