@@ -146,8 +146,8 @@ public sealed partial class Plugin {
 
     private QuickNow QuickPropNow(string type) {
         if(!mainConfig.Enabled) return QuickOff;
-        // (the first look starts them loading, as opening their window does)
-        if(rpRigs == null && (rpLoading != null || !RpReady())) return new(QuickState.Unavailable, rpProblem.Length > 0 ? "The props couldn't be loaded." : "Getting the props ready...");
+        // (the first look starts them loading, as opening their window does - and again a while after that failed)
+        if(!RpReady()) return new(QuickState.Unavailable, rpProblem.Length > 0 ? "The props couldn't be loaded." : "Getting the props ready...");
         if(SelfActor() is not { } me) return new(QuickState.Unavailable);
         if(QuickHeld(me.Address, type) != null) return new(QuickState.On);
         QuickLook();

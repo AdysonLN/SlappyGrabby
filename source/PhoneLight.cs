@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // moved with the phone every frame; removed when the camera's down ("Me" or put away - between areas and in gpose too)
 // and when the plugin unloads.
 public sealed partial class Plugin {
-    private bool phoneLightFailed;
+    private readonly Retry phoneLightRest = new();
     private nint phoneLight, phoneLightTable;
 
     /// <summary>(UI, every frame the phone's camera is up) The light out in front of the lens, toward what it looks at.</summary>
@@ -39,11 +39,12 @@ public sealed partial class Plugin {
             light->UpdateCulling();
             light->UpdateMaterials();
         } catch(Exception ex) {
-            phoneLightFailed = true;
-            phoneLight = 0;
-            Log.Warning($"[phone] light: {ex.Message} - off till the plugin reloads");
+            RemovePhoneLight();   // (not left standing there: the next try makes another)
+            PhoneLightFailed(ex.Message);
         }
     }
+
+    private void PhoneLightFailed(string why) => Log.Warning($"[phone] light: {why} - left out for {phoneLightRest.Failed(clock.Elapsed.TotalSeconds):0} s");
 
     private static unsafe bool CameraAt(out Vector3 at) {
         at = default;
@@ -54,10 +55,11 @@ public sealed partial class Plugin {
     }
 
     private unsafe bool MakePhoneLight() {
-        if(phoneLightFailed) return false;
+        if(phoneLightRest.Rests(clock.Elapsed.TotalSeconds)) return false;
         try {
+            CrashNote.Now?.Object("making the phone's light");
             var light = SceneLight.Create(RenderShape.PointLight, default(ReadOnlySpan<byte>), null);
-            if(light == null) { phoneLightFailed = true; Log.Warning("[phone] the game made no light - the light's off"); return false; }
+            if(light == null) { PhoneLightFailed("the game made none"); return false; }
             phoneLight = (nint)light;
             phoneLightTable = *(nint*)light;
             var render = light->RenderLight;
@@ -74,9 +76,8 @@ public sealed partial class Plugin {
             Log.Debug("[phone] light on");
             return true;
         } catch(Exception ex) {
-            phoneLightFailed = true;
-            phoneLight = 0;
-            Log.Warning($"[phone] couldn't make the light ({ex.Message}) - it's off");
+            RemovePhoneLight();
+            PhoneLightFailed(ex.Message);
             return false;
         }
     }
@@ -87,19 +88,18 @@ public sealed partial class Plugin {
         phoneLight = 0;
         try {
             if(*(nint*)light != phoneLightTable) return;   // (already gone)
+            CrashNote.Now?.Object("destroying the phone's light");
             light->CleanupRender();
             light->Dtor(1);   // (and freed)
             Log.Debug("[phone] light off");
-        } catch(Exception ex) {
-            phoneLightFailed = true;
-            Log.Warning($"[phone] removing the light: {ex.Message}");
-        }
+        } catch(Exception ex) { PhoneLightFailed($"removing it: {ex.Message}"); }
     }
 
     private void DrawTorchButton(Vector2 button) {
         var scale = UiScale;
         var corner = ImGui.GetCursorScreenPos();
-        var on = config.PhoneLight && !phoneLightFailed;
+        var rests = phoneLightRest.Rests(clock.Elapsed.TotalSeconds);
+        var on = config.PhoneLight && !rests;
         if(ImGui.InvisibleButton("##torch", button)) { config.PhoneLight = !config.PhoneLight; Save(); }
         var hovered = ImGui.IsItemHovered();
         var held = ImGui.IsItemActive();
@@ -113,7 +113,7 @@ public sealed partial class Plugin {
         draw.AddCircleFilled(centre, r, ImGui.GetColorU32(fill), 32);
         DrawTorchIcon(draw, centre, r * 0.78f, on);
         if(hovered) {
-            if(phoneLightFailed) PluginTip.Text("The torch is unavailable on this game version.");
+            if(rests) PluginTip.Text("The torch didn't work. It's tried again in a moment.");
             else PluginTip.Show("Torch", "Only you see this light in Selfie and Back modes.",
                 (on ? "Turn off" : "Turn on", "LMB"), ("Brightness, range and colour", "RMB"));
         }

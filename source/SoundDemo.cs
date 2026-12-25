@@ -89,7 +89,7 @@ public sealed partial class Plugin {
 
     /// <summary>Something happened: the DPS's own sound for it.</summary>
     private void DemoEvent(nint source, DemoWhen when, int where, Vector3? at, float loud, float speed, int way, (nint On, int Which)? hole = null) {
-        if(!config.Enabled || !config.SoundDps || soundBroken) return;
+        if(!config.Enabled || !config.SoundDps) return;
         DpsSoundEvent(source, when, where, at, loud, way, hole);
     }
 

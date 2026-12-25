@@ -464,12 +464,12 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the bone update
 
-    private bool toyboxBroken;
+    private readonly Retry toyboxRest = new();
 
     private unsafe void ApplyToybox() {
         var list = toyboxNow;
         var now = clock.Elapsed.TotalSeconds;
-        if(list.Length == 0 && toyboxRuns.Count == 0 || toyboxBroken) {
+        if(list.Length == 0 && toyboxRuns.Count == 0 || toyboxRest.Rests(now)) {
             if(toyboxRuns.Count > 0) toyboxRuns.Clear();
             if(toyboxStandIns.Length > 0) toyboxStandIns = Array.Empty<nint>();
             myToyPick[0] = myToyPick[1] = default;
@@ -512,8 +512,10 @@ public sealed partial class Plugin {
                 }
                 WandReactions(now);
             } catch(Exception ex) {
-                toyboxBroken = true;
-                Log.Warning($"[toybox] off till a reload: {ex.Message}");
+                Log.Warning($"[toybox] left out for {toyboxRest.Failed(now):0} s: {ex.Message}");
+                // (whoever it was about isn't still there the next time)
+                wandFelt.Clear();
+                wandOn.Clear();
             }
             if(toyboxRuns.Count > seen.Count) foreach(var key in new List<(nint, int)>(toyboxRuns.Keys)) if(!seen.Contains(key)) toyboxRuns.Remove(key);
             toyboxStandIns = standIns.ToArray();

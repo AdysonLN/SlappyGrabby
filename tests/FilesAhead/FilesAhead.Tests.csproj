@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-	<!-- Offline checks of files written off the game's thread (source/FilesAhead.cs): dotnet run. No game. -->
+	<!-- Offline checks of files written off the game's thread (source/FilesAhead.cs), of the props' pack unpacked (PackFolder.cs) and of what's tried again (Retry.cs): dotnet run. No game. -->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
 		<TargetFramework>net10.0</TargetFramework>
@@ -10,5 +10,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="..\..\source\FilesAhead.cs" Link="FilesAhead.cs"/>
+		<Compile Include="..\..\source\PackFolder.cs" Link="PackFolder.cs"/>
+		<Compile Include="..\..\source\Retry.cs" Link="Retry.cs"/>
 	</ItemGroup>
 </Project>

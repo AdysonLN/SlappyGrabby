@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private static readonly nint[] RemoteToySlots = { 50, 51, 52, 53 };
     private static bool RemoteToySlot(nint leashed) => leashed >= 50 && leashed <= 53;
-    private bool remoteToyBroken;                   // (it failed once: off till a reload - the rest of the bone update goes on)
+    private readonly Retries<(nint Who, int Toy)> remoteToyRests = new();   // (one toy that failed: left out for a while, the others go on. RemoteToyCount: how they take them)
     private readonly Random toyRandom = new();      // (the bone update's own)
 
     private sealed class ToyShake { public double NextQuiver, NextTremble, NextMoan, NextFace; public float MostWas; }
@@ -32,16 +32,16 @@ public sealed partial class Plugin {
             ? new RemotePhoneAt { At = phone.At, Turn = phone.Turn, Size = Math.Clamp(PhoneSizeOf(me.Address), 0.4f, 3f) * meScale.Y } : null;
         var runs = toyRuns;
         // (anyone no toy's on any more: their reactions' timers dropped - but not one a wand's on: ToyBox.cs WandReactions)
-        if(!config.Enabled || remoteToyBroken || runs.Length == 0) {
+        if(!config.Enabled || runs.Length == 0) {
             if(toyShakes.Count > 0) foreach(var who in new List<nint>(toyShakes.Keys)) if(!wandOn.Contains(who)) toyShakes.Remove(who);
             return;
         }
         var now = clock.Elapsed.TotalSeconds;
-        try {
-            foreach(var run in runs) {
-                if(!ObjectAlive(run.Receiver) || DrawnLalafell(run.Receiver)) continue;
-                for(var i = 0; i < RemoteToyCount; i++) {
-                    if(run.Gear[i] is not { On: true } gear) continue;
+        foreach(var run in runs) {
+            if(!ObjectAlive(run.Receiver) || DrawnLalafell(run.Receiver)) continue;
+            for(var i = 0; i < RemoteToyCount; i++) {
+                if(run.Gear[i] is not { On: true } gear || remoteToyRests.Rests((run.Receiver, i), now)) continue;
+                try {
                     if(run.Felt[i] > 0.02f) VibeSound((run.Receiver, i), ActorAt(run.Receiver) + Vector3.UnitY * 0.9f, run.Felt[i], run.Receiver);
                     if(gear.Own) { ShakeOwnItem(run.Receiver, run.OwnBones[i], run.Felt[i]); continue; }
                     switch(i) {
@@ -50,12 +50,10 @@ public sealed partial class Plugin {
                         case RemotePlug when !SpotTaken(run.Receiver, 1): PlacePlugToy(run.Receiver, gear, run.Felt[i]); break;
                         case RemoteRing: PlaceRingToy(run.Receiver, gear, run.Felt[i]); break;
                     }   // (the clamps: after the jiggle - ApplyRemoteClamps)
-                }
-                ToyReact(run, now);
+                } catch(Exception ex) { RemoteToyFailed(run.Receiver, i, ex); }
             }
-        } catch(Exception ex) {
-            remoteToyBroken = true;
-            Log.Error(ex, "Slappy & Grabby toy remote (bone update) failed - switched off till the plugin's reloaded.");
+            if(remoteToyRests.Rests((run.Receiver, RemoteToyCount), now)) continue;
+            try { ToyReact(run, now); } catch(Exception ex) { RemoteToyFailed(run.Receiver, RemoteToyCount, ex); }
         }
         if(toyShakes.Count > 0) foreach(var who in new List<nint>(toyShakes.Keys)) if(!Array.Exists(runs, r => r.Receiver == who) && !wandOn.Contains(who)) toyShakes.Remove(who);
         if(ownToyWritten.Count > 1024) ownToyWritten.Clear();
@@ -64,16 +62,16 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, after the jiggle) the nipple clamps - on the nipples where the jiggle's left them.</summary>
     private void ApplyRemoteClamps() {
         var runs = toyRuns;
-        if(!config.Enabled || remoteToyBroken || runs.Length == 0) return;
-        try {
-            foreach(var run in runs)
-                if(run.Gear[RemoteClamps] is { On: true, Own: false } gear && ObjectAlive(run.Receiver) && !DrawnLalafell(run.Receiver))
-                    PlaceClampsToy(run.Receiver, gear, run.Felt[RemoteClamps]);
-        } catch(Exception ex) {
-            remoteToyBroken = true;
-            Log.Error(ex, "Slappy & Grabby toy remote (clamps) failed - switched off till the plugin's reloaded.");
+        if(!config.Enabled || runs.Length == 0) return;
+        var now = clock.Elapsed.TotalSeconds;
+        foreach(var run in runs) {
+            if(run.Gear[RemoteClamps] is not { On: true, Own: false } gear || remoteToyRests.Rests((run.Receiver, RemoteClamps), now) || !ObjectAlive(run.Receiver) || DrawnLalafell(run.Receiver)) continue;
+            try { PlaceClampsToy(run.Receiver, gear, run.Felt[RemoteClamps]); } catch(Exception ex) { RemoteToyFailed(run.Receiver, RemoteClamps, ex); }
         }
     }
+
+    private void RemoteToyFailed(nint who, int toy, Exception ex) =>
+        Log.Error(ex, $"[toy remote] {(toy < RemoteModelTypes.Length ? RemoteModelTypes[toy] : "a reaction")} on one failed, left out for {remoteToyRests.Failed((who, toy), clock.Elapsed.TotalSeconds):0} s");
 
     /// <summary>A real DPS in this one's pussy (0) or butthole (1) now - a pair's shaft, or your test toy in yours.</summary>
     private bool SpotTaken(nint actor, int which) {

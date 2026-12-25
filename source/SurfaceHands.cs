@@ -1198,7 +1198,7 @@ public sealed partial class Plugin {
                 foreach(var one in remote.Leans ?? Array.Empty<LeanSaid>()) if(one.Side == side) said = one;
                 leans.TryGetValue((remote.Owner, side), out var has);
                 if(said == null) { if(has != null) has.Going = true; continue; }
-                if(!RpReady()) continue;
+                if(!RpReady() || RpLeftOut(remote.Owner)) continue;
                 RpSceneNow();
                 if(has == null || has.Going) leans[(remote.Owner, side)] = has = new LeanHand { Theirs = true };
                 if(ReferenceEquals(has.Said, said)) continue;

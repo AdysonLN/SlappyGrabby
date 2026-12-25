@@ -52,7 +52,6 @@ public sealed partial class Plugin {
         return true;
     }
     private MixingSampleProvider? soundMixer;
-    private bool soundBroken;
     private const int SoundRate = 44100;
 
     /// <summary>Play a sound (by file name, no extension) - at a spot in the world (null: as if in your ears), from
@@ -60,7 +59,7 @@ public sealed partial class Plugin {
     /// <paramref name="voice"/>: as loud as the game's voices are set (the moans) - anything else, its sound effects.
     /// <paramref name="dps"/>: a DPS sound whatever its name says (the licks: kisses' wet ones).</summary>
     private void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false, bool dps = false, float? far = null, nint source = 0) {
-        if(soundBroken || !(dps ? config.SoundDps : SoundKindOn(name))) return;
+        if(!(dps ? config.SoundDps : SoundKindOn(name))) return;
         if(!dps && LeashSound(name)) {
             if(!config.SoundChainMoving && name.StartsWith("chain_soft_", StringComparison.Ordinal)) return;   // (the clink while it swings: its own switch)
             volume *= Math.Clamp(config.SoundLeashVolume, 0f, 2f);
@@ -119,16 +118,25 @@ public sealed partial class Plugin {
                 if(AllowSound(s.Source, out var channel))
                     StartSound(s.Name, s.At, s.Volume, s.Offset, s.Fx, s.Voice, s.Far, channel);
             }
-            catch(Exception ex) { soundBroken = true; Log.Error(ex, "Sound playback failed - sounds are off till the plugin's reloaded."); }
+            catch(Exception ex) { SoundFailed(ex); }
         }
         while(demoQueue.TryDequeue(out var d)) {
-            if(soundBroken || soundHush.Se) continue;
+            if(soundHush.Se) continue;
             try {
                 if(AllowSound(d.Source, out var channel))
                     StartClip(d.Clip, d.At, d.Volume, 0f, d.Fx, false, d.Far, channel);
             }
-            catch(Exception ex) { soundBroken = true; Log.Error(ex, "Sound playback failed - sounds are off till the plugin's reloaded."); }
+            catch(Exception ex) { SoundFailed(ex); }
         }
+    }
+
+    /// <summary>One couldn't be played: the output closed, and opened anew a few seconds on (EnsureSoundOut). Said once each time.</summary>
+    private void SoundFailed(Exception ex) {
+        var now = clock.Elapsed.TotalSeconds;
+        if(soundOutFailedAt >= 0 && now - soundOutFailedAt < SoundAgainAfter) return;
+        soundOutFailedAt = now;
+        Log.Error(ex, $"Sound playback failed - tried again in {SoundAgainAfter} s.");
+        StopSounds();
     }
 
     private void StartSound(string name, Vector3? at, float volume, float offset, bool fx, bool voice, float? far, PairChannel? channel) {
@@ -262,12 +270,13 @@ public sealed partial class Plugin {
         });
     }
 
-    private double soundOutFailedAt = -1;   // (no output could be opened, last: when - tried again a few seconds on)
+    private const int SoundAgainAfter = 5;   // (seconds)
+    private double soundOutFailedAt = -1;   // (no output could be opened, or it failed, last: when - tried again a few seconds on)
 
     /// <summary>The output open - false: there's none to open now (headphones off, say).</summary>
     private bool EnsureSoundOut() {
         if(soundOut != null && !soundOutStopped) return true;
-        if(soundOutFailedAt >= 0 && clock.Elapsed.TotalSeconds - soundOutFailedAt < 5) return false;
+        if(soundOutFailedAt >= 0 && clock.Elapsed.TotalSeconds - soundOutFailedAt < SoundAgainAfter) return false;
         if(soundOut != null) StopSounds();
         soundOutStopped = false;
         soundMixer = new MixingSampleProvider(WaveFormat.CreateIeeeFloatWaveFormat(SoundRate, 2)) { ReadFully = true };
@@ -339,6 +348,10 @@ public sealed partial class Plugin {
         if(soundClips.TryGetValue(name, out var known)) return known;
         // (a take out of a voice's file: that's read in the background first - till then there's nothing to play)
         if(name.LastIndexOf('_') is > 0 and var cut && MoanCues.ContainsKey(name[..cut]) && !MoanReady(name[..cut])) return null;
+        return ReadOnce.Of(soundClips, name, ReadClip, ex => Log.Warning($"[sound] {name} can't be read, left out: {ex.Message}"));
+    }
+
+    private float[]? ReadClip(string name) {
         float[]? samples = null;
         using(var stream = typeof(Plugin).Assembly.GetManifestResourceStream($"GrabbySlappy.Sounds.{name}.wav")) {
             if(stream != null) {
@@ -354,7 +367,6 @@ public sealed partial class Plugin {
             } else samples = OggClip(name) ?? MoanSlice(name);
             if(samples == null) Log.Warning($"[sound] no sound called {name}");
         }
-        soundClips[name] = samples!;
         return samples;
     }
 

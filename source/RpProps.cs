@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Numerics;
 using System.Threading;
@@ -26,7 +25,8 @@ public sealed partial class Plugin {
     // ---- the pack
 
     private volatile Dictionary<string, PropRig>? rpRigs;
-    private Task? rpLoading;
+    private Task<long>? rpLoading;                         // (when it was done with, ready or not)
+    private const long RpAgainAfter = 30_000;              // (ms: couldn't be made ready - tried again)
     private volatile string rpProblem = string.Empty;
     private string rpFolder = string.Empty, rpLooks = string.Empty;
     private int rpLookVersion;
@@ -35,26 +35,13 @@ public sealed partial class Plugin {
     /// <summary>The models unpacked (once a version) and read, off the game's thread. True: ready.</summary>
     private bool RpReady() {
         if(rpRigs != null) return true;
-        if(rpLoading != null) return false;
+        if(rpLoading is { } last && (!last.IsCompleted || Environment.TickCount64 - last.Result < RpAgainAfter)) return false;
+        rpProblem = string.Empty;
         var root = Path.Combine(Interface.GetPluginConfigDirectory(), "rpprops");
         rpLoading = Task.Run(() => {
             try {
                 using var packed = RpPack() ?? throw new FileNotFoundException("the props are missing from the plugin");
-                var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(packed))[..12].ToLowerInvariant();
-                var folder = Path.Combine(root, id);
-                var done = Path.Combine(folder, "unpacked");
-                if(!File.Exists(done)) {
-                    if(Directory.Exists(folder)) Directory.Delete(folder, true);
-                    packed.Position = 0;
-                    using(var zip = new ZipArchive(packed, ZipArchiveMode.Read)) PackFolder.RpUnpack(zip, folder);
-                    File.WriteAllText(done, string.Empty);
-                }
-                // (the packs of versions before: only what this put there itself)
-                foreach(var old in Directory.GetDirectories(root)) {
-                    var name = Path.GetFileName(old);
-                    if(name == id || name.Length != 12 || !name.All(Uri.IsHexDigit) || !File.Exists(Path.Combine(old, "unpacked"))) continue;
-                    try { Directory.Delete(old, true); } catch(Exception) { }
-                }
+                var folder = PackFolder.Ready(packed, root, TimeSpan.FromSeconds(5));
                 // (each session's materials in a folder of their own; the ones from before let go of)
                 var looks = Path.Combine(root, "looks");
                 if(Directory.Exists(looks)) foreach(var old in Directory.GetDirectories(looks))
@@ -65,8 +52,9 @@ public sealed partial class Plugin {
                 rpRigs = PropRig.Load(Path.Combine(folder, "catalog.json"));
             } catch(Exception ex) {
                 rpProblem = ex.Message;
-                Log.Warning(ex, "[props] couldn't be made ready");
+                Log.Warning(ex, $"[props] couldn't be made ready - tried again in {RpAgainAfter / 1000} s");
             }
+            return Environment.TickCount64;
         });
         return false;
     }
@@ -241,6 +229,7 @@ public sealed partial class Plugin {
     private unsafe RpItem? RpEquip(nint who, int side, string type, float fill, out string why) {
         why = string.Empty;
         if(!RpReady()) { why = rpProblem.Length > 0 ? "The props couldn't be loaded." : "Still loading."; return null; }
+        if(RpLeftOut(who)) { why = "Something went wrong with the props. Try again in a moment."; return null; }
         if(!RpType(type) || rpItems.Values.Count(i => i.P.Owner == who && !i.Going) >= RpMost) { why = $"{RpMost} props at once at most."; return null; }
         var scene = RpSceneNow();
         if(!RpTrack(who)) { why = "Your character isn't ready."; return null; }
@@ -295,10 +284,26 @@ public sealed partial class Plugin {
         rpItems.Clear();
         rpScene?.Clear();
         rpArms.Clear();
+        leans.Clear();                                     // (with one still there its arm's made again, and what went wrong goes wrong again)
         rpPlacing = 0;
         rpHeads.Clear();
         rpGazes.Clear();
         RpEffectsClear();
+    }
+
+    private readonly Retries<nint> rpRests = new();        // (whose props failed. 0: everyone's)
+
+    /// <summary>Something went wrong with this one's props, or with everyone's: none of theirs for a while.</summary>
+    private bool RpLeftOut(nint who) => rpRests.Rests(who, clock.Elapsed.TotalSeconds) || rpRests.Rests(0, clock.Elapsed.TotalSeconds);
+
+    /// <summary>(The bone update) something went wrong with one's: theirs are gone, everyone else's stay. A pair's are there again after a while.</summary>
+    private void RpPutOff(nint who, Exception ex) {
+        Log.Error(ex, $"[props] one's put away - something went wrong. Left out for {rpRests.Failed(who, clock.Elapsed.TotalSeconds):0} s");
+        if(SelfActor()?.Address == who) rpSaid = "Something went wrong. See /xllog.";
+        foreach(var id in rpItems.Where(i => i.Value.P.Owner == who).Select(i => i.Key).ToArray()) { rpEditsTheirs.Remove(id); RpRemove(id); }
+        RpForget(who);
+        for(var side = 0; side < 2; side++) leans.Remove((who, side));
+        if(!rpItems.ContainsKey(rpPlacing)) rpPlacing = 0;
     }
 
     /// <summary>One character's put away.</summary>
@@ -411,7 +416,7 @@ public sealed partial class Plugin {
         if(rpScene is not { } scene || rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && leans.Count == 0 && !RpSmokeAny) return;
         try { StepRpProps(scene); } catch(Exception ex) {
             // (never the whole bone update with it: these put away, and that's that)
-            Log.Error(ex, "[props] put away - something went wrong");
+            Log.Error(ex, $"[props] put away - something went wrong. Left out for {rpRests.Failed(0, clock.Elapsed.TotalSeconds):0} s");
             rpSaid = "Something went wrong. See /xllog.";
             RpClear();
         }
@@ -425,16 +430,8 @@ public sealed partial class Plugin {
         foreach(var key in leans.Keys) owners.Add(key.Who);
         RpLookWho(owners);
         foreach(var who in owners) {
-            if(ObjectAlive(who)) { if(!RpUnseen(who)) { RpTiltHead(who); RpTrack(who, true); } continue; }
-            rpHeads.Remove(who);
-            rpGazes.Remove(who);
-            rpLips.Remove(who);
-            rpSeams.Remove(who);
-            rpLipsOff.Remove(who);
-            rpMouths.Remove(who);
-            scene.Untrack(who);
-            foreach(var id in rpItems.Where(i => i.Value.P.Owner == who).Select(i => i.Key).ToArray()) rpItems.Remove(id);
-            foreach(var side in new[] { 0, 1 }) rpArms.Remove((who, side));
+            if(!ObjectAlive(who)) { RpForget(who); continue; }
+            if(!RpUnseen(who)) try { RpTiltHead(who); RpTrack(who, true); } catch(Exception ex) { RpPutOff(who, ex); }
         }
         foreach(var edit in rpEditsTheirs.Values) edit.Step(lastDt);
         scene.Tick(clock.Elapsed.TotalSeconds);
@@ -444,7 +441,8 @@ public sealed partial class Plugin {
             if(SelfActor()?.Address == (nint)to.Actor) leanLooks = Math.Max(leanLooks, Environment.TickCount64 - 250);
         }
         var posed = new List<nint>();
-        foreach(var (key, arm) in rpArms.ToArray()) {
+        foreach(var (key, arm) in rpArms.ToArray()) try {
+            if(!rpArms.ContainsKey(key)) continue;         // (their other one failed: put away)
             var item = RpHeld(key.Who, key.Side);
             // (that hand's on someone now: what it had is out of the way, and there again after)
             var stowed = item is { Going: false, P.Mouth: false } && RpStowed(key.Who, key.Side);
@@ -471,7 +469,7 @@ public sealed partial class Plugin {
                 RpCarryPhone(key.Who, key.Side, arm);
             } else RpArmBack(key.Who, arm);
             if(item == null && helps == null && (lean == null || lean.Going) && arm.Weight <= 0) rpArms.Remove(key);
-        }
+        } catch(Exception ex) { RpPutOff(key.Who, ex); }
         lastDtRp = Math.Clamp(lastDt, 0, .1f);
         // (a hand that's down again: what it had's put away)
         foreach(var gone in rpItems.Values.Where(i => i.Going && (i.P.Side is not { } was || !rpArms.TryGetValue(((nint)i.P.Owner, RpSide(was)), out var down) || down.Weight <= 0)).ToArray()) RpRemove(gone.P.Id);
@@ -480,11 +478,14 @@ public sealed partial class Plugin {
             if(item.PutBy >= 0) most = MathF.Min(most, 1 - Math.Clamp(item.PutBy / .14f, 0, 1));
             item.There = item.Hidden ? most : item.Shown ? MathF.Min(most, item.There + lastDtRp / .22f) : item.There;
         }
-        foreach(var item in rpItems.Values) {
+        foreach(var item in rpItems.Values.ToArray()) try {
+            if(!rpItems.ContainsKey(item.P.Id)) continue;
             if(!item.P.Placed && RpUnseen((nint)item.P.Owner)) RpHide(item);
             else { item.Hidden = false; if(item.P.Pack == null && !RpRests(item)) RpPlace(item); }
-        }
-        foreach(var item in rpItems.Values) if(item.P.Pack != null && !item.Hidden) RpPlace(item);   // (as its pack's drawn)
+        } catch(Exception ex) { RpPutOff((nint)item.P.Owner, ex); }
+        foreach(var item in rpItems.Values.ToArray()) try {
+            if(item.P.Pack != null && !item.Hidden && rpItems.ContainsKey(item.P.Id)) RpPlace(item);   // (as its pack's drawn)
+        } catch(Exception ex) { RpPutOff((nint)item.P.Owner, ex); }
         RpEffects(scene);
         RpHear(scene);
         RpSmokeStep(scene);
@@ -492,6 +493,18 @@ public sealed partial class Plugin {
         var all = new List<nint>(deltaActors);
         foreach(var who in posed) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
         deltaActors = all.ToArray();
+    }
+
+    private void RpForget(nint who) {
+        rpHeads.Remove(who);
+        rpGazes.Remove(who);
+        rpLips.Remove(who);
+        rpSeams.Remove(who);
+        rpLipsOff.Remove(who);
+        rpMouths.Remove(who);
+        rpScene?.Untrack(who);
+        foreach(var id in rpItems.Where(i => i.Value.P.Owner == who).Select(i => i.Key).ToArray()) rpItems.Remove(id);
+        foreach(var side in new[] { 0, 1 }) rpArms.Remove((who, side));
     }
 
     /// <summary>A pack brought up and taken away, the hand that takes one out of it: how fast (a second). Null: as any.</summary>
