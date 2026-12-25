@@ -46,7 +46,7 @@ public sealed partial class Plugin {
                 if(!File.Exists(done)) {
                     if(Directory.Exists(folder)) Directory.Delete(folder, true);
                     packed.Position = 0;
-                    using(var zip = new ZipArchive(packed, ZipArchiveMode.Read)) RpUnpack(zip, folder);
+                    using(var zip = new ZipArchive(packed, ZipArchiveMode.Read)) PackFolder.RpUnpack(zip, folder);
                     File.WriteAllText(done, string.Empty);
                 }
                 // (the packs of versions before: only what this put there itself)
@@ -75,18 +75,6 @@ public sealed partial class Plugin {
     private static Stream? RpPack() {
         var file = Path.Combine(Interface.AssemblyLocation.DirectoryName ?? string.Empty, "GrabbySlappy.RpProps.zip");
         return File.Exists(file) ? File.OpenRead(file) : typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.RpProps.zip");
-    }
-
-    private static void RpUnpack(ZipArchive zip, string folder) {
-        var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
-        foreach(var entry in zip.Entries) {
-            var name = entry.FullName.Replace('\\', '/');
-            if(name.EndsWith('/')) continue;
-            var to = Path.GetFullPath(Path.Combine(folder, name));
-            if(!to.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(name);
-            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            entry.ExtractToFile(to, true);
-        }
     }
 
     /// <summary>The files a prop's stand-in's drawn with - null: not one of these.</summary>
