@@ -26,7 +26,7 @@ internal static class Program {
             var different = result.Different(noise);
             Say("different", result, different, args.Contains("--all") ? int.MaxValue : 40);
             return different.Count == 0 ? 0 : 1;
-        } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) { Console.WriteLine($"can't be compared: {ex.Message}"); return 2; }
+        } catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException) { Console.WriteLine($"can't be compared: {ex.Message}"); return 2; }
     }
 
     private static void Say(string what, Compare.Result result, System.Collections.Generic.List<(Compare.Row Row, Compare.Apart Limit)> rows, int most) {
@@ -117,6 +117,13 @@ internal static class Program {
         var unread = Made();
         foreach(var frame in unread.Frames) frame[unread.At(PoseFile.Drawn, 0) + (Hair + 1) * PoseFile.Floats] = float.NaN;
         Check("a bone never read in one of them: said", Compare.Of(plain, unread).Different() is [{ Row.Only: not null }]);
+        Check("a bone never read in either: noted, the rest compared", Compare.Of(unread, unread) is { Notes.Count: 1 } both && both.Different().Count == 0);
+        var nothing = Made();
+        foreach(var frame in nothing.Frames) Array.Fill(frame, float.NaN);
+        Check("nothing read in either: not the same", Count(nothing, nothing) > 0);
+        var gone = Made();
+        for(var f = 3; f < 60; f++) Array.Fill(gone.Frames[f], float.NaN, gone.At(PoseFile.Drawn, 1), gone.Actors[1].Length);
+        Check("someone gone after three frames: said", Compare.Of(plain, gone).Different() is [{ Row: { Actor: "#201", Stage: PoseFile.Drawn, Only: not null } }]);
         var once = Made();
         once.Frames[7][once.At(PoseFile.Drawn, 0) + (Hair + 1) * PoseFile.Floats] = float.NaN;
         Check("a bone not read in one frame: that frame left out", Count(plain, once) == 0);
@@ -135,6 +142,7 @@ internal static class Program {
             Check("one cut off: refused", Refused(path));
             File.WriteAllText(path, "something else entirely");
             Check("not a recording: refused", Refused(path));
+            Check("... and the command ends with 2", Main(new[] { path, path }) == 2);
         } finally { Directory.Delete(folder, true); }
 
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} FAILED");

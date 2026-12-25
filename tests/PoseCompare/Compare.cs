@@ -48,15 +48,30 @@ internal static class Compare {
             for(var stage = 0; stage < PoseFile.Stages; stage++) {
                 Bone? one = Standing(before, stage, a), other = Standing(after, stage, b);
                 Add(rows, actor, Stands, stage, one, other);
+                Seen(before, stage, a, "first");
+                Seen(after, stage, b, "second");
+                int asked = 0, unread = 0;
                 Dictionary<string, int> here = Places(before.Actors[a]), there = Places(after.Actors[b]);
                 foreach(var (bone, at) in here) {
                     if(!there.TryGetValue(bone, out var otherAt)) { if(stage == 0) rows.Add(new(actor, bone, stage, default, default, "only in the first")); continue; }
-                    Add(rows, actor, bone, stage, Over(before, before.At(stage, a) + at), Over(after, after.At(stage, b) + otherAt));
+                    Bone? mine = Over(before, before.At(stage, a) + at), theirs = Over(after, after.At(stage, b) + otherAt);
+                    Add(rows, actor, bone, stage, mine, theirs);
+                    asked++;
+                    if(mine == null && theirs == null) unread++;
                 }
+                // (never read in both isn't the same in both: said - and with nothing read at all, there was nothing to compare)
+                if(unread == asked) rows.Add(new(actor, "-", stage, default, default, "no bone read in either"));
+                else if(unread > 0) notes.Add($"{actor}, {(stage == PoseFile.Before ? "before the hands" : "as drawn")}: {unread} of {asked} bones never read in either, not compared");
                 if(stage == 0) foreach(var bone in there.Keys) if(!here.ContainsKey(bone)) rows.Add(new(actor, bone, stage, default, default, "only in the second"));
             }
         }
         return new(rows, notes);
+
+        // (drawn anew or gone while it was recorded: a middle of a few frames says little)
+        void Seen(PoseFile file, int stage, int actor, string which) {
+            var read = file.Frames.Count(f => Taken(f, file.At(stage, actor)) != null);
+            if(read * 2 < file.Frames.Count) rows.Add(new(file.Actors[actor].Key, "-", stage, default, default, $"there in only {read} of {file.Frames.Count} frames of the {which}"));
+        }
     }
 
     private static void Add(List<Row> rows, string actor, string bone, int stage, Bone? one, Bone? other) {
