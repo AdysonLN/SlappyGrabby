@@ -165,6 +165,7 @@ public sealed partial class Plugin {
         new("who was there", () => Presence.Leave(why), Unloaded, TurnedOff, LoggedOut),   // (logged out: what's kept of them, ByAddress.cs - after the hands on them)
         new("support log's session", () => { if(SupportLog.Now is { } log) log.LoggedOut = true; }, LoggedOut),   // (the next character: another - Doings.cs)
         new("settings written", () => store.Flush(), LoggedOut),
+        new("hooks left", GameHooks.GiveBackLeft, Unloaded),   // (none should be: said if there is one)
         new("support log", StopSupportLog, Unloaded),   // (what failed above is in it)
         new("crash note", CrashNote.Stop, Unloaded),   // (it tells how far unloading got)
     };

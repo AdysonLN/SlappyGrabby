@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Dalamud.Hooking;
 
 namespace GrabbySlappy;
@@ -10,6 +11,21 @@ internal static class GameHooks {
 
     /// <summary>Unloading: none made from here on. (The windows and the tick still run for a while, and would make those just given back anew.)</summary>
     internal static void Close() => closed = true;
+
+    // (every one that's there, turned on or not: its name, and how it's given back)
+    private static readonly Dictionary<object, (string Name, Action Off)> there = new();
+    internal static void Made(object hook, string name, Action off) { lock(there) there[hook] = (name, off); }
+    internal static void Gone(object hook) { lock(there) there.Remove(hook); }
+
+    /// <summary>The end of unloading: whatever is still there given back, and said. That should be none - each has its own place in Unload.cs.</summary>
+    internal static void GiveBackLeft() {
+        (string Name, Action Off)[] left;
+        lock(there) { left = new (string, Action)[there.Count]; there.Values.CopyTo(left, 0); }
+        foreach(var (name, off) in left) {
+            Log.Error($"[hook] {new OurText(name)} was still there at the end of unloading: given back now");
+            try { off(); } catch(Exception ex) { Log.Error(ex, $"[hook] {new OurText(name)} couldn't be given back"); }
+        }
+    }
 
     /// <summary>A hook on what another thread may be calling right now (we're loaded beside the game's own, the drawing has
     /// its own): the game's function is told to <paramref name="original"/>, for a detour that's run before this returns.</summary>
@@ -75,6 +91,7 @@ internal sealed class GameHook<T>(string name) where T : Delegate {
         if(hook != null) return;
         if(GameHooks.Closed) throw new InvalidOperationException("unloading: no more hooks");
         hook = GameHooks.Hooked(original, address, detour);
+        GameHooks.Made(this, name, Off);
         if(!GameHooks.Closed) return;
         Off();   // (unloading began meanwhile: whoever gives them back may have been by already)
         throw new InvalidOperationException("unloading: no more hooks");
@@ -97,5 +114,6 @@ internal sealed class GameHook<T>(string name) where T : Delegate {
         on = false;
         try { mine.Disable(); } finally { mine.Dispose(); }
         hook = null;
+        GameHooks.Gone(this);
     }
 }

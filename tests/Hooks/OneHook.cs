@@ -114,6 +114,8 @@ internal static class OneHook {
             var one = new Ours();
             var on = new Ours();
             on.Ready(0);
+            var stuck = new Ours();
+            stuck.Ready(0);
             Log.Errors.Clear();
             Interop.During = _ => GameHooks.Close();
             Check("unloading begins while one's made: given back at once, no trouble said", !one.Ready(0) && one.Last.Gone && Log.Errors.Count == 0, string.Join(" / ", Log.Errors));
@@ -126,6 +128,16 @@ internal static class OneHook {
             Check("...those there go on till they're given back", on.Ready(0) && on.Call() == 107);
             on.Hook.Off();
             Check("...and don't come back", !on.Ready(100) && on.Last.Gone);
+            // (all made in here but that one have been given back by whoever made them)
+            Log.Errors.Clear();
+            stuck.Last.DisposeFails = true;
+            threw = false;
+            try { stuck.Hook.Off(); } catch(InvalidOperationException) { threw = true; }
+            stuck.Last.DisposeFails = false;
+            GameHooks.GiveBackLeft();
+            Check("the end of unloading: one that couldn't be given back is, and only it is named", threw && stuck.Last.Gone && Log.Errors.Count == 1 && Log.Errors[0].StartsWith("[hook] a test was still there"), string.Join(" / ", Log.Errors));
+            GameHooks.GiveBackLeft();
+            Check("...then none is left", Log.Errors.Count == 1 && Interop.Made.OfType<Hook<Func<int>>>().All(h => h.Gone) && Interop.Made.OfType<Hook<Plugin.RenderDelegate>>().All(h => h.Gone));
         }
     }
 

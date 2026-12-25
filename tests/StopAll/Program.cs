@@ -85,6 +85,8 @@ internal static class Program {
         }
         Before(Unloaded, "drawing in the picture", "picture hooks");      // (none made any more)
         Before(Unloaded, "hooks made", "bone update");                    // (nor any other hook, once the first is given back)
+        foreach(var hook in new[] { "picture hooks", "walk hook", "phone camera hook", "flip camera hook", "hold hooks", "tick" }) Before(Unloaded, hook, "hooks left");
+        Before(Unloaded, "hooks left", "support log");                    // (it's told there)
         Before(Unloaded, "loose models", "tick");                         // (on the game's thread)
         Before(Unloaded, "bone update", "actors");                        // (nothing poses what goes)
         Before(Unloaded, "actors", "objects still waiting");
