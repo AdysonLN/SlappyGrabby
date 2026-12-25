@@ -14,6 +14,7 @@ public sealed class Settings : IPluginConfiguration {
     [Newtonsoft.Json.JsonExtensionData] internal Dictionary<string, Newtonsoft.Json.Linq.JToken>? Unknown = null;
 
     public int Version { get; set; } = 51;
+    public List<string>? Migrated;               // (what was done once to these by a newer version, by name: Migrations.cs)
     public bool Enabled = true;
     public bool InGpose = true, InDuty = false;   // also works in GPose / in duties (never in combat)
     public int Key = (int)VirtualKey.MENU;      // hold this to grab / slap (Alt to start)

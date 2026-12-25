@@ -63,13 +63,17 @@ public sealed partial class Plugin : IDalamudPlugin {
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error(line));
         LoadKnownCodes();
         LoadCounts();
-        Migrations.MigrateByMarks(mainConfig);
+        var version = mainConfig.Version;
+        if(Migrations.Run(mainConfig)) {
+            store.KeepCopy(System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), $"settings_before_{version}.json"));   // (as they were: the last from that version)
+            Save();
+            store.Flush();
+        }
         syncEndpoint = draftEndpoint = SyncEndpoint.Parse(config.SyncServer);
         syncServerDraft = config.SyncServer;
         LoggingOn = config.DebugLog;
         ChatQuiet = config.ChatMuted;
         Log.Warning($"[NPC copy] Slappy & Grabby {typeof(Plugin).Assembly.GetName().Version} loaded (keep NPCs in view: {config.KeepNpcsInView})");
-        Migrations.MigrateByVersion(mainConfig, Save);
         if(!ArmFewCores()) Log.Warning("[arm] APE's own number of cores kept");
         GiveAutoPrefsCodes();
         settingsWindow = new SettingsWindow(this);

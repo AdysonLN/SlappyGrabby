@@ -5,10 +5,36 @@ using Dalamud.Game.ClientState.Keys;
 namespace GrabbySlappy;
 
 // Settings saved by an older version, brought up to now as the plugin starts. The order counts: a later step finds what an
-// earlier one left.
+// earlier one left. Saved once, after the last of them (Plugin's constructor).
 internal static class Migrations {
+    /// <summary>What's to be done once from 0.1.1885 on, in order, each under a name of its own - never by a number again: two versions apart gave
+    /// the same one to different steps. Settings.Migrated has the names of those done. One can come a second time (an older version saved in between
+    /// and didn't know the list): it mustn't matter.</summary>
+    private static readonly (string Name, Action<Settings> Do)[] Named = [];
+
+    /// <summary>All of them. True: something was done for good, to be saved.</summary>
+    internal static bool Run(Settings config) {
+        var before = Done(config);
+        MigrateByMarks(config);
+        MigrateByVersion(config);
+        ByName(config, Named);
+        return Done(config) != before;
+    }
+
+    /// <summary>How far they've got - and the few switches put right whenever they're found the old way.</summary>
+    private static string Done(Settings c) => string.Join(' ', c.Version, c.RpHolds, c.LeashGlowCleared, c.CumDefaults, c.PenisDefaults, c.MouthDefaults2, c.DpsDefaults3, c.DpsDefaults4, c.DpsStartNudge, c.ReachTo8, c.LeashHandleV2,
+        c.Belly, c.Thighs, c.RpScreen, string.Join(',', c.Migrated ?? []));
+
+    internal static void ByName(Settings config, (string Name, Action<Settings> Do)[] steps) {
+        foreach(var (name, what) in steps) {
+            if(config.Migrated?.Contains(name) == true) continue;
+            what(config);
+            (config.Migrated ??= new()).Add(name);
+        }
+    }
+
     /// <summary>What is done once and marked by a setting of its own - and what is put right at every start.</summary>
-    internal static void MigrateByMarks(Settings config) {
+    private static void MigrateByMarks(Settings config) {
         if(!config.PreserveEmotion) config.IdleFace = config.IdleFaceMouth = 0;
         // (a cigarette held reversed: up by the shoulder now by itself - what it was moved by before, dropped once)
         if(config.RpHolds < 1) {
@@ -108,87 +134,74 @@ internal static class Migrations {
         }
     }
 
-    /// <summary>What is done once and counted by the settings' version.</summary>
-    internal static void MigrateByVersion(Settings config, Action Save) {
+    /// <summary>What is done once and counted by the settings' version. No more of these: it stays at 51 (Named).</summary>
+    private static void MigrateByVersion(Settings config) {
         // vanilla and soft-bone belly / thighs are one or the other
-        if(config.RueBelly && config.Belly) { config.Belly = false; Save(); }
-        if(config.ThighJiggleBones && config.Thighs) { config.Thighs = false; Save(); }
+        if(config.RueBelly && config.Belly) { config.Belly = false; }
+        if(config.ThighJiggleBones && config.Thighs) { config.Thighs = false; }
         // (a switch once: the two sliders at 0 are the same)
-        if(!config.RpScreen) { config.RpScreen = true; config.RpScreenDrunk = config.RpScreenHigh = 0; Save(); }
+        if(!config.RpScreen) { config.RpScreen = true; config.RpScreenDrunk = config.RpScreenHigh = 0; }
         if(config.Version < 2) {
             // circles start hidden now
             config.ShowCircles = false;
             config.Version = 2;
-            Save();
         }
         if(config.Version < 3) {
             // duties start off now
             config.InDuty = false;
             config.Version = 3;
-            Save();
         }
         if(config.Version < 4) {
             // the penis fit starts from the measured thickness again
             config.PenisFit = 1f;
             config.Version = 4;
-            Save();
         }
         if(config.Version < 5) {
             // the hand distance is now from the example grip (0 = as in it)
             config.HandDistance = 0;
             config.Version = 5;
-            Save();
         }
         if(config.Version < 6) {
             // the butt grip's tuning became its default: the sliders start from it again
             config.ButtTune = new float[Settings.TuneLength];
             config.Version = 6;
-            Save();
         }
         if(config.Version < 7) {
             // the butt grip's second tuning became its default too
             config.ButtTune = new float[Settings.TuneLength];
             config.Version = 7;
-            Save();
         }
         if(config.Version < 8) {
             // hands touch the real skin now: 0 = just touching (an old "closer" would push them in)
             config.HandDistance = 0;
             config.Version = 8;
-            Save();
         }
         if(config.Version < 9) {
             // the shoulder helps much less now
             config.ShoulderHelp = 0.12f;
             config.Version = 9;
-            Save();
         }
         if(config.Version < 10) {
             // the thumb is the example's now: its tuning starts from there
             config.ThumbSpread = config.ThumbLift = config.ThumbTwist = config.ThumbHinge = 0;
             config.ThumbBaseBend = 20f;
             config.Version = 10;
-            Save();
         }
         if(config.Version < 11) {
             config.PenisFit = 1f;   // (the wheel had pushed it to the top)
             config.Version = 11;
-            Save();
         }
         if(config.Version < 12) {
             config.FlipHeightButt = -40f;   // (tuned in game)
             config.Version = 12;
-            Save();
         }
         if(config.Version < 13) {
             config.WalkWithPair = true;     // (on by default now: walking together with pairs)
             config.Version = 13;
-            Save();
         }
         if(config.Version < 14) {
             config.LetGoPast = 30f;         // (tuned in game)
             config.Version = 14;
-            Save();
         }
         if(config.Version < 15) {
             // (the sync defaults, as set in game: connected, walking with pairs, slow-walking hand in hand, copies, keeping facing)
@@ -200,7 +213,6 @@ internal static class Migrations {
             config.PairCopies = true;
             config.MatchFacing = true;
             config.Version = 15;
-            Save();
         }
         if(config.Version < 16) {
             // (walking hand in hand: tuned in game)
@@ -209,7 +221,6 @@ internal static class Migrations {
             config.LeadSettle = 1f;
             config.LeadDrag = 0.08f;
             config.Version = 16;
-            Save();
         }
         if(config.Version < 17) {
             // (the settings everyone gets - most of them only changeable in the dev window now)
@@ -227,19 +238,16 @@ internal static class Migrations {
             config.PairCopies = true; config.MatchFacing = true;
             config.MaxDistance = 8f; config.ClickTime = 0.18f;
             config.Version = 17;
-            Save();
         }
         if(config.Version < 18) {
             // (in duties: off to start with - turned on by hand only)
             config.InDuty = false;
             config.Version = 18;
-            Save();
         }
         if(config.Version < 19) {
             // (auto-pair with sync plugin pairs around you: on to start with)
             config.AutoPair = true;
             config.Version = 19;
-            Save();
         }
         if(config.Version < 20) {
             // (the dev's selfie as it was before a bad suggestion: put back - its arm's length as it worked out then)
@@ -249,7 +257,6 @@ internal static class Migrations {
             config.PhoneSelfieLowFar = 1f;
             config.PhoneReach = 0.29f;
             config.Version = 20;
-            Save();
         }
         if(config.Version < 21) {
             // (and once more for those who got 0.1.433's bad selfie suggestion: put back as it was)
@@ -259,13 +266,11 @@ internal static class Migrations {
             config.PhoneSelfieLowFar = 1f;
             config.PhoneReach = 0.29f;
             config.Version = 21;
-            Save();
         }
         if(config.Version < 22) {
             // (the experimental flip camera: shelved - off)
             config.PhoneFlipCamera = false;
             config.Version = 22;
-            Save();
         }
         if(config.Version < 23) {
             // (the phone's modes got their own settings each: all three start as the one set there was)
@@ -273,39 +278,33 @@ internal static class Migrations {
             config.PhoneSelfie = PhonePose.FromOld(config);
             config.PhoneBack = PhonePose.FromOld(config);
             config.Version = 23;
-            Save();
         }
         if(config.Version < 24) {
             // (Back: held as in "Me" now - its own settings only where the camera is: out in front of your face, up / down)
             config.PhoneBack.BackOut = 0.35f;
             config.PhoneBack.HoldUp = 0;
             config.Version = 24;
-            Save();
         }
         if(config.Version < 25) {
             // (walking over to someone out of your hands' reach: off unless turned on - Settings, under the keys)
             config.GrabApproach = false;
             config.Version = 25;
-            Save();
         }
         if(config.Version < 26) {
             // (sounds heard up to 15 m by default now, 35 at most)
             config.SoundDistance = 15f;
             config.Version = 26;
-            Save();
         }
         if(config.Version < 27) {
             // (the hand distance is a dev setting now - everyone starts from the fixed one it was locked at, not an old value)
             config.HandDistance = 0.001f;
             config.Version = 27;
-            Save();
         }
         if(config.Version < 28) {
             // (the phone zoom's new defaults - only where the old ones were still as they came)
             if(MathF.Abs(config.PhoneFovLeast - 0.35f) < 1e-4f) config.PhoneFovLeast = 0.45f;
             if(MathF.Abs(config.PhoneFovMost - 1.2f) < 1e-4f) config.PhoneFovMost = 1.25f;
             config.Version = 28;
-            Save();
         }
         if(config.Version < 29) {
             // (the phone's new defaults - only where the old ones were still as they came)
@@ -323,44 +322,37 @@ internal static class Migrations {
             if(Was(sp.WristBack, 0.15f)) sp.WristBack = 0.182f;
             if(Was(sp.ElbowOut, 2f)) sp.ElbowOut = 5f;
             config.Version = 29;
-            Save();
         }
         if(config.Version < 30) {
             // ("Others see": new - its defaults)
             config.PhoneSeen = PhonePose.SeenDefault();
             config.Version = 30;
-            Save();
         }
         if(config.Version < 31) {
             // ("Others see": the arm less stretched by default - only where it was still as it came)
             if(MathF.Abs(config.PhoneSeen.ArmStretch - 0.76f) < 1e-4f) config.PhoneSeen.ArmStretch = 0.66f;
             config.Version = 31;
-            Save();
         }
         if(config.Version < 32) {
             // (the penis grip's slant: less - more laid the fingers along it, no wrap)
             if(MathF.Abs(config.PenisGripTilt - 20f) < 1e-4f) config.PenisGripTilt = 15f;
             config.Version = 32;
-            Save();
         }
         if(config.Version < 33) {
             // (keeping the arm out of the body: off - only the old arm did, nothing reads it now; steady elbows: off too)
             config.AvoidBody = false;
             config.SteadyElbows = false;
             config.Version = 33;
-            Save();
         }
         if(config.Version < 34) {
             // (reaching / letting go: half again past your arm's length, not 30%)
             if(MathF.Abs(config.LetGoPast - 30f) < 1e-4f) config.LetGoPast = 50f;
             config.Version = 34;
-            Save();
         }
         if(config.Version < 35) {
             // (the selfie / back camera straight down as tuned in game)
             if(MathF.Abs(config.PhoneCamHeight) < 1e-5f) config.PhoneCamHeight = -0.274f;
             config.Version = 35;
-            Save();
         }
         if(config.Version < 36) {
             // (the close-up sounds a little further off than first set)
@@ -370,7 +362,6 @@ internal static class Migrations {
             if(MathF.Abs(config.SndSquelchFar - 4f) < 0.01f) config.SndSquelchFar = 5f;
             if(MathF.Abs(config.SndThrobFar - 4f) < 0.01f) config.SndThrobFar = 5f;
             config.Version = 36;
-            Save();
         }
         if(config.Version < 37) {
             // (the sounds' loudness and distances as tuned in game - where they're still as they first came)
@@ -379,7 +370,6 @@ internal static class Migrations {
             Was(ref config.PlapFar, 12f, 16f); Was(ref config.MoanFar, 10f, 13f); Was(ref config.MouthFar, 7f, 10f);
             Was(ref config.SndStrokeFar, 5f, 8f); Was(ref config.SndSquelchFar, 5f, 3f); Was(ref config.SndThrobFar, 5f, 10f);
             config.Version = 37;
-            Save();
         }
         if(config.Version < 38) {
             PhonePose.Upgrade(config);
@@ -387,79 +377,67 @@ internal static class Migrations {
                 Dist: .145f, Side: .086f, Up: -.04f, Turn: -75, Tilt: -50, UpperTwist: -5, ForeTwist: -123 })
                 config.SignPlaces["middle"] = SignDefault(5);
             config.Version = 38;
-            Save();
         }
         if(config.Version < 39) {
             PhonePose.UpgradeTracking(config.PhoneSelfie);
             PhonePose.UpgradeTracking(config.PhoneSeen);
             config.Version = 39;
-            Save();
         }
         if(config.Version < 40) {
             // (the selfie's shoulder: the collarbone went up to 43 degrees with the arm - the shoulder looked broken)
             PhonePose.UpgradeShoulder(config.PhoneSelfie);
             PhonePose.UpgradeShoulder(config.PhoneSeen);
             config.Version = 40;
-            Save();
         }
         if(config.Version < 41) {
             // (the hand signs' placements made the defaults: saved edits that are just those, taken out)
             DropDefaultSignEdits(config);
             config.Version = 41;
-            Save();
         }
         if(config.Version < 42) {
             // (the idle face gives way to an animation's own expression unless set not to: off for everyone to begin with)
             config.IdleFaceInEmotes = false;
             config.Version = 42;
-            Save();
         }
         if(config.Version < 43) {
             // (the selfie's reach round each side: further, now the back turns with it - only where still as it came)
             if(config.PhoneSelfieLeft == 89f) config.PhoneSelfieLeft = 110f;
             if(config.PhoneSelfieRight == 42f) config.PhoneSelfieRight = 62f;
             config.Version = 43;
-            Save();
         }
         if(config.Version < 44) {
             // (further still, now the hips turn too - only where still as it came)
             if(config.PhoneSelfieLeft == 110f) config.PhoneSelfieLeft = 150f;
             if(config.PhoneSelfieRight == 62f) config.PhoneSelfieRight = 110f;
             config.Version = 44;
-            Save();
         }
         if(config.Version < 45) {
             // (the hips and back turn further: the phone goes right round behind you on its own side, nearly on the other)
             if(config.PhoneSelfieLeft == 150f) config.PhoneSelfieLeft = 190f;
             if(config.PhoneSelfieRight == 110f) config.PhoneSelfieRight = 170f;
             config.Version = 45;
-            Save();
         }
         if(config.Version < 47) {
             // (the phone round behind you: the eyes go on to it where the head stops - still as it came: turned up)
             foreach(var pose in new[] { config.PhoneSelfie, config.PhoneSeen }) if(pose.EyesMost is 34 or 58) pose.EyesMost = 48;
             config.Version = 47;
-            Save();
         }
         if(config.Version < 48) {
             // (the shot's shape: one of many now)
             config.PhoneShape = config.PhoneSquare ? "1:1" : config.PhonePortrait ? "9:16" : "16:9";
             config.Version = 48;
-            Save();
         }
         if(config.Version < 50) {
             // (the hand previews, two of them now: both on for everyone to begin with - and once more since 0.1.1825, for those
             // whose were off from before: turned off after this, they stay off)
             config.ShowHandPreview = config.ShowPosePreview = true;
             config.Version = 50;
-            Save();
         }
         if(config.Version < 51) {
             // (the mesh's surface, the rebuilt arm and the measured spots: what everyone has now - on once, for those who
             // had them saved as off while they were being built; turned off after this, they stay off)
             config.SurfaceSkin = config.ArmRebuild = config.MeasuredSpots = true;
             config.Version = 51;
-            Save();
         }
     }
 }

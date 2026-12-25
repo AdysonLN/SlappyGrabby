@@ -39,6 +39,7 @@ namespace GrabbySlappy.Tests {
                 Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
                 Alone();
                 Built();
+                Older();
             } finally { try { Directory.Delete(Folder, true); } catch(IOException) { } }
             Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
             return failed;
@@ -235,6 +236,38 @@ namespace GrabbySlappy.Tests {
             Flush(h);
             Check("...and nothing of it under the new one's", !File.Exists(second) && !Kept(h)["SyncPairs"]!.ToString().Contains("TESTAPAL22") && Kept(h)["CharacterSyncs"]!.ToString().Contains("TESTAPAL22"));
         }
+
+        // ---- settings from before
+
+        private static void Older() {
+            var older = Activator.CreateInstance(Headless.SettingsType)!;
+            Headless.SettingsType.GetProperty("Version")!.SetValue(older, 40);
+            var was = Headless.TextOf(older);
+            var h = Headless.Start(was);
+            var copy = Path.Combine(h.Folder, "settings_before_40.json");
+            Check("from an older version: saved as it starts", Kept(h).Value<int>("Version") == 51 && Kept(h).Value<bool>("DpsDefaults4"));
+            Check("...as they were, kept beside", File.Exists(copy) && File.ReadAllText(copy) == was);
+            var now = File.ReadAllText(h.SettingsFile);
+            h = Headless.Start(now);
+            Check("started again: nothing done, no copy, the file as it was", File.ReadAllText(h.SettingsFile) == now && Directory.GetFiles(h.Folder, "settings_before_*").Length == 0);
+            h = Headless.Start();
+            Check("the first start ever: no copy of nothing", Kept(h).Value<int>("Version") == 51 && Directory.GetFiles(h.Folder, "settings_before_*").Length == 0);
+
+            // (those by a name: made up, there are none yet)
+            var byName = Headless.Dll.GetType("GrabbySlappy.Migrations", true)!.GetMethod("ByName", Headless.Any)!;
+            var one = byName.GetParameters()[1].ParameterType.GetElementType()!;
+            var steps = Array.CreateInstance(one, 2);
+            foreach(var (i, name) in new[] { (0, "first"), (1, "second") }) steps.SetValue(Activator.CreateInstance(one, name, Delegate.CreateDelegate(one.GetGenericArguments()[1], typeof(Program).GetMethod(name == "first" ? "First" : "Second", Headless.Any)!)), i);
+            done.Clear();
+            var settings = Activator.CreateInstance(Headless.SettingsType)!;
+            Headless.Set(settings, "Migrated", new List<string> { "a newer one's", "first" });
+            byName.Invoke(null, [settings, steps]);
+            byName.Invoke(null, [settings, steps]);
+            Check("by name: what's not done yet, once", done.SequenceEqual(["second"]) && ((List<string>)Of(settings, "Migrated")!).SequenceEqual(["a newer one's", "first", "second"]), string.Join(", ", done));
+        }
+        private static readonly List<string> done = new();
+        private static void First(object settings) => done.Add("first");
+        private static void Second(object settings) => done.Add("second");
 
         /// <summary>One of its kind into every empty list and dictionary of the settings.</summary>
         private static int Fill(object settings) {
