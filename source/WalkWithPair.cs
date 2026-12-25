@@ -132,7 +132,6 @@ public sealed partial class Plugin {
     private void StopWalkHook() {
         walkHook?.Disable();
         walkHook?.Dispose();
-        EndSelfShown();
         walkHook = null;
     }
 
@@ -440,7 +439,6 @@ public sealed partial class Plugin {
     private DateTime notWalkedSince;       // (on a leash or carried, but you can't be walked: since when)
 
     private unsafe void UpdateWalkWithPair() {
-        SelfShownTick();
         HoldPoseTick();
         HoldHandsWindowTick();
         ParkedHandsTick();
@@ -555,7 +553,6 @@ public sealed partial class Plugin {
             // no network steps); standing (holding your hand in an emote, say) or copies off: the real one, nudged
             // (the game's /follow: their real character must stay where the server has them - it's what /follow walks to -
             // so never held / swapped for a copy then; only drawn beside you)
-            // ("Stay in their hand on my screen": you're drawn at your spot beside them - and they against that - FollowDrawn.cs)
             var shownAt = self.Position;
             if((config.PairCopies || config.RealPairs) && lead.Led && !VanillaFollowOn) { ShowLeader(0, null, default); LeaderCopy(remote.Owner, lead, shownAt); }
             else { EndLeaderCopy(); ShowLeader(remote.Owner, lead, shownAt); }

@@ -57,7 +57,6 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, KissStance> kissStances = new();
     private readonly Dictionary<nint, (Vector3 At, int Frame, int Moved)> kissMoves = new();   // (where each one stood last frame - and when they last moved)
 
-    private readonly Dictionary<nint, KissLegs> kissLegs = new();
     private const float KissKneeUp = 0.055f, KissAnkleUp = 0.045f;   // (a knee / an ankle joint above the floor it rests on)
     private static readonly float[] KissStandMost = { 38f, 26f, 26f, 34f, 30f }, KissKneelMost = { 95f, 30f, 30f, 38f, 34f }, KissBackMost = { 12f, 6f, 6f, 20f, 25f };
     private static readonly float[] KissSits = { -12f, 0f, 12f, 24f, 36f, 48f, 58f, 68f };
