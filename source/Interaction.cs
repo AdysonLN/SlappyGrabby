@@ -150,7 +150,6 @@ public sealed partial class Plugin {
             }
             targets.Clear();
             previewSearchActor = 0;
-            StopPet();
             StopHandPreview();
             DrawRings(ImGui.GetForegroundDrawList(), now);
             return;
@@ -202,7 +201,6 @@ public sealed partial class Plugin {
         grabOverlayUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         var mouse = MoodMouse(ImGui.GetMousePos());
         var draw = ImGui.GetWindowDrawList();
-        // UpdatePetPick(mouse, draw);   // (minions: petted - off for now)
         // (an elbow of yours under the mouse, or in hand: the rest waits, held as it is)
         if(UpdateHoldElbow(mouse, group, now, draw)) {
             ResetSlidePick();

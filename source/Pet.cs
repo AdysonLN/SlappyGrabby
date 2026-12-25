@@ -45,7 +45,4 @@ public sealed partial class Plugin {
         top = rootAt + Vector3.Transform(sum / n * rootScale, rootTurn) + Vector3.UnitY * 0.02f * rootScale.Y;
         return float.IsFinite(top.X) && float.IsFinite(top.Y) && float.IsFinite(top.Z);
     }
-
-    // (petting a minion is gone; Interaction.cs still calls this: it goes with that line)
-    private static void StopPet() { }
 }

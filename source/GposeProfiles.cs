@@ -80,7 +80,6 @@ public sealed partial class Plugin {
         return "-";
     }
 
-    /// <summary>(The GPose window) whose DPS settings it shows: the actor picked there - your own character, or none: yours.</summary>
     private nint gposeTargetSeen = -1;   // (the GPose target when whose settings are edited last followed it)
 
     /// <summary>(GPose: the DPS tab, Configure Holes) whose settings are edited follows the actor you target - picked
@@ -95,6 +94,7 @@ public sealed partial class Plugin {
         GposeEditActor(picked != 0 && picked == (GposeSelfCopy()?.Address ?? 0) && !ownThere ? 0 : picked);
     }
 
+    /// <summary>(The GPose window) whose DPS settings it shows: the actor picked there - your own character, or none: yours.</summary>
     internal void GposeEditActor(nint actor) {
         if(actor == 0) { gposeEditing = 0; return; }   // (every actor picked has its own - the one you pose as too)
         gposeEditing = actor;
