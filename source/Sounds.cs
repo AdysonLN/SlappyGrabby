@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     private volatile string soundDeviceWanted = string.Empty;   // (the device the game's sound is on, as last found)
     private double soundDeviceCheckedAt = -10;
     private volatile bool soundDeviceChecking;
-    private volatile bool soundDeviceWatchOff;   // (looking for the game's device: off - Wine, or it failed once)
+    private readonly Retry soundDeviceRest = new();   // (looking for the game's device failed: left alone for a while)
 
     private static bool? onWine;
     /// <summary>Running under Wine / Proton (Linux, the Steam Deck): its ntdll has wine_get_version.</summary>
@@ -243,11 +243,10 @@ public sealed partial class Plugin {
     /// too. Moved since (the Windows default switched, or the game set to another device in Windows' per-app settings):
     /// opened again there on the next sound.</summary>
     private void SoundDeviceWatch() {
-        if(soundDeviceWatchOff) return;
         // (Wine / Proton: its audio lacks what's needed to look - and Linux's own sound moves us with the game anyway)
-        if(RunningOnWine) { soundDeviceWatchOff = true; return; }
+        if(RunningOnWine) return;
         var now = clock.Elapsed.TotalSeconds;
-        if(now - soundDeviceCheckedAt < 3 || soundDeviceChecking) return;
+        if(now - soundDeviceCheckedAt < 3 || soundDeviceChecking || soundDeviceRest.Rests(now)) return;
         soundDeviceCheckedAt = now;
         soundDeviceChecking = true;
         var current = soundDeviceId;
@@ -263,10 +262,8 @@ public sealed partial class Plugin {
                     soundOutStopped = true;
                 }
             } catch(Exception ex) {
-                // (once is enough: not looked for again this session - the default device it is)
-                soundDeviceWatchOff = true;
-                soundDeviceWanted = string.Empty;
-                Log.Warning($"[sound] couldn't look for the game's output ({ex.Message}) - using the default device from now on");
+                soundDeviceWanted = string.Empty;   // (the default device meanwhile)
+                Log.Warning($"[sound] couldn't look for the game's output ({ex.Message}) - the default device for {soundDeviceRest.Failed(clock.Elapsed.TotalSeconds):0} s");
             } finally { soundDeviceChecking = false; }
         });
     }
