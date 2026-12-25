@@ -14,6 +14,8 @@ public sealed partial class Plugin {
     private readonly List<Hook<RenderDelegate>> renderHooks = new();   // (every one we've put on, oldest first)
     private nint renderAddress;
     private volatile bool renderBehind;       // (Customize+ was seen running before us)
+    /// <summary>Whether Customize+ has changed the bones by the time we pose them.</summary>
+    private bool CustomizeBeforeUs => renderBehind;
     private long renderOrderAt;               // (looked last)
     private DateTime renderOnAt;
     private const int RenderHooksMost = 12;   // (never on and on: something keeps getting in front - left at that)

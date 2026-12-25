@@ -140,9 +140,12 @@ public sealed partial class Plugin {
                 new("loose models unposed", LooseUnposed),   // (what nobody's put anywhere this frame: not seen - RpWeapon.cs)
                 new("first person head", ApplyPovHead),      // (a test: your head shrunk in first person - last, after everything that poses it)
                 new("fluid spots", FluidRecordPre),          // (the liquids' spots: Customize+ measured against the body as we leave it)
-                new("shafts as left", ShaftsLeft)),          // (the shafts' lengths: the same - ShaftsDrawn.cs)
+                new("shafts as left", ShaftsLeft),           // (the shafts' lengths: the same - ShaftsDrawn.cs)
+                // (last: what's measured above is against the shaft with its spacing on, as the hands had it. Taken off before, it'd count twice)
+                new("soft spacing off", SoftSpacingTakeOff)),
             // (after the game's own part: the faces and mouths as drawn - Customize+ and all - before anything's taken away)
             Drawn: List(CrashNote.Phase.Bones, false,
+                new("soft spacing as drawn", SoftSpacingAsDrawn, SoftSpacingOver),
                 new("faces as drawn", RecordFacesDrawn, ForgetFacesDrawn),
                 new("prop hands as drawn", () => { RecordRpHeads(); RecordRpHands(); }),
                 new("handle ghost", RecordHandleGhost, DropHandleGhost),
@@ -230,6 +233,7 @@ public sealed partial class Plugin {
                 new("sounds", UpdateSounds),
                 new("leash actors", UpdateLeashActors),
                 new("render order", KeepRenderOrder),
+                new("soft spacing profile", SoftProfileUpdate),
                 new("held faces", ApplyFaces),               // (the face poses held - yours and pairs')
                 new("test copy kept", UpdateTestClone),
                 new("actors kept", UpdateActors),

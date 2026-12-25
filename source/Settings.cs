@@ -413,6 +413,7 @@ public sealed class Settings : IPluginConfiguration {
     public float PenisSwingUp = 40f;            // soft: how far up it may swing off where it'd point hard (deg)...
     public float PenisSwingDown = 120f;         // ...how far down
     public float PenisSoftOut = 0f, PenisSoftUp = 0f;   // ...soft: moved out from the body (+) / in, and up (+) / down, cm
+    public bool PenisSoftTransfer;              // ...soft: its bones as far apart as your Customize+ profile has them
     public float PenisSwingSides = 35f;         // ...and how far to either side
     public bool BallsShrink = true;             // after coming: your balls draw in a while (3 minutes)
     public int BjSuckSound;                     // DPS mouth: which sucks (0: picked by the stroke)...

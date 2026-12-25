@@ -102,6 +102,8 @@ Bones | loose models unposed | LooseUnposed
 Bones | first person head | ApplyPovHead
 Bones | fluid spots | FluidRecordPre
 Bones | shafts as left | ShaftsLeft
+Bones | soft spacing off | SoftSpacingTakeOff
+Drawn | soft spacing as drawn | SoftSpacingAsDrawn | SoftSpacingOver
 Drawn | faces as drawn | RecordFacesDrawn | ForgetFacesDrawn
 Drawn | prop hands as drawn | () => { RecordRpHeads(); RecordRpHands(); }
 Drawn | handle ghost | RecordHandleGhost | DropHandleGhost
@@ -177,6 +179,7 @@ UiOn | sound demo | SoundDemoBeat
 UiOn | sounds | UpdateSounds
 UiOn | leash actors | UpdateLeashActors
 UiOn | render order | KeepRenderOrder
+UiOn | soft spacing profile | SoftProfileUpdate
 UiOn | held faces | ApplyFaces
 UiOn | test copy kept | UpdateTestClone
 UiOn | actors kept | UpdateActors

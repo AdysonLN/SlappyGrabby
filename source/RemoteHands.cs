@@ -84,6 +84,7 @@ public sealed partial class Plugin {
         public (bool On, float Droop, float Most, float Lower)? Balls;   // (their balls' physics: on, droop 0..1, most deg, lower m)
         public bool? PenisPhysicsOn;                        // (their shaft's physics on)
         public float? PenisSoftNow;                         // (how soft theirs is going, as they have it - 0 hard, 1 soft)
+        public bool PenisSoftTransfer;                      // (theirs keeps its Customize+ spacing when soft - SoftSpacing.cs)
         public bool PenisHeldSoft;                          // (/slappy soft: theirs kept soft)
         public int PenisHardCount, PenisHardSeen = -1;       // (/slappy hard: each one sent - and the last one seen here)
         public (bool Softens, bool Shrinks)? PenisSoft;     // (after coming: their shaft softens, their balls draw in)
@@ -403,7 +404,7 @@ public sealed partial class Plugin {
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
         if(holdPoseAt > 0) text.Append(FormattableString.Invariant($",\"hpa\":{holdPoseAt:0.###}"));
         text.Append(HoldPosesState());   // (which way of holding hands: /slappy cpose)
-        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FreeElbowState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(RemoteToyState()).Append(ToyboxState()).Append(RpState()).Append(TipsyState()).Append(LeanState()).Append(StanceState()).Append(LegsState()).Append(moves ? JiggleState() : string.Empty).Append(looks ? ReactState() + PlapState() : string.Empty).Append(KnotState()).Append(looks ? TipState() : string.Empty).Append(CageState()).Append(MoanState()).Append(FaceMoodState()).Append(IdleFaceState()).Append(DpsSpeedState()).Append(RateState()).Append(ClimaxSyncState()).Append(looks ? CumStyleState() : string.Empty).Append(PenisModeState()).Append(PenisSoftState()).Append(looks ? LipsState() : string.Empty).Append(CleanSyncState()).Append(KeptSyncSaysState()).Append('}');
+        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FreeElbowState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(RemoteToyState()).Append(ToyboxState()).Append(RpState()).Append(TipsyState()).Append(LeanState()).Append(StanceState()).Append(LegsState()).Append(moves ? JiggleState() : string.Empty).Append(looks ? ReactState() + PlapState() : string.Empty).Append(KnotState()).Append(looks ? TipState() : string.Empty).Append(CageState()).Append(MoanState()).Append(FaceMoodState()).Append(IdleFaceState()).Append(DpsSpeedState()).Append(RateState()).Append(ClimaxSyncState()).Append(looks ? CumStyleState() : string.Empty).Append(PenisModeState()).Append(PenisSoftState()).Append(SoftSpacingState()).Append(looks ? LipsState() : string.Empty).Append(CleanSyncState()).Append(KeptSyncSaysState()).Append('}');
     }
 
     /// <summary>A hand on a lock of hair: how far along it ("g"), which lock ("hb": its tip bone) and where the held spot
@@ -765,6 +766,7 @@ public sealed partial class Plugin {
     /// <summary>A pair left, unpaired or went elsewhere: their hands let go.</summary>
     private void DropRemote(string uid) {
         if(!remotes.Remove(uid, out var remote)) return;
+        remote.PenisSoftTransfer = false;   // (their copy in GPose still goes by this one)
         handsOnce.Remove(uid);
         keptSyncSeen.Remove(uid);   // (gone and back between two sends - a reconnect, a new body: new to you all the same - CumKeepSync.cs)
         handsJoinedAt.Remove(uid);

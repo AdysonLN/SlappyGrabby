@@ -11,7 +11,7 @@ namespace GrabbySlappy.Tests;
 
 /// <summary>The built plugin's own soft shaft, on a body made up here: hips, chest, a leg lying across below it, and the shaft.</summary>
 internal static unsafe class Built {
-    private const int Joints = 6, First = 4;
+    internal const int Joints = 6, First = 4;
     private const float Apart = 0.024f;
     private static readonly string[] Names = ["j_kosi", "j_sebo_b", "j_asi_a_l", "j_asi_b_l", .. Enumerable.Range(0, Joints).Select(k => "iv_ochinko_" + (char)('a' + k))];
     private static readonly Vector3 Base = new(0, 1, 0.1f), Hip = new(-0.2f, 0.79f, 0.16f), Knee = new(0.2f, 0.79f, 0.16f);
@@ -20,7 +20,9 @@ internal static unsafe class Built {
     private static hkaPose* pose;
 
     private static Type Of(string type) => Headless.Dll.GetType("GrabbySlappy." + type, true)!;
-    private static object Ptr => Pointer.Box(pose, typeof(hkaPose*));
+    internal static string[] ShaftNames => Names[First..];
+    internal static hkaPose* Its => pose;
+    internal static object Ptr => Pointer.Box(pose, typeof(hkaPose*));
 
     private static void Make() {
         var n = Names.Length;
@@ -57,9 +59,9 @@ internal static unsafe class Built {
     }
 
     /// <summary>As the game poses it, anew each frame: hard, straight ahead.</summary>
-    private static void Pose() { for(var i = 0; i < Rest.Length; i++) pose->ModelPose.Data[i] = At(Rest[i]); }
+    internal static void Pose() { for(var i = 0; i < Rest.Length; i++) pose->ModelPose.Data[i] = At(Rest[i]); }
 
-    private static Vector3[] Shaft() => Enumerable.Range(First, Joints).Select(i => pose->ModelPose.Data[i].Translation).Select(t => new Vector3(t.X, t.Y, t.Z)).ToArray();
+    internal static Vector3[] Shaft() => Enumerable.Range(First, Joints).Select(i => pose->ModelPose.Data[i].Translation).Select(t => new Vector3(t.X, t.Y, t.Z)).ToArray();
 
     /// <summary>...with Customize+ on it.</summary>
     private static Vector3[] Drawn(float longer) { var at = Shaft(); return at.Select(p => at[0] + (p - at[0]) * longer).ToArray(); }
@@ -87,12 +89,18 @@ internal static unsafe class Built {
         return shaft;
     }
 
-    internal static void Run() {
+    /// <summary>The plugin started, and the body there.</summary>
+    internal static Headless Begin() {
         Headless.Around(Headless.Someone("Testa Probe", 0, new(100, 5, 80)));
         h = Headless.Start();
         Make();
         // (its bones written straight, as a scratch pose's are: the game's own way in isn't there)
         Headless.Field(Headless.PluginType, "handPreviewPose")!.SetValue(null, Ptr);
+        return h;
+    }
+
+    internal static void Run() {
+        Begin();
 
         // (a leg's kept 7.7 cm off its line at the end of each stretch: 4.5 of its own, 1.2 of the shaft's, a gap of 2)
         Program.Case("soft, as its model has it: hangs down free of the leg below", () => { Hang(1); var at = Shaft(); return (at[^1].Y < 0.92f && OffLeg(at) > 0.07f, $"{at[^1]}, {OffLeg(at)} m off"); });

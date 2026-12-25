@@ -381,6 +381,42 @@ public sealed partial class Plugin {
 
     private void ForgetShaftsAsked() => shaftsDrawn.Over();
 
+    // ---- its bones moved apart by Customize+: kept so when soft (SoftSpacing.cs)
+
+    private unsafe SoftSpacing? softSpacing;
+    private unsafe SoftSpacing Spacing => softSpacing ??= new(new(ErectBones, CustomizeVersion, static of => {
+        var (code, id) = Interface.GetIpcSubscriber<ushort, (int, Guid?)>("CustomizePlus.Profile.GetActiveProfileIdOnCharacter").InvokeFunc((ushort)of);
+        return code == 0 ? id : null;
+    }, static id => {
+        var (code, text) = Interface.GetIpcSubscriber<Guid, (int, string?)>("CustomizePlus.Profile.GetByUniqueId").InvokeFunc(id);
+        return code == 0 && text is { Length: > 0 } ? text : null;
+    }), ErectBones, static actor => Pose(actor, out _), HandBody, static () => Environment.TickCount64);
+
+    private static int? CustomizeVersion() {
+        var asked = Interface.GetIpcSubscriber<(int, int)>("CustomizePlus.General.GetApiVersion");
+        return asked.HasFunction ? asked.InvokeFunc().Item1 : null;
+    }
+
+    /// <summary>(The setting's line) what's come of your profile.</summary>
+    internal string SoftSpacingSaid => Spacing.Mine.Said;
+
+    private void SoftProfileUpdate() =>
+        Spacing.Mine.Look(mainConfig.PenisSoftTransfer, Objects.LocalPlayer?.ObjectIndex, Client.IsGPosing ? () => GposeSelfCopy()?.ObjectIndex : null, Environment.TickCount64);
+
+    /// <summary>("pst") your pairs keep the spacing of yours too: they see how far Customize+ moves your bones, not whether to.</summary>
+    private string SoftSpacingState() => mainConfig.PenisSoftTransfer && Spacing.Mine.Moves != null ? ",\"pst\":1" : string.Empty;
+
+    private unsafe void SoftSpacingPut(nint actor, hkaPose* pose, float length, float eased) {
+        // (Customize+ before us: it's in the pose already. And never put on while the part that takes it off again is left out)
+        if(CustomizeBeforeUs || frameLists?.Bones.Rests("soft spacing off") != false) return;
+        if(mainConfig.PenisSoftTransfer && Spacing.Mine is { Moves: { } mine, Shown: >= 0 and var me } && Objects[me]?.Address == actor) Spacing.Put(actor, pose, mine, null, length, eased, renderFrame);
+        else if(!MineFor(actor) && StyleFor(actor) is { PenisSoftTransfer: true, Owner: not 0, Uid.Length: > 0 } pair) Spacing.Put(actor, pose, null, pair.Uid, length, eased, renderFrame);
+    }
+
+    private void SoftSpacingTakeOff() => Spacing.TakeOff();
+    private void SoftSpacingAsDrawn() => Spacing.AsDrawn(renderFrame);
+    private void SoftSpacingOver() => Spacing.Over();
+
     private unsafe void EachShaft(Action<ShaftsDrawn.Shaft, Vector3[], Quaternion> each) {
         if(shaftsDrawn.Now.Count == 0 || PenisZone < 0 || ZoneDef.All[PenisZone].Chains is not { } chains) return;
         foreach(var shaft in shaftsDrawn.Now) {
@@ -452,6 +488,8 @@ public sealed partial class Plugin {
                 if(bone == null || axis < 0) continue;
                 if(axis == 0) bone->Scale.X *= length; else if(axis == 1) bone->Scale.Y *= length; else bone->Scale.Z *= length;
             }
+            // (before it swings: so it's kept off the legs with them on)
+            if(soft >= 0.002f) SoftSpacingPut(actor, pose, length, eased);
             // (hard or soft, it moves - hard: a little, stiffly - eased off while it's in someone)
             var physics = PenisPhysicsOf(actor);
             if(free >= 0.01f && (physics || eased > 0.002f)) { if(Root(actor, out _, out var rootTurn, out _)) SoftSwing(actor, body, pose, state, eased, dt, free, rootTurn, physics); }
@@ -483,7 +521,6 @@ public sealed partial class Plugin {
     }
 
     private readonly Vector3[] swingPosed = new Vector3[6], swingAt = new Vector3[6];
-    private readonly int[] swingBones = new int[6];
 
     /// <summary>The soft shaft: each stretch of it a damped spring toward where it hangs - pointing that much of the way
     /// to the ground from where it'd point hard - nudged a little as the body speeds up or slows (only that, and capped:
@@ -497,6 +534,7 @@ public sealed partial class Plugin {
 
     private unsafe void SoftSwing(nint actor, Body body, hkaPose* pose, SoftState s, float eased, float dt, float free, Quaternion rootTurn, bool physics) {
         var toModel = Quaternion.Inverse(rootTurn);
+        Span<int> swingBones = stackalloc int[6];
         for(var j = 0; j < 6; j++) {
             swingBones[j] = BoneIndex(body, pose, ErectBones[j]);
             if(swingBones[j] < 0 || !Read(pose, swingBones[j], out swingPosed[j], out _)) { s.ChainOn = false; return; }
@@ -794,6 +832,7 @@ public sealed partial class Plugin {
         remote.PenisHeldSoft = ok && p.GetArrayLength() >= 4 && p[2].TryGetInt32(out var held) && held != 0;
         if(ok && p.GetArrayLength() >= 4 && p[3].TryGetInt32(out var hard)) remote.PenisHardCount = hard;
         remote.PenisSoftNow = d.TryGetProperty("ps", out var sn) && sn.ValueKind == JsonValueKind.Number && sn.TryGetSingle(out var soft) && float.IsFinite(soft) ? Math.Clamp(soft, 0f, 1f) : null;
+        remote.PenisSoftTransfer = ok && remote.PenisSoftNow != null && d.TryGetProperty("pst", out var spacing) && spacing.ValueKind == JsonValueKind.Number && spacing.TryGetInt32(out var keeps) && keeps == 1;
         remote.Balls = d.TryGetProperty("pb", out var pb) && pb.ValueKind == JsonValueKind.Array && pb.GetArrayLength() == 4 && pb.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number) &&
                        pb[0].TryGetInt32(out var bOn) && pb[1].TryGetSingle(out var bDroop) && pb[2].TryGetSingle(out var bMost) && pb[3].TryGetSingle(out var bLower) && float.IsFinite(bDroop + bMost + bLower)
             ? (bOn != 0, Math.Clamp(bDroop, 0f, 100f) / 100f, Math.Clamp(bMost, 0f, 120f), Math.Clamp(bLower, 0f, 3f) / 100f) : null;

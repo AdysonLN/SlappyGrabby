@@ -210,7 +210,7 @@ public sealed partial class Plugin {
             Detail(14,"Climax","heart sequence"),
             Detail(18,"Liquids","milk squirt"),
             Detail(12,"Cum","drip test"),
-            Detail(13,"Penis","shaft cage chastity"),
+            Detail(13,"Penis","shaft cage chastity soft customize+ spacing"),
             Detail(11,"Dangling limbs","dangle"),
             Detail(17,"Sounds","audio volume moan echo impact slap gag distance range pitch voice mute"),
             new(Page.Toys,"Devices","Devices","Device connection and routing","Requires Intiface Central running locally.", "address server connect remote maximum intensity vibration strength depth slaps impact",Kind:Control.Editor),
