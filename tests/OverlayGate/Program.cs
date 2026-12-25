@@ -152,6 +152,11 @@ internal static class Program {
             string.Join("; ", found.Select(one => $"{one.File} {one.Asks}")));
         Check("only the gate makes the hooks", Directory.GetFiles(folder, "*.cs").Sum(path => Regex.Matches(File.ReadAllText(path), @"NativeGhostHost\.TryCreate\(").Count) == 1);
 
+        var plugin = Read("Plugin.cs");
+        var unload = plugin.IndexOf("    public void Dispose() {", StringComparison.Ordinal);
+        var shut = plugin.IndexOf("picture.TurnOff(", Math.Max(unload, 0), StringComparison.Ordinal);
+        Check("unloading: turned off before the hooks go, so none are made after", unload > 0 && shut > unload && shut < plugin.IndexOf("nativeGhostHost?.Dispose()", unload, StringComparison.Ordinal));
+
         // (the game's own: called once, and not where an error of ours would pass it by)
         foreach(var (name, call) in new[] { ("OnTargets", "original("), ("OnPresent", "present.Wait()?.Invoke(") }) {
             var body = Method(native, name);

@@ -1369,6 +1369,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     public void Dispose() {
         using var noted = CrashNote.Now?.During(CrashNote.Phase.Unload);
         warmStop = true;
+        picture.TurnOff("it's being unloaded.");   // (the windows and the tick still run for a while: no graphics hooks made any more)
         perfOn = false;
         try { optionsWindow.FlushChanges(); (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); } catch(Exception ex) { Log.Error(ex, "Saving pending settings failed."); }
         try { HoleSeeThroughOff(); } catch(Exception) { }
