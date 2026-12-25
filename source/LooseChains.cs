@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // skeleton holds the ears, the tail its own, the hair its own) - so they're looked up in all of them. Pulled, the chain
 // bends toward the pull, shared along its links (the tip turns the most), and everything hanging off it goes along.
 public sealed partial class Plugin {
-    private static readonly Dictionary<(nint Pose, int Index), Written> looseWritten = new();   // (static: RotateSubtree keeps it up to date)
+    private static readonly WrittenOn<Written> looseWritten = new();   // (static: RotateSubtree keeps it up to date)
     private readonly HashSet<string> looseSaid = new();
     private readonly List<Vector3> looseLine = new();   // (scratch: an ear / tail as a line)
 
@@ -517,7 +517,7 @@ public sealed partial class Plugin {
             var bone = BoneAt(pose, b, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return false;
             var current = *bone;
-            var start = looseWritten.TryGetValue(((nint)pose, b), out var last) && last.Valid && Same(current, last.Result) ? last.Base : current;
+            var start = looseWritten.TryGetValue(pose, b, out var last) && last.Valid && Same(current, last.Result) ? last.Base : current;
             starts[b] = start;
             result[b] = start;
         }
@@ -579,8 +579,8 @@ public sealed partial class Plugin {
             if(bone == null) continue;
             var written = settled ? starts[b] : result[b];
             *bone = written;
-            if(settled) looseWritten.Remove(((nint)pose, b));
-            else looseWritten[((nint)pose, b)] = new Written { Valid = true, Base = starts[b], Result = written };
+            if(settled) looseWritten.Remove(pose, b, out _);
+            else looseWritten[pose, b] = new Written { Valid = true, Base = starts[b], Result = written };
         }
         if(settled) {
             looseSims.Remove(key);
@@ -597,7 +597,7 @@ public sealed partial class Plugin {
         if(sim.Under == null || sim.Pose == 0 || !StillPartial(actor, sim.Pose)) return;
         var pose = (hkaPose*)sim.Pose;
         foreach(var b in sim.Under) {
-            if(!looseWritten.Remove((sim.Pose, b), out var last)) continue;
+            if(!looseWritten.Remove(pose, b, out var last)) continue;
             var bone = BoneAt(pose, b, hkaPose.PropagateOrNot.DontPropagate);
             if(bone != null && last.Valid && Same(*bone, last.Result)) *bone = last.Base;
         }

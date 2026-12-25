@@ -74,16 +74,12 @@ never anything in it:
 by skeleton, looked at again each phase whether it's still that one, and the only one that is: the rest is kept on its Rig (source/Skeletons.cs):
   Skeletons.known
 
-by pose: what was last written there, good only while that's still what's on the bone:
-  Plugin.jiggleWritten
-  Plugin.looseWritten
-  Plugin.leashFaceWritten
-  Plugin.mouthWritten
+by pose: what was last written there, with the skeleton it was (source/Skeletons.cs), good only while that's still what's on the bone:
+  WrittenOn.kept
+
+by pose, only this frame's or what was written in the last:
   Plugin.mouthWrittenNow
-  Plugin.mouthDrawn
   Plugin.povWritten
-  Plugin.reactWritten
-  Plugin.ownToyWritten
 
 by what hangs on a leash, or its skeleton: only good in the frame it says:
   Plugin.hungMovedFrame

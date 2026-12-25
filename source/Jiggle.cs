@@ -104,7 +104,7 @@ public sealed partial class Plugin {
 
     private readonly Dictionary<nint, JiggleRun> jiggleRuns = ByAddress.Map<JiggleRun>();
     private readonly Dictionary<(nint From, nint On), JiggleThrust> jiggleThrusts = ByAddress.Map<(nint From, nint On), JiggleThrust>(k => k.From, k => k.On);
-    private readonly Dictionary<(nint Pose, int Index), Written> jiggleWritten = new();
+    private readonly WrittenOn<Written> jiggleWritten = new();
 
     private string JiggleState() {
         // (sent with your DPS switched off too: a pair you allow DPS with still has it on their screen - they drew you
@@ -360,7 +360,6 @@ public sealed partial class Plugin {
         }
         if(gone != null) foreach(var who in gone) jiggleRuns.Remove(who);
         if(jiggleThrusts.Count > 0 && dpsNow.Length == 0 && dpsPropActor == 0 && toyboxStandIns.Length == 0) jiggleThrusts.Clear();   // (the test prop's too: its strokes are told apart by them)
-        if(jiggleWritten.Count > 512) jiggleWritten.Clear();
     }
 
     private unsafe void JiggleOne(nint actor, JiggleRun run, float dt) {
@@ -466,7 +465,7 @@ public sealed partial class Plugin {
                 var shownSlide = Vector3.Distance(moved, at);
                 var change = MathF.Abs(shownAngle - part.ShownAngle) + MathF.Abs(shownSlide - part.ShownSlide) * 400f;   // (1 cm counted as 4 degrees)
                 if(change > 6f && change > part.ShownDelta * 3f) {
-                    var frozen = jiggleWritten.TryGetValue(((nint)pose, index), out var lastW) && lastW.Valid && Near(*bone, lastW.Result);
+                    var frozen = jiggleWritten.TryGetValue(pose, index, out var lastW) && lastW.Valid && Near(*bone, lastW.Result);
                     JiggleLog(actor, spec, FormattableString.Invariant(
                         $"snapped {part.ShownAngle:0}->{shownAngle:0} deg, {part.ShownSlide * 100:0.0}->{shownSlide * 100:0.0} cm (frame before changed {part.ShownDelta:0.0}); strength {strength:0.00}; tip kick {tipPushRaw:0.00} m/s{(tipPushRaw > 3f ? " (cut to 3)" : "")}, impact shove {push.Length():0.00}, spin shove {spinPush:0.00}; lag {lagWas * 100:0.0} cm{(lagWas > mostLag ? $" (held at {mostLag * 100:0.0})" : "")}; spin {part.Spin * 180 / MathF.PI:0} deg; animation {(frozen ? "frozen (our last frame kept)" : "fresh")}; dt {dt * 1000:0} ms (real {lastDt * 1000:0}); taken {run.Taken}"));
                 }
@@ -588,12 +587,12 @@ public sealed partial class Plugin {
     }
 
     private unsafe hkQsTransformf JiggleStart(hkaPose* pose, int index, hkQsTransformf current) =>
-        jiggleWritten.TryGetValue(((nint)pose, index), out var last) && last.Valid && Near(current, last.Result) ? last.Base : current;
+        jiggleWritten.TryGetValue(pose, index, out var last) && last.Valid && Near(current, last.Result) ? last.Base : current;
 
     private unsafe void JiggleWrite(nint actor, hkaPose* pose, int index, hkQsTransformf* bone, hkQsTransformf start, hkQsTransformf result) {
         *bone = result;
         var written = new Written { Valid = true, Base = start, Result = result };
-        jiggleWritten[((nint)pose, index)] = written;
+        jiggleWritten[pose, index] = written;
         // (noted too where the body's own parts and the hands, carry, kiss and the rest look before they start from a
         // bone - StartOf - so a bone the game didn't animate again isn't taken by them for a new pose: the main skeleton's)
         if(pose != Pose(actor, out _)) return;

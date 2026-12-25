@@ -36,6 +36,53 @@ internal static unsafe class Skeletons {
     }
 }
 
+/// <summary>What was last written on the bones of a pose, for when the game doesn't pose them again: known by the pose and its skeleton. Another
+/// skeleton's pose at the same address starts with nothing. (That what was written is still on the bone is for whoever asks to see.)</summary>
+internal sealed unsafe class WrittenOn<T> where T : struct {
+    private const int Most = 256;   // (poses)
+    private sealed class One { public Rig Rig = null!; public int At; public readonly Dictionary<int, T> Bones = new(); }
+    private readonly Dictionary<nint, One> kept = new();
+
+    /// <summary>How many poses have something.</summary>
+    internal int Count => kept.Count;
+
+    private Dictionary<int, T>? On(hkaPose* pose) {
+        if(!kept.TryGetValue((nint)pose, out var one)) return null;
+        if(one.Rig.IsNow(pose->Skeleton) || one.Rig == Skeletons.Of(pose)) return one.Bones;
+        kept.Remove((nint)pose);
+        return null;
+    }
+
+    internal bool TryGetValue(hkaPose* pose, int bone, out T was) {
+        if(On(pose) is { } bones) return bones.TryGetValue(bone, out was);
+        was = default;
+        return false;
+    }
+
+    internal T this[hkaPose* pose, int bone] {
+        set {
+            if(On(pose) is null) {
+                if(kept.Count >= Most) MakeRoom();
+                kept[(nint)pose] = new One { Rig = Skeletons.Of(pose) };
+            }
+            var one = kept[(nint)pose];
+            one.At = Presence.AsOf;
+            one.Bones[bone] = value;
+        }
+    }
+
+    internal bool Remove(hkaPose* pose, int bone, out T was) {
+        was = default;
+        return On(pose) is { } bones && bones.Remove(bone, out was);
+    }
+
+    /// <summary>Full: the quarter not written on the longest goes.</summary>
+    private void MakeRoom() {
+        var now = Presence.AsOf;
+        foreach(var (pose, _) in kept.OrderByDescending(k => unchecked(now - k.Value.At)).Take(Most / 4).ToList()) kept.Remove(pose);
+    }
+}
+
 /// <summary>How a skeleton rests, told by a few of its bones: another one's differ, even with as many at the same place.</summary>
 internal readonly unsafe record struct RestPrint(int Count, nint Bones, nint Rest, nint Parents, int Some) {
     private const int Looked = 16;

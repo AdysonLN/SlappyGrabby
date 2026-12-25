@@ -103,7 +103,7 @@ public sealed partial class Plugin {
             // (only what we posed this frame - the game's own, and animation mods', left be)
             var ours = (hand.Last.TryGetValue(index, out var w1) && w1.Valid && Same(*bone, w1.Result)) ||
                        (other.Last.TryGetValue(index, out var w2) && w2.Valid && Same(*bone, w2.Result)) ||
-                       (looseWritten.TryGetValue(((nint)pose, index), out var w3) && w3.Valid && Same(*bone, w3.Result));
+                       (looseWritten.TryGetValue(pose, index, out var w3) && w3.Valid && Same(*bone, w3.Result));
             if(!ours) continue;
             // (an arm the hands reached with this frame: left to the reach - held back after, the hand was thrown off its
             // spot, reached for it again next frame and was held back again: it jumped about. Its elbow and wrist are held
@@ -136,7 +136,7 @@ public sealed partial class Plugin {
                 if(b == null) continue;
                 Renote(hand, i, was, *b);
                 if(!ReferenceEquals(other, hand)) Renote(other, i, was, *b);
-                if(looseWritten.TryGetValue(((nint)pose, i), out var lw) && lw.Valid && Same(was, lw.Result)) looseWritten[((nint)pose, i)] = lw with { Result = *b };
+                if(looseWritten.TryGetValue(pose, i, out var lw) && lw.Valid && Same(was, lw.Result)) looseWritten[pose, i] = lw with { Result = *b };
             }
             if(LoggingOn) {
                 var now = DateTime.UtcNow;

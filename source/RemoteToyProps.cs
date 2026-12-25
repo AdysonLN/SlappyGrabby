@@ -21,7 +21,7 @@ public sealed partial class Plugin {
 
     internal sealed class ToyShake { public double NextQuiver, NextTremble, NextMoan, NextFace; public float MostWas; }
     private readonly Dictionary<nint, ToyShake> toyShakes = ByAddress.Map<ToyShake>();
-    private readonly Dictionary<(nint Pose, int Index), Written> ownToyWritten = new();
+    private readonly WrittenOn<Written> ownToyWritten = new();
     private readonly HashSet<(nint Actor, nint Slot)> toyStandInsAsked = ByAddress.Set<(nint Actor, nint Slot)>(k => k.Actor);   // (asked for, not drawn yet)
     private double toyStandInAskedAt = -10;
 
@@ -55,7 +55,6 @@ public sealed partial class Plugin {
             ToyReactAlone(run, now);
         }
         if(toyShakes.Count > 0) foreach(var who in new List<nint>(toyShakes.Keys)) if(!Array.Exists(runs, r => r.Receiver == who) && !wandOn.Contains(who)) toyShakes.Remove(who);
-        if(ownToyWritten.Count > 1024) ownToyWritten.Clear();
     }
 
     /// <summary>(The bone update, after the jiggle) the nipple clamps - on the nipples where the jiggle's left them.</summary>
@@ -459,12 +458,12 @@ public sealed partial class Plugin {
                 if(p <= 2 && (name.StartsWith("j_", StringComparison.Ordinal) || name.StartsWith("n_", StringComparison.Ordinal) || name.StartsWith("iv_", StringComparison.Ordinal))) continue;
                 var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;
-                var start = ownToyWritten.TryGetValue(((nint)pose, i), out var last) && last.Valid && Near(*bone, last.Result) ? last.Base : *bone;
+                var start = ownToyWritten.TryGetValue(pose, i, out var last) && last.Valid && Near(*bone, last.Result) ? last.Base : *bone;
                 var moved = start;
                 var by = ToyBuzz(felt, size) * 1.2f;
                 moved.Translation.X += by.X; moved.Translation.Y += by.Y; moved.Translation.Z += by.Z;
                 *bone = moved;
-                ownToyWritten[((nint)pose, i)] = new Written { Valid = true, Base = start, Result = moved };
+                ownToyWritten[pose, i] = new Written { Valid = true, Base = start, Result = moved };
             }
         }
     }

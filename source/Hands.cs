@@ -2052,8 +2052,8 @@ public sealed partial class Plugin {
             bone->Rotation.X = rotation.X; bone->Rotation.Y = rotation.Y; bone->Rotation.Z = rotation.Z; bone->Rotation.W = rotation.W;
             // (a lock of hair on the body's j_kami bones, bent before this turned it: noted as it is now - not taken for
             // new animation next frame, and bent again on top, if the pose stays frozen)
-            if(looseWritten.Count > 0 && looseWritten.TryGetValue(((nint)pose, index), out var loose) && loose.Valid && Same(was, loose.Result))
-                looseWritten[((nint)pose, index)] = loose with { Result = *bone };
+            if(looseWritten.Count > 0 && looseWritten.TryGetValue(pose, index, out var loose) && loose.Valid && Same(was, loose.Result))
+                looseWritten[pose, index] = loose with { Result = *bone };
         }
     }
 

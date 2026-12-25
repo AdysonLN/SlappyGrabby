@@ -90,6 +90,13 @@ internal static unsafe class Program {
     private static object? Call(string method, params object?[] args) => h.Call(method, args);
     private static object Ptr(Place p) => Pointer.Box(p.Pose, typeof(hkaPose*));
     private static bool Same(Quaternion a, Quaternion b) => MathF.Abs(Quaternion.Dot(a, b)) > 0.99999f;
+    private static object Written() => Activator.CreateInstance(Of("WrittenOn`1").MakeGenericType(typeof(int)), true)!;
+    private static int Kept(object on) => (int)on.GetType().GetProperty("Count", Headless.Any)!.GetValue(on)!;
+    private static void Write(object on, Place p, int bone, int what) => on.GetType().GetMethod("set_Item", Headless.Any)!.Invoke(on, [Ptr(p), bone, what]);
+    private static int? Read(object on, Place p, int bone) {
+        object?[] args = [Ptr(p), bone, null];
+        return (bool)on.GetType().GetMethod("TryGetValue", Headless.Any)!.Invoke(on, args)! ? (int)args[2]! : null;
+    }
     private static object BodyOf() => Headless.New("Body");
 
     private static int Main() {
@@ -221,6 +228,33 @@ internal static unsafe class Program {
             p.Make(new Bone("a", -1, Vector3.UnitY, Round(0)), new("b", 0, Vector3.UnitX, Round(0)));
             Phase();
             return (Vector3.Distance(was, new(0, 2, 0)) < 1e-5f && again && Vector3.Distance(Rest(), new(1, 1, 0)) < 1e-5f, $"{was} {again} {Rest()}");
+        });
+
+        Case("what was written on a pose: there till another skeleton's is at its place (core-25)", () => {
+            var p = new Place(8).Make(Chain(1, 0, "a", "b"));
+            Phase();
+            var on = Written();
+            Write(on, p, 1, 7);
+            Phase();
+            var was = Read(on, p, 1) == 7 && Read(on, p, 0) == null;
+            p.Make(Chain(2, 0, "a", "b"));
+            Phase();
+            return (was && Read(on, p, 1) == null && Kept(on) == 0, was);
+        });
+        Case("...taken off again", () => {
+            var p = new Place(8).Make(Chain(1, 0, "a", "b"));
+            Phase();
+            var on = Written();
+            Write(on, p, 1, 7);
+            object?[] args = [Ptr(p), 1, null];
+            var gone = (bool)on.GetType().GetMethod("Remove", Headless.Any)!.Invoke(on, args)!;
+            return (gone && (int)args[2]! == 7 && Read(on, p, 1) == null, null);
+        });
+        Case("...on more poses than there's room for: the ones written on lately stay", () => {
+            var on = Written();
+            var all = Enumerable.Range(0, 400).Select(i => new Place(1).Make(Chain(1, 0, "x"))).ToArray();
+            for(var i = 0; i < all.Length; i++) { if(i % 10 == 0) { Phase(); Write(on, all[0], 0, 1); } Write(on, all[i], 0, i + 1); }
+            return (Kept(on) is > 150 and <= 256 && Read(on, all[^1], 0) == 400 && Read(on, all[0], 0) == 1 && Read(on, all[1], 0) == null, Kept(on));
         });
 
         // ---- how many

@@ -1528,8 +1528,7 @@ public sealed partial class Plugin {
                 bone->Rotation.X = result.X; bone->Rotation.Y = result.Y; bone->Rotation.Z = result.Z; bone->Rotation.W = result.W;
                 // (what's on it now remembered as written - so a frozen face isn't turned again on top next frame)
                 void Remember(int index, hkQsTransformf now) {
-                    var key = ((nint)partial, index);
-                    leashFaceWritten[key] = leashFaceWritten.TryGetValue(key, out var was) && was.Valid
+                    leashFaceWritten[partial, index] = leashFaceWritten.TryGetValue(partial, index, out var was) && was.Valid
                         ? new Written { Valid = true, Base = was.Base, Result = now } : new Written { Valid = false };
                 }
                 Remember(index, *bone);

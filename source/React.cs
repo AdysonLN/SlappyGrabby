@@ -79,7 +79,7 @@ public sealed partial class Plugin {
     private static readonly string[] ReactLegs = { "j_asi_a_l", "j_asi_a_r" };
     private static readonly string[] ReactArms = { "j_sako_l", "j_sako_r" };   // (the arms and hands stay as the animation has them too)
 
-    private readonly Dictionary<(nint Pose, int Index), Written> reactWritten = new();
+    private readonly WrittenOn<Written> reactWritten = new();
     private readonly Dictionary<int, hkQsTransformf> reactBefore = new();
 
     /// <summary>Your own: how strongly your body takes an impact (0: not at all).</summary>
@@ -149,7 +149,7 @@ public sealed partial class Plugin {
             if(i >= count) continue;
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return;
-            var start = reactWritten.TryGetValue(((nint)pose, i), out var last) && last.Valid && Near(*bone, last.Result) ? last.Base : *bone;
+            var start = reactWritten.TryGetValue(pose, i, out var last) && last.Valid && Near(*bone, last.Result) ? last.Base : *bone;
             reactBefore[i] = start;
             *bone = start;
         }
@@ -182,9 +182,8 @@ public sealed partial class Plugin {
             if(i >= count) continue;
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            reactWritten[((nint)pose, i)] = new Written { Valid = true, Base = reactBefore[i], Result = *bone };
+            reactWritten[pose, i] = new Written { Valid = true, Base = reactBefore[i], Result = *bone };
         }
-        if(reactWritten.Count > 4096) reactWritten.Clear();
         // (the face's, the hair's, a hat's skeleton: along with the bone each hangs on)
         if(touched.Count > 0) MoveHungSkeletons(actor, pose, reactBefore);
     }

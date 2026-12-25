@@ -470,7 +470,7 @@ public sealed partial class Plugin {
         return Vector2.Distance(p, a + ab * t);
     }
 
-    private readonly Dictionary<(nint Pose, int Index), Written> leashFaceWritten = new();
+    private readonly WrittenOn<Written> leashFaceWritten = new();
     private readonly Dictionary<nint, int> hungMovedFrame = new();   // (each hung skeleton: the frame it was last moved in)
     private readonly Dictionary<nint, hkQsTransformf> hungFollowed = new();   // (...and where its body bone was taken to be, after that move)
 
@@ -509,15 +509,15 @@ public sealed partial class Plugin {
                 var bone = BoneAt(partial, index, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;
                 var current = *bone;
-                var known = leashFaceWritten.TryGetValue((key, index), out var last) && last.Valid;
+                var known = leashFaceWritten.TryGetValue(partial, index, out var last) && last.Valid;
                 var start = again ? current : known && Same(current, last.Result) ? last.Base : current;
                 var moved = Moved(start, pivot, movedPivot, turn, 1);
                 *bone = moved;
-                leashFaceWritten[(key, index)] = new Written { Valid = true, Base = again && known ? last.Base : start, Result = moved };
+                leashFaceWritten[partial, index] = new Written { Valid = true, Base = again && known ? last.Base : start, Result = moved };
             }
         }
-        if(leashFaceWritten.Count > 8192) leashFaceWritten.Clear();
-        if(hungMovedFrame.Count > 256) { hungMovedFrame.Clear(); hungFollowed.Clear(); }
+        // (never those of this frame: one moved twice would go twice as far)
+        if(hungMovedFrame.Count > 256) foreach(var (old, frame) in hungMovedFrame) if(frame != renderFrame) { hungMovedFrame.Remove(old); hungFollowed.Remove(old); }
     }
 
     /// <summary>The back and neck bent toward a spot (world) - <paramref name="amount"/> of the furthest bend (never

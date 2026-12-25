@@ -302,8 +302,8 @@ public sealed partial class Plugin {
             var (current, result) = posed[(partial, bone)];
             *at = result;
             // (what others noted as written there: as it is now - not taken for a new pose from the game next frame)
-            HairRenote(looseWritten, ((nint)pose, bone), current, result);
-            HairRenote(leashFaceWritten, ((nint)pose, bone), current, result);
+            HairRenote(looseWritten, pose, bone, current, result);
+            HairRenote(leashFaceWritten, pose, bone, current, result);
             if(partial != 0) continue;
             if(handBodies.TryGetValue(actor, out var hands)) HairRenote(hands.Last, bone, current, result);
             if(bodies.TryGetValue(actor, out var body)) HairRenote(body.Last, bone, current, result);
@@ -321,8 +321,11 @@ public sealed partial class Plugin {
             PeekModel(HairPose(skeleton, 0), skeleton->PartialSkeletons[p].ConnectedParentBoneIndex, out hair.LeftHung[p]);
     }
 
-    internal static void HairRenote<T>(Dictionary<T, Written> written, T key, in hkQsTransformf current, in hkQsTransformf result) where T : notnull {
-        if(written.TryGetValue(key, out var last) && last.Valid && Same(current, last.Result)) written[key] = last with { Result = result };
+    internal static void HairRenote(Dictionary<int, Written> written, int bone, in hkQsTransformf current, in hkQsTransformf result) {
+        if(written.TryGetValue(bone, out var last) && last.Valid && Same(current, last.Result)) written[bone] = last with { Result = result };
+    }
+    private static unsafe void HairRenote(WrittenOn<Written> written, hkaPose* pose, int bone, in hkQsTransformf current, in hkQsTransformf result) {
+        if(written.TryGetValue(pose, bone, out var last) && last.Valid && Same(current, last.Result)) written[pose, bone] = last with { Result = result };
     }
 
     /// <summary>Whether the game's swinging this strand bone now.</summary>
