@@ -279,7 +279,7 @@ public sealed partial class Plugin {
 
         void AddAuto(string ident,AutoPairPref? pref,bool online) {
             if(!listedIdents.Add(ident)) return;
-            if(config.CodePins.TryGetValue(ident,out var pin) && directUids.Contains(pin.Uid) &&
+            if(mainConfig.CodePins.TryGetValue(ident,out var pin) && directUids.Contains(pin.Uid) &&
                 (now-pin.Seen).TotalDays < PinDays) return;
             var paused = pref?.Paused == true;
             var custom = pref != null && AutoPrefSet(pref);

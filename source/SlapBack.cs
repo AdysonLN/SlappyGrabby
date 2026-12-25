@@ -34,7 +34,7 @@ public sealed partial class Plugin {
             if(hands[side] != null) continue;
             slapBack[side] = null;
             // (as one that was out of reach for a while: it takes hold as it gets there, the pull with it)
-            (was.Weight, was.FarFor, was.Releasing, was.Away) = (0, 0, false, true);
+            (was.Weight, was.Coming, was.CameFrom, was.FarFor, was.Releasing, was.Away) = (0, 1, null, 0, false, true);
             hands[side] = was;
         }
     }

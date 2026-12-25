@@ -33,7 +33,7 @@ public sealed partial class Plugin {
         var now = RpClock;
         rpTelling.Clear();
         rpAimedAt.Clear();
-        foreach(var item in rpItems.Values) if(item.P.Owner == mine && !item.Going) {
+        foreach(var item in rpItems.Values) if(item.P.Owner == mine && !item.Going && item.PutBy < 0) {
             rpTelling.Add(item);
             if((scene.Doing(item.P.Id)?.Target ?? item.P.Pack?.Id ?? 0) is var on and not 0) rpAimedAt.Add(on);
         }

@@ -144,11 +144,18 @@ public sealed class Prop
     public float Tilt {get;internal set;}                       // a glass there: how far over
     /// <summary>Brought somewhere: how it is there (Away: how much of the way).</summary>
     public Pose? ToBe {get;internal set;}
+    /// <summary>A drink's being made in it: held up before them all along (Raised: how far up that is). Kept: one that's lent for it, at their back till it's wanted.</summary>
+    public bool Making {get;internal set;}
+    public bool Kept {get;internal set;}
+    internal float Raised;internal Pose? Up;internal Pose Before;
+    internal PropScene.Reaching? Wants;                         // (one that stands there, a drink being made in it: whose hand's to get to it, and where)
     /// <summary>One that's the same both ways, brought the other way round: that's how it's held.</summary>
     public bool Round {get;internal set;}
     public float Away {get;internal set;}                       // how far from where it's held to what it's doing (0 to 1)
     /// <summary>Taken up as a hand was round it where it stood: held just so, by its body - which way round it is in that hand (radians). Null: held as it's made to be.</summary>
     public float? AsGripped {get;set;}
+    /// <summary>Only had up for a sip: it goes back to where it stood (PutAt). That's where it's held meanwhile, not down at their side.</summary>
+    public bool GoesBack {get;set;}
     /// <summary>What there is in it, if it's all one thing out of the list: a pair's has the same.</summary>
     public string Of {get;internal set;}="";
     public bool Gently {get;internal set;}                       // poured slowly: what it's poured on stays under it, or over
@@ -386,6 +393,11 @@ public sealed partial class PropScene
     /// <summary>...and how it's turned there, by the chest. (s: 1 for a left hand)</summary>
     internal static Quaternion IdleTurn(Prop p,float s)=>TwoHands.Idle.TryGetValue(p.Type,out var idle)?Mir(idle.Turn,s):Upright;
     void Rest(Prop p)
+    {
+        RestBy(p);p.Before=p.Grip;p.Up=null;
+        if((p.Kept||p.Raised>0)&&actors.TryGetValue(p.Owner,out var a))HoldUp(p,a);
+    }
+    void RestBy(Prop p)
     {
         p.Open=p.Uncapped?1:0;p.CapTurn=p.CapUp=0;p.CapHeld=false;p.Action=0;p.Flame=0;p.Second=false;p.OtherWay=null;p.AtLips=false;p.Lipped=false;p.Placing=false;p.Away=0;p.HandWay=null;p.ToBe=null;
         p.Goal=null;p.Reaching=false;p.Leaving=false;p.Show=p.Brought||p.Spent?0:1;p.HoldOpen=0;p.Taste=0;p.Stirred=0;p.Haze=0;p.Bead=0;if(!p.Busy)p.Glow=0;

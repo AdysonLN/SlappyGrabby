@@ -39,16 +39,14 @@ public sealed partial class Plugin {
         var root = Path.Combine(Interface.GetPluginConfigDirectory(), "rpprops");
         rpLoading = Task.Run(() => {
             try {
-                using var packed = typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.RpProps.zip") ?? throw new FileNotFoundException("the props are missing from the plugin");
-                using var kept = new MemoryStream();
-                packed.CopyTo(kept);
-                var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(kept.ToArray()))[..12].ToLowerInvariant();
+                using var packed = RpPack() ?? throw new FileNotFoundException("the props are missing from the plugin");
+                var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(packed))[..12].ToLowerInvariant();
                 var folder = Path.Combine(root, id);
                 var done = Path.Combine(folder, "unpacked");
                 if(!File.Exists(done)) {
                     if(Directory.Exists(folder)) Directory.Delete(folder, true);
-                    kept.Position = 0;
-                    using(var zip = new ZipArchive(kept, ZipArchiveMode.Read)) RpUnpack(zip, folder);
+                    packed.Position = 0;
+                    using(var zip = new ZipArchive(packed, ZipArchiveMode.Read)) RpUnpack(zip, folder);
                     File.WriteAllText(done, string.Empty);
                 }
                 // (the packs of versions before: only what this put there itself)
@@ -73,6 +71,12 @@ public sealed partial class Plugin {
         return false;
     }
 
+    /// <summary>The props' pack: beside the plugin. (Inside it, it was in memory all the time, twice while loading - or if it's still in there, that.)</summary>
+    private static Stream? RpPack() {
+        var file = Path.Combine(Interface.AssemblyLocation.DirectoryName ?? string.Empty, "GrabbySlappy.RpProps.zip");
+        return File.Exists(file) ? File.OpenRead(file) : typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.RpProps.zip");
+    }
+
     private static void RpUnpack(ZipArchive zip, string folder) {
         var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
         foreach(var entry in zip.Entries) {
@@ -89,6 +93,7 @@ public sealed partial class Plugin {
     private Dictionary<string, string>? RpPaths(string key) {
         var type = TypePart(key);
         if(rpRigs is not { } rigs || !RpType(type)) return null;
+        using var alone = lookFilesLock.EnterScope();
         var paths = new Dictionary<string, string>(leashPaths);
         Vector3? tint = HandlePart(key) is { } c ? new Vector3(MathF.Pow(c.X, 2.2f), MathF.Pow(c.Y, 2.2f), MathF.Pow(c.Z, 2.2f)) : null;
         foreach(var (game, file) in PropFiles.Stage(rpFolder, rpLooks, key, ++rpLookVersion, rigs, tint)) paths[game] = file;
@@ -131,7 +136,7 @@ public sealed partial class Plugin {
         public HoseRope? Rope; public float Astray;        // (a hose: how it hangs; how long it's been too far, or its hookah gone)
         public readonly Dictionary<(int, int), (float Y, int At)> Under = new(); public int UnderAt, UnderN;   // (...and what's under it)
         public string SaidMore = string.Empty;
-        public nint LiveOn; public string LiveLook = string.Empty; public Vector3 LiveTint; public bool LiveOk; public double LiveAt;   // (its colour changed on the stand-in there is: RpColour.cs)
+        public nint LiveOn, LiveMade; public Vector3 LiveTint; public bool LiveOk; public double LiveAt, LiveFrom, ThickAt;   // (its colour changed on the model there is: RpColour.cs. ThickAt: can be seen through now, or can't any more, since when)
         public GlassIce? Ice;
         public DrinkPaint? Painted;                         // (how it was last coloured)
         public float Stands, StrawBy;                      // (put down: its saucer in under it; which way round its straw is)
@@ -141,6 +146,7 @@ public sealed partial class Plugin {
         public string Told = string.Empty; public int ToldTimes; public double ToldAt, ToldNew, ToldLast;   // (yours, as pairs are told of it: RpTold.cs)
         public bool Cradled;                               // (in both hands, as a shaker's shaken)
         public bool WasIn, Fresh;                          // (in its pack; just out of it, not lit yet)
+        public string Has = string.Empty; public float PutBy = -1;   // (a lent one: what's in it; put by where it was got from - for so long, seconds)
         public bool WasMouth, Lent;                        // (between the lips; a lighter only there to light one with: put away after)
         public Hand? Was;                                  // (whose hand it was in, last frame - let go, or picked up: over to there, not all at once)
         public Vector3 FromAt;
@@ -279,6 +285,8 @@ public sealed partial class Plugin {
     private void RpLetGo(long id) {
         if(!rpItems.TryGetValue(id, out var item) || item.Going) return;
         var p = item.P;
+        // (one that's lent for a drink: it's at their back, and gone there. The hand stays for the next)
+        if(p.Kept && !p.Busy && item.Shown) { if(item.PutBy < 0) item.PutBy = 0; return; }
         // (a pack, one still in it: back in the pocket with them)
         if((p.Brought || p.Pack != null) && p.Busy) { rpScene?.Stop(p.Owner, p.Id); return; }
         if(p.Side is not { } hand || p.Pack != null || !item.Shown || !rpArms.TryGetValue(((nint)p.Owner, RpSide(hand)), out var arm) || arm.Weight <= .02f) { RpRemove(id); return; }
@@ -311,20 +319,29 @@ public sealed partial class Plugin {
         rpPlacing = 0;
     }
 
-    /// <summary>The stand-in's look: the drink's own colour, or what it's been mixed to. Changed only while it's still: a new
-    /// look is a new stand-in.</summary>
-    private static void RpLookOf(RpItem item) {
+    /// <summary>The model's look: the drink's own colour, or what it's been mixed to. A new look is a new model: only for one that isn't there
+    /// yet, one whose colour can't be changed on it (RpColour.cs), or one that's to be seen through now, or not any more.</summary>
+    private static void RpLookOf(RpItem item, double now = -1) {
         var p = item.P;
         Vector3? tint = null;
-        if(p.Rig.Kind == "drink" && p.Fill > 0) {
+        if(p.Rig.Kind == "drink" && !p.Rig.Can && p.Fill > 0) {   // (a can: its drink's not to be seen)
             var own = Convert.FromHexString(p.Rig.Looks[..6]);
-            var now = new Vector3(MathF.Pow(p.Liquid.X, 1 / 2.2f), MathF.Pow(p.Liquid.Y, 1 / 2.2f), MathF.Pow(p.Liquid.Z, 1 / 2.2f));
-            now = new Vector3(MathF.Round(now.X * 24), MathF.Round(now.Y * 24), MathF.Round(now.Z * 24)) / 24;
-            if(Vector3.Distance(now, new Vector3(own[0], own[1], own[2]) / 255f) > .07f) tint = Vector3.Clamp(now, Vector3.Zero, Vector3.One);
+            var shown = new Vector3(MathF.Pow(p.Liquid.X, 1 / 2.2f), MathF.Pow(p.Liquid.Y, 1 / 2.2f), MathF.Pow(p.Liquid.Z, 1 / 2.2f));
+            shown = new Vector3(MathF.Round(shown.X * 24), MathF.Round(shown.Y * 24), MathF.Round(shown.Z * 24)) / 24;
+            if(Vector3.Distance(shown, new Vector3(own[0], own[1], own[2]) / 255f) > .07f) tint = Vector3.Clamp(shown, Vector3.Zero, Vector3.One);
         }
         var skin = p.Clouded ? "milky" : LeashSkinClassic;
         var look = LookKey(p.Type, skin, tint);
-        if(item.Look.Length == 0 || !p.Busy && item.Look != look && !(item.LiveOk && item.LiveOn != 0 && item.LiveTint == p.Liquid && SkinPart(item.Look) == skin)) item.Look = look;
+        if(item.Look.Length == 0 || item.LiveOn == 0) { if(item.Look.Length == 0 || !p.Busy) (item.Look, item.ThickAt) = (look, -1); return; }
+        if(item.Look == look || SkinPart(item.Look) == skin) item.ThickAt = -1;
+        if(p.Busy || item.Look == look) return;
+        if(SkinPart(item.Look) != skin) {
+            // (empty: as it was till there's something in it again. And only once it's stayed so a moment: someone going through colours)
+            if(p.Fill <= 0) return;
+            if(item.ThickAt < 0) item.ThickAt = now;
+            if(now - item.ThickAt < .3) return;
+        } else if(item.LiveOk) return;
+        (item.Look, item.ThickAt) = (look, -1);
     }
 
     // ---------------------------------------------------------------- the UI side, every frame
@@ -361,12 +378,13 @@ public sealed partial class Plugin {
         }
         // (never taken out: gone with its pack)
         foreach(var id in rpItems.Where(i => i.Value.From.Length == 0 && i.Value.P is { Pack: not null, Busy: false } && rpTakeNext?.One != i.Key && rpWithNext?.One != i.Key).Select(i => i.Key).ToArray()) RpRemove(id);
-        foreach(var id in rpItems.Where(i => i.Value.Lent && !i.Value.P.Busy && rpLightNext?.With != i.Key && rpTakeNext?.Pack != i.Key && rpWithNext?.With != i.Key && rpWithNext?.One != i.Key && rpStep == null).Select(i => i.Key).ToArray()) RpLetGo(id);
+        foreach(var id in rpItems.Where(i => i.Value.Lent && !i.Value.P.Busy && rpLightNext?.With != i.Key && rpTakeNext?.Pack != i.Key && rpWithNext?.With != i.Key && rpWithNext?.One != i.Key && rpStep == null && !(rpMaking != null && i.Value.P.Kept)).Select(i => i.Key).ToArray()) RpLetGo(id);
+        foreach(var by in rpItems.Values.Where(i => i.PutBy >= 0).ToArray()) if((by.PutBy += Math.Clamp(lastDt, 0, .1f)) > .15f) RpRemove(by.P.Id);
         RpPlacedLeft(Math.Clamp(lastDt, 0, .1f));
         RpWhoHasModels();
         foreach(var item in rpItems.Values) {
             RpLiveColour(item);
-            RpLookOf(item);
+            RpLookOf(item, clock.Elapsed.TotalSeconds);
             if(!item.Near) continue;
             WantRpModel((nint)item.P.Owner, item.Slot, item.Look);
             if(item.P.Rig.Kind is "smoke" or "vape" or "sweet" or "hose" or "bong") RpMouthWanted((nint)item.P.Owner);
@@ -432,6 +450,11 @@ public sealed partial class Plugin {
         }
         foreach(var edit in rpEditsTheirs.Values) edit.Step(lastDt);
         scene.Tick(clock.Elapsed.TotalSeconds);
+        // (a hand over what stands there: down to it with them)
+        foreach(var to in scene.Reaches) {
+            rpReaches[((nint)to.Actor, RpSide(to.Side))] = (to.Wrist, Environment.TickCount64);
+            if(SelfActor()?.Address == (nint)to.Actor) leanLooks = Math.Max(leanLooks, Environment.TickCount64 - 250);
+        }
         var posed = new List<nint>();
         foreach(var (key, arm) in rpArms.ToArray()) {
             var item = RpHeld(key.Who, key.Side);
@@ -466,6 +489,7 @@ public sealed partial class Plugin {
         foreach(var gone in rpItems.Values.Where(i => i.Going && (i.P.Side is not { } was || !rpArms.TryGetValue(((nint)i.P.Owner, RpSide(was)), out var down) || down.Weight <= 0)).ToArray()) RpRemove(gone.P.Id);
         foreach(var item in rpItems.Values) {
             var most = (item.Going || item.P.Side is { } on && !item.P.Mouth && RpStowed((nint)item.P.Owner, RpSide(on))) && item.P.Side is { } side && rpArms.TryGetValue(((nint)item.P.Owner, RpSide(side)), out var held) ? Math.Clamp((held.Weight - .04f) / .30f, 0, 1) : 1;
+            if(item.PutBy >= 0) most = MathF.Min(most, 1 - Math.Clamp(item.PutBy / .14f, 0, 1));
             item.There = item.Hidden ? most : item.Shown ? MathF.Min(most, item.There + lastDtRp / .22f) : item.There;
         }
         foreach(var item in rpItems.Values) {
@@ -895,12 +919,14 @@ public sealed partial class Plugin {
         var toTable = HandPlace.Arm / (arm.Length * scale);
         var theirs = item.From.Length > 0;
         arm.Carry ??= new RpCarry();
+        // (had up for a sip: from where it stood, as long as that's anywhere near an arm's length)
+        var stand = p.GoesBack && PropScene.Resting(p.Rig, p.Size, p.PutAt, p.PutYaw) is var rests && Vector3.Distance(rests.At, arm.ShoulderWorld) < 1.35f * arm.Length * scale ? rests : (SlappyProps.Pose?)null;
         // (back in sight: on to where it'd be by now)
         for(; arm.Missed > 0; arm.Missed -= .1f) arm.Carry.Step(.1f, p, RpEditOf(item), arm.Form!, arm.HandLength * scale, (uint)(theirs ? item.Theirs : (int)p.Id), 0,
-            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, RpLipsFor(who, p, rpLips[who].Lips), OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock));
+            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, RpLipsFor(who, p, rpLips[who].Lips), OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock, stand));
         arm.Missed = 0;
         arm.Carry.Step(lastDt, p, RpEditOf(item), arm.Form!, arm.HandLength * scale, (uint)(theirs ? item.Theirs : (int)p.Id), theirs ? item.Life : config.RpLife,
-            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, RpLipsFor(who, p, rpLips[who].Lips), OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock));
+            new RpBodyNow(arm.ShoulderWorld, arm.FrameWorld, outward, toTable, RpLipsFor(who, p, rpLips[who].Lips), OwnSide(arm.AnimHand, outward) * HandPlace.Arm, RpClock, stand));
         var held = arm.Carry.Prop(outward, toTable);
         p.Held = held;
         // (how it really is, as it's drawn: a drink goes by that)
@@ -1188,6 +1214,8 @@ public sealed partial class Plugin {
         var parts = RpDrink(item, at, turn);
         var model = RpModelOf(who, item.Slot);
         if(model == 0) return;
+        // (the one it takes over from: there too, till this one's been drawn)
+        if(RpModelBefore(who, item.Slot) is var before && before != 0) RpPutBones(item, before, 0, p.Rig, parts, at, turn, p.Size * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
         RpPutBones(item, model, StandInOf(who, item.Slot), p.Rig, parts, at, turn, p.Size * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
     }
 
@@ -1227,6 +1255,7 @@ public sealed partial class Plugin {
         if(p.Rig.Tops.Length > 0 || p.Rig.Straw.Length > 0 || p.Rig.Garnish.Length > 0) {
             var step = Math.Clamp(lastDtRp, 0, .1f);
             item.Stands = Math.Clamp(item.Stands + (p.Placed ? 4 : -6) * step, 0, 1);
+            RpStrawTurns(item);
             // (its end to whoever's drinking, or about to: it swings round there)
             if(p.ByStraw && !p.Placed && rpLips.TryGetValue((nint)p.Owner, out var mouth)) {
                 var to = Vector3.Transform(mouth.Lips.At - at, back);
@@ -1238,6 +1267,14 @@ public sealed partial class Plugin {
             GlassTops.Pose(item.DrinkParts, p.Rig, item.Dropped ? p.Tops & (Top.Salt | Top.Lid) : p.Tops, drink, p.Fill, item.Stands, item.StrawBy + p.Turns);
         }
         return item.DrinkParts;
+    }
+
+    /// <summary>Stirred with it: from then on it is where that left it, and swings round to a face from there. (Added on for good, it was as far
+    /// past the lips as it had been stirred round.)</summary>
+    private void RpStrawTurns(RpItem item) {
+        var p = item.P;
+        if(p.Turns == 0 || rpScene?.Doing(p.Id) is { Action: Use.Stir }) return;
+        (item.StrawBy, p.Turns) = (SwingWrap(item.StrawBy + p.Turns), 0);
     }
 
     /// <summary>An open glass turned over (its mouth past level, downwards): out it all runs. A bottle's corked.</summary>

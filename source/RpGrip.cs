@@ -42,12 +42,12 @@ public sealed partial class Plugin {
 
     /// <summary>What an arm's hold goes by: the prop, and how it's posed.</summary>
     /// <summary>A hand round its body, as round a pole that stands there (SurfaceHands.cs).</summary>
-    /// <summary>A bottle that's long for the arm that has it - a Lalafell's: drunk from, it's held nearer its neck, by so much (the world's
+    /// <summary>A bottle that's long for the arm that has it - a Lalafell's, and the syrup's for anyone's: drunk from, it's held nearer its neck, by so much (the world's
     /// metres). Held as low as in the hand, no wrist that short of an arm had it over at the lips.</summary>
     private static (RpHow How, float Up) RpNearNeck(Prop p, in RpHow how, float arm) {
-        if(p.Rig.Kind != "drink" || p.Rig.Cap.Length == 0 || p.Rig.Inner.Length == 0 || p.ByStraw || how.Kind != RpHoldKind.Wrap || arm < .01f || p.Size * .46f < arm * 1.15f) return (how, 0);
+        if(p.Rig.Kind != "drink" || p.Rig.Cap.Length == 0 || p.Rig.Inner.Length == 0 || p.ByStraw || how.Kind != RpHoldKind.Wrap || arm < .01f || p.Type != "rp_syrup" && p.Size * .46f < arm * 1.15f) return (how, 0);
         var along = (p.Rig.Rim[2] - p.Rig.Anchor.Z) * p.Size;
-        var up = Math.Clamp(along - RpNeckReach * arm, 0, MathF.Max(0, along - .05f));
+        var up = Math.Clamp(along - (p.Type == "rp_syrup" ? .28f : RpNeckReach) * arm, 0, MathF.Max(0, along - .05f));
         if(up < .004f) return (how, 0);
         return (how with { Radius = MathF.Max(.012f, how.Radius * RpRound(p, p.Rig.Anchor.Z + up / p.Size) / RpRound(p)) }, up);
     }
@@ -58,7 +58,7 @@ public sealed partial class Plugin {
 
     private static RpHow RpHowOf(string type, PropRig rig) => type switch {
         "rp_rocks" => new(RpHoldKind.Wrap, .0374f), "rp_highball" => new(RpHoldKind.Wrap, .0303f), "rp_shot" => new(RpHoldKind.Pinch, .0180f),
-        "rp_decanter" => new(RpHoldKind.Wrap, .0472f), "rp_shaker" => new(RpHoldKind.Wrap, .0353f), "rp_bottle" => new(RpHoldKind.Wrap, .0368f),
+        "rp_decanter" => new(RpHoldKind.Wrap, .0472f), "rp_shaker" => new(RpHoldKind.Wrap, .0353f), "rp_bottle" => new(RpHoldKind.Wrap, .0368f), "rp_syrup" => new(RpHoldKind.Wrap, .0324f), "rp_juice" => new(RpHoldKind.Wrap, .0407f),
         "rp_vodka" => new(RpHoldKind.Wrap, .0386f), "rp_whiskey" => new(RpHoldKind.Wrap, .0440f, Turned: 220, OverX: -.002f, OverY: .004f), "rp_liqueur" => new(RpHoldKind.Wrap, .0400f, Turned: 180, OverX: .008f, OverY: .004f),
         "rp_winebottle" => new(RpHoldKind.Wrap, .0366f), "rp_champagne" => new(RpHoldKind.Wrap, .0417f), "rp_water" => new(RpHoldKind.Wrap, .0319f),
         "rp_can_energy" => new(RpHoldKind.Wrap, .0268f), "rp_can_citrus" or "rp_can_cola" => new(RpHoldKind.Wrap, .0325f),

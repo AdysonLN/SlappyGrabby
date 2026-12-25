@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using SlappyProps;
 
@@ -22,6 +23,20 @@ internal sealed class RpFlow {
         spout = rig.Spout.Length == 3;
         full = EffectCues.CapacityMl(rig) * 1e-6f;
         neck = rig.Cap.Length > 0;
+        // (one that's square or flat holds more than the round in it: as wide as a round one would be for as much. By the round in it a full one
+        // was past its brim, and ran out all but standing up)
+        float Holds(float by) {
+            var sum = 0f;
+            for(var i = 1; i < z.Length && z[i - 1] < rig.MaxFill; i++) { var half = (Wider(r[i], by) + Wider(r[i - 1], by)) / 2; sum += half * half * MathF.PI * (MathF.Min(z[i], rig.MaxFill) - z[i - 1]); }
+            return sum;
+        }
+        var widest = r.Max();
+        float Wider(float at, float by) => at * (1 + (by - 1) * Math.Clamp((at - wide) / MathF.Max(widest - wide, 1e-4f), 0, 1));
+        if(neck && Holds(1) < full * .98f) {
+            float lo = 1, hi = 3;
+            for(var i = 0; i < 24; i++) { var mid = (lo + hi) / 2; if(Holds(mid) < full) lo = mid; else hi = mid; }
+            for(var i = 0; i < r.Length; i++) r[i] = Wider(r[i], hi);
+        }
         Most = neck ? .262f * MathF.Sqrt(9.81f) * MathF.Pow(2 * wide, 2.5f) * 1e6f : spout ? 55 : 1000;
     }
 

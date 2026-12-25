@@ -720,8 +720,9 @@ public sealed partial class Plugin {
                     var devOnly = DevOnlySign(sign);
                     var accent = devOnly ? new Vector4(1, .4f, .4f, 1) : PanelAccent;
                     if(SettingsWindow.ActionButton("##gesture" + i, SignIcon(sign), GestureNames[i], size, picked, accent,
-                        devOnly ? Vector4.Lerp(SettingsWindow.ActionBackground, accent, .42f) : PanelSelection))
+                        devOnly ? Vector4.Lerp(SettingsWindow.ActionBackground, accent, .42f) : PanelSelection) && plugin.quickDrag == null)
                         kind = picked ? Gesture.None : sign;
+                    plugin.QuickDragSource("sign:" + sign);
                     PanelOutline(picked);
                     if(ImGui.IsItemHovered()) PluginTip.Show(GestureNames[i], sign switch {
                         Gesture.InAndOut => "Both hands. The right index slides through a loop on the left.",

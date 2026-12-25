@@ -19,6 +19,7 @@ public sealed partial class Plugin {
         public nint Skeleton;                      // hkaSkeleton*, to notice a redraw
         public int BoneCount;                      // (and its bone count: a new skeleton can be made where the old one was)
         public Dictionary<string, int>? Names;   // every bone's name -> its index, read once per skeleton (null: not yet / a new skeleton)
+        public SkinPlaces? SkinPlaces;            // (its skin's bones in that skeleton - PoseReads.cs)
         public readonly BoneSpring?[] Springs = new BoneSpring?[ZoneDef.All.Length];
         public readonly Dictionary<int, Written> Last = new();   // by bone index
         public readonly Dictionary<int, Written> Jiggled = new();   // (what the jiggle wrote last, by bone index - it comes after everything that starts from StartOf)
@@ -75,8 +76,12 @@ public sealed partial class Plugin {
     private static unsafe hkQsTransformf* BoneAt(hkaPose* pose, int index, hkaPose.PropagateOrNot propagate) {
         if(pose == null || index < 0 || pose->Skeleton == null) return null;
         if(index >= pose->ModelPose.Length || index >= pose->LocalPose.Length || index >= pose->Skeleton->Bones.Length) return null;
-        if(pose == handPreviewPose) return pose->ModelPose.Data + index;
-        return pose->AccessBoneModelSpace(index, propagate);
+        if(pose == handPreviewPose) return pose->ModelPose.Data + index;   // (the hover preview's own copy: HandPreview.cs)
+        if(pose != openPose || propagate != hkaPose.PropagateOrNot.DontPropagate) return pose->AccessBoneModelSpace(index, propagate);
+        if(openSeen[index] == openRound) return pose->ModelPose.Data + index;   // (asked already, and nothing's changed: PoseReads.cs)
+        var bone = pose->AccessBoneModelSpace(index, propagate);
+        openSeen[index] = openRound;
+        return bone;
     }
 
     private static unsafe int BoneIndex(Body body, hkaPose* pose, string name) => BoneNames(body, pose).TryGetValue(name, out var index) ? index : -1;

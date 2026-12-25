@@ -413,7 +413,7 @@ public sealed partial class Plugin {
                     if(k > 0) rest.Length += Vector3.Distance(was, at);
                     was = at;
                 }
-                if(softRests.Count > 64) softRests.Clear();
+                if(softRests.Count > 512) softRests.Clear();
                 softRests[(nint)pose->Skeleton] = rest;
             }
             float joints = 0f, along = 0f, wide = 0f;

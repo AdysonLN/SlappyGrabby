@@ -126,11 +126,13 @@ internal static class RpRecipes {
     /// <summary>A drink as it stands in a glass: what's in it, how strong, what's on it, how it's painted.</summary>
     internal sealed record Made(RpMix Mix, float Fill, float Strength, Top Tops, DrinkDress Dress);
     /// <summary>What a pot, a jug or a cup that's shut comes with.</summary>
-    internal static readonly Dictionary<string, string> Starts = new() { ["rp_coffeepot"] = "coffee", ["rp_teapot"] = "blacktea", ["rp_milkjug"] = "milk", ["rp_togo"] = "coffee", ["rp_mug"] = "coffee", ["rp_cup"] = "espresso", ["rp_espresso"] = "espresso", ["rp_teacup"] = "blacktea", ["rp_latte"] = "milk", ["rp_iced"] = "coldbrew", ["rp_soda"] = "lemonade", ["rp_shake"] = "icecream" };
+    internal static readonly Dictionary<string, string> Starts = new() { ["rp_coffeepot"] = "coffee", ["rp_teapot"] = "blacktea", ["rp_milkjug"] = "milk", ["rp_togo"] = "coffee", ["rp_mug"] = "coffee", ["rp_cup"] = "espresso", ["rp_espresso"] = "espresso", ["rp_teacup"] = "blacktea", ["rp_latte"] = "milk", ["rp_iced"] = "coldbrew", ["rp_soda"] = "lemonade", ["rp_shake"] = "icecream", ["rp_syrup"] = "grenadine", ["rp_juice"] = "orange" };
     /// <summary>Its colour half way up (linear): what the rest of the plugin takes for the colour of it.</summary>
     internal static Vector3 Middle(RpMix mix) => L(mix.Colour(.5f));
     /// <summary>Can't be seen through: milky, or as dark as coffee. (Its glass's other set of pictures.)</summary>
     internal static bool Thick(RpMix mix) => mix.Cloud(.5f) > .35f || RpMix.Lab(RpMix.Linear(mix.Colour(.5f))).X < .42f;
+    /// <summary>How much a thin stream of it hides what's behind it: milk, juice, a syrup as dark as coffee. Clear: not at all.</summary>
+    internal static float Clouds(RpMix mix) => Math.Clamp(MathF.Pow(mix.Cloud(.5f), .7f) + .5f * Math.Clamp((.45f - RpMix.Lab(RpMix.Linear(mix.Colour(.5f))).X) / .20f, 0, 1), 0, 1);
     private static Vector3 L(Vector3 s) => new(MathF.Pow(s.X, 2.2f), MathF.Pow(s.Y, 2.2f), MathF.Pow(s.Z, 2.2f));
     private static Vector3 Lh(string hex, Vector3 or) => hex.Length == 6 ? L(C(hex)) : or;
     /// <summary>What's in it brought to the size of the glass (<paramref name="holds"/> ml): a bigger glass, more of everything.</summary>

@@ -142,6 +142,9 @@ public sealed partial class Plugin {
         // the neck; the shoulders
         TouchPreset Shoulder() => other ? (approach == 1 ? ShoulderBehindPreset : approach == 2 ? ShoulderSidePreset : ShoulderFrontPreset)
             : crossing ? SelfCrossShoulderPreset : ShoulderPreset;
+        // (your own: its fingers lie across the throat, away from the hand's own side - mirrored by which half of the neck it's on,
+        // a hand on the other half had them pointing back at its own arm. The same low on the other cheek)
+        if(!other && handSide >= 0 && (bone.StartsWith("j_kubi", StringComparison.Ordinal) || (sakoY > -0.05f && across < 0.12f))) { areaSide = handSide; return NeckPreset; }
         if(bone.StartsWith("j_kubi", StringComparison.Ordinal)) return NeckPreset;
         if(bone.StartsWith("j_sako", StringComparison.Ordinal)) return Shoulder();
         if(sakoY > -0.05f && Height(kosi.At) < 1.2f) return across < 0.12f ? NeckPreset : Shoulder();
@@ -150,7 +153,7 @@ public sealed partial class Plugin {
         if(bone.StartsWith("j_asi_b", StringComparison.Ordinal) ||
            (rest.TryGetValue($"j_asi_b_{s}", out var knee) && Vector3.Distance(p, knee.At) < spine * 0.15f)) return KneePreset;
         if(rest.TryGetValue($"j_asi_a_{s}", out var hipJoint) && Height(hipJoint.At) < 0.05f) {
-            if(Forward(hipJoint.At) < 0 && Height(hipJoint.At) > -0.45f) return ButtLowPreset;
+            if(Forward(hipJoint.At) < 0 && Height(hipJoint.At) > -0.45f) { if(crossing) areaSide = handSide; return ButtLowPreset; }
             // (someone else, from behind: low on the front of their hips - the hug's hands slid down)
             if(other && behind && Height(hipJoint.At) > -0.45f) return LowWaistBehindPreset;
             // (yourself, the lower belly - below the hips' joints, not yet a leg: the tummy's hand carried on down. With no
@@ -184,15 +187,23 @@ public sealed partial class Plugin {
         if(!rest.TryGetValue("j_kosi", out var kosi) || !rest.TryGetValue("j_kubi", out var kubi)) return false;
         var radius = Vector3.Distance(kosi.At, kubi.At) * 0.2f;
         if(radius < 1e-3f) return false;
-        var at = cloud.Vertices[vertex].Rest;
+        var row = RowOf(cloud);
+        var rests = row.Points.Rest;
+        // (a point's own shape is always the same one: worked out the first time a hand comes by it)
+        var kind = (approach, other, handSide);
+        if(!row.Shapes.TryGetValue(kind, out var shapes)) row.Shapes[kind] = shapes = new (TouchPreset?, sbyte, bool)[rests.Length];
+        var at = rests[vertex];
         var sum = Vector3.Zero;
         float shaped = 0, all = 0;
-        foreach(var v in cloud.Vertices) {
-            var d = Vector3.Distance(v.Rest, at);
+        for(var i = 0; i < rests.Length; i++) {
+            var d = Vector3.Distance(rests[i], at);
             if(d >= radius) continue;
             var w = 1 - d / radius;
             all += w;
-            if(PresetFor(cloud, v, approach, out var s, other, handSide) is not { } p) continue;
+            ref var shape = ref shapes[i];
+            if(!shape.Known) shape = (PresetFor(cloud, cloud.Vertices[i], approach, out var its, other, handSide), (sbyte)its, true);
+            var s = shape.Side;
+            if(shape.Shape is not { } p) continue;
             shaped += w;
             sum += (s == 0 ? p.Dir : new Vector3(-p.Dir.X, p.Dir.Y, p.Dir.Z)) * w;
         }

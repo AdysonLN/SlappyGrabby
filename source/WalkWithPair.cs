@@ -819,8 +819,24 @@ public sealed partial class Plugin {
         leaderCopyOffset = null;
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, int> objectPlaces = new();   // (asked from the windows and the bone update)
+
+    /// <summary>Where in the game's list it is right now. -1: nowhere.</summary>
+    private int ObjectPlace(nint address) {
+        if(address == 0) return -1;
+        if(objectPlaces.TryGetValue(address, out var place) && Objects.GetObjectAddress(place) == address) return place;
+        foreach(var o in Objects) {
+            if(o.Address != address) continue;
+            if(objectPlaces.Count > 2048) objectPlaces.Clear();
+            return objectPlaces[address] = o.ObjectIndex;
+        }
+        return -1;
+    }
+
     private unsafe bool ObjectAlive(nint address) {
-        foreach(var o in Objects) if(o.Address == address) return true;
+        // (asked some 8 times a frame for each pair about, and the list's 819 places long: first where they were last - still there, that's all
+        // there is to know. Not there any more: gone through, as ever)
+        if(ObjectPlace(address) >= 0) return true;
         return IsLooseBody(address) && ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)address)->DrawObject != null;   // (a toy of ours: there as long as it's drawn)
     }
 

@@ -282,13 +282,6 @@ public sealed partial class Plugin {
             if(ImGui.Button("Copy hand values")) ImGui.SetClipboardText(string.Create(CultureInfo.InvariantCulture,
                 $"Hands: distance {config.HandDistance * 100:0.#} cm, finger curl {config.FingerCurl:0}, thumb curl {config.ThumbCurl:0}, " +
                 $"palm turn {config.PalmTurn:0}, elbow drop {config.ElbowDrop:0.##}, penis thickness {config.PenisRadius * 200:0.#} cm, flip palm {config.FlipPalm}"));
-            // (dev: the arm recorder - ArmRecord.cs; also from XIV Bridge: ArmRecordStart / ArmRecordStop)
-            if(plugin.ArmRecording) { if(ImGui.Button("Stop the arm recording")) _ = plugin.ArmRecordStop(); }
-            else if(ImGui.Button("Record the arm")) plugin.ArmRecordStart("tuning");
-            if(ImGui.IsItemHovered()) PluginTip.Text("Records your bones, your hands' asks and answers and the bodies' rig and skin, frame by frame,\n" +
-                "to the plugin's config folder (arm-records). Stops by itself after 90 s.");
-            ImGui.SameLine();
-            ImGui.TextUnformatted(plugin.ArmRecordStatus);
         }
 
         private static readonly (string Label, float Min, float Max, string Tip)[] TuneRows = {

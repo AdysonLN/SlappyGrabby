@@ -162,6 +162,9 @@ public sealed partial class PropScene
     void Bring(Prop p,Pose goal,Vector3? way,float near,bool round=true)
     {
         if(p.Round&&round)goal=goal with {Turn=Quaternion.Normalize(goal.Turn*Rot(Z,MathF.PI))};
+        if(way is {} hand&&p.Rig.Kind=="drink")goal=goal with {Turn=HandleTo(p,goal.Turn,hand)};
+        // (held up for a drink that's being made: from there, not from where it's only held)
+        if(!p.Kept&&p.Up is {} up){goal=Pose.Blend(up,goal,near);p.Grip=p.Before;near=1-(1-Smooth(p.Raised))*(1-near);}
         p.Placing=true;p.Away=near;p.Lipped=false;
         var from=actors[p.Owner].Shoulder(p.Side.Value);var off=goal.At-from;float most=.96f*actors[p.Owner].Reach;
         if(off.Length()>most)goal=goal with {At=from+Unit(off,Z)*most};

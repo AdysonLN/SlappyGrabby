@@ -197,7 +197,8 @@ public sealed partial class PropScene
         // (it stands there: down onto it where it is, by whichever hand)
         var p=j.P;var hand=p.Side is {} its?Other(its):j.R.Into;var f=FrontOf(a,Other(hand));var m=TwoHands.Dress;
         const float come=.75f,lets=1.15f,leaves=1.35f,go=.75f;float near=There(age,come,leaves,go);
-        if(p.Side!=null)Bring(p,new(f.At(m.At),f.Turn(m.One)),f.Way(m.OneSide),near);else if(!p.Placed)return "gone";
+        if(p.Side!=null)Bring(p,p.Making?HeldUp(a,p):new(f.At(m.At),f.Turn(m.One)),f.Way(m.OneSide),near);else if(!p.Placed)return "gone";
+        if(p.Placed){p.Wants=new(p.Owner,hand,p.World(new(p.Rig.Rim))+Y*(.075f*p.Size)-Flat(f.Way(new(0,0,.05f))));reaches.Add(p.Wants.Value);}
         // (down to its rim, open, up again. Taken off: the same)
         if(age>.10f&&age<leaves+.12f)
         {

@@ -62,6 +62,7 @@ public sealed partial class Plugin {
         if(rpMaking == null) return;
         var glass = rpMaking.Glass;
         rpMaking = null;
+        rpScene?.Make(glass, false);
         if(rpWithNext is { Use: Use.Pour } next && next.With == glass) rpWithNext = null;
         foreach(var lent in rpItems.Values.Where(i => i.Lent && i.From.Length == 0).ToArray()) { if(lent.P.Busy) rpScene?.Stop(lent.P.Owner, lent.P.Id); else RpLetGo(lent.P.Id); }
     }
@@ -79,31 +80,42 @@ public sealed partial class Plugin {
         // (its foam, its straw's colour: from the first of it on)
         if(!m.Dressed && m.Stage == 2 && p.Ml > 3) { m.Dressed = true; scene.Dress(p.Id, p.Tops, RpRecipes.Make(m.R, p.Rig, p.Capacity).Dress with { Art = Art.None }); }
         var busy = p.Busy || rpWithNext != null || rpStep != null || rpAdds.Count > 0;
-        foreach(var item in rpItems.Values) busy |= item.From.Length == 0 && item.P.Owner == me.Address && (item.Lent || item.P.Busy);
+        foreach(var item in rpItems.Values) busy |= item.From.Length == 0 && item.P.Owner == me.Address && (item.P.Busy || item.Lent && (!item.P.Kept || item.PutBy >= 0));
         if(busy) { m.Since = now; return; }
-        if(now - m.Since < (m.Stage == 0 ? .5 : .08)) return;
+        if(now - m.Since < (m.Stage == 0 ? .5 : m.Stage == 2 ? 0 : .08)) return;
         m.Since = now;
         switch(m.Stage) {
             case 0:
                 if(m.Placed ? !p.Placed : !p.Placed && glass.Over < 1) { if(m.Placed && rpPlacing != p.Id) RpMakingEnd(); return; }
                 m.Stage = 1;
+                scene.Make(p.Id, true);                      // (from here on it's held up before them, and looked at)
                 break;
             case 1:
                 if(m.First.TryDequeue(out var under)) { m.Doing = RpTopName(under); RpDress(glass, under, true); } else m.Stage = 2;
                 break;
             case 2:
-                if(!m.Pours.TryPeek(out var next)) { m.Stage = 3; scene.Finish(me.Address, p.Id, m.R); break; }
+                // (what the last of it came out of: in the other hand still, at their back)
+                var had = rpItems.Values.FirstOrDefault(i => i.Lent && i.P.Kept && i.From.Length == 0 && !i.Going && i.P.Owner == me.Address);
+                while(m.Pours.TryPeek(out var done) && done.Upto - p.Ml < 1.2f) { m.Pours.Dequeue(); m.Tries = 0; }
+                if(!m.Pours.TryPeek(out var next)) {
+                    if(had != null) { RpLetGo(had.P.Id); break; }
+                    m.Stage = 3;
+                    scene.Finish(me.Address, p.Id, m.R);
+                    break;
+                }
                 var lacks = next.Upto - p.Ml;
-                if(lacks < 1.2f) { m.Pours.Dequeue(); m.Tries = 0; break; }
                 m.Doing = RpRecipes.Things[next.Thing].Name;
-                // (they don't get there from where they are: it isn't magicked in)
-                if(m.Tries > 1 && p.Placed && rpSaid.StartsWith("Too far", StringComparison.Ordinal)) { RpMakingEnd(); rpSaid = "Too far from the glass. Step closer."; return; }
-                // (a bottle that ran out: another one. It won't go in at all: it's in there)
-                if(++m.Tries > 4) scene.AddTo(me.Address, p.Id, next.Thing, lacks, m.R.Pour < .5f); else RpPourSome(me.Address, scene, glass, next.Thing, lacks, m.R.Pour < .5f);
+                // (something else next: that one's put by there, the next one's taken up. More of the same: poured on)
+                if(had != null && had.Has != next.Thing) { RpLetGo(had.P.Id); break; }
+                // (they don't get there from where they are, or it won't go in: it's in there all the same. A drink that's begun is made)
+                if(++m.Tries > 2) { if(had != null) RpLetGo(had.P.Id); scene.AddTo(me.Address, p.Id, next.Thing, lacks, m.R.Pour < .5f); }
+                else if(had != null) { rpPourMl = lacks; RpDo(had, Use.Pour, p.Id, fast: lacks > 90, ml: lacks); }
+                else RpPourSome(me.Address, scene, glass, next.Thing, lacks, m.R.Pour < .5f);
                 break;
             default:
                 if(m.Last.TryDequeue(out var over)) { m.Doing = RpTopName(over); RpDress(glass, over, true); break; }
                 rpMaking = null;
+                scene.Make(p.Id, false);
                 rpSaid = $"{m.R.Name}: done.";
                 break;
         }

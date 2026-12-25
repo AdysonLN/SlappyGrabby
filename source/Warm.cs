@@ -14,11 +14,14 @@ namespace GrabbySlappy;
 // runs. Nothing is run, only compiled; one that can't be is left for its first use, as before. (By AdysonLN)
 public sealed partial class Plugin {
     private volatile string warmNote = "not yet";
-    private volatile bool warmStop, warmDone;
+    private volatile bool warmStop, warmDone, librariesDone;
     private readonly long warmFrom = Stopwatch.GetTimestamp();
 
     /// <summary>Our part of the frame can run: the code's compiled - or it's taking too long (a very busy start).</summary>
-    private bool CodeReady => warmDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 10;
+    private bool CodeReady => warmDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 20;
+
+    /// <summary>...and the bodies' measuring: its libraries are, or couldn't be - or that's taking too long.</summary>
+    private bool LibrariesReady => librariesDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 30;
 
     private void WarmUp() {
         static Thread Quiet(ThreadStart work) {
@@ -29,6 +32,7 @@ public sealed partial class Plugin {
         Quiet(() => {
             try {
                 var methods = WarmMethods();
+                WarmMeasuring(methods);
                 int next = -1, failed = 0;
                 void Compile() {
                     for(int i; !warmStop && (i = Interlocked.Increment(ref next)) < methods.Count;)
@@ -44,6 +48,9 @@ public sealed partial class Plugin {
                 if(LoggingOn) Log.Warning($"[warm] {warmNote}");
             } catch(Exception ex) { warmNote = $"stopped ({ex.Message})"; }
             finally { warmDone = true; }
+            // (what comes with us - the drawing into the picture, the bodies' measuring: only that waits for it, on this one thread)
+            try { WarmLibraries(); } catch(Exception ex) { if(LoggingOn) Log.Warning($"[warm] the libraries left for later: {ex.Message}"); }
+            finally { librariesDone = true; }
         });
     }
 
@@ -61,11 +68,33 @@ public sealed partial class Plugin {
         One(() => { if(mainConfig.Cages.Exists(c => c.On)) _ = invisibleModels.Value; });   // (the English names: read only for a cage)
     }
 
-    private static List<MethodBase> WarmMethods() {
+    /// <summary>What of the measuring is run on the game's own thread, with ours.</summary>
+    private void WarmMeasuring(List<MethodBase> methods) {
+        try { methods.AddRange(WarmMethods(typeof(Ape.Game.LiveBody).Assembly)); } catch(Exception ex) { if(LoggingOn) Log.Warning($"[warm] the measuring left for later: {ex.Message}"); }
+    }
+
+    /// <summary>The libraries' code compiled too.</summary>
+    private void WarmLibraries() {
+        foreach(var library in new[] { typeof(Aftertouch.Render.ScenePasses).Assembly, typeof(Ape.BodyShape).Assembly })
+            foreach(var method in WarmMethods(library)) {
+                if(warmStop) return;
+                try { RuntimeHelpers.PrepareMethod(method.MethodHandle); } catch(Exception) { }
+            }
+    }
+
+    // (its arms and hands: not ours to move with, never run)
+    private static bool WarmNotUsed(Type type) {
+        while(type.DeclaringType is { } outer) type = outer;
+        return type.Namespace == "Ape.Posing" || type.Name.StartsWith("Arm", StringComparison.Ordinal) || type.Name.StartsWith("Hand", StringComparison.Ordinal);
+    }
+
+    private static List<MethodBase> WarmMethods() => WarmMethods(typeof(Plugin).Assembly);
+
+    private static List<MethodBase> WarmMethods(Assembly of) {
         var found = new List<(MethodBase Method, int Size)>();
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-        foreach(var type in typeof(Plugin).Assembly.GetTypes()) {
-            if(type.ContainsGenericParameters) continue;
+        foreach(var type in of.GetTypes()) {
+            if(type.ContainsGenericParameters || of == typeof(Ape.BodyShape).Assembly && WarmNotUsed(type)) continue;
             foreach(var member in type.GetMembers(all))
                 if(member is MethodBase { IsAbstract: false, ContainsGenericParameters: false } method && method.GetMethodBody()?.GetILAsByteArray() is { } code)
                     found.Add((method, code.Length));

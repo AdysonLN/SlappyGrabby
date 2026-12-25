@@ -30,7 +30,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, float> rpHeads = new();
 
     private const float RpLookShare = .52f, RpLookMost = 34 * MathF.PI / 180;   // (of the way to what's looked at, for the neck and head; the eyes do the rest)
-    private readonly Dictionary<nint, (float Much, Vector3 At, Vector3? World, float By)> rpGazes = new();
+    private readonly Dictionary<nint, (float Much, Vector3 At, Vector3? World, float By, Vector3 On, Vector3 OnBy)> rpGazes = new();
     private readonly Dictionary<nint, (Vector3 At, long Until)> rpLookTo = new();   // (a place their eyes are on for a moment: where something's set down, taken up, taken hold of)
     private void RpLookTo(nint who, Vector3 at, float seconds) => rpLookTo[who] = (at, Environment.TickCount64 + (long)(seconds * 1000));
 
@@ -72,6 +72,17 @@ public sealed partial class Plugin {
         else if(look.Much > 0 && Root(who, out _, out _, out var rootScale) && Read(pose, chest, out _, out var chestNow) &&
            Read(pose, BoneIndex(body, pose, "j_ude_a_l"), out var leftArm, out _) && Read(pose, BoneIndex(body, pose, "j_ude_a_r"), out var rightArm, out _))
             on = (leftArm + rightArm) / 2 + Vector3.Transform(look.At / MathF.Max(rootScale.Y, .05f), Quaternion.Normalize(chestNow * Quaternion.Inverse(RestTurn(pose, chest))));
+        // (from one thing to another: over to it as a head goes, never there at once)
+        if(on is { } goes && float.IsFinite(goes.LengthSquared())) {
+            if(look.On == Vector3.Zero || look.Much < .02f) (look.On, look.OnBy) = (goes, Vector3.Zero);
+            else {
+                var lags = look.On - goes;
+                var shove = (look.OnBy + lags * stiff) * tick;
+                (look.On, look.OnBy) = (goes + (lags + shove) * left, (look.OnBy - shove * stiff) * left);
+            }
+            on = look.On;
+        } else (look.On, look.OnBy) = (Vector3.Zero, Vector3.Zero);
+        if(rpGazes.ContainsKey(who)) rpGazes[who] = look;
         var starts = RpLeanHead(who, body, pose, now, over, looks, on, look.Much);
         if(over || starts == null) return;
         MoveHungSkeletons(who, pose, starts);

@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One drink's way down, bit by bit.</summary>
-    private sealed class Pouring { public RpStream Stream = new(); public Vector3 Lip, Way = -Vector3.UnitY, Middle, Tint; public float Ml, Wide, Froth, Floor, Over, Across, Size = 1, Time; public bool On; }
+    private sealed class Pouring { public RpStream Stream = new(); public Vector3 Lip, Way = -Vector3.UnitY, Middle, Tint, Rim; public float Ml, Wide, Froth, Floor, Over, Across, Open, Cloud, Size = 1, Time; public bool On; }
     private readonly Dictionary<long, Pouring> rpRuns = new();
     private readonly List<RpStream.Bit> rpLine = new();
     private readonly LiquidPiece[][] rpBits = { new LiquidPiece[LiquidMost], new LiquidPiece[LiquidMost], new LiquidPiece[LiquidMost] };
@@ -51,7 +51,8 @@ public sealed partial class Plugin {
             var middle = into.DrawnAt + Vector3.Transform((new Vector3(0, 0, glass.Rig.Surface(Math.Max(glass.Fill, .01f)).z) - glass.Rig.Anchor) * glass.Size, into.DrawnTurn);
             if(rpScreenBroken || Vector3.Distance(camera, lip) > RpStripFar) { RpStrip(p, lip, Math.Clamp(lip.Y - middle.Y, .02f, .6f), .0056f * glass.Size, glass.Size, false); continue; }
             var ground = Root((nint)glass.Owner, out var at, out _, out _) ? at.Y : middle.Y - 1.1f;
-            RpRun(p, lip, from.DrawnTurn, pour.Rate, PropScene.LipWide(p.Rig) * p.Size, middle, glass.Rig.Surface(Math.Max(glass.Fill, .01f)).r * glass.Size, ground, glass.Size, dt);
+            RpRun(p, lip, from.DrawnTurn, pour.Rate, PropScene.LipWide(p.Rig) * p.Size, middle, glass.Rig.Surface(Math.Max(glass.Fill, .01f)).r * glass.Size, ground, glass.Size, dt,
+                into.DrawnAt + Vector3.Transform((new Vector3(glass.Rig.Rim) - glass.Rig.Anchor) * glass.Size, into.DrawnTurn), glass.Rig.Inner[^1][1] * glass.Size);
         }
         foreach(var item in rpItems.Values) {
             if(!item.Spilling || !item.Shown) continue;
@@ -64,8 +65,8 @@ public sealed partial class Plugin {
         List<long>? done = null;
         foreach(var (id, run) in rpRuns) {
             run.Time += dt;
-            // (into the glass where it's over that; past it, on down)
-            run.Stream.Step(dt, run.Lip, run.Way, run.Ml, run.Wide, at => new Vector2(at.X - run.Middle.X, at.Z - run.Middle.Z).Length() < run.Across * 1.25f ? run.Middle.Y : run.Floor, run.Froth, rpAir);
+            // (in through the glass's mouth; past it, on down)
+            run.Stream.Step(dt, run.Lip, run.Way, run.Ml, run.Wide, new RpStream.Vessel(run.Rim, run.Open, run.Middle.Y, run.Across, run.Floor), run.Froth, rpAir);
             run.Over = run.On || run.Stream.Count > 0 || run.Stream.Drops.Length > 0 ? 0 : run.Over + dt;
             if(run.Over > 1.2f) (done ??= new()).Add(id);
         }
@@ -74,12 +75,14 @@ public sealed partial class Plugin {
         RpRunsPublish();
     }
 
-    private void RpRun(Prop from, Vector3 lip, Quaternion turn, float ml, float wide, Vector3 middle, float across, float floor, float size, float dt) {
+    private void RpRun(Prop from, Vector3 lip, Quaternion turn, float ml, float wide, Vector3 middle, float across, float floor, float size, float dt, Vector3 rim = default, float open = 0) {
         if(!rpRuns.TryGetValue(from.Id, out var run)) { if(rpRuns.Count > 8) return; rpRuns[from.Id] = run = new Pouring(); }
         var way = PropScene.PourWay(turn);
         run.Way = run.On || run.Over > 0 || run.Stream.Count == 0 ? way : SafeNormal(Vector3.Lerp(run.Way, way, 1 - MathF.Exp(-dt * 14)), way);
         (run.On, run.Lip, run.Ml, run.Wide, run.Tint, run.Middle, run.Across, run.Floor, run.Size) = (true, lip, ml, wide, Vector3.Clamp(RpShown(from.Liquid), Vector3.Zero, Vector3.One), middle, across, floor, size);
-        run.Froth = from.Fizzy || from.Type is "rp_champagne" or "rp_can_cola" or "rp_can_citrus" or "rp_can_energy" ? .6f : .10f;
+        // (milk's white all through, however thin it runs: a stream of it was as clear as water)
+        (run.Rim, run.Open, run.Cloud) = (rim, open, RpRecipes.Clouds(from.Inside));
+        run.Froth = from.Fizzy || from.Inside.Fizz > .4f || from.Type is "rp_champagne" or "rp_can_cola" or "rp_can_citrus" or "rp_can_energy" ? .6f : .10f;
     }
 
     /// <summary>All of them as the card takes them: where they land, their pieces, their drops.</summary>
@@ -94,15 +97,15 @@ public sealed partial class Plugin {
             var from = anchor ??= run.Lip;
             var stream = run.Stream;
             if(stream.Lands.Hard > .02f || stream.Lands.Froth > .02f)
-                to[n++] = LiquidPiece.Landing(stream.Lands.At + Vector3.UnitY * .0005f - from, MathF.Min(run.Across * .97f, .05f * run.Size), stream.Lands.Hard * .8f, stream.Lands.Froth, run.Tint);
+                to[n++] = LiquidPiece.Landing(stream.Lands.At + Vector3.UnitY * .0005f - from, MathF.Min(run.Across * .97f, .05f * run.Size), stream.Lands.Hard * .8f, stream.Lands.Froth, run.Tint, run.Cloud);
             stream.Line(rpLine, run.Lip, run.Way, run.Ml, run.Wide, 3);
             for(var i = 1; i < rpLine.Count && n < LiquidMost - 60; i++) {
                 var (low, high) = (rpLine[i - 1], rpLine[i]);
                 if(!high.Joined) continue;
                 if(Vector3.DistanceSquared(low.At, high.At) < 1e-9f) continue;
-                to[n++] = LiquidPiece.Stream(high.At - from, low.At - from, high.R, low.R, high.Age, low.Age, high.Born, run.Tint);
+                to[n++] = LiquidPiece.Stream(high.At - from, low.At - from, high.R, low.R, high.Age, low.Age, high.Born, run.Tint, run.Cloud);
             }
-            foreach(var drop in stream.Drops) { if(n >= LiquidMost) break; to[n++] = LiquidPiece.Drop(drop.At - from, drop.R, run.Tint); }
+            foreach(var drop in stream.Drops) { if(n >= LiquidMost) break; to[n++] = LiquidPiece.Drop(drop.At - from, drop.R, run.Tint, run.Cloud); }
         }
         Volatile.Write(ref pourFrame, n == 0 ? null : new PourFrame(to, n, anchor!.Value, rpSmokeTime, now, SmokeView()));
     }
