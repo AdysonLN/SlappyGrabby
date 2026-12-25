@@ -51,19 +51,24 @@ internal static class Presence {
         if(address == 0) return false;
         if(Known(address) >= 0) return true;
         if(loose(address) is { } drawn) return drawn;
-        if(Place(address) >= 0) return true;
-        if(looked.TryGetValue(address, out var slot) && slot >= 0 && slots(slot) == address) return true;
+        if(Place(address, out var slot) >= 0) return true;
+        if(slot >= 0 && slots(slot) == address) return true;
         if(reader != null) Refused(address, reader);
         return false;
     }
 
     /// <summary>Its place in the game's list right now. -1: not in it.</summary>
-    internal static int Place(nint address) {
+    internal static int Place(nint address) => Place(address, out _);
+
+    /// <param name="slot">Not in the list: the slot it's in, or was this phase. (Handed on, not looked up again: another thread's Begin
+    /// may have forgotten it by then.)</param>
+    private static int Place(nint address, out int slot) {
+        slot = -1;
         if(address == 0) return -1;
         if(Known(address) is >= 0 and var known) return known;
-        if(looked.ContainsKey(address)) return -1;
+        if(looked.TryGetValue(address, out var was)) { slot = was; return -1; }
         var place = Find(table, tableSize, address);
-        if(place < 0) { looked[address] = Find(slots, slotCount, address); return -1; }
+        if(place < 0) { looked[address] = slot = Find(slots, slotCount, address); return -1; }
         if(places.Count >= Most) foreach(var (old, at) in places) if(table(at) != old) places.TryRemove(old, out _);
         return places[address] = place;
     }

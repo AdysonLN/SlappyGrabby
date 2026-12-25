@@ -122,11 +122,12 @@ internal static class Program {
 
         Fresh();
         table[4] = 0x100;
+        slots[30] = 0x600;   // (in its slot only: found again after each Begin, which another thread's may cut in on)
         var wrong = 0;
         Parallel.For(0, 8, n => {
-            for(var i = 0; i < 2000; i++) {
+            for(var i = 0; i < 20000; i++) {
                 if(n == 0) Presence.Begin("the tick");
-                if(!Presence.Has(0x100) || Presence.Has(0x900 + n)) Interlocked.Increment(ref wrong);
+                if(!Presence.Has(0x100) || !Presence.Has(0x600) || Presence.Has(0x900 + n)) Interlocked.Increment(ref wrong);
             }
         });
         Check("asked from several threads at once: right each time", wrong == 0, wrong);
