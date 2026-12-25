@@ -176,7 +176,13 @@ public sealed partial class Plugin {
     private static string ToyEditKey(int kind, int side) => $"{kind}:{side}";
 
     private SignEditData MyToyEdit(int kind, int side) =>
-        config.ToyEdits != null && config.ToyEdits.TryGetValue(ToyEditKey(kind, side), out var e) && SignEditRead(e) is { } read ? read : SignEditData.None;
+        config.ToyEdits != null && config.ToyEdits.TryGetValue(ToyEditKey(kind, side), out var e) && SignEditRead(e) is { } read ? read :
+        Toys[kind].Cup <= 0 ? SignEditData.None : side == 0 ? ToyCupHeld : ToyCupHeld.Mirrored;
+
+    // (one cupped by its base, till you've moved it: leaned in over the belly, the fingers straight on - no wrist turns the palm up far enough
+    // for it upright. The left hand's; an edit like any, so a pair's plugin has it the same)
+    private static readonly SignEditData ToyCupHeld = new(Vector3.Zero, Quaternion.Normalize(RpFrame(new Vector3(0, -.3f, 1), Vector3.Normalize(new Vector3(-.6f, .65f, .76f))) *
+        Quaternion.Inverse(RpFrame(new Vector3(-.4f, -.3f, 1), Vector3.Normalize(new Vector3(0, .65f, .76f))))), Vector3.Zero);
 
     private void SetMyToyEdit(int kind, int side, SignEditData edit) {
         if(SignEditClamp(edit) is not { } e) return;
