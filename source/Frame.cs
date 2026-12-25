@@ -322,7 +322,7 @@ public sealed partial class Plugin {
     private void DrawFrame() {
         Presence.Begin("the windows");
         var lists = frameLists!;   // (there: CodeReady)
-        if(lists.Firsts.Frame() is { } told) Log.Warning($"[warm] {told}");
+        if(lists.Firsts.Frame() is { } told && LoggingOn) Log.Warning($"[warm] {told}");
         using var allUi = Time("all: ui");
         lists.UiFirst.Run();
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)
