@@ -1,0 +1,184 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Text.Json;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+
+namespace GrabbySlappy.Tests;
+
+// Somebody who has gone since: what the plugin still knows of them is dropped before it's used, and nothing is read where they were. The
+// built GrabbySlappy.dll, started outside the game (tests/Contracts/Headless.cs). Whoever's gone here was at an address nothing can be read
+// at: a read there ends this program, as it would the game. The case it was in is the last line said.
+//   dotnet run            today's Debug build
+//   dotnet run -- <dll>   another one
+internal static class Program {
+    private const string Uid = "TESTAPAL22";
+    private static readonly nint Gone = 0x10, GoneToo = 0x20;
+    private static readonly IPlayerCharacter Me = Headless.Someone("Testa Probe", 0, new(100, 5, 80)), Pal = Headless.Someone("Proba Secunda", 2, new(101, 5, 80));
+    private static int failed;
+
+    private static void Case(string what, Func<Headless, bool> right) {
+        Console.WriteLine($"     {what}");
+        Console.Out.Flush();
+        string? why = null;
+        Headless.Around(Me, Pal);
+        var h = Headless.Start();
+        h.Errors.Clear();   // (starting says some: there's no game to hook)
+        try { if(!right(h)) why = "it isn't so"; } catch(Exception ex) { why = (ex.InnerException ?? ex).ToString(); }
+        if(why == null && h.Errors.FirstOrDefault() is { } error) why = error;
+        Console.WriteLine($"{(why == null ? "ok  " : "FAIL")} {what}{(why == null ? "" : ": " + why)}");
+        if(why != null) failed++;
+    }
+
+    private static object Hold(nint on, int side = 0) => Headless.New("HandHold", ("Side", side), ("Actor", on));
+    private static object Line(nint on, int side = 0) => Headless.New("LeashLine", ("Actor", on), ("Side", side));
+
+    private static object Remote(Headless h, nint owner, object?[] hands, params object[] leashes) {
+        var remote = Headless.New("RemotePlayer", ("Uid", Uid), ("Owner", owner), ("Hands", hands), ("LeashLines", leashes));
+        h.Put("remotes", Uid, remote);
+        return remote;
+    }
+
+    private static object? Of(object it, string field) => Headless.Field(it.GetType(), field)!.GetValue(it);
+    private static nint Owner(object remote) => (nint)Of(remote, "Owner")!;
+    private static int Leashes(object remote) => ((ICollection)Of(remote, "LeashLines")!).Count;
+    private static object?[] Hands(object remote) => ((Array)Of(remote, "Hands")!).Cast<object?>().ToArray();
+    private static int Count(Headless h, string field) => ((ICollection)h.Get(field)!).Count;
+    private static bool Empty(Headless h, string queue) => (bool)h.Get(queue)!.GetType().GetProperty("IsEmpty")!.GetValue(h.Get(queue))!;
+    private static void Queue(Headless h, string queue, params object[] what) {
+        var to = h.Get(queue)!;
+        var of = to.GetType().GetGenericArguments()[0];
+        to.GetType().GetMethod("Enqueue")!.Invoke(to, [Activator.CreateInstance(of, what)]);
+    }
+
+    private static int Main(string[] args) {
+        Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        Headless.Older = args.Length > 0;   // (what an older one hasn't got is left out)
+
+        // ---- hands, and a pair's leashes
+        Case("a pair gone who only held a leash: the leash and who held it dropped together", h => {
+            var remote = Remote(h, Gone, [null, null], Line(Me.Address));
+            h.Call("DropGoneHolds");
+            return Owner(remote) == 0 && Leashes(remote) == 0;
+        });
+        Case("a pair gone with hands on you: all of it dropped", h => {
+            var remote = Remote(h, Gone, [Hold(Me.Address), null], Line(Me.Address));
+            h.Call("DropGoneHolds");
+            return Owner(remote) == 0 && Leashes(remote) == 0 && Hands(remote).All(x => x == null);
+        });
+        Case("a pair who's there: what's on you kept, what's on somebody gone dropped", h => {
+            var remote = Remote(h, Pal.Address, [Hold(Me.Address), Hold(Gone, 1)], Line(Me.Address), Line(Gone, 1));
+            h.Call("DropGoneHolds");
+            return Owner(remote) == Pal.Address && Leashes(remote) == 1 && Hands(remote) is [not null, null];
+        });
+        Case("your hands: on somebody there kept, on the test toy that's gone dropped", h => {
+            h.Put("handsOwn", Hold(Pal.Address), Hold(Gone, 1));
+            h["propShaft"] = Headless.New("PropShaft", ("Actor", Gone));
+            h.Call("DropGoneHolds");
+            return ((Array)h.Get("handsOwn")!).Cast<object?>().ToArray() is [not null, null];
+        });
+        Case("your hand on a copy the game took away: dropped, though it's still in our list", h => {
+            h.Put("handsOwn", Hold(Gone), null);
+            h.Put("npcClones", Headless.New("NpcClone", ("Clone", Gone)));
+            h.Call("DropGoneHolds");
+            return ((Array)h.Get("handsOwn")!).GetValue(0) == null;
+        });
+        Case("the test toy not there: nothing left of it for the hands", h => {
+            (h["dpsPropOn"], h["DpsOn"], h["dpsPropHandActor"]) = (true, true, Gone);
+            h["propShaft"] = Headless.New("PropShaft", ("Actor", Gone));
+            h.Call("ApplyDpsProp");
+            return h.Get("propShaft") == null && (nint)h.Get("dpsPropHandActor")! == 0;
+        });
+
+        // ---- leading, being led, leashes
+        Case("somebody gone isn't copied, nor put on a leash, nor reached for", h => {
+            h.Call("StartClone", Gone, true);
+            h["leashCarry"] = true;
+            h.Call("StartLeashReach", Gone);
+            h.Call("AttachLeash", Gone, -1, null, false);
+            return Count(h, "npcClones") == 0 && Count(h, "leashLines") == 0 && (nint)h.Get("leashReachTo")! == 0;
+        });
+        Case("the one leading you gone: neither shown, copied nor followed", h => {
+            var lead = Headless.New("LeadInfo", ("Leader", Vector3.One), ("Spot", Vector3.Zero), ("Moving", true));
+            h.Call("ShowLeader", Gone, lead, Vector3.Zero);
+            h.Call("LeaderCopy", Gone, lead, Vector3.Zero);
+            h.Call("FollowWithGame", Gone, lead, Me);
+            return (nint)h.Get("shownLeader")! == 0 && (nint)h.Get("gameFollowing")! == 0 && Count(h, "led") == 0;
+        });
+        Case("somebody led gone: said without reading them", h => { h.Call("LeadWhy", Gone, "invented"); return true; });
+        Case("no minion of two who are gone", h => { h["leashFailedUntil"] = DateTime.MaxValue; return (nint)h.Call("LeashMinion", Gone, GoneToo)! == 0; });
+        Case("a stand-in of ours the game took away: no files of it to look at", h => h.Call("LeashModelFile", Gone) == null && h.Call("LeashMaterialFile", Gone) == null);
+        Case("your leash hidden, its stand-in gone", h => {
+            h.Put("leashActors", new object[] { Me.Address, 0 }, Headless.New("LeashActor", ("Address", Gone), ("Stage", 2)));
+            h.Call("HideMyLeashNow");
+            h.Call("SayCumActors");
+            return true;
+        });
+        Case("a chain swap by a copy that's gone: your hand stays where it is", h => {
+            var remote = Remote(h, Gone, [null, null]);
+            Headless.Set(remote, "HoldChainCount", 0);
+            h.Put("byIdent", "invented", Pal.Address);
+            var hand = Enumerable.Range(0, 64).First(z => ZoneKind(z) == "Hand");
+            h.Put("handsOwn", Headless.New("HandHold", ("Side", 0), ("Actor", Pal.Address), ("Zone", hand)), null);
+            using var said = JsonDocument.Parse("{\"hswn\":1,\"hsw\":\"invented\"}");
+            h.Call("ReceiveHoldChain", remote, said.RootElement);
+            var now = ((Array)h.Get("handsOwn")!).GetValue(0)!;
+            return (nint)Of(now, "Actor")! == Pal.Address && !(bool)Of(now, "Releasing")!;
+        });
+
+        // ---- licks, climaxes, what's kept
+        Case("a lick on somebody gone: forgotten", h => {
+            h.Put("clitNudges", Gone, new object[] { Vector3.UnitY, -5 }, GoneToo, new object[] { Vector3.UnitY, h.Get("renderFrame")! });
+            h.Call("ApplyClits");
+            return Count(h, "clitNudges") == 0;
+        });
+        Case("a climax of somebody gone: not played", h => {
+            Queue(h, "otherClimaxAsked", Gone, false);
+            h.Call("PoseClimaxShafts");
+            return Empty(h, "otherClimaxAsked") && Count(h, "otherClimaxes") == 0;
+        });
+        Case("a climax of somebody here, and none of you: near nobody", h => {
+            Queue(h, "otherClimaxAsked", Pal.Address, false);
+            Headless.Answer("IObjectTable.LocalPlayer", _ => null);
+            h.Call("PoseClimaxShafts");
+            return Empty(h, "otherClimaxAsked") && Count(h, "otherClimaxes") == 0;
+        });
+        Case("somebody gone keeps nothing on them, and is asked for nothing", h => (uint)h.Call("KeptOwnerOf", Gone)! == 0 && !(bool)h.Call("KeptOwnBody", Gone)!);
+        Case("whose bodies there's something on: the gone left out before it's drawn", h => {
+            h.Put("keptOwnerAt", 1u, Gone, 2u, Pal.Address);
+            Headless.Answer("IObjectTable.LocalPlayer", _ => null);   // (it ends after that: there's no camera here to go on with)
+            h.Call("ApplyKeptCum");
+            var left = (IDictionary)h.Get("keptOwnerAt")!;
+            return left.Count == 1 && left.Contains(2u);
+        });
+
+        // ---- our own, taken by the game while nobody looked
+        Case("an actor of ours and the test copy gone: not laid, posed or moved", h => {
+            var actor = Headless.New("ActorOne", ("Address", Gone), ("Drawn", true), ("Lift", 1f));
+            h.Put("actors", actor);
+            h["actorsShown"] = new[] { actor };
+            h.Call("LayActors");
+            h.Call("ActorAnimOver", actor);
+            h.Call("ActorFreeAnim", actor);
+            h.Call("ActorCopyAnim", actor);
+            (h["testClone"], h["testCloneDrawn"], h["TestCloneLying"]) = (GoneToo, true, 1);
+            Headless.Set(h.Get("fightDummy")!, "In", true);
+            h.Call("LayTestClone");
+            h.Call("ApplyFight");
+            h.Call("LockTestCloneAnim");
+            h.Call("FreeTestCloneAnim");
+            h.Call("PlaceTestClone");
+            return true;
+        });
+
+        Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    private static string ZoneKind(int zone) {
+        var one = ((Array)Headless.Field(Headless.Dll.GetType("GrabbySlappy.ZoneDef")!, "All")!.GetValue(null)!).GetValue(zone)!;
+        return one.GetType().GetProperty("Kind")!.GetValue(one)!.ToString()!;
+    }
+}
