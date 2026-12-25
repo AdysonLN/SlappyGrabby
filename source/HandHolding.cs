@@ -225,20 +225,14 @@ public sealed partial class Plugin {
             if(partners[who][0] == null && partners[who][1] == null) partners.Remove(who);
     }
 
-    [ThreadStatic] private static HashSet<nint>? holdsPresent;   // (filled again each time - the UI and the bone update each their own)
-
     /// <summary>(The bone update, before the hands) a hand on someone gone from the game - out of range, teleported, an
-    /// actor deleted - dropped at once: yours, a pair's (even letting go), GPose's, and the arm of one held. The UI pass lets
-    /// go of them only after this frame's hands, and reading a gone character's skeleton crashed the game. Copies of
-    /// someone, the leash stand-ins, the test toy and the world aren't in the object table: those stay.</summary>
+    /// actor deleted - dropped at once: yours, a pair's (even letting go), GPose's, and the arm of one held - and a pair's
+    /// leashes, on someone gone or their own, with them. The UI pass lets go of them only after this frame's hands, and
+    /// reading a gone character's skeleton crashed the game. Copies of someone, the leash stand-ins and the test toy go by
+    /// the same: there as long as the game has them (Presence), or a loose one's drawn.</summary>
     private void DropGoneHolds() {
-        var any = AnyHand || gposeHands.Count > 0 || partners.Count > 0;
-        if(!any) foreach(var r in remotes.Values) if(r.Hands[0] != null || r.Hands[1] != null) { any = true; break; }
-        if(!any) return;
-        var present = holdsPresent ??= new();
-        present.Clear();
-        foreach(var obj in Objects) present.Add(obj.Address);
-        bool Gone(nint actor) => actor != 0 && !present.Contains(actor) && CloneOf(actor) == null && !IsStandIn(actor) && PropShaftOf(actor) == null;
+        if(!AnyHand && gposeHands.Count == 0 && partners.Count == 0 && remotes.Count == 0) return;
+        bool Gone(nint actor) => actor != 0 && !ObjectAlive(actor);
         for(var s = 0; s < hands.Length; s++)
             if(hands[s] is { } mine && Gone(mine.Actor)) {
                 partners.Remove(mine.Actor);
@@ -247,8 +241,11 @@ public sealed partial class Plugin {
             }
         void Drop(HandHold?[] set) { for(var s = 0; s < set.Length; s++) if(set[s] is { } h && Gone(h.Actor)) set[s] = null; }
         foreach(var remote in remotes.Values) {
-            if(Gone(remote.Owner)) { remote.Hands[0] = remote.Hands[1] = null; continue; }   // (their arm isn't here either)
+            // (their arm isn't here either. All of it together: a leash whose holder is nobody is read as somebody's.
+            // UpdateRemotes puts it all back, once they are)
+            if(Gone(remote.Owner)) { remote.Hands[0] = remote.Hands[1] = null; remote.LeashLines = new(); remote.Owner = 0; continue; }
             Drop(remote.Hands);
+            if(remote.LeashLines.Exists(line => Gone(line.Actor))) remote.LeashLines = remote.LeashLines.FindAll(line => !Gone(line.Actor));
         }
         foreach(var set in gposeHands.Values) Drop(set);
         foreach(var who in new List<nint>(partners.Keys))
