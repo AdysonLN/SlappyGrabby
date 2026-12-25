@@ -33,44 +33,6 @@ public sealed partial class Plugin {
     private const float SurfacePointNear = 0.025f;       // (m: a surface vertex stands for the nearest kept point of its kind this near, at rest)
     private const float SurfaceOfPointNear = 0.01f;      // (m: a kept point's surface vertex: the nearest of its kind this near, at rest)
 
-    // the body's bones whose capsules the arms keep out of (not hair, breasts, fingers, the tail)
-    private static readonly HashSet<string> CapsuleBones = new(StringComparer.Ordinal) {
-        "j_kosi", "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_kubi", "j_kao", "j_asi_a_l", "j_asi_a_r", "j_asi_b_l", "j_asi_b_r",
-        "j_asi_c_l", "j_asi_c_r", "j_ude_a_l", "j_ude_a_r", "j_ude_b_l", "j_ude_b_r",
-    };
-
-    // (the child a capsule's axis points to where a bone has several - the middle of them if more than one is named: the
-    // spine up to the head, the head itself none; the pelvis down to between the thighs (the spine starts where it is); the
-    // arms and legs down their chain, not to their helpers. Any other bone its only child, if it has one)
-    private static readonly Dictionary<string, string[]> CapsuleChild = new(StringComparer.Ordinal) {
-        ["j_kosi"] = new[] { "j_asi_a_l", "j_asi_a_r" }, ["j_sebo_a"] = new[] { "j_sebo_b" }, ["j_sebo_b"] = new[] { "j_sebo_c" },
-        ["j_sebo_c"] = new[] { "j_kubi" }, ["j_kubi"] = new[] { "j_kao" }, ["j_kao"] = Array.Empty<string>(),
-        ["j_ude_a_l"] = new[] { "j_ude_b_l" }, ["j_ude_a_r"] = new[] { "j_ude_b_r" }, ["j_ude_b_l"] = new[] { "j_te_l" }, ["j_ude_b_r"] = new[] { "j_te_r" },
-        ["j_asi_a_l"] = new[] { "j_asi_b_l" }, ["j_asi_a_r"] = new[] { "j_asi_b_r" }, ["j_asi_b_l"] = new[] { "j_asi_c_l" }, ["j_asi_b_r"] = new[] { "j_asi_c_r" },
-        ["j_asi_c_l"] = new[] { "j_asi_d_l" }, ["j_asi_c_r"] = new[] { "j_asi_d_r" },
-    };
-
-    /// <summary>The capsule bone a bone's skin counts for: itself; a limb's helper (n_hkata, n_hhiji, n_hte, n_hizasoubi...,
-    /// and the iv_ bones of an arm or leg) its nearest capsule bone up through helpers only; null: none. Fitted on the limb
-    /// bone alone, a limb whose skin hangs off its helpers came out far too short (the forearm 2.8 cm, measured 2026-12-20).
-    /// The butt's (iv_shiri_l / _r) count for the pelvis: left out, the butt was 4 to 6 cm out of the pelvis's capsules on a
-    /// test body (2026-12-20), counted the pelvis's still stay inside its skin. The body's other iv_ bones (a penis's) are
-    /// left out: they'd stretch the pelvis.</summary>
-    private static string? CapsuleBoneFor(string bone, Dictionary<string, string> parents) {
-        if(CapsuleBones.Contains(bone)) return bone;
-        static bool Helper(string name) => name.StartsWith("n_h", StringComparison.Ordinal) || name.StartsWith("iv_", StringComparison.Ordinal);
-        if(!Helper(bone)) return null;
-        var at = bone;
-        for(var guard = 0; guard < 16 && parents.TryGetValue(at, out var up); guard++) {
-            if(CapsuleBones.Contains(up))
-                return bone.StartsWith("n_h", StringComparison.Ordinal) || up.StartsWith("j_ude_", StringComparison.Ordinal) || up.StartsWith("j_asi_", StringComparison.Ordinal)
-                    || up == "j_kosi" && bone.StartsWith("iv_shiri", StringComparison.Ordinal) ? up : null;
-            if(!Helper(up)) return null;
-            at = up;
-        }
-        return null;
-    }
-
     private long surfaceDropAt;
     private int surfaceBuilds;                           // (being built now - one at a time, but yours and a hold's target)
     private readonly object surfaceTrim = new();
@@ -83,7 +45,7 @@ public sealed partial class Plugin {
     /// and the ones asked for longest ago past SurfacesKept (never yours).
     /// </summary>
     private unsafe void RequestSurface(nint actor) {
-        if(!config.SurfaceSkin || actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done || cloud.By96) return;
+        if(!config.SurfaceSkin || actor == 0 || !skins.TryGetValue(actor, out var cloud) || !cloud.Done) return;
         var now = Environment.TickCount64;
         cloud.SurfaceUsedAt = now;
         DropIdleSurfaces(now);
@@ -168,9 +130,8 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>A skin's surface let go. Its capsules stay (a reader on another thread may have just read the surface;
-    /// they're only used while it's there, and the next build replaces them), the pick's and the landing's arrays over it
-    /// go (each reads its own into a local once, and makes it again for the surface there then).</summary>
+    /// <summary>A skin's surface let go (a reader on another thread may have just read it). The pick's and the landing's
+    /// arrays over it go (each reads its own into a local once, and makes it again for the surface there then).</summary>
     private static void DropSurface(SkinCloud cloud, string note) {
         cloud.Surface = null;
         cloud.SurfacePickScratch = null;
@@ -195,9 +156,9 @@ public sealed partial class Plugin {
     /// <summary>
     /// The surface of a skin (<paramref name="cloud"/>) from a second reading of its models (<paramref name="shadow"/>):
     /// each drawn mesh's vertices (the skin point each became - none: not skin) and triangles (where all three corners are
-    /// skin), decimated, built, its capsules fitted. Nothing of the shadow's numbering is kept: bones go by name into the
+    /// skin), decimated, built. Nothing of the shadow's numbering is kept: bones go by name into the
     /// real skin's, each surface vertex stands for the real skin's nearest kept point of its kind, and each kept point
-    /// gets the nearest surface vertex of its kind. Published in that order - the points' Surf, the capsules, the
+    /// gets the nearest surface vertex of its kind. Published in that order - the points' Surf, the
     /// surface last; a failure leaves the surface as it was (none). Its summary is logged, and with the pieces that matter
     /// (each own skin piece of some size, any other big one whose winding disagrees with the file's normals: how D3 is
     /// checked) it's the surface note.
@@ -261,37 +222,6 @@ public sealed partial class Plugin {
             (Vector3 At, Quaternion Turn)? RestOf(int bone) =>
                 bone < cloud.BoneNames.Count && cloud.Rest.TryGetValue(cloud.BoneNames[bone], out var rest) ? (rest.At, rest.Turn) : null;
             var mesh = SurfaceMesh.Build(small, RestOf);
-            // the capsules: the body's bones only
-            var children = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-            foreach(var (child, parent) in cloud.Parents) {
-                if(!children.TryGetValue(parent, out var list)) children[parent] = list = new List<string>();
-                list.Add(child);
-            }
-            Vector3? ChildAt(int bone) {
-                var name = cloud.BoneNames[bone];
-                var named = CapsuleChild.TryGetValue(name, out var listed) ? listed : children.TryGetValue(name, out var list) && list.Count == 1 ? new[] { list[0] } : null;
-                if(named == null || named.Length == 0) return null;
-                var sum = Vector3.Zero;
-                foreach(var child in named) {
-                    if(!cloud.Rest.TryGetValue(child, out var rest)) return null;
-                    sum += rest.At;
-                }
-                return sum / named.Length;
-            }
-            // (a limb's helper bones count for the limb)
-            var countsFor = new int[cloud.BoneNames.Count];
-            for(var b = 0; b < countsFor.Length; b++)
-                countsFor[b] = CapsuleBoneFor(cloud.BoneNames[b], cloud.Parents) is { } to && slotOf.TryGetValue(to, out var toSlot) ? toSlot : b;
-            var fitAll = new List<CapsuleFit>();
-            var capsuleList = new List<BoneCapsule>();
-            var fitList = new List<CapsuleFit>();
-            var fitted = BodyCapsules.Fit(mesh, cloud.BoneNames, RestOf, ChildAt, countsFor, fitAll);
-            for(var c = 0; c < fitted.Length; c++)
-                if(fitted[c].Bone < cloud.BoneNames.Count && CapsuleBones.Contains(cloud.BoneNames[fitted[c].Bone])) {
-                    capsuleList.Add(fitted[c]);
-                    fitList.Add(fitAll[c]);
-                }
-            var capsules = capsuleList.ToArray();
             // each kept point's surface vertex: the nearest of its kind and touch zone (a small grid over the surface's) - a
             // forehead point never gets a hair card's vertex
             var grid = new Dictionary<long, List<int>>();
@@ -356,21 +286,15 @@ public sealed partial class Plugin {
             var summary = $"surface: {mesh.Rest.Length} vertices, {mesh.TriCount} triangles (decimated at {SurfaceCell * 1000:0} mm, the hair at {SurfaceHairCell * 1000:0} mm, from {source.Rest.Count} vertices, " +
                           $"{source.Tri.Count / 3} triangles; {mesh.Dropped} dropped), {withPoint} of {mesh.Rest.Length} with a point, " +
                           $"{noKind} with no kind (skin the points leave out; {unposed} more left out - a bone the points don't use), {onIt} of {surf.Length} points on it, " +
-                          $"{pieces} pieces ({turned} turned over, {sheets} sheets), {capsules.Length} capsules, " +
+                          $"{pieces} pieces ({turned} turned over, {sheets} sheets), " +
                           $"{bytes / 1048576.0:0.00} MB ({bytes} bytes, {bytes / Math.Max(mesh.Rest.Length, 1)} a vertex), the shadow read took " +
                           $"{clock.Elapsed.TotalMilliseconds:0} ms in all (the surface {clock.Elapsed.TotalMilliseconds - readMs:0} ms of it)";
             var lines = new List<string> { summary };
-            // (each capsule's bone, length and radius: what the arms keep out of - DebugCapsules has them posed)
-            if(capsules.Length > 0)
-                lines.Add("  capsules (bone length x radius, cm): " + string.Join(", ", Array.ConvertAll(capsules,
-                    c => FormattableString.Invariant($"{cloud.BoneNames[c.Bone]} {Vector3.Distance(c.A, c.B) * 100:0.0}x{c.Radius * 100:0.0}"))));
             foreach(var p in shown)
                 lines.Add($"  piece {p}: {size[p]} vertices{(Own(p) ? ", own skin" : string.Empty)}, {(mesh.Sign[p] < 0 ? "turned over" : "as wound")}" +
                           $"{(mesh.Sheet[p] ? ", a sheet" : string.Empty)}, {Agreement(p):0.0}% agree with the file's normals, {models[p].Count} meshes");
-            // (published: the points' Surf, the capsules, the surface last - read only while it's there)
+            // (published: the points' Surf, the surface last - read only while it's there)
             for(var n = 0; n < surf.Length; n++) cloud.Vertices[n].Surf = surf[n];
-            cloud.Capsules = capsules;
-            cloud.CapsuleFits = fitList.ToArray();
             cloud.Surface = mesh;
             cloud.SurfaceNote = string.Join("\n", lines);
             Log.Information($"[skin] {summary}");
@@ -386,65 +310,6 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } self || !skins.TryGetValue(self.Address, out var cloud) || !cloud.Done) return string.Empty;
         if(cloud.SurfaceNote.Length > 0) return cloud.SurfaceNote;
         return cloud.SurfaceBuilding ? "surface: being built" : "surface: not built yet (built when a hand or the mouse needs it)";
-    }
-
-    // ---------------------------------------------------------------- the capsules round the body (bone update)
-
-    /// <summary>A capsule of a skin (cloud.Capsules) where it is now, in its character's model space: its ends through its
-    /// bone as it is this frame (SkinBoneNow - as the skin following that bone moves), its radius grown as the bone is.
-    /// False: the bone not found.</summary>
-    private unsafe bool CapsuleNow(Body body, hkaPose* pose, SkinCloud cloud, BoneCapsule c, out Vector3 a, out Vector3 b, out float r) {
-        a = b = default;
-        r = 0;
-        if((uint)c.Bone >= (uint)cloud.BoneNames.Count || !cloud.Rest.TryGetValue(cloud.BoneNames[c.Bone], out var rest) ||
-           !SkinBoneNow(body, pose, cloud, c.Bone, out var m)) return false;
-        // (its ends are in the bone's own rest space, turned but not grown: back into the rest pose, then on as the skin goes)
-        var turn = Quaternion.Normalize(rest.Turn);
-        a = Vector3.Transform(rest.At + Vector3.Transform(c.A, turn), m);
-        b = Vector3.Transform(rest.At + Vector3.Transform(c.B, turn), m);
-        r = c.Radius * (new Vector3(m.M11, m.M12, m.M13).Length() + new Vector3(m.M21, m.M22, m.M23).Length() + new Vector3(m.M31, m.M32, m.M33).Length()) / 3;
-        return float.IsFinite(a.X + a.Y + a.Z + b.X + b.Y + b.Z + r);
-    }
-
-    /// <summary>
-    /// Dev only (for the game checks; goes in S9): a character's capsules - each one's bone, its length and radius at rest
-    /// (cm), and where it is now in the world (its two ends, its radius, m), as the arms' model poses them; NaN ends: its bone
-    /// not found. Empty: no surface (or none fitted) - the arms keep out of the torso's one capsule then.
-    /// </summary>
-    internal unsafe List<(string Bone, float Length, float Radius, Vector3 A, Vector3 B, float R)> DebugCapsules(nint actor) {
-        var list = new List<(string, float, float, Vector3, Vector3, float)>();
-        if(!skins.TryGetValue(actor, out var cloud) || cloud.Surface == null) return list;
-        var pose = Pose(actor, out _);
-        var rooted = Root(actor, out var at, out var turn, out var scale);
-        foreach(var c in cloud.Capsules) {
-            Vector3 a = new(float.NaN), b = new(float.NaN);
-            var r = float.NaN;
-            if(pose != null && rooted && CapsuleNow(BodyFor(actor), pose, cloud, c, out var ma, out var mb, out var mr)) {
-                a = at + Vector3.Transform(ma * scale, turn);
-                b = at + Vector3.Transform(mb * scale, turn);
-                r = mr * (scale.X + scale.Y + scale.Z) / 3;
-            }
-            list.Add((c.Bone < cloud.BoneNames.Count ? cloud.BoneNames[c.Bone] : $"#{c.Bone}", Vector3.Distance(c.A, c.B) * 100, c.Radius * 100, a, b, r));
-        }
-        return list;
-    }
-
-    /// <summary>
-    /// Dev only (for the game checks; goes in S9): how well a character's capsules fit its skin - each one's bone, length and
-    /// radius at rest, and the 10th / 50th / 90th percentile of how far its outer skin is out past it (cm; below 0 the capsule
-    /// stands out of the skin: BodyCapsules.Fit). Empty: no surface (or none fitted).
-    /// </summary>
-    internal List<(string Bone, float Length, float Radius, float P10, float P50, float P90)> DebugCapsuleFit(nint actor) {
-        var list = new List<(string, float, float, float, float, float)>();
-        if(!skins.TryGetValue(actor, out var cloud) || cloud.Surface == null) return list;
-        // (read once each: a build may replace them meanwhile)
-        var capsules = cloud.Capsules;
-        var fits = cloud.CapsuleFits;
-        for(var i = 0; i < Math.Min(capsules.Length, fits.Length); i++) {
-            var (c, f) = (capsules[i], fits[i]);
-            list.Add((c.Bone < cloud.BoneNames.Count ? cloud.BoneNames[c.Bone] : $"#{c.Bone}", Vector3.Distance(c.A, c.B) * 100, c.Radius * 100, f.P10 * 100, f.P50 * 100, f.P90 * 100));
-        }
-        return list;
     }
 
     // ---------------------------------------------------------------- picking on the surface
@@ -999,13 +864,11 @@ public sealed partial class Plugin {
     /// balls) only on that part - the skin round it is still all of it, whatever kind.
     /// <paramref name="slid"/>: the butt's wheel slid the hand's landing (on this surface) along the skin to
     /// <paramref name="spot"/> - it lands on the surface nearest there, of the skin round that landing (before thinning)
-    /// only, so never onto another layer; false: none there (that landing stays). <paramref name="moveTo"/>: the landing (on
-    /// this surface) moved to that surface vertex, where the arm reaches (SurfaceReachPick). Any other landing is checked once
-    /// for that (ReachMoveDue).
+    /// only, so never onto another layer; false: none there (that landing stays).
     /// </summary>
-    private unsafe bool AnchorSurface(HandHold hold, SkinCloud cloud, SurfaceMesh mesh, ZoneKind kind, Vector3 spot, Vector3 shoulder, bool slid = false, int moveTo = -1) {
+    private unsafe bool AnchorSurface(HandHold hold, SkinCloud cloud, SurfaceMesh mesh, ZoneKind kind, Vector3 spot, Vector3 shoulder, bool slid = false) {
         if(handsCheapNow) return false;   // (a pair's hand some way off: on its spot, not stuck to the skin)
-        if((slid || moveTo >= 0) && (hold.SurfMesh != mesh || hold.SurfCloud != cloud)) return false;
+        if(slid && (hold.SurfMesh != mesh || hold.SurfCloud != cloud)) return false;
         using var timing = Time("hands: landing on skin");
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
@@ -1020,10 +883,7 @@ public sealed partial class Plugin {
         var side = 0;
         string how;
         var clicked = hold.ClickedCloud == cloud && hold.ClickedVertex >= 0 && hold.ClickedVertex < cloud.Vertices.Count ? hold.ClickedVertex : -1;
-        if(moveTo >= 0) {
-            if(!CornerOf(mesh, moveTo, out tri, out bary)) return false;
-            how = "moved to where the arm reaches";
-        } else if(slid) {
+        if(slid) {
             using(Time("landing: flood")) {
                 mesh.Flood(hold.SurfTri, hold.SurfBary, SurfaceFloodReach, offArm, scratch.Flood);
                 scratch.MarkFlood();
@@ -1042,8 +902,8 @@ public sealed partial class Plugin {
             how = "the surface nearest";
         }
         if(!SurfaceSpotNow(body, pose, cloud, mesh, tri, bary, 1, out var at, out var outward)) return false;
-        // (slid or moved: still on the piece it was on - facing as it did there)
-        var sign = slid || moveTo >= 0 ? hold.SurfSign : mesh.LandingSign(tri, side, outward, shoulder - at);
+        // (slid: still on the piece it was on - facing as it did there)
+        var sign = slid ? hold.SurfSign : mesh.LandingSign(tri, side, outward, shoulder - at);
         var flood = scratch.Flood;
         int flooded;
         using(Time("landing: flood")) {
@@ -1064,9 +924,6 @@ public sealed partial class Plugin {
         hold.SurfFlooded = flooded;
         hold.SurfSheet = piece >= 0 && piece < mesh.Sheet.Length && mesh.Sheet[piece];
         hold.LandedHow = $"surface ({how})";
-        hold.ReachMoveDue = moveTo < 0;
-        (hold.ReachSearchDue, hold.ReachDueFor, hold.ReachDueFrames) = (false, 0, 0);
-        if(moveTo < 0) (hold.ReachMoved, hold.ReachAskTri, hold.ReachAskBary) = (0, tri, bary);
         // (the points' landing let go: a hold is on one or the other)
         hold.Anchor = hold.Near = null;
         hold.AnchorSign = hold.NearSign = null;
@@ -1084,183 +941,6 @@ public sealed partial class Plugin {
         var also = kind == ZoneKind.Butt ? ZoneKind.Thighs : kind;
         var taken = kind == ZoneKind.Skin ? mesh.Kind[v] == SurfaceSource.NoKind || ZoneDef.Touchable((ZoneKind)mesh.Kind[v]) : mesh.Kind[v] == (byte)kind || mesh.Kind[v] == (byte)also;
         return taken && (ownArm < 0 || mesh.ArmSide[v] != ownArm);
-    }
-
-    private const float ReachMoveShort = 0.06f;   // (model units: a landing nearer the shoulder than the arm folds by more than this is not moved - too far off what was asked)
-    private const float ReachMoveMost = 0.08f;    // (m along the surface, at rest: as far as a landing is moved to where the arm reaches)
-    private const float ReachMoveRing = 0.01f;    // (m: ...looked for ring by ring, this wide - one reach test a ring)
-    private const int ReachMoveAgain = 2;         // (moved: checked again the next frame, at most this many times a landing)
-    private const float ReachFromAsked = 0.10f;   // (m, in the world: never moved further than this from the spot first asked for)
-    private const float ReachMoveUnder = 0.4f;    // (a spot it moves to: judged this well in reach at least - a margin under ArmReaching.SlideUnder)
-    private const float ReachWaitMost = 0.75f;    // (s: a landing's check waits this long at most for an aim that's settled - the hold blends in in ReachTime)
-    private const float ReachSettleWithin = 0.002f;   // (m, in the world: settled once the palm's later changes moved by no more than this since last frame)
-    // (the spots round a landing it may move to - the bone update's only, built in a hand's landing section and judged in its
-    // arm solve the same frame: surface vertex, along the surface, from the shoulder, where it is now and its outward (the
-    // hand's model space), and the aim there of those NearestReached will test (null: not tested) - for reachMoveFor, then)
-    private readonly List<int> reachMoveVertex = new();
-    private readonly List<float> reachMoveAlong = new(), reachMoveFrom = new();
-    private readonly List<Vector3> reachMoveAt = new(), reachMoveOut = new();
-    private readonly List<(Vector3 Palm, Vector3 Face, Vector3 Fingers)?> reachMoveAim = new();
-    private HandHold? reachMoveFor;
-    private int reachMoveFrame = -1;
-    private Vector3 reachMoveShoulder;   // (the arm's shoulder, in the held body's model space: for landing there)
-
-    /// <summary>
-    /// A hand just landed on the surface (AnchorSurface), checked once (ReachMoveDue) for being out of the arm's reach for
-    /// being too near its own shoulder - the short term alone puts it out (nearer than the arm folds, by no more than
-    /// ReachMoveShort; a folded arm may have its wrist a little past its stop too, and that's judged at the spot it moves to).
-    /// One judge: <paramref name="score"/> and <paramref name="shortBy"/> (model units) are the frame's own judging of the
-    /// anchor (Hands.cs: what lets go of it too), on the first frame whose aim has settled (<paramref name="settled"/>: false,
-    /// it waited ReachWaitMost for that), <paramref name="frame"/> frames after the landing. True: too near - the spots round
-    /// it are aimed next frame (SurfaceReachSpots) and the nearest the arm reaches taken (SurfaceReachPick). Checked again
-    /// after a move: not well in reach there (SlideUnder, the short term in it), it's looked round again. What it decided
-    /// goes into hold.ReachMoveNote (<paramref name="scale"/>: the hand's model space to the world, for the note).
-    /// </summary>
-    private bool SurfaceReachGate(HandHold hold, float score, float shortBy, float scale, int frame, bool settled) {
-        var when = FormattableString.Invariant($"frame {frame}{(settled ? "" : ", not settled")}");
-        var shortCm = shortBy * scale * 100;
-        if(hold.ReachMoved > 0) {
-            if(score <= ArmReaching.SlideUnder || shortBy <= 0) { SurfaceReachDone(hold, FormattableString.Invariant($"stays ({score:0.00}) after the move, {when}")); return false; }
-        } else {
-            if(score <= ArmReaching.OutPast) { SurfaceReachDone(hold, FormattableString.Invariant($"reaches ({score:0.00}), {when}")); return false; }
-            if(shortBy / ArmReaching.ShortMost <= ArmReaching.OutPast) {
-                SurfaceReachDone(hold, FormattableString.Invariant($"not too near (score {score:0.00}, short {shortCm:0.0} cm), {when}"));
-                return false;
-            }
-        }
-        if(shortBy > ReachMoveShort) { SurfaceReachDone(hold, FormattableString.Invariant($"too far too near (short {shortCm:0.0} cm), {when}")); return false; }
-        (hold.ReachGateScore, hold.ReachGateWhen) = (score, when);
-        return true;
-    }
-
-    /// <summary>A landing's check done (no move): what it decided, added on after "; " to a check after a move.</summary>
-    private static void SurfaceReachDone(HandHold hold, string note) {
-        hold.ReachMoveDue = hold.ReachSearchDue = false;
-        SurfaceReachNote(hold, note);
-    }
-
-    private static void SurfaceReachNote(HandHold hold, string note) =>
-        hold.ReachMoveNote = hold.ReachMoved > 0 && hold.ReachMoveNote.Length > 0 ? $"{hold.ReachMoveNote}; {note}" : note;
-
-    /// <summary>
-    /// A landing judged too near its shoulder (SurfaceReachGate): the spots round it it may move to - of the skin round it the
-    /// hold may land on (the same piece, a part on its part; resting on the skin, the kinds it rests on now or was first
-    /// asked onto too), at most ReachMoveMost away along it and ReachFromAsked from the spot first asked for - and of those
-    /// the ones SurfaceMesh.NearestReached will test (the landing first, then the one furthest from the shoulder in each
-    /// ring) aimed by <paramref name="aim"/> (a spot on the skin and its outward, the hand's model space: the palm, its
-    /// facing and the fingers - Hands.cs AimOn), in the landing section as the anchor is. Judged in the arm solve the same
-    /// frame (SurfaceReachPick). <paramref name="shoulderMine"/>, <paramref name="shoulderTheirs"/>: the arm's shoulder in
-    /// the hand's model space and in the held body's; <paramref name="scale"/>: the hand's model space to the world.
-    /// </summary>
-    private unsafe bool SurfaceReachSpots(HandHold hold, ZoneKind kind, Func<Vector3, Vector3> toMine, Func<Vector3, Vector3> turnToMine, Vector3 shoulderMine,
-        Vector3 shoulderTheirs, float scale, Func<Vector3, Vector3, (Vector3 Palm, Vector3 Face, Vector3 Fingers)> aim) {
-        reachMoveFor = null;
-        var cloud = hold.SurfCloud;
-        var mesh = hold.SurfMesh;
-        if(cloud == null || mesh == null || mesh != cloud.Surface || cloud.SurfaceLandScratch is not { } scratch || scratch.Mesh != mesh) return false;
-        var pose = Pose(hold.Actor, out _);
-        if(pose == null) return false;
-        var body = BodyFor(hold.Actor);
-        if(!SurfaceSpotNow(body, pose, cloud, mesh, hold.SurfTri, hold.SurfBary, hold.SurfSign, out var landedAt, out var landedOut)) return false;
-        using var timing = Time("landing: reach move");
-        var landedAtMine = toMine(landedAt);
-        var landedOutMine = SafeNormal(turnToMine(landedOut), Vector3.UnitZ);
-        reachMoveVertex.Clear(); reachMoveAlong.Clear(); reachMoveFrom.Clear(); reachMoveAt.Clear(); reachMoveOut.Clear(); reachMoveAim.Clear();
-        reachMoveVertex.Add(-1); reachMoveAlong.Add(0); reachMoveFrom.Add(Vector3.Distance(landedAtMine, shoulderMine)); reachMoveAt.Add(landedAtMine); reachMoveOut.Add(landedOutMine);
-        reachMoveAim.Add(null);
-        var ownArm = SurfaceOwnArm(hold);
-        // (over the skin the hold may land on, and skin of the kinds it rests on now or was first asked onto - a hand resting on
-        // the skin, clicked on a breast, lands on the breast itself: it may move over that too. Never a part onto no kind)
-        var restKind = new List<byte>(6);
-        // (a part's hold stays on its part: only a hand resting on the skin)
-        if(kind == ZoneKind.Skin) foreach(var t in new[] { hold.SurfTri, hold.ReachAskTri })
-            if((uint)t < (uint)mesh.TriCount)
-                for(var k = 0; k < 3; k++) if(mesh.Kind[mesh.Tri[t * 3 + k]] is var rk && rk != SurfaceSource.NoKind) restKind.Add(rk);
-        bool MayMoveOnto(int v) => SurfaceTakes(mesh, kind, ownArm, v) || restKind.Contains(mesh.Kind[v]) && (ownArm < 0 || mesh.ArmSide[v] != ownArm);
-        var askedFirstMine = (uint)hold.ReachAskTri < (uint)mesh.TriCount && SurfaceSpotNow(body, pose, cloud, mesh, hold.ReachAskTri, hold.ReachAskBary, hold.SurfSign, out var askedFirst, out _)
-            ? toMine(askedFirst) : landedAtMine;
-        var flood = scratch.Flood;
-        mesh.Flood(hold.SurfTri, hold.SurfBary, ReachMoveMost, MayMoveOnto, flood);
-        var start = mesh.RestAt(hold.SurfTri, hold.SurfBary);
-        foreach(var v in flood) {
-            if(!SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out var normal) || normal == Vector3.Zero) continue;
-            var atMine = toMine(at);
-            if(Vector3.Distance(atMine, askedFirstMine) * scale > ReachFromAsked) continue;
-            reachMoveVertex.Add(v);
-            // (the flood walks along the surface, nearest first: as the crow flies at rest is about that, this near)
-            reachMoveAlong.Add(Vector3.Distance(mesh.Rest[v], start));
-            reachMoveFrom.Add(Vector3.Distance(atMine, shoulderMine));
-            reachMoveAt.Add(atMine);
-            reachMoveOut.Add(SafeNormal(turnToMine(normal * hold.SurfSign), landedOutMine));
-            reachMoveAim.Add(null);
-        }
-        // (the ones it'll test: the same spots give the same choice - aimed now, judged with the arm)
-        SurfaceMesh.NearestReached(CollectionsMarshal.AsSpan(reachMoveAlong), CollectionsMarshal.AsSpan(reachMoveFrom), ReachMoveRing, ReachMoveMost, i => {
-            if(i > 0) reachMoveAim[i] = aim(reachMoveAt[i], reachMoveOut[i]);
-            return false;
-        }, out _);
-        (reachMoveFor, reachMoveFrame, reachMoveShoulder) = (hold, renderFrame, shoulderTheirs);
-        return true;
-    }
-
-    /// <summary>
-    /// The spots round a landing judged too near its shoulder (SurfaceReachSpots, this frame): moved to the nearest one
-    /// <paramref name="reach"/> says is well in reach (ReachMoveUnder: a margin under ArmReaching.SlideUnder) -
-    /// <paramref name="reach"/> judges an aim (the palm, its facing, the fingers: the hand's model space) as the frame judges
-    /// the anchor. Gliding over, as a landing does; checked again from the next frame (ReachMoveAgain times at most). True if
-    /// it moved (<paramref name="reached"/>: there). What it decided goes into hold.ReachMoveNote (<paramref name="frame"/>:
-    /// frames since the landing; <paramref name="scale"/>: the hand's model space to the world).
-    /// </summary>
-    private unsafe bool SurfaceReachPick(HandHold hold, ZoneKind kind, float scale, int frame, Func<Vector3, Vector3, Vector3, ArmReached> reach, out ArmReached reached) {
-        reached = default;
-        var built = reachMoveFor == hold && reachMoveFrame == renderFrame;
-        reachMoveFor = null;
-        var cloud = hold.SurfCloud;
-        var mesh = hold.SurfMesh;
-        var pose = Pose(hold.Actor, out _);
-        if(!built || cloud == null || mesh == null || mesh != cloud.Surface || pose == null) {
-            SurfaceReachDone(hold, FormattableString.Invariant($"couldn't look round it, frame {frame}"));
-            return false;
-        }
-        using var timing = Time("landing: reach move");
-        var body = BodyFor(hold.Actor);
-        ArmReached found = default;
-        var best = float.MaxValue;
-        bool Reaches(int i) {
-            if(i == 0 || reachMoveAim[i] is not { } there) return false;   // (the landing's own: judged by the frame)
-            var judged = reach(there.Palm, there.Face, there.Fingers);
-            best = MathF.Min(best, judged.Score);
-            if(judged.Score > ReachMoveUnder) return false;
-            found = judged;
-            return true;
-        }
-        var chosen = SurfaceMesh.NearestReached(CollectionsMarshal.AsSpan(reachMoveAlong), CollectionsMarshal.AsSpan(reachMoveFrom), ReachMoveRing, ReachMoveMost, Reaches, out var tests);
-        if(chosen <= 0) {
-            SurfaceReachDone(hold, tests > 1 ? FormattableString.Invariant($"none of {tests - 1} reaches (best {best:0.00}), {hold.ReachGateWhen}") : $"none round it to try, {hold.ReachGateWhen}");
-            return false;
-        }
-        var moved = Vector3.Distance(reachMoveAt[0], reachMoveAt[chosen]) * scale;   // (m, in the world)
-        var hadSpot = SurfaceSpotNow(body, pose, cloud, mesh, hold.SurfTri, hold.SurfBary, hold.SurfSign, out var landedAt, out var landedOut);
-        if(!AnchorSurface(hold, cloud, mesh, kind, default, reachMoveShoulder, moveTo: reachMoveVertex[chosen])) {
-            SurfaceReachDone(hold, FormattableString.Invariant($"couldn't land there, frame {frame}"));
-            return false;
-        }
-        hold.ReachMoved++;
-        hold.ReachMoveDue = hold.ReachMoved <= ReachMoveAgain;   // (checked again from next frame, round the new landing)
-        hold.LandedHow = FormattableString.Invariant($"surface (moved {moved * 100:0.0} cm to where the arm reaches)");
-        var nth = hold.ReachMoved == 2 ? "nd" : hold.ReachMoved == 3 ? "rd" : "th";
-        var note = hold.ReachMoved > 1
-            ? FormattableString.Invariant($"moved again {moved * 100:0.0} cm: {hold.ReachGateScore:0.00} -> {found.Score:0.00} ({hold.ReachMoved}{nth}), judged {hold.ReachGateWhen}, moved frame {frame}")
-            : FormattableString.Invariant($"moved {moved * 100:0.0} cm: {hold.ReachGateScore:0.00} -> {found.Score:0.00}, {tests} tests, judged {hold.ReachGateWhen}, moved frame {frame}");
-        hold.ReachMoveNote = hold.ReachMoved > 1 && hold.ReachMoveNote.Length > 0 ? $"{hold.ReachMoveNote}; {note}" : note;
-        // glide over from where it was (as a landing does)
-        if(hadSpot && SurfaceSpotNow(body, pose, cloud, mesh, hold.SurfTri, hold.SurfBary, hold.SurfSign, out var newAt, out var newOut)) {
-            hold.SpotLag += landedAt - newAt;
-            hold.FacingFrom = SafeNormal(Vector3.Lerp(landedOut, newOut, hold.FacingBlend), newOut);
-            hold.FacingBlend = 0;
-        }
-        reached = found;
-        return true;
     }
 
     /// <summary>
@@ -1345,24 +1025,6 @@ public sealed partial class Plugin {
         return contactAt.Count >= 8;
     }
 
-    /// <summary>Where a hold asked to go to skin point <paramref name="vertex"/> would land on <paramref name="mesh"/> (the
-    /// skin's surface now), as AnchorSurface lands it, drawn now, and which way a hand there faces (target's model space):
-    /// the pick's hit if it stands for the point, else the point's own surface vertex - a closed piece its outside, a sheet
-    /// the side clicked, else the side <paramref name="shoulder"/> is on. False if neither (AnchorSurface would look for the
-    /// surface nearest it).</summary>
-    private unsafe bool SurfaceLandingNow(nint actor, SkinCloud cloud, SurfaceMesh mesh, SurfaceHit hit, int vertex, Vector3 shoulder, out Vector3 at, out Vector3 facing) {
-        at = facing = default;
-        int tri;
-        Vector3 bary;
-        var side = 0;
-        if(HitFor(hit, mesh, vertex)) (tri, bary, side) = (hit.Tri, hit.Bary, hit.Side);
-        else if(vertex < 0 || vertex >= cloud.Vertices.Count || !CornerOf(mesh, cloud.Vertices[vertex].Surf, out tri, out bary)) return false;
-        var pose = Pose(actor, out _);
-        if(pose == null || !SurfaceSpotNow(BodyFor(actor), pose, cloud, mesh, tri, bary, 1, out at, out facing)) return false;
-        facing *= mesh.LandingSign(tri, side, facing, shoulder - at);
-        return true;
-    }
-
     /// <summary>
     /// Dev only (for the game checks; goes in S9): how a hand's last landing on the skin went - <paramref name="path"/>
     /// "surface (how its spot was found)" or "points" (empty: none yet) - and, on the surface, the spot it landed on and its
@@ -1386,46 +1048,6 @@ public sealed partial class Plugin {
         if(float.IsFinite(hold.SurfHitNow.X)) clicked = World(hold.SurfHitNow);
         return true;
     }
-
-    private bool reachReadout;   // (DebugReach has been read: the frame's judging of the anchor gets its Past worked out too - one more reach test a frame)
-
-    /// <summary>
-    /// Dev only (for the game checks; goes in S9): a hand's reach as last judged. <paramref name="move"/>: what the check of
-    /// its last surface landing decided, and on which frame after the landing / the move ("frame 16"; ", not settled": it
-    /// waited ReachWaitMost for a settled aim) - SurfaceReachGate: "reaches (0.42), frame 16", "not too near (score 1.30,
-    /// short 0.4 cm), ...", "too far too near (short 7.1 cm), ..."; SurfaceReachPick: "moved 3.1 cm: 2.10 -> 0.35, 4 tests,
-    /// judged frame 16, moved frame 17", "none of 8 reaches (best 0.92), frame 16", "none round it to try, ...", "couldn't
-    /// land there, ...", "couldn't look round it, ..."; "not checked (couldn't be judged in 0.75 s), ...", "not looked round
-    /// (couldn't be judged), ..."; checked again after a move, added on after "; ": "stays (0.61) after the move, frame 1",
-    /// "moved again 2.1 cm: 0.92 -> 0.30 (2nd), ..." or any of those; empty: none yet. The frame's own judging of the spot
-    /// it's anchored on: <paramref name="score"/>, <paramref name="shortBy"/> (m, model space: how much nearer the shoulder
-    /// than the arm folds), <paramref name="past"/> (the shoulder, wrist and body part alone: NaN until read once - from
-    /// then on worked out every frame), the wrist it judged (<paramref name="wrist"/>, world; NaN: none yet), the hand's turn
-    /// it judged (<paramref name="fingers"/>, <paramref name="face"/>: world), <paramref name="armNear"/> (m, model space: as
-    /// near the shoulder as the arm folds) and <paramref name="undoBy"/> (m, world: how far the palm's later changes - the
-    /// other hand under it, Customize+'s undo - moved the palm it judged). The slide judge's last:
-    /// <paramref name="slideThere"/> (NaN: none yet) and whether it let the slide through.
-    /// </summary>
-    internal bool DebugReach(int side, out string move, out float score, out float shortBy, out float past, out float slideThere, out bool slideTaken,
-        out Vector3 wrist, out Vector3 fingers, out Vector3 face, out float armNear, out float undoBy) {
-        reachReadout = true;
-        move = string.Empty;
-        score = shortBy = armNear = undoBy = 0;
-        past = slideThere = float.NaN;
-        slideTaken = false;
-        wrist = new Vector3(float.NaN);
-        fingers = face = Vector3.Zero;
-        if(side is not (0 or 1) || hands[side] is not { } hold) return false;
-        move = hold.ReachMoveNote;
-        (score, shortBy, past) = (hold.JudgedScore, hold.JudgedShort, hold.JudgedPast);
-        (slideThere, slideTaken) = (hold.SlideThere, hold.SlideTaken);
-        (wrist, fingers, face, armNear, undoBy) = (hold.JudgedWrist, hold.JudgedFingers, hold.JudgedFace, hold.JudgedNear, hold.JudgedUndo);
-        return true;
-    }
-
-    /// <summary>Dev only: DebugReach as it was (the earlier test scripts).</summary>
-    internal bool DebugReach(int side, out string move, out float score, out float shortBy, out float past, out float slideThere, out bool slideTaken) =>
-        DebugReach(side, out move, out score, out shortBy, out past, out slideThere, out slideTaken, out _, out _, out _, out _, out _);
 
     // ---------------------------------------------------------------- seating the hand (D8's second half)
 

@@ -111,7 +111,7 @@ public sealed partial class Plugin {
         var torso = 0;
         foreach(var v in cloud.Vertices) if(v.Kind is ZoneKind.Body or ZoneKind.Belly) torso++;
         for(var pass = 0; pass < 3 && (picked[0] < 0 || picked[1] < 0); pass++) {
-            bool Fits(SkinVertex v) => pass < 2 ? v.Kind is ZoneKind.Body or ZoneKind.Belly : v.Kind is ZoneKind.Body or ZoneKind.Belly or ZoneKind.Skin && !v.ArmEnd;
+            bool Fits(SkinVertex v) => pass < 2 ? v.Kind is ZoneKind.Body or ZoneKind.Belly : v.Kind is ZoneKind.Body or ZoneKind.Belly or ZoneKind.Skin;
             var facingMost = pass == 0 ? 0.3f : -0.2f;
             for(var band = 0.04f; band <= 0.2f && (picked[0] < 0 || picked[1] < 0); band += 0.04f) {
                 var widest = 0f;

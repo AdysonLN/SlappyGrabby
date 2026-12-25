@@ -144,7 +144,7 @@ public sealed partial class Plugin {
             FormattableString.Invariant($"Processor: {Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER")}, {Environment.ProcessorCount} threads\n") +
             FormattableString.Invariant($"Game picture: {viewSize.X:0} x {viewSize.Y:0}\n") +
             $"Settings: hand preview for grabs {On(config.ShowHandPreview)}, for pose adjust {On(config.ShowPosePreview)}, hands {On(config.UseHands)}, on the skin {On(config.SnapToSkin)}, " +
-            $"keep off the body {On(config.AvoidBody)}, cancel C+ on arms {On(config.CancelArmChanges)}, logging {On(LoggingOn)}, timings in the log {On(config.PerfLog)}\n" +
+            $"cancel C+ on arms {On(config.CancelArmChanges)}, logging {On(LoggingOn)}, timings in the log {On(config.PerfLog)}\n" +
             $"The first use's code ready: {warmNote}";
     }
 

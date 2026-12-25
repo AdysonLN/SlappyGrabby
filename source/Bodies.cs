@@ -76,11 +76,7 @@ public sealed partial class Plugin {
         if(pose == null || index < 0 || pose->Skeleton == null) return null;
         if(index >= pose->ModelPose.Length || index >= pose->LocalPose.Length || index >= pose->Skeleton->Bones.Length) return null;
         if(pose == handPreviewPose) return pose->ModelPose.Data + index;
-        if(pose != openPose || propagate != hkaPose.PropagateOrNot.DontPropagate) return pose->AccessBoneModelSpace(index, propagate);
-        if(openSeen[index] == openRound) return pose->ModelPose.Data + index;   // (PR 96's hands, asked already, and nothing's changed: PoseReads.cs)
-        var bone = pose->AccessBoneModelSpace(index, propagate);
-        openSeen[index] = openRound;
-        return bone;
+        return pose->AccessBoneModelSpace(index, propagate);
     }
 
     private static unsafe int BoneIndex(Body body, hkaPose* pose, string name) => BoneNames(body, pose).TryGetValue(name, out var index) ? index : -1;

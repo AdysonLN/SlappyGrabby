@@ -16,7 +16,11 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private sealed partial class HandHold {
         /// <summary>The same hold, as its own (GPose: taken onto the actors there - the one going is left as it is).</summary>
-        public HandHold Copy() => (HandHold)MemberwiseClone();
+        public HandHold Copy() {
+            var copy = (HandHold)MemberwiseClone();
+            copy.Put = new();
+            return copy;
+        }
         public DateTime SlidAt;              // (dragged over the skin: when it last landed again - at most ~12 a second)
         public DateTime PlacedAt = DateTime.UtcNow;   // (when it took hold: the one placed last is the undress key's)
         public int Side;                    // 0 = left hand, 1 = right hand
@@ -61,7 +65,6 @@ public sealed partial class Plugin {
         public SkinCloud? ClickedCloud;
         public Vector3 Pole;                // which way the elbow bends (eased)
         public Vector3 ChestPole;           // the same, against your upper body at rest (steady elbows: kept there as you lean / turn)
-        public float Roll;                  // the forearm's roll last frame (keeps it from flipping sides)
         public int GripThumb;               // the penis grip: the thumb toward its tip (+1) or its base (-1); 0 not yet chosen
         public float GripAround;            // the penis grip: where round the shaft the hand is (radians, in its frame) - eased
         public bool GripAroundKnown;
@@ -70,27 +73,9 @@ public sealed partial class Plugin {
         public Vector3 GripFlipPalm, GripFlipFingers, GripLastPalm, GripLastFingers;
         public bool GripFlipping, GripHasLast;
         public DateTime GripAt;
-        public bool HasRoll;
-        public float ArmSwing;              // natural arms (the penis grip): the elbow swung round the shoulder-to-wrist line from Pole (degrees; searched near last frame's)
-        public bool HasArmSwing;
-        public ArmSwing ElbowWay;                     // plain holds: the elbow's way and where it's swinging to, in the chest's frame (ElbowSwingFor)
-        public float ElbowSwing;                   // (...and how far that's swung off the way it'd have, radians - for the log)
-        public float ElbowSwingCost;               // (...and how bad that swing still is: wrist past its easy bend, arm in a torso - for the log)
-        public Vector3 ElbowSwingParts;            // (that cost's wrist, torso and shoulder parts - for the log)
-        public float ShoulderGuess;                // (...the shoulder past its range as worked out for the swing, degrees)
-        public int SwingFrame;                     // (...the frame that and the reach below are from)
-        public float ReachScore;                   // plain holds: how far past what an arm does the spot is (ArmReaching.Reach; 1: the limit)
-        public bool ReachOut;                      // (...out of reach: the arm's kept calm - no re-aiming, the elbow where it is - while the hand lets go)
-        public float ReachBackFor;                 // (...let go of for that: seconds the spot's been well back in reach)
-        public string ReachWhy = string.Empty;     // (...and what it was out of reach by, for the log)
-        public int SlideTo = -1;                   // resting on the skin: the skin point it's asked to slide to - gone to (ClickedVertex) only if the arm reaches it
+        public PutArm Put = new();                 // (its arm from frame to frame, as APE places it: PosedArm.cs)
+        public int SlideTo = -1;                   // resting on the skin: the skin point it's asked to slide to
         public SkinCloud? SlideCloud;
-        public float? ArmGoal;              // (...crossing over to another side the wrist can do: the swing it's going to,
-        public int ArmWay;                  // and which way round: +1 / -1)
-        public float NaturalTwist;          // (...the hand's twist the wrist was last asked for, degrees: the next kept within half a turn of it)
-        public bool HasNaturalTwist;
-        public float? NaturalRoll;          // (...the forearm's roll and the hand's angles as posed last frame: neither turns
-        public Vector3? NaturalAngles;      // more than 720 degrees a second from them - a let-go or turn-over blended, not snapped)
         public float ElbowTwist;            // (the elbow swung round by its owner, degrees off where it goes by itself - HoldElbow.cs)
         public float ElbowGoal = float.NaN; // (...on its way there: a pair's as last told, yours going back to by itself; NaN: it's there)
         public int ElbowEased;              // (...the frame it was last moved on)
@@ -113,22 +98,6 @@ public sealed partial class Plugin {
         public int SurfSign = 1;
         public int[]? SurfNear, SurfClose;   // (...of those, the ones close by: all the new arm needs - SurfaceAround)
         public SurfaceMesh? SurfTried;      // (the surface it last tried to land on: one it couldn't isn't tried again every frame)
-        public bool ReachMoveDue;           // (landed on the surface, not yet checked for being a little too near its shoulder: SurfaceReachGate, once a landing)
-        public bool ReachSearchDue;         // (...the frame's judging says it is: the spots round it aimed next frame, the nearest the arm reaches taken)
-        public float ReachDueFor;           // (...waiting since the landing / the move for an aim that's settled: seconds, frames - ReachWaitMost at most)
-        public int ReachDueFrames;
-        public float ReachGateScore;        // (...the judging that sent it looking round, and on which frame)
-        public string ReachGateWhen = string.Empty;
-        public Vector3 ReachUndoWas = new(float.NaN);   // (what the palm's later changes did to it last frame: settled once they hold still)
-        public int ReachMoved;              // (...moved this landing so far - checked again once after each, twice at most - and the spot first asked
-        public int ReachAskTri = -1;        // for, on the surface: never moved further than ReachFromAsked from it)
-        public Vector3 ReachAskBary;
-        public string ReachMoveNote = string.Empty;   // (dev, for the game checks - DebugReach: what that check last decided, the frame's own
-        public float JudgedScore, JudgedShort, JudgedPast = float.NaN;   // judging of the anchor (score, short term m, Past), the slide judge's last
-        public float SlideThere = float.NaN;                 // score and whether it let the slide through; the wrist judged (world), the
-        public bool SlideTaken;                              // turn judged (world), the arm's nearest (model), how far the later changes
-        public Vector3 JudgedWrist = new(float.NaN), JudgedFingers, JudgedFace;   // moved the judged palm (m, world))
-        public float JudgedNear, JudgedUndo;
         public float SeatLift;              // (on the surface: how far the palm's lifted off the skin to sit on it, eased - SkinSurfaceGame.cs SeatHand)
         public Vector2 SeatSlope;           // (...and how far it's tilted onto it first, eased: the skin's slope under it - HandSeat.Turned)
         public float[]? SeatDepths;         // (dev, for the game checks - DebugSeat: its five samples' height out of the skin as posed, cm; NaN none near)
@@ -175,8 +144,6 @@ public sealed partial class Plugin {
         public bool SlapGroup;              // (one of a group slap's two hands)
         public nint Slapper;                // (a pair's slap: whose hand it is - its side of the penis is theirs)
         public int GripFrom;
-        public float GripTopRoom = GripTopStart;   // ("The top" / "Underneath": how far round from the side grip the hand turns toward it, degrees - natural arms widen / narrow it by the wrist's bend)
-        public int GripTopFrom;                     // (the GripFrom that room is for: another, and it starts afresh)
         public int GripAroundThumb;
         public Vector3 StrokeAt, StrokeDir;  // (a stroking hand: where on the shaft, eased - in the shaft owner's own frame)
         public bool StrokeKnown;
@@ -204,11 +171,7 @@ public sealed partial class Plugin {
         public float TailFitRadius = float.NaN;   // (...the tail: how thick its skin is there, measured (world, m - TailFit.cs); NaN: not known)
         public string? HairLock;            // a lock of hair: which one (its tip bone) - kept while out of reach too, so it's that one taken again
         public int LooseFingers;            // an ear / the tail / a lock: which way round it the fingers go (+1 / -1 of the wrap; 0 not chosen yet)
-        public float LooseKeepBad = float.NaN, LooseFlipBad = float.NaN;   // (...how far outside its ranges the arm was that way and the other, when last weighed)
-        public DateTime LooseWeighedAt, LooseLogAt;
-        public bool LooseWeighed;           // (...weighed once already: after that, only a clearly better way is taken)
-        public float ArmBad;                // natural arms: how far outside its ranges the arm was last frame (degrees, as the swing search weighs it)
-        public float WristBend;             // (the wrist's bend last wanted, radians - for the log)
+        public DateTime LooseLogAt;
         public string AwayWhy = string.Empty;   // (why it last let go for now - for the log)
         public bool Finger;                 // a hand DPS on a pussy (HandDps.cs): fingering her - her DPS spot, no shaft (Zone stays the penis's)
         public DpsHole? FingerHole;
@@ -261,7 +224,6 @@ public sealed partial class Plugin {
     /// if it would go in. <paramref name="ends"/>: the points further along that finger (next joint, fingertip).</summary>
     private unsafe void WrapJoint(Body body, hkaPose* pose, int index, Vector3 at, Vector3 hinge, Vector3[] ends, HashSet<int> touched) {
         if((!tubeOn && !contactOn) || ends.Length == 0 || hinge.LengthSquared() < 1e-10f) return;
-        if(arm96) ContactsAll();
         // a finger only bends one way: round the hand's own hinge line (across the knuckles), never sideways
         var axis = Vector3.Normalize(hinge);
         // how far outside the surface (the real skin, else the tube) a point is, past a finger's thickness
@@ -304,10 +266,6 @@ public sealed partial class Plugin {
     private float lastDt, lastDtReal;
     private static readonly string[] Fingers = { "hito", "naka", "kusu", "ko" };
     private static readonly string[] SideName = { "l", "r" };
-    // Plain holds' kept elbow swing (ElbowSwing.cs, ArmReach.cs). Upstream has it off since 0.1.1610: its 0.1.1606 version
-    // moved elbows late and in steps, and landed hands turned wrong. Here it's on - reworked since (the reach judged first,
-    // the surface, no turn fed back from the last frame). Off: plain holds as upstream poses them.
-    private static readonly bool PlainSwingOn = true;
 
     /// <summary>You - or in GPose, your GPose copy.</summary>
     private static IGameObject? SelfActor() {
@@ -397,9 +355,7 @@ public sealed partial class Plugin {
                 Log.Warning($"[hands] holding hands: your {SideName[sides[i]]} hand's put aside for a grab - taken again after");
             }
             else if(hands[sides[i]] is { } before && (before.Actor != pick[i].Actor || before.Zone != pick[i].Zone)) LetPartGo(before);
-            var arcs = hands[sides[i]]?.BlendArcs;   // (PR 96: blending in / out from the last hold's arm - BlendArc.cs)
             hands[sides[i]] = NewPlannedHold(pick[i], sides[i], looseAt[i], clicked, i != 0, hands[sides[i]]?.Weight ?? 0, preview: false, clickedHit: clickedHit);
-            if(arcs != null) hands[sides[i]]!.BlendArcs = arcs;
         }
         if(pick.Count == 1) lastPreviewHand = sides[0];
         return true;
@@ -1047,12 +1003,11 @@ public sealed partial class Plugin {
         // where round the shaft the hand is: eased there, never jumped - the arm moving (or the shoulder going over the
         // shaft's line, where that way swings right round) slid the hand round it, not flipped it to the other side
         var wantAround = MathF.Atan2(Vector3.Dot(hand, y), Vector3.Dot(hand, x));
-        if(hold.GripTopFrom != hold.GripFrom) { hold.GripTopFrom = hold.GripFrom; hold.GripTopRoom = GripTopStart; }
         if(hold.GripFrom is 1 or 2) {
             // (over the top: the palm faces down onto it - the fingers across it, curling round its far side; underneath: up)
             var thumbNow = hold.GripThumb != 0 ? hold.GripThumb : 1;
             var fingersAcross = (side == 1 ? 1f : -1f) * thumbNow * (hold.GripFrom == 1 ? -1f : 1f);
-            // (turned there from the side grip - where the arm comes from - only as far as GripTopRoom: all the way, an
+            // (turned there from the side grip - where the arm comes from - only as far as GripTopTurn: all the way, an
             // upright shaft's top can be the side facing your own belly, and the arm reached in to it)
             var toward = (fingersAcross > 0 ? 0f : MathF.PI) - wantAround;
             while(toward > MathF.PI) toward -= 2 * MathF.PI;
@@ -1064,10 +1019,7 @@ public sealed partial class Plugin {
                 while(turned < -MathF.PI) turned += 2 * MathF.PI;
                 if(MathF.Abs(turned) > 1e-3f && MathF.Sign(turned) != MathF.Sign(toward)) toward -= 2 * MathF.PI * MathF.Sign(toward);
             }
-            // (never wider than it takes to get there: widened past that while the wrist was easy, it took seconds to
-            // narrow back before the hand moved at all once the wrist wasn't)
-            hold.GripTopRoom = MathF.Min(hold.GripTopRoom, MathF.Abs(toward) * 180 / MathF.PI + 5);
-            var room = Math.Clamp(hold.GripTopRoom, 0f, 180f) * MathF.PI / 180;
+            const float room = GripTopTurn * MathF.PI / 180;
             wantAround += Math.Clamp(toward, -room, room);
             // (the thumb's end changed - the hand turned over to its own side: the turn-over swings the palm round, so
             // the way round the shaft goes there at once - not a second, slower swing on top of it)
@@ -1127,7 +1079,6 @@ public sealed partial class Plugin {
         var thumbWay = z * hold.GripThumb;
         palmFace = SafeNormal(Vector3.Cross(thumbWay * handed, hand), x);
         var slant = Math.Clamp((float.IsNaN(hold.GripTilt) ? config.PenisGripTilt : hold.GripTilt) + 10f * MathF.Abs(az), 0f, 30f) * MathF.PI / 180;   // (more and the fingers lie along it: no wrap)
-        if(!float.IsNaN(gripSlant)) slant = gripSlant * MathF.PI / 180;
         fingerWay = SafeNormal(hand * MathF.Cos(slant) + thumbWay * MathF.Sin(slant), hand);
         // turning over: from how it held it to the new way, over about a third of a second (the palm swings round the shaft)
         if(hold.GripFlipping) {
@@ -1148,9 +1099,7 @@ public sealed partial class Plugin {
     }
 
     private const float GripContact = 0.22f;
-    // "The top" / "Underneath" turned from the side grip: this far to start with (and always, without natural arms); then
-    // natural arms keep the wrist inside about what the game's own clips bend it (Knowledge Vault, Arm and Leg Joint Ranges)
-    private const float GripTopStart = 45f, WristEasyBend = 50f, WristEasySide = 45f;
+    private const float GripTopTurn = 45f;   // ("The top" / "Underneath": turned this far from the side grip at most)
     private const float ThumbOntoShaftBend = 45f;   // (the thumb's turn onto the shaft at a full curl - degrees)   // (the shaft this much of the hand's length nearer the knuckles than the palm's middle)
 
     /// <summary>How much nearer the knuckles than the palm's middle a shaft this thick sits (model space) - Grip hand logic.</summary>
@@ -1282,7 +1231,6 @@ public sealed partial class Plugin {
         PoseFingers(body, pose, side, touched, open, GripJoints);
 
     private unsafe void PoseFingers(Body body, hkaPose* pose, int side, HashSet<int> touched, float open, (string Joint, string Next, Vector3 Way)[] joints) {
-        if(arm96) { PoseFingers96(body, pose, side, touched, open, joints); return; }
         if(!HandFrame(body, pose, side, out var f, out var n, out var sAxis)) return;
         var s = SideName[side];
         var mirror = side == 0 ? -1f : 1f;   // the grip was taken from a right hand
@@ -1391,107 +1339,6 @@ public sealed partial class Plugin {
         var to = Basis(toFingers, toFacing);
         var turn = Matrix4x4.Transpose(from) * to;
         return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(turn));
-    }
-
-    /// <summary>The elbow's way (round the shoulder-to-wrist line) that lets the forearm lie along the palm - so the
-    /// wrist needn't bend right back to make the palm face the skin. Left as it is if it's fine already; else the
-    /// nearest way round that's fine (a little turn is preferred to a big one).</summary>
-    private static Vector3 PalmFriendlyPole(Vector3 shoulder, Vector3 dir, float d, float upperLength, float foreLength, Vector3 wristTarget, Vector3 palmFace, Vector3 pole) {
-        palmFace = SafeNormal(palmFace, -Vector3.UnitZ);
-        var cos = Math.Clamp((upperLength * upperLength + d * d - foreLength * foreLength) / (2 * upperLength * MathF.Max(d, 1e-4f)), -1, 1);
-        float Cost(Vector3 p, float turned) {
-            var elbow = shoulder + dir * upperLength * cos + p * upperLength * MathF.Sqrt(MathF.Max(0, 1 - cos * cos));
-            var fore = SafeNormal(wristTarget - elbow, dir);
-            // how far off lying along the palm the forearm is (0: in the palm's plane; 1: straight into / out of it),
-            // past about 40 degrees it starts to count; and a small price for turning the elbow away from where it was
-            var off = MathF.Max(0, MathF.Abs(Vector3.Dot(fore, palmFace)) - 0.64f);
-            // (and never in toward the body's middle - the elbow would go into the chest)
-            var outward = MathF.Sign(shoulder.X);
-            var inside = MathF.Max(0, MathF.Abs(shoulder.X) * 0.6f - elbow.X * outward);
-            return off * 4 + turned * turned * 0.15f + inside * 40;
-        }
-        var bestPole = pole;
-        var best = Cost(pole, 0);
-        if(best <= 0) return pole;
-        for(var step = -10; step <= 10; step++) {
-            if(step == 0) continue;
-            var turned = step / 10f * MathF.PI * 0.8f;   // (up to about 145 degrees round, either way)
-            var p = Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, turned));
-            var cost = Cost(p, MathF.Abs(turned));
-            if(cost < best) { best = cost; bestPole = p; }
-        }
-        return bestPole;
-    }
-
-    // the palm must face where it goes: the roll is shared out along the forearm (not stopped short), only a near
-    // half turn is held back (so it never flips over); the wrist bends up to 90 degrees
-    private const float MaxForearmRoll = ArmReaching.RollMost, MaxWristBend = ArmReaching.BendMost;   // (175 and 90 degrees: ArmReach.cs judges a reach by the same)
-    private const float MaxHoldingRoll = 95f * MathF.PI / 180;
-
-    /// <summary>Turns the hand by <paramref name="turn"/> the way an arm does: its roll round the forearm shared out -
-    /// half by the forearm (from the elbow), more at the wrist (its helper bone), all of it in the hand - and the rest a
-    /// bend at the wrist, each only as far as an arm goes.</summary>
-    /// <summary>The hand's <paramref name="turn"/> split as an arm does it: its roll round the forearm (kept on the side it
-    /// went last frame, held to what a forearm turns) and the bend left at the wrist (held to what a wrist bends).
-    /// <paramref name="store"/>: noted on the hold as this frame's (the last round).</summary>
-    private static void SplitWristTurn(Vector3 axis, Quaternion turn, HandHold hold, bool store, out float roll, out Quaternion bend) {
-        if(arm96) { SplitWristTurn96(axis, turn, hold, store, out roll, out bend); return; }
-        // split the turn: its roll round the forearm, and the bend that's left
-        var along = Vector3.Dot(new Vector3(turn.X, turn.Y, turn.Z), axis);
-        var rollQ = new Quaternion(axis * along, turn.W);
-        if(rollQ.LengthSquared() < 1e-8f) rollQ = Quaternion.Identity;
-        rollQ = Quaternion.Normalize(rollQ);
-        // signed, round the forearm (both parts from the normalized roll: the raw axial part against the normalized W
-        // read a roll too small whenever the wrist also bent, and left the rest of the roll in the bend)
-        roll = 2 * MathF.Atan2(Vector3.Dot(new Vector3(rollQ.X, rollQ.Y, rollQ.Z), axis), rollQ.W);
-        if(roll > MathF.PI) roll -= 2 * MathF.PI;
-        if(roll < -MathF.PI) roll += 2 * MathF.PI;
-        // round the back (near a half turn either way): the way it went last frame, not flipping sides each frame
-        // (...only there: kept on last frame's side from anywhere, a forearm once taken round the back stayed wrung the
-        // long way - the wrist turned right round on itself - till the hand came all the way back past where it began)
-        const float roundBack = 150f * MathF.PI / 180;
-        if(hold.HasRoll && MathF.Abs(roll) > roundBack && MathF.Abs(hold.Roll) > roundBack && MathF.Sign(roll) != MathF.Sign(hold.Roll))
-            roll += MathF.Sign(hold.Roll) * 2 * MathF.PI;
-        // holding hands: only as far as a forearm turns comfortably (the palm a bit off rather than the forearm wrung)
-        var maxRoll = ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand ? MaxHoldingRoll : MaxForearmRoll;
-        roll = Math.Clamp(roll, -maxRoll, maxRoll);
-        // (the bend is what's left of the turn once the clamped roll is taken out)
-        bend = Quaternion.Normalize(turn * Quaternion.Inverse(Quaternion.CreateFromAxisAngle(axis, roll)));
-        var bendAngle = 2 * MathF.Acos(Math.Clamp(MathF.Abs(bend.W), 0, 1));
-        if(store) {
-            hold.Roll = roll;
-            hold.HasRoll = true;
-            hold.WristBend = bendAngle;
-        }
-        if(bendAngle > MaxWristBend) bend = Quaternion.Slerp(Quaternion.Identity, bend, MaxWristBend / bendAngle);
-    }
-
-    /// <summary>The hand's whole turn as <see cref="WristLimited"/> will leave it (the forearm's roll included), for turning
-    /// the hand alone in the rounds before the last.</summary>
-    private static Quaternion LimitedHandTurn(Vector3 elbow, Vector3 wrist, Quaternion turn, HandHold hold) {
-        var axis = SafeNormal(wrist - elbow, Vector3.UnitY);
-        SplitWristTurn(axis, turn, hold, false, out var roll, out var bend);
-        return Quaternion.Normalize(bend * Quaternion.CreateFromAxisAngle(axis, roll));
-    }
-
-    private unsafe void WristLimited(Body body, hkaPose* pose, int side, int fore, int hand, Vector3 elbow, Vector3 wrist, Quaternion turn, HashSet<int> touched, HandHold hold) {
-        var axis = SafeNormal(wrist - elbow, Vector3.UnitY);
-        SplitWristTurn(axis, turn, hold, true, out var roll, out var bend);
-        Quaternion Roll(float share) => Quaternion.CreateFromAxisAngle(axis, roll * share);
-        var s = SideName[side];
-        // the helpers start from the skeleton's rest (not the animation's twist)
-        var wristHelper = BoneIndex(body, pose, $"n_hte_{s}");
-        var elbowHelper = BoneIndex(body, pose, $"n_hhiji_{s}");
-        if(wristHelper >= 0) ResetToReference(body, pose, wristHelper, touched);
-        if(elbowHelper >= 0) ResetToReference(body, pose, elbowHelper, touched);
-        // half the roll in the forearm (it carries the hand and the helpers with it)...
-        RotateSubtree(body, pose, fore, elbow, Roll(0.5f), touched);
-        // ...the elbow's helper turned back a little (the skin at the elbow barely turns), the wrist's on further...
-        if(elbowHelper >= 0 && Read(pose, elbowHelper, out var elbowHelperAt, out _)) RotateSubtree(body, pose, elbowHelper, elbowHelperAt, Roll(-0.25f), touched);
-        if(wristHelper >= 0 && Read(pose, wristHelper, out var wristHelperAt, out _)) RotateSubtree(body, pose, wristHelper, wristHelperAt, Roll(0.3f), touched);
-        // ...and the hand the rest of its roll, then its bend
-        Read(pose, hand, out var wristNow, out _);
-        RotateSubtree(body, pose, hand, wristNow, Quaternion.Normalize(bend * Roll(0.5f)), touched);
     }
 
     /// <summary>The skin round a spot (the skin points round the hand, your model space): its facing averaged over
@@ -2238,7 +2085,7 @@ public sealed partial class Plugin {
 
     /// <summary>Turns a bone and everything hanging off it round <paramref name="pivot"/> (model space).</summary>
     private static unsafe void RotateSubtree(Body body, hkaPose* pose, int root, Vector3 pivot, Quaternion turn, HashSet<int> touched) {
-        if(turn == Quaternion.Identity) return;
+        if(turn == Quaternion.Identity || !float.IsFinite(turn.LengthSquared() + pivot.LengthSquared())) return;   // (a number gone wrong never gets to the bones)
         foreach(var index in Subtree(body, pose, root)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
@@ -2253,175 +2100,6 @@ public sealed partial class Plugin {
             if(looseWritten.Count > 0 && looseWritten.TryGetValue(((nint)pose, index), out var loose) && loose.Valid && Same(was, loose.Result))
                 looseWritten[((nint)pose, index)] = loose with { Result = *bone };
         }
-    }
-
-    /// <summary>Rolls the upper arm round its own length so the inside of the elbow (its front, from the skeleton's
-    /// rest pose: the side facing forward there) faces the way the forearm goes.</summary>
-    private unsafe void AlignElbow(Body body, hkaPose* pose, int upper, int fore, Vector3 shoulder, Vector3 elbow, Vector3 reached, HashSet<int> touched) {
-        var axis = elbow - shoulder;
-        if(axis.LengthSquared() < 1e-8f) return;
-        axis = Vector3.Normalize(axis);
-        var bendTo = reached - elbow;
-        bendTo -= axis * Vector3.Dot(bendTo, axis);
-        if(bendTo.LengthSquared() < 1e-6f) return;   // (straight: no bend to line up with)
-        var front = ElbowFront(pose, upper, fore);
-        if(!Read(pose, upper, out _, out var turnNow)) return;
-        var frontNow = Vector3.Transform(front, turnNow) * (config.ElbowFlip ? -1 : 1);
-        frontNow -= axis * Vector3.Dot(frontNow, axis);
-        if(frontNow.LengthSquared() < 1e-8f) return;
-        Vector3 a = Vector3.Normalize(frontNow), b = Vector3.Normalize(bendTo);
-        var roll = MathF.Atan2(Vector3.Dot(Vector3.Cross(a, b), axis), Vector3.Dot(a, b));
-        RotateSubtree(body, pose, upper, shoulder, Quaternion.CreateFromAxisAngle(axis, roll), touched);
-    }
-
-    private Dictionary<(nint Skeleton, int Bone), Vector3> elbowFront = new();
-
-    /// <summary>The elbow's inside in the upper arm's own space (rest pose: forward, across the arm).</summary>
-    private unsafe Vector3 ElbowFront(hkaPose* pose, int upper, int fore) {
-        var key = ((nint)pose->Skeleton, upper);
-        if(elbowFront.TryGetValue(key, out var front)) return front;
-        var restUpper = RestTransform(pose, upper);
-        var restFore = RestTransform(pose, fore);
-        var restAxis = SafeNormal(restFore.At - restUpper.At, -Vector3.UnitY);
-        var forward = Vector3.UnitZ - restAxis * Vector3.Dot(Vector3.UnitZ, restAxis);
-        front = Vector3.Transform(SafeNormal(forward, Vector3.UnitZ), Quaternion.Inverse(restUpper.Turn));
-        return elbowFront[key] = front;
-    }
-
-    // ---- natural arms (the penis grip, NaturalArm.cs): the elbow a hinge, swung so the wrist stays in its range
-    private readonly Dictionary<(nint Skeleton, int Upper), ArmRest?> naturalArmRests = new();
-    private readonly DateTime[] naturalArmLogged = new DateTime[2];
-
-    /// <summary>An arm's rest for natural arms, from the skeleton (kept); null if its bones don't hang as an arm's do.</summary>
-    private unsafe ArmRest? NaturalArmRest(Body body, hkaPose* pose, int side, int upper, int fore, int hand) {
-        var key = ((nint)pose->Skeleton, upper);
-        var parents = pose->Skeleton->ParentIndices;
-        var reference = pose->Skeleton->ReferencePose;
-        static Quaternion Turn(in hkQsTransformf t) => Quaternion.Normalize(new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W));
-        var armBones = upper >= 0 && fore >= 0 && hand >= 0 && Math.Max(upper, Math.Max(fore, hand)) < Math.Min(reference.Length, parents.Length) &&
-            parents[fore] == upper && parents[hand] == fore;
-        // (kept per skeleton's address - checked still to be that skeleton's: another can come at the same address)
-        if(naturalArmRests.TryGetValue(key, out var cached) && (cached == null ? !armBones :
-            cached.ForeBone == fore && cached.HandBone == hand && armBones &&
-            MathF.Abs(Quaternion.Dot(cached.Fore, Turn(reference[fore]))) > 1 - 1e-6f && Vector3.DistanceSquared(cached.ForeOffset, ToVector(reference[hand].Translation)) < 1e-10f &&
-            (cached.WristHelperBone < 0 || (cached.WristHelperBone < parents.Length && parents[cached.WristHelperBone] == fore)) &&
-            (cached.ElbowHelperBone < 0 || (cached.ElbowHelperBone < parents.Length && parents[cached.ElbowHelperBone] == fore)))) return cached;
-        ArmRest? rest = null;
-        var s = SideName[side];
-        var entry = Array.FindIndex(JointLimitTable, e => e.Bone == $"j_ude_a_{s}");
-        if(entry >= 0 && armBones) {
-            // (the shoulder's range as the let-go check has it - JointOver - so the two agree)
-            var (_, twistMin, twistMax, bendMin, bendMax) = JointLimitTable[entry];
-            const float room = JointLimitRoom;
-            var foreRest = Turn(reference[fore]);
-            var foreOffset = ToVector(reference[hand].Translation);
-            var hinge = NaturalArm.Hinge(ToVector(reference[fore].Translation), foreRest, foreOffset);
-            rest = new ArmRest {
-                UpperBone = upper, ForeBone = fore, HandBone = hand,
-                Upper = Turn(reference[upper]), Fore = foreRest, Hand = Turn(reference[hand]),
-                ForeOffset = foreOffset, UpperHinge = hinge, ForeHinge = Vector3.Transform(hinge, Quaternion.Inverse(foreRest)),
-                UpperLimit = new(new(twistMin - room, twistMax + room), new(bendMin.X - room, bendMax.X + room), new(bendMin.Y - room, bendMax.Y + room)),
-                Wrist = NaturalArm.Wrist(side), ForeTwist = NaturalArm.ForeTwist(side),
-            };
-            // (the helpers, where they hang from the forearm)
-            var wristHelper = BoneIndex(body, pose, $"n_hte_{s}");
-            if(wristHelper >= 0 && wristHelper < reference.Length && parents[wristHelper] == fore) { rest.WristHelperBone = wristHelper; rest.WristHelper = Turn(reference[wristHelper]); }
-            var elbowHelper = BoneIndex(body, pose, $"n_hhiji_{s}");
-            if(elbowHelper >= 0 && elbowHelper < reference.Length && parents[elbowHelper] == fore) { rest.ElbowHelperBone = elbowHelper; rest.ElbowHelper = Turn(reference[elbowHelper]); }
-        }
-        naturalArmRests[key] = rest;
-        return rest;
-    }
-
-    /// <summary>The arm as it is now, for <see cref="NaturalArm"/>: the shoulder, the upper arm's parent's turn, and the
-    /// elbow / wrist offsets in the upper arm's / forearm's own frames.</summary>
-    private static unsafe bool NaturalArmNow(hkaPose* pose, ArmRest rest, out Vector3 shoulder, out Quaternion parent, out Quaternion upperNow,
-        out Vector3 upperOffset, out Vector3 foreOffset) {
-        upperOffset = foreOffset = default;
-        parent = Quaternion.Identity;
-        if(!Read(pose, rest.UpperBone, out shoulder, out upperNow) || !Read(pose, rest.ForeBone, out var elbow, out var foreNow) ||
-           !Read(pose, rest.HandBone, out var wrist, out _) || !Read(pose, pose->Skeleton->ParentIndices[rest.UpperBone], out _, out parent)) return false;
-        upperOffset = Vector3.Transform(elbow - shoulder, Quaternion.Inverse(upperNow));
-        foreOffset = Vector3.Transform(wrist - elbow, Quaternion.Inverse(foreNow));
-        return true;
-    }
-
-    /// <summary>Natural arms, once a frame: the elbow's swing round the shoulder-to-wrist line that lets the wrist turn the
-    /// hand to <paramref name="handGoal"/> inside its range: all round on a hold's first frame (<see cref="NaturalArm.Search"/>),
-    /// after it near last frame's, or crossing over (<see cref="NaturalArm.Follow"/>).</summary>
-    private unsafe void PickArmSwing(hkaPose* pose, int side, ArmRest rest, Vector3 dir, float d, float upperLength, float foreLength, Vector3 pole,
-        Quaternion handGoal, HandHold hold, float dt, bool you) {
-        using var timing = Time("hands: arm swing");
-        if(!NaturalArmNow(pose, rest, out var shoulder, out var parent, out _, out var upperOffset, out var foreOffset)) return;
-        // (the first frame: all the way round; after it, only as far from last frame's as the elbow moves in a frame - the
-        // elbow speed setting: 40 degrees a second for each, 240 at the default)
-        // (stuck on a side the wrist can't do while the other side can: crossed over to it - NaturalArm.Follow)
-        float? twistNear = hold.HasNaturalTwist ? hold.NaturalTwist : null;
-        ArmPose arm;
-        float picked;
-        if(!hold.HasArmSwing)
-            picked = NaturalArm.Search(rest, side, parent, shoulder, dir, d, upperLength, foreLength, pole, handGoal, twistNear, 0, null, upperOffset, foreOffset, out arm);
-        else picked = NaturalArm.Follow(rest, side, parent, shoulder, dir, d, upperLength, foreLength, pole, handGoal, twistNear, hold.ArmSwing,
-            MathF.Max(2, 40 * config.ElbowEase * Math.Clamp(dt, 0, 0.1f)), ref hold.ArmGoal, ref hold.ArmWay, upperOffset, foreOffset, out arm);
-        hold.ArmSwing = picked;
-        hold.HasArmSwing = true;
-        hold.ArmBad = arm.Bad;
-        if(LoggingOn && (arm.WristExcess > 5 || arm.UpperExcess > 0) && (DateTime.UtcNow - naturalArmLogged[side]).TotalSeconds > 1) {
-            naturalArmLogged[side] = DateTime.UtcNow;
-            Log.Warning(FormattableString.Invariant($"[arm] {(you ? "you" : "them")}, {(side == 0 ? "left" : "right")}: wrist {arm.WristExcess:0}° past its range, upper arm {arm.UpperExcess:0}°, elbow swung {picked:0}°{(hold.ArmGoal != null ? " (crossing over)" : "")}"));
-        }
-    }
-
-    /// <summary>Natural arms: how far outside its ranges the arm would be with the hand turned to <paramref name="handGoal"/>,
-    /// its elbow swung wherever suits that best (all the way round) - degrees, as the swing search weighs it; NaN: not known.</summary>
-    private static unsafe float ArmBadFor(hkaPose* pose, int side, ArmRest rest, Vector3 dir, float d, float upperLength, float foreLength, Vector3 pole, Quaternion handGoal) {
-        if(!NaturalArmNow(pose, rest, out var shoulder, out var parent, out _, out var upperOffset, out var foreOffset)) return float.NaN;
-        NaturalArm.Search(rest, side, parent, shoulder, dir, d, upperLength, foreLength, pole, handGoal, null, 0, null, upperOffset, foreOffset, out var arm);
-        return arm.Bad;
-    }
-
-    /// <summary>Natural arms: the arm posed by <see cref="NaturalArm.Pose"/> - the upper arm and the forearm on the elbow's
-    /// hinge, the forearm rolled by what the wrist can't twist, the hand turned inside the wrist's range - and the wrist's and
-    /// elbow's helper bones turned as the game's animations turn them. <paramref name="keepTwist"/>: the hand's twist, the
-    /// forearm's roll and the hand's angles noted for the next frame.</summary>
-    private unsafe bool PoseNaturalArm(Body body, hkaPose* pose, int side, ArmRest rest, Vector3 dir, float d, float upperLength, float foreLength,
-        Vector3 pole, Quaternion handGoal, HandHold hold, bool keepTwist, float dt, HashSet<int> touched) {
-        using var timing = Time("hands: natural arm");
-        if(!NaturalArmNow(pose, rest, out var shoulder, out var parent, out var upperNow, out var upperOffset, out var foreOffset)) return false;
-        var arm = NaturalArm.Pose(rest, side, parent, shoulder, dir, d, upperLength, foreLength, pole, handGoal, hold.HasNaturalTwist ? hold.NaturalTwist : null,
-            upperOffset, foreOffset, hold.NaturalRoll, hold.NaturalAngles, 720 * Math.Clamp(dt, 0, 0.1f));
-        if(keepTwist) {
-            hold.NaturalTwist = arm.Twist; hold.HasNaturalTwist = true;
-            hold.NaturalRoll = arm.ForeRoll; hold.NaturalAngles = arm.HandAngles;
-            // "The top" / "Underneath": turned toward it only as far as the wrist bends easily - narrowed while it's bent
-            // further, widened again while it's well inside
-            if(hold.GripFrom is 1 or 2) {
-                var step = Math.Clamp(dt, 0, 0.1f);
-                float bend = MathF.Abs(arm.HandAngles.Y), sideways = MathF.Abs(arm.HandAngles.Z);
-                // (slowly: a stroke bends it more at one end than the other - followed quickly, the hand slid round the
-                // shaft and back with every stroke)
-                if(arm.WristExcess > 1 || bend > WristEasyBend || sideways > WristEasySide) hold.GripTopRoom = MathF.Max(0, hold.GripTopRoom - 20 * step);
-                else if(bend < WristEasyBend - 6 && sideways < WristEasySide - 6) hold.GripTopRoom = MathF.Min(180, hold.GripTopRoom + 10 * step);
-            }
-        }
-        RotateSubtree(body, pose, rest.UpperBone, shoulder, Quaternion.Normalize(arm.Upper * Quaternion.Inverse(upperNow)), touched);
-        if(!Read(pose, rest.ForeBone, out var elbowNow, out var foreNow)) return false;
-        RotateSubtree(body, pose, rest.ForeBone, elbowNow, Quaternion.Normalize(arm.Fore * Quaternion.Inverse(foreNow)), touched);
-        // the hand and fingers: the skeleton's rest (none of the animation's), then turned as far as the wrist goes
-        ResetToReference(body, pose, rest.HandBone, touched);
-        if(Read(pose, rest.HandBone, out var wristNow, out var handNow))
-            RotateSubtree(body, pose, rest.HandBone, wristNow, Quaternion.Normalize(arm.Hand * Quaternion.Inverse(handNow)), touched);
-        // the wrist's helper half the hand's twist about the forearm, the elbow's halfway between the upper arm and the forearm
-        var foreInverse = Quaternion.Inverse(arm.Fore);
-        if(rest.WristHelperBone >= 0 && Read(pose, rest.WristHelperBone, out var wristHelperAt, out var wristHelperNow)) {
-            var want = arm.Fore * NaturalArm.WristHelper(rest, foreInverse * arm.Hand);
-            RotateSubtree(body, pose, rest.WristHelperBone, wristHelperAt, Quaternion.Normalize(want * Quaternion.Inverse(wristHelperNow)), touched);
-        }
-        if(rest.ElbowHelperBone >= 0 && Read(pose, rest.ElbowHelperBone, out var elbowHelperAt, out var elbowHelperNow)) {
-            var want = arm.Fore * NaturalArm.ElbowHelper(rest, Quaternion.Inverse(arm.Upper) * arm.Fore);
-            RotateSubtree(body, pose, rest.ElbowHelperBone, elbowHelperAt, Quaternion.Normalize(want * Quaternion.Inverse(elbowHelperNow)), touched);
-        }
-        return true;
     }
 
     private static unsafe bool Read(hkaPose* pose, int index, out Vector3 at, out Quaternion rotation) {
@@ -2684,7 +2362,7 @@ public sealed partial class Plugin {
         // (an elbow swung by hand with nothing held: recorded too - or what changes the arm after us is taken for a new pose, and swung again)
         foreach(var ((who, _), free) in freeArms) if(free.Frame == renderFrame && free.Shown != 0 && !followed.Contains(who)) followed.Add(who);
         // (the rebuilt arm: Customize+'s changes to you known all the time - there from a hold's first frame)
-        if(config.ArmRebuild && !Client.IsGPosing && Objects.LocalPlayer is { } you && !followed.Contains(you.Address)) followed.Add(you.Address);
+        if(!Client.IsGPosing && Objects.LocalPlayer is { } you && !followed.Contains(you.Address)) followed.Add(you.Address);
         if(followed.Count == 0) return;
         // the bones as we leave them (the hands' owners, and whoever is held): compared with how they're drawn, for Customize+ & co
         using(Time("hands: C+ record")) foreach(var a in followed) RecordPre(a);
@@ -2711,9 +2389,7 @@ public sealed partial class Plugin {
 
     private unsafe void ApplyHandSet(nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs, bool afterKiss,
         hkaPose* previewPose, GhostMesh? previewMesh, float previewStep) {
-        if(HandSetBy96(actor, hands, local, followed, legs, afterKiss, previewPose, previewMesh, previewStep)) return;   // (PR 96's side - Pr96/Arm96.cs)
         var preview = previewPose != null;
-        var armRec = preview ? null : this.armRec;   // (the ghost's arm: not the recorder's)
         var pose = preview ? previewPose : Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
         var body = HandBody(actor);
@@ -2812,7 +2488,6 @@ public sealed partial class Plugin {
             foreach(var index in Subtree(body, pose, BoneIndex(body, pose, $"j_ude_a_{SideName[metArm]}")))
                 if(BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) blendFrom[index] = *bone;
         }
-        armRec?.Solve(hands, actor, afterKiss);   // (dev: the arm recorder, ArmRecord.cs - it only reads)
         PhaseEnd(ref phase);
         // (a hand on its owner's other arm, that arm holding something too: the held arm is posed first - the hand lands on
         // it where it is this frame. Posed after, the hand went to where the arm would be with nothing in it)
@@ -2967,8 +2642,7 @@ public sealed partial class Plugin {
                 var z = SafeNormal(Vector3.Transform(hold.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitY);
                 var toMe = looseShoulder - gripPoint;
                 var radial = SafeNormal(toMe - z * Vector3.Dot(toMe, z), SafeNormal(Vector3.Cross(z, Vector3.UnitX), Vector3.UnitZ));
-                // the fingers go round it, one way or the other: whichever the arm can do best (weighed with the arm below -
-                // the elbow swung for it - and kept); till then, down if they can (an overhand grip), else toward your middle
+                // the fingers go round it, one way or the other: down if they can (an overhand grip), else toward your middle
                 var wrapWay = SafeNormal(Vector3.Cross(z, radial), Vector3.UnitY);
                 if(hold.LooseFingers == 0) {
                     var downness = Vector3.Dot(wrapWay, -bodyUp);
@@ -3164,15 +2838,6 @@ public sealed partial class Plugin {
             var onSkin = false;
             Vector3? landedAt = null;   // (the spot on the skin without the glide to it: the rebuilt arm goes over by itself)
             var carried = false;
-            // a hand resting on the skin asked to slide to another skin point: where it'd be there (judged with the arm, below)
-            var slideJudge = false;
-            var slideVertex = -1;
-            SkinCloud? slideCloud = null;
-            SurfaceHit slideHit = default;
-            Vector3 slideTarget = default, slideFace = default, slideFingers = default;
-            // (gliding over to a new spot: the anchor's own aim, for the arm to judge - its palm and turn)
-            Vector3? judgePalm = null;
-            Vector3 judgeFace = default, judgeFingers = default;
             var unit = 1 / MathF.Max(rootScale.Y, 0.01f);
             var wheel = (def.Kind == ZoneKind.Butt ? 0 : handDistance) * unit;   // the butt's wheel slides the spot instead
             var measuredDepth = PalmDepth(actor, side);
@@ -3381,8 +3046,7 @@ public sealed partial class Plugin {
                     if(skinNow) { hold.SkinSpot = spot; hold.SkinFacing = facing; hold.HasSkinSpot = true; }
                     else if(hold.HasSkinSpot) { spot = hold.SkinSpot; facing = hold.SkinFacing; skinNow = true; }
                     if(skinNow) {
-                        var (anchorSpot, anchorFacing) = (spot, facing);
-                        var gliding = hold.SpotLag.LengthSquared() > 1e-8f || hold.FacingBlend < 0.999f && hold.FacingFrom != Vector3.Zero;   // (a tenth of a mm left: there)
+                        landedAt = ToMine(spot);
                         spot += hold.SpotLag;
                         if(hold.FacingBlend < 1 && hold.FacingFrom != Vector3.Zero)
                             facing = SafeNormal(Vector3.Lerp(hold.FacingFrom, facing, hold.FacingBlend), facing);
@@ -3391,18 +3055,13 @@ public sealed partial class Plugin {
                         var faceWas = palmFace;
                         var fingersWere = fingerWay;
                         var shoulderRead = Read(pose, upper, out var shoulderAtNow, out _);
-                        // the aim of a hold on a spot of the skin (your model space): where the palm goes, turned how - the hand
-                        // posed on its spot as it glides over; and for the arm to judge the spot itself (the anchor's, not where
-                        // the glide has the palm now), a spot it's asked to slide to, and one it may be moved to (SurfaceReachSpots)
-                        // - one aim for all, so what's judged is what the hand will do there. `across`: the fingers laid across
-                        // the palm, as the frame lays the posed hand's further on. `posed`: the posed hand's own, this frame's
-                        // first - what moves the hand's way on (TouchAim); the others read it
-                        (Vector3 Palm, Vector3 Face, Vector3 Fingers) AimOn(Vector3 onSkinAt, Vector3 outward, int vertex, bool across, bool posed = false) {
+                        // the aim of a hold on a spot of the skin (your model space): where the palm goes, turned how
+                        (Vector3 Palm, Vector3 Face, Vector3 Fingers) AimOn(Vector3 onSkinAt, Vector3 outward) {
                             var target = onSkinAt + outward * (palmDepth + wheel);
                             // yourself: the example's palm, mostly flat on the skin; someone else: flat on their skin
                             var face = hold.Actor == actor && !touch && !crossingPart ? SafeNormal(Vector3.Lerp(faceWas, -outward, 0.75f), -outward) : -outward;
                             var fingers = fingersWere;
-                            if(touch && shoulderRead) TouchAim(onSkinAt, shoulderAtNow, vertex, outward, posed, ref target, ref face, ref fingers);
+                            if(touch && shoulderRead) TouchAim(onSkinAt, shoulderAtNow, outward, ref target, ref face, ref fingers);
                             else if(hold.Actor != actor && shoulderRead) {
                                 // someone else: the fingers carry on the way your arm reaches (the wrist stays fairly
                                 // straight), leaning down or up by where the part is against your own chest
@@ -3413,39 +3072,25 @@ public sealed partial class Plugin {
                                 var wanted = SafeNormal(reachWay * 0.5f + lean * 0.5f, fingers);
                                 fingers = SafeNormal(wanted - outward * Vector3.Dot(wanted, outward), fingers);
                             }
-                            if(across) fingers = FingersAcrossPalm(fingers, face, target, shoulder);
                             return (target, face, fingers);
                         }
-                        (palmTarget, palmFace, fingerWay) = AimOn(spotMine, outMine, hold.ClickedVertex, false, posed: true);
-                        // (gliding over: judged on the anchor's own spot, its own facing - the posed palm's still on its way. On the
-                        // surface only: the points' landing isn't on the spot a slide was judged on (it drifts), and judged there at
-                        // once a slide up the back flipped out and back that the glide used to carry over)
-                        if(gliding && hold.SurfMesh != null) {
-                            var judged = AimOn(ToMine(anchorSpot), SafeNormal(TurnToMine(anchorFacing), -faceWas), hold.ClickedVertex, true);
-                            (judgePalm, judgeFace, judgeFingers) = (judged.Palm, judged.Face, judged.Fingers);
-                        }
-                        // (a landing judged a little too near your shoulder (SurfaceReachGate, last frame): the spots round it it may
-                        // move to, aimed the same way here - judged with the arm below, as the anchor is)
-                        if(hold.ReachSearchDue && hold.SurfMesh != null && hold.SurfMesh == surfaceNow && hold.SurfCloud == skinCloud && shoulderRead)
-                            SurfaceReachSpots(hold, def.Kind, ToMine, TurnToMine, shoulder, FromMine(shoulder), rootScale.Y, (at, outward) => AimOn(at, outward, hold.ClickedVertex, true));
+                        (palmTarget, palmFace, fingerWay) = AimOn(spotMine, outMine);
                         // Flat on the skin under the whole palm. Put down there: the area's shape, else the arm's way
                         // (round a rounded part). Slid there: the fingers go on the way they were going, even across areas.
-                        // (the judges try the same turn from last frame's hand, without moving it on)
-                        void TouchAim(Vector3 onSkinAt, Vector3 shoulderAt, int vertex, Vector3 outward, bool posed, ref Vector3 target, ref Vector3 face, ref Vector3 fingers) {
+                        void TouchAim(Vector3 onSkinAt, Vector3 shoulderAt, Vector3 outward, ref Vector3 target, ref Vector3 face, ref Vector3 fingers) {
                             var reachOn = SafeNormal(onSkinAt - shoulderAt, fingers);
                             // the area's hand shape (cheek, head, shoulder, back...): its fingers' way on that body
                             // (someone else: from in front of them, behind or beside - each its own hand shapes)
                             var approach = hold.Actor != actor ? ApproachOf(actor, hold.Actor) : 0;
-                            if(vertex == hold.ClickedVertex && (hold.PresetVertex != hold.ClickedVertex || hold.PresetApproach != approach)) {
+                            var clickedHere = hold.ClickedVertex >= 0 && hold.ClickedCloud == skinCloud && hold.ClickedVertex < skinCloud.Vertices.Count;
+                            if(hold.PresetVertex != hold.ClickedVertex || hold.PresetApproach != approach) {
                                 hold.PresetVertex = hold.ClickedVertex;
                                 hold.PresetApproach = approach;
-                                hold.Preset = hold.ClickedVertex >= 0 && hold.ClickedCloud == skinCloud && hold.ClickedVertex < skinCloud.Vertices.Count
+                                hold.Preset = clickedHere
                                     ? PresetFor(skinCloud, skinCloud.Vertices[hold.ClickedVertex], approach, out hold.PresetSide, hold.Actor != actor, side) : null;
                             }
                             var shape = hold.Preset;
                             var shapeSide = hold.PresetSide;
-                            if(vertex != hold.ClickedVertex)
-                                shape = vertex >= 0 && vertex < skinCloud.Vertices.Count ? PresetFor(skinCloud, skinCloud.Vertices[vertex], approach, out shapeSide, hold.Actor != actor, side) : null;
                             var (outwardSpot, reachSpot) = (outward, reachOn);
                             var bodyFrame = BodyFrameNow(hold.Actor, out var bodyLeft, out var areaUp, out var bodyForward);
                             // (a hand shape's way here, flat on the spot's skin; null: none. Where the shape's way is nearly along
@@ -3461,22 +3106,18 @@ public sealed partial class Plugin {
                             }
                             var choice = hold.Way;
                             var roundWas = hold.RoundWayWas;
-                            if(posed || vertex != hold.ClickedVertex) {
-                                var at = vertex >= 0 && vertex < skinCloud.Vertices.Count && (vertex != hold.ClickedVertex || hold.ClickedCloud == skinCloud)
-                                    ? skinCloud.Vertices[vertex].Rest : choice.At;
-                                var jumped = Vector3.Distance(at, choice.At) >= HandWay.Jump;
-                                if(jumped) roundWas = default;
-                                // (on someone else: unless it'd twist the wrist right round)
-                                var kept = !jumped && choice.Started && choice.Now.Preset == shape && choice.Now.Side == shapeSide ? choice.Now.Gate : (bool?)null;
-                                var gate = shape != null && (hold.Actor == actor || WayOf(shape, shapeSide) is { } shapeWay &&
-                                    Vector3.Dot(shapeWay, reachSpot) > (kept is { } wasOn ? (wasOn ? -0.4f : -0.2f) : -0.3f));
-                                HandWay.Step(ref choice, (shape, shape == null ? 0 : shapeSide, gate), at, dt);
-                            }
+                            var at = clickedHere ? skinCloud.Vertices[hold.ClickedVertex].Rest : choice.At;
+                            var jumped = Vector3.Distance(at, choice.At) >= HandWay.Jump;
+                            if(jumped) roundWas = default;
+                            // (on someone else: unless it'd twist the wrist right round)
+                            var kept = !jumped && choice.Started && choice.Now.Preset == shape && choice.Now.Side == shapeSide ? choice.Now.Gate : (bool?)null;
+                            var gate = shape != null && (hold.Actor == actor || WayOf(shape, shapeSide) is { } shapeWay &&
+                                Vector3.Dot(shapeWay, reachSpot) > (kept is { } wasOn ? (wasOn ? -0.4f : -0.2f) : -0.3f));
+                            HandWay.Step(ref choice, (shape, shape == null ? 0 : shapeSide, gate), at, dt);
                             // (a leg with no hand shape of its own: the fingers along the leg - the way the arm reaches, laid on the skin;
                             // where that's nearly straight into the skin, hip to knee. Not turned to go round it: on the outside
                             // of a standing thigh that way is forward, and the hand lay across the leg with the wrist bent over)
-                            var legBone = choice.Now.Preset == null && vertex >= 0 && vertex < skinCloud.Vertices.Count && (vertex != hold.ClickedVertex || hold.ClickedCloud == skinCloud)
-                                ? skinCloud.Vertices[vertex].PartBone : string.Empty;
+                            var legBone = choice.Now.Preset == null && clickedHere ? skinCloud.Vertices[hold.ClickedVertex].PartBone : string.Empty;
                             var onLeg = legBone.StartsWith("j_asi_a", StringComparison.Ordinal) || legBone.StartsWith("j_asi_b", StringComparison.Ordinal);
                             if(SurfaceAround(onSkinAt, outward, 0.05f / MathF.Max(rootScale.Y, 0.01f), out var skinFacing, out var roundWay, out var roundness)) {
                                 outward = SafeNormal(Vector3.Lerp(outward, skinFacing, 0.7f), outward);
@@ -3505,58 +3146,30 @@ public sealed partial class Plugin {
                             Vector3 FingersOf((TouchPreset? Preset, int Side, bool Gate) way) =>
                                 way.Gate && WayOf(way.Preset, way.Side) is { } shaped ? shaped : HandWay.OnSkin(reachOn, outward, inUse);
                             if(choice.Sliding) {
-                                // (asked to slide on the very first frame: the judge has this frame's pose to go by)
+                                // (nothing eased yet: this frame's pose to go by)
                                 var first = hold.SmoothFace == Vector3.Zero || hold.SmoothFingers == Vector3.Zero;
                                 var was = first ? FingersAcrossPalm(fingerWay, palmFace, palmTarget, shoulder) : hold.SmoothFingers;
                                 fingers = HandWay.Carry(was, first ? palmFace : hold.SmoothFace, face, reachSpot, dt, ref choice.WristSign);
-                                if(posed) carried = true;
+                                carried = true;
                             } else if(choice.Turned >= 1) fingers = FingersOf(choice.Now);
                             else fingers = SafeNormal(HandWay.Blended(FingersOf(choice.From), FingersOf(choice.Now), outward, choice.Turned, ref choice.TurnSign), fingers);
-                            if(posed) {
-                                hold.Way = choice;
-                                hold.RoundWayWas = roundWas;
-                            }
-                        }
-                        if(touch && shoulderRead) {
-                            // asked to slide to another skin point: where the hand would be there, turned how - for the arm to
-                            // say whether it reaches it (below, once this frame's arm is read)
-                            // (on the surface: the very spot it would land on - the one the mouse is on, else the point's own
-                            // surface vertex - facing as a landing there would; else the skin point's, its skin facing the same
-                            // side as the skin the hand's on: some skins' own facings point inward)
-                            Vector3 slideAt = default, slideOut = default;
-                            var slideFound = false;
-                            if(hold.SlideTo >= 0 && hold.SlideCloud == skinCloud && hold.SlideTo < skinCloud.Vertices.Count && Pose(hold.Actor, out _) is var slidePose && slidePose != null) {
-                                if(surfaceNow != null && SurfaceLandingNow(hold.Actor, skinCloud, surfaceNow, hold.SlideHit, hold.SlideTo, FromMine(shoulder), out slideAt, out var slideFacing)) {
-                                    slideOut = SafeNormal(TurnToMine(slideFacing), outMine);
-                                    slideFound = true;
-                                } else if(SkinPointNow(BodyFor(hold.Actor), slidePose, skinCloud, skinCloud.Vertices[hold.SlideTo], out slideAt, out var slideNormal)) {
-                                    slideOut = SafeNormal(TurnToMine(Vector3.Dot(slideNormal, facing) < 0 ? -slideNormal : slideNormal), outMine);
-                                    slideFound = true;
-                                }
-                            }
-                            if(slideFound) {
-                                // (try the landing itself: the first step carries too, a click far off takes that spot's shape)
-                                (slideTarget, slideFace, slideFingers) = AimOn(ToMine(slideAt), slideOut, hold.SlideTo, true);
-                                slideJudge = true;
-                                slideVertex = hold.SlideTo;
-                                slideCloud = skinCloud;
-                                slideHit = hold.SlideHit;
-                            }
+                            hold.Way = choice;
+                            hold.RoundWayWas = roundWas;
                         }
                         contactOn = true;
                         fingerThickness = FingerThickness * handGrow;
                         surface = spotMine;
-                        landedAt = ToMine(anchorSpot);
                         onSkin = true;
                     }
                 }
             }
-            // (a slide that can't be judged - not on the skin's own points yet: gone to as it is)
-            if(hold.SlideTo >= 0 && !slideJudge) { hold.ClickedVertex = hold.SlideTo; hold.ClickedCloud = hold.SlideCloud; hold.ClickedHit = hold.SlideHit; hold.AnchorWheel = float.NaN; }
-            hold.SlideTo = -1;
+            // asked to slide to another skin point: gone to once this frame's arm is posed - next frame it lands there and glides over
+            void SlideOn() {
+                if(hold.SlideTo >= 0) { hold.ClickedVertex = hold.SlideTo; hold.ClickedCloud = hold.SlideCloud; hold.ClickedHit = hold.SlideHit; hold.AnchorWheel = float.NaN; }
+                hold.SlideTo = -1;
+            }
             if(onSkin) tubeOn = grip;
             else palmTarget += fallbackShift;
-            armRec?.Aim(hands, side, onSkin, surface, outward, palmTarget, palmFace, fingerWay, judgePalm, judgeFace, judgeFingers);
             Phase(ref phase, "set: 3 swing, turn");
             // (the penis slapped: the hand flat on its side, fingers on along the shaft toward the tip - not stood up across it)
             if(hold.Slap && def.Kind == ZoneKind.Penis && hold.HasChain) {
@@ -3574,11 +3187,7 @@ public sealed partial class Plugin {
             // over the skin (and a pair's hand, a few spots a second over the network) it flicked about. Not a slap's swing,
             // not holding hands (the two hands must stay together)
             // (fingering: its turn eased already - eased again, the fingers lagged off the way in as she moved)
-            // (the turn as meant: whether the arm reaches the spot is judged by it - ElbowSwing.cs; gliding over to a new
-            // spot, the turn meant there, not on the way)
-            Vector3 meantFace = palmFace, meantFingers = SafeNormal(fingerWay - palmFace * Vector3.Dot(fingerWay, palmFace), fingerWay);
             var facePosed = palmFace;   // (the posed palm's facing, not eased: what it's seated along - below)
-            if(judgePalm != null) (meantFace, meantFingers) = (judgeFace, SafeNormal(judgeFingers - judgeFace * Vector3.Dot(judgeFingers, judgeFace), judgeFingers));
             // a hand DPS round the measured shaft / into the measured opening: the whole arm worked out for it (HandGrasp.cs) -
             // yours, or a pair's from the grasp they told
             var grasped = false;
@@ -3586,11 +3195,10 @@ public sealed partial class Plugin {
                 using(Time("hands: grasp"))
                     grasped = local ? PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, fingering, fingerGraspDepth, fingerGraspDeepest, rootAt, rootTurn, rootScale, blendFrom, touched, dt)
                         : PoseToldGrasp(hold, side, actor, body, pose, fingering, fingerGraspDepth, fingerGraspDeepest, rootAt, rootTurn, rootScale, blendFrom, touched, dt);
-            if(local && !grasped) hold.GraspTold = null;   // (shown the old way here: the pairs aren't told otherwise)
+            if(local && !grasped) hold.GraspTold = null;   // (placed as any other hand here, below: the pairs aren't told otherwise)
             if(grasped) {
-                hold.ReachMoveDue = false;
                 hold.HasWantedHand = false;
-                (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);   // (the old way taking over: from here)
+                (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);   // (placed below again: from here)
                 // (the palm as posed: a kiss's lean carries the hand to it - KissReach)
                 if(PalmNormal(body, pose, side, out _, out _, out var graspPalm)) hold.IntendedPalm = hold.TargetWorld = ToWorld(graspPalm);
                 hold.TargetFrame = renderFrame;
@@ -3602,11 +3210,10 @@ public sealed partial class Plugin {
                 continue;
             }
             // on skin, the rebuilt way: the whole arm worked out and written there, the way to it and back too (ArmHold.cs)
-            // (a slide's taken as asked, and without the glide: the hand goes there over the skin by itself, as far as an arm can)
-            // (the hover preview of one: ArmPreview.cs. Shown stood in front of it, out of reach: the old way)
+            // (a slide's without the glide: the hand goes there over the skin by itself, as far as an arm can)
+            // (the hover preview of one: ArmPreview.cs. Shown stood in front of it, out of reach: placed as any other hand, below)
             if(preview) {
                 if(previewStance == null && NewArmCould(hold, actor, pose, afterKiss)) {
-                    hold.ReachMoveDue = hold.ReachSearchDue = false;   // (as with the click: refused, the old way's ghost isn't moved off the spot)
                     using(Time("preview: rebuilt arm"))
                         if(PreviewNewArm(hold, side, actor, body, pose, landedAt ?? surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootAt, rootTurn, rootScale, blendFrom, previewMesh!)) {
                             (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);
@@ -3617,8 +3224,7 @@ public sealed partial class Plugin {
                 surface = landedAt ?? surface;
                 using(Time("hands: rebuilt arm"))
                     if(PoseNewArm(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, surface, onSkin ? -facePosed : Vector3.Zero, fingerWay, rootScale, blendFrom, touched, dt)) {
-                        if(slideJudge) { hold.ClickedVertex = slideVertex; hold.ClickedCloud = slideCloud; hold.ClickedHit = slideHit; hold.AnchorWheel = float.NaN; }
-                        hold.ReachMoveDue = false;
+                        SlideOn();
                         hold.HasWantedHand = false;
                         (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);   // (a slide carries the fingers on from these)
                         if(PalmNormal(body, pose, side, out _, out _, out var newPalm)) hold.IntendedPalm = ToWorld(newPalm);
@@ -3628,11 +3234,11 @@ public sealed partial class Plugin {
                         continue;
                     }
             }
-            // (a hand resting on someone during a DPS: the rebuilt arm or none - never the old one, which can go through them.
-            // The arm left as animated - DpsRestHands.cs)
+            SlideOn();
+            // (a hand resting on someone during a DPS: the rebuilt arm or none - one that isn't kept out of them could go through
+            // them. The arm left as animated - DpsRestHands.cs)
             if(hold.DpsRest) {
-                foreach(var index in Subtree(body, pose, ArmRoot(body, pose, side)))
-                    if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
+                ArmAsAnimated(body, pose, side, blendFrom);
                 if(local) Log.Warning($"[dps rest] the {SideName[side]} hand left off: the rebuilt arm didn't take it");
                 hands[side] = null;
                 continue;
@@ -3666,8 +3272,7 @@ public sealed partial class Plugin {
                 stackOn = Vector3.Transform(under.TargetWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
             // aimed so the hand as drawn (after Customize+'s sizes) lands there
             var undoes = Matrix4x4.Invert(handDelta, out var handUndo);
-            // (what's done to a palm's spot from here on - the posed one's, and the ones the arm judges: the anchor's, a spot
-            // it may be moved to, one it's asked to slide to - so what's judged is what the arm will be asked for)
+            // (what's done to the palm's spot from here on)
             Vector3 PalmLater(Vector3 palm, Vector3 face) {
                 if(stackOn is { } underAt) {
                     var apart = Vector3.Distance(underAt, palm);
@@ -3683,8 +3288,6 @@ public sealed partial class Plugin {
             // its palm's skin - the heel of the hand, the four finger bases - slopes), then lifted along its palm's outward till
             // none of those is inside it - it lies along the skin and bridges a hollow (the small of the back) instead of sinking
             // its heel or fingers into it (SkinSurfaceGame.cs SeatHand, eased; worked out from the hand as posed before this).
-            // Every hand the arm judges for it is tilted and lifted as much, in its own frame and along its own facing: the
-            // anchor's, a spot it's asked to slide to, one it may be moved to - so the judges still see the hand that's posed.
             // Not on the points (as before)
             var seated = contactOn && hold.SurfMesh != null && !hold.Slap && !hold.Pat && !grip && !looseGrip && !fingering && !met && def.Kind != ZoneKind.Hand;
             if(!seated) (hold.SeatLift, hold.SeatSlope, hold.SeatDepths) = (0, Vector2.Zero, null);
@@ -3695,22 +3298,10 @@ public sealed partial class Plugin {
                 HandSeat.Turned(face, fingers, seatSlope, out var faceTurned, out var fingersTurned);
                 return (seatLift > 0 ? palm - SafeNormal(face, Vector3.Zero) * seatLift : palm, faceTurned, fingersTurned);
             }
-            // (the posed hand: lifted along its facing as posed, not eased - as the judges' are along theirs)
+            // (lifted along its facing as posed, not eased)
             palmTarget = Seated(palmTarget, facePosed, fingerWay).Palm;
             (_, palmFace, fingerWay) = Seated(palmTarget, palmFace, fingerWay);
-            (_, meantFace, meantFingers) = Seated(palmTarget, meantFace, meantFingers);
-            // (the spot the arm judges: the anchor's own, gliding over to it - else where the palm's posed)
-            var palmPosed = palmTarget;
             palmTarget = PalmLater(palmTarget, palmFace);
-            var judgedPalm = judgePalm is { } anchorPalm && Seated(anchorPalm, judgeFace, judgeFingers) is var (anchorSeated, anchorFace, _) ? PalmLater(anchorSeated, anchorFace) : palmTarget;
-            armRec?.Seat(hands, side, seated, palmPosed, palmTarget, judgedPalm, palmFace, fingerWay, meantFace, meantFingers, handDelta);
-            // (a landing's check waits for an aim that's settled: blended in, the hand's Customize+ undo measured on a frame
-            // posed so and holding still - on a hold's first frame it's not measured yet, while it blends in it's off by what
-            // the blend leaves of Customize+'s turns. Measured: the arm's judging rose 0.5 from the first frame to the next)
-            var undoShift = palmTarget - palmPosed;
-            var aimSettled = !hold.Releasing && !hold.Away && SmoothStep(hold.Weight) >= 0.999f && (!cancelling || hold.HasWantedHand) &&
-                hold.TargetFrame == renderFrame - 1 && float.IsFinite(hold.ReachUndoWas.X) && Vector3.Distance(undoShift, hold.ReachUndoWas) * rootScale.Y <= ReachSettleWithin;
-            hold.ReachUndoWas = undoShift;
             fingerDelta = handDelta;
             if(undoes) {
                 palmFace = SafeNormal(Vector3.TransformNormal(palmFace, handUndo), palmFace);
@@ -3728,7 +3319,9 @@ public sealed partial class Plugin {
             // the shoulder helps a little: the collarbone turns toward where the hand is going (forward / in when
             // reaching across, down when reaching down...) - then the arm does the rest
             var collar = BoneIndex(body, pose, $"j_sako_{s}");
-            if(collar >= 0 && config.ShoulderHelp > 0 && Read(pose, collar, out var collarAt, out _) && Read(pose, upper, out var shoulderAt, out _)) {
+            // (a spot or a turn that's no number: nothing's turned for it, the arm's left as animated - below)
+            var asked = float.IsFinite(palmTarget.LengthSquared() + palmFace.LengthSquared() + fingerWay.LengthSquared());
+            if(asked && collar >= 0 && config.ShoulderHelp > 0 && Read(pose, collar, out var collarAt, out _) && Read(pose, upper, out var shoulderAt, out _)) {
                 // (down only a little: a collarbone hardly drops - reaching low, the arm does that, not the shoulder)
                 var shoulderNowWay = SafeNormal(shoulderAt - collarAt, Vector3.UnitX);
                 var shoulderGoWay = SafeNormal(palmTarget - collarAt, shoulderNowWay);
@@ -3749,19 +3342,6 @@ public sealed partial class Plugin {
                     shoulderWanted = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.Normalize(riseAxis), rise) * shoulderWanted);
                 hold.Shoulder = Quaternion.Normalize(Quaternion.Slerp(hold.Shoulder, shoulderWanted, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)));
                 RotateSubtree(body, pose, collar, collarAt, hold.Shoulder, touched);
-                armRec?.Collar(hands, side, collarAt, shoulderWanted, hold.Shoulder);
-            }
-            // (only the elbow's way round the body reads the torso: with that off - the default - it isn't made, but its
-            // skin bones are still read here, as making it did - see ReadTorsoBones)
-            var torsoOn = config.SnapToSkin && (config.AvoidBody ? BuildTorso(actor) : ReadTorsoBones(actor));
-            // (someone else held - a hug, a hand on their back: their body too, for your arm to go round)
-            // (the penis grip made for the arm: theirs too - reaching round from beside / behind them, the arm went
-            // through their hip)
-            // (fingering someone: round them too)
-            var gripRound = (grip && AdaptiveGrip(hold) || fingering) && hold.Actor != actor;
-            if(torsoOn && hold.Actor != actor && def.Kind != ZoneKind.Hand && (!grip || gripRound)) {
-                if(config.AvoidBody) AddTorsoOf(hold.Actor, rootAt, rootTurn, rootScale);
-                else ReadTorsoBonesOf(hold.Actor);
             }
             // holding hands: the elbow back and a little out, like an arm hanging relaxed (not wherever the walk / idle
             // animation had it - near straight, that can be forward, and the arm looks broken)
@@ -3773,87 +3353,29 @@ public sealed partial class Plugin {
             var chestBone = BoneIndex(body, pose, "j_sebo_c");
             // (a hand on your own body: always steady - its elbow where it was, turned with your chest. Taken from the
             // animation's elbow each frame it swayed back and forth with the idle's breathing, the hand not moving at all)
-            // (not the plain holds whose elbow is swung below: kept steady there - fed its own last way back, it would drift)
-            var steadyOn = config.SteadyElbows || (hold.Actor == actor && handDemoSteadyOwn && (!PlainSwingOn || grip || fingering || looseGrip));
+            var steadyOn = config.SteadyElbows || (hold.Actor == actor && handDemoSteadyOwn);
             if(steadyOn && chestBone >= 0 && Read(pose, chestBone, out _, out var chestNow) && ReferenceModelTurn(pose, chestBone, out var chestRest))
                 chestTurn = Quaternion.Normalize(chestNow * Quaternion.Inverse(chestRest));
             var lastPole = hold.ChestPole != Vector3.Zero ? Vector3.Transform(hold.ChestPole, chestTurn) : hold.Pole;
             // (on your own body: the elbow's way where it was, not the animation's elbow - once it has one)
             var ownSteady = steadyOn && hold.Actor == actor && def.Kind != ZoneKind.Hand && !hold.Slap && lastPole != Vector3.Zero;
-            // natural arms (the penis grip, fingering, an ear / the tail / a lock of hair - NaturalArm.cs): the hand's turn
-            // wanted, whatever the forearm does, and where the palm sits on the hand - the wrist's spot from the start
-            // (fingering: the middle knuckle, not the palm)
-            // (a lock held in front of you: the palm toward it took a wrist bent right back and the forearm rolled half round -
-            // held at the forearm's limit on the wrong side of that, the palm went to the chest. Here the elbow swings out to
-            // where the wrist can do it)
-            var natural = grip || fingering || looseGrip ? NaturalArmRest(body, pose, side, upper, fore, hand) : null;
-            var handGoal = Quaternion.Identity;
-            Quaternion? looseFlipGoal = null;   // (...the hand with its fingers round it the other way)
-            var palmOnHand = Vector3.Zero;
-            if(natural != null) {
-                ResetToReference(body, pose, hand, touched);
-                if(PalmNormal(body, pose, side, out var restNormal, out var restFingers, out var restPalm) && Read(pose, hand, out var restWrist, out var restHand)) {
-                    handGoal = Quaternion.Normalize(TurnFrame(restFingers, restNormal, fingerWay, palmFace) * restHand);
-                    if(looseGrip) looseFlipGoal = Quaternion.Normalize(TurnFrame(restFingers, restNormal, -fingerWay, palmFace) * restHand);
-                    palmOnHand = Vector3.Transform(fingering ? restFingers : restPalm - restWrist, Quaternion.Inverse(restHand));
-                } else natural = null;
-            }
-            // any other hold: the same - the hand's turn as it'll end up, and where the palm sits on it, so the first round
-            // already aims the wrist where the palm lands on the spot (aimed at the spot itself, the elbow's way was chosen
-            // for a wrist a hand's length off)
-            var priorFrame = preview ? 0 : renderFrame - 1;
-            // (the turn wanted, never the one posed last frame: fed back, a hand that couldn't turn onto its spot moved the
-            // next frame's aim, and that the hand's turn again - near its own shoulder the aim went round 17 deg a frame)
-            if(hold.TargetFrame < priorFrame) {
-                hold.ElbowWay = default;
-                hold.ReachOut = false;
-                hold.ReachBackFor = 0;
-            }
-            // (only the holds whose elbow is swung below - a grip, holding hands: as before)
-            var plainOffset = false;
-            // (...and the hand turned some other way - as meant, not eased; on a spot it's asked to slide to)
-            Vector3 restNormalAt = default, restFingersAt = default;
-            var restHandAt = Quaternion.Identity;
-            if(PlainSwingOn && natural == null && !fingering && !grip && def.Kind != ZoneKind.Hand) {
-                ResetToReference(body, pose, hand, touched);
-                if(PalmNormal(body, pose, side, out var plainNormal, out var plainFingers, out _) && Read(pose, hand, out var plainWrist, out var plainHand)) {
-                    (restNormalAt, restFingersAt, restHandAt) = (plainNormal, plainFingers, plainHand);
-                    handGoal = Quaternion.Normalize(TurnFrame(plainFingers, plainNormal, fingerWay, palmFace) * plainHand);
-                    palmOnHand = Vector3.Transform(PalmCentre(body, pose, side, plainWrist) - plainWrist, Quaternion.Inverse(plainHand));
-                    plainOffset = true;
-                }
-            }
-            // (not posed so this frame - the setting off, not a grip, no arm to pose - or not posed last frame (a pair too far
-            // off to pose, a hold parked for GPose): started fresh)
-            if(natural == null || hold.TargetFrame < priorFrame) {
-                hold.HasArmSwing = hold.HasNaturalTwist = false;
-                hold.ArmGoal = hold.NaturalRoll = null;
-                hold.ArmWay = 0;
-                hold.NaturalAngles = null;
-                hold.GripTopRoom = GripTopStart;
-            }
             Phase(ref phase, "set: 5 arm solve");
-            var probePoles = preview ? null : ArmPolesNow(side);   // (debug logging on: the elbow's way step by step - ArmJitter.cs)
-            // a few rounds: bend the arm so the palm (not the wrist) lands on the spot, with the hand posed as it'll end up
-            for(var round = 0; round < 3; round++) {
-                Read(pose, upper, out shoulder, out _);
-                Read(pose, fore, out var elbow, out _);
-                Read(pose, hand, out var wrist, out _);
-                // (fingering: the middle knuckle is what's put on the spot - the hand turned as far as the wrist goes, the
-                // fingers then still start on the way in)
-                // (a spot out of the arm's reach - ElbowSwing.cs: aimed once, by the hand's turn as wanted. Its palm can't get
-                // there; aimed again by where it got to, the arm chased it from frame to frame while the hand let go)
-                var calm = plainOffset && hold.ReachOut && hold.SwingFrame == renderFrame;
-                var palmNow = round > 0 && !calm ? (fingering && Read(pose, BoneIndex(body, pose, $"j_naka_a_{s}"), out var knuckleNow, out _) ? knuckleNow : PalmCentre(body, pose, side, wrist))
-                    : natural != null || plainOffset ? wrist + Vector3.Transform(palmOnHand, handGoal) : wrist;
-                var wristTarget = palmTarget - (palmNow - wrist);
-                float upperLength = Vector3.Distance(shoulder, elbow), foreLength = Vector3.Distance(elbow, wrist);
+            // (not posed last frame - a pair too far off to pose, a hold parked for GPose - or a ghost: its elbow straight to its way)
+            if(preview || hold.TargetFrame < renderFrame - 1) hold.Put.Frame = -100;
+            // the hand's turn as wanted, off the skeleton's rest (none of the animation's), and with it where the palm sits on the
+            // hand (fingering: the middle knuckle, that's what's put on the spot): so where the wrist goes. The arm to there is APE's
+            // (PosedArm.cs) - what's here is only which way the elbow would go
+            (float Swing, Vector2 Room) swung = default;
+            hold.Put.Placed = false;
+            ResetToReference(body, pose, hand, touched);
+            if(asked && PalmNormal(body, pose, side, out var restNormal, out var restFingers, out _) && Read(pose, upper, out shoulder, out _) && Read(pose, fore, out var elbow, out _) &&
+               Read(pose, hand, out var wrist, out var restHand)) {
+                var turnHand = TurnFrame(restFingers, restNormal, fingerWay, palmFace);
+                var wristTarget = palmTarget - Vector3.Transform(fingering ? restFingers : PalmCentre(body, pose, side, wrist) - wrist, turnHand);
                 var toTarget = wristTarget - shoulder;
                 distance = toTarget.Length();
-                reach = upperLength + foreLength;
+                reach = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist);
                 var dir = SafeNormal(toTarget, -Vector3.UnitY);
-                if(!ArmRange(upperLength, foreLength, 0.999f, out var armNear, out var armFar)) break;   // (an arm read wrong - mid-redraw: left as the game has it)
-                var d = Math.Clamp(distance, armNear, armFar);
                 // keep the elbow on the side it bends now, a bit lower (steady, on your own body: where it was)
                 Vector3 pole;
                 if(ownSteady) pole = SafeNormal(lastPole - dir * Vector3.Dot(lastPole, dir), SafeNormal(Vector3.Cross(dir, Vector3.UnitX), -bodyUp));
@@ -3866,18 +3388,15 @@ public sealed partial class Plugin {
                 }
                 // the example pose's elbow, where there is one
                 if(elbowWay is { } way) pole = SafeNormal(way - dir * Vector3.Dot(way, dir), pole);
-                if(round == 0 && probePoles != null) probePoles[0] = pole;
                 // the example poses' elbows (ArmPoses.cs): a hand on someone else (hugging them, round their back, their
                 // breasts from behind...) or reaching across yourself to your other side - the elbow out round the body
                 // as posed there, by how near an example the reach is; your own same-side grips keep theirs (above)
                 var acrossAt = InBodyFrame(wristTarget).X;
                 var crossing = hold.Actor == actor && (side == 0 ? acrossAt < -0.02f : acrossAt > 0.02f);
-                var byExamples = !grip && !looseGrip && !fingering && def.Kind != ZoneKind.Hand && (hold.Actor != actor || crossing);
-                if(round == 0 && byExamples) {
+                if(!grip && !looseGrip && !fingering && def.Kind != ZoneKind.Hand && (hold.Actor != actor || crossing)) {
                     var examplePole = Vector3.Transform(ArmExamplePole(OffBody(wristTarget - shoulder), side, hold.Actor == actor, out var sure), handsBodyTurn);
                     if(sure > 0 && examplePole != Vector3.Zero)
                         pole = SafeNormal(Vector3.Lerp(pole, SafeNormal(examplePole - dir * Vector3.Dot(examplePole, dir), pole), sure), pole);
-                    if(probePoles != null) probePoles[1] = pole;
                 }
                 // the penis grip (and fingering): the elbow out to the side, a bit down and back (steady - not wherever the
                 // animation had it)
@@ -3889,9 +3408,9 @@ public sealed partial class Plugin {
                         pole = Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, config.ElbowTurn * MathF.PI / 180 * (side == 0 ? 1 : -1)));
                 }
                 // (your own back - the hand round behind your waist, on its own side: the elbow out and back, more the further
-                // behind. Neither the example poses nor the way round the body took it there: it stayed out at the side and
-                // the wrist bent sharply to get the hand round)
-                if(!PlainSwingOn && round == 0 && hold.Actor == actor && !grip && !fingering && natural == null && def.Kind != ZoneKind.Hand) {
+                // behind. The example poses don't take it there: it stayed out at the side and the wrist bent sharply to get the
+                // hand round)
+                if(hold.Actor == actor && !grip && !looseGrip && !fingering && def.Kind != ZoneKind.Hand) {
                     var inChest = Vector3.Transform(wristTarget - shoulder, Quaternion.Inverse(chestTurn));
                     var behind = SmoothStep(Math.Clamp((-inChest.Z - 0.03f) / 0.12f, 0f, 1f));
                     if(behind > 0f) {
@@ -3902,197 +3421,28 @@ public sealed partial class Plugin {
                     }
                 }
                 if(tune != null && tune[8] != 0) pole = Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, tune[8] * MathF.PI / 180 * mirrorSide));
-                if(round == 0 && probePoles != null && (grip || fingering || tune != null)) probePoles[2] = pole;
-                // round your body, not through it (your torso's skin)
-                if(round == 0 && torsoOn && config.AvoidBody && (grip || fingering)) {
-                    pole = ClearPole(shoulder, shoulder + dir * d, upperLength, foreLength, dir, d, pole, lastPole, wide: gripRound);
-                    if(probePoles != null) probePoles[3] = pole;
+                // eased between frames, so the elbow never flips over
+                if(lastPole != Vector3.Zero) pole = SafeNormal(Vector3.Lerp(lastPole, pole, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)), pole);
+                hold.Pole = pole;
+                hold.ChestPole = Vector3.Transform(pole, Quaternion.Inverse(chestTurn));
+                // (swung round by its owner: on top of wherever it goes by itself. APE's swing is outward, the hold's the other way)
+                swung = PlaceArm(body, pose, side, wristTarget, Quaternion.Normalize(turnHand * restHand), pole, -hold.ElbowTwist * MathF.PI / 180, hold.Put, touched);
+                Read(pose, fore, out newElbow, out _);
+                Read(pose, hand, out reached, out _);
+            }
+            // (no arm to it - a skeleton read wrong mid-redraw, one without such an arm, a number gone wrong: left as animated)
+            if(!hold.Put.Placed) {
+                ArmAsAnimated(body, pose, side, blendFrom);
+                hold.HasWantedHand = false;
+                tubeOn = contactOn = false;
+                if(!preview && hold.Releasing && hold.Weight <= 0) {
+                    hands[side] = null;
+                    if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
                 }
-                // the palm has to face the skin: with the elbow where it is, the forearm may come at the spot so that the
-                // wrist would have to bend right back (the top of a breast from an elbow down at the waist: the forearm
-                // points up, the palm has to face down) - past what a wrist does, the hand stops short, turned wrong. So
-                // the elbow goes where the forearm can lie along the palm instead (out / up), as little moved as will do
-                // (an ear / the tail / a lock of hair: as before - their natural arm swings it on from there)
-                if(round == 0 && (natural != null || !PlainSwingOn) && !grip && !fingering && def.Kind != ZoneKind.Hand) {
-                    pole = Vector3.Transform(PalmFriendlyPole(InBodyFrame(shoulder), OffBody(dir), d, upperLength, foreLength, InBodyFrame(wristTarget), OffBody(palmFace), OffBody(pole)), handsBodyTurn);
-                    if(probePoles != null) probePoles[4] = pole;
-                }
-                // (the kept swing off: as it was before it - out of both bodies, yours and theirs: an arm round someone, not
-                // through them, and across yourself, over your chest, not into it)
-                if(!PlainSwingOn && round == 0 && torsoOn && config.AvoidBody && byExamples)
-                    pole = ClearPole(shoulder, shoulder + dir * d, upperLength, foreLength, dir, d, pole, lastPole, wide: true);
-                // the rest (a hand on the skin, breasts, butt): the elbow swung so the wrist can turn the hand onto the spot,
-                // and out of both bodies - yours and theirs: an arm round someone, not through them, and across yourself, over
-                // your chest, not into it. Kept from frame to frame, never hopping (ElbowSwing.cs)
-                var swingKept = PlainSwingOn && round == 0 && natural == null && !grip && !fingering && def.Kind != ZoneKind.Hand;
-                if(swingKept) {
-                    Vector3 WristFor(Vector3 palmAt, Vector3 fingers, Vector3 face) =>
-                        palmAt - Vector3.Transform(palmOnHand, Quaternion.Normalize(TurnFrame(restFingersAt, restNormalAt, fingers, face) * restHandAt));
-                    // (judged on the anchor's own spot - gliding over to it, not where the palm's got to: judged there, a hand
-                    // gliding back down from near its shoulder was out of reach on the way, and let go)
-                    var meantWrist = plainOffset ? WristFor(judgedPalm, meantFingers, meantFace) : wristTarget;
-                    var (outBefore, swingBefore, poleIn) = (hold.ReachOut, hold.ElbowWay, pole);
-                    pole = ElbowSwingFor(hold, actor, body, pose, side, upper, fore, shoulder, dir, d, distance, armNear, armFar, upperLength, foreLength, fingerWay, palmFace,
-                        meantWrist, meantFingers, meantFace, pole, lastPole, chestTurn, torsoOn && config.AvoidBody, rootAt, rootTurn, rootScale, dt);
-                    armRec?.Swing(hands, side, swingAsk, poleIn, pole, lastPole, chestTurn, wristTarget, meantWrist, meantFingers, meantFace, armNear, armFar, swingBefore, outBefore);
-                    var judgedShort = plainOffset ? MathF.Max(0, armNear - Vector3.Distance(meantWrist, shoulder)) : 0;
-                    // (dev, for the game checks: the frame's own judging of the anchor - its short term always, its Past only
-                    // while DebugReach is read: one more reach test a frame)
-                    (hold.JudgedScore, hold.JudgedShort, hold.JudgedNear) = (hold.ReachScore, judgedShort, armNear);
-                    (hold.JudgedWrist, hold.JudgedFingers, hold.JudgedFace) = (ToWorld(meantWrist), Vector3.Transform(meantFingers, rootTurn), Vector3.Transform(meantFace, rootTurn));
-                    hold.JudgedUndo = Vector3.Distance(judgedPalm, judgePalm is { } seatedFrom ? Seated(seatedFrom, judgeFace, judgeFingers).Palm : palmPosed) * rootScale.Y;
-                    if(reachReadout && plainOffset && !handsCheapNow)
-                        using(Time("hands: reach readout")) hold.JudgedPast = ArmReaching.Past(swingAsk, AimReach(meantWrist, meantFingers, meantFace, armNear, armFar, poleIn).Way);
-                    // just landed on the surface, a little too near its own shoulder for the arm (the palm's spot was exact - the
-                    // points' landing drifted off it): moved to the nearest spot round it the arm reaches - once a landing, kept
-                    // till it lands again (SkinSurfaceGame.cs SurfaceReachGate / SurfaceReachPick). One judge: whether it's too
-                    // near is this frame's own judging of the anchor (just above - what lets go of it too), on the first frame
-                    // whose aim has settled; the spots round it are aimed in the landing section the frame after (as the anchor
-                    // is) and judged here as it is - the same later changes to the palm (PalmLater), this frame's arm, the elbow's
-                    // way the anchor was judged with
-                    var reachCheck = hold.ReachMoveDue && config.SurfaceSkin && hold.SurfMesh != null;
-                    var movedNow = false;
-                    if(reachCheck) {
-                        var frameNow = hold.ReachDueFrames++;
-                        hold.ReachDueFor += Math.Clamp(dt, 0, 0.1f);
-                        // (letting go: not judged, and the check closed at once - not moved while it fades, nor kept from letting
-                        // go. Not so one let go of for now - out of reach: landing anew too near its shoulder it never comes back
-                        // by itself, the very case the move is for - it's judged as before, once the wait is over)
-                        var letting = hold.Releasing;
-                        var judging = !letting && onSkin && plainOffset && !handsCheapNow && !hold.Slap && !hold.Pat && !hold.Test && !(kissWeight.TryGetValue(actor, out var kissNow) && kissNow > 0.01f);
-                        if(hold.ReachSearchDue) {
-                            hold.ReachSearchDue = false;
-                            ArmReached ReachAt(Vector3 palm, Vector3 face, Vector3 fingers) {
-                                (palm, face, fingers) = Seated(palm, face, fingers);
-                                var fingersFlat = SafeNormal(fingers - face * Vector3.Dot(fingers, face), fingers);
-                                return AimReach(WristFor(PalmLater(palm, face), fingersFlat, face), fingersFlat, face, armNear, armFar, poleIn);
-                            }
-                            if(judging && SurfaceReachPick(hold, def.Kind, rootScale.Y, frameNow, ReachAt, out var movedReach)) {
-                                movedNow = true;
-                                hold.ReachScore = movedReach.Score;
-                            } else if(!judging) SurfaceReachDone(hold, FormattableString.Invariant($"not looked round (couldn't be judged), frame {frameNow}"));
-                        } else if(judging && (aimSettled || hold.ReachDueFor >= ReachWaitMost))
-                            hold.ReachSearchDue = SurfaceReachGate(hold, hold.ReachScore, judgedShort, rootScale.Y, frameNow, aimSettled);
-                        else if(letting)
-                            SurfaceReachDone(hold, FormattableString.Invariant($"not checked (letting go), frame {frameNow}"));
-                        else if(hold.ReachDueFor >= ReachWaitMost)
-                            SurfaceReachDone(hold, FormattableString.Invariant($"not checked (couldn't be judged in {ReachWaitMost:0.00} s), frame {frameNow}"));
-                    }
-                    // (from a landing until its check is done, and on the frame it moves: not out of the arm's reach - not let go of
-                    // for that meanwhile, its elbow's way not held but followed as for a spot in reach)
-                    // (only a spot the move could help: too near its shoulder, by about as much as it moves for. One out of
-                    // reach for the shoulder's range or a body is let go of at once, as before - never gone for first)
-                    if((reachCheck && hold.ReachMoveDue && judgedShort > 0 && judgedShort <= ReachMoveShort + 0.02f || movedNow) && hold.ReachOut) {
-                        (hold.ReachOut, hold.ElbowWay) = (false, swingBefore);
-                        var step = ArmReaching.Follow(swingAsk, ref hold.ElbowWay, poleIn, lastPole, chestTurn, hold.Weight, hold.Releasing || hold.Away, handsCheapNow, false, dt);
-                        (hold.ElbowSwing, hold.ShoulderGuess, hold.ElbowSwingCost, hold.ElbowSwingParts) = (step.Off, step.Shoulder, step.Cost, step.Parts);
-                        pole = step.Pole;
-                    }
-                    // a hand resting on the skin, asked to slide to another spot: only if the arm reaches it there - or no
-                    // worse than where it is (the anchor's own, judged above). Dragged on past what the arm reaches, it stops
-                    // at the last spot it could (before: it went on, and let go out there)
-                    // (a pair's arm some way off, a hand read wrong: not judged - gone to)
-                    // (on the surface: its palm with the same later changes as the anchor's; on the points as before it)
-                    if(slideJudge) {
-                        // (on the points not seated: as they are)
-                        var (slidePalm, slideFaceAt, slideFingersAt) = Seated(slideTarget, slideFace, slideFingers);
-                        if(hold.SurfMesh != null) slidePalm = PalmLater(slidePalm, slideFaceAt);
-                        var there = plainOffset && !handsCheapNow ? AimReach(WristFor(slidePalm, slideFingersAt, slideFaceAt), slideFingersAt, slideFaceAt, armNear, armFar, pole).Score : 0;
-                        var taken = there < ArmReaching.SlideUnder || there <= hold.ReachScore;
-                        (hold.SlideThere, hold.SlideTaken) = (there, taken);
-                        if(taken) { hold.ClickedVertex = slideVertex; hold.ClickedCloud = slideCloud; hold.ClickedHit = slideHit; hold.AnchorWheel = float.NaN; }
-                    }
-                    slideJudge = false;
-                    if(probePoles != null) probePoles[5] = pole;
-                } else if(round == 0) {
-                    // (not swung here this frame - a grip, fingering: started afresh when it is again, from where its elbow is then)
-                    hold.ElbowWay = default;
-                    hold.ReachOut = false;
-                }
-                // eased between frames, so the elbow never flips over (the swing above is already: eased again, the elbow lagged
-                // where it was put, and the shoulder's range came out off from its estimate)
-                if(round == 0) {
-                    if(lastPole != Vector3.Zero && !swingKept) pole = SafeNormal(Vector3.Lerp(lastPole, pole, 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * config.ElbowEase)), pole);
-                    if(probePoles != null) probePoles[6] = pole;
-                    hold.Pole = pole;
-                    hold.ChestPole = Vector3.Transform(pole, Quaternion.Inverse(chestTurn));
-                } else pole = hold.Pole;
-                pole = SafeNormal(pole - dir * Vector3.Dot(pole, dir), pole);
-                // natural arms: the elbow swung round from there, so the wrist can take the hand's turn (searched once a frame)
-                if(natural != null) {
-                    // (an ear / the tail / a lock of hair: which way round it the fingers go - whichever leaves the arm less
-                    // outside its ranges, each with the elbow wherever suits it. On a hold's first frame; after, only while
-                    // the arm's well outside them (twice a second at most), and only to a way clearly better - not to and fro)
-                    if(round == 0 && looseFlipGoal is { } flipGoal && (!handsCheapNow || !hold.HasArmSwing) &&
-                       (!hold.HasArmSwing || (hold.ArmBad > 10 && (DateTime.UtcNow - hold.LooseWeighedAt).TotalSeconds > 0.5))) {
-                        hold.LooseWeighedAt = DateTime.UtcNow;
-                        // (turned the other way round it, the hand puts its wrist somewhere else: the arm reaches for that)
-                        var flipToWrist = palmTarget - Vector3.Transform(palmOnHand, flipGoal) - shoulder;
-                        var flipDir = SafeNormal(flipToWrist, -Vector3.UnitY);
-                        var flipD = Math.Clamp(flipToWrist.Length(), armNear, armFar);
-                        var keepBad = ArmBadFor(pose, side, natural, dir, d, upperLength, foreLength, pole, handGoal);
-                        var flipBad = ArmBadFor(pose, side, natural, flipDir, flipD, upperLength, foreLength, pole, flipGoal);
-                        // (only the hold's very first weighing takes the better by a hair: after a gap in the posing - its elbow
-                        // and turn forgotten, nothing blending a turn-over - a near tie turned the palm right round in a frame)
-                        var first = !hold.LooseWeighed;
-                        hold.LooseWeighed = true;
-                        if(flipBad + (first ? 0.5f : 10) < keepBad) {
-                            hold.LooseFingers = -hold.LooseFingers;
-                            fingerWay = -fingerWay;
-                            hold.SmoothFingers = -hold.SmoothFingers;   // (eased on from the other way: not through nothing)
-                            handGoal = flipGoal;
-                            dir = flipDir;
-                            d = flipD;
-                            (keepBad, flipBad) = (flipBad, keepBad);
-                            // (the hand's twist taken afresh; the elbow crosses over at its own pace (NaturalArm.Follow) and the
-                            // hand's turn-over is blended - NaturalRoll / NaturalAngles kept)
-                            hold.HasNaturalTwist = false;
-                            hold.ArmGoal = null;
-                            hold.ArmWay = 0;
-                        }
-                        hold.LooseKeepBad = keepBad;
-                        hold.LooseFlipBad = flipBad;
-                    }
-                    // (a pair's arm some way off: no search - but a hold's first one always, its elbow not left at no swing)
-                    if(round == 0 && (!handsCheapNow || !hold.HasArmSwing)) PickArmSwing(pose, side, natural, dir, d, upperLength, foreLength, pole, handGoal, hold, dt, local);
-                    pole = NaturalArm.Swung(pole, dir, hold.ArmSwing);
-                    if(round == 0 && probePoles != null) probePoles[7] = pole;
-                }
-                // (swung round by its owner: last, on top of wherever it goes by itself - nothing above works against it)
-                pole = ElbowTwisted(pole, dir, hold.ElbowTwist, side);
-                var cos = Math.Clamp((upperLength * upperLength + d * d - foreLength * foreLength) / (2 * upperLength * d), -1, 1);
-                newElbow = shoulder + dir * upperLength * cos + pole * upperLength * MathF.Sqrt(1 - cos * cos);
-                reached = shoulder + dir * d;
-                armRec?.Round(hands, side, round, shoulder, elbow, wrist, palmNow, wristTarget, distance, d, dir, pole, newElbow, reached, upperLength, foreLength);
-                if(natural != null) {
-                    if(!PoseNaturalArm(body, pose, side, natural, dir, d, upperLength, foreLength, pole, handGoal, hold, round == 2, dt, touched)) break;
-                    continue;
-                }
-                RotateSubtree(body, pose, upper, shoulder, FromTo(elbow - shoulder, newElbow - shoulder), touched);
-                // the upper arm rolled round its length so the elbow's inside faces where the forearm goes (a real
-                // elbow only bends one way) - aiming alone would leave the animation's twist, bending it sideways
-                AlignElbow(body, pose, upper, fore, shoulder, newElbow, reached, touched);
-                Read(pose, fore, out var elbowNow, out _);
-                Read(pose, hand, out var wristNow, out _);
-                RotateSubtree(body, pose, fore, elbowNow, FromTo(wristNow - elbowNow, reached - elbowNow), touched);
-                // the hand and fingers: the skeleton's rest pose (none of the animation's), then turned to face the part
-                ResetToReference(body, pose, hand, touched);
-                if(!PalmNormal(body, pose, side, out var normal, out var fingers, out _)) break;
-                // one turn taking the hand's palm and fingers both where they go at once (two separate turns - the
-                // palm first - flipped about when the palm had to turn right round: a hand that twitched)
-                var turnHand = TurnFrame(fingers, normal, fingerWay, palmFace);
-                Read(pose, hand, out wristNow, out _);
-                // (the rounds before: the hand turned as far as the last round's arm will turn it - the wrist's limits too - so
-                // where its palm lands is measured right; turned all the way, then held back at the last, the palm ended off the
-                // spot and the elbow chased it)
-                if(round < 2) { RotateSubtree(body, pose, hand, wristNow, LimitedHandTurn(elbowNow, wristNow, turnHand, hold), touched); continue; }
-                // the last round: like a real arm - the hand's roll comes mostly from the forearm turning (shared out
-                // along it: the forearm, its wrist helper, the hand), the wrist itself only bends so far; past what an
-                // arm can do the hand stops short instead of snapping round
-                WristLimited(body, pose, side, fore, hand, elbowNow, wristNow, turnHand, touched, hold);
+                continue;
             }
             Phase(ref phase, "set: 6 fingers, after");
-            if(!preview) hold.Joints = ArmJointsOf(pose, upper, fore, hand, chestTurn);
+            if(!preview) hold.Joints = ArmJointsOf(pose, upper, fore, hand, chestTurn, swung);
             // the fingers curl toward the palm side; the thumb comes round a little less
             if(PalmNormal(body, pose, side, out var palmFacing, out _, out var palmAt)) {
                 hold.IntendedPalm = ToWorld(palmAt);
@@ -4164,16 +3514,12 @@ public sealed partial class Plugin {
                     var kissing = kissWeight.TryGetValue(actor, out var kissW) && kissW > 0.01f;
                     // (how far past what a shoulder does this reach takes it - let go of past it, taken again only well
                     // inside it: no flickering at the edge. Not holding hands - that's its own - nor leaning into a kiss)
-                    // (a plain hold - its elbow swung, ElbowSwing.cs: by whether the arm can get to the spot at all, worked out
-                    // there before posing, from the spot and the body alone - the shoulder, the wrist, the arm through a body,
-                    // nearer than it folds. By the shoulder as posed, a hand on your own back let go and took hold again
-                    // every two or three seconds: held, its elbow was somewhere else than let go. Not a slap or a tap)
-                    var swung = hold.SwingFrame == renderFrame && !hold.Slap && !hold.Pat;
-                    var noShoulderCheck = def.Kind == ZoneKind.Hand || kissing || swung;
+                    // (nor a plain hold - a hand on the skin, breasts, butt: by the shoulder as posed, a hand on your own back let go
+                    // and took hold again every two or three seconds. By the distance alone, and turning away. Not a slap or a tap)
+                    var plain = !grip && !looseGrip && !fingering && !hold.Slap && !hold.Pat;
+                    var noShoulderCheck = def.Kind == ZoneKind.Hand || kissing || plain;
                     var shoulderOver = noShoulderCheck ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom);
                     var shoulderBack = noShoulderCheck ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom - 10f);
-                    var reachOff = swung && !kissing && hold.ReachOut;
-                    hold.ReachBackFor = swung && hold.Away && hold.ReachScore < ArmReaching.BackUnder ? hold.ReachBackFor + Math.Clamp(dt, 0, 0.1f) : 0;
                     if(hold.Actor != actor && def.Kind != ZoneKind.Hand) {
                         // (from your chest, against the way your chest faces as animated - not the model's +Z: sat on a
                         // chair the body's turned round from that, and everyone in front of you read as behind)
@@ -4233,25 +3579,19 @@ public sealed partial class Plugin {
                         var shoulderOff = shoulderOver > 0f && !noShoulder;
                         var tooFar = distance > reach * (1 + letGo) && !kissing;
                         var riding = local && hold.Actor != actor && SelfRiding();
-                        var off = !theirs && (tooFar || turnedAway > config.FaceAwayAngle || shoulderOff || reachOff || riding);
+                        var off = !theirs && (tooFar || turnedAway > config.FaceAwayAngle || shoulderOff || riding);
                         // (on the way down to it - the legs are still taking the body there: not let go of meanwhile)
                         if(crouched != null && crouched.KissedFrame == renderFrame && crouched.To.Ok && crouched.To.Miss < 0.05f && turnedAway <= config.FaceAwayAngle) off = false;
                         hold.FarFor = off ? hold.FarFor + Math.Clamp(dt, 0, 0.1f) : 0;
-                        // (a spot the arm can't get to, and the hand hardly on its way yet - or well out of reach: at once, the
-                        // arm never goes for it)
-                        if(hold.FarFor > 0.3f || (off && reachOff && (hold.Weight < 0.5f || hold.ReachScore > ArmReaching.FarOut))) {
+                        if(hold.FarFor > 0.3f) {
                             hold.Away = true;
-                            hold.ReachBackFor = 0;
-                            hold.AwayWhy = FormattableString.Invariant($"{(tooFar ? $"too far ({distance:0.00} of {reach * (1 + letGo):0.00}) " : "")}{(turnedAway > config.FaceAwayAngle ? $"turned away {turnedAway:0}° " : "")}{(shoulderOff ? $"shoulder {shoulderOver:0}° past " : "")}{(reachOff ? $"out of the arm's reach ({hold.ReachScore:0.00}: {hold.ReachWhy}) " : "")}{(riding ? "riding " : "")}").TrimEnd();
+                            hold.AwayWhy = FormattableString.Invariant($"{(tooFar ? $"too far ({distance:0.00} of {reach * (1 + letGo):0.00}) " : "")}{(turnedAway > config.FaceAwayAngle ? $"turned away {turnedAway:0}° " : "")}{(shoulderOff ? $"shoulder {shoulderOver:0}° past " : "")}{(riding ? "riding " : "")}").TrimEnd();
                             if(!hold.Finger) LetPartGoForNow(hold);   // (fingering: no part pulled to let go of)
-                            if(local) Log.Warning(FormattableString.Invariant($"[hands] let go for now (side {side}): distance {distance:0.000} reach {reach:0.000} (past by {letGo:0.00}), turned away {turnedAway:0}° (most {config.FaceAwayAngle:0}), shoulder past its range by {shoulderOver:0}°, arm's reach {(swung ? hold.ReachScore : 0):0.00}{(reachOff ? $" ({hold.ReachWhy})" : "")}, riding {SelfRiding()}, self {hold.Actor == actor}, target {palmTarget}"));
+                            if(local) Log.Warning(FormattableString.Invariant($"[hands] let go for now (side {side}): distance {distance:0.000} reach {reach:0.000} (past by {letGo:0.00}), turned away {turnedAway:0}° (most {config.FaceAwayAngle:0}), shoulder past its range by {shoulderOver:0}°, riding {SelfRiding()}, self {hold.Actor == actor}, target {palmTarget}"));
                         }
                     } else if(theirs || (distance < reach * (1 + config.LetGoPast / 100f - 0.13f) || kissing) && turnedAway < config.FaceAwayAngle - 10 && (shoulderBack <= 0f || noShoulder) &&
-                        (!swung || kissing || hold.ReachBackFor > 0.2f) && !(local && hold.Actor != actor && SelfRiding())) {
-                        // (a plain hold: only once the spot's been well back in the arm's reach a moment - not at its edge)
+                        !(local && hold.Actor != actor && SelfRiding())) {
                         hold.Away = false; hold.FarFor = 0;
-                        // (and the arm all the way back at the animation's: its elbow's way picked afresh)
-                        if(swung && hold.Weight < 0.05f) hold.ElbowWay = default;
                         if(!hold.Finger) TakePartAgain(hold);
                     }
                 }
@@ -4260,10 +3600,7 @@ public sealed partial class Plugin {
                 if(!preview && looseGrip && LoggingOn && (DateTime.UtcNow - hold.LooseLogAt).TotalSeconds >= 0.5) {
                     hold.LooseLogAt = DateTime.UtcNow;
                     var palmAs = Vector3.Dot(SafeNormal(palmFacing, Vector3.UnitZ), SafeNormal(palmFace, Vector3.UnitZ));
-                    var armNote = natural != null
-                        ? FormattableString.Invariant($"twist wanted {hold.NaturalTwist:0}°, forearm roll {hold.NaturalRoll ?? 0:0}°, wrist {hold.NaturalAngles?.X ?? 0:0}/{hold.NaturalAngles?.Y ?? 0:0}/{hold.NaturalAngles?.Z ?? 0:0}°, arm {hold.ArmBad:0}° past its ranges, elbow swung {hold.ArmSwing:0}°")
-                        : FormattableString.Invariant($"forearm roll {hold.Roll * 180 / MathF.PI:0}° (most {MaxForearmRoll * 180 / MathF.PI:0}), wrist bend wanted {hold.WristBend * 180 / MathF.PI:0}° (most {MaxWristBend * 180 / MathF.PI:0})");
-                    Log.Warning(FormattableString.Invariant($"[hands] loose: {(local ? "your" : "a pair's")} {(side == 0 ? "left" : "right")} hand on {(hold.Actor == actor ? "own" : "their")} {def.Name}{(hold.HairLock != null ? $" ({hold.HairLock})" : "")} at {hold.GripT:0.00}, fingers {(hold.LooseFingers >= 0 ? "+" : "-")} (arm past its ranges {hold.LooseKeepBad:0}° that way, {hold.LooseFlipBad:0}° the other), palm as wanted {palmAs:0.00}, {armNote}, distance {distance:0.00} of {reach:0.00}{(hold.Away ? $", away: {hold.AwayWhy}" : "")}"));
+                    Log.Warning(FormattableString.Invariant($"[hands] loose: {(local ? "your" : "a pair's")} {(side == 0 ? "left" : "right")} hand on {(hold.Actor == actor ? "own" : "their")} {def.Name}{(hold.HairLock != null ? $" ({hold.HairLock})" : "")} at {hold.GripT:0.00}, fingers {(hold.LooseFingers >= 0 ? "+" : "-")}, palm as wanted {palmAs:0.00}, distance {distance:0.00} of {reach:0.00}{(hold.Away ? $", away: {hold.AwayWhy}" : "")}"));
                 }
                 if(local) handDebug[side] = new HandDebug {
                     Valid = true, Shoulder = ToWorld(shoulder), Elbow = ToWorld(newElbow), Wrist = ToWorld(reached),
@@ -4305,10 +3642,6 @@ public sealed partial class Plugin {
             }
             if(w < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), blendsFrom, touched, w);
             if(hold is { Slap: true, Swing: { } slapWay }) SlapNote(body, pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), slapWay);
-            if(probePoles != null)
-                ArmProbe(actor, side, hold, body, pose, rootAt, rootTurn, rootScale, palmTarget, palmFace, distance, reach, natural != null,
-                    $"{(hold.Actor == actor ? "own" : NameOf(hold.Actor))} {def.Name}{(grip ? " grip" : looseGrip ? " loose" : fingering ? " fingering" : met ? " holding" : partGrip != null ? " part" : touch ? " touch" : "")}" +
-                    $"{(onSkin ? " on skin" : "")}{(natural != null ? " natural" : "")}{(ownSteady ? " steady" : "")}{(config.AvoidBody ? " avoid" : "")}", probePoles);
             // Customize+'s own turns on the arm bones (carried down to the hand and fingers) undone, so the arm is
             // drawn just as posed here. After the blend - so what's measured next frame (the hand as wanted against as
             // drawn) is the arm as it really is - and blended in / out with it: letting go, its turns come back
@@ -4340,7 +3673,6 @@ public sealed partial class Plugin {
                 // stretch off - and past 30 cm left as it was, so it flicked between the two)
                 if(hold.Finger && hold.FollowFrame == renderFrame) FingerFollowNote(hold, body, pose, side, rootAt, rootTurn, rootScale);
             }
-            armRec?.Written(hands, side, w, cancelling, natural != null, grip, fingering, touch);
             if(strokeChain >= 0 && !hold.Releasing && !hold.Away && w > .01f && hold.Actor != dpsPropHandActor &&
                Read(pose, hand, out var wristAt, out var wristTurn))
                 strokeLinks.Add(new StrokeLink(hold, actor, side, hold.Actor, strokeChain, strokeT, strokePoint, strokeDir,
@@ -4430,7 +3762,6 @@ public sealed partial class Plugin {
     /// was), every bone took its own straight line - the arm coming back from a reach fell out of joint on the way: bones
     /// pulled apart and squashed together, their turns not matching where they were, the skin warped.</summary>
     private static unsafe void BlendArm(hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float all, Func<int, float>? each = null) {
-        if(arm96) { BlendArm96(pose, tree, blendFrom, touched, all, each); return; }
         var parents = pose->Skeleton->ParentIndices;
         var ours = new Dictionary<int, hkQsTransformf>(tree.Length);
         foreach(var index in tree) {

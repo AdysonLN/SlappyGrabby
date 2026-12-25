@@ -7,8 +7,7 @@ namespace GrabbySlappy;
 // and from behind - round the upper back, round the waist, low on the waist, hands on the breasts / the butt - and
 // reaching across yourself to the other side (breast, waist, cheek). Each: the way from the shoulder to the wrist and the
 // elbow's way round that line (model space: X your left, Y up, Z forward; the left arm - the right one mirrored).
-// The nearest examples to where the hand is going give the elbow - round the other body, not through it; then the
-// arm's kept out of both bodies (SkinTrack.cs: ClearPole).
+// The nearest examples to where the hand is going give the elbow - round the other body, not through it.
 public sealed partial class Plugin {
     private sealed record ArmExample(string Name, bool Self, Vector3 Reach, Vector3 Pole);
 

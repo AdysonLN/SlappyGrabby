@@ -213,9 +213,6 @@ public sealed partial class Plugin {
             ok.CopyTo(cloud.FrameOk, 0);
         }
         skinFramesKept.Clear();
-        torsoMadeOf = 0;
-        torsoMadeFrom = null;
-        torsoOthersFrame = -1;
     }
 
     private const float PreviewSameSpot = 0.008f;   // (m: the mouse as good as still - as Near has it)
@@ -267,10 +264,8 @@ public sealed partial class Plugin {
             Array.Clear(previewHolds);
             ForgetArmFound();
         }
-        if(!arm96) {
-            KeepSkinFrame(request.Actor);
-            if(request.Target.Actor != request.Actor) KeepSkinFrame(request.Target.Actor);
-        }
+        KeepSkinFrame(request.Actor);
+        if(request.Target.Actor != request.Actor) KeepSkinFrame(request.Target.Actor);
         fixed(hkQsTransformf* storage = copy) {
             var scratch = *source;
             scratch.ModelPose.Data = storage;
@@ -294,7 +289,7 @@ public sealed partial class Plugin {
                     // (moved on: a new hold, as a click there makes - gone on with, it was a hand slid there, which keeps the
                     // way and shape it had where the mouse came from. Only what's eased for the eye is taken along)
                     var before = continuing;
-                    if(!arm96 && before != null && Vector3.DistanceSquared(before.PreviewFrom, request.Contact) > PreviewSameSpot * PreviewSameSpot) continuing = null;
+                    if(before != null && Vector3.DistanceSquared(before.PreviewFrom, request.Contact) > PreviewSameSpot * PreviewSameSpot) continuing = null;
                     var hold = NewPlannedHold(target, hand, plan.LooseAt[i], request.Vertex, i != 0, 1f, preview: true, continuing, request.Hit);
                     if(continuing == null) {
                         hold.PreviewFrom = request.Contact;
@@ -319,7 +314,6 @@ public sealed partial class Plugin {
                 handPreviewPose = scratchPose;
                 previewLandingCloud = null;
                 (armGhostWaits, armGhostFar, armGhostAt) = (false, false, null);
-                if(arm96) KeepFrameForGhost();
                 try {
                     using(Time("preview: apply"))
                         ApplyHandSet(request.Actor, holds, false, followed, false, false, scratchPose, mesh, step);
@@ -328,7 +322,6 @@ public sealed partial class Plugin {
                     handPreviewPose = null;
                     wrapHold = null;
                     tubeOn = contactOn = false;
-                    if(arm96) PutFrameBackAfterGhost();
                 }
                 if(mesh.Count == start && !armGhostWaits) return false;
                 for(var i = 0; i < plan.Sides.Length; i++) {

@@ -349,8 +349,8 @@ public sealed partial class Plugin {
                     var rest = cloud.Vertices[hold.ClickedVertex].Rest;
                     text.Append(",\"c\":[").Append(F(rest.X)).Append(',').Append(F(rest.Y)).Append(',').Append(F(rest.Z)).Append(']');
                 }
-                // (a click the rebuilt arm may take: said before it's settled, or the old arm would start on their screens)
-                if((hold.NewArm == null && config.ArmRebuild && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin ? ToldArm.None : hold.Told) is { } arm) {
+                // (a click the measured arm may take: said before it's settled, or theirs would start with a plain one)
+                if((hold.NewArm == null && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin ? ToldArm.None : hold.Told) is { } arm) {
                     text.Append(",\"na\":"); arm.Write(text);
                     if(hold.Meet != default) text.Append(",\"nm\":[").Append(F(hold.Meet.X)).Append(',').Append(F(hold.Meet.Y)).Append(',').Append(F(hold.Meet.Z)).Append(']');   // (your other arm come to meet it: ArmMeet.cs)
                 }
@@ -905,7 +905,7 @@ public sealed partial class Plugin {
                     if(w.Arm == null && config.SnapToSkin) RequestSurface(target);
                     hold.Told = w.Arm;
                 }
-                if(hold is { Told: not null, NewArm: false } && config.SnapToSkin) RequestSurface(target);   // (shown the old way after all)
+                if(hold is { Told: not null, NewArm: false } && config.SnapToSkin) RequestSurface(target);   // (shown the plain way after all)
                 if(!ToldGrasp.Same(hold.GraspTold, w.Grasp)) hold.GraspTold = w.Grasp;
                 hold.Meet = w.Meet;
                 hold.TailDrag = w.TailDrag;
@@ -937,12 +937,11 @@ public sealed partial class Plugin {
                     var best = -1;
                     var bestDistance = float.MaxValue;
                     var lalaSkin = DrawnLalafell(target) || (owner != 0 && DrawnLalafell(owner));
-                    // (a rebuilt arm's hand may have slid onto a breast or the butt - where such an arm is shown at all: GoesTold. PR 96's too)
-                    var glides = (hold.Told != null || arm96) && !lalaSkin && !LalaGuard(target);
+                    // (a rebuilt arm's hand may have slid onto a breast or the butt - where such an arm is shown at all: GoesTold)
+                    var glides = hold.Told != null && !lalaSkin && !LalaGuard(target);
                     foreach(var v in cloud.Vertices) {
                         if(kind == ZoneKind.Skin ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind) continue;
                         if(lalaSkin && (LalaOff(v.Kind) || v.Area == TouchArea.Hips)) continue;
-                        if(v.ArmEnd && (owner != target || hold.Told != null)) continue;   // (a hand on someone else's: on their wrist, as it's sent)
                         if(sideOfPart >= 0 && !v.PartBone.EndsWith(sideOfPart == 0 ? "_l" : "_r", StringComparison.Ordinal)) continue;
                         var dist = Vector3.DistanceSquared(v.Rest, rest);
                         if(dist < bestDistance) { bestDistance = dist; best = v.Index; }

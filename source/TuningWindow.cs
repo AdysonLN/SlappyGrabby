@@ -229,21 +229,16 @@ public sealed partial class Plugin {
                 changed |= Slider("Down", ref config.ElbowDown, -1f, 2f, "%.2f", "How much the elbow points down (negative: up).");
                 changed |= Slider("Back", ref config.ElbowBack, -1f, 2f, "%.2f", "How much the elbow points back (negative: forward).");
                 changed |= Slider("Turn (deg)", ref config.ElbowTurn, -180f, 180f, "%.0f", "Swings the elbow round the shoulder-to-hand line.");
-                changed |= UiToggle("Elbow bends the other way", ref config.ElbowFlip);
-                if(ImGui.IsItemHovered()) PluginTip.Text("Tick if the arm bends backwards at the elbow. Only for a hand that's holding something.");
-                changed |= UiToggle("Keep the arm out of the body", ref config.AvoidBody);
-                if(ImGui.IsItemHovered()) PluginTip.Text("Penis grip: swings the elbow a little (75 degrees at most) if the arm would sink into your\nwaist / belly / hips. A light touch and the shoulder / armpit don't count.");
-                changed |= Slider("Arm thickness", ref config.ArmClearance, 0.3f, 2.5f, "%.2f", "How thick the arm counts as when keeping it out of the body (1 = about 8 cm upper arm, 6.5 cm forearm).");
                 changed |= Slider("Elbow speed", ref config.ElbowEase, 1f, 30f, "%.0f", "How quickly the elbow follows (higher: snappier, lower: smoother).");
                 if(ImGui.Button("Reset elbow")) {
                     config.ElbowOut = 1f; config.ElbowDown = 0.5f; config.ElbowBack = 0.35f; config.ElbowTurn = 0;
-                    config.AvoidBody = false; config.ArmClearance = 1f; config.ElbowEase = 6f;
+                    config.ElbowEase = 6f;
                     changed = true;
                 }
                 ImGui.SameLine();
                 if(ImGui.Button("Copy elbow values")) ImGui.SetClipboardText(string.Create(CultureInfo.InvariantCulture,
                     $"Elbow: out {config.ElbowOut:0.##}, down {config.ElbowDown:0.##}, back {config.ElbowBack:0.##}, turn {config.ElbowTurn:0}, " +
-                    $"avoid body {config.AvoidBody}, arm thickness {config.ArmClearance:0.##}, speed {config.ElbowEase:0}"));
+                    $"speed {config.ElbowEase:0}"));
                 ImGui.TreePop();
             }
             var thick = config.PenisRadius * 200;
@@ -282,13 +277,6 @@ public sealed partial class Plugin {
             if(ImGui.Button("Copy hand values")) ImGui.SetClipboardText(string.Create(CultureInfo.InvariantCulture,
                 $"Hands: distance {config.HandDistance * 100:0.#} cm, finger curl {config.FingerCurl:0}, thumb curl {config.ThumbCurl:0}, " +
                 $"palm turn {config.PalmTurn:0}, elbow drop {config.ElbowDrop:0.##}, penis thickness {config.PenisRadius * 200:0.#} cm, flip palm {config.FlipPalm}"));
-            // (dev: the arm recorder - ArmRecord.cs; also from XIV Bridge: ArmRecordStart / ArmRecordStop)
-            if(plugin.ArmRecording) { if(ImGui.Button("Stop the arm recording")) _ = plugin.ArmRecordStop(); }
-            else if(ImGui.Button("Record the arm")) plugin.ArmRecordStart("tuning");
-            if(ImGui.IsItemHovered()) PluginTip.Text("Records your bones, your hands' asks and answers and the bodies' rig and skin, frame by frame,\n" +
-                "to the plugin's config folder (arm-records). Stops by itself after 90 s.");
-            ImGui.SameLine();
-            ImGui.TextUnformatted(plugin.ArmRecordStatus);
         }
 
         private static readonly (string Label, float Min, float Max, string Tip)[] TuneRows = {

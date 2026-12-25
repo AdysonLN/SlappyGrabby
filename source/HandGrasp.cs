@@ -7,16 +7,16 @@ using System.Text.Json;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using Ape;
-using SolvedArm = Ape.ArmPose;   // (Slappy's own ArmPose and ArmWay are other things)
+using SolvedArm = Ape.ArmPose;
 using ArmPath = Ape.ArmWay;
 
 namespace GrabbySlappy;
 
 // A hand DPS held by the shape of what it holds (APE's ArmGrasp, its docs/arm.md "Round a shaft, into an opening"): a
 // stroking hand round the measured shaft, a fingering hand's middle finger into the measured opening - the whole arm worked
-// out, out of both bodies. Behind Rebuilt arm and Measured spots; whatever it can't hold goes the old way (Hands.cs).
+// out, out of both bodies. Behind Measured spots; whatever it can't hold goes the plain way (Hands.cs).
 //  - the shaft's place along it and the fingering's depth come from the stroke as before; the hand goes along with its choices;
-//  - settled once it's held, or refused (the old way then, for the rest of the hold); the bodies are waited for a moment;
+//  - settled once it's held, or refused (the plain way then, for the rest of the hold); the bodies are waited for a moment;
 //  - the shaft stands for itself as a tube: its own mesh is left out of the questions (BodyData.Shaft);
 //  - the pairs are told the choices (GraspTold), and make the hand again on their own measure of the shaft or the opening.
 public sealed partial class Plugin {
@@ -35,15 +35,15 @@ public sealed partial class Plugin {
     }
 
     private readonly GraspHand?[] graspHands = new GraspHand?[2];
-    private const float GraspWait = 2f;                              // seconds the bodies are waited for before it goes the old way
+    private const float GraspWait = 2f;                              // seconds the bodies are waited for before it goes the plain way
     private const float GraspRubDepth = 0.005f, GraspInDepth = 0.027f;   // m past the entry, her size: rubbing her, and in - the finger's own stroke, the hand stays
-    private const float GraspLostFor = 0.5f;                         // seconds a held arm that can't follow keeps its last pose before it goes the old way
+    private const float GraspLostFor = 0.5f;                         // seconds a held arm that can't follow keeps its last pose before it goes the plain way
     private const int GraspFingers = 0b10;                           // the middle finger in, as the old pose has it
 
     /// <summary>Whether this hold of yours may go by the grasp this frame: the settings, a stroking grip or fingering, nothing the
-    /// old way alone knows. Settled false once it's been refused.</summary>
+    /// plain way alone knows. Settled false once it's been refused.</summary>
     private bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
-        hold.Grasp != false && config.ArmRebuild && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
+        hold.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
         (grip && hold.Stroking && !hold.Finger && PropShaftOf(hold.Actor) == null || fingering && hold.FingerHole is { } hole && HoleLeftAlone(hole, hold.FingerWhich)) &&
         !LalaGuard(actor) && !LalaGuard(hold.Actor);
 
@@ -55,7 +55,7 @@ public sealed partial class Plugin {
 
     /// <summary>
     /// A hand DPS of yours held by its grasp: the arm worked out and written, the way there and back round your body. While it's
-    /// looked for, or the bodies are made, the arm stays as animated (the hand comes in from there once it's held). False: the old
+    /// looked for, or the bodies are made, the arm stays as animated (the hand comes in from there once it's held). False: the plain
     /// way poses it - refused, lost, waited for too long (then for the rest of the hold), or letting go of one never held.
     /// </summary>
     private unsafe bool PoseGrasp(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest,
@@ -110,7 +110,7 @@ public sealed partial class Plugin {
                     (mine.Pose, hold.Grasp, hold.GraspWaited, hold.Away, mine.Lost) = (mine.Grasp.Pose, true, 0, false, 0);
                     hold.GraspTold = ToldGrasp.Of(mine.Grasp.Tell(), hold.GraspTold);
                 } else if(state == ArmState.Refused) return GraspNot(hold, side, "no arm holds it");
-                // (past its reach or its joints for a moment: the last pose stays - only for good does it go the old way)
+                // (past its reach or its joints for a moment: the last pose stays - only for good does it go the plain way)
                 else if(state == ArmState.Lost && (mine.Lost += Math.Clamp(dt, 0f, 0.1f)) > GraspLostFor) return GraspNot(hold, side, "its arm can't follow");
             }
         }
@@ -139,7 +139,7 @@ public sealed partial class Plugin {
 
     /// <summary>
     /// Not held by its grasp yet: the arm left as animated, the hand not there (it comes in from the animation once held). Waited
-    /// for too long - the time a body's still being made isn't counted - it goes the old way. False: that, or it's being let go of.
+    /// for too long - the time a body's still being made isn't counted - it goes the plain way. False: that, or it's being let go of.
     /// </summary>
     private unsafe bool GraspWaits(HandHold hold, int side, hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, float dt, string why, bool making) {
         if(hold.Releasing) return false;
@@ -152,9 +152,9 @@ public sealed partial class Plugin {
         return true;
     }
 
-    /// <summary>The old way for the rest of the hold.</summary>
+    /// <summary>The plain way for the rest of the hold.</summary>
     private bool GraspNot(HandHold hold, int side, string why) {
-        if(LoggingOn) Log.Information($"[grasp] your {SideName[side]} hand goes the old way: {why}");
+        if(LoggingOn) Log.Information($"[grasp] your {SideName[side]} hand goes the plain way: {why}");
         (hold.Grasp, hold.GraspTold) = (false, null);
         if(graspHands[side] is { } mine && mine.Hold == hold) (mine.Hold, mine.Pose) = (null, null);
         return false;
@@ -172,7 +172,7 @@ public sealed partial class Plugin {
     /// <summary>
     /// A pair's hand DPS from the grasp they told, made on their bones here with this screen's own measure of the shaft or the
     /// opening and the stroke as it runs here. False: not this way this frame (not measured here, their bones not ready, or no arm
-    /// comes of it here) - the old way shows it.
+    /// comes of it here) - the plain way shows it.
     /// </summary>
     private unsafe bool PoseToldGrasp(HandHold hold, int side, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
@@ -209,7 +209,7 @@ public sealed partial class Plugin {
                 arm.Way.Release();
                 return false;
             }
-            if(arm.Arm == null) hold.Weight = 0;   // (shown the old way till now: this arm comes in from nothing, as a told arm does)
+            if(arm.Arm == null) hold.Weight = 0;   // (shown the plain way till now: this arm comes in from nothing, as a told arm does)
             (arm.Arm, hold.Away) = (here, false);
         }
         if(arm.Arm is not { } goal || !frame.IsValid) return false;
@@ -277,7 +277,7 @@ public sealed partial class Plugin {
 
         public static bool Same(ToldGrasp? a, ToldGrasp? b) => a == b || a != null && b != null && a.n.AsSpan().SequenceEqual(b.n);
 
-        /// <summary>From a pair: null for anything that isn't a grasp - then the old way shows the hand.</summary>
+        /// <summary>From a pair: null for anything that isn't a grasp - then the plain way shows the hand.</summary>
         public static ToldGrasp? Read(JsonElement hold) {
             if(!hold.TryGetProperty("ng", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() is not (Count or Count + 1)) return null;   // (an older sender's: no share)
             var n = new float[a.GetArrayLength()];

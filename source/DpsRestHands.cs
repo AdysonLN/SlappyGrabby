@@ -8,9 +8,10 @@ namespace GrabbySlappy;
 // Your free hands resting on the one you're in a DPS with (Settings.DpsRestHands): on their hips,
 // thighs, butt or breasts as APE measured them, each hand on the side of them nearer it. Plain holds on their skin,
 // made as a hug's are, through the rebuilt arm only (ArmHold.cs): it holds there, or it's refused and the arm stays as
-// animated - never the old arm, which can go through them (Hands.cs drops it then, and it's tried again a few seconds on).
+// animated - never one placed without minding them, which can go through them (Hands.cs drops it then, and it's tried again a
+// few seconds on).
 // A hand taken off by anything else (a key, another hold) isn't put back till that DPS is over; a mouse grab's let go
-// leaves them be. Needs ArmRebuild and MeasuredSpots; never in GPose (put back after), in a hug, on a hand DPS, with a
+// leaves them be. Needs MeasuredSpots; never in GPose (put back after), in a hug, on a hand DPS, with a
 // titjob between your breasts, on a Lalafell or a child (not measured).
 public sealed partial class Plugin {
     private const float DpsRestNear = 0.03f;   // (m, at rest: the skin point taken is this near the measured spot at most)
@@ -22,7 +23,7 @@ public sealed partial class Plugin {
     private int dpsRestWhere;
     private double dpsRestSeen;
 
-    private bool DpsRestWanted => config.DpsRestHands > 0 && config.ArmRebuild && config.MeasuredSpots && config.UseHands && config.Enabled;
+    private bool DpsRestWanted => config.DpsRestHands > 0 && config.MeasuredSpots && config.UseHands && config.Enabled;
 
     /// <summary>Who your hands may rest on: the first you're in a DPS with that isn't one into a hand (0: nobody).</summary>
     private nint DpsRestPartner(nint me) {
@@ -78,7 +79,7 @@ public sealed partial class Plugin {
         if(!Free(0) && !Free(1)) return;
         RequestSkin(partner);
         RequestSurface(partner);
-        // (their body and the two of you made ready for the rebuilt arm - UpdateArmBody: else it'd go the old way)
+        // (their body and the two of you made ready for the rebuilt arm - UpdateArmBody: else it'd be left off)
         if(MeasuredFor(partner) is not { } m || !armScenes.TryGetValue(partner, out var scene) || scene.Theirs is not { } theirs ||
            !skins.TryGetValue(partner, out var cloud) || !cloud.Done || cloud.Surface != theirs.Mesh ||
            !skins.TryGetValue(me, out var mine) || mine.Surface != scene.Mine.Mesh ||

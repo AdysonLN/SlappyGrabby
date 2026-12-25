@@ -9,7 +9,7 @@ using Ape;
 
 namespace GrabbySlappy;
 
-// The hover preview of a hand that'd go the rebuilt way (ArmHold.cs): the arm the click will bring, not the old way's. A
+// The hover preview of a hand that'd go the rebuilt way (ArmHold.cs): the arm the click will bring, not the plain way's. A
 // search is tens of milliseconds, so it's done in the background, and the ghost made of what it found. Clicked there, the
 // hold takes that arm over instead of looking again.
 // Who owns what:
@@ -26,7 +26,7 @@ public sealed partial class Plugin {
         public readonly ArmBody Mine = of.Mine.Apart();
         public readonly ArmBody? Theirs = of.Theirs?.Apart();
         public PoseInput Them;
-        public volatile bool Broken;                       // (a search threw: the old ghost from then on, not an error every frame)
+        public volatile bool Broken;                       // (a search threw: the plain ghost from then on, not an error every frame)
         // the search's:
         private ArmScene? scene;
         private readonly ArmSlide?[] slides = new ArmSlide?[2];
@@ -97,17 +97,17 @@ public sealed partial class Plugin {
     private long armLookingSince;              // with nothing to show for it (0: there is)
     private long armWantedAt;                  // when a ghost last asked for the newest search
     private bool armRefusedOnce;               // the arm shown wasn't held any more, nor was there another: shown till that's so twice in a row
-    private bool armGhostWaits, armGhostFar;   // the ghost just made: none yet, it's still looked for; the old one, but nothing holds it there
+    private bool armGhostWaits, armGhostFar;   // the ghost just made: none yet, it's still looked for; the plain one, but nothing holds it there
     private Vector3? armGhostAt;               // ...it's of where the mouse was a moment ago: there (world)
     private const float ArmLookTick = 1 / 30f, ArmLookGoesOn = 0.1f, ArmLookGone = 0.025f, ArmLookStays = 0.1f, ArmShownNear = 0.01f;   // s, a tick and what a shown one's gone on by (the most a slide takes at once); m the mouse goes on for: a search to be stopped, a ghost not to stay behind; and a click to be where it was shown
     private const int ArmLookSettles = 30;     // so many ticks of holding it
-    private const long ArmLookWait = 250, ArmLookAgain = 150, ArmRefusedFor = 2000, ArmShownWithin = 600, ArmUnwanted = 300;   // ms: till the old ghost's shown; till an arm shown is made sure of again, one refused looked for again; how old one may be that's taken over by a click (which waits 180 before it's a grab); till a search no ghost asks for any more is stopped
+    private const long ArmLookWait = 250, ArmLookAgain = 150, ArmRefusedFor = 2000, ArmShownWithin = 600, ArmUnwanted = 300;   // ms: till the plain ghost's shown; till an arm shown is made sure of again, one refused looked for again; how old one may be that's taken over by a click (which waits 180 before it's a grab); till a search no ghost asks for any more is stopped
 
-    /// <summary>Every frame, after the ghost: what was made for bodies that are gone, or with the switch off, let go of. And a search
+    /// <summary>Every frame, after the ghost: what was made for bodies that are gone let go of. And a search
     /// no ghost asks for any more (the mouse off them, on a breast) - but not so soon that a press turning into a grab couldn't take it over.</summary>
     private void DropArmLooks() {
         for(var i = 0; i < 2; i++) {
-            if(armLooks[i] is not { } look || config.ArmRebuild && armScenes.TryGetValue(look.Of.On, out var scene) && scene == look.Of) continue;
+            if(armLooks[i] is not { } look || armScenes.TryGetValue(look.Of.On, out var scene) && scene == look.Of) continue;
             armLooks[i] = null;
             if(armSeen?.Look == look || armAsked?.Look == look) ForgetArmFound();
         }
@@ -152,7 +152,7 @@ public sealed partial class Plugin {
     /// <summary>
     /// The ghost of a hand that goes the rebuilt way: asked for as <see cref="PoseNewArm"/> will (spot, outward and fingers as
     /// there), and the last arm found put on the preview's own pose and captured. True: that's done, or it's still being looked
-    /// for (armGhostWaits). False: the old ghost - none holds it there (armGhostFar: nor would leaning), or it takes too long.
+    /// for (armGhostWaits). False: the plain ghost - none holds it there (armGhostFar: nor would leaning), or it takes too long.
     /// </summary>
     private unsafe bool PreviewNewArm(HandHold hold, int side, nint actor, Body body, hkaPose* pose, Vector3 spot, Vector3 outward, Vector3 fingers,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, GhostMesh mesh) {

@@ -127,15 +127,12 @@ public sealed partial class Plugin {
         public int ClimaxPosedFrame = -1;
         public Matrix4x4[] FrameMats = Array.Empty<Matrix4x4>(), RestUndo = Array.Empty<Matrix4x4>();
         public bool[] FrameOk = Array.Empty<bool>();
-        public int[]? TorsoBones, TorsoBonesHalf;   // (the bones its torso's points hang off - all / every other one's - each once)
         // the skin as a surface of triangles (SkinSurfaceGame.cs): built when asked for (RequestSurface), dropped again
-        // when not asked for a while - null: none now. Published last, after the kept points' Surf and the capsules (round
-        // the body's bones, for the arms to keep out of): read those only while it isn't null
+        // when not asked for a while - null: none now. Published last, after the kept points' Surf: read those only while it
+        // isn't null
         public volatile SurfaceMesh? Surface;
         public SurfacePick? SurfacePickScratch;            // (the mouse's look over that surface: the pick's own arrays, UI side only)
         public SurfaceLanding? SurfaceLandScratch;         // (a hand landing on that surface: its own arrays, the bone update only)
-        public BoneCapsule[] Capsules = Array.Empty<BoneCapsule>();
-        public CapsuleFit[] CapsuleFits = Array.Empty<CapsuleFit>();   // (how well each of those fits its skin: dev readout only)
         public string SurfaceNote = string.Empty;          // (its summary and pieces, for the dev window)
         public long SurfaceUsedAt;                         // (ms: last asked for)
         public long SurfaceFailedAt = long.MinValue / 2;   // (ms: its last build failed then - not tried again for a while)
@@ -192,17 +189,12 @@ public sealed partial class Plugin {
             if(!skins.TryRemove(new KeyValuePair<nint, SkinCloud>(who, cloud))) continue;
             // (and what was made from it: they'd keep it)
             skinUpgrades.Remove(who);
-            armTubeRest.Remove(who);
             dpsTips.Remove(who);
             toyNippleRest.Remove(who);
             ringSkins.Remove(who);
             hairSets.TryRemove(who, out _);
             collideSkins.Remove(cloud);
-            if(handBodies.TryGetValue(who, out var hands)) hands.SkinPlaces = null;
-            if(bodies.TryGetValue(who, out var body)) body.SkinPlaces = null;
         }
-        // (an arm as it was last drawn holds on to its hold, and that to the skin it's on: no use after 3 frames - ComeFromLast)
-        foreach(var (arm, drawn) in drawnArms) if(renderFrame - drawn.Frame > 3) drawnArms.Remove(arm);
     }
 
     internal void ForgetSkins() { skins.Clear(); skinUpgrades.Clear(); tailKnown.Clear(); SkinNote = string.Empty; }
@@ -313,7 +305,6 @@ public sealed partial class Plugin {
             else if(!skins.TryRemove(new KeyValuePair<nint, SkinCloud>(actor, old))) return;
         }
         var cloud = new SkinCloud { Signature = signature ?? Signature(actor), CheckedAt = now, IncludeGhostHand = ghostHand };
-        if(arm96) (cloud.By96, cloud.Mesh) = (true, actor == (SelfActor()?.Address ?? 0) ? new() : null);
         if(beside) {
             if(skinUpgrades.Count > 32) skinUpgrades.Clear();
             skinUpgrades[actor] = (old!, cloud);
@@ -373,7 +364,6 @@ public sealed partial class Plugin {
     /// every mesh's triangles are read too, and the surface is built from them for that skin - this one's thrown away.</param>
     private void LoadSkin(SkinCloud cloud, List<string> files, Dictionary<string, string> gamePaths, BaseHandFile[] baseHands,
         (SkinCloud Real, System.Diagnostics.Stopwatch Clock)? surfaceFor = null) {
-        if(cloud.By96) { LoadSkin96(cloud, files, gamePaths, baseHands); return; }
         // a file's name for its race / slot: the game path it stands in for, if known
         string Known(string file) => gamePaths.TryGetValue(file, out var game) && !string.IsNullOrEmpty(game) ? game : file;
         var parts = SkinBones();
@@ -767,7 +757,7 @@ public sealed partial class Plugin {
             spin[b] = Quaternion.Normalize(turn * restUndo[b]);
         }
         foreach(var v in cloud.Vertices) {
-            if(v.ArmEnd || (only != null && v.Kind != only && v.Kind != also)) continue;
+            if(only != null && v.Kind != only && v.Kind != also) continue;
             if(keep != null && !keep(v)) continue;
             var sum = Vector3.Zero;
             var facing = Vector3.Zero;
@@ -1290,7 +1280,7 @@ public sealed partial class Plugin {
         var bones = new List<int>();
         foreach(var n in list) {
             var v = cloud.Vertices[n];
-            if(!ZoneDef.Touchable(v.Kind) && !(cloud.By96 && ZoneDef.GlidesOver(v.Kind))) continue;
+            if(!ZoneDef.Touchable(v.Kind)) continue;
             low = Vector3.Min(low, v.Rest);
             high = Vector3.Max(high, v.Rest);
             foreach(var bone in v.Bones) if(!bones.Contains(bone)) bones.Add(bone);
@@ -1466,7 +1456,6 @@ public sealed partial class Plugin {
     /// a hand, or a spot beside what's under the cursor.</param>
     private bool MeshPick(Vector2 mouse, Vector3 camera, IEnumerable<nint> actors, out nint actor, out ZoneKind kind, out int side, out int vertex, out SurfaceHit hit,
         int? hand = null) {
-        if(arm96) { hit = default; return MeshPick96(mouse, camera, actors, out actor, out kind, out side, out vertex, hand); }
         actor = 0; kind = default; side = -1; vertex = -1; hit = default;
         if(!ScreenProjection.TryGet(out var projection)) return false;
         var pickHand = hand ?? PickHandNow;
@@ -1705,7 +1694,6 @@ public sealed partial class Plugin {
         if(cloud.Rest.TryGetValue(side == 0 ? "j_te_l" : "j_te_r", out var wrist)) {
             var nearest = float.MaxValue;
             for(var i = 0; i < cloud.Vertices.Count; i++) {
-                if(cloud.Vertices[i].ArmEnd) continue;
                 var d = Vector3.DistanceSquared(cloud.Vertices[i].Rest, wrist.At);
                 if(d < nearest) { nearest = d; best = i; }
             }

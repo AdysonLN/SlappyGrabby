@@ -19,9 +19,6 @@ public sealed partial class Plugin {
     private (int Side, double At, Vector2 Mouse) holdElbowTap = (-1, 0, default);
     private (int Side, float Off, bool Over, bool Held)? holdElbowLight;
 
-    private static Vector3 ElbowTwisted(Vector3 pole, Vector3 dir, float degrees, int side) =>
-        degrees == 0 ? pole : Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(dir, degrees * MathF.PI / 180 * (side == 0 ? -1 : 1)));
-
     /// <summary>(Once a frame) an elbow on its way to where it's told.</summary>
     private static void EaseElbow(HandHold hold, float dt, int frame) {
         if(float.IsNaN(hold.ElbowGoal) || hold.ElbowEased == frame) return;
@@ -45,7 +42,7 @@ public sealed partial class Plugin {
     private static int ElbowTaken(int button, int over, int holding) =>
         holding < 0 ? over : button == holding ? -1 : over >= 0 ? over : holding;
 
-    private bool HoldElbowFree(int side) => hands[side] is { Releasing: false, Slap: false, Away: false } hold && hold.Here > .9f && renderFrame - hold.Joints.Frame <= 3;
+    private bool HoldElbowFree(int side) => hands[side] is { Releasing: false, Slap: false, Away: false } hold && hold.Weight > .9f && renderFrame - hold.Joints.Frame <= 3;
 
     /// <summary>The arm to take by its elbow: one that's holding something, or one that's doing nothing (<paramref name="idle"/>).</summary>
     private bool ElbowJoints(int side, out ArmJoints arm, out bool idle) {

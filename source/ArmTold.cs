@@ -69,7 +69,7 @@ public sealed partial class Plugin {
             text.Append(']');
         }
 
-        /// <summary>From a pair: null for anything that isn't an arm - then the old way shows the hand.</summary>
+        /// <summary>From a pair: null for anything that isn't an arm - then the plain way shows the hand.</summary>
         public static ToldArm? Read(JsonElement hold) {
             if(!hold.TryGetProperty("na", out var a) || a.ValueKind != JsonValueKind.Array) return null;
             if(a.GetArrayLength() == 0) return None;
@@ -126,7 +126,7 @@ public sealed partial class Plugin {
     private const float ToldOffFor = 0.4f;   // seconds an arm that can't be made here of what's told waits before it goes back
     private const float ToldTakes = 0.15f, ToldJump = 0.12f;   // seconds to what's just been told: a bit longer than till it's told again, so it doesn't stop in between; metres it goes over, not along the skin
     private const float SkinNearEnough = 0.05f;   // m from a skin point its spot is: further, it may be another limb's
-    private const float ToldWait = 5f;      // seconds till the old way shows a hold that can't be shown this way
+    private const float ToldWait = 5f;      // seconds till the plain way shows a hold that can't be shown this way
     private const int ToldKeep = 1800;      // frames someone's bones are kept unused
     private const int ToldWaysMost = 8;     // ways looked for in a frame, everybody's together: a crowd's arms start a few at a time
     private (int Frame, int Count) toldWays;
@@ -224,12 +224,11 @@ public sealed partial class Plugin {
         var (best, off) = (-1, float.MaxValue);
         foreach(var i in RestNear(cloud, rest)) {
             var v = cloud.Vertices[i];
-            if(v.ArmEnd) continue;
             var d = Vector3.DistanceSquared(v.Rest, rest);
             if(d < off && Vector3.Dot(v.RestNormal, facing) > 0.2f) (best, off) = (i, d);
         }
         if(best >= 0) return best;
-        for(var i = 0; i < cloud.Vertices.Count; i++) if(!cloud.Vertices[i].ArmEnd && Vector3.DistanceSquared(cloud.Vertices[i].Rest, rest) is var d && d < off) (best, off) = (i, d);
+        for(var i = 0; i < cloud.Vertices.Count; i++) if(Vector3.DistanceSquared(cloud.Vertices[i].Rest, rest) is var d && d < off) (best, off) = (i, d);
         return best;
     }
 
@@ -276,7 +275,7 @@ public sealed partial class Plugin {
 
     /// <summary>
     /// A pair's hand on skin: its arm as they told it, put on their bones here. Told there's none, or it's none here, their arm is left
-    /// as animated. False: it can't be shown this way, the old one takes over.
+    /// as animated. False: it can't be shown this way, the plain one takes over.
     /// </summary>
     private unsafe bool PoseToldArm(HandHold hold, int side, nint actor, Body body, hkaPose* pose, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale,
         Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
@@ -294,7 +293,7 @@ public sealed partial class Plugin {
         var fresh = hold.NewArm != true;
         hold.NewArm = true;
         hold.HasWantedHand = false;
-        hold.SmoothFace = hold.SmoothFingers = Vector3.Zero;   // (shown the old way again: from there, not from before)
+        hold.SmoothFace = hold.SmoothFingers = Vector3.Zero;   // (shown the plain way again: from there, not from before)
         var arm = sides[side];
         if(arm.Frame < renderFrame - 1) {   // (not shown meanwhile: off the screen, say)
             (arm.Hold, arm.Told, arm.Arm, arm.From, arm.Weight, arm.Off, arm.OffFor, arm.Came) = (hold, null, null, null, 0, false, 0, false);
@@ -308,7 +307,7 @@ public sealed partial class Plugin {
             arm.Way.Release();
         }
         arm.Hold = hold;
-        if(fresh && arm.Arm == null) hold.Weight = 0;   // (taken over from a hold shown the old way: this arm comes in from nothing)
+        if(fresh && arm.Arm == null) hold.Weight = 0;   // (taken over from a hold shown the plain way: this arm comes in from nothing)
 
         var tree = Subtree(body, pose, ArmRoot(body, pose, side));
         foreach(var index in tree)

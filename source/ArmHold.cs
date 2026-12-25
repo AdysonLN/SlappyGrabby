@@ -9,14 +9,15 @@ using System.Threading.Tasks;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using Ape;
-using SolvedArm = Ape.ArmPose;   // (Slappy's own ArmPose, ArmWay and ArmAsk are other things)
+using SolvedArm = Ape.ArmPose;
 using ArmPath = Ape.ArmWay;
 
 namespace GrabbySlappy;
 
 // The rebuilt arm (APE's docs/arm.md): a hand of yours resting on skin, your own or someone else's, held by an arm a
-// person could make and that stays out of both bodies - or none, and the arm is left as animated. Behind
-// Settings.ArmRebuild, for a plain hold only; everything else goes the old way (Hands.cs).
+// person could make and that stays out of both bodies - or none, and the arm is left as animated. For a plain hold
+// only; everything else goes the plain way: the hand put where it holds, the arm to it placed by APE from the skeleton
+// alone (Hands.cs, PosedArm.cs).
 //  - only your own hands are worked out, a pair's arms are told by them (ArmTold.cs): what it costs doesn't grow with a crowd;
 //  - that's done in the background, a frame behind (ArmWork): a search is milliseconds, which your frames don't wait for;
 //  - a body as APE wants it is made in the background, once per surface and skeleton: yours, and those you hold or
@@ -415,22 +416,16 @@ public sealed partial class Plugin {
     private const int ArmSettleMost = 3000;   // ...and so many seconds ahead at most, for so many questions, is an arm that's found taken at once
     private static readonly Part[][] ArmOwn = [[new(0, 0, 1)], [new(0, 0, 2)]], ArmOwnBoth = [[new(0, 0, 1), new(0, 0, 2)], [new(0, 0, 2), new(0, 0, 1)]];   // the arm that's posed; and your other one too
 
-    /// <summary>UI thread: keeps your body prepared while the switch is on, and those you hold or rest the mouse on - so
+    /// <summary>UI thread: keeps your body prepared, and those you hold or rest the mouse on - so
     /// they're there when you click. Not everyone the mouse passes: in a crowd that was a body after the other.</summary>
     private void UpdateArmBody() {
         if(armHandsFrame < renderFrame - 60) DropArmHands();
         if(armMaking is { IsCompleted: false }) return;
-        if(!config.ArmRebuild && arm96) {   // (not before your hands have let go: WhichArm)
-            if(armBodiesAsked.Count == 0) return;
-            armBodies.Clear(); armScenes.Clear(); armBodiesAsked.Clear(); armScenesAsked.Clear();
-            graspHands[0] = graspHands[1] = null;
-            return;
-        }
         if(Client.IsGPosing || Objects.LocalPlayer?.Address is not { } me) return;
         RequestSkin(me);
         RequestSurface(me);
         if(PrepareArm(me, me)) return;
-        // (one taken before they were ready goes the old way to its end: made all the same, the next click has them)
+        // (one taken before they were ready goes the plain way to its end: made all the same, the next click has them)
         foreach(var hold in hands)
             if(hold is { Releasing: false } && (hold.NewArm != false || ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin) && hold.Actor != me && PrepareArm(me, hold.Actor)) return;
         // (a hand DPS on them that may go by its grasp - HandGrasp.cs: their skin too, it's what the arm keeps out of)
@@ -615,7 +610,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whether this hold goes the new way: settled on its first frame - the bodies prepared by then - and kept,
-    /// so an arm never changes from one way to the other while it's held (but for a kiss or the like, which only the old
+    /// so an arm never changes from one way to the other while it's held (but for a kiss or the like, which only the plain
     /// way knows).</summary>
     private unsafe bool NewArmFor(HandHold hold, nint actor, hkaPose* pose, bool local, bool afterKiss) {
         if(hold.NewArm == false) return false;
@@ -626,14 +621,14 @@ public sealed partial class Plugin {
 
     /// <summary>...what it goes by, for the hover preview's too.</summary>
     private unsafe bool NewArmCould(HandHold hold, nint actor, hkaPose* pose, bool afterKiss) {
-        var plain = (config.ArmRebuild || hold.NewArm == true) && !afterKiss && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && !Client.IsGPosing &&
+        var plain = !afterKiss && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && !Client.IsGPosing &&
             !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
             (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !kissWeight.ContainsKey(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
         return plain && (hold.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaGuard(hold.Actor)));
         bool Fresh(nint who, ArmBody made) => skins.TryGetValue(who, out var cloud) && cloud.Surface == made.Mesh;
     }
 
-    /// <summary>The bodies prepared for this hold, if they're still the ones there. (Riding: nobody else's - the old way lets go.)</summary>
+    /// <summary>The bodies prepared for this hold, if they're still the ones there. (Riding: nobody else's - the plain way lets go.)</summary>
     private unsafe ArmScene? SceneFor(HandHold hold, nint actor, hkaPose* pose) =>
         (hold.Actor == actor || !SelfRiding()) && armScenes.TryGetValue(hold.Actor, out var scene) && (scene.Theirs == null) == (hold.Actor == actor) && SkeletonOf(scene.Mine, pose) && (scene.Theirs is not { } theirs || PoseOfThem(hold.Actor, theirs) != null) ? scene : null;
 
@@ -650,7 +645,7 @@ public sealed partial class Plugin {
     /// A hand of yours on skin: its arm, worked out in the background, put on your bones - or, with none that can hold it there, left as
     /// animated (the hold's then Away, looked for again as the spot or the body moves). The spot, the way the skin faces
     /// there and the way the fingers point: your model space, as drawn. The hand needn't be on that spot: see NewArmSpot. Without a way it faces (not known this frame) the
-    /// arm stays as it is. False: your skeleton was made anew, the old way takes over.
+    /// arm stays as it is. False: your skeleton was made anew, the plain way takes over.
     /// </summary>
     private unsafe bool PoseNewArm(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, Vector3 spot, Vector3 outward, Vector3 fingers, Vector3 rootScale,
         Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
@@ -871,7 +866,7 @@ public sealed partial class Plugin {
         for(var round = 0; round < 2; round++) {
             var twist = round == 0 ? hold.ElbowTwist : mine.Twist;
             if(twist == 0) break;
-            // (APE's swing goes the other way round the arm's line than ElbowTwisted's)
+            // (APE's swing goes the other way round the arm's line than the hold's)
             var swung = rig.Build(frame, told with { Swing = told.Swing - twist }, out var shortBy);
             if(!swung.Reaches || shortBy > 0.005f || ArmLimits.Keep(swung.Angles).Most > most) continue;
             mine.Twist = twist;
@@ -885,6 +880,7 @@ public sealed partial class Plugin {
     private static unsafe int ArmRoot(Body body, hkaPose* pose, int side) => BoneIndex(body, pose, side == 0 ? "j_sako_l" : "j_sako_r");
 
     /// <summary>An arm worked out on a body, as drawn, onto the bones.</summary>
+    /// <remarks>All of it worked out first: with a number gone wrong anywhere, none of it gets to the bones.</remarks>
     private static unsafe void WriteArmBones(ArmBody made, hkaPose* pose, int[] tree, HashSet<int> touched) {
         var parents = pose->Skeleton->ParentIndices;
         Read(pose, parents[tree[0]], out var topAt, out var topTurn);
@@ -893,13 +889,16 @@ public sealed partial class Plugin {
         var now = made.Now ??= new Placed[made.Main];
         now[parents[tree[0]]] = PlacedOf(made.Model[parents[tree[0]]]);
         foreach(var index in tree) {
-            put[index] = top;
             // (so that with Customize+'s turn on it, it's drawn as worked out against its parent as drawn)
             var against = (now[index] = PlacedOf(made.Model[index])).Against(now[parents[index]]);
             var to = new Placed(made.Own[index].At, against.Turn * Quaternion.Conjugate(made.Change[index])).On(index == tree[0] ? top : put[parents[index]]);
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null || !float.IsFinite(to.At.X + to.At.Y + to.At.Z + to.Turn.W)) continue;
+            if(!float.IsFinite(to.At.LengthSquared() + to.Turn.LengthSquared())) return;
             put[index] = to;
+        }
+        foreach(var index in tree) {
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null) continue;
+            var to = put[index];
             touched.Add(index);
             bone->Translation.X = to.At.X; bone->Translation.Y = to.At.Y; bone->Translation.Z = to.At.Z;
             bone->Rotation.X = to.Turn.X; bone->Rotation.Y = to.Turn.Y; bone->Rotation.Z = to.Turn.Z; bone->Rotation.W = to.Turn.W;

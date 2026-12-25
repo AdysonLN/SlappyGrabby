@@ -86,7 +86,6 @@ public sealed class Settings : IPluginConfiguration {
     public System.Numerics.Vector3 HandPreviewFarColor = new(0.95f, 0.24f, 0.2f);    // (...and out of your arm's reach)
     public bool MeshPick = true;               // pick parts on the body's real skin (circles only where it isn't known)
     public bool SurfaceSkin = true;            // (Dev) pick, land and keep out on the mesh's triangles rather than the skin's points
-    public bool ArmRebuild = true;             // (settings: New arm movement) a hand on skin, yours or someone else's: the arm worked out anew, kept out of both bodies (ArmHold.cs)
     public bool MeasuredSpots = true;          // (settings: Fit to each body) the breasts, butt, nipples, openings, shaft, tail and ears as APE measures them on the body (MeasuredBody.cs)
     public int DpsRestHands;                   // your free hands resting on who you're in a DPS with: 0 not, 1 hips, 2 thighs, 3 butt, 4 breasts (DpsRestHands.cs)
     public float PickDistance = 48f;           // how near the mouse a skin dot has to be to be picked (pixels)
@@ -106,8 +105,6 @@ public sealed class Settings : IPluginConfiguration {
     // the penis grip's elbow: which way it points (out to the side / down / back), turned round the arm's line,
     // kept clear of your body, eased between frames
     public float ElbowOut = 1f, ElbowDown = 0.5f, ElbowBack = 0.35f, ElbowTurn;
-    public bool AvoidBody = false;
-    public bool ElbowFlip;
     // grabbing someone else: where your fingers turn from pointing down to up - this far below (-) / above (+) your
     // shoulder, in cm (butt / breasts), blended over this many cm
     public float FlipHeightButt = -40f, FlipHeightBreasts = -12f, FlipBlend = 15f;
@@ -116,7 +113,6 @@ public sealed class Settings : IPluginConfiguration {
     // the thumb (all grips): where it points before it's curled onto the skin, and how it bends
     public float ThumbSpread, ThumbLift, ThumbTwist, ThumbHinge;   // degrees
     public float ThumbBaseBend = 20f, ThumbTipBend = 40f;          // degrees at full curl                      // if the elbow bends backwards (a skeleton set up the other way)
-    public float ArmClearance = 1f;             // times the arm's thickness used to keep it out of the body
     public float ElbowEase = 6f;                // how quickly the elbow follows (higher: snappier)
     public float GrabSqueeze = 1f;
     public bool MoveCarriedBones = true;        // (tuning) a part's soft bones moved along with it (the breasts' iv bones): off, left as the game has them              // (tuning) how much of a part's squeeze while held (0: none)
@@ -983,8 +979,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             Save();
         }
         if(config.Version < 33) {
-            // (keeping the arm out of the body: off for now - it swung the elbow about; steady elbows: off too)
-            config.AvoidBody = false;
+            // (steady elbows: off)
             config.SteadyElbows = false;
             config.Version = 33;
             Save();
@@ -1094,9 +1089,9 @@ public sealed partial class Plugin : IDalamudPlugin {
             Save();
         }
         if(config.Version < 51) {
-            // (the mesh's surface, the rebuilt arm and the measured spots: what everyone has now - on once, for those who
+            // (the mesh's surface and the measured spots: what everyone has now - on once, for those who
             // had them saved as off while they were being built; turned off after this, they stay off)
-            config.SurfaceSkin = config.ArmRebuild = config.MeasuredSpots = true;
+            config.SurfaceSkin = config.MeasuredSpots = true;
             config.Version = 51;
             Save();
         }
@@ -1379,7 +1374,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         Step(() => nativeGhostHost?.Dispose());
         Step(RpDispose);
         Step(PovHeadBack);   // (your head, shrunk in first person: as it was)
-        Step(ArmRecordUnload);   // (dev: a recording running stopped and written - its hooks went with the bone update)
         Step(() => ResetCharacterEffects(true));
         Step(RestoreDpsSpeed);
         Step(() => CloseConsentToasts(true));
@@ -1755,7 +1749,6 @@ public sealed partial class Plugin : IDalamudPlugin {
     private nint OnRenderBones(nint a1, nint a2, nint a3, int a4) {
         if(WorldSteady()) try {
             renderFrame++;
-            WhichArm();
             loosePosed.Clear();
             using var allBones = Time("all: bone update");
             TidySkins();
@@ -1784,7 +1777,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             // (the test toy in your hands: placed first - the hands hold it where it is this frame)
             if(DpsPropInHands) using(Time("dps prop")) ApplyDpsProp();
             using(Time("soft")) { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }   // (before the hands: a hand on a soft shaft holds it where it hangs)
-            using(Time("hands")) { DropGoneHolds(); DrawHandPreviewRender(); LeanGhost(); armRec?.FrameIn(); ApplyHands(); }   // (armRec: dev, the arm recorder - ArmRecord.cs)
+            using(Time("hands")) { DropGoneHolds(); DrawHandPreviewRender(); LeanGhost(); ApplyHands(); }
             LegTrace("hands");
             HeadTrace("hands");
             using(Time("leash")) ApplyLeashes();
@@ -1838,11 +1831,9 @@ public sealed partial class Plugin : IDalamudPlugin {
             using(Time("weapons")) WeaponsFollow();   // (last: the hands, the back, the hips as they've ended up)
             HeadWatchEnd(frozenStartsNow, frozenAfterOthersNow);   // (debug logging on: the head shaking while sucking - HeadWatch.cs)
             WatchFingers();
-            ArmJitterSay();
             LooseUnposed();   // (what nobody's put anywhere this frame: not seen - RpWeapon.cs)
             ApplyPovHead();   // (a test: your head shrunk in first person - last, after everything that poses it)
             FluidRecordPre();   // (the liquids' spots: Customize+ measured against the body as we leave it)
-            armRec?.FrameOut();
             }
         } catch(Exception ex) {
             Log.Error(ex, "Slappy & Grabby bone update failed; stopping it.");
@@ -1850,7 +1841,6 @@ public sealed partial class Plugin : IDalamudPlugin {
             renderHook?.Disable();
         }
         var result = renderHook!.Original(a1, a2, a3, a4);
-        armRec?.FrameDrawn();   // (its own errors stop it, never the frame)
         // (the faces and mouths as drawn - Customize+ and all - before anything's taken away below)
         try { RecordFacesDrawn(); } catch(Exception ex) { Log.Warning($"[faces] recording them as drawn failed ({ex.Message})"); }
         try { RecordRpHeads(); RecordRpHands(); } catch(Exception ex) { Log.Warning($"[props] measuring the hands as drawn failed ({ex.Message})"); }

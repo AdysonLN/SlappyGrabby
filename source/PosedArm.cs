@@ -4,12 +4,13 @@ using System.Collections.Immutable;
 using System.Numerics;
 using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
-// Arms and legs posed by APE (Ape/Posing): the arm for a hand that's put somewhere - a sign, a toy, a prop, the phone - and a
-// limb bent to a spot. What's worked out is all APE's; here the live pose's bones are only read and turned. (A hand on the
-// skin: ArmHold.cs, APE's too.)
+// Arms and legs posed by APE (Ape/Posing): the arm for a hand that's put somewhere - a sign, a toy, a prop, the phone, a hold
+// of anything that isn't skin (Hands.cs) - and a limb bent to a spot. What's worked out is all APE's; here the live pose's
+// bones are only read and turned. (A hand on the skin: ArmHold.cs, APE's too - one it doesn't take is placed by this.)
 public sealed partial class Plugin {
     private sealed partial class Body {
         public ArmBones?[]? Arms;   // (both as APE reads them, once per skeleton: ArmBonesOf)
@@ -19,6 +20,7 @@ public sealed partial class Plugin {
     private sealed class PutArm {
         public readonly ArmPlaceState State = new();
         public int Side, Frame = -100;
+        public bool Placed;   // (the last one asked for was: false, and the arm's as it was)
     }
 
     private static PutArm PutArmOf(Dictionary<nint, PutArm> kept, nint actor) {
@@ -72,14 +74,15 @@ public sealed partial class Plugin {
 
     /// <summary>...the hand turned so (model space).</summary>
     private unsafe (float Swing, Vector2 Room) PlaceArm(Body body, hkaPose* pose, int side, Vector3 wrist, Quaternion hand, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched) {
+        keep.Placed = false;
         if(ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var collar)) return default;
         if(renderFrame - keep.Frame is < 0 or > 5 || keep.Side != side) keep.State.Reset();
         var seconds = keep.Frame == renderFrame ? 0 : lastDt;
         (keep.Frame, keep.Side) = (renderFrame, side);
         const float rad = MathF.PI / 180;
         var placed = ArmPlacer.Solve(arm, HangOf(now, collar), new ArmAsked(wrist, hand, elbowWay, swing / rad), keep.State, seconds);
-        WriteArm(body, pose, arm, placed, touched);
-        return (placed.Swing * rad, new Vector2(placed.Room.In, placed.Room.Out) * rad);
+        keep.Placed = WriteArm(body, pose, arm, placed, touched);
+        return !keep.Placed ? default : (placed.Swing * rad, new Vector2(placed.Room.In, placed.Room.Out) * rad);
     }
 
     /// <summary>The arm bent from where it is to a spot, its elbow toward <paramref name="elbowWay"/>: the hand stays on the forearm as it is,
@@ -93,7 +96,7 @@ public sealed partial class Plugin {
         off -= line * Vector3.Dot(off, line);
         var was = ArmPlacer.Bend(arm, hang, now.Wrist, off.LengthSquared() > 1e-6f ? off : elbowWay, hand);
         var to = ArmPlacer.Bend(arm, hang, wrist, elbowWay, hand);
-        if(!was.Found || !to.Found) return;
+        if(!was.Found || !to.Found || !ArmSound(was) || !ArmSound(to)) return;
         var helped = Read(pose, arm.ElbowHelper, out _, out var helper);
         TurnTo(body, pose, arm.Upper, to.Arm.Upper * Quaternion.Inverse(was.Arm.Upper) * now.Upper, touched);
         TurnTo(body, pose, arm.Fore, to.Arm.Fore * Quaternion.Inverse(was.Arm.Fore) * now.Fore, touched);
@@ -103,14 +106,25 @@ public sealed partial class Plugin {
     private static ArmHang HangOf(in ArmTurns now, Quaternion collar) =>
         new(now.Chest, collar, now.Shoulder, Vector3.Distance(now.Shoulder, now.Elbow), Vector3.Distance(now.Elbow, now.Wrist));
 
-    private static unsafe void WriteArm(Body body, hkaPose* pose, ArmBones arm, in PlacedArm placed, HashSet<int> touched) {
-        if(!placed.Found) return;   // (a number gone wrong: the arm as it is)
+    /// <summary>Every turn of a worked out arm is a number: with one that isn't, none of it gets to the bones.</summary>
+    private static bool ArmSound(in PlacedArm placed) => float.IsFinite(placed.Arm.Upper.LengthSquared() + placed.Arm.Fore.LengthSquared() + placed.Arm.Hand.LengthSquared() +
+        placed.ShoulderHelper.LengthSquared() + placed.ElbowHelper.LengthSquared() + placed.WristHelper.LengthSquared());
+
+    private static unsafe bool WriteArm(Body body, hkaPose* pose, ArmBones arm, in PlacedArm placed, HashSet<int> touched) {
+        if(!placed.Found || !ArmSound(placed)) return false;   // (a number gone wrong: the arm as it is)
         TurnTo(body, pose, arm.Upper, placed.Arm.Upper, touched);
         TurnTo(body, pose, arm.Fore, placed.Arm.Fore, touched);
         TurnTo(body, pose, arm.ShoulderHelper, placed.ShoulderHelper, touched);
         TurnTo(body, pose, arm.ElbowHelper, placed.ElbowHelper, touched);
         TurnTo(body, pose, arm.WristHelper, placed.WristHelper, touched);
         TurnTo(body, pose, arm.Hand, placed.Arm.Hand, touched);
+        return true;
+    }
+
+    /// <summary>An arm, its collarbone too, back as the game animated it (<paramref name="blendFrom"/>).</summary>
+    private static unsafe void ArmAsAnimated(Body body, hkaPose* pose, int side, Dictionary<int, hkQsTransformf> blendFrom) {
+        foreach(var index in Subtree(body, pose, ArmRoot(body, pose, side)))
+            if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
     }
 
     /// <summary>A limb of two bones reaching: turned so its end gets to <paramref name="goal"/> (as near as it goes), its middle joint

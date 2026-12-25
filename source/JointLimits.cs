@@ -21,8 +21,7 @@ public sealed partial class Plugin {
         ("j_ude_a_l", -123.1f, 96.7f, new(-85.1f, -116.9f), new(55.4f, 67.2f)),
         ("j_ude_a_r", -107.8f, 135.2f, new(-70.1f, -104.6f), new(85.8f, 68.9f)),
         // (not the elbow or the wrist here: our arms roll the hand mostly with the forearm - the game twists a helper bone -
-        // and the hands' posing holds its own wrist back; both are held in the posing itself instead: the elbow never folds
-        // past the game's most (ElbowNearest), the wrist never bends past it (Hands.cs). Here, held back after, they fought
+        // and the hands' posing holds its own wrist and elbow back (APE: ArmPlacer). Here, held back after, they fought
         // the hand's own turn every frame: the arm shook)
     };
 
@@ -36,14 +35,11 @@ public sealed partial class Plugin {
         int parent = pose->Skeleton->ParentIndices[index];
         if(parent < 0 || !Read(pose, index, out _, out var turn) || !Read(pose, parent, out _, out var upTurn)) return 0f;
         var r = pose->Skeleton->ReferencePose[index].Rotation;
-        return JointOverTurn(entry, Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W)), upTurn, turn, room);
-    }
-
-    /// <summary><see cref="JointOver"/> for a turn not posed yet: the bone (<paramref name="entry"/> in the table) at model turn
-    /// <paramref name="turn"/> under a parent at <paramref name="upTurn"/>, its rest (local) turn <paramref name="rest"/>.</summary>
-    private static float JointOverTurn(int entry, Quaternion rest, Quaternion upTurn, Quaternion turn, float room) {
         var (_, twistMin, twistMax, bendMin, bendMax) = JointLimitTable[entry];
-        return ArmReaching.JointOver(new JointBox(twistMin, twistMax, bendMin, bendMax), rest, upTurn, turn, room);   // (the sum's there: the reach is judged by it too)
+        var at = Ape.Posing.JointLimits.Angles(Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W)), Quaternion.Inverse(upTurn) * turn);
+        static float Past(float v, float lo, float hi) => v < lo ? lo - v : v > hi ? v - hi : 0f;
+        var over = MathF.Max(Past(at.X, twistMin - room, twistMax + room), MathF.Max(Past(at.Y, bendMin.X - room, bendMax.X + room), Past(at.Z, bendMin.Y - room, bendMax.Y + room)));
+        return float.IsFinite(over) ? over : 0f;
     }
 
     /// <summary>How near and far a wrist may be from its shoulder, for an arm of these two lengths (pose units): false for

@@ -1168,9 +1168,7 @@ public sealed partial class Plugin {
                     var bentTo = otherElbowWas - otherShoulderAt;
                     bentTo -= along * Vector3.Dot(bentTo, along);
                     // (a hold's arm: brought back as the hold had it, not placed anew)
-                    ReachArm(body, pose, otherUpper, otherFore, otherHand, otherWristWas, bentTo.LengthSquared() > 1e-8f ? bentTo : -Vector3.UnitY, touched);
-                    if(Read(pose, otherUpper, out var otherShoulderNow, out _) && Read(pose, otherFore, out var otherElbowNow, out _) && Read(pose, otherHand, out var otherReached, out _))
-                        AlignElbow(body, pose, otherUpper, otherFore, otherShoulderNow, otherElbowNow, otherReached, touched);
+                    BendArm(body, pose, 1 - phoneSide, otherWristWas, bentTo.LengthSquared() > 1e-8f ? bentTo : -Vector3.UnitY, touched);
                     TurnTo(body, pose, otherHand, otherTurnWas, touched);
                 }
             }
