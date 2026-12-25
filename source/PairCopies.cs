@@ -274,7 +274,8 @@ public sealed partial class Plugin {
         targetArrowHidden = hide;
         if(hide && !targetArrowSaid) {
             targetArrowSaid = true;
-            Log.Trace("NPC copy", $"target arrow: {(found.Count == 0 ? "no UI element found by the names tried (" + string.Join(", ", TargetArrowNames) + ")" : "hiding " + string.Join(", ", found))}");
+            if(found.Count == 0) Log.Warning($"[NPC copy] target arrow: no UI element found by the names tried ({string.Join(", ", TargetArrowNames)})");
+            else Log.Trace("NPC copy", $"target arrow: hiding {string.Join(", ", found)}");
         }
     }
 

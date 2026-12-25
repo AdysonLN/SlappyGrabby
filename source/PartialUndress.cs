@@ -85,8 +85,8 @@ public sealed partial class Plugin {
             var hidden = PieceHidden(self.Address, watch.Model, watch.File, watch.Attributes, watch.Attribute);
             if(hidden == true || DateTime.UtcNow > watch.Until) {
                 partialWatch = null;
-                Log.Trace("undress", hidden == true ? $"partial: {watch.Attribute} is hidden now"
-                    : $"partial: {watch.Attribute} still drawn after 5 s (another mod wins, or the change wasn't loaded)");
+                if(hidden == true) Log.Trace("undress", $"partial: {watch.Attribute} is hidden now");
+                else Log.Warning($"[undress] partial: {watch.Attribute} still drawn after 5 s (another mod wins, or the change wasn't loaded)");
             }
         }
     }
