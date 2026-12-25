@@ -189,8 +189,10 @@ public sealed partial class Plugin {
         var present = leadPresent;
         present.Clear();
         foreach(var obj in Objects) present.Add(obj.Address);
+        bool Gone(nint actor) => actor != self.Address && !present.Contains(actor) && CloneOf(actor) == null;
+        for(var i = 0; i < parkedHands.Length; i++) if(parkedHands[i] is { } aside && Gone(aside.Actor)) parkedHands[i] = null;   // (one put aside for a grab too)
         for(var i = 0; i < hands.Length; i++)
-            if(hands[i] is { } gone && gone.Actor != self.Address && !present.Contains(gone.Actor) && CloneOf(gone.Actor) == null) {
+            if(hands[i] is { } gone && Gone(gone.Actor)) {
                 CloneSay($"the one held by the hand is gone (out of range?) - letting go");
                 partners.Remove(gone.Actor);
                 led.Remove(gone.Actor);
@@ -226,6 +228,7 @@ public sealed partial class Plugin {
         holding.ExceptWith(following);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && HoldsMyHand(remote, self.Address) && WalkAgreed(remote) && ILead(remote)) holding.Add(LedKey(remote.Owner));
+        holding.RemoveWhere(who => !ObjectAlive(who));   // (whatever they're here for: each is read below)
         var tailLed = new HashSet<nint>();
         foreach(var who in holding) {
             var obj = (GameObjectStruct*)who;
@@ -1056,7 +1059,7 @@ public sealed partial class Plugin {
             if(!GameGui.WorldToScreen(l.At + Vector3.UnitY * 2.1f, out var at)) continue;
             var name = l.Anim switch { WalkForward => "walk", WalkBack => "walk back", WalkLeft => "walk left", WalkRight => "walk right",
                 RunForward => "run", RunLeft => "run left", RunRight => "run right", JumpStart => "jump", JumpFalling => "air", JumpLanding => "land", 0 => "idle", _ => l.Anim.ToString() };
-            var text = $"{name} | ahead {l.Local.Z:0.0} left {l.Local.X:0.0} | facing {l.Facing * 180 / MathF.PI:0} you {(Objects.LocalPlayer?.Rotation ?? 0) * 180 / MathF.PI:0} | {(l.UsePosition ? "moved" : $"offset m{l.Mode}")}{(l.NoRun ? " | no run: quick walk" : "")} | playing {Playing((CharacterStruct*)who)}";
+            var text = $"{name} | ahead {l.Local.Z:0.0} left {l.Local.X:0.0} | facing {l.Facing * 180 / MathF.PI:0} you {(Objects.LocalPlayer?.Rotation ?? 0) * 180 / MathF.PI:0} | {(l.UsePosition ? "moved" : $"offset m{l.Mode}")}{(l.NoRun ? " | no run: quick walk" : "")} | playing {(ObjectAlive(who) ? Playing((CharacterStruct*)who) : "gone")}";
             draw.AddText(at, 0xFF66FFFF, text);
         }
     }
@@ -1235,6 +1238,7 @@ public sealed partial class Plugin {
     }
 
     private unsafe void StartClone(nint original, bool pair = false) {
+        if(!ObjectAlive(original)) return;   // (all of them is copied)
         if(LocalOne(original)) return;   // (your test copy, an actor of yours: no copy of a copy)
         if(IsPetKind(original)) return;   // (a pet's data laid over a new battle character writes past its end - Humanized.cs)
         foreach(var c in npcClones)
@@ -1681,8 +1685,9 @@ public sealed partial class Plugin {
             foreach(var h in remote.Hands)
                 if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor == self.Address) holdsMine = true;
             if(!holdsMine || !WalkAgreed(remote)) { leadFrom.Remove(uid); continue; }   // (only one you accepted - like walking with them)
+            var leader = ObjectAt(remote.Owner);
+            if(leader == null) { leadFrom.Remove(uid); continue; }
             stillHeld = true;
-            var leader = (GameObjectStruct*)remote.Owner;
             var leaderAt = (Vector3)leader->Position;
             if(!leadFrom.TryGetValue(uid, out var from)) { leadFrom[uid] = leaderAt; continue; }
             // they walked off (a metre or more): follow them - once (it lasts till you move yourself)
