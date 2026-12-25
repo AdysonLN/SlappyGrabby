@@ -484,6 +484,7 @@ public sealed partial class Plugin {
                 if(there == null) return null;
                 bone = *there;
             }
+            if(hidden) bone = PovUnhidden(pose, one.At, bone);   // (not posed again by the game since: still shrunk)
             var now = ToMatrix(ToVector(bone.Translation), new Quaternion(bone.Rotation.X, bone.Rotation.Y, bone.Rotation.Z, bone.Rotation.W), ToVector(bone.Scale));
             m.Bones[b] = asDrawn ? now : DrawnBone.Now(now, hidden, renderFrame - one.Changed <= MeasuredWait && (jiggled || !customized) ? one.Change : null, customized ? DeltaOf(body!, one.At) : null);
         }
