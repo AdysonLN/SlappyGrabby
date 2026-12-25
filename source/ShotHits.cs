@@ -157,6 +157,12 @@ public sealed partial class Plugin {
         return one;
     }
 
+    /// <summary>(The bone update) someone cum could fly at in a moment: their surface's bones asked for already. What Customize+
+    /// does to them is known a frame after that, so it's in the surface before anything gets there.</summary>
+    private void ShotSoon(nint actor) {
+        if(MeasuredFor(actor, ask: false) is { Needs: { Hits: not null } needs } m && MeasuredBones(actor, m, needs.ForHits, needs) != null) measuredUsed.Add(actor);
+    }
+
     // ---------------------------------------------------------------- the place it was met, going with the skin
 
     /// <summary>A bone's slot in a reading of the skin, -1 none. (Looked up in a list made once: BoneNames itself is never added
@@ -238,10 +244,15 @@ public sealed partial class Plugin {
         return float.IsFinite(at.X + at.Y + at.Z);
     }
 
-    /// <summary>SkinBoneNow - with a bone of another of their skeletons along with the body, as the hit had it.</summary>
+    /// <summary>SkinBoneNow - with a bone of another of their skeletons along with the body, and your hidden head's at its own
+    /// size, as the hit had them.</summary>
     private unsafe bool OwnBoneNow(Body body, hkaPose* pose, SkinCloud cloud, int slot, out Matrix4x4 m) {
         if(!SkinBoneNow(body, pose, cloud, slot, out m)) return false;
-        if(BoneIndex(body, pose, cloud.BoneNames[slot]) < 0 && CachedAnyBone(body.Actor, cloud.BoneNames[slot], out var hung, out _)) m *= HungShift(body, pose, hung);
+        var from = pose;
+        var index = BoneIndex(body, pose, cloud.BoneNames[slot]);
+        var hung = index < 0 && CachedAnyBone(body.Actor, cloud.BoneNames[slot], out from, out index);
+        if(PovHidden(from, index) && BoneNow(from, index, out var t)) m = cloud.RestUndo[slot] * ToMatrix(V(t.Translation), Q(t.Rotation), V(t.Scale));
+        if(hung) m *= HungShift(body, pose, from);
         return true;
     }
 
@@ -280,23 +291,28 @@ public sealed partial class Plugin {
     /// <summary>(The bone update) one of the body's own bones as it'll be drawn - as SkinBoneNow has it.</summary>
     private unsafe bool BodyBoneNow(Body body, hkaPose* pose, int index, out Matrix4x4 now) {
         now = default;
-        var kissed = body.KissPosedFrame >= renderFrame - 2 && !(skins.TryGetValue(body.Actor, out var cloud) && cloud.ClimaxPosedFrame == renderFrame);
+        // (your head hidden in first person: as posed, before it's hidden again - as drawn it's down in the neck)
+        var hidden = PovHidden(pose, index);
+        var kissed = !hidden && body.KissPosedFrame >= renderFrame - 2 && !(skins.TryGetValue(body.Actor, out var cloud) && cloud.ClimaxPosedFrame == renderFrame);
         if(kissed && body.Drawn is { } drawn && index >= 0 && index < drawn.Length) {
             now = ToMatrix(V(drawn[index].Translation), Q(drawn[index].Rotation), V(drawn[index].Scale));
             return true;
         }
         if(!BoneNow(pose, index, out var t)) return false;
-        now = ToMatrix(V(t.Translation), Q(t.Rotation), V(t.Scale)) * DeltaOf(body, index);
+        now = DrawnBone.Now(ToMatrix(V(t.Translation), Q(t.Rotation), V(t.Scale)), hidden, null, DeltaOf(body, index));
         return true;
     }
 
-    internal static unsafe bool BoneNow(hkaPose* pose, int index, out hkQsTransformf t) {
+    /// <summary>A bone as posed now - your hidden head's as it is without that.</summary>
+    private unsafe bool BoneNow(hkaPose* pose, int index, out hkQsTransformf t) {
         t = default;
         if(pose == null || index < 0) return false;
-        if(pose->ModelInSync != 0 && PeekModel(pose, index, out t)) return true;
-        var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(bone == null) return false;
-        t = *bone;
+        if(pose->ModelInSync == 0 || !PeekModel(pose, index, out t)) {
+            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null) return false;
+            t = *bone;
+        }
+        t = PovUnhidden(pose, index, t);
         return true;
     }
 }

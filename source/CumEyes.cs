@@ -59,6 +59,7 @@ public sealed partial class Plugin {
         if(pose == null) return false;
         var index = FaceBone(pose, EyeBoneNames[side]);
         if(!PeekModel(pose, index, out var t)) return false;
+        if(measured) t = PovUnhidden(pose, index, t);   // (as HungShift has the face)
         var eye = new Vector3(t.Translation.X, t.Translation.Y, t.Translation.Z);
         var body = Pose(actor, out _);
         if(measured && body != null) eye = Vector3.Transform(eye, HungShift(BodyFor(actor), body, pose));

@@ -72,6 +72,7 @@ public sealed partial class Plugin {
     /// (Customize+) where nobody else takes that down - frames: last asked for, taken as we left it, compared with as drawn.</summary>
     internal struct MeasuredBone {
         public int At, Asked, Recorded, Changed;
+        public int Hidden;   // (last taken with your head hidden in first person: from Changed on, Change has that in it - DrawnBone)
         public Matrix4x4 Before, Change;
     }
 
@@ -333,6 +334,7 @@ public sealed partial class Plugin {
             var t = (*model)[bone.At];
             bone.Before = ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));
             bone.Recorded = renderFrame;
+            if(PovHidden(pose, bone.At)) bone.Hidden = renderFrame;
         }
     }
 
@@ -419,7 +421,7 @@ public sealed partial class Plugin {
             if(bone.Recorded != renderFrame) continue;
             var change = Matrix4x4.Invert(bone.Before, out var undo) ? m.Seen[needs.All[k]] * undo : Matrix4x4.Identity;
             if(!float.IsFinite(change.M11) || !float.IsFinite(change.M41)) change = Matrix4x4.Identity;
-            bone.Change = renderFrame - bone.Changed <= MeasuredWait ? Matrix4x4.Lerp(bone.Change, change, 0.5f) : change;
+            bone.Change = DrawnBone.Eased(bone.Change, change, renderFrame - bone.Changed <= MeasuredWait, DrawnBone.WasHidden(bone.Hidden, bone.Changed));
             bone.Changed = renderFrame;
         }
     }
@@ -473,7 +475,9 @@ public sealed partial class Plugin {
             if(one.At < 0 && posed) return null;
             // (the face's, the hair's...: as last drawn)
             if(one.At < 0) { m.Bones[b] = forHits != null && HungBoneNow(body ?? BodyFor(actor), pose, measuredBody.Bones[b].Name, out var hung) ? hung : m.Seen[b]; continue; }
-            var asDrawn = drawn != null && one.At < drawn.Length;
+            // (hits go by your head at its own size, hidden in first person or not: as posed this frame, before it's hidden again)
+            var hidden = forHits != null && (DrawnBone.WasHidden(one.Hidden, one.Changed) || PovHidden(pose, one.At));
+            var asDrawn = !hidden && drawn != null && one.At < drawn.Length;
             var bone = asDrawn ? drawn![one.At] : default;
             if(!asDrawn && (pose->ModelInSync == 0 || !PeekModel(pose, one.At, out bone))) {
                 var there = BoneAt(pose, one.At, hkaPose.PropagateOrNot.DontPropagate);
@@ -481,7 +485,7 @@ public sealed partial class Plugin {
                 bone = *there;
             }
             var now = ToMatrix(ToVector(bone.Translation), new Quaternion(bone.Rotation.X, bone.Rotation.Y, bone.Rotation.Z, bone.Rotation.W), ToVector(bone.Scale));
-            m.Bones[b] = asDrawn ? now : renderFrame - one.Changed <= MeasuredWait && (jiggled || !customized) ? one.Change * now : customized ? now * DeltaOf(body!, one.At) : now;
+            m.Bones[b] = asDrawn ? now : DrawnBone.Now(now, hidden, renderFrame - one.Changed <= MeasuredWait && (jiggled || !customized) ? one.Change : null, customized ? DeltaOf(body!, one.At) : null);
         }
         return m.Bones;
     }
@@ -489,7 +493,7 @@ public sealed partial class Plugin {
     /// <summary>Where the bones it needs are in its skeleton (looked up once for a list of them and a skeleton).</summary>
     internal static unsafe void MeasuredMap(Measured m, MeasuredNeeds needs, hkaPose* pose, Body body) {
         var of = needs.Of;
-        var now = Array.ConvertAll(needs.All, b => new MeasuredBone { At = BoneIndex(body, pose, of.Bones[b].Name), Asked = -10, Recorded = -10, Changed = -10 });
+        var now = Array.ConvertAll(needs.All, b => new MeasuredBone { At = BoneIndex(body, pose, of.Bones[b].Name), Asked = -10, Recorded = -10, Changed = -10, Hidden = -20 });
         // (only its surface came or went: what's known of Customize+ on the outfit's own bones stays)
         if(m.NowNeeds?.Of == of && m.Skeleton == (nint)pose->Skeleton && m.SkeletonBones == pose->Skeleton->Bones.Length) Array.Copy(m.Now, now, needs.Own);
         m.Now = now;

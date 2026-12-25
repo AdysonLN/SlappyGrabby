@@ -79,6 +79,14 @@ public sealed partial class Plugin {
         if(povWritten.Count > done.Count) foreach(var gone in new System.Collections.Generic.List<(nint, int)>(povWritten.Keys)) if(!done.Contains(gone)) povWritten.Remove(gone);
     }
 
+    /// <summary>(The bone update) this bone's one of your hidden head's: shrunk at the end of the last frame - or of this one, from
+    /// ApplyPovHead on. What's been measured on it as drawn has that in it.</summary>
+    private unsafe bool PovHidden(hkaPose* pose, int index) => OnBoneThread && povWritten.ContainsKey(((nint)pose, index));
+
+    /// <summary>(The bone update) a bone as read, but still shrunk from the last frame (the face's, not posed again since): as it was before.</summary>
+    private unsafe hkQsTransformf PovUnhidden(hkaPose* pose, int index, in hkQsTransformf now) =>
+        OnBoneThread && povWritten.TryGetValue(((nint)pose, index), out var last) && Same(now, last.Result) ? last.Base : now;
+
     /// <summary>The head bone and all under it, in this skeleton (none: it hasn't the head).</summary>
     private unsafe int[] PovHeadTree(hkaPose* pose) {
         var key = (nint)pose;

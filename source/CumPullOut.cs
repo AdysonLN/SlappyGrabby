@@ -167,6 +167,12 @@ public sealed partial class Plugin {
         var tip = pullRope[^1].At;
         var tipKnown = ObjectAlive(pullGiver) && PenisTipWorld(pullGiver, true, out tip, out _, bare: true);
         if(!tipKnown) { tip = pullRope[^1].At; if(!pullBroken) Break(now); }
+        // (the mess lands a frame after it's thrown: Customize+ on you known by then, for the skin it meets and the place it keeps there)
+        if(!pullMessDone) {
+            RecordPre(me);
+            if(Array.IndexOf(deltaActors, me) < 0) deltaActors = [.. deltaActors, me];
+            ShotSoon(me);
+        }
         if(!pullMessDone && now - pullStart > 0.3) { pullMessDone = true; PullMess(me, mouth, outward, now); }
         if(dt > 0) {
             if(!pullBroken) {

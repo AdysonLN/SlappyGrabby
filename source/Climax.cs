@@ -722,6 +722,7 @@ public sealed partial class Plugin {
             foreach(var target in shotTargets) {
                 if(target == 0) continue;
                 RecordPre(target);
+                ShotSoon(target);
                 if(!followedNow.Contains(target)) followedNow.Add(target);
             }
             deltaActors = followedNow.ToArray();
