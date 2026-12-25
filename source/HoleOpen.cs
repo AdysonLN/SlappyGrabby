@@ -279,7 +279,7 @@ public sealed partial class Plugin {
 
     /// <summary>The hip bone's directions as the shapes were made, against this skeleton's own (from where its
     /// children rest against it) - and how big it is.</summary>
-    internal static unsafe (double[,] Turn, float Big)? HoleFit(Body body, hkaPose* pose, int hip) {
+    internal static unsafe (M3 Turn, float Big)? HoleFit(Body body, hkaPose* pose, int hip) {
         var parents = pose->Skeleton->ParentIndices;
         var reference = pose->Skeleton->ReferencePose;
         var fit = new List<(Vector3 Here, Vector3 There)>();
@@ -296,6 +296,6 @@ public sealed partial class Plugin {
 
 internal sealed partial class Rig {
     // (the hip bone's directions as the shapes have them, against its own - and how big; none: it hasn't the bones)
-    internal (double[,] Turn, float Big)? HoleFit;
+    internal (Plugin.M3 Turn, float Big)? HoleFit;
     internal bool HolesLooked;
 }

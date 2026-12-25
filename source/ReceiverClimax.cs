@@ -209,12 +209,11 @@ public sealed partial class Plugin {
             if(partial == null || partial->Skeleton == null || partial->ModelInSync == 0) continue;
             var bones = partial->Skeleton->Bones;
             var parents = partial->Skeleton->ParentIndices;
-            var head = -1;
+            var head = FaceBone(partial, "j_kao");
             // (every skeleton with the head in it - the face's and the hair's both: the capture showed the hair left behind
             // too, 5 cm off at a wave, once the face was moved)
-            for(var i = 0; i < bones.Length; i++) if((bones[i].Name.String ?? string.Empty) == "j_kao") { head = i; break; }
             if(head < 0) continue;
-            var inside = new bool[bones.Length];
+            using var lent = Spare.Array(bones.Length, out bool[] inside);
             inside[head] = true;
             for(var i = head; i < bones.Length; i++) {
                 int parent = parents[i];

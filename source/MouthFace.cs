@@ -236,10 +236,16 @@ public sealed partial class Plugin {
         return null;
     }
 
+    /// <summary>A bone of this skeleton by its name (the first of it, and no other names tried). -1: it has none.</summary>
     internal static unsafe int FaceBone(hkaPose* pose, string name) {
-        var bones = pose->Skeleton->Bones;
-        for(var i = 0; i < bones.Length; i++) if(bones[i].Name.String == name) return i;
-        return -1;
+        var rig = Skeletons.Of(pose);
+        if(rig.Named is not { } named) {
+            named = new();
+            var bones = pose->Skeleton->Bones;
+            for(var i = 0; i < bones.Length; i++) if(bones[i].Name.String is { } its) named.TryAdd(its, i);
+            rig.Named = named;
+        }
+        return named.TryGetValue(name, out var index) ? index : -1;
     }
 
     /// <summary>The face's bone as the game has it now - our last write undone first if nothing's posed it since.</summary>
@@ -363,18 +369,18 @@ public sealed partial class Plugin {
             rig.MouthRows = rows;
         }
         int cheekL = FaceBone(pose, "j_f_hoho_l"), cheekR = FaceBone(pose, "j_f_hoho_r");
-        var row = new Dictionary<int, int>();
+        using var lent1 = Spare.Map(out Dictionary<int, int> row);
         for(var k = 0; k < rows.Length; k++) if(rows[k] >= 0 && rows[k] < count) row[rows[k]] = k;
         if(row.Count == 0) return false;
         // (the rest that hangs on a moved bone goes with it)
-        var follow = new List<(int Bone, int Lead)>();
+        using var lentFollow = Spare.List(out List<(int Bone, int Lead)> follow);
         for(var i = 0; i < count; i++) {
             if(row.ContainsKey(i)) continue;
             for(var p = i < parents.Length ? parents[i] : -1; p >= 0 && p < parents.Length; p = parents[p])
                 if(row.ContainsKey(p)) { follow.Add((i, p)); break; }
         }
         // the game's pose of it all first (our last frame's undone)
-        var start = new Dictionary<int, hkQsTransformf>();
+        using var lentStart = Spare.Map(out Dictionary<int, hkQsTransformf> start);
         void Take(int i) { if(i >= 0 && !start.ContainsKey(i) && MouthStart(pose, i, out var s)) start[i] = s; }
         foreach(var i in row.Keys) Take(i);
         foreach(var (i, _) in follow) Take(i);
@@ -384,7 +390,7 @@ public sealed partial class Plugin {
         // the face's own directions, as the shape has them: found from the face's bones that don't move with the mouth
         // (eyes, nose, brows, the face's own) - where they are here against where they are on the face the shape was
         // made on. That also gives how big this face is - and if its left and right are the other way round.
-        var fit = new List<(Vector3 Here, Vector3 There)>();
+        using var lent2 = Spare.List(out List<(Vector3 Here, Vector3 There)> fit);
         foreach(var (name, there) in MouthMarks) { var i = FaceBone(pose, name); if(i >= 0 && i < count) fit.Add((At(i), there)); }
         if(!MouthFit(fit, out var o, out var big, out var flipped)) return false;
         Vector3 Map(Vector3 v) => new((float)(o[0, 0] * v.X + o[0, 1] * v.Y + o[0, 2] * v.Z), (float)(o[1, 0] * v.X + o[1, 1] * v.Y + o[1, 2] * v.Z), (float)(o[2, 0] * v.X + o[2, 1] * v.Y + o[2, 2] * v.Z));
@@ -407,7 +413,7 @@ public sealed partial class Plugin {
         }
         static bool IsLip(string bone) => bone.Contains("lip");
         // where each would be at its biggest - and the lips' middle there
-        var atFull = new Dictionary<int, Vector3>();
+        using var lent3 = Spare.Map(out Dictionary<int, Vector3> atFull);
         var centre = Vector3.Zero; var closed = Vector3.Zero; var centreN = 0;
         foreach(var (i, k) in row) {
             if(!start.TryGetValue(i, out var s)) continue;
@@ -419,7 +425,7 @@ public sealed partial class Plugin {
         centre /= centreN; closed /= centreN;
         // (a smaller ring: its middle only part of the way down from where the lips meet - the upper lip stays up)
         var ringCentre = Vector3.Lerp(closed, centre, lipRing);
-        var result = new Dictionary<int, hkQsTransformf>();
+        using var lent4 = Spare.Map(out Dictionary<int, hkQsTransformf> result);
         int tongueMid = -1, tongueTip = -1;   // (licking: the tongue's middle and tip, waved - and the middle's turn for it)
         var tongueMidTurn = Quaternion.Identity;
         foreach(var (i, k) in row) {
@@ -439,7 +445,7 @@ public sealed partial class Plugin {
             // stretch makes it)
             var stretchBy = full * ring;
             var st = shape.Stretch; var sh = shape.Shear;
-            var d = new double[3, 3] { { st.X, sh.X, sh.Y }, { sh.X, st.Y, sh.Z }, { sh.Y, sh.Z, st.Z } };
+            var d = new M3(st.X, sh.X, sh.Y, sh.X, st.Y, sh.Z, sh.Y, sh.Z, st.Z);
             var dm = M3Mul(M3Mul(o, d), M3T(o));
             float Along(Vector3 axis) {
                 var g = Vector3.Transform(axis, q);
@@ -551,16 +557,16 @@ public sealed partial class Plugin {
 
     /// <summary>The face's directions here against the shape's (<paramref name="o"/>: the shape's left / up / out, as
     /// they are here), how big it is against it, and whether its left and right are the other way round.</summary>
-    internal static bool MouthFit(List<(Vector3 Here, Vector3 There)> fit, out double[,] o, out float big, out bool flipped) {
-        o = new double[3, 3]; big = 1f; flipped = false;
+    internal static bool MouthFit(List<(Vector3 Here, Vector3 There)> fit, out M3 o, out float big, out bool flipped) {
+        o = default; big = 1f; flipped = false;
         if(fit.Count < 4) return false;
         Vector3 hc = Vector3.Zero, tc = Vector3.Zero;
         foreach(var (h, t) in fit) { hc += h; tc += t; }
         hc /= fit.Count; tc /= fit.Count;
-        var hm = new double[3, 3]; var am = new double[3, 3];
+        M3 hm = default, am = default;
         foreach(var (h0, t0) in fit) {
             var h = h0 - hc; var t = t0 - tc;
-            double[] hv = { h.X, h.Y, h.Z }, tv = { t.X, t.Y, t.Z };
+            ReadOnlySpan<double> hv = [h.X, h.Y, h.Z], tv = [t.X, t.Y, t.Z];
             for(var r = 0; r < 3; r++) for(var c = 0; c < 3; c++) { hm[r, c] += hv[r] * tv[c]; am[r, c] += tv[r] * tv[c]; }
         }
         if(!M3Inv(am, out var ai)) return false;
@@ -576,12 +582,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A turn in the shape's directions, as it is here.</summary>
-    internal static Quaternion MouthTurnHere(double[,] o, Quaternion q) {
+    internal static Quaternion MouthTurnHere(in M3 o, Quaternion q) {
         double x = q.X, y = q.Y, z = q.Z, w = q.W;
-        var rq = new double[3, 3] {
-            { 1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w) },
-            { 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w) },
-            { 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y) } };
+        var rq = new M3(
+            1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
+            2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+            2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y));
         var rm = M3Mul(M3Mul(o, rq), M3T(o));
         var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(
             (float)rm[0, 0], (float)rm[1, 0], (float)rm[2, 0], 0,
@@ -590,20 +596,32 @@ public sealed partial class Plugin {
         return float.IsFinite(turn.W) ? Quaternion.Normalize(turn) : Quaternion.Identity;
     }
 
-    internal static double[,] M3Mul(double[,] a, double[,] b) {
-        var r = new double[3, 3];
+    /// <summary>Three rows of three, by value: many a frame for one mouth.</summary>
+    internal unsafe struct M3 {
+        private fixed double at[9];
+        internal M3(double a, double b, double c, double d, double e, double f, double g, double h, double i) {
+            (at[0], at[1], at[2], at[3], at[4], at[5], at[6], at[7], at[8]) = (a, b, c, d, e, f, g, h, i);
+        }
+        internal double this[int r, int c] {
+            readonly get => at[r * 3 + c];
+            set => at[r * 3 + c] = value;
+        }
+    }
+
+    internal static M3 M3Mul(in M3 a, in M3 b) {
+        M3 r = default;
         for(var i = 0; i < 3; i++) for(var j = 0; j < 3; j++) r[i, j] = a[i, 0] * b[0, j] + a[i, 1] * b[1, j] + a[i, 2] * b[2, j];
         return r;
     }
-    internal static double[,] M3T(double[,] a) {
-        var r = new double[3, 3];
+    internal static M3 M3T(in M3 a) {
+        M3 r = default;
         for(var i = 0; i < 3; i++) for(var j = 0; j < 3; j++) r[i, j] = a[j, i];
         return r;
     }
-    internal static double M3Det(double[,] a) =>
+    internal static double M3Det(in M3 a) =>
         a[0, 0] * (a[1, 1] * a[2, 2] - a[1, 2] * a[2, 1]) - a[0, 1] * (a[1, 0] * a[2, 2] - a[1, 2] * a[2, 0]) + a[0, 2] * (a[1, 0] * a[2, 1] - a[1, 1] * a[2, 0]);
-    internal static bool M3Inv(double[,] a, out double[,] r) {
-        r = new double[3, 3];
+    internal static bool M3Inv(in M3 a, out M3 r) {
+        r = default;
         var det = M3Det(a);
         if(!double.IsFinite(det) || Math.Abs(det) < 1e-15) return false;
         r[0, 0] = (a[1, 1] * a[2, 2] - a[1, 2] * a[2, 1]) / det; r[0, 1] = (a[0, 2] * a[2, 1] - a[0, 1] * a[2, 2]) / det; r[0, 2] = (a[0, 1] * a[1, 2] - a[0, 2] * a[1, 1]) / det;
@@ -625,6 +643,7 @@ public sealed partial class Plugin {
 }
 
 internal sealed partial class Rig {
+    internal Dictionary<string, int>? Named;                                // (every bone, the first of its name: FaceBone)
     internal int[]? MouthRows;                                              // (MouthShape's bones)
     internal bool MouthLogged;
 }
