@@ -1,0 +1,129 @@
+using System;
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using CameraManager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager;
+
+namespace GrabbySlappy.Tests;
+
+// What ends when the plugin's unloaded, turned off, or you log out (source/Unload.cs, StopAll): which parts, in which order, each on its own.
+// The built GrabbySlappy.dll, started outside the game (tests/Contracts/Headless.cs).
+//   dotnet run             today's Debug build
+//   dotnet run -- <dll>    another one
+//   dotnet run -- write    the order as it is goes into order.txt - only when it's meant to change
+internal static class Program {
+    private const string Unloaded = "Unloaded", TurnedOff = "TurnedOff", LoggedOut = "LoggedOut";
+    private static readonly string[] Reasons = [Unloaded, TurnedOff, LoggedOut];
+    private static readonly IPlayerCharacter Me = Headless.Someone("Testa Probe", 0, new(100, 5, 80)), Pal = Headless.Someone("Proba Secunda", 2, new(101, 5, 80));
+    private static int failed;
+
+    private static void Check(string what, bool good, object? saw = null) {
+        if(!good) failed++;
+        Console.WriteLine($"{(good ? "ok  " : "FAIL")} {what}{(good || saw == null ? "" : $": {saw}")}");
+    }
+
+    [UnmanagedCallersOnly] private static nint NoCamera(nint manager) => 0;
+
+    private static unsafe Headless Start() {
+        ((InteropGenerator.Runtime.Address)typeof(CameraManager).GetNestedType("Addresses", Headless.Any)!.GetField("GetActiveCamera", Headless.Any)!.GetValue(null)!).Value = (nint)(delegate* unmanaged<nint, nint>)&NoCamera;
+        Headless.Around(Me, Pal);
+        var h = Headless.Start();
+        h.Errors.Clear();   // (starting says some: there's no game to hook)
+        return h;
+    }
+
+    /// <summary>Each part: its name, and what for.</summary>
+    private static List<(string Name, string[] For)> Stops(Headless h) => ((Array)h.Call("Stops")!).Cast<object>()
+        .Select(s => ((string)Of(s, "Name")!, ((Array)Of(s, "For")!).Cast<object>().Select(w => w.ToString()!).ToArray())).ToList();
+    private static object? Of(object it, string property) => it.GetType().GetProperty(property, Headless.Any)!.GetValue(it);
+
+    /// <summary>What's said to have failed meanwhile.</summary>
+    private static List<string> Failing(Action what) {
+        var told = new ConcurrentQueue<string>();
+        Headless.Answer("IPluginLog.Warning", args => { if(args.OfType<string>().FirstOrDefault() is { } line && line.StartsWith("[stop]")) told.Enqueue($"{line} - {args.OfType<Exception>().FirstOrDefault()?.Message}"); return null; });
+        what();
+        return told.ToList();
+    }
+
+    private static IEnumerable<string> Lines(List<(string Name, string[] For)> stops) {
+        yield return "# What ends, in order: why | part.";
+        yield return "# Written by \"dotnet run --project tests/StopAll -- write\", only when it's meant to change.";
+        foreach(var why in Reasons) foreach(var stop in stops) if(stop.For.Contains(why)) yield return $"{why} | {stop.Name}";
+    }
+
+    private static int Main(string[] args) {
+        var write = args is ["write"];
+        Headless.Load(args.Length > 0 && !write ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        Headless.Older = args.Length > 0 && !write;   // (what an older one hasn't got is left out)
+        var order = Path.Combine(Headless.Meta("Here"), "order.txt");
+        var stops = Stops(Start());
+        if(write) { File.WriteAllLines(order, Lines(stops)); return 0; }
+
+        Order(stops, File.ReadAllLines(order));
+        OnItsOwn();
+        Ends();
+
+        Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    private static void Order(List<(string Name, string[] For)> stops, string[] kept) {
+        var now = Lines(stops).ToArray();
+        var at = Enumerable.Range(0, Math.Max(now.Length, kept.Length)).Where(i => i >= now.Length || i >= kept.Length || now[i] != kept[i]).DefaultIfEmpty(-1).First();
+        Check("the parts are in the order kept in order.txt", at < 0, at < 0 ? null : $"line {at + 1} is '{now.ElementAtOrDefault(at)}', kept as '{kept.ElementAtOrDefault(at)}'");
+        Check("each is there for something", stops.All(s => s.For.Length > 0 && s.For.All(Reasons.Contains)), string.Join(", ", stops.Where(s => !s.For.All(Reasons.Contains)).Select(s => s.Name)));
+        foreach(var why in Reasons) {
+            var names = stops.Where(s => s.For.Contains(why)).Select(s => s.Name).ToList();
+            Check($"{why}: each once", names.Distinct().Count() == names.Count, string.Join(", ", names.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key)));
+        }
+        void Before(string why, string first, string then) {
+            var names = stops.Where(s => s.For.Contains(why)).Select(s => s.Name).ToList();
+            Check($"{why}: '{first}' before '{then}'", names.IndexOf(first) >= 0 && names.IndexOf(first) < names.IndexOf(then));
+        }
+        Before(Unloaded, "drawing in the picture", "picture hooks");      // (none made any more)
+        Before(Unloaded, "loose models", "tick");                         // (on the game's thread)
+        Before(Unloaded, "bone update", "actors");                        // (nothing poses what goes)
+        Before(Unloaded, "actors", "objects still waiting");
+        Before(Unloaded, "leash objects", "objects still waiting");
+        Before(Unloaded, "hold hooks", "led and copies");                 // (while someone's held, where they're put isn't taken)
+        Before(TurnedOff, "held people", "led");
+        Before(Unloaded, "tick", "settings store");
+        Before(Unloaded, "walking", "settings store");                    // (what they change is still written)
+        Before(TurnedOff, "sequence", "DPS watch");                       // (it plays on whoever's in one)
+        Check("unloading: the crash note goes last", stops.Last(s => s.For.Contains(Unloaded)).Name == "crash note");
+        Check("logged out: the settings are written last", stops.Last(s => s.For.Contains(LoggedOut)).Name == "settings written");
+    }
+
+    /// <summary>One that throws: said, with its name - and all after it done.</summary>
+    private static void OnItsOwn() {
+        foreach(var (why, call) in new (string, Action<Headless>)[] { (TurnedOff, h => h.Call("TurnOffEverything")), (LoggedOut, h => h.Call("OnLogout", 0, 0)) }) {
+            var h = Start();
+            var left = new List<string>();
+            var on = Headless.Dll.GetType("GrabbySlappy.Presence", true)!.GetEvent("Left", Headless.Any)!;
+            var listener = Delegate.CreateDelegate(on.EventHandlerType!, left, typeof(Program).GetMethod(nameof(Note), Headless.Any)!.MakeGenericMethod(on.EventHandlerType!.GetGenericArguments()));
+            on.GetAddMethod(true)!.Invoke(null, [listener]);
+            h.Put("dpsWereOn", ((nint)0x10, (nint)0x20), 1.0);
+            h["hugHands"] = null;
+            var told = Failing(() => call(h));
+            on.GetRemoveMethod(true)!.Invoke(null, [listener]);
+            Check($"{why}, one part throws: named in the log, it alone", told.Count == 1 && told[0].StartsWith($"[stop] {why}: 'hug' failed"), string.Join(" / ", told));
+            Check("...those after it are done, the last one too", ((ICollection)h.Get("dpsWereOn")!).Count == 0 && left.SequenceEqual([why]), string.Join(", ", left));
+        }
+    }
+    private static void Note<T>(List<string> to, T why) => to.Add(why!.ToString()!);
+
+    /// <summary>With nothing going on, none of it fails: what a part goes by is there.</summary>
+    private static void Ends() {
+        var h = Start();
+        var told = Failing(() => { h.Call("OnLogout", 0, 0); h.Call("TurnOffEverything"); h.Call("TurnOffEverything"); });
+        Check("logged out, turned off and once more: nothing fails", told.Count == 0, string.Join(" / ", told));
+        Check("...nor is an error said", h.Errors.IsEmpty, string.Join(" / ", h.Errors));
+        told = Failing(() => h.Call("Dispose"));
+        Check("then unloaded: nothing fails", told.Count == 0, string.Join(" / ", told));
+    }
+}
