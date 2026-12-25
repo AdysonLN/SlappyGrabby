@@ -660,6 +660,7 @@ public sealed partial class Plugin {
 
     /// <summary>The part a hand held springs back (its pull let go).</summary>
     private void LetPartGo(HandHold hold) {
+        if(hold.Slap) return;   // (a slap pulls nothing: held there, it's the other hand's)
         if(!bodies.TryGetValue(hold.Actor, out var body) || body.Springs[hold.Zone] is not { } spring) return;
         spring.Held = false;
         spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;

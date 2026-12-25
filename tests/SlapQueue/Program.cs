@@ -153,6 +153,15 @@ internal static class Program {
         Check("the left let go of: the right's slap still lands", Going(Left) && !Going(Right));
         h.Call("ReleaseHands", false, true);
         Check("everything let go of: that too", Going(Right));
+        // (a slap lands on what the other hand has hold of, and that hand goes on to something else)
+        Fresh();
+        var spring = h.Call("SpringFor", h.Call("BodyFor", other.Address), Zone("Butt"))!;
+        bool Held() => (bool)Headless.Field(spring.GetType(), "Held")!.GetValue(spring)!;
+        Headless.Set(spring, "Held", true);
+        h.Call("LetPartGo", Hold(Right, slap: true, landed: true));
+        Check("a slap over: the part the other hand holds stays held", Held());
+        h.Call("LetPartGo", Hold(Left, slap: false));
+        Check("...let go of by the hand that has it: not any more", !Held());
     }
 
     private static void Tick(double now) => h.Call("SlapsWaitingTick", now);
