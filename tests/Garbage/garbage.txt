@@ -1,5 +1,7 @@
 # What each part of a frame may leave for the garbage collector, bytes a frame: scene | list | step | bytes. Not in here: nothing.
-# Written by "dotnet run --project tests/Garbage -- write", once one leaves less.
+# Written by "dotnet run --project tests/Garbage -- write", once one leaves less. "parts": how many ran.
+alone | parts | 187
+a pair | parts | 187
 alone | Bones | emote record | 24
 alone | Bones | crouch before hands | 96
 alone | Bones | soft | 56

@@ -30,13 +30,17 @@ internal static class Program {
         var file = Path.Combine(Headless.Meta("Here"), "garbage.txt");
         if(args is ["write"]) {
             File.WriteAllLines(file, new[] { "# What each part of a frame may leave for the garbage collector, bytes a frame: scene | list | step | bytes. Not in here: nothing.",
-                "# Written by \"dotnet run --project tests/Garbage -- write\", once one leaves less." }.Concat(now.Where(n => n.Bytes > 0).Select(n => $"{n.Part} | {n.Bytes}")));
+                "# Written by \"dotnet run --project tests/Garbage -- write\", once one leaves less. \"parts\": how many ran." }
+                .Concat(now.GroupBy(n => n.Part.Split(" | ")[0]).Select(g => $"{g.Key} | parts | {g.Count()}")).Concat(now.Where(n => n.Bytes > 0).Select(n => $"{n.Part} | {n.Bytes}")));
             return 0;
         }
         var most = File.ReadAllLines(file).Where(l => l.Length > 0 && l[0] != '#').ToDictionary(l => l[..l.LastIndexOf(" | ")], l => long.Parse(l[(l.LastIndexOf(" | ") + 3)..]));
         foreach(var scene in now.GroupBy(n => n.Part.Split(" | ")[0])) {
             var more = scene.Where(n => n.Bytes > most.GetValueOrDefault(n.Part)).Select(n => $"{n.Part} leaves {n.Bytes} bytes, {most.GetValueOrDefault(n.Part)} at most").ToList();
             Case($"{scene.Key}: {scene.Count()} parts of a frame, {scene.Sum(n => n.Bytes)} bytes", more.Count == 0, string.Join("; ", more));
+            // (one that has begun to throw isn't counted any more, and would pass whatever it leaves)
+            var ran = most.GetValueOrDefault($"{scene.Key} | parts");
+            Case($"{scene.Key}: none of them has dropped out", scene.Count() >= ran && ran > 0, $"{scene.Count()} ran, {ran} in garbage.txt - one throws now, or is gone (then: write)");
         }
         foreach(var n in now) if(n.Bytes < most.GetValueOrDefault(n.Part)) Console.WriteLine($"{n.Part} is below its limit: {n.Bytes}, {most[n.Part]} in garbage.txt");
         Pieces.Look();
