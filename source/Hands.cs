@@ -3434,6 +3434,9 @@ public sealed partial class Plugin {
             if(!hold.Put.Placed) {
                 ArmAsAnimated(body, pose, side, blendFrom);
                 hold.HasWantedHand = false;
+                // (what's eased from frame to frame starts afresh: eased on from no number, it stayed none for good)
+                hold.SmoothFace = hold.SmoothFingers = hold.FacingFrom = hold.SpotLag = hold.SpotLagSpeed = Vector3.Zero;
+                (hold.SeatLift, hold.SeatSlope, hold.GripAroundKnown) = (0, Vector2.Zero, false);
                 tubeOn = contactOn = false;
                 if(!preview && hold.Releasing && hold.Weight <= 0) {
                     hands[side] = null;
