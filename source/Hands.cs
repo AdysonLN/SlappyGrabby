@@ -2271,7 +2271,8 @@ public sealed partial class Plugin {
         using var lent1 = Spare.List(out List<nint> followed);
         if(AnyHand) {
             var self = SelfActor();
-            if(self == null) hands[0] = hands[1] = null;
+            // (going into GPose, your copy there turns up some frames later: they're kept for it first - GposeSaveHands, in the UI after this)
+            if(self == null) { if(Client.IsGPosing == wasGposing) hands[0] = hands[1] = null; }
             else if(HandsAfterKissFor(self.Address, hands)) handsAfterKiss.Add((self.Address, hands, true));
             else if(HandsWaitForPhone(self.Address, hands, true, false)) { }   // (a body a phone turns: after it - PhoneHands.cs)
             else using(Time("hands: yours")) ApplyHandSet(self.Address, hands, true, followed, true);
