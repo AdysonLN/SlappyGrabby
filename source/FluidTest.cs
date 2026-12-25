@@ -219,13 +219,13 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         var using_ = fluidPicking != 0 || dpsDevWindow.IsOpen || renderFrame - fluidSpotsShownFrame < 10 || squirtRun.Busy(now) || milkRun.Busy(now);
         // (kept in a list of their own: the hands' list is made again each frame without them - measured only now and then, off)
-        var measured = new System.Collections.Generic.List<nint>(2);
+        using var lentMeasured = Spare.List(out System.Collections.Generic.List<nint> measured);
         if(using_ && SelfActor() is { } self && (SettingsFor(self.Address) is { SquirtSpotSet: true } or { MilkSpotSet: true } || fluidPicking != 0)) measured.Add(self.Address);
         // (the actor being edited: its spots measured the same, while they're picked or shown)
         if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) measured.Add(edited);
         // (whoever's legs are posed - crouched, knelt: measured too - where their feet and knees are really drawn, KissLegs.cs)
         foreach(var legs in legMeasure) if(!measured.Contains(legs) && ObjectAlive(legs)) measured.Add(legs);
-        fluidDeltaActors = measured.Count == 0 ? Array.Empty<nint>() : measured.ToArray();
+        fluidDeltaActors = Spare.Same(fluidDeltaActors, measured);
     }
 
     private volatile nint[] fluidDeltaActors = Array.Empty<nint>();
@@ -363,8 +363,8 @@ public sealed partial class Plugin {
         var size = Math.Clamp(MathF.Max(bodyScale.Y, 0.3f), 0.3f, 3f);
         var thick = run.Type == SquirtType ? Math.Clamp(look.SquirtThick, 0.3f, 6f) : Math.Clamp(look.MilkThick, 0.3f, 6f);   // (the slider: how thick)
         var gravity = new Vector3(0, -9.8f, 0);
-        var at = new Vector3[sources];
-        var dir = new Vector3[sources];
+        using var lentAt = Spare.Array(sources, out Vector3[] at);
+        using var lentDir = Spare.Array(sources, out Vector3[] dir);
         for(var s = 0; s < sources; s++) if(!FluidSource(run, who, look, s, out at[s], out dir[s])) return;
         // (the floor under it: found as it starts - and again every second, dripping on and on as they move about)
         if(now - run.FloorAt > 1.0) { run.FloorAt = now; for(var s = 0; s < sources; s++) run.Floor[s] = CumFloor(at[s], who); }
@@ -373,8 +373,8 @@ public sealed partial class Plugin {
         var t = now - run.Start;
         float strength;
         if(run.Type == SquirtType) {
-            double[] gush = { 0.0, 0.75, 1.4, 2.0, 2.55, 3.05 };
-            float[] gushPower = { 1f, 0.9f, 0.75f, 0.6f, 0.45f, 0.3f };
+            ReadOnlySpan<double> gush = [0.0, 0.75, 1.4, 2.0, 2.55, 3.05];
+            ReadOnlySpan<float> gushPower = [1f, 0.9f, 0.75f, 0.6f, 0.45f, 0.3f];
             strength = 0f;
             for(var g = 0; g < gush.Length; g++) {
                 var into = t - gush[g];
@@ -424,7 +424,7 @@ public sealed partial class Plugin {
                 var free = Array.FindIndex(run.DropList, d => !d.On);
                 if(free < 0) break;
                 var stream = run.JetList[fluidRandom.Next(Math.Max(1, run.Type == SquirtType ? 1 + (strength > 0.65f ? 2 : 0) : streams))];
-                if(stream.Stop <= now) stream = Array.Find(run.JetList, one => one.Stop > now) ?? stream;
+                if(stream.Stop <= now) foreach(var one in run.JetList) if(one.Stop > now) { stream = one; break; }
                 if(stream.Stop <= now) break;   // (none going - only one nipple's, and not yet)
                 var d = run.DropList[free];
                 var s = stream.Source;
@@ -533,6 +533,7 @@ public sealed partial class Plugin {
         // opening between n and n+1 lengths of time ago (five points each); what left before it started, or after it
         // stopped, isn't there: it grows out, and comes away and falls when it stops
         var segment = run.Type == SquirtType ? 0.14 : 0.11;
+        using var lentPoints = Spare.Array(5, out Vector3[] points);
         for(var j = 0; j < run.Jets; j++) {
             var stream = run.JetList[j % streams];
             var part = j / streams;
@@ -540,7 +541,6 @@ public sealed partial class Plugin {
             var flowing = now - stream.Stop < 1.2 && stream.Start > 0;
             var aim = SafeNormal(dir[s] + stream.Aim, dir[s]);
             var v0 = aim * stream.Speed * (0.55f + 0.45f * MathF.Max(run.Strength, 0.25f));
-            var points = new Vector3[5];
             var lo = Math.Max(0, now - stream.Stop);
             var hi = now - stream.Start;
             for(var k = 0; k < 5; k++) {

@@ -6,7 +6,7 @@ alone | Bones | soft | 280
 alone | Bones | leash | 368
 alone | Bones | climax pose | 96
 alone | Bones | faces | 96
-alone | Bones | fluids | 488
+alone | Bones | fluids | 352
 alone | Bones | pull out | 40
 alone | Drawn | deleting objects | 184
 alone | UiFirst | frame start | 1440
@@ -39,7 +39,7 @@ a pair | Bones | soft | 568
 a pair | Bones | leash | 368
 a pair | Bones | climax pose | 96
 a pair | Bones | faces | 96
-a pair | Bones | fluids | 488
+a pair | Bones | fluids | 352
 a pair | Bones | pull out | 40
 a pair | Drawn | deleting objects | 184
 a pair | UiFirst | frame start | 1440

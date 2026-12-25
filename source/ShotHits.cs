@@ -222,9 +222,10 @@ public sealed partial class Plugin {
             var v = cloud.Vertices[i];
             if(v.OwnSkin != skin) continue;
             var far = Vector3.DistanceSquared(v.Rest, own.Rest);
+            if(far > best) continue;
             var same = Vector3.Dot(v.RestNormal, own.RestNormal);
             if(!skin) same = MathF.Abs(same);   // (cloth is met from its inside too - up a skirt: its points face out all the same)
-            if(far > best || same <= 0.3f || !CumSticksTo(cloud, v)) continue;
+            if(same <= 0.3f || !CumSticksTo(cloud, v)) continue;
             best = far;
             found = i;
         }
