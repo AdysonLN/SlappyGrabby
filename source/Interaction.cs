@@ -51,7 +51,7 @@ public sealed partial class Plugin {
             started.StartBend = started.BendWorld;
         }
         if(p.Target.Zone == ZoneDef.SkinZone)
-            foreach(var h in hands) if(h is { Releasing: false } && h.Zone == ZoneDef.SkinZone && h.Actor == p.Target.Actor && h.ClickedVertex == p.Vertex) p.Touch = h;
+            foreach(var h in hands) if(h is { Releasing: false, Slap: false } && h.Zone == ZoneDef.SkinZone && h.Actor == p.Target.Actor && h.ClickedVertex == p.Vertex) p.Touch = h;
     }
     private readonly List<Target> targets = new();
     private readonly List<(Vector2 At, float Pixels, double Time)> slapRings = new();

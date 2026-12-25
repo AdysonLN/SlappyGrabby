@@ -24,6 +24,7 @@ internal static class Program {
     private static int Main(string[] args) {
         Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
         NotWanted();
+        OnItsWay();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
     }
@@ -60,6 +61,10 @@ internal static class Program {
     private static object On(IGameObject who, string kind = "Butt") => Headless.New("Target", ("Actor", who.Address), ("Zone", Zone(kind)), ("Size", 1f));
     private static object Press(int side, object on, bool grabbing = false, bool hands = false, double at = 0) =>
         Headless.New("Press", ("Target", on), ("Button", side), ("StartTime", at), ("Grabbing", grabbing), ("Hands", hands));
+    private static object Hold(int side, bool slap, bool landed = false, float weight = .2f) =>
+        Headless.New("HandHold", ("Side", side), ("Actor", other.Address), ("Zone", Zone("Butt")), ("Slap", slap), ("SlapHit", landed), ("Weight", weight));
+    private static void Hands(object? left, object? right) { var hands = (Array)h.Get("handsOwn")!; hands.SetValue(left, 0); hands.SetValue(right, 1); }
+    private static bool Going(int side) => (bool)Headless.Field(((Array)h.Get("handsOwn")!).GetValue(side)!.GetType(), "Releasing")!.GetValue(((Array)h.Get("handsOwn")!).GetValue(side))!;
     private static int Slaps => (int)Headless.Field(Headless.SettingsType, "StatSlapsGiven")!.GetValue(h.Settings)!;
 
     /// <summary>A click let go of at that moment.</summary>
@@ -89,5 +94,16 @@ internal static class Program {
         Headless.Around(me, other);
         Click(Left, On(other), 6);
         Check("back, and none of that: a slap", Slaps == 2, Slaps);
+    }
+
+    /// <summary>One hand let go of: what the other's doing goes on.</summary>
+    private static void OnItsWay() {
+        Fresh();
+        Hands(Hold(Left, slap: false), Hold(Right, slap: true));
+        h["press"] = Press(Left, On(other), grabbing: true, hands: true, at: 1);
+        h.Call("ReleaseHands", false, false);
+        Check("the left let go of: the right's slap still lands", Going(Left) && !Going(Right));
+        h.Call("ReleaseHands", false, true);
+        Check("everything let go of: that too", Going(Right));
     }
 }

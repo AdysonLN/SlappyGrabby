@@ -603,6 +603,8 @@ public sealed partial class Plugin {
                 if(!locked && hold.TailDrag) continue;
                 // (resting on them in a DPS: not the mouse's - DpsRestHands.cs)
                 if(!locked && hold.DpsRest) continue;
+                // (the other hand's slap on its way: that ends by itself. Let go of as it sets off it was dropped, and never landed)
+                if(!locked && hold is { Slap: true, SlapHit: false }) continue;
                 hold.Releasing = true;
             }
     }
