@@ -374,6 +374,14 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>(Bone update) what's posed for these two seen - a stand-in only once its model's checked, hidden again while it's another's.</summary>
+    private unsafe void ShowStandIn(nint actor, nint holder, nint leashed) {
+        var shown = ((GameObjectStruct*)actor)->DrawObject;
+        if(shown == null) return;
+        var ready = StandInChecked(holder, leashed);
+        if(shown->IsVisible != ready) shown->IsVisible = ready;
+    }
+
     /// <summary>A stand-in that's a prop of yours, not a leash on someone (the phone, the test toy, the drips): its "leashed" half
     /// a number of its own, not a character.</summary>
     internal static bool PropStandInSlot(nint leashed) => RpSlot(leashed) || leashed == PhoneSlot || leashed == StickSlot || RemoteToySlot(leashed) || ToyHandSlot(leashed) || leashed == DpsPropSlot || leashed == DripSlot || leashed == PullRopeSlot || leashed == SquirtSlot || leashed == MilkSlot || leashed == DroolSlot || OtherLiveSlot(leashed) || Array.IndexOf(CumShotSlots, leashed) >= 0 || Array.IndexOf(CumStrandSlots, leashed) >= 0 || KeptSlot(leashed);

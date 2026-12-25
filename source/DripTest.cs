@@ -168,8 +168,8 @@ public sealed partial class Plugin {
         }
 
         // onto the stand-in's bones: each set's head (4k), tail (4k+1), drop (4k+2), puddle (4k+3); the rest away inside
+        ShowStandIn(actor, who, DripSlot);
         if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
-            if(!shown->IsVisible) shown->IsVisible = true;
             // (see-through: the game's own fade for a model - as a character close to the camera fades - held half way)
             var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
             var fade = CumSolid;   // (the slider: 1 solid)

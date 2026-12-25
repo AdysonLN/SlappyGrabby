@@ -370,7 +370,7 @@ public sealed partial class Plugin {
             propShaft = new PropShaft { Actor = prop, Points = shaft, Turn = turn, Radius = 0.017f * size };
         }
         // onto the stand-in's bones: j_leash_00 the base, 01..15 the shaft
-        if(((GameObjectStruct*)prop)->DrawObject is var shown && shown != null && !shown->IsVisible) shown->IsVisible = true;
+        ShowStandIn(prop, self.Address, DpsPropSlot);
         PlaceStandIn(prop, skeleton, baseAt, 2f);
         var root = skeleton->Transform;
         var rootAt = (Vector3)root.Position;
