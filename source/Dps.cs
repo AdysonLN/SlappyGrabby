@@ -255,10 +255,6 @@ public sealed partial class Plugin {
             SoftLogStart(parts.Length >= 3 && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var softSeconds) ? softSeconds : 3f);
             return true;
         }
-        if(first == "bend" && parts.Length >= 2 && parts[1].Equals("log", StringComparison.OrdinalIgnoreCase)) {
-            BendLogStart(parts.Length >= 3 && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var bendSeconds) ? bendSeconds : 3f);
-            return true;
-        }
         if(first == "dps" && parts.Length >= 2 && parts[1].Equals("log", StringComparison.OrdinalIgnoreCase)) {
             DpsLogStart(parts.Length >= 3 && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds) ? seconds : 3f);
             return true;
@@ -780,7 +776,6 @@ public sealed partial class Plugin {
         DpsWindowFollow(self.Address);
         foreach(var (shaft, on, which, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); if(which == 2) MouthRoomNote(on); }
         DpsLogTick();
-        BendLogTick();
         SoftLogTick();
         if(dpsLeft.Count > 0) foreach(var key in dpsLeft.Keys.ToArray()) if(!active.Any(a => a.Item1 == key)) { dpsLeft.Remove(key); dpsAfter.Remove(key); dpsAcrossAfter.Remove(key); }
         if(dpsWeight.Count > 0) foreach(var key in dpsWeight.Keys.ToArray()) if(!active.Any(a => a.Item1 == key)) dpsWeight.Remove(key);

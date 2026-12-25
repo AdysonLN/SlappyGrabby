@@ -194,7 +194,6 @@ public sealed partial class Plugin {
             toyNippleRest.Remove(who);
             ringSkins.Remove(who);
             hairSets.TryRemove(who, out _);
-            collideSkins.Remove(cloud);
         }
     }
 

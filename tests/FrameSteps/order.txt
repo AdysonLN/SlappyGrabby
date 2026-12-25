@@ -139,7 +139,6 @@ UiOn | remote toys | UpdateRemoteToys | () => { toyRuns = Array.Empty < ToyRun >
 UiOn | oral | UpdateOral
 UiOn | tits hands | () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }
 UiOn | group | UpdateCumGroup
-UiOn | collide | UpdateCollideBodies
 UiOn | hole fit | UpdateHoleFits
 UiOn | dps rates | UpdateRates
 UiOn | hand dps | UpdateHandDps

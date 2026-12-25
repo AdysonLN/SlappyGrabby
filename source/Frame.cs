@@ -191,7 +191,6 @@ public sealed partial class Plugin {
                 new("oral", UpdateOral),
                 new("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }),
                 new("group", UpdateCumGroup),
-                new("collide", UpdateCollideBodies),
                 new("hole fit", UpdateHoleFits),
                 new("dps rates", UpdateRates),
                 new("hand dps", UpdateHandDps),
