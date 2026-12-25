@@ -246,7 +246,7 @@ public sealed partial class Plugin {
                         var mouth = KissLipsBase(actor, pose, headIndex, rest, unit);
                         var both = raised.Choice.ActiveSides == 3;
                         var where = kind switch {
-                            Gesture.CallMe => new Vector3(.086f * outward, .051f, .017f) * unit,
+                            Gesture.CallMe => new Vector3(.086f * outward, .035f, .005f) * unit,
                             Gesture.Salute => mouth + new Vector3(.065f * outward, .074f, -.012f) * unit,
                             Gesture.Shush => mouth + new Vector3(both ? .012f * outward : 0, .011f, .009f) * unit,
                             Gesture.Thinking => mouth + new Vector3(.017f * outward, -.025f, .002f) * unit,

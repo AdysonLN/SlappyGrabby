@@ -47,7 +47,7 @@ public sealed partial class Plugin
             Gesture.Tiny => new(new(.11f, .19f, .44f), 15, -88, 5),
             Gesture.Money => new(new(.1f, .02f, .55f), -23, -117, 21, rub),
             Gesture.Salute => new(new(.9f, .98f, -.14f), -57, -94, -4),
-            Gesture.CallMe => new(new(1.15f, .39f, -1.08f), -59, -134, 12),
+            Gesture.CallMe => new(new(1.15f, .39f, -1.08f), -35, -116, 17),
             Gesture.Shush => new(new(0, .13f, .10f), -8, -99, -6),
             Gesture.Thinking => new(new(.24f, -.31f, .035f), -52, -128, -12),
             Gesture.CheekHook => new(new(.32f, 0, 0), -11, -140, 11, s.Animate ? .32f + .68f * extend : .88f),
