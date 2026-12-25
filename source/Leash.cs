@@ -1130,7 +1130,8 @@ public sealed partial class Plugin {
             var minion = LeashMinion(holder, leashed);
             if(minion == 0) return;
             posed.Add(minion);
-            if(((GameObjectStruct*)minion)->DrawObject is var shown && shown != null && !shown->IsVisible) shown->IsVisible = true;
+            if(minion == LeashActorOf(holder, leashed)) ShowStandIn(minion, holder, leashed);
+            else if(((GameObjectStruct*)minion)->DrawObject is var shown && shown != null && !shown->IsVisible) shown->IsVisible = true;   // (a real minion)
             if(!ropes.TryGetValue((holder, leashed), out var rope)) {
                 // (an NPC's copy taking over on the leash - or the real one back: the same leash carries on, no click)
                 var other = leashed != 0 && CloneOf(leashed) is { Original: not 0 } copyOf ? copyOf.Original : 0;

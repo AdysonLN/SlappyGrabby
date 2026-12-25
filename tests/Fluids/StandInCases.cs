@@ -33,7 +33,7 @@ internal static class StandInCases {
         Check("drips with their own model: seen", Shown("drip/silver", false, ("FileChecked", true), ("ModelOk", true), ("Dumped", true), ("VerifiedAt", DateTime.UtcNow)));
         Check("...taken for drips once, with another's now: hidden", !Shown("drip/silver", true, ("FileChecked", true), ("ModelOk", false), ("VerifiedAt", DateTime.UtcNow)));
 
-        foreach(var file in new[] { "DripTest.cs", "DpsProp.cs" })
+        foreach(var file in new[] { "DripTest.cs", "DpsProp.cs", "Phone.cs", "SelfieStick.cs", "RemoteToyProps.cs", "ToyBox.cs" })
             Check($"{file} shows no stand-in unchecked", !File.ReadAllText(Path.Combine(Program.Source, file)).Contains("IsVisible = true"));
     }
 }

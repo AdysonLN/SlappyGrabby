@@ -107,7 +107,7 @@ public sealed partial class Plugin {
         if(prop == 0) return 0;
         pose = MinionPose(prop, out skeleton);
         if(pose == null || skeleton == null) return 0;
-        if(((GameObjectStruct*)prop)->DrawObject is var shown && shown != null && !shown->IsVisible) shown->IsVisible = true;
+        ShowStandIn(prop, actor, RemoteToySlots[kind]);
         return prop;
     }
 

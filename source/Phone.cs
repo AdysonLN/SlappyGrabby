@@ -1555,7 +1555,7 @@ public sealed partial class Plugin {
         if(pose == null || skeleton == null) return false;
         if(!phoneBone.TryGetValue(phone, out var index) || index < 0) phoneBone[phone] = index = LeashBone(pose, "j_leash_00");
         if(index < 0) return false;
-        if(((GameObjectStruct*)phone)->DrawObject is var shown && shown != null && !shown->IsVisible) shown->IsVisible = true;
+        ShowStandIn(phone, holder, PhoneSlot);
         // (kept where the phone is, a little big: the game culls it by where it stands - left at the feet, the phone
         // vanished with the camera up by the face)
         PlaceStandIn(phone, skeleton, at, 2f);

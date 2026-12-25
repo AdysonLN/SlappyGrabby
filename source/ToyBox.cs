@@ -718,7 +718,7 @@ public sealed partial class Plugin {
         if(prop == 0) return false;
         var standPose = MinionPose(prop, out var skeleton);
         if(standPose == null || skeleton == null) return true;
-        if(((GameObjectStruct*)prop)->DrawObject is var shown && shown != null && !shown->IsVisible) shown->IsVisible = true;
+        ShowStandIn(prop, actor, slot);
         PlaceStandIn(prop, skeleton, baseAt, 2f);
         var root = skeleton->Transform;
         var standAt = (Vector3)root.Position;
