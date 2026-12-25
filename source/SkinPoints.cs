@@ -633,7 +633,7 @@ public sealed partial class Plugin {
             cloud.EveShaft = EveShaftWorn(found.GetValueOrDefault(ZoneKind.Penis), eveMeshes);
             cloud.BulgeBone = BulgeBoneWorn(cloud, found, out var bulgeWhy);
             kept.Add($"belly bulging by {(cloud.BulgeBone ? BulgeBoneName : "the spine")} ({bulgeWhy})");
-            if(LoggingOn) Log.Trace("skin", $"{kept[^1]}, Eve's shaft {cloud.EveShaft}");
+            Log.Event("skin", $"{kept[^1]}, Eve's shaft {cloud.EveShaft}");
             for(var side = 0; side < 2; side++) {
                 var visibleHand = ghostFound[side]
                     .Where(entry => handFound[side].TryGetValue(entry.Key, out var points) &&

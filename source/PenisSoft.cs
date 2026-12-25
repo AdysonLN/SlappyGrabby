@@ -175,7 +175,7 @@ public sealed partial class Plugin {
         while(softHard.TryDequeue(out var firm)) {
             var f = SoftStateOf(firm, now);
             f.Hard = 1f; f.Spent = false; f.TouchedAt = now; f.Held = false;
-            if(LoggingOn) Log.Trace("soft", "/slappy hard: hard");
+            Log.Event("soft", "/slappy hard: hard");
         }
         while(softSet.TryDequeue(out var setTo)) {
             var f = SoftStateOf(setTo.Actor, now);
@@ -184,7 +184,7 @@ public sealed partial class Plugin {
         while(softSoft.TryDequeue(out var limp)) {
             var f = SoftStateOf(limp, now);
             f.Hard = 0f; f.Spent = false; f.Held = false; f.Cums = 0;
-            if(LoggingOn) Log.Trace("soft", $"/slappy soft: held soft (dynamic penis {(SettingsFor(limp).PenisRests ? "on" : "off")}, shaft {PenisModeOf(limp)} - 0 erect, 1 flaccid, -1 none)");
+            Log.Event("soft", $"/slappy soft: held soft (dynamic penis {(SettingsFor(limp).PenisRests ? "on" : "off")}, shaft {PenisModeOf(limp)} - 0 erect, 1 flaccid, -1 none)");
         }
         // (yours and your pairs': always kept track of - the rest once touched or come)
         if(me != 0) SoftStateOf(me, now).Held = penisHeldSoft;
@@ -273,7 +273,7 @@ public sealed partial class Plugin {
             // (/slappy soft: kept soft - till /slappy hard, or a hand on it / it going in somewhere; being turned on isn't enough)
             if(actor == me && s.Held && direct > 0f) {
                 penisHeldSoft = false; s.Held = false; if(!inUse) s.Hard = 0f;
-                if(LoggingOn) Log.Trace("soft", $"yours let go of soft: {(inUse ? "it went in somewhere" : "a hand on it")}");
+                Log.Event("soft", $"yours let go of soft: {(inUse ? "it went in somewhere" : "a hand on it")}");
             }
             // (yours, now and then: how hard, and why)
             if(actor == me && LoggingOn && now - softLoggedAt > 2) {
@@ -340,9 +340,9 @@ public sealed partial class Plugin {
             if(FarFromCamera(actor) || PenisModeOf(actor) == PenisNone) { s.HipsOn = false; continue; }
             HipsAccel(actor, s, dt);
             try { SoftPose(actor, s, s.Soft * (1f - s.InBlend), s.Shrink, dt, 1f - s.InBlend); if(s.Soft > 0.01f) SoftGrips(actor); }
-            catch(Exception ex) { Log.Warning($"[soft] {ex.Message}"); (gone ??= new()).Add(actor); }
+            catch(Exception ex) { Log.Warning($"[soft] {ex}"); (gone ??= new()).Add(actor); }
             try { BallSwing(actor, s, dt); }
-            catch(Exception ex) { Log.Warning($"[soft] {ex.Message}"); (gone ??= new()).Add(actor); }
+            catch(Exception ex) { Log.Warning($"[soft] {ex}"); (gone ??= new()).Add(actor); }
         }
         if(gone != null) foreach(var who in gone) softStates.Remove(who);
         PhaseEnd(ref phase);

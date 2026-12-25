@@ -80,7 +80,7 @@ public sealed partial class Plugin {
                 if(Keys.IsVirtualKeyValid(key) && Keys[key]) Keys[key] = false;
             }
         } catch(System.Exception ex) {
-            Log.Warning($"[keys] combo keys: {ex.Message}");
+            Log.Warning($"[keys] combo keys: {ex}");
         }
     }
 

@@ -40,11 +40,11 @@ public sealed partial class Plugin {
             light->UpdateMaterials();
         } catch(Exception ex) {
             RemovePhoneLight();   // (not left standing there: the next try makes another)
-            PhoneLightFailed(ex.Message);
+            PhoneLightFailed("an error", ex);
         }
     }
 
-    private void PhoneLightFailed(string why) => Log.Warning($"[phone] light: {why} - left out for {phoneLightRest.Failed(clock.Elapsed.TotalSeconds):0} s");
+    private void PhoneLightFailed(string what, Exception? ex = null) => Log.Warning($"[phone] light: {new OurText(what)} {ex} - left out for {phoneLightRest.Failed(clock.Elapsed.TotalSeconds):0} s");
 
     internal static unsafe bool CameraAt(out Vector3 at) {
         at = default;
@@ -77,7 +77,7 @@ public sealed partial class Plugin {
             return true;
         } catch(Exception ex) {
             RemovePhoneLight();
-            PhoneLightFailed(ex.Message);
+            PhoneLightFailed("an error", ex);
             return false;
         }
     }
@@ -92,7 +92,7 @@ public sealed partial class Plugin {
             light->CleanupRender();
             light->Dtor(1);   // (and freed)
             Log.Debug("[phone] light off");
-        } catch(Exception ex) { PhoneLightFailed($"removing it: {ex.Message}"); }
+        } catch(Exception ex) { PhoneLightFailed("removing it", ex); }
     }
 
     private void DrawTorchButton(Vector2 button) {

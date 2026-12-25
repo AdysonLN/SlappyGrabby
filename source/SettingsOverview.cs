@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal sealed partial class OptionsWindow {
         private const string Repository = "https://github.com/CandyAppleUwU/SlappyGrabby";
-        private double refreshOverview, copiedUntil, stateSince;
+        private double refreshOverview, stateSince;
         private string? overviewState;
         private string nearbyLabel = "", directLabel = "", autoLabel = "", integrations = "", audioLabel = "", permissionLabel = "";
         private float directShare;
@@ -67,6 +67,41 @@ public sealed partial class Plugin {
                 _ => "Disconnected"
             };
             return $"Slappy & Grabby {SettingsWindow.BuildVersion}\nSync: {status}\nAuto-Pair: {(autoPair ? "On" : "Off")}\nDetected integrations: {detected}";
+        }
+
+        private object?[]? told;                   // (the settings as they were when the support log was last told)
+        private volatile string supportSaved = "";
+
+        /// <summary>What's been changed in here: into the support log.</summary>
+        private void TellChanges() {
+            var now = SupportSettings.Of(plugin.mainConfig);
+            if(told != null) foreach(var line in SupportSettings.Changed(now,told,"was")) Log.Act("setting",$"{new OurText(line)}");
+            told = now;
+        }
+
+        private string Summary(Settings c) {
+            var state = !c.Enabled ? "Slappy is off" : !c.SyncEnabled ? "Offline" : plugin.SyncStatus;
+            UpdateOverview(c,state == "Connected");
+            return Diagnostics(state,c.AutoPair,integrations);
+        }
+
+        private void Support(Settings c) {
+            ImGui.TextWrapped("Send this file with a bug report. It has what you and others did with Slappy, errors, and the settings you changed. It has no character names, pair codes or keys: people are \"pair 1\" or \"NPC 2\".");
+            ImGui.Spacing();
+            var width = MathF.Min(18*Em,ImGui.GetContentRegionAvail().X);
+            if(ToolButton("Save support log",FontAwesomeIcon.Save,width,PageColour(Page.Diagnostics),hint:"Saves one file and shows it in its folder")) {
+                supportSaved = "Saving...";
+                if(SupportLog.Now is not { } log) supportSaved = "There's no support log right now.";
+                else log.Save(plugin.SupportHeader(Summary(c)),(path,ex) => {
+                    supportSaved = path == null ? $"Couldn't save it: {ex?.Message}" : $"Saved as {System.IO.Path.GetFileName(path)}.";
+                    if(path != null) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe",$"/select,\"{path}\""));
+                });
+            }
+            if(ToolButton("Copy summary",FontAwesomeIcon.Copy,width,PageColour(Page.Diagnostics),hint:"Copies version, sync status, Auto-Pair and sync plugins")) {
+                ImGui.SetClipboardText(Summary(c));
+                supportSaved = "Copied.";
+            }
+            if(supportSaved.Length > 0) ImGui.TextWrapped(supportSaved);
         }
 
         private static void SummaryLine(string label, string value, Vector4 colour, string hint) {
@@ -194,13 +229,7 @@ public sealed partial class Plugin {
             if(ToolButton("GitHub",FontAwesomeIcon.CodeBranch,half,blue,true)) Dalamud.Utility.Util.OpenLink(Repository);
             if(!rail) ImGui.SameLine();
             if(ToolButton("Report an issue",FontAwesomeIcon.Bug,half,PageColour(Page.Grab),true)) Dalamud.Utility.Util.OpenLink(Repository+"/issues/new");
-            var copied = now < copiedUntil;
-            if(ToolButton(copied ? "Copied" : "Diagnostics",copied ? FontAwesomeIcon.Check : FontAwesomeIcon.Copy,width,
-                copied ? mint : SettingsWindow.Soft,rail,copied ? "Copied" : "Copy diagnostics: version, sync status, Auto-Pair and detected integrations")) {
-                UpdateOverview(c,connected);
-                ImGui.SetClipboardText(Diagnostics(state,c.AutoPair,integrations));
-                copiedUntil = now + 1.6;
-            }
+            if(ToolButton("Diagnostics",FontAwesomeIcon.FileAlt,width,PageColour(Page.Diagnostics),rail,"The support log, for a bug report",active && page == Page.Diagnostics)) Navigate(Page.Diagnostics);
             if(ToolButton(SettingsWindow.BuildVersion,FontAwesomeIcon.InfoCircle,width,SettingsWindow.Soft,rail,VersionHint))
                 ImGui.SetClipboardText(SettingsWindow.BuildVersion);
         }

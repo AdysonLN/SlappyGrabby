@@ -156,7 +156,7 @@ public sealed partial class Plugin {
         foreach(var (actor, track) in fingerTracks) {
             // (shaking: fingers reversing more often than every other frame - a hand slid about reverses now and then)
             if(track.Frames > 30 && track.Flips > track.Frames / 2)
-                Log.Warning($"[fingers] shaking on {NameOf(actor)}: {track.Flips} reversals in {track.Frames} frames, {track.Size / Math.Max(track.Flips, 1) * 1000:0.0} mm each - posed by: {track.Posed.Trim()}; " +
+                Log.Warning($"[fingers] shaking on {Who(actor)}: {track.Flips} reversals in {track.Frames} frames, {track.Size / Math.Max(track.Flips, 1) * 1000:0.0} mm each - posed by: {track.Posed.Trim()}; " +
                     $"frames with a frozen start {track.FrozenFrames} (changed after us {track.FrozenAfterOthers}), arm C+ undone by the leash {track.Cancelled}, C+ measured {(BodyFor(actor).LocalDelta != null)}");
         }
         fingerTracks.Clear();

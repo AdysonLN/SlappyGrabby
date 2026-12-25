@@ -115,7 +115,7 @@ internal static class SharpFonts {
         made[(step, icon)] = (handle, since, now);
         if(!handle.Available) return null;
         if(!inUse.TryGetValue(handle, out var locked)) inUse[handle] = locked = handle.Lock();
-        if(unlogged.Remove(handle, out var what)) Plugin.Log.Debug($"[fonts] {what}: {locked.ImFont.Glyphs.Size} glyphs");
+        if(unlogged.Remove(handle, out var what)) Plugin.Log.Debug($"[fonts] {new OurText(what)}: {locked.ImFont.Glyphs.Size} glyphs");
         return locked.ImFont;
     }
 

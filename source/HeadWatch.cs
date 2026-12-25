@@ -63,7 +63,7 @@ public sealed partial class Plugin {
                     track.Line.Append(" | ").Append(stage).Append(moved < 0.00005f ? " =" : FormattableString.Invariant($" {Mm(head)} ({moved * 1000f:0.0})"));
                 }
                 track.Head = head;
-            } catch(Exception ex) { Log.Warning($"[head] {ex.Message}"); }
+            } catch(Exception ex) { Log.Warning($"[head] {ex}"); }
         }
     }
 
@@ -107,7 +107,7 @@ public sealed partial class Plugin {
                 track.Line.Clear();
                 if(what != null && (DateTime.UtcNow - track.SaidAt).TotalSeconds >= 1) {
                     track.SaidAt = DateTime.UtcNow;
-                    Log.Warning($"[head] {what} - {NameOf(actor)}, posed by: {HeadPosedBy(actor)}");
+                    Log.Warning($"[head] {new OurText(what)} - {Who(actor)}, posed by: {HeadPosedBy(actor)}");
                     foreach(var before in track.Recent) Log.Warning($"[head]   {before}");
                     track.Recent.Clear();
                     Log.Warning($"[head] > {line}");
@@ -119,14 +119,14 @@ public sealed partial class Plugin {
                     track.Recent.Enqueue(line);
                     while(track.Recent.Count > 3) track.Recent.Dequeue();
                 }
-            } catch(Exception ex) { Log.Warning($"[head] {ex.Message}"); }
+            } catch(Exception ex) { Log.Warning($"[head] {ex}"); }
         }
         if((DateTime.UtcNow - headTracksSummedAt).TotalSeconds < 3) return;
         headTracksSummedAt = DateTime.UtcNow;
         foreach(var actor in new List<nint>(headTracks.Keys)) {
             var track = headTracks[actor];
             if(track.Buzzes + track.Jumps > 0)
-                Log.Warning(FormattableString.Invariant($"[head] the last 3 s on {NameOf(actor)}: {track.Buzzes} buzzes, {track.Jumps} jumps (the worst {track.Worst * 1000f:0.0} mm off) in {track.Frames} frames"));
+                Log.Warning($"[head] the last 3 s on {Who(actor)}: {track.Buzzes} buzzes, {track.Jumps} jumps (the worst {track.Worst * 1000f:0.0} mm off) in {track.Frames} frames");
             track.Frames = track.Buzzes = track.Jumps = 0;
             track.Worst = 0f;
             if(!headWatched.Contains(actor)) headTracks.Remove(actor);

@@ -131,7 +131,7 @@ public sealed partial class Plugin {
                 Say($"[Slappy & Grabby] saved {Path.GetFileName(path)}.");
             } catch(Exception ex) {
                 Say($"[Slappy & Grabby] couldn't save it there ({ex.GetType().Name}).");
-                Log.Warning($"[face] pose export failed: {ex.Message}");
+                Log.Warning($"[face] pose export failed: {ex}");
             }
         }, folder, true);
     }

@@ -215,7 +215,7 @@ public sealed partial class Plugin {
                 if((opens || tongue > 0.003f) && !FarFromCamera(who))
                     MouthPose(who, opens ? SmoothStep(Math.Clamp(m.Open, 0f, 1f)) : 0.3f * tongue, SmoothStep(Math.Clamp(m.Hollow, 0f, 1f)), thick, tongue, m.TonguePhase);
                 if(ThroatFor(who) > 0f) ThroatPose(who, SmoothStep(Math.Clamp(m.ThroatShown, 0f, 1f)) * ThroatFor(who) * (1f + 0.5f * thick));
-            } catch(Exception ex) { Log.Warning($"[mouth] {ex.Message}"); }
+            } catch(Exception ex) { Log.Warning($"[mouth] {ex}"); }
         }
         if(gone != null) foreach(var who in gone) mouthStates.Remove(who);
     }
@@ -398,7 +398,7 @@ public sealed partial class Plugin {
         var up = SafeNormal(Map(Vector3.UnitY), Vector3.UnitY);
         var outward = SafeNormal(Map(Vector3.UnitZ), Vector3.UnitZ);
         if(write && LoggingOn && !rig.MouthLogged && (rig.MouthLogged = true))
-            Log.Trace("mouth", FormattableString.Invariant($"face: {fit.Count} marks, size {big:0.###}, left/right flipped {flipped}, out {outward.X:0.##},{outward.Y:0.##},{outward.Z:0.##}"));
+            Log.Trace("mouth", $"face: {fit.Count} marks, size {big:0.###}, left/right flipped {flipped}, out {outward.X:0.##},{outward.Y:0.##},{outward.Z:0.##}");
         var size = big;
         // (how far: as open as it is - by the receiving one's own "Jaw", 20 being the shape as made. How big: the shape as
         // made round the thickest; round a thinner one, the same ring of lips drawn in round its middle - still round)
@@ -409,7 +409,7 @@ public sealed partial class Plugin {
         var lipRing = 1f + (ring - 1f) * Math.Clamp(open, 0f, 1f);
         if(write && LoggingOn && clock.Elapsed.TotalSeconds - mouthRingLogAt > 1.0) {
             mouthRingLogAt = clock.Elapsed.TotalSeconds;
-            Log.Trace("mouth", FormattableString.Invariant($"open {open:0.##}, thick {thick:0.##}, ring {ring:0.##}"));
+            Log.Trace("mouth", $"open {open:0.##}, thick {thick:0.##}, ring {ring:0.##}");
         }
         static bool IsLip(string bone) => bone.Contains("lip");
         // where each would be at its biggest - and the lips' middle there

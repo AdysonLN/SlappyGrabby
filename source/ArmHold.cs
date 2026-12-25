@@ -519,7 +519,7 @@ public sealed partial class Plugin {
                 var made = MakeArmBody(mesh, key.Item2, main, others.ToArray(), names, parents, rest, slots);
                 made.UsedAt = Environment.TickCount64;
                 armBodies[who] = made;
-                Log.Information(FormattableString.Invariant($"[arm] {(who == me ? "your" : "their")} body prepared in {clock.Elapsed.TotalSeconds:0.00} s: {mesh.TriCount} triangles, {names.Count} bones"));
+                Log.Information($"[arm] {(who == me ? "your" : "their")} body prepared in {clock.Elapsed.TotalSeconds:0.00} s: {mesh.TriCount} triangles, {names.Count} bones");
             } catch(Exception ex) { Log.Warning(ex, $"[arm] couldn't prepare {(who == me ? "your" : "their")} body"); }
         });
         return true;
@@ -756,8 +756,8 @@ public sealed partial class Plugin {
                     (mine.Laid, mine.AtEdge, mine.Beside, mine.Gone) = (news.Laid, news.AtEdge, news.Beside, false);
                 } else if(news.State == ArmState.Lost || tips != null) (mine.Gone, mine.Leant) = (true, null);
                 if(mine.State != was && mine.State is ArmState.Refused or ArmState.Lost)
-                    Log.Information($"[arm] your {SideName[side]} hand on {ZoneDef.All[hold.Zone].Name}: {(mine.State == ArmState.Lost ? "the body moved into its arm" : $"no arm holds it within {reach * 100:0} cm of there")}");
-                if(tips == null && mine.Tips != null) Log.Information($"[arm] your {SideName[side]} hand reaches out for {ZoneDef.All[hold.Zone].Name} with its fingertips");
+                    Log.Information($"[arm] your {new OurText(SideName[side])} hand on {new OurText(ZoneDef.All[hold.Zone].Name)}: {(mine.State == ArmState.Lost ? "the body moved into its arm" : $"no arm holds it within {reach * 100:0} cm of there")}");
+                if(tips == null && mine.Tips != null) Log.Information($"[arm] your {new OurText(SideName[side])} hand reaches out for {new OurText(ZoneDef.All[hold.Zone].Name)} with its fingertips");
             } else if(was == ArmState.None) mine.State = ArmState.Searching;
             if(mine.Tips != null && Vector3.Distance(mine.Ask.Spot, mine.For) > ArmTipsJump) mine.Gone = true;
             if(!mine.Gone && bound) {
@@ -994,7 +994,7 @@ public sealed partial class Plugin {
                 // (your own leg has gone on meanwhile, you walk say: not for that)
                 else if(looking.Result is { } found && !(spot.Hold.Actor == actor && Vector3.Distance(asker.Ask.Spot, spot.Spot) > 0.03f)) {
                     var (lean, tips) = found;
-                    Log.Information(FormattableString.Invariant($"[arm] leaning for your {SideName[which]} hand{(tips == null ? "" : "'s fingertips")}: {lean.Pitch:0} forward, {lean.Yaw:0} to the left, {lean.Roll:0} over to it"));
+                    Log.Information($"[arm] leaning for your {new OurText(SideName[which])} hand{(tips == null ? "" : "'s fingertips")}: {lean.Pitch:0} forward, {lean.Yaw:0} to the left, {lean.Roll:0} over to it");
                     trunk.Go(lean, tips == null);
                     asker.Offer = tips;
                     // (those without an arm set off now, to where they'll be then)

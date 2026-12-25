@@ -190,6 +190,7 @@ public sealed partial class Plugin {
     }
 
     internal void RemoteStop(string? why) {
+        if(remoteSession is { } over) Log.Act("toy remote", $"on {Who(over.Target)}: off");
         if(remoteSession is { } s && why != null)
             Say(s.To.Length == 0 ? $"[Slappy & Grabby] remote {why}" : $"[Slappy & Grabby] remote on {NameOf(s.Target)}'s toys {why}");
         remoteSession = null;
@@ -456,7 +457,7 @@ public sealed partial class Plugin {
         Task.Run(() => {
             try {
                 if(ReadModelBytes(file) is { } bytes) ownItemBones[file] = new HashSet<string>(MdlReader.Read(bytes).AllBones, StringComparer.Ordinal);
-            } catch(Exception ex) { Log.Debug($"[remote toy] reading {file}: {ex.Message}"); }
+            } catch(Exception ex) { Log.Debug($"[remote toy] reading {file}: {ex}"); }
         });
         return null;
     }

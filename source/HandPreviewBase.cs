@@ -87,7 +87,7 @@ public sealed partial class Plugin {
                 if(bytes == null) continue;
                 model = MdlReader.Read(bytes, keepTriangles: handBones.ContainsKey);
             } catch(Exception ex) {
-                Log.Debug($"[skin] couldn't read base hand {file.GamePath}: {ex.Message}");
+                Log.Debug($"[skin] couldn't read base hand {file.GamePath}: {ex}");
                 continue;
             }
 

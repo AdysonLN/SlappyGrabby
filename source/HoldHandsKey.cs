@@ -34,7 +34,7 @@ public sealed partial class Plugin {
             if(leashReachTo == target && !leashReachClipped) leashReachTo = 0;
             if(target == holdHandsWith) { holdHandsWith = 0; holdHandsDown = false; holdHandsJoined = false; }
             if(!AnyHandHeld()) { holdHandsMode.On = false; holdHandsCommand = false; }
-            Log.Trace("hold hands", $"toggle: let go of {NameOf(target)}");
+            Log.Trace("hold hands", $"toggle: let go of {Who(target)}");
             return;
         }
         if(target != 0) {
@@ -118,7 +118,7 @@ public sealed partial class Plugin {
             if(pick != 0 && RemoteFor(pick) is { } askedPair && !HandsAgreed(askedPair))
                 Say($"[Slappy & Grabby] asked {NameOf(pick)} to hold hands - waiting for them to accept.");
             Log.Trace("hold hands", holdHandsWith == 0 ? "key held - nobody to hold hands with in 5 m"
-                : $"key held - holding hands with {NameOf(holdHandsWith)}");
+                : $"key held - holding hands with {Who(holdHandsWith)}");
         }
         // (on toggle: nobody to hold hands with - gone, out of range - for 5 s: it goes off)
         var lost = holdHandsWith == 0 || !ObjectAlive(holdHandsWith) ||

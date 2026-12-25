@@ -51,7 +51,7 @@ public sealed partial class Plugin {
         } catch(Exception ex) {
             phoneCameraHookFailed = true;
             getCameraPositionHook = null;
-            Log.Warning($"[phone] couldn't hook the camera ({ex.Message}) - the phone camera's off");
+            Log.Warning($"[phone] couldn't hook the camera ({ex}) - the phone camera's off");
         }
     }
 
@@ -84,7 +84,7 @@ public sealed partial class Plugin {
             pivot.Y -= phoneLift;
             if(float.IsFinite(pivot.X) && float.IsFinite(pivot.Y) && float.IsFinite(pivot.Z)) { *position = pivot; phoneSentY = pivot.Y; }
         } catch(Exception ex) {
-            if((DateTime.UtcNow - phoneCameraFailedAt).TotalSeconds > 10) { phoneCameraFailedAt = DateTime.UtcNow; Log.Warning($"[phone] camera: {ex.Message}"); }
+            if((DateTime.UtcNow - phoneCameraFailedAt).TotalSeconds > 10) { phoneCameraFailedAt = DateTime.UtcNow; Log.Warning($"[phone] camera: {ex}"); }
         }
     }
 

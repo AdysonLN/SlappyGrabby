@@ -38,7 +38,7 @@ public sealed partial class Plugin {
             foreach(var property in doc.RootElement.EnumerateObject())
                 if(typeof(Settings).GetField(property.Name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance) is { } field)
                     try { field.SetValue(into, property.Value.Deserialize(field.FieldType, DpsPresetJson)); } catch(Exception) { }
-        } catch(Exception ex) { Log.Warning($"[gpose settings] couldn't put yours back: {ex.Message}"); }
+        } catch(Exception ex) { Log.Warning($"[gpose settings] couldn't put yours back: {ex}"); }
     }
 
     private static readonly Newtonsoft.Json.JsonSerializerSettings ProfileJson = new() {
@@ -178,7 +178,7 @@ public sealed partial class Plugin {
     private Settings CopyOfMySettings() {
         try { return CopyOf(mainConfig); }
         catch(Exception ex) {
-            Log.Warning($"[gpose settings] couldn't copy yours: {ex.Message}");
+            Log.Warning($"[gpose settings] couldn't copy yours: {ex}");
             return new Settings();
         }
     }
@@ -245,7 +245,7 @@ public sealed partial class Plugin {
             style.PenisHardCount = 0;
             style.PenisHardSeen = -1;
             gposeStyles[actor] = style;
-        } catch(Exception ex) { Log.Warning($"[gpose settings] {NameOf(actor)}: {ex.Message}"); }
+        } catch(Exception ex) { Log.Warning($"[gpose settings] {Who(actor)}: {ex}"); }
     }
 
     /// <summary>(The DPS settings window, in GPose) whose settings it shows: yours, or one of the actors' here.</summary>

@@ -239,7 +239,7 @@ public sealed partial class Plugin {
             var subKind = copy->SubKind;
             made->CharacterSetup.CopyFromCharacter(made, CharacterSetupContainer.CopyFlags.None);
             if(copy->TargetableStatus != targetable || copy->ObjectKind != kind || copy->SubKind != subKind) {
-                if(LoggingOn) Log.Trace("actor", $"copied from itself: targetable 0x{(byte)targetable:X2} > 0x{(byte)copy->TargetableStatus:X2}, kind {kind}/{subKind} > {copy->ObjectKind}/{copy->SubKind} - put back");
+                Log.Event("actor", $"copied from itself: targetable 0x{(byte)targetable:X2} > 0x{(byte)copy->TargetableStatus:X2}, kind {kind}/{subKind} > {copy->ObjectKind}/{copy->SubKind} - put back");
                 copy->TargetableStatus = targetable;
                 copy->ObjectKind = kind;
                 copy->SubKind = subKind;
@@ -269,7 +269,7 @@ public sealed partial class Plugin {
         // the DPS settings turned to it: what's changed there now is this actor's)
         GposeEditActor(actor.Address);
         actorClicked = actor.Address;
-        if(LoggingOn) Log.Trace("actor", $"made: slot {index}, object {copy->ObjectIndex}, kind {copy->ObjectKind}/{copy->SubKind}, targetable 0x{(byte)copy->TargetableStatus:X2}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
+        Log.Event("actor", $"made: slot {index}, object {copy->ObjectIndex}, kind {copy->ObjectKind}/{copy->SubKind}, targetable 0x{(byte)copy->TargetableStatus:X2}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
         return actor;
     }
 
@@ -331,22 +331,22 @@ public sealed partial class Plugin {
                 foreach(var gamePath in gamePaths)
                     if(!string.Equals(file.Replace('\\', '/'), gamePath, StringComparison.OrdinalIgnoreCase)) look.Redirects[gamePath] = file;
             }
-        } catch(Exception ex) { Log.Warning($"[actor] what you're drawn with couldn't be asked: {ex.Message}"); return null; }
+        } catch(Exception ex) { Log.Warning($"[actor] what you're drawn with couldn't be asked: {ex}"); return null; }
         foreach(var (gamePath, file) in animsMine) look.Redirects.TryAdd(gamePath, file);
         try { look.Manipulations = Interface.GetIpcSubscriber<string>("Penumbra.GetPlayerMetaManipulations").InvokeFunc() ?? string.Empty; }
-        catch(Exception ex) { Log.Warning($"[actor] your mods' other changes couldn't be asked: {ex.Message}"); }
+        catch(Exception ex) { Log.Warning($"[actor] your mods' other changes couldn't be asked: {ex}"); }
         try {
             var (code, state) = Interface.GetIpcSubscriber<int, uint, (int, string?)>("Glamourer.GetStateBase64").InvokeFunc(index, 0u);
             if(code == 0 && !string.IsNullOrEmpty(state)) look.Glamourer = state;
-        } catch(Exception ex) { Log.Warning($"[actor] Glamourer: {ex.Message}"); }
+        } catch(Exception ex) { Log.Warning($"[actor] Glamourer: {ex}"); }
         try {
             var (code, id) = Interface.GetIpcSubscriber<ushort, (int, Guid?)>("CustomizePlus.Profile.GetActiveProfileIdOnCharacter").InvokeFunc(index);
             if(code == 0 && id is { } profile) {
                 var (got, sizes) = Interface.GetIpcSubscriber<Guid, (int, string?)>("CustomizePlus.Profile.GetByUniqueId").InvokeFunc(profile);
                 if(got == 0 && !string.IsNullOrEmpty(sizes)) look.CustomizePlus = sizes;
             }
-        } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex.Message}"); }
-        if(LoggingOn) Log.Trace("actor", $"you, as a look: {look.Redirects.Count} files, other changes {(look.Manipulations.Length > 0 ? "yes" : "none")}, Glamourer {(look.Glamourer.Length > 0 ? "yes" : "none")}, sizes {(look.CustomizePlus.Length > 0 ? "yes" : "none")}");
+        } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex}"); }
+        Log.Event("actor", $"you, as a look: {look.Redirects.Count} files, other changes {(look.Manipulations.Length > 0 ? "yes" : "none")}, Glamourer {(look.Glamourer.Length > 0 ? "yes" : "none")}, sizes {(look.CustomizePlus.Length > 0 ? "yes" : "none")}");
         return look;
     }
 
@@ -374,7 +374,7 @@ public sealed partial class Plugin {
             bytes.AsSpan().CopyTo(into);
             ((CharacterStruct*)actor)->HomeWorld = ((CharacterStruct*)self.Address)->HomeWorld;
             return true;
-        } catch(Exception ex) { Log.Warning($"[actor] no name for it: {ex.Message}"); return false; }
+        } catch(Exception ex) { Log.Warning($"[actor] no name for it: {ex}"); return false; }
     }
 
     /// <summary>An actor's look from a file taken off again: its sizes and collection gone, its files deleted.</summary>
@@ -398,7 +398,7 @@ public sealed partial class Plugin {
         if(name.Length == 0) return;
         try {
             var answer = Interface.GetIpcSubscriber<string, ushort, uint, int>("Glamourer.DeletePlayerState").InvokeFunc(name, ushort.MaxValue, 0u);
-            if(LoggingOn) Log.Trace("actor", $"Glamourer told to forget \"{name}\": {answer}");
+            Log.Event("actor", $"Glamourer told to forget \"{name}\": {answer}");
         } catch(Exception) {
             // (no Glamourer: nothing kept)
         }
@@ -448,7 +448,7 @@ public sealed partial class Plugin {
                 a.GameSays = $"T{flagsWere:X2} R{(int)obj->RenderFlags:X} K{(int)obj->ObjectKind}/{obj->SubKind}";
                 if(LoggingOn && !a.SaidUntargetable && (!a.GameTargets || (flagsWere & (byte)ObjectTargetableFlags.IsTargetable) == 0)) {
                     a.SaidUntargetable = true;
-                    Log.Trace("actor", $"{a.Label}: {(a.GameTargets ? "made targetable" : "the game won't target it")} ({a.GameSays})");
+                    Log.Event("actor", $"{AnActor(a)}: {(a.GameTargets ? "made targetable" : "the game won't target it")} ({new OurText(a.GameSays)})");
                 }
             }
             // (it has you targeted, or not: its head turns to its target by itself)
@@ -489,8 +489,8 @@ public sealed partial class Plugin {
                 foreach(var gamePath in gamePaths)
                     if(AnimFile(gamePath) && (animsMine.Count < 6000 || animsMine.ContainsKey(gamePath))) { animsMine[gamePath] = file; found++; }
             }
-        } catch(Exception ex) { Log.Warning($"[actor] what's loaded now couldn't be asked: {ex.Message}"); }
-        if(LoggingOn) Log.Trace("actor", $"set anim: {found} modded animation files loaded on you now, {animsMine.Count} known in all");
+        } catch(Exception ex) { Log.Warning($"[actor] what's loaded now couldn't be asked: {ex}"); }
+        Log.Event("actor", $"set anim: {found} modded animation files loaded on you now, {animsMine.Count} known in all");
     }
 
     /// <summary>The actor locked into the animation you're in now - it stays in it whatever you do after, till it's let go.</summary>
@@ -558,7 +558,7 @@ public sealed partial class Plugin {
         try {
             animListener = Interface.GetIpcSubscriber<nint, string, string, object?>("Penumbra.GameObjectResourcePathResolved");
             animListener.Subscribe(OnPathResolved);
-        } catch(Exception ex) { animListener = null; Log.Warning($"[actor] loading can't be listened to: {ex.Message}"); }
+        } catch(Exception ex) { animListener = null; Log.Warning($"[actor] loading can't be listened to: {ex}"); }
     }
 
     private void ActorAnimsUnlisten() {
@@ -599,8 +599,8 @@ public sealed partial class Plugin {
             if(actor.AnimLent.Count == 0) return;
             var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", ActorAnimTag, look.Collection, new Dictionary<string, string>(actor.AnimLent), string.Empty, ActorAnimPriority);
             actor.AnimsLent = added == 0;
-            if(LoggingOn || added != 0) Log.Warning($"[actor] {actor.AnimLent.Count} animation paths of yours lent to {actor.Label}: {added} (0: taken)");
-        } catch(Exception ex) { Log.Warning($"[actor] your animation mods couldn't be lent: {ex.Message}"); }
+            Log.Warning($"[actor] {actor.AnimLent.Count} animation paths of yours lent to {AnActor(actor)}: {added} (0: taken)");
+        } catch(Exception ex) { Log.Warning($"[actor] your animation mods couldn't be lent: {ex}"); }
     }
 
     /// <summary>Your own collection's file for a game path - none: no mod of yours changes it.</summary>
@@ -633,7 +633,7 @@ public sealed partial class Plugin {
             // (...or whichever race's yours was loaded by: some go by another race's)
             if(file == null && BodyAnim(asked.GamePath))
                 foreach(var code in HumanCodes) if(animsMine.TryGetValue(AnimPathFor(asked.GamePath, code), out var other)) { file = other; break; }
-            if(LoggingOn) Log.Trace("actor", $"{actor.Label} got {asked.GamePath} unmodded - yours: {(file == null ? "none" : "found")}");
+            if(LoggingOn) Log.Trace("actor", $"{AnActor(actor)} got {asked.GamePath} unmodded - yours: {(file == null ? "none" : "found")}");
             if(file == null) continue;
             actor.AnimLent[asked.GamePath] = file;
             (more ??= new()).Add(actor);
@@ -725,14 +725,14 @@ public sealed partial class Plugin {
                     look.Collection = collection;
                     var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", ActorModTag, collection, look.Read.Redirects, look.Read.Manipulations, 0);
                     var assigned = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, index, true);
-                    if(LoggingOn || added != 0 || assigned != 0) Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {assigned} (0: taken)");
+                    Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {assigned} (0: taken)");
                     if(added != 0 || assigned != 0) actor.Note = $"Penumbra didn't take its mods ({added}/{assigned}).";
                     // (locked into your animation already - made you again: your animation mods on its new collection too)
                     actor.AnimsLent = false;
                     if(actor.Anim != 0) ActorLendApply(actor);
                 } else Log.Warning($"[actor] Penumbra made no collection for the look ({made})");
             } catch(Exception ex) {
-                Log.Warning($"[actor] Penumbra couldn't take the look's mods: {ex.Message}");
+                Log.Warning($"[actor] Penumbra couldn't take the look's mods: {ex}");
                 actor.Note = "Penumbra isn't there - shown without the file's mods.";
             }
             look.Stage = 2;
@@ -747,9 +747,9 @@ public sealed partial class Plugin {
                 try {
                     // (what it wears and its body both - not locked, not "once": Glamourer keeps it on through a redraw)
                     var answer = Interface.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState").InvokeFunc(read.Glamourer, index, 0u, 6ul);
-                    if(LoggingOn || answer != 0) Log.Warning($"[actor] Glamourer answered {answer} to the look (0: taken)");
+                    Log.Warning($"[actor] Glamourer answered {answer} to the look (0: taken)");
                     if(answer != 0) said.Add($"Glamourer wouldn't take its look ({answer})");
-                } catch(Exception ex) { said.Add("Glamourer isn't there"); Log.Warning($"[actor] Glamourer: {ex.Message}"); }
+                } catch(Exception ex) { said.Add("Glamourer isn't there"); Log.Warning($"[actor] Glamourer: {ex}"); }
             if(look.Read is { CustomizePlus.Length: > 0 } sized && Objects.LocalPlayer is { } self)
                 try {
                     var (code, profile) = Interface.GetIpcSubscriber<ushort, string, (int, Guid?)>("CustomizePlus.Profile.SetTemporaryProfileOnCharacter").InvokeFunc((ushort)index, sized.CustomizePlus);
@@ -762,11 +762,11 @@ public sealed partial class Plugin {
                             Log.Warning("[actor] Customize+ put the look's sizes on you, not the actor - taken off again");
                         } else look.Sizes = put;
                     } else Log.Warning($"[actor] Customize+ answered {code} to the look's sizes");
-                } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex.Message}"); }
+                } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex}"); }
             look.Stage = 3;
             look.Since = now;
             look.Checks = 0;
-            if(LoggingOn) Log.Trace("actor", $"look on: object {index}, named \"{NameOf(actor.Address)}\"");
+            Log.Event("actor", $"look on: object {index}, named \"{Who(actor.Address)}\"");
             if(said.Count > 0) actor.Note = string.Join(", ", said) + ".";
             return false;
         }
@@ -792,18 +792,18 @@ public sealed partial class Plugin {
                 var (valid, _, (id, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(index);
                 if(valid && id != look.Collection && look.Checks > 1) {
                     look.OthersCollection = true;
-                    Log.Warning($"[actor] {actor.Label} was given another collection - left on it");
+                    Log.Warning($"[actor] {AnActor(actor)} was given another collection - left on it");
                 } else if(valid && id != look.Collection) {
                     var assigned = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", look.Collection, index, true);
                     Interface.GetIpcSubscriber<int, int, object?>("Penumbra.RedrawObject.V5").InvokeAction(index, 0);
                     redrawn = true;
-                    Log.Warning($"[actor] {actor.Label} wasn't drawn with its own mods - given them again ({assigned}) and drawn again");
+                    Log.Warning($"[actor] {AnActor(actor)} wasn't drawn with its own mods - given them again ({assigned}) and drawn again");
                 }
-            } catch(Exception ex) { if(LoggingOn) Log.Warning($"[actor] Penumbra couldn't be asked about it: {ex.Message}"); }
+            } catch(Exception ex) { Log.Warning($"[actor] Penumbra couldn't be asked about it: {ex}"); }
         if(read.Glamourer.Length > 0)
             try {
                 var answer = Interface.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState").InvokeFunc(read.Glamourer, index, 0u, 6ul);
-                if(LoggingOn || answer != 0) Log.Warning($"[actor] {actor.Label}: its look put on again ({answer}){(redrawn ? ", after drawing it again" : string.Empty)}");
+                Log.Warning($"[actor] {AnActor(actor)}: its look put on again ({answer}){(redrawn ? ", after drawing it again" : string.Empty)}");
             } catch(Exception) { }
         look.Since = clock.Elapsed.TotalSeconds;
     }

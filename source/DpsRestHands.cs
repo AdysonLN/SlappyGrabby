@@ -105,7 +105,7 @@ public sealed partial class Plugin {
             var vertex = vertices[k];
             if(vertex < 0) {
                 dpsRestLeft[side] = true;
-                if(LoggingOn) Log.Warning($"[dps rest] the {SideName[side]} hand: {(spots[k] == null ? "that part wasn't measured" : "no skin point near the measured spot")} on {NameOf(partner)}");
+                if(LoggingOn) Log.Warning($"[dps rest] the {new OurText(SideName[side])} hand: {(spots[k] == null ? "that part wasn't measured" : "no skin point near the measured spot")} on {Who(partner)}");
                 continue;
             }
             var v = cloud.Vertices[vertex];
@@ -119,7 +119,7 @@ public sealed partial class Plugin {
             StartGrip(hold, at);
             hands[side] = hold;
             dpsRestHands[side] = hold;
-            if(LoggingOn) Log.Trace("dps rest", $"the {SideName[side]} hand rests on {NameOf(partner)} (skin point {vertex})");
+            if(LoggingOn) Log.Trace("dps rest", $"the {new OurText(SideName[side])} hand rests on {Who(partner)} (skin point {vertex})");
         }
     }
 

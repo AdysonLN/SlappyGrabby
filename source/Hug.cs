@@ -138,7 +138,7 @@ public sealed partial class Plugin {
                 }
             }
         }
-        if(LoggingOn) Log.Trace("hug", FormattableString.Invariant($"{NameOf(who)}: {cloud.Vertices.Count} skin points, {torso} torso; height {h:0.00}, far ({far.X:0.00},{far.Y:0.00}), my left ({leftFlat.X:0.00},{leftFlat.Y:0.00}); picked {picked[0]} / {picked[1]}"));
+        if(LoggingOn) Log.Trace("hug", $"{Who(who)}: {cloud.Vertices.Count} skin points, {torso} torso; height {h:0.00}, far ({far.X:0.00},{far.Y:0.00}), my left ({leftFlat.X:0.00},{leftFlat.Y:0.00}); picked {picked[0]} / {picked[1]}");
         if(picked[0] < 0 || picked[1] < 0) return false;
         var up = Vector3.Normalize(Vector3.Transform(Vector3.UnitY, theirTurn));
         for(var s = 0; s < 2; s++) {
@@ -156,7 +156,7 @@ public sealed partial class Plugin {
         }
         hugOn = who;
         Count(ref config.StatHugsGiven);
-        if(LoggingOn) Log.Trace("hug", $"{NameOf(who)}: {(behind ? "from behind" : "face on")}, {(waist ? "waist" : "upper back")} - skin {picked[0]} / {picked[1]}");
+        Log.Event("hug", $"{Who(who)}: {(behind ? "from behind" : "face on")}, {(waist ? "waist" : "upper back")} - skin {picked[0]} / {picked[1]}");
         return true;
     }
 }

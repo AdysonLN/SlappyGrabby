@@ -263,7 +263,7 @@ public sealed partial class Plugin {
                 }
             } catch(Exception ex) {
                 soundDeviceWanted = string.Empty;   // (the default device meanwhile)
-                Log.Warning($"[sound] couldn't look for the game's output ({ex.Message}) - the default device for {soundDeviceRest.Failed(clock.Elapsed.TotalSeconds):0} s");
+                Log.Warning($"[sound] couldn't look for the game's output ({ex}) - the default device for {soundDeviceRest.Failed(clock.Elapsed.TotalSeconds):0} s");
             } finally { soundDeviceChecking = false; }
         });
     }
@@ -299,14 +299,14 @@ public sealed partial class Plugin {
             StartOut(new WasapiOut(device, NAudio.CoreAudioApi.AudioClientShareMode.Shared, true, 30), feed);
             return true;
         } catch(Exception ex) {
-            if(LoggingOn) Log.Warning($"[sound] low-delay output couldn't open ({ex.Message}) - the plain one used");
+            Log.Warning($"[sound] low-delay output couldn't open ({ex}) - the plain one used");
         }
         soundDeviceId = string.Empty;
         try {
             StartOut(new WaveOutEvent { DesiredLatency = 90, NumberOfBuffers = 3 }, soundMixer);
             return true;
         } catch(Exception ex) {
-            if(soundOutFailedAt < 0) Log.Warning($"[sound] no output could be opened ({ex.Message}) - tried again every few seconds");
+            if(soundOutFailedAt < 0) Log.Warning($"[sound] no output could be opened ({ex}) - tried again every few seconds");
             soundOutFailedAt = clock.Elapsed.TotalSeconds;
             StopSounds();
             return false;
@@ -360,7 +360,7 @@ public sealed partial class Plugin {
         if(soundClips.TryGetValue(name, out var known)) return known;
         // (a take out of a voice's file: that's read in the background first - till then there's nothing to play)
         if(name.LastIndexOf('_') is > 0 and var cut && MoanCues.ContainsKey(name[..cut]) && !MoanReady(name[..cut])) return null;
-        return ReadOnce.Of(soundClips, name, ReadClip, ex => Log.Warning($"[sound] {name} can't be read, left out: {ex.Message}"));
+        return ReadOnce.Of(soundClips, name, ReadClip, ex => Log.Warning($"[sound] {new OurText(name)} can't be read, left out: {ex}"));
     }
 
     private float[]? ReadClip(string name) {
@@ -377,7 +377,7 @@ public sealed partial class Plugin {
                 while((read = provider.Read(buffer, 0, buffer.Length)) > 0) for(var i = 0; i < read; i++) list.Add(buffer[i]);
                 samples = list.ToArray();
             } else samples = OggClip(name) ?? MoanSlice(name);
-            if(samples == null) Log.Warning($"[sound] no sound called {name}");
+            if(samples == null) Log.Warning($"[sound] no sound called {new OurText(name)}");
         }
         return samples;
     }

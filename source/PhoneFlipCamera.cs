@@ -33,7 +33,7 @@ public sealed partial class Plugin {
             Log.Trace("phone", "flip camera hooked");
         } catch(Exception ex) {
             updateRenderHookFailed = true;
-            Log.Warning($"[phone] flip camera couldn't hook ({ex.Message})");
+            Log.Warning($"[phone] flip camera couldn't hook ({ex})");
         }
     }
 
@@ -47,7 +47,7 @@ public sealed partial class Plugin {
         var ours = false;
         Matrix4x4 matrix = default;
         try { ours = FlipCameraView(camera, out matrix); }
-        catch(Exception ex) { Log.Warning($"[phone] flip camera: {ex.Message}"); }
+        catch(Exception ex) { Log.Warning($"[phone] flip camera: {ex}"); }
         updateRenderOriginal.Wait()?.Invoke(camera);   // (not known: the view stays the last frame's)
         if(!ours || flipCameraLogged >= 2) return;
         // (a couple of looks at what the game made of it - for working out its view)
@@ -57,7 +57,7 @@ public sealed partial class Plugin {
             var v = *(Matrix4x4*)(c + 0xA0);
             var render = *(byte**)(c + 0xE0);
             var rv = render != null ? *(Matrix4x4*)(render + 0x10) : default;
-            Log.Trace("phone", FormattableString.Invariant($"flip camera after: pos {*(Vector3*)(c + 0x50)} look {*(Vector3*)(c + 0x80)} up {*(Vector3*)(c + 0x90)} view {v} render {rv} origin {(render != null ? *(Vector3*)(render + 0x90) : default)}"));
+            Log.Trace("phone", $"flip camera after: pos {*(Vector3*)(c + 0x50)} look {*(Vector3*)(c + 0x80)} up {*(Vector3*)(c + 0x90)} view {v} render {rv} origin {(render != null ? *(Vector3*)(render + 0x90) : default)}");
         } catch(Exception) { }
     }
 
@@ -75,7 +75,7 @@ public sealed partial class Plugin {
         ref var view = ref *(Matrix4x4*)(camera + 0xA0);
         if(flipCameraHanded == 0) {
             flipCameraHanded = 1;
-            Log.Trace("phone", FormattableString.Invariant($"flip camera before: pos {position} look {lookAt} up {up} view {view}"));
+            Log.Trace("phone", $"flip camera before: pos {position} look {lookAt} up {up} view {view}");
         }
         // the view: on the phone (moved off it as set), at your face, up as the phone's top is (as a phone camera's is - it
         // turns with the hand: over in a flip, round in a cartwheel; never along the view, as the chest's up could be)

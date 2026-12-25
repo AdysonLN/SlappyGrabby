@@ -148,5 +148,8 @@ who's there itself:
 by model: those let go of, till they aren't in the world any more:
   RetiredModels.there
 
+only compared, never read: whoever's gone isn't shown to it any more, and what they did is over 0.3 s later:
+  ActionWatch.going
+
 only how many lately, in one voice that goes with whoever has it:
   MoanVoice.partners

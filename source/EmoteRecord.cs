@@ -149,7 +149,7 @@ public sealed partial class Plugin {
                 if(x.TryGetProperty("split_samples", out var ss)) e.SplitSamples = ss.GetInt64();
                 ranges[b.Name] = e;
             }
-        } catch(Exception ex) { Log.Warning($"[emote record] couldn't read the saved ranges ({ex.Message}) - starting fresh"); }
+        } catch(Exception ex) { Log.Warning($"[emote record] couldn't read the saved ranges ({ex}) - starting fresh"); }
         return ranges;
     }
 
@@ -167,6 +167,6 @@ public sealed partial class Plugin {
             var json = JsonSerializer.Serialize(new { note = "degrees off each bone's rest turn against its parent, about its own rest X / Y / Z (min, max) and in all (most); split: the twist round X (min, max) and the bend left over about Y / Z (bend_min, bend_max, bend_most)", bones }, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(EmoteRecordFile, json);
             return true;
-        } catch(Exception ex) { Log.Warning($"[emote record] saving failed ({ex.Message})"); return false; }
+        } catch(Exception ex) { Log.Warning($"[emote record] saving failed ({ex})"); return false; }
     }
 }

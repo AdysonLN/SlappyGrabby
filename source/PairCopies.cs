@@ -148,7 +148,7 @@ public sealed partial class Plugin {
         var copyCharacter = (CharacterStruct*)c.Clone;
         if((ulong)copyCharacter->TargetId != targetId) {
             copyCharacter->TargetId = targetId;
-            CloneSay($"copy #{c.Index} now targets {(targetId == 0 ? "nobody" : $"{targetId:X}")} (as the real one does)");
+            CloneSay($"copy #{c.Index} now targets {(targetId == 0 ? "nobody" : "somebody")} (as the real one does)");
         }
         // the copy being drawn again (hidden one frame, drawn the next - Penumbra / Glamourer put theirs on as it's made)
         var copy = (GameObjectStruct*)c.Clone;

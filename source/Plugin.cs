@@ -61,7 +61,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private string hookProblem = string.Empty;
 
     public Plugin() {
-        store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error(line));
+        store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
+        StartSupportLog();
         LoadKnownCodes();
         LoadCounts();
         var version = mainConfig.Version;
@@ -74,7 +75,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         syncServerDraft = config.SyncServer;
         LoggingOn = config.DebugLog;
         ChatQuiet = config.ChatMuted;
-        Log.Trace("NPC copy", $"Slappy & Grabby {typeof(Plugin).Assembly.GetName().Version} loaded (keep NPCs in view: {config.KeepNpcsInView})");
+        Log.Event("NPC copy", $"Slappy & Grabby {typeof(Plugin).Assembly.GetName().Version} loaded (keep NPCs in view: {config.KeepNpcsInView})");
         if(!ArmFewCores()) Log.Warning("[arm] APE's own number of cores kept");
         GiveAutoPrefsCodes();
         settingsWindow = new SettingsWindow(this);
@@ -153,7 +154,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             });
         PresenceStart();
         Presence.Gone += who => { if(gposeEditing == who) gposeEditing = 0; };
-        CrashNote.Start(Interface.GetPluginConfigDirectory(), typeof(Plugin).Assembly.GetName().Version?.ToString() ?? string.Empty, line => Log.Warning(line));   // (before the first hook)
+        CrashNote.Start(Interface.GetPluginConfigDirectory(), typeof(Plugin).Assembly.GetName().Version?.ToString() ?? string.Empty, line => Log.Warning($"{new OurText(line)}"), SupportLog.Now?.File ?? string.Empty);   // (before the first hook)
         if(CrashNote.Now?.ClosedDrawing == true) picture.TurnOff("the game closed while Slappy was drawing in it, or had just begun to.");
         try {
             var address = Scanner.ScanText(RenderSignature);

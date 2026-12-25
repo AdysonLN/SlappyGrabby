@@ -314,7 +314,7 @@ public sealed partial class Plugin {
         try {
             if(File.Exists(TimelineFile))
                 return JsonSerializer.Deserialize<Dictionary<string, TimelineRecording>>(File.ReadAllText(TimelineFile), new JsonSerializerOptions { IncludeFields = true }) ?? new();
-        } catch(Exception ex) { Log.Warning($"[timeline] couldn't read the recordings ({ex.Message})"); }
+        } catch(Exception ex) { Log.Warning($"[timeline] couldn't read the recordings ({ex})"); }
         return new();
     }
 
@@ -325,7 +325,7 @@ public sealed partial class Plugin {
             filesAhead.Surely(() => { try { File.WriteAllText(file, text); } catch(Exception ex) { TimelineNotSaved(ex); } });
         } catch(Exception ex) { TimelineNotSaved(ex); }
     }
-    private static void TimelineNotSaved(Exception ex) => Log.Warning($"[timeline] couldn't save the recordings ({ex.Message})");
+    private static void TimelineNotSaved(Exception ex) => Log.Warning($"[timeline] couldn't save the recordings ({ex})");
 
     // ---------------------------------------------------------------- the window
 

@@ -514,7 +514,7 @@ public sealed partial class Plugin {
             }
             var was = m.GameFaceOn;
             if(seen >= 1) m.GameFaceOn = true; else if(seen <= 0.5f) m.GameFaceOn = false;
-            if(LoggingOn && was != m.GameFaceOn) Log.Trace("face", FormattableString.Invariant($"{actor:X}: the animation's own expression {(m.GameFaceOn ? "on" : "over")} ({seen:0.##})"));
+            if(LoggingOn && was != m.GameFaceOn) Log.Trace("face", $"{actor:X}: the animation's own expression {(m.GameFaceOn ? "on" : "over")} ({seen:0.##})");
             m.GameFace += ((m.GameFaceOn ? 1f : 0f) - m.GameFace) * (1f - MathF.Exp(-Math.Clamp(lastDt, 0.001f, 0.05f) / 0.12f));
         }
         var skip = m.Mouth ? (mouthBones ??= MouthBoneSet()) : null;

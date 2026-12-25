@@ -189,7 +189,7 @@ public sealed partial class Plugin {
     /// <summary>The Stop button, the stop key, /slappy toys stop: every toy stopped, and toys turned off.</summary>
     internal void ToysPanic(string why) {
         StopToys();
-        Log.Debug($"[toys] stopped - {why}");
+        Log.Debug($"[toys] stopped - {new OurText(why)}");
         if(config.ToysOn) { config.ToysOn = false; Save(); }
         Say("[Slappy & Grabby] toys stopped and turned off - /slappy toys on to turn them back on.");
     }

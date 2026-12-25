@@ -122,12 +122,12 @@ public sealed partial class Plugin {
                 var near = 0.06f * (spot < 2 ? e.DUnit : e.KUnit);
                 var moved = MathF.Sqrt(best);
                 var took = found != null && moved < near;
-                Log.Information($"[carry] fit {CarryData.Names[one.Kind]} spot {spot} on {joint}: pose ({at.X:0.000}, {at.Y:0.000}, {at.Z:0.000}), nearest skin {moved:0.000} off{(took ? " - taken" : " - too far, pose's kept")}");
+                Log.Information($"[carry] fit {new OurText(CarryData.Names[one.Kind])} spot {spot} on {joint}: pose ({at.X:0.000}, {at.Y:0.000}, {at.Z:0.000}), nearest skin {moved:0.000} off{(took ? " - taken" : " - too far, pose's kept")}");
                 if(took) { at = found!.Rest - rest.At; facing = SafeNormal(found.RestNormal, facing); }
             } else {
                 made.Snapped = false;
                 RequestSkin(on);
-                if(fit == null || stale) Log.Information($"[carry] fit {CarryData.Names[one.Kind]} spot {spot} on {joint}: no skin read yet - the pose's own spot for now");
+                if(fit == null || stale) Log.Information($"[carry] fit {new OurText(CarryData.Names[one.Kind])} spot {spot} on {joint}: no skin read yet - the pose's own spot for now");
             }
             made.Joint[spot] = joint;
             made.At[spot] = at;
@@ -773,7 +773,7 @@ public sealed partial class Plugin {
         var name = NameOf(remote.Owner);
         if(config.AutoDenyCarry && !config.DefCarryOk) {
             carryDenied[carryAsking] = DateTime.UtcNow.AddSeconds(20);
-            if(LoggingOn) Log.Information($"[carry] {remote.Uid}: denied (auto)");
+            if(LoggingOn) Log.Information($"[carry] {APair(remote.Uid)}: denied (auto)");
             carryAsking = string.Empty;
             return;
         }
@@ -785,17 +785,17 @@ public sealed partial class Plugin {
             else if(AutoPrefMakeForUid(carryAsking, name) is { } auto) auto.CarryOk = true;
             else (carryAskingByTail ? tailDragOnce : carryOnce).Add(carryAsking);
             Save();
-            Log.Information($"[carry] {remote.Uid}: accepted always");
+            Log.Information($"[carry] {APair(remote.Uid)}: accepted always");
             carryAsking = string.Empty;
         }
         if(answer == ConsentChoice.Once) {
             (carryAskingByTail ? tailDragOnce : carryOnce).Add(carryAsking);
-            Log.Information($"[carry] {remote.Uid}: accepted");
+            Log.Information($"[carry] {APair(remote.Uid)}: accepted");
             carryAsking = string.Empty;
         }
         if(answer == ConsentChoice.Deny) {
             carryDenied[carryAsking] = DateTime.UtcNow.AddSeconds(20);
-            Log.Information($"[carry] {remote.Uid}: denied");
+            Log.Information($"[carry] {APair(remote.Uid)}: denied");
             carryAsking = string.Empty;
         }
     }
@@ -1492,7 +1492,7 @@ public sealed partial class Plugin {
     private void CarryPairFailed(nint carrier, nint carried, Exception ex) {
         if(!LoggingOn || (DateTime.UtcNow - carryFailLogged).TotalSeconds < 10) return;
         carryFailLogged = DateTime.UtcNow;
-        Log.Warning($"[carry] a pair skipped this frame ({ex.GetType().Name}: {ex.Message})");
+        Log.Warning($"[carry] a pair skipped this frame ({new OurText(ex.GetType().Name)}: {ex})");
     }
 
     private readonly HashSet<nint> carryAfterKissSeen = new();

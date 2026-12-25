@@ -379,7 +379,7 @@ public sealed partial class Plugin {
     // ---- "legacy" movement: standard for the while (StandardMovement.cs)
     private StandardMovement? standardMovement;
     private StandardMovement Movement => standardMovement ??= new(mainConfig, Save, () => WorldSteady() ? LocalCharacterId() : 0,
-        MoveMode, mode => GameConfig.UiControl.Set("MoveMode", mode), line => Log.Warning(line));
+        MoveMode, mode => GameConfig.UiControl.Set("MoveMode", mode), line => Log.Warning($"{new OurText(line)}"));
 
     /// <summary>All there is just now that needs standard movement.</summary>
     private StandardWhy StandardWhyNow =>
@@ -638,7 +638,7 @@ public sealed partial class Plugin {
         gameFollowAskedAt = DateTime.UtcNow;
         gameFollowStillSince = DateTime.UtcNow;
         gameFollowStopFrames = 0;
-        Log.Information($"[walk] /follow - {why}");
+        Log.Information($"[walk] /follow - {new OurText(why)}");
     }
 
     private void StopGameFollow(string why) {
@@ -646,9 +646,9 @@ public sealed partial class Plugin {
         if(gameFollowing == 0) return;
         gameFollowing = 0;
         // (your keys stopped it already: nothing more)
-        if((DateTime.UtcNow - userMovedAt).TotalSeconds < 0.5) { Log.Information($"[walk] /follow over ({why}) - you moved yourself"); return; }
+        if((DateTime.UtcNow - userMovedAt).TotalSeconds < 0.5) { Log.Information($"[walk] /follow over ({new OurText(why)}) - you moved yourself"); return; }
         gameFollowStopFrames = 1;
-        Log.Information($"[walk] /follow over ({why}) - a step stops it");
+        Log.Information($"[walk] /follow over ({new OurText(why)}) - a step stops it");
     }
 
     /// <summary>(Every frame) The target /follow took: yours back a moment later.</summary>
@@ -818,8 +818,8 @@ public sealed partial class Plugin {
             }
         }
         static string Called(nint address) { var obj = ObjectAt(address); return obj == null ? string.Empty : $"{obj->ObjectKind} \"{obj->NameString}\""; }
-        Presence.Use(InTable, Presence.ListSize, InSlot, MadeSlots, Loose, line => Log.Warning(line));
-        Presence.Watch(Everybody, () => Client.IsLoggedIn ? Client.TerritoryType : 0u, () => LoggingOn, () => Environment.TickCount64, Called, line => Log.Error(line));
+        Presence.Use(InTable, Presence.ListSize, InSlot, MadeSlots, Loose, line => Log.Warning($"{new Instead(line, "[presence] a line with names in it")}"));
+        Presence.Watch(Everybody, () => Client.IsLoggedIn ? Client.TerritoryType : 0u, () => LoggingOn, () => Environment.TickCount64, Called, line => Log.Error($"{new Instead(line, "[presence] a line with names in it")}"));
     }
 
     /// <summary>Where in the game's list it is right now. -1: nowhere.</summary>
@@ -868,7 +868,7 @@ public sealed partial class Plugin {
     private void WalkWhy(string why) {
         if(why == walkWhyWas) return;
         walkWhyWas = why;
-        Log.Information($"[walk] with a pair: {why}");
+        Log.Information($"[walk] with a pair: {new OurText(why)}");
     }
 
     /// <summary>Walking somewhere but not getting anywhere (a ledge, a fence): jump - the game's own Jump.</summary>
@@ -1003,7 +1003,7 @@ public sealed partial class Plugin {
         if(press is not { Grabbing: true, Approaching: true }) approachSaid = false;
         if(press is not { Grabbing: true, Approaching: true } p || walkHook == null || Objects.LocalPlayer is not { } me || SelfRiding() || !ObjectAlive(p.Target.Actor)) return false;
         if(userMovedAt > p.ApproachAt.AddSeconds(0.15)) { p.Approaching = false; Log.Information("[hands] you moved yourself - not walking over any more"); return false; }
-        if(!approachSaid) { approachSaid = true; Log.Information($"[hands] walking over to {NameOf(p.Target.Actor)} ({FlatDistance(ActorAt(p.Target.Actor), me.Position):0.0} m)"); }
+        if(!approachSaid) { approachSaid = true; Log.Information($"[hands] walking over to {Who(p.Target.Actor)} ({FlatDistance(ActorAt(p.Target.Actor), me.Position):0.0} m)"); }
         // where the part is now (moved on with them) - and the side of it your hand comes at it from: its outside (in
         // front of a breast, behind a cheek); stood that far off it, facing it
         var part = p.Target.Centre + (ActorAt(p.Target.Actor) - p.ActorAtPress);
@@ -1102,7 +1102,7 @@ public sealed partial class Plugin {
     private void LeadWhy(nint who, string why) {
         if(leadWhyWas.TryGetValue(who, out var was) && was == why) return;
         leadWhyWas[who] = why;
-        Log.Information($"[walk] leading object {ObjectPlace(who)}: {why}");   // (-1: gone since)
+        Log.Information($"[walk] leading object {ObjectPlace(who)}: {new OurText(why)}");   // (-1: gone since)
     }
 
     internal static unsafe bool WalkToggleOn() {

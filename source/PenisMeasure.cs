@@ -134,7 +134,7 @@ public sealed partial class Plugin {
                     }
                     mdl = MdlReader.Read(bytes, shown: masks.TryGetValue(file, out var mask) ? mask : null);
                 } catch(Exception ex) {
-                    Log.Warning($"[measure] couldn't read {file}: {ex.GetType().Name}: {ex.Message}");
+                    Log.Warning($"[measure] couldn't read {file}: {new OurText(ex.GetType().Name)}: {ex}");
                     if(firstProblem.Length == 0) firstProblem = $"{Path.GetFileName(file)}: {ex.GetType().Name}: {ex.Message}";
                     continue;
                 }

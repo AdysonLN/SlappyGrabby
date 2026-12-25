@@ -425,7 +425,7 @@ public sealed partial class Plugin {
                     press.Pair == null ? (press.Button == ImGuiMouseButton.Right ? 1 : 0) : null, press.Vertex, clickedHit: press.Hit);
                 if(press.Hands) HandsStarted(press);
                 if(!press.Hands && SelfActor() is { } why)
-                    Log.Trace("hands", $"no hand on {NameOf(press.Target.Actor)}'s {ZoneDef.All[press.Target.Zone].Name}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
+                    Log.Trace("hands", $"no hand on {Who(press.Target.Actor)}'s {new OurText(ZoneDef.All[press.Target.Zone].Name)}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
                         $"movement hook {(walkHook != null)}, hands grab it {HandsGrab(ZoneDef.All[press.Target.Zone])}, riding {SelfRiding()}, " +
                         $"{FlatDistance(ActorAt(press.Target.Actor), why.Position):0.0} m away - {handsMissWhy}");
                 // too far for your hand (someone else - not far off): you walk over to them, and it's grabbed once in reach
@@ -435,7 +435,7 @@ public sealed partial class Plugin {
                     press.Approaching = true;
                     press.ApproachAt = DateTime.UtcNow;
                     press.ActorAtPress = ActorAt(press.Target.Actor);
-                    Log.Trace("hands", $"out of reach - walking over to {NameOf(press.Target.Actor)}");
+                    Log.Trace("hands", $"out of reach - walking over to {Who(press.Target.Actor)}");
                 }
                 foreach(var t in press.Pair is { } both ? new[] { press.Target, both } : new[] { press.Target }) {
                     var spring = SpringFor(BodyFor(t.Actor), t.Zone);
@@ -658,7 +658,7 @@ public sealed partial class Plugin {
                         // an ear / the tail: a circle on each of its bones (near each one's end), so it can be taken
                         // anywhere along it
                         if(!LooseLine(actor, zone, looseLine)) {
-                            if(looseSaid.Add($"circle {zone.Name}")) Log.Debug($"[zones] {zone.Name}: none of its bones found - no circle");
+                            if(looseSaid.Add($"circle {zone.Name}")) Log.Debug($"[zones] {new OurText(zone.Name)}: none of its bones found - no circle");
                             continue;
                         }
                         // (the tail: only where one's drawn - not tail bones with no tail on them, a tail a mod hides. A hand
@@ -676,7 +676,7 @@ public sealed partial class Plugin {
                             AddCircle(z, zone, looseLine[k - 1] + dirHere * piece * share, dirHere, dirHere, Vector3.Zero, at / total, at);
                             sofar += piece;
                         }
-                        if(looseSaid.Add($"circle {zone.Name}")) Log.Debug($"[zones] {zone.Name}: {looseLine.Count - 1} circles");
+                        if(looseSaid.Add($"circle {zone.Name}")) Log.Debug($"[zones] {new OurText(zone.Name)}: {looseLine.Count - 1} circles");
                         continue;
                     }
                     var placed = false;
@@ -909,7 +909,7 @@ public sealed partial class Plugin {
     internal static void SlapLandsNow(HandHold? hold) {
         if(hold is not { Slap: true, SlapHit: false }) return;
         hold.SlapHit = hold.Releasing = true;
-        try { hold.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex.Message})"); }
+        try { hold.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex})"); }
         hold.SlapImpact = null;
     }
 
@@ -1066,7 +1066,7 @@ public sealed partial class Plugin {
         var (path, counts) = (StatsFile, CountsNow());
         countsWriting = countsWriting.ContinueWith(_ => {
             try { CountsFile.Write(path, counts); }
-            catch(Exception ex) { countsFailed = true; Log.Warning($"[stats] couldn't be written, in the settings instead: {ex.Message}"); }
+            catch(Exception ex) { countsFailed = true; Log.Warning($"[stats] couldn't be written, in the settings instead: {ex}"); }
         }, System.Threading.Tasks.TaskScheduler.Default);
         if(wait && !countsWriting.Wait(TimeSpan.FromSeconds(5))) countsFailed = true;
         return true;

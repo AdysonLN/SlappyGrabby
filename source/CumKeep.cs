@@ -424,7 +424,7 @@ public sealed partial class Plugin {
     /// it's all been done.</summary>
     private void KeptRemapFrame() {
         if(!keptRemapBusy && keptBack + keptWornOver + keptNothingNear > 0) {
-            if(LoggingOn) Log.Trace("kept", $"body read again: {keptBack} back on, {keptWornOver} hidden under something worn, {keptNothingNear} hidden (nothing of theirs near)");
+            Log.Event("kept", $"body read again: {keptBack} back on, {keptWornOver} hidden under something worn, {keptNothingNear} hidden (nothing of theirs near)");
             keptBack = keptWornOver = keptNothingNear = 0;
         }
         keptRemapBusy = false;

@@ -91,7 +91,7 @@ public sealed partial class Plugin {
                 if(draw == 0) continue;   // (mid redraw: the old one kept till the new one's there)
                 if(dpsDraws.TryGetValue(actor, out var was) && was.Draw != draw && at - was.Seen < 2) {
                     dpsRedrawSyncAt[actor] = at + 0.5;
-                    if(LoggingOn) Log.Trace("animsync", $"{NameOf(actor)} redrawn - their DPS chain started over in a moment");
+                    Log.Event("animsync", $"{Who(actor)} redrawn - their DPS chain started over in a moment");
                 }
                 dpsDraws[actor] = (draw, at);
             }
@@ -118,7 +118,7 @@ public sealed partial class Plugin {
                 animSyncs.Enqueue((actor, 0));
                 started++;
             }
-            if(LoggingOn && started > 0) Log.Trace("animsync", $"a DPS chain of {chain.Count} started over together");
+            if(started > 0) Log.Event("animsync", $"a DPS chain of {chain.Count} started over together");
         }
     }
 

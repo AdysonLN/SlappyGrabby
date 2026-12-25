@@ -503,7 +503,7 @@ public sealed partial class Plugin {
     private unsafe bool BendLooseChain(nint actor, BoneSpring driver, float dt) {
         var key = (actor, driver.Zone.Name);
         if(!LooseChain(actor, driver.Zone, out var pose, out var links, out var names) || links.Count == 0) {
-            if(looseSaid.Add($"{driver.Zone.Name}?")) Log.Warning($"[zones] {driver.Zone.Name}: none of its bones are in this character's skeletons");
+            if(looseSaid.Add($"{driver.Zone.Name}?")) Log.Warning($"[zones] {new OurText(driver.Zone.Name)}: none of its bones are in this character's skeletons");
             looseSims.Remove(key);
             if(driver.Zone.Kind == ZoneKind.Hair) hairPicked.TryRemove(actor, out _);
             return false;
@@ -538,7 +538,7 @@ public sealed partial class Plugin {
         var sim = looseSims.TryGetValue(key, out var was) ? was : null;
         if(sim == null || !ReferenceEquals(sim.Names, names) || sim.Angle.Length != links.Count) {
             var chainKey = string.Join(",", names!);
-            if(looseSaid.Add($"{driver.Zone.Name}:{chainKey}")) Log.Trace("zones", $"{driver.Zone.Name}: bending {string.Join(" > ", names![..links.Count])}");
+            if(looseSaid.Add($"{driver.Zone.Name}:{chainKey}")) Log.Trace("zones", $"{new OurText(driver.Zone.Name)}: bending {string.Join(" > ", names![..links.Count])}");
             if(sim != null && sim.Chain != chainKey) { LoosePutBack(actor, sim); sim = null; }
             if(sim == null || sim.Angle.Length != links.Count) {
                 sim = new LooseSim { Angle = new Vector3[links.Count], Speed = new Vector3[links.Count], Chain = chainKey };

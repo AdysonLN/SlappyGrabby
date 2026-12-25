@@ -47,7 +47,7 @@ public sealed partial class Plugin {
             else if(now - item.LiveFrom > 3) RpLiveCant(item);
         } catch(Exception ex) {
             rpLiveBroken = true;
-            Log.Warning($"[props] a drink's colour can't be changed as it is here, its glass is made anew instead ({ex.Message})");
+            Log.Warning($"[props] a drink's colour can't be changed as it is here, its glass is made anew instead ({ex})");
         }
     }
 
@@ -60,7 +60,7 @@ public sealed partial class Plugin {
 
     internal static void RpLiveCant(RpItem item) {
         item.LiveOk = false;
-        if(LoggingOn) Log.Warning($"[props] the colour of {item.P.Type} can't be changed on the glass that's there: made anew");
+        Log.Warning($"[props] the colour of {item.P.Type} can't be changed on the glass that's there: made anew");
     }
 
     /// <summary>A drink's colour as it comes.</summary>
@@ -94,7 +94,7 @@ public sealed partial class Plugin {
             else if(now - item.LiveFrom > 3) RpLiveCant(item);
         } catch(Exception ex) {
             rpLiveBroken = true;
-            Log.Warning($"[props] a drink's colour can't be changed as it is here, its glass is made anew instead ({ex.Message})");
+            Log.Warning($"[props] a drink's colour can't be changed as it is here, its glass is made anew instead ({ex})");
         }
     }
 

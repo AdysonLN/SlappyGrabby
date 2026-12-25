@@ -31,7 +31,7 @@ public sealed partial class Plugin {
             cameraSweepOn = kept;
             cameraSweepAt = at;
         } catch(Exception ex) {
-            Log.Warning($"[phone] the camera's collision wasn't found - it stays on ({ex.Message})");
+            Log.Warning($"[phone] the camera's collision wasn't found - it stays on ({ex})");
         }
         cameraSweepLooked = true;
     }
@@ -59,7 +59,7 @@ public sealed partial class Plugin {
             if(!CameraSweepIs(CameraSweepOff) || CammyCollisionOff()) return;   // (Cammy wants it off by now: its own from here on)
             Dalamud.SafeMemory.WriteBytes(cameraSweepAt, cameraSweepOn);
         } catch(Exception ex) {
-            Log.Warning($"[phone] camera collision: {ex.Message}");
+            Log.Warning($"[phone] camera collision: {ex}");
         }
     }
 
@@ -76,7 +76,7 @@ public sealed partial class Plugin {
                 if(patch.GetType().GetProperty("OldBytes", any)?.GetValue(patch) is byte[] old && old.AsSpan().SequenceEqual(CameraSweepOff))
                     cameraSweepOn!.CopyTo(old, 0);
                 off |= patch.GetType().GetProperty("IsEnabled", any)?.GetValue(patch) is true;
-            } catch(Exception ex) { Log.Warning($"[cammy] its camera collision couldn't be read ({ex.Message})"); }
+            } catch(Exception ex) { Log.Warning($"[cammy] its camera collision couldn't be read ({ex})"); }
         return off;
     }
 }

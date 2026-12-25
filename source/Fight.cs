@@ -123,7 +123,7 @@ public sealed partial class Plugin {
                 foreach(var key in FightMoveKeys)
                     if(Keys.IsVirtualKeyValid(key) && Keys[key]) Keys[key] = false;
         } catch(Exception ex) {
-            Log.Warning($"[fight] keys: {ex.Message}");
+            Log.Warning($"[fight] keys: {ex}");
         }
     }
 

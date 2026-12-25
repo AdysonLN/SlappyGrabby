@@ -148,7 +148,7 @@ public sealed partial class Plugin {
     private void OralBobLog(string why) {
         if(!LoggingOn || (DateTime.UtcNow - oralBobLogged).TotalSeconds < 1) return;
         oralBobLogged = DateTime.UtcNow;
-        Log.Trace("oral", $"bob not leant: {why}");
+        Log.Trace("oral", $"bob not leant: {new OurText(why)}");
     }
 
     // (the shaft's owner coming in the mouth: down to the bob's deepest in this long (s), back up to bobbing in this long after)
@@ -364,7 +364,7 @@ public sealed partial class Plugin {
                     ClitNote(from, (along * drag - SafeNormal(facing, Vector3.UnitZ) * (press * press * OralClitPress * along.Length())) * w);
                 // (inside NaN: a lick - MouthFace.cs)
                 if(topped && w > 0.5f) mouthStrokes.Enqueue((from, on, Math.Clamp(run.Set.LickSpeed / 100f, 0.2f, 1.5f), float.NaN));
-            } catch(Exception ex) { Log.Warning($"[oral] {ex.Message}"); }
+            } catch(Exception ex) { Log.Warning($"[oral] {ex}"); }
         }
     }
 

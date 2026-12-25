@@ -176,7 +176,7 @@ public sealed partial class Plugin {
         hands[side] = hold;
         StartGrip(hold, hold.SurfaceWorld);
         if(RemoteFor(who) is { } asked && !HandsAgreed(asked)) Say($"[Slappy & Grabby] asked {NameOf(who)} to hold hands - waiting for them to accept.");
-        Log.Trace("hands", $"holding hands ({SideName[side]} hand) from the window");
+        Log.Trace("hands", $"holding hands ({new OurText(SideName[side])} hand) from the window");
     }
 
     private readonly HashSet<nint> bothFaceNow = ByAddress.Set();   // (both hands picked: face to face now, standing or not)
@@ -200,7 +200,7 @@ public sealed partial class Plugin {
             holdChainTo = swapIdent;
             holdChainCount++;
             holdChainUntil = DateTime.UtcNow.AddSeconds(6);
-            Log.Trace("hands", $"holding hands: swapping places with {NameOf(people[only])} (a chain)");
+            Log.Trace("hands", $"holding hands: swapping places with {Who(people[only])} (a chain)");
             if(!mine[only]) return;   // (they hold your hand: their side moves it)
         }
         else if((people[0] != 0 && !mine[0]) || (people[1] != 0 && !mine[1])) { Say("[Slappy & Grabby] they're the one holding your hand - they can change that."); return; }
@@ -259,7 +259,7 @@ public sealed partial class Plugin {
         var swapper = remote.Owner;
         if(swapper == 0 || !byIdent.TryGetValue(to.GetString() ?? string.Empty, out var swapped) || swapped == 0 || SelfActor() is not { } me) return;
         var swapperReal = PairOfCopy(swapper) is var sr and not 0 ? sr : swapper;
-        Log.Trace("hands", $"{NameOf(swapper)} swaps places with {(swapped == me.Address ? "you" : NameOf(swapped))} (a chain)");
+        Log.Trace("hands", $"{Who(swapper)} swaps places with {(swapped == me.Address ? "you" : NameOf(swapped))} (a chain)");
         if(swapped == me.Address) {
             // you: everyone but them let go of; their hand moved to the hand toward whoever that was
             var toward = -1;

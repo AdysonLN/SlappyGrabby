@@ -36,7 +36,7 @@ public sealed partial class Plugin {
         if(asked >= TrustAsksMost) return;
         trustAsked[uid] = asked + 1;
         trustAsks.Add(new TrustAsk { Uid = uid, Ident = ident, Known = known, HeardAt = now });
-        Log.Warning($"[sync] {uid} says they're a character known by another code ({known}), quiet for a while - you're asked");
+        Log.Warning($"[sync] {APair(uid)} says they're a character known by another code ({known}), quiet for a while - you're asked");
     }
 
     /// <summary>What a code that's being asked about said: where they are, the newest.</summary>
@@ -81,7 +81,7 @@ public sealed partial class Plugin {
         pinActive[ask.Ident] = (ask.Uid, now);
         codesNew = true;
         SaveKnownCodes(true);
-        Log.Trace("sync", $"{ask.Uid} is that character now - you said so (before: {ask.Known})");
+        Log.Event("sync", $"{APair(ask.Uid)} is that character now - you said so (before: {ask.Known})");
         if(ask.Here.Length > 0) TakeSync(ask.Here);
     }
 

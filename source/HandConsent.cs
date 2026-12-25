@@ -86,7 +86,7 @@ public sealed partial class Plugin {
             return false;
         }
         var accepts = Lists(d, "hk", syncUid);
-        if(accepts && !remote.AcceptsMe) Log.Trace("hands", $"pair {remote.Uid} accepted holding hands with you");
+        if(accepts && !remote.AcceptsMe) Log.Event("hands", $"{APair(remote.Uid)} accepted holding hands with you");
         remote.AcceptsMe = accepts;
         // they tick you (Always Accept): that's their yes only - yours is still asked (the prompt). They untick you:
         // unticked on yours too
@@ -96,14 +96,14 @@ public sealed partial class Plugin {
         var unticked = Lists(d, "hx", syncUid);
         if(!unticked) handsUntickTaken.Remove(syncUid + remote.Uid);
         else if(handsUntickTaken.Add(syncUid + remote.Uid) && pair is { HandsOk: true }) {
-            pair.HandsOk = false; Save(); Log.Trace("hands", $"pair {remote.Uid} took you off their whitelist - off yours too");
+            pair.HandsOk = false; Save(); Log.Event("hands", $"{APair(remote.Uid)} took you off their whitelist - off yours too");
         }
         remote.AlwaysMe = always;
         remote.HeardConsent = true;
         var denies = Lists(d, "hn", syncUid);
         if(denies && !remote.DeniesMe) {
             // they said no: your hand on theirs lets go
-            Log.Trace("hands", $"pair {remote.Uid} denied holding hands - letting go");
+            Log.Event("hands", $"{APair(remote.Uid)} denied holding hands - letting go");
             if(remote.Owner != 0) {
                 ReleaseHandsOn(remote.Owner);
                 // (your hold hands key asking them: off)
@@ -203,7 +203,7 @@ public sealed partial class Plugin {
         if(config.AutoDenyHands && !config.DefHandsOk) {
             handsDenied[handsAsking] = DateTime.UtcNow.AddSeconds(15);
             ReleaseHandsOn(remote.Owner);
-            if(LoggingOn) Log.Trace("hands", $"{name}: denied (auto)");
+            if(LoggingOn) Log.Trace("hands", $"{Who(remote)}: denied (auto)");
             handsAsking = string.Empty;
             return;
         }
@@ -215,19 +215,19 @@ public sealed partial class Plugin {
             else if(AutoPrefMakeForUid(handsAsking, name) is { } auto) auto.HandsOk = true;
             else handsOnce.Add(handsAsking);
             Save();
-            Log.Trace("hands", $"{name}: accepted always");
+            Log.Trace("hands", $"{Who(remote)}: accepted always");
             handsAsking = string.Empty;
         }
         if(answer == ConsentChoice.Once) {
             handsOnce.Add(handsAsking);
             handsJoinedAt[handsAsking] = DateTime.UtcNow;
-            Log.Trace("hands", $"{name}: accepted once");
+            Log.Trace("hands", $"{Who(remote)}: accepted once");
             handsAsking = string.Empty;
         }
         if(answer == ConsentChoice.Deny) {
             handsDenied[handsAsking] = DateTime.UtcNow.AddSeconds(15);
             ReleaseHandsOn(remote.Owner);   // (and yours on theirs, if any)
-            Log.Trace("hands", $"{name}: denied");
+            Log.Trace("hands", $"{Who(remote)}: denied");
             handsAsking = string.Empty;
         }
     }

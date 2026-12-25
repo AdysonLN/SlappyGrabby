@@ -52,10 +52,12 @@ public sealed partial class Plugin {
 
     /// <summary>It couldn't be drawn, and why. A few times running (or something that won't change): it's off till the next start,
     /// and you're told - there's no other way it's drawn. No setting's touched.</summary>
-    private void GhostTrouble(string why, long now, bool forGood = false) {
+    private void GhostTrouble(string why, long now, bool forGood = false, Exception? ex = null) {
         HideNativeGhost();
+        var what = new OurText(why);
+        if(ex != null) why = $"{why} ({ex.Message}).";
         var off = picture.Trouble(why, now, forGood);
-        Log.Warning($"[overlay] trouble, {picture.Troubles} of {OverlayGate.TroublesMost}: {why}{(off ? " Off till the next start." : string.Empty)}");
+        Log.Warning($"[overlay] trouble, {picture.Troubles} of {OverlayGate.TroublesMost}: {what} {ex}{(off ? " Off till the next start." : string.Empty)}");
         if(off) Chat.Print($"[Slappy & Grabby] Hand previews, smoke and pours are off until the next start because they couldn't be drawn: {why} You can try again in the settings.");
     }
 
@@ -82,7 +84,7 @@ public sealed partial class Plugin {
             nativeGhostHost = NativeGhostHost.TryCreate(this);
             if(nativeGhostHost != null) { Log.Information($"[overlay] drawing hooks made, for: {who}"); return true; }
             picture.RestTill(now + 1000);   // (the game's own not ready yet)
-        } catch(Exception ex) { GhostTrouble($"its drawing couldn't be started ({ex.Message}).", now); }
+        } catch(Exception ex) { GhostTrouble("its drawing couldn't be started", now, ex: ex); }
         return false;
     }
 
@@ -94,7 +96,7 @@ public sealed partial class Plugin {
                 if(completed.GetAwaiter().GetResult() is { } geometry && geometry.Generation == nativeGhostGeneration)
                     nativeGhostGeometry = geometry;
             } catch(Exception ex) {
-                GhostTrouble($"the hand's shape couldn't be made ready ({ex.Message}).", now);
+                GhostTrouble("the hand's shape couldn't be made ready", now, ex: ex);
                 return;
             }
         }

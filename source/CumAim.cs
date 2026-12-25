@@ -198,7 +198,7 @@ public sealed partial class Plugin {
                 if(!float.IsFinite(turn.W) || !float.IsFinite(turn.X)) continue;
                 cumAimTouched.Clear();
                 RotateSubtree(HandBody(shooter), pose, chain[0], baseAt, turn, cumAimTouched);
-            } catch(Exception ex) { if(LoggingOn) Log.Warning($"[aim] {ex.Message}"); }
+            } catch(Exception ex) { Log.Warning($"[aim] {ex}"); }
         }
     }
 }

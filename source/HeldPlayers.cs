@@ -104,7 +104,7 @@ public sealed partial class Plugin {
     private void HookFailed(string which, Exception ex) {
         if((DateTime.UtcNow - hookFailedSaidAt).TotalSeconds < 10) return;
         hookFailedSaidAt = DateTime.UtcNow;
-        Log.Error(ex, $"[hook] {which} failed - the game's own used instead");
+        Log.Error(ex, $"[hook] {new OurText(which)} failed - the game's own used instead");
     }
 
     /// <summary>The game's "set position": for one held, kept aside (unless it's us placing them).</summary>

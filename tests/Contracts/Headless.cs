@@ -57,8 +57,11 @@ internal sealed class Headless {
 
     private const string Folders = "slappy-contracts-";
 
-    /// <summary>(The crash note of the one before: a file held open, and it listens to every error there is.)</summary>
-    private static void StopNote() => Dll.GetType("GrabbySlappy.CrashNote")?.GetMethod("Stop", Any)?.Invoke(null, null);
+    /// <summary>(The crash note of the one before: a file held open, and it listens to every error there is. And its support log: another.)</summary>
+    private static void StopNote() {
+        Dll.GetType("GrabbySlappy.CrashNote")?.GetMethod("Stop", Any)?.Invoke(null, null);
+        PluginType.GetMethod("StopSupportLog", Any)?.Invoke(null, null);
+    }
 
     public static string Meta(string key) => typeof(Headless).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value!;
 

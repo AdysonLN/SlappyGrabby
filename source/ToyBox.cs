@@ -486,7 +486,7 @@ public sealed partial class Plugin {
                         if(ApplyOneToy(actor, mine, toy, run, now, out var prop, out var armPosed) && prop != 0) standIns.Add(prop);
                         if(armPosed && !posed.Contains(actor)) posed.Add(actor);
                     } catch(Exception ex) {
-                        if(LoggingOn) Log.Warning($"[toybox] {ex.Message}");
+                        Log.Warning($"[toybox] {ex}");
                     }
                 }
                 // (put away: down with the hand, and gone by then - unless that's got something else to hold)
@@ -500,12 +500,12 @@ public sealed partial class Plugin {
                         if(ApplyOneToy(key.Actor, run.Mine, last, run, now, out var prop, out var armPosed) && prop != 0) standIns.Add(prop);
                         if(armPosed && !posed.Contains(key.Actor)) posed.Add(key.Actor);
                     } catch(Exception ex) {
-                        if(LoggingOn) Log.Warning($"[toybox] {ex.Message}");
+                        Log.Warning($"[toybox] {ex}");
                     }
                 }
                 WandReactions(now);
             } catch(Exception ex) {
-                Log.Warning($"[toybox] left out for {toyboxRest.Failed(now):0} s: {ex.Message}");
+                Log.Warning($"[toybox] left out for {toyboxRest.Failed(now):0} s: {ex}");
                 // (whoever it was about isn't still there the next time)
                 wandFelt.Clear();
                 wandOn.Clear();

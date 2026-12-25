@@ -20,7 +20,7 @@ public sealed partial class Plugin {
                 var name = job.NameEnglish.ExtractText();
                 list.Add((job.RowId, abbreviation, name.Length > 0 ? name : abbreviation));
             }
-        } catch(Exception e) { Log.Warning($"[keys] couldn't read the jobs: {e.Message}"); }
+        } catch(Exception e) { Log.Warning($"[keys] couldn't read the jobs: {e}"); }
         return keyJobs = list;
     }
 

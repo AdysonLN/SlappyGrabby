@@ -72,7 +72,7 @@ public sealed partial class Plugin {
             }
             Task.Run(() => LoadCreatureSkin(cloud, files));
         } catch(Exception ex) {
-            Log.Warning($"[leash] couldn't read a minion's model ({ex.Message})");
+            Log.Warning($"[leash] couldn't read a minion's model ({ex})");
             cloud.Done = true;
         }
     }
@@ -131,7 +131,7 @@ public sealed partial class Plugin {
                 }
             Log.Information($"[leash] a minion's skin: {cloud.Points.Count} points from {all.Count} ({string.Join("; ", notes)})");
         } catch(Exception ex) {
-            Log.Warning($"[leash] reading a minion's skin failed ({ex.Message})");
+            Log.Warning($"[leash] reading a minion's skin failed ({ex})");
         } finally {
             cloud.Done = true;
         }

@@ -34,7 +34,7 @@ public sealed partial class Plugin {
             if(Client.IsGPosing || IsActor(on)) gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;   // (an actor of yours, out of GPose: kept the same way)
             else if(RemoteFor(on) != null) continue;
             FillDripStart(on, which);
-            if(LoggingOn) Log.Trace("fill", $"{NameOf(on)}: hole {which} filled");
+            Log.Event("fill", $"{Who(on)}: hole {which} filled");
         }
     }
 

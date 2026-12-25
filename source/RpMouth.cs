@@ -159,13 +159,13 @@ public sealed partial class Plugin {
                 RpMouthShape? shape = null;
                 // (no lips in that one: in one of those next to it)
                 try { if(found > 0) foreach(var (one, shown) in files) if((shape = RpMouthOf(one, shown, middle / found, unit)) != null) break; }
-                catch(Exception ex) { if(LoggingOn) Log.Warning($"[props] couldn't read the mouth of {System.IO.Path.GetFileName(file)}: {ex.Message}"); }
-                if(LoggingOn) Log.Trace("props", FormattableString.Invariant($"a mouth read ({System.IO.Path.GetFileName(file)}, {found} lip bones): {(shape == null ? "no lips found" : $"the lips meet {shape.Off.Y * 1000:0.0} mm up, {shape.Off.Z * 1000:0.0} ahead of their bones")}"));
+                catch(Exception ex) { Log.Warning($"[props] couldn't read the mouth of {System.IO.Path.GetFileName(file)}: {ex}"); }
+                if(LoggingOn) Log.Trace("props", $"a mouth read ({System.IO.Path.GetFileName(file)}, {found} lip bones): {(shape == null ? "no lips found" : $"the lips meet {shape.Off.Y * 1000:0.0} mm up, {shape.Off.Z * 1000:0.0} ahead of their bones")}");
                 // (none found: that it is only the third time)
                 if(shape != null || rpMouthTries.AddOrUpdate(key, 1, (_, n) => n + 1) >= 3) rpMouthsKnown[key] = shape;
                 lock(rpMouthsComing) rpMouthsComing.Remove(key);
             });
-        } catch(Exception ex) { if(LoggingOn) Log.Warning($"[props] a mouth not read: {ex.Message}"); }
+        } catch(Exception ex) { Log.Warning($"[props] a mouth not read: {ex}"); }
     }
 
     private RpMouthShape? RpMouthOf(string file, (uint Attributes, uint Shapes) mask, Vector3 middle, float unit) {

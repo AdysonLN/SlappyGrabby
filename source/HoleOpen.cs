@@ -164,7 +164,7 @@ public sealed partial class Plugin {
             // (nothing in it any more: back to as set as it closes - not at once)
             h.Fit = inUse ? HoleFitOf(key, h.Open) : h.Fit + (1f - h.Fit) * (1 - MathF.Exp(-dt * 4f));
             try { HolePose(key.Actor, key.Which, SmoothStep(Math.Clamp(h.Open, 0f, 1f)) * Math.Clamp(strength, 0f, 2f) * h.Fit, Math.Clamp((h.Girth - 1.2f) / 0.8f, 0f, 1f)); }
-            catch(Exception ex) { Log.Warning($"[hole] {ex.Message}"); }
+            catch(Exception ex) { Log.Warning($"[hole] {ex}"); }
         }
         if(gone != null) foreach(var key in gone) holeStates.Remove(key);
     }
@@ -271,7 +271,7 @@ public sealed partial class Plugin {
                     cr.Translation.X += nudge.By.X; cr.Translation.Y += nudge.By.Y; cr.Translation.Z += nudge.By.Z;
                     MouthWrite(pose, c, cs, cr);
                 }
-            } catch(Exception ex) { Log.Warning($"[clit] {ex.Message}"); }
+            } catch(Exception ex) { Log.Warning($"[clit] {ex}"); }
         }
         foreach(var actor in clitGone) clitNudges.Remove(actor);
         clitPosed.Clear();

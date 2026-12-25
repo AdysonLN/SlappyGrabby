@@ -26,7 +26,7 @@ public sealed partial class Plugin {
     /// <summary>Everything that ends then, in order, each on its own: one that fails doesn't leave a hook or a handler behind in code that's gone.</summary>
     private void StopAll(LeftWhy why) {
         foreach(var stop in Stops(why).Where(s => s.For.Contains(why)))
-            try { stop.Do(); } catch(Exception ex) { try { Log.Warning(ex, $"[stop] {why}: '{stop.Name}' failed"); } catch(Exception) { } }
+            try { stop.Do(); } catch(Exception ex) { try { Log.Warning(ex, $"[stop] {why}: '{new OurText(stop.Name)}' failed"); } catch(Exception) { } }
     }
 
     /// <summary>What there is to stop: a part has one place, and says at which of the three it ends - something new goes in here once.
@@ -158,9 +158,13 @@ public sealed partial class Plugin {
         new("windows", () => windows.RemoveAllWindows(), Unloaded),
         new("dev windows", () => devWindows.RemoveAllWindows(), Unloaded),
 
+        new("action watch", () => ActionWatch.Now?.Forget(), TurnedOff, LoggedOut),
+
         // ---- last
         new("who was there", () => Presence.Leave(why), Unloaded, TurnedOff, LoggedOut),   // (logged out: what's kept of them, ByAddress.cs - after the hands on them)
+        new("support log's session", () => { if(SupportLog.Now is { } log) log.LoggedOut = true; }, LoggedOut),   // (the next character: another - Doings.cs)
         new("settings written", () => store.Flush(), LoggedOut),
+        new("support log", StopSupportLog, Unloaded),   // (what failed above is in it)
         new("crash note", CrashNote.Stop, Unloaded),   // (it tells how far unloading got)
     };
 

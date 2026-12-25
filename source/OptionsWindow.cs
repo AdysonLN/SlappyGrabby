@@ -98,7 +98,7 @@ public sealed partial class Plugin {
                 dyeList.Add(((byte)stain.RowId, name, new Vector4(((c >> 16) & 0xFF) / 255f, ((c >> 8) & 0xFF) / 255f, (c & 0xFF) / 255f, 1f)));
             }
         } catch(Exception ex) {
-            Log.Warning($"[undress] the game's clothes couldn't be read: {ex.Message}");
+            Log.Warning($"[undress] the game's clothes couldn't be read: {ex}");
         }
         wearables = bySlot;
         wearableNames = names;
@@ -123,6 +123,7 @@ public sealed partial class Plugin {
         private static float Scale => UiScale;
         internal bool collapseSpots = true;
         public override void OnOpen() {
+            told = SupportSettings.Of(plugin.mainConfig);
             collapseSpots = true;
             search = indexed = string.Empty;
             resetPage = null;

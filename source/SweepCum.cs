@@ -24,7 +24,7 @@ public sealed partial class Plugin {
         try {
             foreach(var row in Data.GetExcelSheet<Lumina.Excel.Sheets.ActionTimeline>())
                 if(row.Key.ExtractText() is "emote_sp/sp32_loop" or "emote_sp/sp32_start") set.Add(row.RowId);
-        } catch(Exception e) { Log.Warning($"[sweep] couldn't read the animation names: {e.Message}"); }
+        } catch(Exception e) { Log.Warning($"[sweep] couldn't read the animation names: {e}"); }
         return sweepTimelines = set;
     }
 

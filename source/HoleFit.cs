@@ -58,9 +58,9 @@ public sealed partial class Plugin {
                 f.Fit = Math.Clamp(f.Fit * Math.Clamp(1f + 0.45f * off, 0.88f, 1.15f), 0.5f, 2.2f);
                 if(LoggingOn && now - holeFitLogged > 1) {
                     holeFitLogged = now;
-                    Log.Trace("hole fit", FormattableString.Invariant($"{(key.Which == 0 ? "pussy" : "anus")}: shaft {f.Radius * 200:0.0} cm across, opening {half * 200:0.0} cm - opens x{f.Fit:0.00} of its setting"));
+                    Log.Trace("hole fit", $"{(key.Which == 0 ? "pussy" : "anus")}: shaft {f.Radius * 200:0.0} cm across, opening {half * 200:0.0} cm - opens x{f.Fit:0.00} of its setting");
                 }
-            } catch(Exception ex) { if(LoggingOn) Log.Warning($"[hole fit] {ex.Message}"); }
+            } catch(Exception ex) { Log.Warning($"[hole fit] {ex}"); }
         }
     }
 

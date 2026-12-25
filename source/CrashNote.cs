@@ -27,8 +27,8 @@ internal sealed class CrashNote : IDisposable {
     // the file's places
     internal const uint Magic = 0x544F4E43;   // "CNOT"
     internal const int Layout = 1;
-    internal const int MagicAt = 0, LayoutAt = 4, CleanAt = 8, BeatAt = 16, VersionAt = 24, PhasesAt = 48, SectionAt = 64, ObjectAt = 68, ObjectTimeAt = 72, DrawingAt = 80, NamesAt = 128;
-    private const int VersionSize = 24, NameSize = 48;
+    internal const int MagicAt = 0, LayoutAt = 4, CleanAt = 8, BeatAt = 16, VersionAt = 24, PhasesAt = 48, SectionAt = 64, ObjectAt = 68, ObjectTimeAt = 72, DrawingAt = 80, LogAt = 84, NamesAt = 128;
+    private const int VersionSize = 24, LogSize = 44, NameSize = 48;
     internal const int MostNames = 240;       // (steps, sections and object work together; past it: written without a name)
     internal const int Size = NamesAt + MostNames * NameSize;
     private const int NoStep = -1;            // (in a phase, no step named)
@@ -46,10 +46,11 @@ internal sealed class CrashNote : IDisposable {
     /// <summary>That game closed in our drawing in its picture, or soon after that began.</summary>
     internal bool ClosedDrawing;
 
-    internal static void Start(string folder, string version, Action<string> say) {
+    internal static void Start(string folder, string version, Action<string> say, string log = "") {
         var past = Past(folder);
         foreach(var one in past) say($"[crash note] {one.At:yyyy-MM-dd HH:mm:ss}, version {one.Version}: {one.Text}");
         Now = new CrashNote(folder, version);
+        Now.LogIs(log);
         if(past.Count > 0) Now.Closed = past[^1].Text;
         Now.ClosedDrawing = past.Exists(one => one.Drawing);
         if(!Now.Kept) say("[crash note] can't be kept this time: a crash won't say what was running");
@@ -119,6 +120,9 @@ internal sealed class CrashNote : IDisposable {
         Write(ObjectAt, NumberOf(what));
         Write(ObjectTimeAt, DateTime.UtcNow.Ticks);
     }
+
+    /// <summary>The support log of what happens now (SupportLog.cs): its file's name.</summary>
+    internal void LogIs(string file) { try { WriteText(LogAt, LogSize, file); } catch(ObjectDisposedException) { } }
 
     private void Beat() => Write(BeatAt, DateTime.UtcNow.Ticks);
 
@@ -202,6 +206,7 @@ internal sealed class CrashNote : IDisposable {
             var before = Math.Max(0, TimeSpan.FromTicks(beat - BitConverter.ToInt64(bytes, ObjectTimeAt)).TotalSeconds);
             if(before <= ObjectMatters) text += FormattableString.Invariant($" Just before ({before:0.0} s): {NameAt(work)}.");
         }
+        if(Text(LogAt, LogSize) is { Length: > 0 } log) text += $" What happened before is in the support log, {log}.";
         return new(new DateTime(beat, DateTimeKind.Utc).ToLocalTime(), Text(VersionAt, VersionSize), text, drawing != 0 || section != 0);
 
         bool IsName(int number) => number is > 0 and <= MostNames && bytes[NamesAt + (number - 1) * NameSize] != 0;

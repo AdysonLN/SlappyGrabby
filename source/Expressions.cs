@@ -56,7 +56,7 @@ public sealed partial class Plugin {
                 list.Add(((ushort)row.RowId, name));
             }
         } catch(Exception e) {
-            Log.Warning($"[phone] couldn't read the face poses: {e.Message}");
+            Log.Warning($"[phone] couldn't read the face poses: {e}");
         }
         Log.Debug($"[phone] {list.Count} face poses");
         faces = list;

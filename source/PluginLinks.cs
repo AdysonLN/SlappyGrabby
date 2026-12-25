@@ -44,13 +44,17 @@ public sealed partial class Plugin {
         return pluginsHere.TryGetValue(id, out var here) ? here : (PluginState.Missing, string.Empty, false);
     }
 
+    /// <summary>These, for a bug report. No others: what else somebody has is theirs.</summary>
+    private string PluginsSaid() => string.Join(", ", LinkedPlugins.Select(l =>
+        PluginHere(l.Id) is var (state, version, _) && state != PluginState.Missing ? $"{l.Name} {version} ({state})" : $"{l.Name}: not installed"));
+
     /// <summary>Its window - its settings, if it has no other.</summary>
     internal static void OpenPlugin(string id) {
         try {
             if(InstalledPlugin(id) is not { IsLoaded: true } p) return;
             if(p.HasMainUi) p.OpenMainUi();
             else if(p.HasConfigUi) p.OpenConfigUi();
-        } catch(Exception ex) { Log.Warning($"[plugins] {id} couldn't be opened: {ex.Message}"); }
+        } catch(Exception ex) { Log.Warning($"[plugins] {id} couldn't be opened: {ex}"); }
     }
 
     internal sealed partial class OptionsWindow {

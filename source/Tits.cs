@@ -101,7 +101,7 @@ public sealed partial class Plugin {
         if(level > 0.02f) {
             crouchLevel = Math.Clamp(level, 0f, 1f);
             titsCrouchSet = true;
-            if(LoggingOn) Log.Trace("tits", FormattableString.Invariant($"crouched to the shaft: level {level:0.00}"));
+            Log.Event("tits", $"crouched to the shaft: level {level:0.00}");
         }
     }
 
@@ -196,20 +196,20 @@ public sealed partial class Plugin {
                     var shaft = dpsShaftMetres.TryGetValue(run.From, out var len) ? len : -1f;
                     var spotOk = DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spotW, out var wayW, out _, out var insideW);
                     var skin = titsCleavage.TryGetValue(on, out var cl) ? $"{cl.X * 100:0.0}/{cl.Y * 100:0.0}/{cl.Z * 100:0.0}" : "none (bones)";
-                    Log.Trace("tits", FormattableString.Invariant($"tick on={on:X} w={w:0.00} phase={run.Phase:0.00} reach={run.Reach * 100:0.0}cm shaft={shaft * 100:0.0}cm torso={bobbed} spot={(spotOk ? $"{spotW.X:0.000}/{spotW.Y:0.000}/{spotW.Z:0.000}" : "none")} way={wayW.X:0.00}/{wayW.Y:0.00}/{wayW.Z:0.00} inside={insideW.X:0.000}/{insideW.Y:0.000}/{insideW.Z:0.000} cleavage(chest axes,cm)={skin} pulled={(titsPullLogged ?? "-")}"));
+                    Log.Trace("tits", $"tick on={on:X} w={w:0.00} phase={run.Phase:0.00} reach={run.Reach * 100:0.0}cm shaft={shaft * 100:0.0}cm torso={bobbed} spot={(spotOk ? $"{spotW.X:0.000}/{spotW.Y:0.000}/{spotW.Z:0.000}" : "none")} way={wayW.X:0.00}/{wayW.Y:0.00}/{wayW.Z:0.00} inside={insideW.X:0.000}/{insideW.Y:0.000}/{insideW.Z:0.000} cleavage(chest axes,cm)={skin} pulled={(titsPullLogged ?? "-")}");
                 }
                 // (the hands and breasts: your own - your hands grab them (the grab system, synced to your pairs: UpdateTitsHands);
                 // a pair's - their game grabs, as synced; anyone else's (your copy, GPose) - posed here)
                 var me = SelfActor()?.Address ?? 0;
                 if(on != me && RemoteFor(on) == null && !TitsGrabbed(on)) TitsArms(on, w, run.Stroke, run.Reach);
-            } catch(Exception ex) { Log.Warning($"[tits] {ex.Message}"); }
+            } catch(Exception ex) { Log.Warning($"[tits] {ex}"); }
         }
     }
 
     private void TitsLog(string why) {
         if(!LoggingOn || (DateTime.UtcNow - titsLogged).TotalSeconds < 1) return;
         titsLogged = DateTime.UtcNow;
-        Log.Trace("tits", $"not leant: {why}");
+        Log.Trace("tits", $"not leant: {new OurText(why)}");
     }
 
     /// <summary>Where the lips go for the cleavage to be at the middle of the stroke on the shaft (along the line from the
@@ -640,7 +640,7 @@ public sealed partial class Plugin {
             titsCleavageRead[on] = read;
             titsCleavage[on] = titsCleavage.TryGetValue(on, out var was) && read > 1 ? Vector3.Lerp(was, local, MathF.Max(1f / read, 0.03f)) : local;
             var found = titsFwd.Count;
-            if(LoggingOn) Log.Trace("tits", FormattableString.Invariant($"cleavage: {found} skin points round the middle, between {back * 100:0.0} and {front * 100:0.0} cm in front, bottom {bottom * 100:0.0} cm down"));
+            if(LoggingOn) Log.Trace("tits", $"cleavage: {found} skin points round the middle, between {back * 100:0.0} and {front * 100:0.0} cm in front, bottom {bottom * 100:0.0} cm down");
         }
         if(titsCleavage.Count > 0) foreach(var key in titsCleavage.Keys) if(!dpsNow.Any(d => d.Which == DpsTits && d.On == key)) { titsCleavage.TryRemove(key, out _); titsCleavageRead.Remove(key); titsSides.TryRemove((key, 0), out _); titsSides.TryRemove((key, 1), out _); }
     }

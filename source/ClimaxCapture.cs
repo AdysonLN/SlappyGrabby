@@ -44,7 +44,7 @@ public sealed partial class Plugin {
             captureStarted = clock.Elapsed.TotalSeconds;
             captureUntil = captureStarted + seconds;
             captureLines = 0;
-        } catch(Exception ex) { captureWriter = null; Log.Warning($"[capture] couldn't start ({ex.Message})"); }
+        } catch(Exception ex) { captureWriter = null; Log.Warning($"[capture] couldn't start ({ex})"); }
     }
 
     internal void CaptureStop() {

@@ -57,7 +57,7 @@ public sealed partial class Plugin {
             if(!hairFalls.TryGetValue(obj.Address, out var hair)) continue;
             hair.SeenFrame = renderFrame;
             try { HairNote(obj.Address, hair); }
-            catch(Exception ex) { hair.Strands = null; Log.Warning($"[hair] {ex.Message}"); }
+            catch(Exception ex) { hair.Strands = null; Log.Warning($"[hair] {ex}"); }
         }
         if(renderFrame % 600 != 0) return;
         foreach(var actor in new List<nint>(hairFalls.Keys)) if(hairFalls[actor].SeenFrame < renderFrame - 600) hairFalls.Remove(actor);
@@ -146,7 +146,7 @@ public sealed partial class Plugin {
             for(var i = 0; i < paths.Length; i++) {
                 if(paths[i] is not { } path) continue;
                 try { files[i] = ReadModelBytes(path) is { } data ? HairFile.Read(data) : null; }
-                catch(Exception ex) { Log.Warning($"[hair] physics not read ({ex.Message})"); }
+                catch(Exception ex) { Log.Warning($"[hair] physics not read ({ex})"); }
             }
             return files;
         });
@@ -213,7 +213,7 @@ public sealed partial class Plugin {
                 else HairHang(actor, hair, hair.Strands);
                 HairLeft(actor, hair);
             }
-            catch(Exception ex) { hair.Strands = null; Log.Warning($"[hair] {ex.Message}"); }
+            catch(Exception ex) { hair.Strands = null; Log.Warning($"[hair] {ex}"); }
         }
     }
 

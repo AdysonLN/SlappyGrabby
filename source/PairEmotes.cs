@@ -45,7 +45,7 @@ public sealed partial class Plugin
     {
         if (!LoggingOn || duoState is not { Preview: null } s || lastDuoSent == (s.Token, s.Stage)) return;
         lastDuoSent = (s.Token, s.Stage);
-        Log.Trace("duo-trace", $"#{s.Token} queued {s.Stage} {s.Kind}");
+        Log.Event("duo-trace", $"#{s.Token} queued {s.Stage} {s.Kind}");
     }
 
     private static long DuoNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -208,7 +208,7 @@ public sealed partial class Plugin
                 Say($"[Slappy & Grabby] {DuoNames[(int)s.Kind]}: {note}");
             }
             if (LoggingOn && s.Preview == null && note.Length > 0)
-                Log.Trace("duo-trace", $"#{s.Token} end {s.Stage} {note}");
+                Log.Event("duo-trace", $"#{s.Token} end {s.Stage} {note}");
             duoNote = note;
             duoState = null;
         }
@@ -245,7 +245,7 @@ public sealed partial class Plugin
                     var start = LocalDuoStart(s.JoinedTick, received, now, hostStart);
                     var correction = (start - received) - (hostStart - now);
                     if (LoggingOn && correction != 0)
-                        Log.Trace("duo-trace", $"#{s.Token} {s.Kind}: start adjusted by {correction} ms, round trip {received - s.JoinedTick} ms");
+                        Log.Event("duo-trace", $"#{s.Token} {s.Kind}: start adjusted by {correction} ms, round trip {received - s.JoinedTick} ms");
                     duoState = s with { StartTick = start, StartProblem = "Start confirmed, but the pose was interrupted." };
                 }
                 else if (DuoElapsed(other, s) >= Duration(s.Kind) * 1000) End("");

@@ -43,8 +43,7 @@ public sealed partial class Plugin {
                     var theirStance = whom != 0 && kissStances.TryGetValue(whom, out var ts) ? $"W {ts.W:0.00} held {ts.Held}" : "none";
                     var holdsNow = 0;
                     foreach(var h in hands) if(h != null) holdsNow++;
-                    Log.Warning(FormattableString.Invariant(
-                        $"[snap] {SnapBones[k]} jumped {moved * 100:0.0} cm / turned {turned:0} deg in one frame (frame before {snapMoved[k] * 100:0.0} cm / {snapTurned[k]:0} deg, dt {lastDt * 1000:0} ms); kiss: yours {mine:0.00}, theirs {theirs:0.00}, on {(whom != 0 ? NameOf(whom) : "nobody")}; your stance {stance}; theirs {theirStance}; hands {holdsNow}, lock {handLock}; kiss-posed {renderFrame - BodyFor(me.Address).KissPosedFrame}f ago, them {(whom != 0 ? renderFrame - BodyFor(whom).KissPosedFrame : -1)}f ago"));
+                    Log.Warning($"[snap] {SnapBones[k]} jumped {moved * 100:0.0} cm / turned {turned:0} deg in one frame (frame before {snapMoved[k] * 100:0.0} cm / {snapTurned[k]:0} deg, dt {lastDt * 1000:0} ms); kiss: yours {mine:0.00}, theirs {theirs:0.00}, on {(whom != 0 ? NameOf(whom) : "nobody")}; your stance {stance}; theirs {theirStance}; hands {holdsNow}, lock {handLock}; kiss-posed {renderFrame - BodyFor(me.Address).KissPosedFrame}f ago, them {(whom != 0 ? renderFrame - BodyFor(whom).KissPosedFrame : -1)}f ago");
                 }
             }
             snapMoved[k] = moved;

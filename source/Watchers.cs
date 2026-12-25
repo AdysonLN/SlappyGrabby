@@ -178,6 +178,6 @@ public sealed partial class Plugin {
         SlipLeashes();                                  // (off pairs' leashes on your side at once - whatever theirs does)
         letGoCount++;                                   // (sent: pairs' hands on you let go)
         letGoUntil = DateTime.UtcNow.AddSeconds(2);     // (not walking with anyone meanwhile)
-        Log.Trace("let go", $"let go of everything ({why})");
+        Log.Event("let go", $"let go of everything ({new OurText(why)})");
     }
 }

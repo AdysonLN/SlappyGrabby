@@ -656,7 +656,7 @@ public sealed partial class Plugin {
             try {
                 foreach(var row in Data.GetExcelSheet<Lumina.Excel.Sheets.ActionTimeline>())
                     timelineKeys[row.RowId] = row.Key.ExtractText();
-            } catch(Exception e) { Log.Warning($"[lead] couldn't read the animation names: {e.Message}"); }
+            } catch(Exception e) { Log.Warning($"[lead] couldn't read the animation names: {e}"); }
         }
         return timelineKeys.TryGetValue(id, out var key) ? key : string.Empty;
     }
@@ -1233,7 +1233,7 @@ public sealed partial class Plugin {
 
     private void CloneSay(string note) {
         cloneNote = note;
-        Log.Information($"[NPC copy] {note}");
+        Log.Information($"[NPC copy] {new OurText(note)}");
     }
 
     private unsafe void StartClone(nint original, bool pair = false) {

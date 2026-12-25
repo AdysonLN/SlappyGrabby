@@ -181,7 +181,7 @@ public sealed partial class Plugin {
             foreach(var a in leashActors.Values)
                 if(a.Skin == id && a.Address != 0)
                     Interface.GetIpcSubscriber<int, int, object>("Penumbra.RedrawObject.V5").InvokeAction(a.ObjectIndex, 0);
-        } catch(Exception ex) { Log.Warning($"[leash] skin {id} couldn't be put on again ({ex.Message})"); }
+        } catch(Exception ex) { Log.Warning($"[leash] skin {id} couldn't be put on again ({ex})"); }
     }
 
     // ---- the .mtrl: as the gold rings' (shader keys, constants, sampler flags), the leash's own textures, the colour

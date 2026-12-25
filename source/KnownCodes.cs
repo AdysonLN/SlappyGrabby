@@ -37,7 +37,7 @@ public sealed partial class Plugin {
         }
         if(had < 0 || fresh) {
             try { WriteKnownCodes(path, JsonSerializer.Serialize(kept, SyncFileJson)); }
-            catch(Exception ex) { mainConfig.CodePins = kept; Log.Warning($"[sync] the known codes stay in the settings: {ex.Message}"); return; }
+            catch(Exception ex) { mainConfig.CodePins = kept; Log.Warning($"[sync] the known codes stay in the settings: {ex}"); return; }
         }
         mainConfig.CodePins = kept;
         Settings.CodesApart = true;
@@ -50,7 +50,7 @@ public sealed partial class Plugin {
             if(read == null) return null;
             foreach(var ident in read.Where(p => p.Key.Length == 0 || p.Value is not { Uid.Length: > 0 }).Select(p => p.Key).ToList()) read.Remove(ident);
             return read;
-        } catch(Exception ex) { Log.Warning($"[sync] {Path.GetFileName(path)} can't be read: {ex.Message}"); return null; }
+        } catch(Exception ex) { Log.Warning($"[sync] {Path.GetFileName(path)} can't be read: {ex}"); return null; }
     }
 
     // (whole on the disk before it takes the last one's place: the power going meanwhile costs nothing)
@@ -77,7 +77,7 @@ public sealed partial class Plugin {
                 var (path, codes) = (KnownCodesFile, new Dictionary<string, CodePin>(mainConfig.CodePins));
                 codesWriting = codesWriting.ContinueWith(_ => {
                     try { WriteKnownCodes(path, JsonSerializer.Serialize(codes, SyncFileJson)); }
-                    catch(Exception ex) { codesFailed = true; Log.Warning($"[sync] the known codes couldn't be written, tried again: {ex.Message}"); }
+                    catch(Exception ex) { codesFailed = true; Log.Warning($"[sync] the known codes couldn't be written, tried again: {ex}"); }
                 }, TaskScheduler.Default);
             }
         }

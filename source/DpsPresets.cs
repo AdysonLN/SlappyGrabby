@@ -81,7 +81,7 @@ public sealed partial class Plugin {
             if(doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("CagesOn", out var on) && on.ValueKind == JsonValueKind.Array)
                 foreach(var id in on.EnumerateArray()) if(id.ValueKind == JsonValueKind.String && id.GetString() is { } s) cagesOn.Add(s);
             foreach(var cage in target.Cages ?? new List<CageSetup>()) cage.On = cagesOn.Contains(cage.Id);
-        } catch(Exception ex) { Log.Warning($"[dps presets] {preset.Name} couldn't be read: {ex.Message}"); }
+        } catch(Exception ex) { Log.Warning($"[dps presets] {preset.Name} couldn't be read: {ex}"); }
         if(target != mainConfig && gposeEditing != 0) RebuildStyle(gposeEditing);
         // (in GPose: its pairs, found again by name among the actors here)
         if(Client.IsGPosing && preset.Pairs.Count > 0) {

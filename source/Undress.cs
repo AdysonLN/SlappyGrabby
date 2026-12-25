@@ -60,7 +60,7 @@ public sealed partial class Plugin {
         undressTo = ident;
         undressSlot = slot;
         Say($"[Slappy & Grabby] asked {NameOf(who)} to take off their {UndressName(slot)}.");
-        Log.Information($"[undress] asked pair {pair.Uid}: {UndressName(slot)}");
+        Log.Information($"[undress] asked {APair(pair.Uid)}: {new OurText(UndressName(slot))}");
     }
 
     /// <summary>/slappy dress target (and the settings' button): your target - a pair - is asked to get dressed again
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
         undressTo = ident;
         undressSlot = UndressRedress;
         Say($"[Slappy & Grabby] asked {NameOf(who)} to get dressed again.");
-        Log.Information($"[undress] asked pair {pair.Uid}: redress");
+        Log.Information($"[undress] asked {APair(pair.Uid)}: redress");
     }
 
     /// <summary>Which piece a hand is on: by where on their body it rests (their own bones' heights).</summary>
@@ -126,6 +126,7 @@ public sealed partial class Plugin {
     /// layer on: to it first - and only once what's worn there is that layer's, on to the naked layer.</summary>
     private void TakeOff(int slot, string by) {
         if(!UndressSlotKnown(slot) || Objects.LocalPlayer is not { } self) return;
+        Log.Act("undress", $"{new OurText(UndressName(slot))} off");
         ForgetOthersClothes();
         try {
             var index = (int)self.ObjectIndex;
@@ -176,10 +177,10 @@ public sealed partial class Plugin {
                     : $"[Slappy & Grabby] your {UndressName(slot)} came off ({by}) - /slappy redress puts everything back.");
             }
             else Say($"[Slappy & Grabby] Glamourer couldn't take your {UndressName(slot)} off (code {result}).");
-            Log.Information($"[undress] {UndressName(slot)} off{(toUnderwear ? " (underwear)" : string.Empty)} ({by}): Glamourer {result}");
+            Log.Information($"[undress] {new OurText(UndressName(slot))} off{(toUnderwear ? " (underwear)" : string.Empty)} ({by}): Glamourer {result}");
         } catch(Exception ex) {
             Say("[Slappy & Grabby] undressing needs Glamourer - it isn't there (or is too old).");
-            Log.Warning($"[undress] Glamourer: {ex.Message}");
+            Log.Warning($"[undress] Glamourer: {ex}");
         }
     }
 
@@ -198,7 +199,7 @@ public sealed partial class Plugin {
     private Dictionary<int, ulong>? WornNow(int index) {
         try { return WornIn(GlamourerState(index)); }
         catch(Exception ex) {
-            if(LoggingOn) Log.Warning($"[undress] what's worn couldn't be read: {ex.Message}");
+            Log.Warning($"[undress] what's worn couldn't be read: {ex}");
             return null;
         }
     }
@@ -222,7 +223,7 @@ public sealed partial class Plugin {
                 worn[UndressFacewear] = glassesId;
             return worn;
         } catch(Exception ex) {
-            if(LoggingOn) Log.Warning($"[undress] what's worn couldn't be read: {ex.Message}");
+            Log.Warning($"[undress] what's worn couldn't be read: {ex}");
             return null;
         }
     }
@@ -249,7 +250,7 @@ public sealed partial class Plugin {
             else Say($"[Slappy & Grabby] Glamourer couldn't put it back (code {result}) - its own revert does.");
         } catch(Exception ex) {
             Say("[Slappy & Grabby] redressing needs Glamourer - it isn't there.");
-            Log.Warning($"[undress] Glamourer: {ex.Message}");
+            Log.Warning($"[undress] Glamourer: {ex}");
         }
     }
 
@@ -327,7 +328,7 @@ public sealed partial class Plugin {
         if(config.AutoDenyUndress && !config.DefUndressOk) {
             undressDenied[asking.Uid] = DateTime.UtcNow.AddSeconds(15);
             remote.UndressWanted = 0;
-            if(LoggingOn) Log.Information($"[undress] {name}: denied (auto)");
+            if(LoggingOn) Log.Information($"[undress] {Who(remote)}: denied (auto)");
             undressAsking = null;
             return;
         }
@@ -340,18 +341,18 @@ public sealed partial class Plugin {
             else if(AutoPrefMakeForUid(asking.Uid, name) is { } auto) auto.UndressOk = true;
             else undressOnce.Add(asking.Uid);
             Save();
-            Log.Information($"[undress] {name}: accepted always");
+            Log.Information($"[undress] {Who(remote)}: accepted always");
             undressAsking = null;
         }
         if(answer == ConsentChoice.Once) {
             undressOnce.Add(asking.Uid);
-            Log.Information($"[undress] {name}: accepted once");
+            Log.Information($"[undress] {Who(remote)}: accepted once");
             undressAsking = null;
         }
         if(answer == ConsentChoice.Deny) {
             undressDenied[asking.Uid] = DateTime.UtcNow.AddSeconds(15);
             remote.UndressWanted = 0;
-            Log.Information($"[undress] {name}: denied");
+            Log.Information($"[undress] {Who(remote)}: denied");
             undressAsking = null;
         }
     }

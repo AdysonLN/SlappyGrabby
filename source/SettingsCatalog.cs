@@ -5,7 +5,7 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     internal sealed partial class OptionsWindow {
-        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats, Dependencies }
+        private enum Page { Favorites, General, Interface, Notifications, Keybinds, Grab, Walking, Consent, Undress, DPS, Toys, Sound, Stats, Dependencies, Diagnostics }
         private static readonly (Page Page, string Chapter, string Label, FontAwesomeIcon Icon)[] Pages = {
             (Page.Favorites, "", "Favorites", FontAwesomeIcon.Star),
             (Page.General, "General", "General", FontAwesomeIcon.Cog),
@@ -21,6 +21,7 @@ public sealed partial class Plugin {
             (Page.Sound, "System", "Sound", FontAwesomeIcon.VolumeUp),
             (Page.Stats, "System", "Statistics", FontAwesomeIcon.ChartBar),
             (Page.Dependencies, "System", "Dependencies", FontAwesomeIcon.PuzzlePiece),
+            (Page.Diagnostics, "System", "Diagnostics", FontAwesomeIcon.Bug),
         };
 
         private enum Control { Toggle, Jobs, Huds, Slider, Permission, Touch, Display, Binding, Editor, Colour, Choice }
@@ -234,6 +235,8 @@ public sealed partial class Plugin {
             new(Page.Stats,"Activity","Stats","Interaction counts","","history counters reset stats statistics sfw nsfw",Kind:Control.Editor),
             new(Page.Dependencies,"Other plugins","Dependencies","Plugins Slappy works with","Each is optional. Without one, only what it is for is missing.",
                 "installed plappy penumbra glamourer customize+ simple heels simpleheels",Kind:Control.Editor),
+            new(Page.Diagnostics,"Support","SupportLog","Support log","What Slappy did in your last three sessions, for a bug report.",
+                "diagnostics crash bug report error file folder save send debug",Kind:Control.Editor),
         };
     }
 }

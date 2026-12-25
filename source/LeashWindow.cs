@@ -158,7 +158,7 @@ public sealed partial class Plugin {
         RenumberLeashes();
         // (everyone whose spot changed walks over to the new one - now, not only once you move)
         foreach(var l in leashLines) if(was.TryGetValue(l, out var before) && before != (l.Side, l.Slot)) l.Relocating = true;
-        Log.Information($"[leash] {NameOf(line.Actor)} moved to the {(line.Side == 0 ? "left" : "right")} hand's {line.Slot + 1}");
+        Log.Information($"[leash] {Who(line.Actor)} moved to the {(line.Side == 0 ? "left" : "right")} hand's {line.Slot + 1}");
     }
 
     /// <summary>One leash taken off (from the leashes window) - not back in your hands: put away.</summary>
@@ -171,7 +171,7 @@ public sealed partial class Plugin {
         var at = ObjectAlive(line.Actor) ? ActorAt(line.Actor) + Vector3.UnitY * (type == "plug" ? 0.9f : 1.4f) : (Vector3?)null;
         PlaySound(type == "plug" ? "plug_pop" : "clip_click", at, 1, type == "plug" ? 0 : 0.75f);
         if(SelfActor() is { } me && Chainy(type)) PlaySoundOf("chain_rattle", 2, (Vector3)me.Position + Vector3.UnitY, 0.5f);
-        Log.Information($"[leash] unclipped from the window - {NameOf(line.Actor)}");
+        Log.Information($"[leash] unclipped from the window - {Who(line.Actor)}");
     }
 
     internal sealed class LeashWindow : ZoomWindow {

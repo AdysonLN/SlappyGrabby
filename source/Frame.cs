@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     private FrameLists MakeFrameLists() {
         var clear = ClearScoped;
         Action<string, Action> timed = RunStep;
-        Action<string, Exception> say = (line, ex) => Log.Error(ex, $"Slappy & Grabby: {line}.");
+        Action<string, Exception> say = (line, ex) => Log.Error(ex, $"Slappy & Grabby: {new OurText(line)}.");
         FrameSteps List(CrashNote.Phase phase, bool rests, params FrameSteps.Step[] steps) => new(phase, rests, clear, timed, say, null, steps);
         return new FrameLists(
             // (before the game's own update)
@@ -256,6 +256,7 @@ public sealed partial class Plugin {
                 new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
                 new("zoom lock", UpdateZoomLock),
                 new("hand debug", DrawHandDebug),
+                new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
                 new("draw skin dots", DrawSkin)),
             UiLast: List(CrashNote.Phase.Ui, false,
                 // (the game's UI hidden: our windows hidden with it - the grabbing on bodies goes on; open again with the UI)
@@ -297,7 +298,7 @@ public sealed partial class Plugin {
     private void SlowStep(string name, long start) {
         var ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         if(ms > slowest.Ms) slowest = (name, ms);
-        if(LoggingOn && ms >= SlowStepMs) Log.Warning($"[hitch] '{name}' took {ms:0} ms");
+        if(ms >= SlowStepMs) Log.Warning($"[hitch] '{new OurText(name)}' took {ms:0} ms");
     }
     private const double SlowStepMs = 40;
 
@@ -309,9 +310,9 @@ public sealed partial class Plugin {
 
     private void SayFreeze(string what, (long At, TimeSpan Jit, TimeSpan Pause) from) {
         var ms = System.Diagnostics.Stopwatch.GetElapsedTime(from.At).TotalMilliseconds;
-        if(!LoggingOn || ms < FreezeMs) return;
+        if(ms < FreezeMs) return;
         var now = FreezeWatch();
-        Log.Warning(FormattableString.Invariant($"[freeze] {what} took {ms:0} ms: compiling {(now.Jit - from.Jit).TotalMilliseconds:0}, garbage {(now.Pause - from.Pause).TotalMilliseconds:0}{(slowest.Name != null ? $"; most of it '{slowest.Name}' {slowest.Ms:0}" : "")} (code ready: {warmNote})"));
+        Log.Warning($"[freeze] {new OurText(what)} took {ms:0} ms: compiling {(now.Jit - from.Jit).TotalMilliseconds:0}, garbage {(now.Pause - from.Pause).TotalMilliseconds:0}{(slowest.Name != null ? $"; most of it '{new OurText(slowest.Name)}' {slowest.Ms:0}" : "")} (code ready: {new OurText(warmNote)})");
     }
 
     private DateTime offAt;   // (when the plugin was turned off - default while it's on)
@@ -337,7 +338,7 @@ public sealed partial class Plugin {
     private void DrawFrame() {
         Presence.Begin("the windows");
         var lists = frameLists!;   // (there: CodeReady)
-        if(lists.Firsts.Frame() is { } told && LoggingOn) Log.Trace("warm", told);
+        if(lists.Firsts.Frame() is { } told && LoggingOn) Log.Trace("warm", $"{new OurText(told)}");
         using var allUi = Time("all: ui");
         lists.UiFirst.Run();
         // (the plugin turned off: everything lets go, the pairs told - then sync disconnects and nothing more runs)

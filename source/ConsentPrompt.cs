@@ -57,8 +57,14 @@ public sealed partial class Plugin {
 
     // Apply a button press only when the original request is still eligible on the next update.
     private ConsentChoice ConsentPrompt(string id, RemotePlayer remote, string name, string message, int token = 0, Action? extra = null) {
-        var fight = id == "fight";
         ConsentSoundFor(id, remote, name, message);
+        var given = ConsentShown(id, remote, name, message, token, extra);
+        if(given != ConsentChoice.Pending) Log.Act("consent", $"{Who(remote)}, about {new OurText(id)}: {given}");
+        return given;
+    }
+
+    private ConsentChoice ConsentShown(string id, RemotePlayer remote, string name, string message, int token, Action? extra) {
+        var fight = id == "fight";
         if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast) {
             if(!consentToasts.TryGetValue(id, out var toast) || !toast.Matches(remote, name, message, token)) {
                 toast?.Close();
@@ -96,14 +102,16 @@ public sealed partial class Plugin {
         var asked = $"{remote.Uid}|{name}|{message}";
         var fresh = !consentHeard.TryGetValue(id, out var was) || was.Asked != asked || now - was.At > 1.0;
         consentHeard[id] = (asked, now);
-        if(fresh) PlayConsentSound(config.ConsentSound);
+        if(!fresh) return;
+        Log.Act("consent", $"{Who(remote)} asks you about {new OurText(id)}");
+        PlayConsentSound(config.ConsentSound);
     }
 
     /// <summary>One of the game's chat sounds, <se.1> to <se.16> - 0: none.</summary>
     internal static void PlayConsentSound(int sound) {
         if(sound is < 1 or > 16) return;
         try { UIGlobals.PlayChatSoundEffect((uint)sound); }
-        catch(Exception ex) { Log.Warning($"[consent] sound {sound}: {ex.Message}"); }
+        catch(Exception ex) { Log.Warning($"[consent] sound {sound}: {ex}"); }
     }
 
     private void CloseConsentToasts(bool all = false) {

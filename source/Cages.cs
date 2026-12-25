@@ -67,7 +67,7 @@ public sealed partial class Plugin {
         try {
             foreach(var row in Data.GetExcelSheet<Lumina.Excel.Sheets.Item>(Dalamud.Game.ClientLanguage.English))
                 if(row.ModelMain != 0 && row.Name.ExtractText().StartsWith("The Emperor's New ", StringComparison.Ordinal)) set.Add((uint)(row.ModelMain & 0xFFFFFF));
-        } catch(Exception ex) { Log.Warning($"[cages] the invisible pieces couldn't be read: {ex.Message}"); }
+        } catch(Exception ex) { Log.Warning($"[cages] the invisible pieces couldn't be read: {ex}"); }
         return set;
     });
 
@@ -248,7 +248,7 @@ public sealed partial class Plugin {
             if(wearables != null && wearables.TryGetValue(cage.Slot, out var list))
                 foreach(var (id, _) in list)
                     if(sheet.GetRowOrDefault(id) is { } row && (ushort)(row.ModelMain & 0xFFFF) == worn.Id && (byte)((row.ModelMain >> 16) & 0xFF) == worn.Variant) { cage.Item = id; break; }
-        } catch(Exception ex) { Log.Warning($"[cages] the worn piece couldn't be named: {ex.Message}"); }
+        } catch(Exception ex) { Log.Warning($"[cages] the worn piece couldn't be named: {ex}"); }
     }
 
     /// <summary>A piece picked for a cage: its model, to know it by when it's worn.</summary>
@@ -263,6 +263,6 @@ public sealed partial class Plugin {
                 cage.Model = (ushort)(model & 0xFFFF);
                 cage.Variant = (byte)((model >> 16) & 0xFF);
             }
-        } catch(Exception ex) { Log.Warning($"[cages] that piece's model couldn't be read: {ex.Message}"); }
+        } catch(Exception ex) { Log.Warning($"[cages] that piece's model couldn't be read: {ex}"); }
     }
 }

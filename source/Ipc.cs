@@ -52,7 +52,7 @@ public sealed partial class Plugin {
 
     private void StopIpc() {
         // (each on its own: one that fails doesn't leave the others registered)
-        void Off(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[ipc] unregister: {ex.Message}"); } }
+        void Off(Action step) { try { step(); } catch(Exception ex) { Log.Warning($"[ipc] unregister: {ex}"); } }
         Off(() => ipcVersion?.UnregisterFunc());
         Off(() => ipcIsEnabled?.UnregisterFunc());
         Off(() => ipcDpsIsOn?.UnregisterFunc());
@@ -70,21 +70,21 @@ public sealed partial class Plugin {
     /// <summary>An IPC call's body: what goes wrong logged, the safe answer given instead.</summary>
     internal static T IpcTry<T>(string what, Func<T> body, T otherwise) {
         try { return body(); }
-        catch(Exception ex) { Log.Warning(ex, $"[ipc] {what}: {ex.Message}"); return otherwise; }
+        catch(Exception ex) { Log.Warning(ex, $"[ipc] {new OurText(what)}: {ex}"); return otherwise; }
     }
     internal static void IpcTry(string what, Action body) {
         try { body(); }
-        catch(Exception ex) { Log.Warning(ex, $"[ipc] {what}: {ex.Message}"); }
+        catch(Exception ex) { Log.Warning(ex, $"[ipc] {new OurText(what)}: {ex}"); }
     }
 
     // (the ones called every frame: the body made once, what it's called with passed on)
     internal static T IpcTry<A, T>(string what, Func<A, T> body, A with, T otherwise) {
         try { return body(with); }
-        catch(Exception ex) { Log.Warning(ex, $"[ipc] {what}: {ex.Message}"); return otherwise; }
+        catch(Exception ex) { Log.Warning(ex, $"[ipc] {new OurText(what)}: {ex}"); return otherwise; }
     }
     internal static void IpcTry<A>(string what, Action<A> body, A with) {
         try { body(with); }
-        catch(Exception ex) { Log.Warning(ex, $"[ipc] {what}: {ex.Message}"); }
+        catch(Exception ex) { Log.Warning(ex, $"[ipc] {new OurText(what)}: {ex}"); }
     }
 
     /// <summary>(Every frame, and as pairs go) the IPC marks of pairs no longer posed: dropped.</summary>

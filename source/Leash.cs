@@ -349,7 +349,7 @@ public sealed partial class Plugin {
             if(led.TryGetValue(LedKey(leashed), out var l)) l.YankPull = config.LeashYankStep;   // (only taken while you're walking)
             yankCount++;
             yankTo = leashed;
-            Log.Information($"[leash] yank - {NameOf(leashed)}");
+            Log.Information($"[leash] yank - {Who(leashed)}");
         }
     }
 
@@ -441,7 +441,7 @@ public sealed partial class Plugin {
             if(wheel != 0) {
                 hit.Length = Math.Clamp(hit.Length + MathF.Sign(wheel) * 0.05f, LeashFree ? 0.1f : 0.3f, 1f);
                 hit.Relocating = true;
-                Log.Information($"[leash] {NameOf(hit.Actor)}'s leash {hit.Length * 100:0}% (wheel {wheel})");
+                Log.Information($"[leash] {Who(hit.Actor)}'s leash {hit.Length * 100:0}% (wheel {wheel})");
                 if(leashLengthShown is { } now)
                     Dalamud.Bindings.ImGui.ImGui.GetForegroundDrawList().AddText(mouse + new Vector2(16, -18) * UiScale,
                         0xFFFFFFFF, $"{NameOf(now.Line.Actor)}'s leash: {now.Line.Length * 100:0}%  (Ctrl + wheel)");
@@ -825,7 +825,7 @@ public sealed partial class Plugin {
         RenumberLeashes();
         leashCarry = true;
         leashCarrySkin = line.Skin;
-        Log.Information($"[leash] unclipped - {NameOf(actor)}");
+        Log.Information($"[leash] unclipped - {Who(actor)}");
     }
 
     /// <summary>Each leash on a spot of its own (spots can be left empty - one leash can be on a hand's 3rd): any on a
@@ -946,7 +946,7 @@ public sealed partial class Plugin {
         if(RemoteFor(who) != null && !LeashAcceptedBy(who)) SayLeashWaiting(who);   // (a pair: asked first - LeashConsent.cs)
         else Say($"[Slappy & Grabby] {NameOf(who)} is on your leash ({leashLines.Count} on) - /slappy leash for another one.");
         SayIfNoLeashMinion(self.Address, who);
-        Log.Information($"[leash] clipped on - {NameOf(who)} ({(side == 0 ? "left" : "right")} hand)");
+        Log.Information($"[leash] clipped on - {Who(who)} ({(side == 0 ? "left" : "right")} hand)");
     }
 
     /// <summary>Every frame (UI): carrying the leash, Ctrl / Alt held - the throats in reach are marked; a click on one

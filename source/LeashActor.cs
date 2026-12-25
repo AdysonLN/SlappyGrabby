@@ -253,7 +253,7 @@ public sealed partial class Plugin {
         try {
             penumbraStart = Interface.GetIpcSubscriber<object?>("Penumbra.Initialized");
             penumbraStart.Subscribe(OnPenumbraStart);
-        } catch(Exception ex) { penumbraStart = null; Log.Warning($"[leash] Penumbra starting can't be listened to: {ex.Message}"); }
+        } catch(Exception ex) { penumbraStart = null; Log.Warning($"[leash] Penumbra starting can't be listened to: {ex}"); }
     }
 
     private void PenumbraStartUnlisten() {
@@ -599,7 +599,7 @@ public sealed partial class Plugin {
         obj->SetPosition(at.X, at.Y + LeashActorLift, at.Z);
         lock(leashActorsLock)
             leashActors[key] = new LeashActor { Index = (ushort)index, Address = (nint)made, ObjectIndex = obj->ObjectIndex, Territory = territory, WantedAt = now, Skin = skin, Asked = asked, AskedAgainAt = now };
-        Log.Information($"[leash] leash object made (object {obj->ObjectIndex}, kind {obj->ObjectKind}/{obj->SubKind}, model {leashModelChara}) for {NameOf(holder)}");
+        Log.Information($"[leash] leash object made (object {obj->ObjectIndex}, kind {obj->ObjectKind}/{obj->SubKind}, model {leashModelChara}) for {Who(holder)}");
         if(BrioHere()) KeepOutOfBrio(leashActors[key]);   // (only with Brio loaded: nobody else lists them)
     }
 
@@ -688,7 +688,7 @@ public sealed partial class Plugin {
             Log.Information($"[leash] skin {skin}: Penumbra collection {collection}");
             return true;
         } catch(Exception ex) {
-            Log.Warning($"[leash] skin {skin} couldn't be made ({ex.Message})");
+            Log.Warning($"[leash] skin {skin} couldn't be made ({ex})");
             LeashSkinFails(skin);
             DropLeashCollection(collection);
             return false;
@@ -785,7 +785,7 @@ public sealed partial class Plugin {
             if(model != null && model->BoneList != null)
                 for(var i = 0; i < model->BoneCount; i++) list.Append(((ushort*)model->BoneList)[i]).Append(' ');
             Log.Information($"[leash] cum stand-in {a.Index}: skeleton {skFile} ({poseBones} bones in its pose, {(sk != null ? sk->PartialSkeletonCount : 0)} partials); model bones {(model != null ? model->BoneCount : -1)}: {list}");
-        } catch(Exception e) { Log.Warning($"[leash] dump failed: {e.Message}"); }
+        } catch(Exception e) { Log.Warning($"[leash] dump failed: {e}"); }
     }
 
     internal static unsafe string? LeashModelFile(nint actor) {
@@ -879,12 +879,12 @@ public sealed partial class Plugin {
             }
             leashCollection = collection;
             var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", LeashModTag, collection, paths, string.Empty, 99);
-            Log.Information(FormattableString.Invariant($"[leash] files ready, Penumbra collection {collection} ({added}): written in {written.Ms:0.0} ms off the game's thread, Penumbra's part {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ms on it"));
+            Log.Information($"[leash] files ready, Penumbra collection {collection} ({added}): written in {written.Ms:0.0} ms off the game's thread, Penumbra's part {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds:0.0} ms on it");
             leashFilesReady = added == 0;
             if(!leashFilesReady) LeashOwnFailed = true;
             return leashFilesReady;
         } catch(Exception ex) {
-            Log.Warning($"[leash] Penumbra isn't there to give the leash its files ({ex.Message}) - a Wind-Up Leviathan with the mod is used instead");
+            Log.Warning($"[leash] Penumbra isn't there to give the leash its files ({ex}) - a Wind-Up Leviathan with the mod is used instead");
             LeashOwnFailed = true;
             return false;
         }

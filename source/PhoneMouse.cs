@@ -45,7 +45,7 @@ public sealed partial class Plugin {
             phoneMouseProc = proc;
             phoneMouseWindow = window;
         } catch(Exception ex) {
-            Log.Warning($"[phone] couldn't watch the mouse ({ex.Message})");
+            Log.Warning($"[phone] couldn't watch the mouse ({ex})");
             phoneMouseProc = new SubclassProc(PhoneMouseDetour);   // (not tried again)
         }
     }
@@ -59,7 +59,7 @@ public sealed partial class Plugin {
             // (taken off on the thread that put it on - the game's main one)
             var task = Framework.RunOnFrameworkThread(() => RemoveWindowSubclass(window, proc, PhoneMouseId));
             if(task.Wait(2000) && task.Result) { phoneMouseWindow = 0; phoneMouseProc = null; rightKeptFromGame = false; return; }
-        } catch(Exception ex) { Log.Warning($"[phone] mouse watch: {ex.Message}"); }
+        } catch(Exception ex) { Log.Warning($"[phone] mouse watch: {ex}"); }
         // (couldn't take it off: kept alive - it only passes things on now)
         GCHandle.Alloc(proc);
         Log.Warning("[phone] the mouse watch couldn't be taken off - left passing everything on");

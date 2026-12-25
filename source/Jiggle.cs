@@ -355,7 +355,7 @@ public sealed partial class Plugin {
         foreach(var (actor, run) in jiggleRuns) {
             if(now - run.Seen > 3.0 || !ObjectAlive(actor)) { (gone ??= new()).Add(actor); continue; }
             try { JiggleOne(actor, run, dt); }
-            catch(Exception ex) { Log.Warning($"[jiggle] {ex.Message}"); (gone ??= new()).Add(actor); }
+            catch(Exception ex) { Log.Warning($"[jiggle] {ex}"); (gone ??= new()).Add(actor); }
             run.Depth = -1f;
         }
         if(gone != null) foreach(var who in gone) jiggleRuns.Remove(who);
@@ -570,7 +570,7 @@ public sealed partial class Plugin {
         if(SelfActor()?.Address != actor) return;   // (yours only: a crowd's filled the log - and took time doing it)
         if(jiggleLogged++ >= 10) return;
         var who = SelfActor() is { } self && self.Address == actor ? "you" : "them";
-        Log.Trace("jiggle", $"{who}, {spec.Bone} ({JiggleStyleNames[JiggleStyleIndex(actor, spec.Setting)]}): {what}");
+        Log.Trace("jiggle", $"{new OurText(who)}, {new OurText(spec.Bone)} ({new OurText(JiggleStyleNames[JiggleStyleIndex(actor, spec.Setting)])}): {new OurText(what)}");
     }
 
     /// <summary>Every bone hanging off this one (not it) - kept, a skeleton's.</summary>

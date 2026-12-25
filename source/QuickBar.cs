@@ -210,13 +210,13 @@ public sealed partial class Plugin {
         try {
             if(ImGui.GetIO().KeyShift && action.Stop != null) { if(now.State is QuickState.On or QuickState.Waiting) action.Stop(); }
             else if(now.State != QuickState.Unavailable) action.Press();
-        } catch(Exception ex) { Log.Error(ex, $"Slappy & Grabby: the quick bar's {id} failed."); }
+        } catch(Exception ex) { Log.Error(ex, $"Slappy & Grabby: the quick bar's {new OurText(id)} failed."); }
     }
 
     private void QuickRightPress(int slot, string? id) {
         // (on, but nothing else to do with it this moment - in the middle of a puff: nothing, not its settings in your face)
         if(!ImGui.GetIO().KeyShift || id == null || QuickFind(id) is not { Other: { } other } action || action.Now().State != QuickState.On) { quickBarWindow.OpenFor(slot); return; }
-        try { other(); } catch(Exception ex) { Log.Error(ex, $"Slappy & Grabby: the quick bar's {id} failed."); }
+        try { other(); } catch(Exception ex) { Log.Error(ex, $"Slappy & Grabby: the quick bar's {new OurText(id)} failed."); }
     }
 
     private void SlotTip(int slot, string? id) {

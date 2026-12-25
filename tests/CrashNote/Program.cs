@@ -50,7 +50,8 @@ internal static class Program {
         if(how == "our violation") Marshal.WriteInt32(8, 1);    // (in ours: .NET makes an error of it)
         if(how == "clean") { phase.Dispose(); note.Dispose(); return 0; }
         if(how == "draw") note.Drawing(true);
-        if(how is "kill" or "draw") Process.GetCurrentProcess().Kill();
+        if(how == "log") { note.LogIs("one of the character before.log"); note.LogIs(LogName); }
+        if(how is "kill" or "draw" or "log") Process.GetCurrentProcess().Kill();
         Console.WriteLine("ready");
         Thread.Sleep(60000);
         return 0;
@@ -65,6 +66,7 @@ internal static class Program {
         return child;
     }
 
+    private const string LogName = "session-2026-12-25_23-59-59_1234567890.log";   // (the longest there can be)
     private const string Expected = "The game closed while Slappy was in: bone update / leashes. Just before (0.0 s): deleting a character.";
 
     private static void Processes(string top) {
@@ -216,6 +218,10 @@ internal static class Program {
         CrashNote.Stop();
         CrashNote.Start(next, "1", _ => { });
         Check("... and only at that one", !CrashNote.Now!.ClosedDrawing);
+        CrashNote.Stop();
+        using(var child = Run(next, "log")) child.WaitForExit();
+        CrashNote.Start(next, "1", _ => { });
+        Check("the support log of then is named", CrashNote.Now!.Closed == Expected + $" What happened before is in the support log, {LogName}.");
         CrashNote.Stop();
     }
 

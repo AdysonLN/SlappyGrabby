@@ -205,7 +205,7 @@ public sealed partial class Plugin {
         else GlidePhoneZoom(turned, Math.Clamp(io.DeltaTime, 0, .1f));
         phoneFovNow = Math.Clamp(phoneFovNow, PhoneFovLow, PhoneFovHigh);
         if(LoggingOn && (notches != 0 || io.MouseWheel != 0))
-            Log.Debug(FormattableString.Invariant($"[phone] wheel {notches} (ImGui {io.MouseWheel}, ImGui has the mouse {io.WantCaptureMouse}) - view {fovBefore:0.###} -> {phoneFovNow:0.###}, least {CamFov(camera, 1):0.###} most {CamFov(camera, 2):0.###} added {CamFov(camera, 3):0.###}"));
+            Log.Debug($"[phone] wheel {notches} (ImGui {io.MouseWheel}, ImGui has the mouse {io.WantCaptureMouse}) - view {fovBefore:0.###} -> {phoneFovNow:0.###}, least {CamFov(camera, 1):0.###} most {CamFov(camera, 2):0.###} added {CamFov(camera, 3):0.###}");
         if(float.IsFinite(fovSet) && CamFov(camera, 1) != fovSet) fovMinWas = CamFov(camera, 1);   // (a camera profile changed it meanwhile)
         if(float.IsFinite(fovSet) && CamFov(camera, 2) != fovSet) fovMaxWas = CamFov(camera, 2);
         var fov = phoneFovNow;

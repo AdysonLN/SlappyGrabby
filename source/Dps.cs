@@ -130,7 +130,7 @@ public sealed partial class Plugin {
     internal void DpsPoseTarget(nint actor) {
         if(!Client.IsGPosing || actor == 0) return;
         try { foreach(var obj in Objects) if(obj.Address == actor) { Targets.GPoseTarget = obj; break; } }
-        catch(Exception ex) { Log.Warning($"[dps] GPose target: {ex.Message}"); }
+        catch(Exception ex) { Log.Warning($"[dps] GPose target: {ex}"); }
     }
 
     /// <summary>(GPose) That giver's shaft into that receiver's spot - instead of wherever it went before.</summary>
@@ -1144,7 +1144,7 @@ public sealed partial class Plugin {
             if(which == DpsTits && ((titsLead.TryGetValue(from, out var lead) && lead != on) || !titsBent.Add(from))) continue;
             if(BothUnseen(from, on)) continue;   // (both far off or off the screen: not bent)
             try { DpsBend(from, on, which, hole); }
-            catch(Exception ex) { Log.Warning($"[dps] {ex.Message}"); }
+            catch(Exception ex) { Log.Warning($"[dps] {ex}"); }
         }
     }
 
@@ -1601,7 +1601,7 @@ public sealed partial class Plugin {
             }
             ByAddress.MakeRoom(dpsAfter, 64, actor);
             dpsAfter[actor] = m;
-        } catch(Exception ex) { Log.Warning($"[dps] measure: {ex.Message}"); }
+        } catch(Exception ex) { Log.Warning($"[dps] measure: {ex}"); }
     }
 
     // ---------------------------------------------------------------- a recording (/slappy dps log): off unless asked for

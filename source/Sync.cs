@@ -83,7 +83,7 @@ public sealed partial class Plugin {
     private bool hereAgain;
     private readonly HashSet<string> badStateSaid = new();
     private void StateUnread(string uid, string part, Exception ex) {
-        if(badStateSaid.Add($"{uid} {part}")) Log.Warning(ex, $"[sync] pair {uid}: their {part} couldn't be read - the rest is taken");
+        if(badStateSaid.Add($"{uid} {part}")) Log.Warning(ex, $"[sync] {APair(uid)}: their {part} couldn't be read - the rest is taken");
     }
 
     internal sealed class PeerInfo {
@@ -183,11 +183,11 @@ public sealed partial class Plugin {
         } catch(Exception ex) when(ex is System.IO.IOException or UnauthorizedAccessException) {
             busy = true;
             syncProblem = "This character's sync file can't be read right now - trying again.";
-            if(syncFileBusySaid != character) { syncFileBusySaid = character; Log.Warning($"[sync] this character's sync file can't be read right now - tried again till it can: {ex.Message}"); }
+            if(syncFileBusySaid != character) { syncFileBusySaid = character; Log.Warning($"[sync] this character's sync file can't be read right now - tried again till it can: {ex}"); }
             return null;
         } catch(Exception ex) {
             // (damaged: it won't get better - put aside, the shared settings' code and pairs used)
-            Log.Warning($"[sync] this character's sync file is damaged - kept as .bad: {ex.Message}");
+            Log.Warning($"[sync] this character's sync file is damaged - kept as .bad: {ex}");
             try { System.IO.File.Copy(path, path + ".bad", true); } catch(Exception) { }
             return null;
         }
@@ -219,7 +219,7 @@ public sealed partial class Plugin {
         config.SyncPairs = mine.Pairs ?? new List<SyncPair>();
         config.SyncOwner = character;
         Save();
-        Log.Trace("sync", $"another character - its own sync code ({config.SyncPairs.Count} pairs)");
+        Log.Event("sync", $"another character - its own sync code ({config.SyncPairs.Count} pairs)");
         return true;
     }
 
@@ -229,7 +229,7 @@ public sealed partial class Plugin {
         if(ident.Length == 0 || uid.Length == 0) return ident;
         // (nobody else is your own character: a pair saying so isn't taken - their hands would be drawn as yours)
         if(ident == MyIdent()) {
-            if(pinSaid.Add(uid + ident)) Log.Warning($"[sync] {uid} says they're your own character - not taken");
+            if(pinSaid.Add(uid + ident)) Log.Warning($"[sync] {APair(uid)} says they're your own character - not taken");
             return string.Empty;
         }
         var now = DateTime.UtcNow;
@@ -239,7 +239,7 @@ public sealed partial class Plugin {
             // CodeTrust.cs)
             if(!KnownCodeActive(ident, pin.Uid)) AskTrust(uid, ident, pin.Uid);
             else if(pinSaid.Add(uid + ident)) {
-                Log.Warning($"[sync] {uid} says they're a character first seen with another code ({pin.Uid}) - not taken");
+                Log.Warning($"[sync] {APair(uid)} says they're a character first seen with another code ({pin.Uid}) - not taken");
                 Say("[Slappy & Grabby] Someone claimed to be a character that has a different sync code - ignored.");
             }
             return string.Empty;
@@ -374,7 +374,7 @@ public sealed partial class Plugin {
     private void TakeSync(string text) {
         try { HandleSync(text); }
         catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
-            if(badStateSaid.Add(string.Empty)) Log.Warning($"[sync] a message couldn't be read - skipped ({ex.Message})");
+            if(badStateSaid.Add(string.Empty)) Log.Warning($"[sync] a message couldn't be read - skipped ({ex})");
         }
     }
 
@@ -386,7 +386,7 @@ public sealed partial class Plugin {
             if(root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("t", out var t) || t.ValueKind != JsonValueKind.String) return;
             switch(t.GetString()) {
                 case "_closed":
-                    Log.Trace("sync", "disconnected");
+                    Log.Event("sync", "disconnected");
                     ResetSyncSession();
                     break;
                 case "welcome":
@@ -394,7 +394,7 @@ public sealed partial class Plugin {
                     var localUid = Str(root, "uid");
                     if(!ValidSyncUid(localUid)) break;
                     syncUid = localUid;
-                    Log.Trace("sync", $"connected as {syncUid}");
+                    Log.Event("sync", $"connected as {new Someone(syncUid, "you")}");
                     syncProblem = string.Empty;
                     if(sync != null) sync.Status = "Connected";
                     SendPairs();
@@ -408,7 +408,7 @@ public sealed partial class Plugin {
                             var online = pair.TryGetProperty("online", out var on) && on.ValueKind == JsonValueKind.True;
                             if(online) Peer(uid).Online = true;
                             else ForgetPeer(uid);
-                            Log.Trace("sync", $"pair {uid}: {(online ? "online" : "offline")}");
+                            Log.Event("sync", $"{APair(uid)}: {(online ? "online" : "offline")}");
                         }
                     break;
                 case "here": {
@@ -431,7 +431,7 @@ public sealed partial class Plugin {
                     if(ident != peer.Ident || zone != peer.Zone) {
                         DropRemote(uid);
                         directWaiting.Remove(uid);   // (what they had where they were: theirs from here comes after this)
-                        Log.Trace("sync", $"pair {uid} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
+                        Log.Trace("sync", $"{APair(uid)} is here: zone {zone}, character {(byIdent.ContainsKey(ident) ? "around you" : "not around you")}");
                     }
                     peer.Online = true;
                     if(peer.Ident != ident) peer.AnimReady = false;
@@ -445,7 +445,7 @@ public sealed partial class Plugin {
                 }
                 case "gone": {
                     var uid = Str(root, "from");
-                    if(syncPeers.ContainsKey(uid)) Log.Trace("sync", $"pair {uid} went offline");
+                    if(syncPeers.ContainsKey(uid)) Log.Event("sync", $"{APair(uid)} went offline");
                     autoPairUids.Remove(uid);
                     ForgetPeer(uid);
                     break;
@@ -461,7 +461,7 @@ public sealed partial class Plugin {
                        PinnedIdent(uid, from.Ident).Length == 0) { ForgetPeer(uid); break; }
                     try { ReceiveState(uid, owner, root); }
                     catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or OverflowException or KeyNotFoundException) {
-                        if(badStateSaid.Add(uid)) Log.Warning($"[sync] pair {uid} sent something unreadable - skipped ({ex.Message})");
+                        if(badStateSaid.Add(uid)) Log.Warning($"[sync] {APair(uid)} sent something unreadable - skipped ({ex})");
                     }
                     break;
                 }
@@ -643,6 +643,7 @@ public sealed partial class Plugin {
                     if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < PinDays) PromoteAudio(uid, ident);
                 if(autoPairUids.Remove(uid)) ForgetPeer(uid);
                 config.SyncPairs.Add(new SyncPair { Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });   // (starting from your defaults: the cog's Consent tab)
+                Log.Act("pairs", $"{APair(uid)} added");
                 addPairText = addPairProblem = string.Empty;
                 changed = true;
                 SendPairs();
@@ -731,6 +732,7 @@ public sealed partial class Plugin {
     private void SetDirectPaused(SyncPair pair, bool paused) {
         if(pair.Paused == paused) return;
         pair.Paused = paused;
+        Log.Act("pairs", $"{APair(pair.Uid)} {(paused ? "paused" : "resumed")}");
         if(paused) {
             autoPairUids.Remove(pair.Uid);
             DropRemote(pair.Uid);
@@ -835,6 +837,7 @@ public sealed partial class Plugin {
         AudioPrefs.Set(pair.Uid, null);
         StopPairAudio(pair.Uid);
         config.SyncPairs.Remove(pair);
+        Log.Act("pairs", $"{APair(pair.Uid)} removed");
         autoPairUids.Remove(pair.Uid);
         ForgetPeer(pair.Uid);
         SendPairs();
@@ -920,7 +923,7 @@ public sealed partial class Plugin {
                     } catch(OperationCanceledException) when(token.IsCancellationRequested) {
                         break;
                     } catch(Exception ex) {
-                        Log.Debug($"Sync connection: {ex.Message}");
+                        Log.Debug($"Sync connection: {ex}");
                     }
                 }
                 Inbox.Enqueue("{\"t\":\"_closed\"}");

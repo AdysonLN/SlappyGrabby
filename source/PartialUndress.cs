@@ -177,12 +177,12 @@ public sealed partial class Plugin {
             var (at, facing, race, parents) = (spot.Rest, Vector3.Normalize(spot.RestNormal), cloud.Race, cloud.Parents);
             Task.Run(() => {
                 try { lookup.Found = FindPartial(models, at, facing, race, parents, settings, root, locked, why); }
-                catch(Exception ex) { Log.Warning($"[undress] partial: the lookup failed ({ex.Message})"); }
+                catch(Exception ex) { Log.Warning($"[undress] partial: the lookup failed ({ex})"); }
                 finally { lookup.Done = true; }
             });
             return lookup;
         } catch(Exception ex) {
-            Log.Warning($"[undress] partial: couldn't start the lookup ({ex.Message})");
+            Log.Warning($"[undress] partial: couldn't start the lookup ({ex})");
             return null;
         }
     }
@@ -611,7 +611,7 @@ public sealed partial class Plugin {
             Log.Information($"[undress] partial: {part.ModName} / {part.Group} / {part.Option} {(part.On ? "on" : "off")}{(part.Previous != null ? $" (was {part.Previous})" : "")} ({by}, in {owner}'s setting)");
         } catch(Exception ex) {
             Say("[Slappy & Grabby] partial undressing needs Penumbra - it isn't there (or is too old).");
-            Log.Warning($"[undress] partial: Penumbra: {ex.Message}");
+            Log.Warning($"[undress] partial: Penumbra: {ex}");
         }
         return true;
     }
@@ -635,7 +635,7 @@ public sealed partial class Plugin {
                     if(back != 0) takenOver.Add($"{s.ModName} ({holder})");
                     Log.Information($"[undress] partial: {s.ModName} / {s.Group} / {s.Option} back in {holder}'s setting (Penumbra {back})");
                 } catch(Exception ex) {
-                    Log.Warning($"[undress] partial: {s.ModName} not put back: {ex.Message}");
+                    Log.Warning($"[undress] partial: {s.ModName} not put back: {ex}");
                 }
             }
             try {
@@ -645,7 +645,7 @@ public sealed partial class Plugin {
                 Log.Information($"[undress] partial: mod options back (Penumbra {result})");
             } catch(Exception ex) {
                 foreach(var s in switches) partialSwitches.Remove(s);   // (no Penumbra: its temporary settings went with it)
-                Log.Warning($"[undress] partial: Penumbra: {ex.Message}");
+                Log.Warning($"[undress] partial: Penumbra: {ex}");
             }
         }
         if(takenOver.Count > 0) Say($"[Slappy & Grabby] another plugin took over {string.Join(", ", takenOver.Distinct())} - what came off there stays off until you set it back in Penumbra.");

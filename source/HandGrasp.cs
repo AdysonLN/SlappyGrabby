@@ -104,7 +104,7 @@ public sealed partial class Plugin {
             if(!asked && mine.Pose == null) return GraspWaits(hold, side, pose, tree, blendFrom, dt, fingering ? "her opening isn't measured" : "the shaft isn't measured", false);
             if(asked) {
                 if(state != mine.State && (state is ArmState.Held or ArmState.Refused or ArmState.Lost) && LoggingOn)
-                    Log.Information(FormattableString.Invariant($"[grasp] your {SideName[side]} hand {(fingering ? "fingering" : "on the shaft")}: {state} ({mine.Grasp.Queries} questions, {mine.Grasp.Room * 1000:0.0} mm off the body)"));
+                    Log.Information($"[grasp] your {new OurText(SideName[side])} hand {(fingering ? "fingering" : "on the shaft")}: {state} ({mine.Grasp.Queries} questions, {mine.Grasp.Room * 1000:0.0} mm off the body)");
                 mine.State = state;
                 if(state == ArmState.Held) {
                     (mine.Pose, hold.Grasp, hold.GraspWaited, hold.Away, mine.Lost) = (mine.Grasp.Pose, true, 0, false, 0);
@@ -145,7 +145,7 @@ public sealed partial class Plugin {
         if(hold.Releasing) return false;
         if(!making) hold.GraspWaited += Math.Clamp(dt, 0f, 0.1f);
         if(hold.GraspWaited > GraspWait) return GraspNot(hold, side, why);
-        if(hold.Grasp == true && LoggingOn) Log.Information($"[grasp] your {SideName[side]} hand looked for again: {why}");
+        if(hold.Grasp == true && LoggingOn) Log.Information($"[grasp] your {new OurText(SideName[side])} hand looked for again: {new OurText(why)}");
         (hold.Grasp, hold.GraspTold, hold.Weight) = (null, null, 0);
         foreach(var index in tree)
             if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
@@ -154,7 +154,7 @@ public sealed partial class Plugin {
 
     /// <summary>The plain way for the rest of the hold.</summary>
     private bool GraspNot(HandHold hold, int side, string why) {
-        if(LoggingOn) Log.Information($"[grasp] your {SideName[side]} hand goes the plain way: {why}");
+        if(LoggingOn) Log.Information($"[grasp] your {new OurText(SideName[side])} hand goes the plain way: {new OurText(why)}");
         (hold.Grasp, hold.GraspTold) = (false, null);
         if(graspHands[side] is { } mine && mine.Hold == hold) (mine.Hold, mine.Pose) = (null, null);
         return false;
