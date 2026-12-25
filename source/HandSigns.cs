@@ -90,9 +90,6 @@ public sealed partial class Plugin {
     private void ReceiveSign(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.RaisedSign = ReadCharacterSign(d);
         remote.PointAim = remote.RaisedSign?.Kind == Gesture.Point ? ReadPoint(d) : null;
-        remote.Duo = ReceiveDuo(d, remote.Duo, autoReplaying || directReplaying);
-        if (LoggingOn) TraceDuoReceived(remote, d);
-        ReceiveAnim(remote, d, autoReplaying || directReplaying);
         ReceiveSignEdit(remote, d);
         remote.Sign = 0;
         if(!d.TryGetProperty("sg", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() < 1) return;

@@ -542,6 +542,11 @@ public sealed partial class Plugin {
         Part("touch", static (p, r, d) => p.ReceiveTouch(r, d));
         Part("hair", static (_, r, d) => r.HairOff = Int(d, "nh", 0) == 1);
         Part("letting go", static (p, r, d) => p.ReceiveLetGo(r, d));
+        Part("animation", static (p, r, d) => p.ReceiveAnim(r, d, p.autoReplaying || p.directReplaying));   // (their no to yours is in it)
+        Part("pair emote", static (p, r, d) => {
+            r.Duo = ReceiveDuo(d, r.Duo, p.autoReplaying || p.directReplaying);
+            if(LoggingOn) p.TraceDuoReceived(r, d);
+        });
         Part("hands", static (p, r, d) => p.ReceiveHolds(r, d));
         Part("leashes", static (_, r, d) => ReceiveLeashes(r, d));
         Part("ways of holding hands", static (_, r, d) => {

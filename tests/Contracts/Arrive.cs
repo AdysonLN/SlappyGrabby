@@ -142,6 +142,12 @@ internal static class Arrive {
         Is(wrong, "lines in the log", lines.Length, broken.Length);
         Wire.Hear(h, Wire.OtherUid, All);
         Is(wrong, "lines for one with nothing broken", said.Count(l => l.Contains("couldn't be read")), broken.Length);
+        // (a pair emote nobody can read - half a character for a name: their no to an animation and their sign are still taken)
+        Wire.Hear(h, Wire.OtherUid, "{\"v\":1,\"h\":[],\"duo\":[\"\\ud800\",1,0,0,1,0,0],\"animNo\":[[\"TESTASELF4\",5]],\"hsg\":[1,1,0,0,0,0,0]}");
+        var other = remotes[Wire.OtherUid]!;
+        Is(wrong, "their no to an animation, beside a pair emote that can't be read", ((Array)Of(Of(other, "Anim"), "No")!).Length, 1);
+        if(Of(other, "RaisedSign") == null) wrong.Add("their sign isn't taken beside a pair emote that can't be read");
+        Is(wrong, "lines with that one", said.Count(l => l.Contains("pair emote couldn't be read")), 1);
         check("a part that can't be read: the rest is taken, what's refused and let go of first, one line for each", wrong, string.Join("; ", lines.Select(l => l.Trim())));
 
         // (what's too much to say is not said: no count of theirs done over again when it's back, nothing of theirs refused or let go of)
