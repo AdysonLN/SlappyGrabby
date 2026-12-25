@@ -42,6 +42,7 @@ public sealed partial class Plugin {
     /// is the bone update's alone.</summary>
     private sealed class ArmBody {
         public Placed[]? Put;                              // (the arm as it's put on the bones, WriteArmBones)
+        public Matrix4x4[]? Paced;                         // (Model put by, while a way's tried: ArmPace.cs)
         public Placed[]? Now, Drawn;                       // (...an arm's bones and the one it hangs from, as in Model and as last drawn: each is a parent of the next, so worked out once)
         public SurfaceMesh? Mesh;                          // (none: someone whose arms are told - ArmTold.cs)
         public required nint Skeleton;
@@ -333,7 +334,7 @@ public sealed partial class Plugin {
     /// <summary>...what it goes by, for the hover preview's too.</summary>
     private unsafe bool NewArmCould(HandHold hold, nint actor, hkaPose* pose, bool afterKiss) {
         var plain = (config.ArmRebuild || hold.NewArm == true) && !afterKiss && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && !Client.IsGPosing &&
-            !(hold.World || hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
+            !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
             (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !kissWeight.ContainsKey(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
         return plain && (hold.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaGuard(hold.Actor)));
         bool Fresh(nint who, ArmBody made) => skins.TryGetValue(who, out var cloud) && cloud.Surface == made.Mesh;
@@ -466,12 +467,14 @@ public sealed partial class Plugin {
         if(posed is not { } arm || hold.Weight <= 0 || !frame.IsValid) { mine.Weight = hold.Weight; return true; }
 
         var shown = arm;
+        var wrist = BoneIndex(body, pose, $"j_te_{SideName[side]}");
+        if(mine.From == null) hold.Weight = ArmPaced(mine.Way, frame, arm, made, metres, wrist, mine.Weight, hold.Weight, dt);   // (no quicker than a hand goes)
         if(mine.From is { } left) {
             mine.Way.Release();
             left.Write(rig, frame, made.Model, metres);
             var start = rig.Read(made.Model, metres);
             // (it stays where it is while its way over is looked for)
-            if(mine.Over.Found || mine.Looked >= ArmWayFrames) mine.Share += dt / ArmReachTime;
+            if(mine.Over.Found || mine.Looked >= ArmWayFrames) mine.Share = ArmPaced(mine.Over, start, arm, made, metres, wrist, mine.Share, mine.Share + dt / ArmReachTime, dt);
             else {
                 mine.Looked++;
                 if(bound) mine.Over.Find(start, made.Model, metres, arm, scene.Surface, own, forWay);
@@ -599,7 +602,8 @@ public sealed partial class Plugin {
             any = true;
             held |= armHands[side]!.State == ArmState.Held;
         }
-        trunk.On = on && any;
+        // (a hand of yours on a table, a wall: your body stays as it leans on that)
+        trunk.On = on && any && LeanArms(actor) == 0;
         if(!trunk.On) {
             trunk.GiveUp();
             foreach(var hand in armHands) if(hand != null) hand.Leant = null;

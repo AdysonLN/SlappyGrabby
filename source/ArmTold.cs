@@ -231,7 +231,7 @@ public sealed partial class Plugin {
     /// <summary>A pair's hand to be shown by the arm they told.</summary>
     private static bool GoesTold(HandHold hold, nint actor) =>
         hold.Told != null && hold.NewArm != false && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin &&
-        !(hold.World || hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag) && !LalaGuard(hold.Actor) && !LalaGuard(actor);
+        !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag) && !LalaGuard(hold.Actor) && !LalaGuard(actor);
 
     private static bool ToldArmFor(HandHold hold, nint actor, bool local, bool afterKiss) {
         if(local) return false;
@@ -359,11 +359,12 @@ public sealed partial class Plugin {
             arm.Way.Release();
             if(hold.Weight <= 0) (arm.Arm, arm.Goal, arm.From) = (null, null, null);
         } else {
+            if(arm.From == null) arm.Weight = hold.Weight = ArmPaced(arm.Way, frame, goal, made, metres, BoneIndex(body, pose, $"j_te_{SideName[side]}"), weight, hold.Weight, dt);
             if(arm.From is { } left) {
                 left.Write(rig, frame, made.Model, metres);
                 var start = rig.Read(made.Model, metres);
                 // (it stays where it is till its way has been looked for)
-                if(ToldWay(arm.Over, start, made.Model, metres, goal)) arm.Share += dt / ArmReachTime;
+                if(ToldWay(arm.Over, start, made.Model, metres, goal)) arm.Share = ArmPaced(arm.Over, start, goal, made, metres, BoneIndex(body, pose, $"j_te_{SideName[side]}"), arm.Share, arm.Share + dt / ArmReachTime, dt);
                 arm.Shown = arm.Over.Write(SmoothStep(MathF.Min(arm.Share, 1)), start, goal, made.Model, metres) is { Reaches: true } over ? over : left;
                 if(arm.Share >= 1) arm.From = null;
                 arm.Way.Release();

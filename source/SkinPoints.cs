@@ -107,6 +107,7 @@ public sealed partial class Plugin {
         public readonly List<HandPoint>[] Hand = { new(), new() };
         public readonly GhostHandMesh[][] GhostHand = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };
         public readonly GhostHandMesh[][] GhostElbow = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };   // (ElbowHandle.cs)
+        public readonly GhostHandMesh[][] GhostFoot = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() }, GhostKnee = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };   // (LegHandle.cs)
         public bool IncludeGhostHand;
         public string Note = string.Empty;
         public volatile bool Done;
@@ -360,6 +361,7 @@ public sealed partial class Plugin {
         var ghostFound = new[] { new Dictionary<string, List<GhostHandMesh>>(), new Dictionary<string, List<GhostHandMesh>>() };
         // (every piece worn there: what's under another isn't seen - the ghost's hidden behind it as the piece is)
         var elbows = new[] { new List<GhostHandMesh>(), new List<GhostHandMesh>() };
+        List<GhostHandMesh>[] feet = { new(), new() }, knees = { new(), new() };
         var handBones = new Dictionary<string, int>();
         for(var side = 0; side < 2; side++) {
             var sn = side == 0 ? "l" : "r";
@@ -428,6 +430,7 @@ public sealed partial class Plugin {
                     }
                     return new SkinVertex { Rest = pos, RestNormal = facing, Bones = used.ToArray(), Weights = ws.ToArray() };
                 }
+                var legModel = cloud.IncludeGhostHand && (slot is "sho" or "dwn" or "top" or "body");
                 MdlReader mdl;
                 try {
                     var bytes = ReadModelBytes(file);
@@ -435,8 +438,8 @@ public sealed partial class Plugin {
                     // (for the surface: every mesh's triangles)
                     if(forSurface) mdl = cloud.Masks.TryGetValue(file, out var drawn) ? MdlReader.Read(bytes, shown: drawn, keepTriangles: _ => true) : MdlReader.Read(bytes, keepTriangles: _ => true);
                     else mdl = cloud.Masks.TryGetValue(file, out var mask)
-                        ? MdlReader.Read(bytes, shown: mask, keepTriangles: bone => IsDroolBone(bone) || (ghostModel && (handBones.ContainsKey(bone) || ElbowBone(bone))))
-                        : MdlReader.Read(bytes, keepTriangles: ghostModel ? bone => handBones.ContainsKey(bone) || ElbowBone(bone) : null);
+                        ? MdlReader.Read(bytes, shown: mask, keepTriangles: bone => IsDroolBone(bone) || (ghostModel && (handBones.ContainsKey(bone) || ElbowBone(bone))) || legModel && LegBone(bone))
+                        : MdlReader.Read(bytes, keepTriangles: ghostModel || legModel ? bone => ghostModel && (handBones.ContainsKey(bone) || ElbowBone(bone)) || legModel && LegBone(bone) : null);
                 } catch(Exception ex) {
                     report.Add($"{shortName}: unreadable ({ex.GetType().Name}: {file})");
                     if(!forSurface) Log.Warning($"[skin] couldn't read {file}: {ex}");
@@ -467,6 +470,11 @@ public sealed partial class Plugin {
                     if(ghostModel && !hiddenBody && !mesh.Hidden && mesh.Triangles is { Count: > 0 })
                         for(var side = 0; side < 2; side++)
                             if(CollectGhostElbow(cloud, mesh, side, reshape) is { } band) elbows[side].Add(band);
+                    if(legModel && !mesh.Hidden && mesh.Triangles is { Count: > 0 })
+                        for(var side = 0; side < 2; side++) {
+                            if(CollectGhostLeg(cloud, mesh, side, true, reshape) is { } foot) feet[side].Add(foot);
+                            if(CollectGhostLeg(cloud, mesh, side, false, reshape) is { } knee) knees[side].Add(knee);
+                        }
                     if(mesh.Hidden) continue;   // (none of it drawn - every piece hidden by an attribute, as partial undress does: not on the body now)
                     // each mesh on its own (a model can hold the body and an accessory - a chain, a piercing - side by side)
                     var group = $"{file}#{meshNo}";
@@ -583,6 +591,8 @@ public sealed partial class Plugin {
                     .FirstOrDefault();
                 if(visibleHand.Value != null) cloud.GhostHand[side] = visibleHand.Value.ToArray();
                 if(elbows[side].Sum(mesh => mesh.Indices.Length) <= 27_000) cloud.GhostElbow[side] = elbows[side].ToArray();
+                if(feet[side].Sum(mesh => mesh.Indices.Length) <= 60_000) cloud.GhostFoot[side] = feet[side].ToArray();
+                if(knees[side].Sum(mesh => mesh.Indices.Length) <= 27_000) cloud.GhostKnee[side] = knees[side].ToArray();
 
                 string? bestFile = null;
                 foreach(var (file, list) in handFound[side]) if(bestFile == null || list.Count > handFound[side][bestFile].Count) bestFile = file;
@@ -1514,6 +1524,7 @@ public sealed partial class Plugin {
             // it is, so the same hand can be put again where it already lies, and never takes itself. To the other hand's
             // button, and with none pressed, it's there: your other hand can take it. It was gone to both)
             var ownBody = who == pickSelf;
+            var resting = ownBody && press is not { Grabbing: true, Touch.Releasing: false } ? LeanArms(who) : 0;
             // (/slappy hand demo: an upright wall through the hips, turned to the camera - only the skin on the camera's side)
             var wallOn = false;
             Vector3 wallAt = default, wallWay = default;
@@ -1523,6 +1534,8 @@ public sealed partial class Plugin {
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, point) = pickScratch[i];
                 var partKind = point.Kind;
+                // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - SurfaceHands.cs)
+                if(ownBody && resting != 0 && ArmOrHandSide(point.PartBone) is var rests and >= 0 && (resting >> rests & 1) != 0) continue;
                 if((busyLeft || busyRight) && ArmOrHandSide(point.PartBone) is var limb and >= 0 && (limb == 0 ? busyLeft : busyRight)) continue;
                 // (put on the screen once: near the mouse or not at all)
                 var world = at + Vector3.Transform(model * scale, turn);

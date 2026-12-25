@@ -152,6 +152,7 @@ public sealed partial class Plugin {
         public bool MeetLead;               // holding hands: this hand leads (the example's smaller character), else it follows (the taller one)
         public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
         public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
+        public bool PairHolds;              // a pair's hand on the tail / a lock of hair that their screen says it has: theirs to let go of (RemoteHands.cs)
         public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
         public bool? NewArm;                // resting on skin: its arm the rebuilt way (ArmHold.cs) - settled on its first frame
         public bool DpsRest;                // resting on the one you're in a DPS with (DpsRestHands.cs): the rebuilt arm or none
@@ -198,7 +199,6 @@ public sealed partial class Plugin {
         public double StrokePhase;                // (...how far into its stroke: a pair's is run here, frame by frame)
         public double StrokePhaseFix;             // (...and what's left to make up to theirs - taken in gently)
         public bool StrokeRunHere;                // (a pair's stroke run on this screen, not glided after their spot)  // (a pair's stroking hand: their own grip slant - the same on every screen; NaN: yours)               // a hand DPS's (HandDps.cs): the shaft isn't stilled by it - it moves as animated and is tugged by the strokes
-        public bool World;                  // resting on the world (a wall, a table, the floor) - not on anyone: SurfaceWorld stays put
         public bool Loose;                  // an ear / the tail: GripPointWorld / ShaftDirWorld are where the hand holds it (not the penis's chain)
         public DateTime LooseAt;            // (...when that was last found: not found for a moment, the last one's kept)
         public float TailFitRadius = float.NaN;   // (...the tail: how thick its skin is there, measured (world, m - TailFit.cs); NaN: not known)
@@ -490,6 +490,8 @@ public sealed partial class Plugin {
             for(var other = 0; other < 2; other++)
                 if(hands[other] is { Releasing: false } held && held.Actor == pick[0].Actor && ZoneDef.All[held.Zone].Kind == ZoneKind.Hand &&
                    held.Zone != pick[0].Zone) { sides[0] = 1 - other; break; }
+        // (a hand that has something in it takes hold of nobody)
+        for(var i = 0; i < pick.Count; i++) if(RpHandFull(sides[i])) return false;
         // Automatic selection and explicit fallback can resolve to the same arm.
         // Skip duplicate reach checks and IK only after applying all side overrides.
         if(preview && pick.Count == 1) {
@@ -515,8 +517,13 @@ public sealed partial class Plugin {
                 // it comes to meet the hand (it bends toward it) - so a bit out of reach is fine: as far as that bit of it can swing
                 // (and never further than a hand let go of it takes it again from - taken past that, it let go straight away and
                 // stayed off)
+                // (or as it hangs, as far past your arm's length as any grab - but inside where a hand let go of it takes it again,
+                // so it's never let go of for being there. Just past arm's length a lock of hair was the mouse's grab: no hand, and
+                // nothing on a pair's screen. Not while walking over to it: that much closer first, as ever)
                 HandReaches(self.Address, sides[i], nearAt, out var looseReach, out var looseDistance);
-                var fits = looseReach > 0 && looseDistance - lineLength * nearT * 0.8f <= MathF.Min(looseReach + 0.06f, looseReach * (1 + config.LetGoPast / 100f - 0.13f));
+                var takenAgain = looseReach * (1 + config.LetGoPast / 100f - 0.13f);
+                var fits = looseReach > 0 && (looseDistance - lineLength * nearT * 0.8f <= MathF.Min(looseReach + 0.06f, takenAgain) ||
+                    reachFactor >= 1f && looseDistance <= MathF.Min(looseReach * GrabStretch + 0.06f, takenAgain));
                 if(!preview && looseSaid.Add($"hand {zoneDef.Name} {fits}"))
                     Log.Warning($"[zones] {zoneDef.Name}: hand {(fits ? "reaches" : "doesn't reach")} it ({looseDistance:0.00} of {looseReach:0.00} - at {nearT:0.00} along)");
                 if(!fits && !anyReach) return false;
@@ -783,10 +790,12 @@ public sealed partial class Plugin {
             hold.Releasing = true;
         }
         if(press is { Hands: true }) press = null;
+        LeansLetGo();
     }
 
     private void Unlock() {
         handLock = false;
+        LeansLetGo();
         foreach(var hold in hands) if(hold is { Test: false }) LetPartGo(hold);
         ReleaseHands(locked: true);
         if(press is { Hands: true }) press = null;
@@ -908,7 +917,7 @@ public sealed partial class Plugin {
 
     private void RefreshHold(HandHold? hold) {
         {
-            if(hold == null || hold.Releasing || hold.World) return;
+            if(hold == null || hold.Releasing) return;
             // (an ear / the tail / a lock of hair: its bones are ours while a hand has it - BendLooseChain holds it still and
             // pulls it to the hand. Only a mouse press made that before: a hand on it from anything else - /slappy tail, a
             // pair's - left it playing its own sway, and the hand chased it)
@@ -1319,7 +1328,7 @@ public sealed partial class Plugin {
     private static readonly Quaternion[] ThumbPenisRight = { new(0.2265f, -0.0035f, 0.0935f, 0.9695f), new(0.4295f, 0.3481f, -0.1083f, 0.8262f) };
     private static readonly Quaternion[] ThumbPenisLeft = Array.ConvertAll(ThumbPenisRight, q => new Quaternion(q.X, -q.Y, -q.Z, q.W));   // mirrored
 
-    private readonly Dictionary<(nint Skeleton, int Bone), Quaternion> restTurns = new();
+    private Dictionary<(nint Skeleton, int Bone), Quaternion> restTurns = new();
 
     private unsafe Quaternion RestTurn(hkaPose* pose, int index) {
         var key = ((nint)pose->Skeleton, index);
@@ -2256,7 +2265,7 @@ public sealed partial class Plugin {
         RotateSubtree(body, pose, upper, shoulder, Quaternion.CreateFromAxisAngle(axis, roll), touched);
     }
 
-    private readonly Dictionary<(nint Skeleton, int Bone), Vector3> elbowFront = new();
+    private Dictionary<(nint Skeleton, int Bone), Vector3> elbowFront = new();
 
     /// <summary>The elbow's inside in the upper arm's own space (rest pose: forward, across the arm).</summary>
     private unsafe Vector3 ElbowFront(hkaPose* pose, int upper, int fore) {
@@ -3179,7 +3188,7 @@ public sealed partial class Plugin {
                 hold.MeetElbow = meetElbow;
                 hold.MeetOnBody = meetShape != null && meetKind >= 0 && HoldKinds[meetKind].OnBody;
             }
-            if(config.SnapToSkin && !hold.World && (grip || partGrip != null || touch) && skins.TryGetValue(hold.Actor, out var skinCloud) && skinCloud.Done &&
+            if(config.SnapToSkin && (grip || partGrip != null || touch) && skins.TryGetValue(hold.Actor, out var skinCloud) && skinCloud.Done &&
                 Root(hold.Actor, out var tAt, out var tTurn, out var tScale)) {
                 var toMineTurn = Quaternion.Inverse(rootTurn);
                 Vector3 ToMine(Vector3 targetModel) => Vector3.Transform(tAt + Vector3.Transform(targetModel * tScale, tTurn) - rootAt, toMineTurn) / rootScale;
@@ -4186,6 +4195,10 @@ public sealed partial class Plugin {
                     // at the range's edge the hand came off, dropped to your side and went back up, over and over)
                     // (an elbow swung round by its owner: theirs to put there, the hand stays)
                     var noShoulder = hold.Actor == actor || hold.ElbowTwist != 0 || def.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair;
+                    // (a pair's hand on the tail / a lock of hair that they say they have: their screen lets go of it, not this one.
+                    // Here it's measured against the part as it hung before it's pulled to them - it let go at once and never took
+                    // hold again)
+                    var theirs = !local && hold.PairHolds;
                     if(!hold.Away) {
                         // (and you on a mount: someone else's let go of while you ride - they're on the seat behind
                         // you, or gone till you get off)
@@ -4198,7 +4211,7 @@ public sealed partial class Plugin {
                         var shoulderOff = shoulderOver > 0f && !noShoulder;
                         var tooFar = distance > reach * (1 + letGo) && !kissing;
                         var riding = local && hold.Actor != actor && SelfRiding();
-                        var off = tooFar || turnedAway > config.FaceAwayAngle || shoulderOff || reachOff || riding;
+                        var off = !theirs && (tooFar || turnedAway > config.FaceAwayAngle || shoulderOff || reachOff || riding);
                         // (on the way down to it - the legs are still taking the body there: not let go of meanwhile)
                         if(crouched != null && crouched.KissedFrame == renderFrame && crouched.To.Ok && crouched.To.Miss < 0.05f && turnedAway <= config.FaceAwayAngle) off = false;
                         hold.FarFor = off ? hold.FarFor + Math.Clamp(dt, 0, 0.1f) : 0;
@@ -4211,7 +4224,7 @@ public sealed partial class Plugin {
                             if(!hold.Finger) LetPartGoForNow(hold);   // (fingering: no part pulled to let go of)
                             if(local) Log.Warning(FormattableString.Invariant($"[hands] let go for now (side {side}): distance {distance:0.000} reach {reach:0.000} (past by {letGo:0.00}), turned away {turnedAway:0}° (most {config.FaceAwayAngle:0}), shoulder past its range by {shoulderOver:0}°, arm's reach {(swung ? hold.ReachScore : 0):0.00}{(reachOff ? $" ({hold.ReachWhy})" : "")}, riding {SelfRiding()}, self {hold.Actor == actor}, target {palmTarget}"));
                         }
-                    } else if((distance < reach * (1 + config.LetGoPast / 100f - 0.13f) || kissing) && turnedAway < config.FaceAwayAngle - 10 && (shoulderBack <= 0f || noShoulder) &&
+                    } else if(theirs || (distance < reach * (1 + config.LetGoPast / 100f - 0.13f) || kissing) && turnedAway < config.FaceAwayAngle - 10 && (shoulderBack <= 0f || noShoulder) &&
                         (!swung || kissing || hold.ReachBackFor > 0.2f) && !(local && hold.Actor != actor && SelfRiding())) {
                         // (a plain hold: only once the spot's been well back in the arm's reach a moment - not at its edge)
                         hold.Away = false; hold.FarFor = 0;

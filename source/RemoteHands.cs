@@ -44,8 +44,9 @@ public sealed partial class Plugin {
         public int SlapId;          // (a slap by hand - which one; 0: a hold)
         public bool SlapGroup;
         public bool TailDrag;       // (dragging them by the tail - "td": not a plain hold - TailDrag.cs)
-        public string HairLock = string.Empty;   // (a lock of hair: which - its tip bone, "hb" - and where they have the held spot of it, "hd")
-        public Vector3? HairSpot;
+        public string HairLock = string.Empty;   // (a lock of hair: which - its tip bone, "hb")
+        public Vector3? HeldSpot;                // (the tail / a lock of hair: where they have the held spot of it, "hd")
+        public bool HasIt;                       // (...and their hand has it now, not let go of for now: "hk")
     }
 
     /// <summary>A pair's leash on someone, as they said ("mself": their own minion).</summary>
@@ -64,7 +65,15 @@ public sealed partial class Plugin {
 
     private sealed class RemotePlayer {
         public readonly ToySent?[] Toybox = new ToySent?[2];      // (their Toybox toys, by hand - ToyBox.cs)
+        public float Drunk, High;              // (how drunk, how high they are: RpDrunk.cs)
+        public int TipsySeed = 1;
+        public (Vector3 At, int Round)? Stood;            // (...and where they are themselves then, as they say)
+        public LeanStood? Stance;                         // (where they've stepped to, no hand on it: SurfaceBody.cs)
+        public LegPose[]? Legs;                           // (their legs put by hand there: LegHandle.cs)
+        public LeanSaid[]? Leans;                         // (their hands on things: SurfaceHands.cs)
+        public bool TipsyWalks = true;
         public List<RpSaid> RpProps = new();   // (what they hold: RpSync.cs)
+        public Dictionary<int, (int As, RpSaid Said)>? RpKnown;   // (...each as last heard of: RpTold.cs)
         public readonly float[] SignSwing = new float[2], ToySwing = new float[2];   // (their elbows', by hand: ElbowHandle.cs)
         public readonly ToyGlide[] ToyGlides = { new(), new() };  // (...as they're drawn: between one word of them and the next)
         public readonly HashSet<string> ToyboxOk = new();         // (whose toys may go into them)
@@ -301,7 +310,7 @@ public sealed partial class Plugin {
         var first = true;
         if(self != null && !Client.IsGPosing)
             foreach(var hold in hands) {
-                if(hold == null || hold.Releasing || hold.Test || hold.World) continue;   // (a hand on a wall: yours only, for now)
+                if(hold == null || hold.Releasing || hold.Test) continue;
                 if(hold.Actor == dpsPropHandActor || PropShaftOf(hold.Actor) != null) continue;   // (on the test toy: your screen only)
                 var to = hold.Actor == self.Address ? "self" : IdentOf(hold.Actor);
                 if(to.Length == 0) continue;
@@ -311,8 +320,12 @@ public sealed partial class Plugin {
                 if(hold.SlapId != 0) text.Append(",\"sl\":").Append(hold.SlapId).Append(hold.SlapGroup ? ",\"sg\":1" : string.Empty);   // (a slap by hand)
                 if(hold.HasChain) text.Append(",\"g\":").Append(F(MathF.Round(hold.GripT * 50) / 50));
                 if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Hair) text.Append(HairHoldState(hold));
-                // (dragging them by the tail - TailDrag.cs: said so, and where along it; an older client takes it as a plain hold)
-                if(hold.TailDrag && !hold.HasChain) text.Append(",\"td\":1,\"g\":").Append(F(MathF.Round(hold.GripT * 50) / 50));
+                // (the tail: where along it and where the hand has it, as you see it - their screen bends it there too. Dragging
+                // them by it - TailDrag.cs: said so; an older client takes it as a plain hold)
+                if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Tail && !hold.HasChain) {
+                    text.Append(",\"g\":").Append(F(MathF.Round(hold.GripT * 50) / 50)).Append(LooseSpotState(hold));
+                    if(hold.TailDrag) text.Append(",\"td\":1");
+                }
                 if(hold.GripFrom != 0) text.Append(",\"gf\":").Append(hold.GripFrom);
                 if(hold.Stroking) {
                     text.Append(",\"st\":1,\"gl\":").Append(F(Math.Clamp(config.PenisGripTilt, 0f, 60f)));
@@ -402,40 +415,62 @@ public sealed partial class Plugin {
         if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
         if(holdPoseAt > 0) text.Append(FormattableString.Invariant($",\"hpa\":{holdPoseAt:0.###}"));
         text.Append(HoldPosesState());   // (which way of holding hands: /slappy cpose)
-        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(RemoteToyState()).Append(ToyboxState()).Append(RpState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(TipState()).Append(CageState()).Append(MoanState()).Append(FaceMoodState()).Append(IdleFaceState()).Append(DpsSpeedState()).Append(RateState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(LipsState()).Append(CleanSyncState()).Append(KeptSyncSaysState()).Append('}');
+        return text.Append(LeadState()).Append(",\"lc\":").Append(claimCount).Append(HandConsentState()).Append(LeashConsentState()).Append(",\"lg\":").Append(letGoCount).Append(leashCarry ? $",\"lo\":1,\"lks\":\"{leashCarrySkin}\"" : string.Empty).Append(SelfSpotState()).Append(PhoneState()).Append(SignState()).Append(FaceState()).Append(CrouchState()).Append(DangleState()).Append(FollowState()).Append(UndressState()).Append(HugState()).Append(FightState()).Append(DpsState()).Append(RemoteToyState()).Append(ToyboxState()).Append(RpState()).Append(TipsyState()).Append(LeanState()).Append(StanceState()).Append(LegsState()).Append(JiggleState()).Append(ReactState()).Append(PlapState()).Append(KnotState()).Append(TipState()).Append(CageState()).Append(MoanState()).Append(FaceMoodState()).Append(IdleFaceState()).Append(DpsSpeedState()).Append(RateState()).Append(ClimaxSyncState()).Append(CumStyleState()).Append(PenisModeState()).Append(PenisSoftState()).Append(LipsState()).Append(CleanSyncState()).Append(KeptSyncSaysState()).Append('}');
     }
 
     /// <summary>A hand on a lock of hair: how far along it ("g"), which lock ("hb": its tip bone) and where the held spot
-    /// is as you see it ("hd": against the head it hangs from - see HairHead) - their screen bends that lock there too.</summary>
+    /// is as you see it ("hd": LooseSpotState) - their screen bends that lock there too.</summary>
     private string HairHoldState(HandHold hold) {
         var text = new StringBuilder(",\"g\":").Append(F(MathF.Round(hold.GripT * 50) / 50));
         // (the hand's own lock - out of reach for now too; else the one being pulled)
         var hairLock = hold.HairLock ?? (hairPicked.TryGetValue(hold.Actor, out var pulled) ? pulled : null);
         if(hairLock != null && hairLock.Length <= 64 && hairLock.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))
             text.Append(",\"hb\":\"").Append(hairLock).Append('"');
-        if(hold.Loose && Root(hold.Actor, out var at, out var turn, out var scale) && HairHead(hold.Actor, out var headAt, out var headTurn)) {
-            var model = Vector3.Transform(hold.GripPointWorld - at, Quaternion.Inverse(turn)) / scale;
-            // (to 5 mm: a hand resting on it sends nothing new)
-            var spot = Vector3.Transform(model - headAt, Quaternion.Inverse(headTurn));
-            spot = new Vector3(MathF.Round(spot.X / 0.005f), MathF.Round(spot.Y / 0.005f), MathF.Round(spot.Z / 0.005f)) * 0.005f;
-            text.Append(",\"hd\":[").Append(F(spot.X)).Append(',').Append(F(spot.Y)).Append(',').Append(F(spot.Z)).Append(']');
-        }
-        return text.ToString();
+        return text.Append(LooseSpotState(hold)).ToString();
     }
 
-    /// <summary>A held spot of a lock of hair from a pair ("hd": against the head) - where that is here (model space).</summary>
-    private bool HairSpotHere(nint actor, Vector3 onHead, out Vector3 model) {
+    /// <summary>A hand on the tail / a lock of hair: where it has it as you see it ("hd": against the bone it hangs from - see
+    /// LooseBase) - their screen bends it there too. "hk": the hand has it (not let go of for now, out of reach) - their screen
+    /// leaves letting go of it to yours.</summary>
+    private string LooseSpotState(HandHold hold) {
+        if(!hold.Loose || !Root(hold.Actor, out var at, out var turn, out var scale) || !LooseBase(hold.Actor, hold.Zone, out var baseAt, out var baseTurn))
+            return string.Empty;
+        var model = Vector3.Transform(hold.GripPointWorld - at, Quaternion.Inverse(turn)) / scale;
+        // (to 5 mm: a hand resting on it sends nothing new)
+        var spot = Vector3.Transform(model - baseAt, Quaternion.Inverse(baseTurn));
+        spot = new Vector3(MathF.Round(spot.X / 0.005f), MathF.Round(spot.Y / 0.005f), MathF.Round(spot.Z / 0.005f)) * 0.005f;
+        return ",\"hd\":[" + F(spot.X) + "," + F(spot.Y) + "," + F(spot.Z) + "]" + (hold.Away ? string.Empty : ",\"hk\":1");
+    }
+
+    /// <summary>A held spot of the tail / a lock of hair from a pair ("hd": against the bone it hangs from) - where that is here
+    /// (model space).</summary>
+    private bool LooseSpotHere(nint actor, int zone, Vector3 onBase, out Vector3 model) {
         model = default;
-        if(!HairHead(actor, out var headAt, out var headTurn)) return false;
-        model = headAt + Vector3.Transform(onHead, headTurn);
+        if(!LooseBase(actor, zone, out var baseAt, out var baseTurn)) return false;
+        model = baseAt + Vector3.Transform(onBase, baseTurn);
         return true;
     }
+
+    private bool rpLeftOut, rpLeftOutSaid;
+    /// <summary>A number that's none, anywhere in it: nobody could read any of it. (Only as a value: a name may have those letters in it.)</summary>
+    internal static void StateNumbers(StringBuilder text) {
+        foreach(var before in StateBefore) foreach(var none in StateNone) text.Replace(before + none, before + "0");
+    }
+    private static readonly string[] StateBefore = { ",", "[", ":" }, StateNone = { "NaN", "-Infinity", "Infinity" };
 
     private void SendHands() {
         if(sync == null || syncUid.Length == 0) return;
         // at most ~10 a second (the last one always goes: it's built and sent once the wait is over)
         if((DateTime.UtcNow - lastStateAt).TotalSeconds < 0.1) return;
         var built = HandsState();
+        StateNumbers(built);
+        // (more than there's room for: your props left out of it - said, so they stay as they were there - before nothing goes at all)
+        if(built.Length > MaxStateLength - 60) {
+            rpLeftOut = true;
+            try { built = HandsState(); } finally { rpLeftOut = false; }
+            StateNumbers(built);
+            if(!rpLeftOutSaid) { rpLeftOutSaid = true; Log.Warning("[sync] too much at once: your props aren't sent for now, the rest is"); }
+        } else rpLeftOutSaid = false;
         // (a page of the cum on you, if one's due and there's room for it beside the rest: it goes even with nothing else
         // changed - CumKeepSync.cs)
         // Timestamp only outgoing snapshots, never the state used for change detection.
@@ -444,6 +479,8 @@ public sealed partial class Plugin {
         stamp += AnimStamp();
         var room = MaxStateLength - built.Length - stamp.Length;
         var page = room >= 0 ? KeptSyncState(room) : string.Empty;
+        // (what you've put down, a few at a time, in what's left of it: RpTold.cs)
+        if(room > page.Length) page += RpTellSome(room - page.Length);
         // (the same as last sent - as good as every frame: told by looking, not made a string first)
         if(page.Length == 0 && built.Equals(lastSentState.AsSpan())) return;
         if(room < 0) {
@@ -514,7 +551,8 @@ public sealed partial class Plugin {
             w.Meet = ReadMeet(h);
             w.Grasp = ToldGrasp.Read(h);
             if(Str(h, "hb") is { Length: > 0 and <= 64 } hairLock) w.HairLock = hairLock;
-            if(h.TryGetProperty("hd", out var hd) && Vec(hd, 0, 3) is { } hairSpot && hairSpot.Length() < 5) w.HairSpot = hairSpot;
+            if(h.TryGetProperty("hd", out var hd) && Vec(hd, 0, 3) is { } heldSpot && heldSpot.Length() < 5) w.HeldSpot = heldSpot;
+            w.HasIt = Int(h, "hk", 0) == 1;
             if(h.TryGetProperty("p", out var p) && p.ValueKind == JsonValueKind.Array && p.GetArrayLength() == 7 &&
                Vec(p, 0, 7) is { } pullOffset && Vec(p, 3, 7) is { } pullTurn && Finite(p[6]) is { } bulge) {
                 w.PullOffset = Vector3.Clamp(pullOffset, new Vector3(-0.5f), new Vector3(0.5f));
@@ -595,6 +633,11 @@ public sealed partial class Plugin {
         try { ReceiveRemoteToy(remote, d); } catch(Exception) { }
         try { ReceiveToybox(remote, d); } catch(Exception) { }
         try { ReceiveRpProps(remote, d); } catch(Exception) { }
+        try { ReceiveTipsy(remote, d); } catch(Exception) { }
+        try { remote.Stood = ReadStood(d); } catch(Exception) { }
+        try { ReceiveLeans(remote, d); } catch(Exception) { }
+        try { if(ReadStance(d) is var stood && stood != remote.Stance) remote.Stance = stood; } catch(Exception) { }
+        try { if(ReadLegs(d) is var legs && !(legs != null && remote.Legs != null && legs[0] == remote.Legs[0] && legs[1] == remote.Legs[1])) remote.Legs = legs; } catch(Exception) { }
         try { ReceiveCarry(remote, d); } catch(Exception) { }
         try { ReceiveKiss(remote, d); } catch(Exception) { }
         try { ReceiveTouch(remote, d); } catch(Exception) { }
@@ -714,9 +757,18 @@ public sealed partial class Plugin {
     private static unsafe nint CompanionOf(nint actor) =>
         actor == 0 ? 0 : (nint)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->CompanionData.CompanionObject;
 
+    private const float PairHoldsWithin = 4f;   // (metres, for two of the usual size)
+    private static bool PairNearEnough(nint holder, nint held) => Root(holder, out var a, out _, out var sizeA) && Root(held, out var b, out _, out var sizeB) &&
+        PairHoldsFrom(Vector3.Distance(a, b), sizeA.Y, sizeB.Y);
+    internal static bool PairHoldsFrom(float apart, float sizeA, float sizeB) => float.IsFinite(apart) && apart < PairHoldsWithin * Math.Clamp(MathF.Max(sizeA, sizeB), 1, 3);
+
+    // (the tail / a lock of hair a pair's hand has, this frame: one pair's spot it's pulled to - see UpdateRemotes)
+    private readonly HashSet<(nint, string)> pairHasPart = new();
+
     /// <summary>Every frame (UI thread): each pair's hands onto what they hold, as they said.</summary>
     private void UpdateRemotes() {
         KeptSyncHere();   // (whose bodies are a pair's here: for the cum on them as they sent it - CumKeepSync.cs)
+        pairHasPart.Clear();
         if(remotes.Count == 0) return;
         foreach(var (uid, remote) in remotes) {
             if(SenderAccess(uid) == PairAccess.None) {
@@ -785,7 +837,7 @@ public sealed partial class Plugin {
                     // a new hold (or moved to another part, or from stroking to fingering): like yours start
                     ReleaseRemoteHold(hold);
                     // (a lock of hair: the one they took - not here by that name: the one nearest where they hold it)
-                    if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && !PickHair(target, w.HairLock) && w.HairSpot is { } onHead && HairSpotHere(target, onHead, out var hairAt))
+                    if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && !PickHair(target, w.HairLock) && w.HeldSpot is { } onHead && LooseSpotHere(target, w.Zone, onHead, out var hairAt))
                         PickHair(target, HairNearest(target, hairAt));
                     Target t;
                     if(ZoneDef.All[w.Zone].Kind is ZoneKind.Skin or ZoneKind.Hand || w.Finger) {
@@ -894,17 +946,27 @@ public sealed partial class Plugin {
                 // the part pulled as they pull it (unless your own hand has it too: yours wins)
                 // (a stroking hand: not their pull - the shaft moves as animated here, tugged by the stroke as this game sees it
                 // (HandDps.cs); their pull held it still, pinned where it was taken, and fought the stroke)
-                if(!hold.Away && !hold.Slap && !w.Stroking && HandOn(target, w.Zone) == null) {   // (a slap: no pull - the jolt when it lands)
+                var pulls = !hold.Slap && !w.Stroking && HandOn(target, w.Zone) == null;   // (a slap: no pull - the jolt when it lands)
+                // (the tail / a lock of hair: its held spot goes where they have it - see UpdateReach. Not if theirs is another lock
+                // here than the one pulled: that spot isn't on this one. Nor if another pair's hand that has it took it first this
+                // frame: it bends to one hand only)
+                var partKey = (target, ZoneDef.All[w.Zone].Name);
+                var heldAt = Vector3.Zero;
+                var spotHere = pulls && (ZoneDef.All[w.Zone].Kind is ZoneKind.Tail or ZoneKind.Hair) && !pairHasPart.Contains(partKey) &&
+                    w.HeldSpot is { } held && LooseSpotHere(target, w.Zone, held, out heldAt) &&
+                    !(w.HairLock.Length > 0 && HairChains(target).Exists(c => c.Key == w.HairLock) && !(hairPicked.TryGetValue(target, out var pulled) && pulled == w.HairLock));
+                // (...and their hand has it on their screen: it's let go of there, not here - Hands.cs. Not while you drag it about
+                // with the mouse: it isn't at their spot then)
+                // (and only from where an arm and a tail between you can be: further off than that it's judged here, as any)
+                hold.PairHolds = spotHere && w.HasIt && PairNearEnough(remote.Owner, target) && !(press is { Grabbing: true } yours && yours.Target.Actor == target && yours.Target.Zone == w.Zone);
+                if(hold.PairHolds) pairHasPart.Add(partKey);
+                if(!hold.Away && pulls) {
                     var spring = SpringFor(BodyFor(target), w.Zone);
                     spring.Held = true;
                     spring.OffsetTarget = w.PullOffset;
                     spring.TurnTarget = w.PullTurn;
                     spring.BulgeTarget = w.PullBulge;
-                    // (a lock of hair: its held spot goes where they have it - see UpdateReach. Not if theirs is another lock here
-                    // than the one pulled: that spot isn't on this one)
-                    if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hair && w.HairSpot is { } heldOnHead && HairSpotHere(target, heldOnHead, out var heldAt) &&
-                       !(w.HairLock.Length > 0 && HairChains(target).Exists(c => c.Key == w.HairLock) && !(hairPicked.TryGetValue(target, out var pulled) && pulled == w.HairLock)))
-                        looseDrag[(target, spring.Zone.Name)] = (hold.GripT, heldAt, true);
+                    if(spotHere) looseDrag[partKey] = (hold.GripT, heldAt, true);
                 }
             }
         }

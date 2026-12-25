@@ -73,7 +73,8 @@ public sealed partial class Plugin {
             }
         }
         if(partner == 0 || LalaGuard(partner)) return;
-        bool Free(int side) => hands[side] == null && parkedHands[side] == null && !dpsRestLeft[side] && now >= dpsRestRetryAt[side];
+        bool Free(int side) => hands[side] == null && parkedHands[side] == null && !dpsRestLeft[side] && now >= dpsRestRetryAt[side] &&
+            RpFreeHand(me, side) && (LeanArms(me) >> side & 1) == 0;   // (nor one with something in it, or on a table)
         if(!Free(0) && !Free(1)) return;
         RequestSkin(partner);
         RequestSurface(partner);

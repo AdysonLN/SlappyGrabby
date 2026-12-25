@@ -74,14 +74,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How far the mouse is off an elbow (pixels; 0 or less: on it) - the band round it if that can be lit, else its circle.</summary>
-    private bool MouseOffElbow(nint who, int side, Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector2 mouse, float radius, Func<Vector3, Vector2?> toScreen, out Vector2 screen, out float off, out bool lit) {
+    private bool MouseOffElbow(nint who, int side, Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector2 mouse, float radius, Func<Vector3, Vector2?> toScreen, out Vector2 screen, out float off, out bool lit, PosePart part = PosePart.Elbow) {
         screen = default;
         off = float.MaxValue;
         lit = false;
         if(toScreen(elbow) is not { } at) return false;
         screen = at;
         off = Vector2.Distance(mouse, at) - radius;
-        if(!HandleReady(who, side, PosePart.Elbow) || !ScreenWays(elbow, out var ways, out _) ||
+        if(!HandleReady(who, side, part) || !ScreenWays(elbow, out var ways, out _) ||
            toScreen(Vector3.Lerp(elbow, shoulder, ElbowBand)) is not { } above || toScreen(Vector3.Lerp(elbow, wrist, ElbowBand)) is not { } below) return true;
         lit = true;
         off = MathF.Min(DistanceToSegment(mouse, at, above), DistanceToSegment(mouse, at, below)) - ways.Length() * .17f * Vector3.Distance(shoulder, elbow);
@@ -90,7 +90,7 @@ public sealed partial class Plugin {
 
     /// <summary>An elbow's handle: lit under the mouse, dragged round - a double click: back to by itself. True: changed, the
     /// new angle out. A hand under the mouse has it first. <paramref name="shown"/>: the angle it's got to, as drawn.</summary>
-    private bool ElbowHandle(string of, nint who, int side, in ArmJoints arm, float swing, float shown, bool mirrors, out float now) {
+    private bool ElbowHandle(string of, nint who, int side, in ArmJoints arm, float swing, float shown, bool mirrors, out float now, PosePart part = PosePart.Elbow) {
         now = swing;
         var mine = elbowDrag == (who, side, of);
         if(renderFrame - arm.Frame > 3 || (signGizmoBusy || signGizmoDrag >= 0 || toyGizmoDrag >= 0 || elbowDrag != null) && !mine) return false;
@@ -101,12 +101,12 @@ public sealed partial class Plugin {
         var io = ImGui.GetIO();
         var scale = UiScale;
         var radius = 17 * scale;
-        if(!MouseOffElbow(who, side, shoulderW, elbowW, wristW, io.MousePos, radius, Screen, out var screen, out var off, out var lit)) return false;
-        var circle = !lit || !HandleSeen(who, side, PosePart.Elbow);
+        if(!MouseOffElbow(who, side, shoulderW, elbowW, wristW, io.MousePos, radius, Screen, out var screen, out var off, out var lit, part)) return false;
+        var circle = !lit || !HandleSeen(who, side, part);
         var over = off <= 0;
         if(!mine && off > 50 * scale) return false;
         if(lit) {
-            LightHandle(who, side, PosePart.Elbow, off, over, mine);
+            LightHandle(who, side, part, off, over, mine);
             if(!mine && !over && !circle) return false;
         }
         ImGui.SetNextWindowPos((lit && (mine || over) ? io.MousePos : screen) - new Vector2(radius), ImGuiCond.Always);
@@ -121,10 +121,11 @@ public sealed partial class Plugin {
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
                 signGizmoBusy = true;
-                if(mirrors) PluginTip.Show("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other elbow", "Ctrl"));
+                if(part == PosePart.Knee) PluginTip.Show("Knee", "The foot stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other leg", "Ctrl"));
+                else if(mirrors) PluginTip.Show("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other elbow", "Ctrl"));
                 else PluginTip.Show("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"));
             }
-            if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { changed = swing != 0; now = 0; }
+            if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { changed = swing != 0 || part == PosePart.Knee; now = 0; }
             else if(held && io.MouseDelta != Vector2.Zero) {
                 var by = ElbowToward(shoulderW, elbowW, wristW, io.MousePos - elbowGrabbed, Screen);
                 // (0 is "by itself": swung right back to it, a hair off)

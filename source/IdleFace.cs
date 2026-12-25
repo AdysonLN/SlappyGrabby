@@ -39,11 +39,11 @@ public sealed partial class Plugin {
         } else if(RemoteFor(actor) is { } remote) {
             if(remote.PhoneUp && remote.Face != 0) return null;
             face = remote.IdleFace ?? default;
-        } else if(IsActor(actor) || signArms.ContainsKey((actor, 0)) || signArms.ContainsKey((actor, 1)) || RpFaceOf(actor) != null) {
+        } else if(IsActor(actor) || signArms.ContainsKey((actor, 0)) || signArms.ContainsKey((actor, 1)) || RpFaceOf(actor) != null || TipsyLids(actor) >= .02f) {
             face = (0, 0, false, false, 0, 0, -1);
         } else return null;
         if(MatchingLook(actor) is var match && match > 0) return (match, 1f, false, false, 1f, 1f, -1, default);
-        var sign = RpFaceFor(actor) ?? SignFaceFor(actor);
+        var sign = TipsyFace(actor, RpFaceFor(actor) ?? SignFaceFor(actor));
         if(IdleLookFor(face.Style) == null && face.MouthStyle <= 0)
             return sign.Weight > 0 ? (0, 1f, false, false, 1f, 1f, -1, sign) : null;
         return (face.Style, ClampIdleStrength(face.Strength), face.Tongue, face.Drool, face.Mouth, face.Cheeks, face.MouthStyle, sign);
@@ -66,6 +66,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) Want(remote.Owner);
         foreach(var one in crowdNow) if(one.Worn != null || one.Sign.Kind != Gesture.None) Want(one.Who);
         if(rpScene is { } props) foreach(var cue in props.Faces) Want((nint)cue.Actor);
+        foreach(var who in tipsies.Keys) Want(who);
 
         void Want(nint actor) {
             if(actor == 0 || faceMoods.ContainsKey(actor) || faceMoods.Count > 32) return;
@@ -136,7 +137,7 @@ public sealed partial class Plugin {
     private static bool TongueStyleOn(Settings c) => c.IdleFace == 220 || (c.IdleFaceCombine && c.IdleFaceMouth == 220);
 
     private abstract class CharacterListWindow : ZoomWindow {
-        private float footerHeight, minHeight;
+        protected float footerHeight, minHeight;
 
         protected CharacterListWindow(Plugin plugin, string name) : base(plugin, name,
             ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
@@ -149,11 +150,15 @@ public sealed partial class Plugin {
 
         public override void PreDraw() {
             ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
-            var style = ImGui.GetStyle();
             var em = ImGui.GetFontSize();
-            var width = MathF.Ceiling(2 * ListColumn() + style.ScrollbarSize + 2 * (style.ItemSpacing.X + style.WindowPadding.X));
+            var width = WindowWidth();
             var cap = ImGui.GetMainViewport().WorkSize.Y;
             ImGui.SetNextWindowSizeConstraints(new Vector2(width, MathF.Min(cap, MathF.Max(minHeight, 26 * em))), new Vector2(width, cap));
+        }
+
+        protected static float WindowWidth() {
+            var style = ImGui.GetStyle();
+            return MathF.Ceiling(2 * ListColumn() + style.ScrollbarSize + 2 * (style.ItemSpacing.X + style.WindowPadding.X));
         }
 
         public override void PostDraw() => ImGui.PopStyleColor();
@@ -517,30 +522,7 @@ public sealed partial class Plugin {
 
             // (a section heading as the others - icon, name, line - that folds what's under it away)
             // (reserve: room left of the arrow for small buttons of its own - drawn by extras, given that room's top-left)
-            bool Fold(string id, string text, FontAwesomeIcon icon, ref bool open, float reserve = 0, Action<Vector2>? extras = null) {
-                var at = ImGui.GetCursorScreenPos();
-                var size = new Vector2(width, em * 1.6f);
-                var arrow = 1.6f * em;
-                var draw = ImGui.GetWindowDrawList();
-                // (the heading and the arrow fold it; the room between them is the extras')
-                if(ImGui.InvisibleButton(id, size - new Vector2(reserve + arrow, 0))) open = !open;
-                var hovered = ImGui.IsItemHovered();
-                ImGui.SetCursorScreenPos(at + new Vector2(width - arrow, 0));
-                if(ImGui.InvisibleButton(id + "arrow", new Vector2(arrow, size.Y))) open = !open;
-                hovered |= ImGui.IsItemHovered();
-                if(hovered) draw.AddRectFilled(at, at + size, ImGui.GetColorU32(new Vector4(1, 1, 1, .05f)), 4 * UiScale);
-                SettingsWindow.IconText(draw, at + new Vector2(em * .55f, em * .8f), icon, PanelAccent, .94f);
-                draw.AddText(at + new Vector2(1.5f * em, .3f * em), ImGui.GetColorU32(ImGuiCol.Text), text);
-                var start = ImGui.CalcTextSize(text).X + 2.2f * em;
-                var end = width - arrow - reserve;
-                if(start < end) draw.AddLine(at + new Vector2(start, .8f * em), at + new Vector2(end, .8f * em), ImGui.GetColorU32(ImGuiCol.Separator));
-                SettingsWindow.IconText(draw, at + new Vector2(width - .7f * em, .8f * em), open ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight,
-                    hovered ? PanelAccent : ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled], .7f);
-                if(extras != null) extras(at + new Vector2(width - arrow - reserve, 0));
-                ImGui.SetCursorScreenPos(at + new Vector2(0, size.Y + ImGui.GetStyle().ItemSpacing.Y));
-                ImGui.Dummy(Vector2.Zero);
-                return open;
-            }
+            bool Fold(string id, string text, FontAwesomeIcon icon, ref bool open, float reserve = 0, Action<Vector2>? extras = null) => PanelFold(id, text, icon, ref open, width, reserve, extras);
 
             // (a small round on / off button: an icon, no text - its tooltip says what it is)
             bool RoundToggle(string id, Vector2 centre, bool on, Vector4 colour, string tip, Action<ImDrawListPtr, Vector2, Vector4> glyph) {

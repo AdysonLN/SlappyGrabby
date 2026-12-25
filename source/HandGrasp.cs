@@ -125,6 +125,7 @@ public sealed partial class Plugin {
                 mine.Looked++;
                 if(!bound || !mine.Way.Find(frame, made.Model, metres, arm, scene.Surface, left, ArmWayQueries)) hold.Weight = mine.Weight;
             }
+            hold.Weight = ArmPaced(mine.Way, frame, arm, made, metres, BoneIndex(body, pose, $"j_te_{SideName[side]}"), mine.Weight, hold.Weight, dt);
             mine.Way.Write(SmoothStep(hold.Weight), frame, arm, made.Model, metres);
         }
         mine.Weight = hold.Weight;
@@ -214,6 +215,7 @@ public sealed partial class Plugin {
             goal.Write(rig, frame, made.Model, metres);
         } else {
             if(!ToldWay(arm.Way, frame, made.Model, metres, goal)) hold.Weight = arm.Weight;
+            hold.Weight = ArmPaced(arm.Way, frame, goal, made, metres, BoneIndex(body, pose, $"j_te_{SideName[side]}"), arm.Weight, hold.Weight, dt);
             arm.Way.Write(SmoothStep(hold.Weight), frame, goal, made.Model, metres);
         }
         arm.Weight = hold.Weight;

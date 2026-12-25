@@ -43,7 +43,7 @@ public sealed partial class Plugin {
     /// <summary>Like <see cref="FindAnyBone"/>, remembered (it's asked every frame by the skin points).</summary>
     private unsafe bool CachedAnyBone(nint actor, string name, out hkaPose* pose, out int index) {
         pose = null; index = -1;
-        if(anyBoneCache.TryGetValue((actor, name), out var known) && known.Pose != 0 && StillPartial(actor, known.Pose)) {
+        if(anyBoneCache.TryGetValue((actor, name), out var known) && known.Pose != 0 && StillPartial(actor, known.Pose) && StillBone((hkaPose*)known.Pose, known.Index, name)) {
             pose = (hkaPose*)known.Pose;
             index = known.Index;
             return index >= 0;
@@ -55,6 +55,12 @@ public sealed partial class Plugin {
         else { anyBoneCache.TryRemove((actor, name), out _); anyBoneMissing[(actor, name)] = Environment.TickCount64; }
         return found;
     }
+
+    /// <summary>Whether that bone's still the one of that name. (Someone turned into another race can have their new face's pose
+    /// right where the old one was, its bones in another order: the lips were then found up by the nose, a cigarette with them.)</summary>
+    private static unsafe bool StillBone(hkaPose* pose, int index, string name) =>
+        pose->Skeleton != null && index >= 0 && index < pose->Skeleton->Bones.Length &&
+        BoneName.Is((byte*)((nint)pose->Skeleton->Bones[index].Name.StringAndFlag & ~1), name);
 
     /// <summary>Whether that's still one of the character's skeletons' poses.</summary>
     private static unsafe bool StillPartial(nint actor, nint pose) {
@@ -408,9 +414,9 @@ public sealed partial class Plugin {
         var pivot = line[0];
         if(!AlongLine(line, along, out var restSpot, out _, out _)) return;
         // (a held tail: the middle of its skin there, not the bones' line - it's that the hand holds (LooseGripFromPose), so
-        // it's that that's brought to the hand; not while the mouse drags it)
+        // it's that that's brought to the hand; not while the mouse drags it. A pair's hand: the spot they send is that middle too)
         var restOffset = Vector3.Zero;
-        var fitted = !dragged && driver.Zone.Kind is ZoneKind.Tail or ZoneKind.Ears && TailFitBent(actor, links, names, starts, along, null, out restOffset);
+        var fitted = (!dragged || drag.Pair) && driver.Zone.Kind is ZoneKind.Tail or ZoneKind.Ears && TailFitBent(actor, links, names, starts, along, null, out restOffset);
         restSpot += restOffset;
         // where the spot should be: where the mouse drags it (else as it is) - and held in a hand, if that's too far from
         // you, toward you to a comfortable reach
@@ -785,11 +791,12 @@ public sealed partial class Plugin {
         return null;
     }
 
-    /// <summary>The head the lock being pulled hangs from (its first bone's parent), as posed now (model space) - a held
-    /// spot is sent in its frame: the same spot on the head on a pair's screen, whatever the head's animation is doing.</summary>
-    private unsafe bool HairHead(nint actor, out Vector3 at, out Quaternion turn) {
+    /// <summary>The bone the tail / the lock being pulled hangs from (its first bone's parent: the hips, the head), as posed
+    /// now (model space) - a held spot is sent in its frame: the same spot on a pair's screen, whatever that bone's animation
+    /// is doing.</summary>
+    private unsafe bool LooseBase(nint actor, int zone, out Vector3 at, out Quaternion turn) {
         at = default; turn = Quaternion.Identity;
-        if(HairZone < 0 || !LooseChain(actor, ZoneDef.All[HairZone], out var pose, out var links, out _) || links.Count == 0) return false;
+        if((uint)zone >= (uint)ZoneDef.All.Length || !LooseChain(actor, ZoneDef.All[zone], out var pose, out var links, out _) || links.Count == 0) return false;
         var parents = pose->Skeleton->ParentIndices;
         if(links[0] >= parents.Length) return false;
         int parent = parents[links[0]];

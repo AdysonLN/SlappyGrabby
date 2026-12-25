@@ -63,6 +63,34 @@ public sealed partial class Plugin {
         ImGui.Dummy(new Vector2(width,em*1.6f));
     }
 
+    /// <summary>A section's heading as the others - icon, name, line - that folds what's under it away. True: open.
+    /// (reserve: room left of the arrow for small buttons of its own - drawn by extras, given that room's top-left)</summary>
+    private static bool PanelFold(string id, string text, FontAwesomeIcon icon, ref bool open, float width, float reserve = 0, Action<Vector2>? extras = null) {
+        var em = ImGui.GetFontSize();
+        var at = ImGui.GetCursorScreenPos();
+        var size = new Vector2(width, em * 1.6f);
+        var arrow = 1.6f * em;
+        var draw = ImGui.GetWindowDrawList();
+        // (the heading and the arrow fold it; the room between them is the extras')
+        if(ImGui.InvisibleButton(id, size - new Vector2(reserve + arrow, 0))) open = !open;
+        var hovered = ImGui.IsItemHovered();
+        ImGui.SetCursorScreenPos(at + new Vector2(width - arrow, 0));
+        if(ImGui.InvisibleButton(id + "arrow", new Vector2(arrow, size.Y))) open = !open;
+        hovered |= ImGui.IsItemHovered();
+        if(hovered) draw.AddRectFilled(at, at + size, ImGui.GetColorU32(new Vector4(1, 1, 1, .05f)), 4 * UiScale);
+        SettingsWindow.IconText(draw, at + new Vector2(em * .55f, em * .8f), icon, PanelAccent, .94f);
+        draw.AddText(at + new Vector2(1.5f * em, .3f * em), ImGui.GetColorU32(ImGuiCol.Text), text);
+        var start = ImGui.CalcTextSize(text).X + 2.2f * em;
+        var end = width - arrow - reserve;
+        if(start < end) draw.AddLine(at + new Vector2(start, .8f * em), at + new Vector2(end, .8f * em), ImGui.GetColorU32(ImGuiCol.Separator));
+        SettingsWindow.IconText(draw, at + new Vector2(width - .7f * em, .8f * em), open ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight,
+            hovered ? PanelAccent : ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled], .7f);
+        if(extras != null) extras(at + new Vector2(width - arrow - reserve, 0));
+        ImGui.SetCursorScreenPos(at + new Vector2(0, size.Y));   // (the room after it: as after a heading that doesn't fold)
+        ImGui.Dummy(Vector2.Zero);
+        return open;
+    }
+
     private sealed partial class OptionsWindow {
         // Keep all accents tied to the active theme. This is the only accent selection point.
         private static Vector4 Theme(ImGuiCol colour) => ImGui.GetStyle().Colors[(int)colour];

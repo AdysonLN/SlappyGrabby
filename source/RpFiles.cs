@@ -19,7 +19,7 @@ public static class PropFiles
     {
         string id=look.Split('/')[0];
         if(!Regex.IsMatch(look, @"\A[a-z0-9_]+/[A-Za-z0-9_-]+(?:\|[a-fA-F0-9]{6})?\z")
-            || version<1 || !catalog.TryGetValue(id,out var rig) || rig.Paths.Count!=(rig.Kind=="drink"?9:5))
+            || version<1 || !catalog.TryGetValue(id,out var rig) || rig.Paths.Count!=(rig.Kind=="drink"||rig.Paths.Count==9&&rig.Many!=0?9:5))
             throw new ArgumentException("Unknown prop or invalid look");
         var paths=new Dictionary<string,string>();
         string Add(string game,string name)
@@ -36,11 +36,18 @@ public static class PropFiles
             var name=$"rp_{id}_{suffix}.tex";
             Add(Root+"texture/"+name,name);
         }
+        // (milky, or dark as coffee: the same glass with a drink you can't see through)
+        bool cloudy=false;
+        if(look.Split('/','|')[1]=="milky"&&rig.Strips!=0)
+        {
+            var thick=Path.GetFullPath(Path.Combine(pack,"assets",id,$"rp_{id}_c_n.tex"));
+            if(File.Exists(thick)){cloudy=true;paths[Root+$"texture/rp_{id}_k.tex"]=thick;}   // (by a name of its own: a loose weapon's pictures are filed once for all of them)
+        }
         const string mat=Root+"material/v0001/mt_m8146b0001_a.mtrl";
         // A drink: glass and the drink seen through it in the first, its surface - solid - in the second.
         const string solid=Root+"material/v0001/mt_m8146b0001_b.mtrl";
         var materials=new List<(string Game,string File)>{(mat,Add(mat,"skin_rp_"+id+".mtrl"))};
-        if(rig.Kind=="drink")
+        if(rig.Paths.Count==9)
         {
             foreach(string suffix in new[]{"n","m","id"})Add(Root+$"texture/rp_{id}_b_{suffix}.tex",$"rp_{id}_b_{suffix}.tex");
             materials.Add((solid,Add(solid,"skin_rp_"+id+"_b.mtrl")));
@@ -57,13 +64,19 @@ public static class PropFiles
                 var tint=liquid.Value;
                 var data=File.ReadAllBytes(file);
                 int table=40+BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(8));
-                foreach(int row in new[]{2,3})
+                if(rig.Kind=="drink")DrinkTables.Write(data.AsSpan(table,2048),rig,game==solid,DrinkPaint.Plain(tint));
+                else foreach(int row in new[]{2,3})
                     for(int ch=0;ch<3;ch++)
                         BinaryPrimitives.WriteHalfLittleEndian(data.AsSpan(table+64*row+ch*2),(Half)(ch==0?tint.X:ch==1?tint.Y:tint.Z));
                 using var output=new FileStream(dest,FileMode.CreateNew);
                 output.Write(data);
             }
             else File.Copy(file,dest,overwrite:false);
+            if(cloudy&&game==mat)
+            {
+                var data=File.ReadAllBytes(dest);byte[] from=System.Text.Encoding.ASCII.GetBytes($"/rp_{id}_n.tex"),to=System.Text.Encoding.ASCII.GetBytes($"/rp_{id}_k.tex");
+                int at=data.AsSpan().IndexOf(from);if(at>=0){to.CopyTo(data,at);File.WriteAllBytes(dest,data);}
+            }
             paths[game]=dest;
         }
         return paths;

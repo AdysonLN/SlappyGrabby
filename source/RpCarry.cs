@@ -9,7 +9,13 @@ namespace GrabbySlappy;
 // RpMotion.cs, the arms: RpMotionData.cs ("Rp prop animations"). Here: from a prop, a body and how you've moved the hand to that,
 // and back. All in the arm's own frame (HandPlace's: the left arm, metres of it).
 public sealed partial class Plugin {
-    private static bool RpCarries(Prop p) => p.Side != null && p.ByHand && PropArms.All.ContainsKey(RpHoldType(p));
+    /// <summary>The arm for it: through a straw it's held lower.</summary>
+    private static PropArms.Row RpArmRow(Prop p) {
+        // (gripped round its body: one by its handle's held as a glass of its kind is)
+        var type = p.AsGripped == null ? RpHoldType(p) : RpHowOf(p.Type, p.Rig) is { Turned: not null } ? "rp_highball" : p.Type;
+        return p.ByStraw && PropArms.All.TryGetValue(type + ".straw", out var by) ? by : PropArms.All[type];
+    }
+    private static bool RpCarries(Prop p) => p.Side != null && p.ByHand && (p.AsGripped != null || PropArms.All.ContainsKey(RpHoldType(p)));
 
     /// <summary>An arm carrying something, this moment: the body it's on and what's asked of it.</summary>
     private readonly record struct RpBodyNow(Vector3 Shoulder, Quaternion Chest, float Outward, float ToTable, SlappyProps.Pose Lips, Vector3 Arm, double Time);
@@ -31,6 +37,7 @@ public sealed partial class Plugin {
         private Quaternion handOff = Quaternion.Identity, kept = Quaternion.Identity;   // (kept: the prop's own turn in the hand)
         private float round, roundTo;                      // (turned further than a wrist goes: the hand's gone round what it holds, by so much)
         private bool toLips, taking;                       // (taking: out of a pack - there instead of to the lips)
+        private bool straw, lid;                           // (it's drunk through one; up through a lid)
         // (the arm at the pack, and which side of the cigarette its hand's on: worked out with the pack's own - PropScene.PackSpot)
         private static readonly float[] TakeArm = { 0, 0, 0, .0052f, .0873f, -.4522f, .4001f, .4699f, 1.9055f, -.2199f, .1834f, -.0019f };
         private static readonly Vector3 TakeSide = new(-.76f, .41f, -.50f);
@@ -44,7 +51,7 @@ public sealed partial class Plugin {
         private static float Ease(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
 
         /// <summary>Up and side of a prop as a turn (the chest's frame).</summary>
-        private static Quaternion Turned(Vector3 up, Vector3 side) {
+        internal static Quaternion Turned(Vector3 up, Vector3 side) {
             up = SafeNormal(up, Vector3.UnitY);
             side = SafeNormal(side - up * Vector3.Dot(side, up), RpAcross(up, Vector3.UnitX, Vector3.UnitZ));
             return Basis(side, Vector3.Cross(up, side), up);
@@ -53,7 +60,7 @@ public sealed partial class Plugin {
         internal void Step(float dt, Prop p, SignEditData edit, RpHandForm form, float palm, uint seed, float much, in RpBodyNow b) {
             dt = Math.Clamp(dt, .0005f, .1f);
             var (o, toTable) = (b.Outward, b.ToTable);
-            var row = PropArms.All[RpHoldType(p)];
+            var row = RpArmRow(p);
             var smoke = p.Rig.Kind == "smoke";
             var glass = p.Rig.Kind == "drink";
             var back = Quaternion.Inverse(b.Chest);
@@ -62,18 +69,24 @@ public sealed partial class Plugin {
             // how it's held, in this hand
             var other = type != RpHoldType(p);
             var takes = p.Goal != null || taking && Motion.Travel > 0;
-            var again = other || takes != taking || worked.Size != p.Size || worked.Form != form || MathF.Abs(palm - worked.Palm) > .01f * palm;
+            var again = other || straw != p.ByStraw || lid != ((p.Tops & Top.Lid) != 0) || takes != taking || worked.Size != p.Size || worked.Form != form || MathF.Abs(palm - worked.Palm) > .01f * palm;
             taking = takes;
+            straw = p.ByStraw;
+            lid = (p.Tops & Top.Lid) != 0;
             if(again) {
                 var how = RpHowOf(p);
                 var (inHand_, atMouth) = smoke ? RpSmokeHolds(how, p.Pose) : (how, how);
                 HeldBy = RpGripFor(inHand_, form, palm, p.Size, p.Rig.Anchor.Z);
                 LipsBy = taking ? RpGripFor(RpPluckOf(RpHowOf(p.Type, p.Rig)), form, palm, p.Size, p.Rig.Anchor.Z) : atMouth == inHand_ ? HeldBy : RpGripFor(atMouth, form, palm, p.Size, p.Rig.Anchor.Z);
+                if(glass && !taking && RpNearNeck(p, how, HandPlace.Arm / toTable) is { Up: > 0 } neck) {
+                    var by = RpGripFor(neck.How, form, palm, p.Size, p.Rig.Anchor.Z);
+                    LipsBy = by with { At = by.At - by.Axis * (neck.Up / palm) };
+                }
                 RpHandGrip Of(RpGripped g) => new(g.At * (palm * toTable), g.Axis, g.Side);
                 (held, atLips) = (Of(HeldBy), Of(LipsBy));
                 var size = p.Size * b.ToTable;
                 // (a glass: its rim, the nearest of it. A bottle: the lips over its opening - off one edge of a neck so narrow it flipped to the other)
-                mouth = taking ? default : glass ? new((p.Rig.Rim[2] - p.Rig.Anchor.Z) * size, p.Rig.Cap.Length > 0 ? 0 : p.Rig.Wall[^1][1] * size) : new((p.Rig.Mouth.Length == 3 ? p.Rig.Mouth[2] - p.Rig.Anchor.Z : 0) * size, 0);
+                mouth = taking ? default : straw ? new(GlassTops.StrawMouth(p.Rig, p.Tops).Along * size, GlassTops.StrawMouth(p.Rig, p.Tops).Out * size) : glass ? new((p.Rig.Rim[2] - p.Rig.Anchor.Z) * size, p.Rig.Cap.Length > 0 ? 0 : p.Rig.Wall[^1][1] * size) : new((p.Rig.Mouth.Length == 3 ? p.Rig.Mouth[2] - p.Rig.Anchor.Z : 0) * size, 0);
                 (type, worked) = (RpHoldType(p), (palm, p.Size, form));
             }
             if(other) life = new PropLife(seed, smoke ? PropLife.Kind.Smoke : glass ? PropLife.Kind.Glass : PropLife.Kind.Other);
@@ -96,6 +109,13 @@ public sealed partial class Plugin {
                 Vector3 upNow = OwnSide(up, o), behind = OwnSide(press, o);
                 behind = SafeNormal(behind - upNow * Vector3.Dot(behind, upNow), RpAcross(upNow, Vector3.UnitX, Vector3.UnitZ));
                 kept = Quaternion.Normalize(Quaternion.Inverse(Turned(upNow, OwnSide(side, o))) * Basis(Vector3.Cross(behind, upNow), behind, upNow));
+                if(p.AsGripped is { } roll) kept = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll);
+                else if(RpHowOf(p.Type, p.Rig).Turned is { } turned) kept = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (o > 0 ? turned : 180 - turned) * D);
+                else if(p.Rig.Can) {
+                    // (the hole in its lid, its front, is what comes to the lips: the lowest of it there, the near side)
+                    Vector3 upThere = OwnSide(row.Up, o), far = RpAcross(upThere, Vector3.UnitZ, Vector3.UnitY);
+                    kept = Quaternion.Normalize(Quaternion.Inverse(Turned(upThere, OwnSide(row.Side, o))) * Basis(Vector3.Cross(far, upThere), far, upThere));
+                }
                 if(None(shown)) {
                     row.Held.CopyTo(arm, 0);
                     (spotOff, handOff, heldUp, round, roundTo) = (Vector3.Zero, Quaternion.Identity, up, 0, 0);
@@ -129,6 +149,8 @@ public sealed partial class Plugin {
                 Motion.Hold(arm);
             }
 
+            // (what's at the lips is the lowest of its rim: that's where the drink is)
+            if(glass && !straw) mouth = mouth with { Down = -Own(Vector3.UnitY) };
             // to the lips, and back
             if(p.AtLips && !toLips) { Motion.ToLips(taking ? TakeArm : row.Lips, PropScene.There(p)); since = 0; if(Motion.Travel <= 0) tipped = float.NaN; }
             else if(!p.AtLips && toLips) Motion.Back(PropScene.Back(p));
@@ -139,29 +161,28 @@ public sealed partial class Plugin {
             if(taking) { if(p.Goal is { } to) want = (HandPlace.Shoulder + Own(to.At - b.Shoulder) * b.ToTable, Own(to.Axis(Vector3.UnitZ)), TakeSide); }
             else if(toLips || Motion.Travel > 0) {
                 var face = OwnSide(Quaternion.Normalize(back * b.Lips.Turn), o);
-                // (a bottle's not brought round square to a face that's turned off: the lips on it, its way more the chest's)
-                var square = p.Rig.Cap.Length > 0 ? Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, face, .55f)) : face;
+                // (a drink's not brought round square to a face that's turned off: the lips on it, its way more the chest's)
+                var square = glass ? Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, face, .55f)) : face;
                 var (up, side) = (row.Up, row.Side);
                 var size = p.Size * b.ToTable;
-                if(glass) {
-                    // (brought up near upright, tipped as it gets there, on as it empties)
-                    var full = Tilt(p.Rig, .85f);
-                    var come = PropScene.There(p);
-                    // (a bottle well over sooner: no arm has one upright at the mouth)
-                    var least = p.Rig.Cap.Length > 0 ? .82f : .45f;
-                    var to = (toLips ? p.Tilt * (least + (1 - least) * Ease((since - come * .55f) / (come * .6f))) : full * (least - .05f)) - full;
-                    if(float.IsNaN(tipped)) tipped = to;
-                    tipped += Math.Clamp((to - tipped) * (1 - MathF.Exp(-dt / .07f)), -3.2f * dt, 3.2f * dt);
-                    var tip = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -tipped);
-                    (up, side) = (Vector3.Transform(up, tip), Vector3.Transform(side, tip));
-                }
                 (up, side) = (Vector3.Transform(up, square), Vector3.Transform(side, square));
+                if(glass) {
+                    // (over as far as it's asked, from straight up - the world's, whatever the head and the chest do: DrinkSips)
+                    // (off them it only ever comes further up, never over again: that was a hop)
+                    var to = toLips ? p.Tilt : MathF.Min(float.IsNaN(tipped) ? 9 : tipped, (straw ? GlassTops.StrawTilt(p.Rig) : Tilt(p.Rig, .85f)) * (p.Rig.Cap.Length > 0 ? .77f : .40f));
+                    if(float.IsNaN(tipped)) tipped = to;
+                    tipped += Math.Clamp((to - tipped) * (1 - MathF.Exp(-dt / .06f)), -3.2f * dt, 3.2f * dt);
+                    var straight = Own(Vector3.UnitY);
+                    var over = SafeNormal(Vector3.Cross(straight, up), Vector3.UnitX);
+                    var fix = Quaternion.CreateFromAxisAngle(over, tipped - MathF.Acos(Math.Clamp(Vector3.Dot(straight, up), -1, 1)));
+                    (up, side) = (Vector3.Transform(up, fix), Vector3.Transform(side, fix));
+                }
                 var ahead = Vector3.Transform(Vector3.UnitZ, face);
                 var out_ = mouth.Along > 0 ? -up : up;     // (a vape's mouthpiece is its top end)
                 var spot = glass ? lips + ahead * (.003f * size) - up * mouth.Along : lips - ahead * (PropScene.LipsIn * size) - out_ * (PropScene.LipsDeep * size) - up * mouth.Along;
                 // (straight in along itself, the last of the way - and straight out again)
                 if(!glass) spot += out_ * (.018f * size * (1 - Ease((Motion.Travel - .30f) / .70f)));
-                if(mouth.Out > 0) spot += SafeNormal(ahead - up * Vector3.Dot(ahead, up), Vector3.UnitZ) * mouth.Out;
+                if(mouth.Out > 0) spot -= mouth.Edge(up, -ahead) * mouth.Out;
                 want = (spot, up, side);
             }
             if(life != null) {

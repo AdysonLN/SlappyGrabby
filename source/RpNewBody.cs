@@ -22,6 +22,7 @@ public sealed partial class Plugin {
         if(rpBodies.Count > 128) rpBodies.Clear();
         rpBodies[who] = now;
         if(was == default) return false;
+        if(LoggingOn) Log.Warning($"[props] {who:X}: another body ({was.Race:0000} to {now.Race:0000}), measured again");
         RpForgetBody(who);
         return true;
     }
@@ -46,16 +47,24 @@ public sealed partial class Plugin {
         rpHeadPosed.Remove(who);
         rpHeadKnown.Remove(who);
         kissLipsSteady.Remove(who);
-        foreach(var name in KissLipJoints) anyBoneMissing.TryRemove((who, name), out _);
+        // (and what was found in its skeletons, by where those were: the next ones can be in the same place)
+        foreach(var key in anyBoneCache.Keys) if(key.Actor == who) anyBoneCache.TryRemove(key, out _);
+        foreach(var key in anyBoneMissing.Keys) if(key.Actor == who) anyBoneMissing.TryRemove(key, out _);
+        // (new ones, not these emptied: the UI may be reading them)
+        (restTurns, gripBoneLocal, elbowFront) = (new(), new(), new());
         // (what Customize+ did to the last one)
         var body = BodyFor(who);
+        foreach(var had in new[] { body, HandBody(who) }) (had.Skeleton, had.Drawn) = (0, null);   // (its bones' names read again)
         (body.Pre, body.Delta, body.LocalDelta, body.Post, body.Drawn) = (null, null, null, null, null);
         if(faceWrites.TryGetValue(who, out var face)) face.DrawnShift = Matrix4x4.Identity;
     }
 
     /// <summary>How big a prop is for someone: by their arm, as it's drawn.</summary>
     private float RpSizeFor(nint who, int side) =>
-        Root(who, out _, out _, out var scale) && rpArms.TryGetValue((who, side), out var arm) && arm.Length > .01f ? Math.Clamp(scale.Y * arm.Length / .46f, .5f, 1.6f) : 1f;
+        Root(who, out _, out _, out var scale) && rpArms.TryGetValue((who, side), out var arm) && arm.Length > .01f ? RpSizeBy(who, scale.Y * arm.Length) : 1f;
+
+    /// <summary>...for an arm so long. A Lalafell's things are everyone's: small people in a big people's world.</summary>
+    private static float RpSizeBy(nint who, float arm) => DrawnLalafell(who) ? 1 : Math.Clamp(arm / .46f, .5f, 1.6f);
 
     /// <summary>(What the models are against how big it looks right in a hand and in the lips: true to life, a cigarette was a cigar on them)</summary>
     private static float RpTypeSize(string type) => type switch { "rp_cigarette" => .66f, "rp_joint" => .72f, "rp_pack" => .72f, _ => 1 };

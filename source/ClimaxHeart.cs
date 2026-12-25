@@ -321,13 +321,13 @@ public sealed partial class Plugin {
     private void Image(ImDrawListPtr draw, string name, Vector2 centre, float size, float alpha) => Image(draw, name, centre, size, alpha, Vector3.One);
 
     private void Image(ImDrawListPtr draw, string name, Vector2 centre, float size, float alpha, Vector3 tint) {
-        var wrap = HeartTexture(name, size).GetWrapOrEmpty();
+        var picture = BubblePicture(name, size);
         // (its drawing put in the middle - and on whole pixels: half a pixel off, it blurs)
         var off = HeartPictures.TryGetValue(name, out var p) ? p.Off : Vector2.Zero;
         var min = centre - new Vector2(size / 2) - off * size;
         min = new Vector2(MathF.Round(min.X), MathF.Round(min.Y));
         var px = MathF.Round(size);
-        draw.AddImage(wrap.Handle, min, min + new Vector2(px), Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(tint.X, tint.Y, tint.Z, alpha)));
+        draw.AddImage(picture, min, min + new Vector2(px), Vector2.Zero, Vector2.One, ImGui.GetColorU32(new Vector4(tint.X, tint.Y, tint.Z, alpha)));
     }
 
     /// <summary>The big heart pressed (or its key, or /slappy dps climax): in a DPS, the climax - everyone in it with you;
