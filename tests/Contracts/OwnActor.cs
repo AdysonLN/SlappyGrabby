@@ -1,0 +1,42 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+
+namespace GrabbySlappy.Tests;
+
+/// <summary>Your leash on an actor of yours: on without a question, and pairs are told no more than with an NPC on it. A stranger's still left alone, a pair still asked.</summary>
+internal static class OwnActor {
+    public static void Run(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var me = Headless.Someone("Testa Probe", 0, default);
+        var pal = Headless.Someone("Proba Secunda", 2, default);
+        var stranger = Headless.Someone("Invented Passer", 6, default);
+        var actor = Headless.Someone("Slappy Actor", 240, default);
+        var copy = Headless.Someone("Testa Probe", 241, default);
+        Headless.Around(me, pal, stranger, actor, copy);
+        Headless.Set(((IDictionary)h.Get("remotes")!)[Wire.PalUid]!, "Owner", pal.Address);
+        h["actorAddresses"] = new[] { actor.Address };
+        h["testClone"] = copy.Address;
+        void Is(string what, object? now, object wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {now}"); }
+        // (an NPC on it: nobody named, only how your leashes are)
+        h.Put("leashLines", Headless.New("LeashLine", ("Actor", Headless.Someone("Invented Vendor", 230, default).Address), ("Slot", 0)));
+        var npc = Said();
+        h.Put("leashLines");
+        foreach(var (who, name, own) in new[] { (actor, "an actor", true), (copy, "the test copy", true), (stranger, "a stranger", false) }) {
+            Is($"{name} can be clicked", h.Call("Leashable", who), own);
+            Is($"{name} has agreed", h.Call("LeashAcceptedBy", who.Address), own);
+            h.Call("AttachLeash", who.Address, -1, null, false);
+            Is($"{name} is on it", h.Call("LeashLineOf", who.Address) != null, own);
+        }
+        Is("a pair not asked yet has agreed", h.Call("LeashAcceptedBy", pal.Address), false);
+        if(!npc.Contains("\"ll\":[]")) wrong.Add($"an NPC on it is told of: {npc}");
+        Is("told with them on it", Said(), npc);
+        // (no actor any more: whoever's there now isn't one)
+        h["actorAddresses"] = Array.Empty<nint>();
+        Is("one that's no actor any more has agreed", h.Call("LeashAcceptedBy", actor.Address), false);
+        check("your leash goes on your own actors, and nobody's told", wrong, "so it does");
+
+        string Said() => h.Call("HandsState", 0)!.ToString()!;
+    }
+}

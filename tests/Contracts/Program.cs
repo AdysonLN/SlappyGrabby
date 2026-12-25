@@ -61,6 +61,7 @@ internal static class Program {
         Arrive.Run(Check);
         Gone.Run(Check);
         Hover.Run(Check);
+        OwnActor.Run(Check);
         Tried();
         Console.WriteLine(failed == 0 ? "all as it was" : $"{failed} failed");
         return failed;

@@ -81,9 +81,9 @@ public sealed partial class Plugin {
         return any;
     }
 
-    /// <summary>Your leash on this one is agreed: a pair who said yes - or not a pair (an NPC, your minion; the dev test).</summary>
+    /// <summary>Your leash on this one is agreed: a pair who said yes - or not a pair (an NPC, your minion, an actor of yours; the dev test).</summary>
     private bool LeashAcceptedBy(nint actor) {
-        if(IsCompanion(actor)) return true;
+        if(IsCompanion(actor) || LocalOne(actor)) return true;
         if(RemoteFor(actor) is { } remote) return remote.LeashAcceptsMe;
         return !IsPlayer(actor) || StrangersTest;
     }
@@ -98,9 +98,9 @@ public sealed partial class Plugin {
         return false;
     }
 
-    /// <summary>Can a leash go on this one: NPCs, your own minion - other players only your pairs (anyone: the dev test).</summary>
+    /// <summary>Can a leash go on this one: NPCs, your own minion, an actor of yours - other players only your pairs (anyone: the dev test).</summary>
     private bool Leashable(Dalamud.Game.ClientState.Objects.Types.IGameObject obj) =>
-        obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc || IsPair(obj.Address) || StrangersTest;
+        obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc || IsPair(obj.Address) || LocalOne(obj.Address) || StrangersTest;
 
     /// <summary>Walking together with this pair is agreed - hand in hand, or on a leash (theirs on you, or yours on them).</summary>
     private bool WalkAgreed(RemotePlayer remote) {
