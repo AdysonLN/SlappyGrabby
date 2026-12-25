@@ -133,6 +133,7 @@ internal static class Program {
         Check("asked from several threads at once: right each time", wrong == 0, wrong);
 
         ComeAndGo();
+        Kept();
 
         // ---- the getters themselves: they ask before the first read
         var source = Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "source");
@@ -144,6 +145,102 @@ internal static class Program {
 
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
+    }
+
+    // ---- what's kept by their address (source/ByAddress.cs)
+
+    private static void Kept() {
+        Watched();
+        var map = ByAddress.Map<string>();
+        var shared = ByAddress.Shared<string>();
+        var set = ByAddress.Set();
+        var hands = ByAddress.Map<(nint Who, int Side), int>(k => k.Who);
+        var pairs = ByAddress.Map<(nint From, nint On), int>(k => k.From, k => k.On);
+        var sharedPairs = ByAddress.Shared<(nint From, nint On), int>(k => k.From, k => k.On);
+        var setPairs = ByAddress.Set<(nint From, nint On)>(k => k.From, k => k.On);
+        void Fill() {
+            foreach(nint who in new[] { 0x100, 0x200, 0x300 }) {
+                (map[who], shared[who], hands[(who, 0)], hands[(who, 1)]) = ("theirs", "theirs", 1, 1);
+                set.Add(who);
+            }
+            foreach(var pair in new (nint, nint)[] { (0x100, 0x200), (0x200, 0x100), (0x200, 0x300), (0, 0x300) }) { (pairs[pair], sharedPairs[pair]) = (1, 1); setPairs.Add(pair); }
+        }
+        string Now() => $"{map.Count} {shared.Count} {set.Count} {hands.Count} {pairs.Count} {sharedPairs.Count} {setPairs.Count}";
+        Put(4, 0x100, 1);
+        Put(5, 0x200, 2);
+        Put(6, 0x300, 3);
+        Next();
+        Fill();
+        Next();
+        Check("nobody gone: all of it kept", Now() == "3 3 3 6 4 4 4", Now());
+        var wereThere = -1;
+        Presence.Gone += who => wereThere = map.Count;
+        Put(4, 0);
+        Next();
+        Check("one gone: what's kept of them dropped, in a pair with somebody else too - the others' kept", Now() == "2 2 2 4 2 2 2" && !map.ContainsKey(0x100) && pairs.ContainsKey((0x200, 0x300)), Now());
+        Check("...before whoever listens is told", wereThere == 2, wereThere);
+        Put(4, 0x100, 9);
+        Next();
+        Check("...somebody else at that address: nothing of the one before them", !map.ContainsKey(0x100) && !hands.ContainsKey((0x100, 1)) && !shared.ContainsKey(0x100));
+        Fill();
+        Put(4, 0x100, 10);
+        Next();
+        Check("...and with no look at it empty in between: the same", Now() == "2 2 2 4 2 2 2", Now());
+        Put(5, 0);
+        Put(6, 0);
+        Next();
+        Check("0 is nobody: never gone, but who it's kept with is", pairs.Count == 0, Now());
+        pairs[(0, 0x100)] = 1;
+        Next();
+        Check("...kept with somebody there: kept", pairs.Count == 1);
+
+        // (a body of ours: in no list, so said by whoever lets go of it)
+        (map[0x900], map[0x100]) = ("a loose model's", "theirs");
+        Next();
+        Check("what's kept of a loose body stays while it's ours", map.Count == 2);
+        Presence.LetGo(0x900);
+        Check("...let go of: still there in the same phase", map.ContainsKey(0x900));
+        Next();
+        Check("...dropped in the next, and nobody told gone for it", map.Count == 1 && map.ContainsKey(0x100) && gone.Count == 0, string.Join(",", gone));
+
+        Fill();
+        zone = 131;
+        Next();
+        Check("another zone: who's still there keeps it, who isn't doesn't, though nobody was told gone", map.Count == 1 && map.ContainsKey(0x100) && gone.Count == 0, Now());
+        Fill();
+        Presence.Leave(LeftWhy.TurnedOff);
+        Check("turned off: nothing dropped, who goes meanwhile still is", map.Count == 3);
+        Presence.Leave(LeftWhy.LoggedOut);
+        Check("logged out: all of it dropped, what's kept with nobody too", Now() == "0 0 0 0 0 0 0", Now());
+
+        // (one that can't: a key that throws)
+        Watched();
+        Put(4, 0x100, 1);
+        Next();
+        var bad = ByAddress.Map<(nint Who, int Side), int>(_ => throw new InvalidOperationException("invented"));
+        var after = ByAddress.Map<int>();
+        (bad[(0x100, 0)], after[0x100], map[0x100]) = (1, 1, "theirs");
+        Put(4, 0);
+        Next();
+        Check("one that fails: the others are dropped all the same, and it's in the log", after.Count == 0 && map.Count == 0 && failures.Count(t => t.Contains("dropping")) == 1, string.Join(" / ", failures));
+        bad.Clear();
+
+        // (nothing holds on to a map nobody has any more)
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference Short() { var one = ByAddress.Map<int>(); one[0x100] = 1; return new(one); }
+        var short_ = Short();
+        GC.Collect();
+        Check("a map whose owner's gone isn't kept for this", !short_.IsAlive);
+        ByAddress.Drop(_ => false, _ => { });
+
+        // (what it costs with a crowd's worth in as many as there are)
+        var many = Enumerable.Range(0, 300).Select(_ => ByAddress.Map<int>()).ToList();
+        foreach(var one in many) for(var i = 0; i < 100; i++) one[0x10000 + i] = i;
+        for(var i = 0; i < 300; i++) ByAddress.Drop(who => who == 1, _ => { });
+        var from = System.Diagnostics.Stopwatch.GetTimestamp();
+        for(var i = 0; i < 20; i++) ByAddress.Drop(who => who == 1, _ => { });
+        Console.WriteLine($"     300 maps of 100 each gone through: {System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMicroseconds / 20:0} us");
+        GC.KeepAlive(many);
     }
 
     // ---- who has gone

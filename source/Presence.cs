@@ -58,7 +58,7 @@ internal static partial class Presence {
     internal static int AsOf => asOf;
     private static int asOf;
 
-    // ---- who has gone (for now only counted and told: nobody listens yet)
+    // ---- who has gone
 
     private static Occupants? occupants;
     private static PresenceNotes? notes;
@@ -68,7 +68,11 @@ internal static partial class Presence {
     private static Action<string> sayFailed = _ => { };
     private static readonly ConcurrentDictionary<string, bool> failed = new();
 
-    /// <summary>Whoever was at this address has gone, or somebody else is there now. Told as a phase starts, never in the middle of a step.</summary>
+    // (loose models' bodies let go of: ours, in no list - RpWeapon.cs)
+    private static readonly ConcurrentQueue<nint> letGo = new();
+
+    /// <summary>Whoever was at this address has gone, or somebody else is there now. Told as a phase starts, never in the middle of a step -
+    /// after what's kept by it was dropped (ByAddress.cs: enough for most).</summary>
     internal static event Action<nint>? Gone;
     /// <summary>Everybody's left behind at once. Told when it happens.</summary>
     internal static event Action<LeftWhy>? Left;
@@ -85,12 +89,16 @@ internal static partial class Presence {
         notes = new(telling, Say, now, called);
         (Presence.zone, zoneNow, loggedOut, Presence.sayFailed) = (zone, 0, false, sayFailed);
         failed.Clear();
+        letGo.Clear();
         (Gone, Left) = (null, null);
     }
 
     /// <summary>Which one it is that's at an address, as this phase began: another number, another one, though the address is the same.
     /// 0: nobody, or somebody who came since. (The frame's own thread only.)</summary>
     internal static uint Number(nint address) => Has(address) ? occupants?.Number(address) ?? 0 : 0;
+
+    /// <summary>A body of ours that's another's from now on: gone too, when the next phase starts. (Any thread.)</summary>
+    internal static void LetGo(nint body) => letGo.Enqueue(body);
 
     private static void Look(string phase) {
         if(occupants is not { } here || notes is not { } note) return;
@@ -105,6 +113,7 @@ internal static partial class Presence {
             if(now != 0) zoneNow = now;
             if(was != 0 && now != 0 && was != now) Leave(LeftWhy.Zone, $"{was} to {now}");
         } catch(Exception ex) { Failed("looking who's there", ex); }
+        if(here.Gone.Count > 0 || !letGo.IsEmpty) DropGone(here);
         if(Gone is not { } listeners || here.Gone.Count == 0) return;
         foreach(var listener in listeners.GetInvocationList())
             foreach(var address in here.Gone.Keys)
@@ -115,10 +124,22 @@ internal static partial class Presence {
     internal static void Leave(LeftWhy why, string more = "") {
         if(why == LeftWhy.LoggedOut) (zoneNow, loggedOut) = (0, true);   // (logging in again isn't another zone)
         notes?.Left(why, more, occupants?.Count ?? 0);
+        // (logged out: nobody's who they were. Another zone: whoever is still there - you - keeps what's theirs; the rest was mostly told gone
+        // already, this is for what came to be kept of them after)
+        if(why == LeftWhy.LoggedOut) Drop(_ => true);
+        else if(why == LeftWhy.Zone) Drop(who => who != 0 && !Has(who));
         if(Left is not { } listeners) return;
         foreach(var listener in listeners.GetInvocationList())
             try { ((Action<LeftWhy>)listener)(why); } catch(Exception ex) { Failed($"{listener.Method.DeclaringType?.Name}.{listener.Method.Name}, left: {why}", ex); }
     }
+
+    private static void DropGone(Occupants here) {
+        var bodies = new HashSet<nint>();
+        while(letGo.TryDequeue(out var body)) bodies.Add(body);
+        Drop(who => here.Gone.ContainsKey(who) || bodies.Contains(who));
+    }
+
+    private static void Drop(Func<nint, bool> gone) => ByAddress.Drop(gone, ex => Failed("dropping what's kept of somebody gone", ex));
 
     private static void Failed(string what, Exception ex) {
         if(failed.Count >= 50 || !failed.TryAdd(what + ex.GetType().Name, true)) return;

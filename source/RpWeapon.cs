@@ -107,7 +107,7 @@ public sealed partial class Plugin {
     /// <summary>Its body let go of: another's, in a while.</summary>
     private void LooseLeaves(Loose one) {
         LooseIs(one, null);
-        lock(looseLock) { if(one.Body != 0) looseSpare.Enqueue(one.Body); one.Body = 0; }
+        lock(looseLock) { if(one.Body != 0) { looseSpare.Enqueue(one.Body); Presence.LetGo(one.Body); } one.Body = 0; }
     }
 
     /// <summary>(Unloading, the bone update off) the bodies freed.</summary>
